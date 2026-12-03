@@ -47,7 +47,7 @@ pub struct SurfaceHeightEstimateSampler<'a> {
     /// `blend_offset` to `preliminary_surface_level`); `None` keeps the unblended estimate.
     blender: Option<Arc<Blender>>,
 
-    // TODO: Can this be a flat map? I think the aquifer sampler samples outside of the chunk
+    // Sparse: the aquifer sampler also asks for columns outside of the chunk, so the keys have no fixed range.
     cache: FxHashMap<u64, i32>,
 }
 

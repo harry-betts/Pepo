@@ -6,27 +6,26 @@ use pumpkin_data::entity::EntityType;
 use pumpkin_data::potion::Effect;
 use pumpkin_data::sound::Sound;
 use pumpkin_nbt::compound::NbtCompound;
-use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::difficulty::Difficulty;
 
 use crate::entity::ai::behavior::fleeing::{self, Flee};
 use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::control::LookControlTrait;
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::mob::equipment::RegionalDifficulty;
 use crate::entity::mob::evoker::IllagerSpell;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
-        Controls, Goal,
-        bow_attack::BowAttackGoal, look_around::RandomLookAroundGoal,
-        look_at_entity::LookAtEntityGoal, swim::SwimGoal, wander_around::WanderAroundGoal,
+        Controls, Goal, bow_attack::BowAttackGoal, look_at_entity::LookAtEntityGoal,
+        swim::SwimGoal, to_goal_ticks, wander_around::WanderAroundGoal,
     },
     mob::{
         Mob, MobEntity,
         patrol::{LongDistancePatrolGoal, PatrolData, PatrollingMonster},
         raider::{
-            self, HoldGroundAttackGoal, ObtainRaidLeaderBannerGoal, PathfindToRaidGoal, Raider,
-            RaiderCelebrationGoal, RaiderData, RaiderMoveThroughVillageGoal,
+            self, ObtainRaidLeaderBannerGoal, PathfindToRaidGoal, Raider, RaiderCelebrationGoal,
+            RaiderData, RaiderMoveThroughVillageGoal,
         },
     },
 };
@@ -68,22 +67,42 @@ impl IllusionerEntity {
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
             goal_selector.add_goal(1, Box::new(IllusionerCastingGoal(spell_weak.clone())));
-            goal_selector.add_goal(1, Box::new(ObtainRaidLeaderBannerGoal));
-            goal_selector.add_goal(2, Box::new(HoldGroundAttackGoal::new(10.0)));
+            goal_selector.add_goal(1, Box::new(ObtainRaidLeaderBannerGoal::default()));
             fleeing::apply(goal_selector, ILLUSIONER_FLEES);
+            goal_selector.add_goal(3, Box::new(PathfindToRaidGoal::default()));
+            goal_selector.add_goal(
+                4,
+                Box::new(IllusionerSpellGoal::new(spell_weak.clone(), Spell::Mirror)),
+            );
             goal_selector.add_goal(4, Box::new(LongDistancePatrolGoal::new(0.7, 0.595)));
             goal_selector.add_goal(4, Box::new(RaiderMoveThroughVillageGoal::new(1.05)));
-            goal_selector.add_goal(4, Box::new(PathfindToRaidGoal::default()));
+            goal_selector.add_goal(
+                5,
+                Box::new(IllusionerSpellGoal::new(spell_weak, Spell::Blindness)),
+            );
             goal_selector.add_goal(5, Box::new(RaiderCelebrationGoal));
-            goal_selector.add_goal(4, Box::new(IllusionerSpellGoal::new(spell_weak.clone(), Spell::Mirror)));
-            goal_selector.add_goal(5, Box::new(IllusionerSpellGoal::new(spell_weak, Spell::Blindness)));
             goal_selector.add_goal(6, Box::new(BowAttackGoal::new(0.5, 20, 15.0)));
             goal_selector.add_goal(8, Box::new(WanderAroundGoal::new(0.6)));
             goal_selector.add_goal(
                 9,
-                LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 3.0),
+                Box::new(LookAtEntityGoal::new(
+                    mob_weak.clone(),
+                    &EntityType::PLAYER,
+                    3.0,
+                    1.0,
+                    false,
+                )),
             );
-            goal_selector.add_goal(10, Box::new(RandomLookAroundGoal::default()));
+            goal_selector.add_goal(
+                10,
+                Box::new(LookAtEntityGoal::matching(
+                    mob_weak,
+                    TargetMatch::Mob,
+                    8.0,
+                    0.02,
+                    false,
+                )),
+            );
 
             let target_selector = &mob_arc.mob_entity.target_selector;
             target_selector.add_goal(1, raider::revenge_goal());
@@ -124,13 +143,18 @@ impl Goal for IllusionerCastingGoal {
         self.0.upgrade().is_some_and(|m| m.is_casting_spell())
     }
 
-    fn start(&mut self, _mob: &dyn Mob) {
-        if let Some(m) = self.0.upgrade() {
-            m.mob_entity
-                .living_entity
-                .entity
-                .velocity
-                .store(Vector3::new(0.0, 0.0, 0.0));
+    fn start(&mut self, mob: &dyn Mob) {
+        mob.get_mob_entity().steered().navigator().stop();
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        if let Some(target) = mob.get_mob_entity().get_target() {
+            let (yaw, pitch) = (mob.get_max_head_rotation(), mob.get_max_look_pitch_change());
+            mob.get_mob_entity()
+                .look_control
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .look_at_entity_with_range(&target, yaw, pitch);
         }
     }
 
@@ -184,7 +208,12 @@ impl Goal for IllusionerSpellGoal {
             return false;
         }
         if m.is_casting_spell()
-            || m.mob_entity.living_entity.entity.tick_count.load(Ordering::Relaxed) < self.next_attack_tick
+            || m.mob_entity
+                .living_entity
+                .entity
+                .tick_count
+                .load(Ordering::Relaxed)
+                < self.next_attack_tick
         {
             return false;
         }
@@ -221,7 +250,7 @@ impl Goal for IllusionerSpellGoal {
         let Some(m) = self.illusioner.upgrade() else {
             return;
         };
-        self.warmup_delay = 20;
+        self.warmup_delay = to_goal_ticks(20);
         m.spell_casting_tick_count.store(20, Ordering::Relaxed);
         let entity = &m.mob_entity.living_entity.entity;
         let interval = match self.spell {
@@ -316,7 +345,8 @@ impl Mob for IllusionerEntity {
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         self.read_raider_nbt(nbt);
         if let Some(ticks) = nbt.get_int("SpellTicks") {
-            self.spell_casting_tick_count.store(ticks, Ordering::Relaxed);
+            self.spell_casting_tick_count
+                .store(ticks, Ordering::Relaxed);
         }
     }
 

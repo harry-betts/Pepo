@@ -1176,6 +1176,16 @@ impl Mob for PandaEntity {
         }
     }
 
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        Some(if self.is_aggressive() {
+            pumpkin_data::sound::Sound::EntityPandaAggressiveAmbient
+        } else if self.is_worried() {
+            pumpkin_data::sound::Sound::EntityPandaWorriedAmbient
+        } else {
+            pumpkin_data::sound::Sound::EntityPandaAmbient
+        })
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
     }

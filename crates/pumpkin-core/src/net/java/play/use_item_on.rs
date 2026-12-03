@@ -23,8 +23,18 @@ impl JavaClient {
         let mut should_try_decrement = false;
 
         if !player.can_interact_with_block_at(&position, 1.0) {
-            // TODO: maybe log?
             return Err(BlockPlacingError::BlockOutOfReach);
+        }
+        // vanilla `handleUseItemOn`: the hit location must be on the clicked block (NaN fails too)
+        if ![cursor_pos.x, cursor_pos.y, cursor_pos.z]
+            .iter()
+            .all(|c| (c - 0.5).abs() < 1.000_000_1)
+        {
+            warn!(
+                "Rejecting UseItemOnPacket from {}: location {cursor_pos:?} too far away from hit block {position}",
+                player.gameprofile.name
+            );
+            return Ok(());
         }
 
         let Ok(face) = BlockDirection::try_from(use_item_on.face.0) else {
@@ -34,6 +44,34 @@ impl JavaClient {
         let Ok(hand) = Hand::from_packet_id(use_item_on.hand.0) else {
             return Err(BlockPlacingError::InvalidHand);
         };
+
+        {
+            let world = player.world();
+            if position.0.y > world.get_top_y() {
+                send_build_limit_message(player, true, world.get_top_y());
+                return Ok(());
+            }
+            if position.0.y < world.get_bottom_y() {
+                send_build_limit_message(player, false, world.get_bottom_y());
+                return Ok(());
+            }
+            if world.is_in_spawn_protection(player, &position) {
+                send_spawn_protection_message(player, &position);
+                Self::resync_use_item_on(player, &world, position, face);
+                return Ok(());
+            }
+            let awaiting_teleport = player
+                .awaiting_teleport
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some();
+            if awaiting_teleport || !within_world_border(&world, &position) {
+                // vanilla sends the build limit message here
+                send_build_limit_message(player, true, world.get_top_y());
+                Self::resync_use_item_on(player, &world, position, face);
+                return Ok(());
+            }
+        }
 
         if player.gamemode.load() == GameMode::Spectator {
             let entity = &player.get_entity();
@@ -206,7 +244,6 @@ impl JavaClient {
         };
 
         if item.is_empty() {
-            // TODO item cool down
             // If the hand is empty we stop here
             Self::resync_use_item_on(player, &world, position, face);
             return Ok(());
@@ -230,7 +267,6 @@ impl JavaClient {
         }
 
         if should_try_decrement {
-            // TODO: Config
             // Decrease block count
             if player.gamemode.load() != GameMode::Creative {
                 item.decrement(1);
@@ -327,7 +363,14 @@ impl JavaClient {
         let name = block.name;
         matches!(
             name,
-            "beehive" | "bee_nest" | "cake" | "chiseled_bookshelf" | "composter" | "decorated_pot" | "pumpkin" | "tnt"
+            "beehive"
+                | "bee_nest"
+                | "cake"
+                | "chiseled_bookshelf"
+                | "composter"
+                | "decorated_pot"
+                | "pumpkin"
+                | "tnt"
         ) || name.ends_with("cauldron")
             || (name.ends_with("_sign") && !name.ends_with("_hanging_sign"))
     }

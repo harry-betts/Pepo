@@ -18,6 +18,7 @@ use pumpkin_world::poi::{Occupancy, SectionPos};
 
 use crate::entity::EntityBase;
 use crate::entity::mob::raider::{Raider, create_ominous_banner};
+use crate::entity::mob::spawn::{EntitySpawnReason, finalize_spawn};
 use crate::entity::r#type::from_type;
 use crate::world::World;
 use crate::world::bossbar::{Bossbar, BossbarColor, BossbarDivisions};
@@ -329,6 +330,14 @@ impl Raid {
         let is_bonus_group = self.should_spawn_bonus_group();
 
         let difficulty = world.level_info.load().difficulty;
+        // vanilla `Raid.getEnchantOdds`
+        let enchant_odds = match self.raid_omen_level {
+            2 => 0.1,
+            3 => 0.25,
+            4 => 0.5,
+            5 => 0.75,
+            _ => 0.0,
+        };
 
         for raider_type in RaiderType::VALUES {
             let num_spawns = self.get_default_num_spawns(raider_type, group_number, is_bonus_group)
@@ -367,8 +376,10 @@ impl Raid {
                         leader_set = true;
                     }
                     raider.set_wave(group_number);
+                    // vanilla `Raid.joinRaid`: `finalizeSpawn(EVENT)`, then the raid buffs
+                    finalize_spawn(&entity_base, world, EntitySpawnReason::Event, None);
                     raider.set_can_join_raid(true);
-                    raider.apply_raid_buffs(group_number, false);
+                    raider.apply_raid_buffs(group_number, enchant_odds);
                 }
 
                 self.join_raid(group_number, uuid, &entity_base);
@@ -394,8 +405,9 @@ impl Raid {
                             && let Some(raider) = mob.as_raider()
                         {
                             raider.set_wave(group_number);
+                            finalize_spawn(&rider_base, world, EntitySpawnReason::Event, None);
                             raider.set_can_join_raid(true);
-                            raider.apply_raid_buffs(group_number, false);
+                            raider.apply_raid_buffs(group_number, enchant_odds);
                         }
                         self.join_raid(group_number, rider_uuid, &rider_base);
                         world.spawn_entity_non_save(rider_base.clone());

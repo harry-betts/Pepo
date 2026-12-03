@@ -5,6 +5,9 @@ use crate::entity::Entity;
 use pumpkin_protocol::java::client::play::Metadata;
 
 use crate::entity::EntityBase;
+use pumpkin_data::data_component_impl::CustomNameImpl;
+use pumpkin_data::item::Item;
+use pumpkin_data::item_stack::ItemStack;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::GameMode;
 
@@ -170,25 +173,28 @@ impl VehicleEntity {
         );
     }
 
+    /// Vanilla `VehicleEntity.destroy`: the vehicle's own item (`getDropItem`, no loot table), keeping its custom name.
     pub fn kill_and_drop_self(&self) {
-        let world = self.entity.world.load();
-        let entity_drops = world.level_info.load().game_rules.entity_drops;
+        let entity_drops = self
+            .entity
+            .world
+            .load()
+            .level_info
+            .load()
+            .game_rules
+            .entity_drops;
 
         if entity_drops {
-            let resource_name = self.entity.entity_type.resource_name;
-            let key = format!("minecraft:entities/{resource_name}");
-            if let Some(loot_table) = pumpkin_data::loot_table::get_loot_table(&key) {
-                let pos = self.entity.block_pos.load();
-                for stack in crate::world::loot::generate_loot_with_context(
-                    loot_table,
-                    0,
-                    &crate::world::loot::LootContextParameters {
-                        world: Some(&world),
-                        ..Default::default()
-                    },
-                ) {
-                    world.drop_stack(&pos, stack);
+            let name = match self.entity.entity_type.resource_name {
+                "command_block_minecart" | "spawner_minecart" => "minecart",
+                name => name,
+            };
+            if let Some(item) = Item::from_registry_key(name) {
+                let mut stack = ItemStack::new(1, item);
+                if let Some(custom_name) = self.entity.custom_name.load().as_ref().clone() {
+                    stack.set_data_component(CustomNameImpl { name: custom_name });
                 }
+                self.entity.spawn_at_location(stack);
             }
         }
 
@@ -217,6 +223,13 @@ impl VehicleEntity {
         }
 
         let new_strength = self.apply_damage_wobble(amount);
+        self.entity.world.load().emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::EntityDamage.name(),
+            self.entity.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: source,
+            },
+        );
 
         let is_creative = source
             .and_then(|s| s.get_player())

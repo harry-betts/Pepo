@@ -32,12 +32,15 @@ impl JavaClient {
             return;
         }
 
-        let lines = vec![
-            sign_data.line_1.to_string(),
-            sign_data.line_2.to_string(),
-            sign_data.line_3.to_string(),
-            sign_data.line_4.to_string(),
-        ];
+        // vanilla `handleSignUpdate` strips formatting codes from every line
+        let stripped = [
+            sign_data.line_1,
+            sign_data.line_2,
+            sign_data.line_3,
+            sign_data.line_4,
+        ]
+        .map(strip_formatting);
+        let lines: Vec<String> = stripped.to_vec();
 
         if let Some(player_arc) = world.get_player_by_uuid(player.gameprofile.id) {
             let mut event = crate::plugin::api::events::block::sign_change::SignChangeEvent::new(
@@ -55,15 +58,28 @@ impl JavaClient {
 
         let text = sign_entity.get_text(sign_data.is_front_text);
 
-        let new_messages = [
-            Box::<str>::from(sign_data.line_1),
-            Box::<str>::from(sign_data.line_2),
-            Box::<str>::from(sign_data.line_3),
-            Box::<str>::from(sign_data.line_4),
-        ];
+        let new_messages = stripped.map(String::into_boxed_str);
 
         text.set_client_messages(&new_messages);
         sign_entity.currently_editing_player().set(None);
         world.update_block_entity(&block_entity);
     }
+}
+
+/// `ChatFormatting.stripFormatting`: removes `§` followed by a colour or style code.
+fn strip_formatting(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{a7}'
+            && chars
+                .peek()
+                .is_some_and(|code| matches!(code.to_ascii_lowercase(), '0'..='9' | 'a'..='f' | 'k'..='o' | 'r'))
+        {
+            chars.next();
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }

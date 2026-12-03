@@ -13,6 +13,20 @@ pub mod piston_head;
 
 const MAX_MOVABLE_BLOCKS: usize = 12;
 
+/// The positional half of vanilla `PistonBaseBlock.isPushable`: inside the build height and world border, and not
+/// pushed out of the bottom or top of the world.
+pub(crate) fn in_push_bounds(world: &World, pos: BlockPos, motion: BlockDirection) -> bool {
+    let y = pos.0.y;
+    world.is_in_height_limit(y)
+        && !(motion == BlockDirection::Down && y == world.get_bottom_y())
+        && !(motion == BlockDirection::Up && y == world.get_top_y())
+        && world
+            .worldborder
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_block(pos.0.x, pos.0.z)
+}
+
 pub struct PistonHandler<'a> {
     world: &'a World,
     pos_from: BlockPos,
@@ -51,13 +65,15 @@ impl<'a> PistonHandler<'a> {
         self.broken_blocks.clear();
         let (block, block_state) = self.world.get_block_and_state(&self.pos_to);
 
-        if !PistonBlock::is_movable(
-            block,
-            block_state,
-            self.motion_direction,
-            false,
-            self.piston_direction,
-        ) {
+        if !(in_push_bounds(self.world, self.pos_to, self.motion_direction)
+            && PistonBlock::is_movable(
+                block,
+                block_state,
+                self.motion_direction,
+                false,
+                self.piston_direction,
+            ))
+        {
             if self.retracted && block_state.piston_behavior == PistonBehavior::Destroy {
                 self.broken_blocks.push(self.pos_to);
                 return true;
@@ -104,7 +120,9 @@ impl<'a> PistonHandler<'a> {
         if block_state.is_air() {
             return true;
         }
-        if !PistonBlock::is_movable(block, block_state, self.motion_direction, false, dir) {
+        if !(in_push_bounds(self.world, pos, self.motion_direction)
+            && PistonBlock::is_movable(block, block_state, self.motion_direction, false, dir))
+        {
             return true;
         }
         if self.is_piston_head_or_base(pos) {
@@ -123,6 +141,7 @@ impl<'a> PistonHandler<'a> {
             let (next_block, next_state) = self.world.get_block_and_state(&block_pos);
             if next_state.is_air()
                 || !Self::is_adjacent_block_stuck(block2, next_block)
+                || !in_push_bounds(self.world, block_pos, self.motion_direction)
                 || !PistonBlock::is_movable(
                     next_block,
                     next_state,
@@ -169,13 +188,15 @@ impl<'a> PistonHandler<'a> {
             {
                 return true;
             }
-            if !PistonBlock::is_movable(
-                block,
-                block_state,
-                self.motion_direction,
-                true,
-                self.motion_direction,
-            ) || self.is_piston_head_or_base(block_pos2)
+            if !in_push_bounds(self.world, block_pos2, self.motion_direction)
+                || !PistonBlock::is_movable(
+                    block,
+                    block_state,
+                    self.motion_direction,
+                    true,
+                    self.motion_direction,
+                )
+                || self.is_piston_head_or_base(block_pos2)
             {
                 return false;
             }

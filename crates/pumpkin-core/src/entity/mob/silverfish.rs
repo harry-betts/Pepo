@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use pumpkin_data::BlockState;
 use pumpkin_data::damage::DamageType;
@@ -17,9 +17,8 @@ use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
-        melee_attack::MeleeAttackGoal, revenge::RevengeGoal,
-        silverfish_merge::SilverfishMergeWithStoneGoal, swim::SwimGoal,
+        climb_on_top_of_powder_snow::ClimbOnTopOfPowderSnowGoal, melee_attack::MeleeAttackGoal,
+        revenge::RevengeGoal, silverfish_merge::SilverfishMergeWithStoneGoal, swim::SwimGoal,
     },
     mob::{Mob, MobEntity},
 };
@@ -39,23 +38,14 @@ impl SilverfishEntity {
             wake_up_friends_ticks: AtomicI32::new(0),
         };
         let mob_arc = Arc::new(silverfish);
-        let mob_weak: Weak<dyn Mob> = {
-            let mob_arc: Arc<dyn Mob> = mob_arc.clone();
-            Arc::downgrade(&mob_arc)
-        };
-
         {
             let goal_selector = &mob_arc.entity.goals_selector;
             let target_selector = &mob_arc.entity.target_selector;
 
-            goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            goal_selector.add_goal(1, Box::new(SwimGoal::default()));
+            goal_selector.add_goal(1, Box::new(ClimbOnTopOfPowderSnowGoal));
             goal_selector.add_goal(4, Box::new(MeleeAttackGoal::new(1.0, false)));
             goal_selector.add_goal(5, Box::new(SilverfishMergeWithStoneGoal::new()));
-            goal_selector.add_goal(
-                8,
-                LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 8.0),
-            );
-            goal_selector.add_goal(8, Box::new(RandomLookAroundGoal::default()));
 
             target_selector.add_goal(1, Box::new(RevengeGoal::new(true).alerting_others()));
             hunting::apply(target_selector, &mob_arc.entity, SILVERFISH_HUNTS);

@@ -1620,6 +1620,10 @@ impl ScreenHandler for CraftingTableScreenHandler {
         self.default_on_closed(player);
         self.drop_inventory(player, self.crafting_inventory.clone());
     }
+    /// `CraftingMenu.canTakeItemForPickAll`: a double click never collects from the result slot.
+    fn can_take_item_for_pick_all(&self, _stack: &ItemStack, slot_index: usize) -> bool {
+        slot_index != 0
+    }
     fn quick_move(&mut self, player: &dyn InventoryPlayer, slot_index: i32) -> ItemStack {
         let slot = self.get_behaviour().slots[slot_index as usize].clone();
         if slot.has_stack() {
@@ -1663,8 +1667,11 @@ impl ScreenHandler for CraftingTableScreenHandler {
             drop(slot_stack);
             if stack.is_empty() {
                 slot.set_stack_prev(ItemStack::EMPTY.clone(), stack_prev.clone());
-            } else {
+            } else if slot_index == 0 {
                 slot.mark_dirty();
+            } else {
+                // vanilla shrinks the slot's own stack in place: the partial move must be written back
+                slot.set_stack(stack.clone());
             }
             if stack.item_count == stack_prev.item_count {
                 return ItemStack::EMPTY.clone();

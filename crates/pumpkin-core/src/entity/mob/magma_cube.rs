@@ -38,6 +38,10 @@ impl MagmaCubeEntity {
 }
 
 impl CustomSound for MagmaCubeEntity {
+    fn sound_volume(&self) -> f32 {
+        0.4 * self.slime.get_size() as f32
+    }
+
     fn death_sound(&self) -> Option<Sound> {
         let size = self.slime.get_size();
         Some(if size == 1 {
@@ -104,6 +108,23 @@ impl Mob for MagmaCubeEntity {
 
     fn mob_metadata(&self) -> Option<crate::entity::mob::MobMetadata> {
         self.slime.mob_metadata()
+    }
+
+    fn as_custom_sound(&self) -> Option<&dyn CustomSound> {
+        Some(self)
+    }
+
+    /// Vanilla `MagmaCube.jumpFromGround`: bigger cubes jump higher.
+    fn on_jump_from_ground(&self) {
+        let entity = &self.slime.get_mob_entity().living_entity.entity;
+        let velocity = entity.velocity.load();
+        entity
+            .velocity
+            .store(pumpkin_util::math::vector3::Vector3::new(
+                velocity.x,
+                velocity.y + f64::from(self.slime.get_size() as f32 * 0.1),
+                velocity.z,
+            ));
     }
 
     fn mob_tick(&self, caller: &dyn EntityBase) {

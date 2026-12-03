@@ -25,12 +25,13 @@ impl JavaClient {
         );
         server.plugin_manager.fire_blocking(server, &mut event);
 
+        // vanilla: only a refusal of a required pack disconnects
         if server.advanced_config.resource_pack.java.force
-            && (result == PlayResourcePackResult::Declined
-                || result == PlayResourcePackResult::DownloadFail)
+            && result == PlayResourcePackResult::Declined
         {
-            self.try_kick(&TextComponent::text(
-                "You must accept the resource pack to play on this server.",
+            self.try_kick(&TextComponent::translate(
+                "multiplayer.requiredTexturePrompt.disconnect",
+                [],
             ));
         }
     }

@@ -28,6 +28,7 @@ impl JavaClient {
         let use_max = packet.use_max_items;
 
         // Vanilla `handlePlaceRecipe`: ignored for spectators and for a stale container id.
+        player.update_last_action_time();
         if player.gamemode.load() == GameMode::Spectator {
             return;
         }
@@ -69,6 +70,9 @@ impl JavaClient {
             let handler = screen_handler_arc
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !handler.can_use(player.as_ref()) {
+                return;
+            }
             let window_type = handler.window_type();
             let slot_index = match window_type {
                 Some(WindowType::Crafting) | None => 1,

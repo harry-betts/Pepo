@@ -15,7 +15,7 @@ use pumpkin_world::world::BlockFlags;
 use crate::block::{GetStateForNeighborUpdateArgs, can_support_center};
 use crate::{
     block::{
-        BlockIsReplacing,
+        BlockIsReplacing, OnProjectileHitArgs,
         registry::BlockActionResult,
         {BlockBehaviour, CanPlaceAtArgs, CanUpdateAtArgs, NormalUseArgs, OnPlaceArgs},
     },
@@ -26,6 +26,20 @@ use crate::{
 pub struct CandleBlock;
 
 impl BlockBehaviour for CandleBlock {
+    /// Vanilla `AbstractCandleBlock.onProjectileHit`: a burning projectile lights the candle.
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        let mut properties = CandleLikeProperties::from_state_id(args.state.id);
+        if !args.projectile.get_entity().is_on_fire() || properties.lit || properties.waterlogged {
+            return;
+        }
+        properties.lit = true;
+        args.world.set_block_state(
+            args.position,
+            properties.to_state_id(args.block),
+            BlockFlags::NOTIFY_ALL,
+        );
+    }
+
     /// Vanilla `AbstractCandleBlock.onExplosionHit`: a wind charge puts a lit candle out.
     fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
         let mut properties =

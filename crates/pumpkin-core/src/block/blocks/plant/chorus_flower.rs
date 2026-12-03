@@ -58,8 +58,10 @@ impl BlockBehaviour for ChorusFlowerBlock {
     }
 
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
-        args.world
-            .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
+        if crate::block::projectile_may_break(args.world, args.projectile) {
+            args.world
+                .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
+        }
     }
 
     fn random_tick(&self, args: RandomTickArgs<'_>) {

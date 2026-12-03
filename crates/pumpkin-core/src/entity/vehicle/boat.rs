@@ -48,6 +48,8 @@ pub struct BoatEntity {
     land_friction: AtomicCell<f32>,
     last_yd: AtomicCell<f64>,
     ticks_underwater: AtomicCell<f32>,
+    /// Vanilla `DATA_ID_BUBBLE_TIME`: ticks left before a bubble column throws the boat.
+    bubble_time: AtomicCell<i32>,
     left_paddle_moving: AtomicBool,
     right_paddle_moving: AtomicBool,
     /// The 27 slots of a chest boat or chest raft (`AbstractChestBoat`).
@@ -72,6 +74,7 @@ impl BoatEntity {
             land_friction: AtomicCell::new(0.0),
             last_yd: AtomicCell::new(0.0),
             ticks_underwater: AtomicCell::new(0.0),
+            bubble_time: AtomicCell::new(0),
             left_paddle_moving: AtomicBool::new(false),
             right_paddle_moving: AtomicBool::new(false),
         }
@@ -113,6 +116,78 @@ impl BoatEntity {
 
     fn send_wobble_metadata(&self) {
         self.vehicle.send_wobble_metadata();
+    }
+
+    /// The drag direction of a bubble column whose surface the boat sits on (vanilla `onAboveBubbleColumn`).
+    fn surface_bubble_column(&self) -> Option<bool> {
+        let entity = &self.vehicle.entity;
+        let world = entity.world.load();
+        let bb = entity.bounding_box.load();
+        let y = bb.min.y.floor() as i32;
+        for x in (bb.min.x.floor() as i32)..(bb.max.x.ceil() as i32) {
+            for z in (bb.min.z.floor() as i32)..(bb.max.z.ceil() as i32) {
+                let pos = BlockPos::new(x, y, z);
+                let (block, state_id) = world.get_block_and_state_id(&pos);
+                if block == &Block::BUBBLE_COLUMN && world.get_block_state(&pos.up()).is_air() {
+                    return Some(
+                        pumpkin_data::block_properties::BubbleColumnLikeProperties::from_state_id(
+                            state_id,
+                        )
+                        .r#drag,
+                    );
+                }
+            }
+        }
+        None
+    }
+
+    fn set_bubble_time(&self, time: i32) {
+        self.bubble_time.store(time);
+        self.vehicle.entity.set_synced_data(
+            pumpkin_data::tracked_data::boat::ID_BUBBLE_TIME,
+            pumpkin_protocol::codec::var_int::VarInt(time),
+        );
+    }
+
+    /// Vanilla `AbstractBoat.tickBubbleColumn`: after 60 ticks on a column the boat is sunk (its riders thrown out) or
+    /// tossed up.
+    fn tick_bubble_column(&self) {
+        let time = self.bubble_time.load();
+        let Some(drag) = self.surface_bubble_column() else {
+            if time != 0 {
+                self.set_bubble_time(0);
+            }
+            return;
+        };
+        let time = if time == 0 { 59 } else { time - 1 };
+        self.set_bubble_time(time);
+        if time != 0 {
+            return;
+        }
+        let entity = &self.vehicle.entity;
+        // the ids first: `remove_passenger` locks the list again
+        let passengers: Vec<(i32, bool)> = entity
+            .passengers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .map(|p| (p.get_entity().entity_id, p.get_player().is_some()))
+            .collect();
+        let mut v = entity.velocity.load();
+        if drag {
+            v.y -= 0.7;
+            for (id, _) in &passengers {
+                entity.remove_passenger(*id);
+            }
+        } else {
+            v.y = if passengers.iter().any(|(_, player)| *player) {
+                2.7
+            } else {
+                0.6
+            };
+        }
+        entity.velocity.store(v);
+        entity.velocity_dirty.store(true, Ordering::SeqCst);
     }
 
     /// Water fluid (`FluidTags.WATER`) at `pos` and its height (`FluidState.getHeight`).
@@ -424,6 +499,7 @@ impl EntityBase for BoatEntity {
         self.status.store(self.compute_status(caller));
         self.vehicle.tick();
         self.vehicle.entity.tick(caller, server);
+        self.tick_bubble_column();
         let unmanned = self
             .vehicle
             .entity
@@ -522,11 +598,15 @@ impl EntityBase for BoatEntity {
         &self,
         _caller: &dyn EntityBase,
         amount: f32,
-        _damage_type: DamageType,
+        damage_type: DamageType,
         _position: Option<Vector3<f64>>,
         source: Option<&dyn EntityBase>,
-        _cause: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
     ) -> bool {
+        // vanilla `VehicleEntity.hurtServer`
+        if self.vehicle.entity.is_invulnerable_to(&damage_type, cause) {
+            return false;
+        }
         let was_alive = self.vehicle.entity.is_alive();
         let damaged = self.vehicle.damage_with_context(amount, source);
 

@@ -595,10 +595,13 @@ impl ScreenHandler for AnvilScreenHandler {
         player: &dyn InventoryPlayer,
     ) {
         let pickup_all = action_type == pumpkin_protocol::java::server::play::SlotActionType::PickupAll;
+        // the end of a drag (clicked "outside") is what writes the dragged slots
+        let drag_end = action_type == pumpkin_protocol::java::server::play::SlotActionType::QuickCraft
+            && button & 3 == 2;
         self.internal_on_slot_click(slot_index, button, action_type, player);
         // vanilla recomputes on every container change (`slotsChanged`): a double-click `PICKUP_ALL` started on any
         // slot can drain the input slots, and the result must follow
-        let touches_inputs = matches!(slot_index, 0..=2) || pickup_all;
+        let touches_inputs = matches!(slot_index, 0..=2) || pickup_all || drag_end;
         if touches_inputs {
             self.create_result(player.has_infinite_materials());
             self.send_content_updates();

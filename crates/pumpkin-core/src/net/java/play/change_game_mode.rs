@@ -7,8 +7,14 @@ impl JavaClient {
         player: &Arc<Player>,
         change_game_mode: &SChangeGameMode,
     ) {
-        if player.permission_lvl.load() >= PermissionLvl::Two {
-            player.set_gamemode(change_game_mode.game_mode);
+        if player.permission_lvl.load() < PermissionLvl::Two {
+            warn!(
+                "Player {} tried to change game mode to {} without required permissions",
+                player.gameprofile.name,
+                change_game_mode.game_mode.name()
+            );
+        } else if player.set_gamemode(change_game_mode.game_mode) {
+            // vanilla `logGamemodeChange`: only for an actual change
             let gamemode_string = format!("gameMode.{}", change_game_mode.game_mode.name());
             player.send_system_message(&TextComponent::translate_cross(
                 translation::java::COMMANDS_GAMEMODE_SUCCESS_SELF,

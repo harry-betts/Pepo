@@ -117,6 +117,7 @@ impl ItemBehaviour for SpearItem {
             );
         }
         player.last_attacked_ticks.store(0, Ordering::Relaxed);
+        crate::enchantment::EnchantmentHelper::on_post_piercing_attack(player);
 
         let position = player.position();
         if hit_something && let Some(sound) = piercing.hit_sound.as_ref() {

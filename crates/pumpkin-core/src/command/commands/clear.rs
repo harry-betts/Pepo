@@ -110,75 +110,58 @@ fn clear_inventory(
     max_count: i32,
 ) -> Result<i32, CommandSyntaxError> {
     let mut total_count = 0;
+    // Vanilla `CommandResponseTracker`: success feedback names the only player that had
+    // matching items, else counts those players.
+    let mut matched_players = 0;
+    let mut matched = None;
 
     for player in players {
-        total_count += clear_player(player, predicate, max_count);
+        let count = clear_player(player, predicate, max_count);
+        total_count += count;
+        if count != 0 {
+            matched_players += 1;
+            matched = Some(player);
+        }
     }
 
-    if total_count == 0 {
-        if players.len() == 1 {
+    let Some(matched) = matched else {
+        return if players.len() == 1 {
             Err(ERROR_SINGLE.create_without_context(players[0].get_display_name()))
         } else {
             Err(ERROR_MULTIPLE
                 .create_without_context(TextComponent::text(players.len().to_string())))
-        }
-    } else {
-        if max_count == 0 {
-            if players.len() == 1 {
-                let player_name = players[0].get_display_name();
-                source.send_feedback(
-                    TextComponent::translate_cross(
-                        translation::java::COMMANDS_CLEAR_TEST_SINGLE,
-                        translation::java::COMMANDS_CLEAR_TEST_SINGLE,
-                        [
-                            TextComponent::text(total_count.to_string()),
-                            player_name,
-                        ],
-                    ),
-                    true,
-                );
-            } else {
-                source.send_feedback(
-                    TextComponent::translate_cross(
-                        translation::java::COMMANDS_CLEAR_TEST_MULTIPLE,
-                        translation::java::COMMANDS_CLEAR_TEST_MULTIPLE,
-                        [
-                            TextComponent::text(total_count.to_string()),
-                            TextComponent::text(players.len().to_string()),
-                        ],
-                    ),
-                    true,
-                );
-            }
-        } else if players.len() == 1 {
-            let player_name = players[0].get_display_name();
-            source.send_feedback(
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_CLEAR_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_CLEAR_SUCCESS_SINGLE,
-                    [
-                        TextComponent::text(total_count.to_string()),
-                        player_name,
-                    ],
-                ),
-                true,
-            );
-        } else {
-            source.send_feedback(
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_CLEAR_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_CLEAR_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text(total_count.to_string()),
-                        TextComponent::text(players.len().to_string()),
-                    ],
-                ),
-                true,
-            );
-        }
+        };
+    };
 
-        Ok(total_count)
-    }
+    let (single_key, multiple_key) = if max_count == 0 {
+        (
+            translation::java::COMMANDS_CLEAR_TEST_SINGLE,
+            translation::java::COMMANDS_CLEAR_TEST_MULTIPLE,
+        )
+    } else {
+        (
+            translation::java::COMMANDS_CLEAR_SUCCESS_SINGLE,
+            translation::java::COMMANDS_CLEAR_SUCCESS_MULTIPLE,
+        )
+    };
+    let (key, subject) = if matched_players == 1 {
+        (single_key, matched.get_display_name())
+    } else {
+        (
+            multiple_key,
+            TextComponent::text(matched_players.to_string()),
+        )
+    };
+    source.send_feedback(
+        TextComponent::translate_cross(
+            key,
+            key,
+            [TextComponent::text(total_count.to_string()), subject],
+        ),
+        true,
+    );
+
+    Ok(total_count)
 }
 
 #[derive(Clone, Copy)]

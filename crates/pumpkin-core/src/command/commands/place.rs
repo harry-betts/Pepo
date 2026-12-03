@@ -59,6 +59,10 @@ static STRUCTURE_INVALID: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_PLACE_STRUCTURE_INVALID,
     "commands.place.structure.invalid",
 );
+static STRUCTURE_FAILED: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_PLACE_STRUCTURE_FAILED,
+    "commands.place.structure.failed",
+);
 static NOT_LOADED_ERROR: CommandErrorType<0> = CommandErrorType::new(
     translation::java::ARGUMENT_POS_UNLOADED,
     translation::java::ARGUMENT_POS_UNLOADED,
@@ -419,10 +423,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                     LiquidSettings::ApplyWaterlog,
                     &pool_alias_lookup,
                 )
-                .ok_or_else(|| {
-                    JIGSAW_FAILED
-                        .create_without_context(TextComponent::text(structure_name.clone()))
-                })?;
+                .ok_or_else(|| STRUCTURE_FAILED.create_without_context())?;
 
                 let collector = position
                     .collector
@@ -461,8 +462,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         block_pos.0.z >> 4,
                     )
                 {
-                    return Err(STRUCTURE_INVALID
-                        .create_without_context(TextComponent::text(structure_name.clone())));
+                    return Err(STRUCTURE_FAILED.create_without_context());
                 }
 
                 let position = pumpkin_world::generation::structure::generate_structure_position(
@@ -485,10 +485,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         structure_key: Some(key),
                     },
                 )
-                .ok_or_else(|| {
-                    STRUCTURE_INVALID
-                        .create_without_context(TextComponent::text(structure_name.clone()))
-                })?;
+                .ok_or_else(|| STRUCTURE_FAILED.create_without_context())?;
 
                 let mut collector = position
                     .collector

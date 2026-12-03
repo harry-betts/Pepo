@@ -86,6 +86,34 @@ impl EntityBase for LeashKnotEntity {
         None
     }
 
+    fn can_hit(&self) -> bool {
+        self.entity.is_alive()
+    }
+
+    /// Vanilla `BlockAttachedEntity.hurtServer` with `LeashFenceKnotEntity.dropItem`: any hit unties the knot; the leashed
+    /// mobs notice the missing holder on their own tick.
+    fn damage_with_context(
+        &self,
+        _caller: &dyn EntityBase,
+        _amount: f32,
+        damage_type: pumpkin_data::damage::DamageType,
+        _position: Option<Vector3<f64>>,
+        _source: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
+    ) -> bool {
+        if self.entity.is_removed() || self.entity.is_invulnerable_to(&damage_type, cause) {
+            return false;
+        }
+        let world = self.entity.world.load();
+        world.play_sound(
+            Sound::ItemLeadUntied,
+            SoundCategory::Neutral,
+            &self.entity.pos.load(),
+        );
+        self.entity.remove();
+        true
+    }
+
     /// Vanilla `LeashFenceKnotEntity.getAddEntityPacket`: the spawn position is the fence's block position (lower corner).
     fn send_java_spawn_packet(&self, client: &crate::net::java::JavaClient) {
         let mut spawn_packet = self.entity.create_spawn_packet();
@@ -124,7 +152,13 @@ impl EntityBase for LeashKnotEntity {
         }
     }
 
-    fn interact(&self, player: &Arc<Player>, _item_stack: &mut ItemStack) -> bool {
+    fn interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        if item_stack.item.id == pumpkin_data::item::Item::SHEARS.id
+            && crate::item::items::shears::shear_off_all_leashes(self, player.sound_source())
+        {
+            let _ = player.damage_item_stack(item_stack, 1);
+            return true;
+        }
         let world = player.world();
         let knot_id = self.entity.entity_id;
         let player_id = player.entity_id();

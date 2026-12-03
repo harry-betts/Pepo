@@ -15,6 +15,7 @@ use pumpkin_data::tag::Taggable;
 use pumpkin_data::tag::WorldgenBiome::MINECRAFT_REDUCE_WATER_AMBIENT_SPAWNS;
 use pumpkin_data::{Block, BlockDirection, BlockState, SpawnFloorPredicate};
 use pumpkin_util::GameMode;
+use pumpkin_util::HeightMap;
 use pumpkin_util::math::get_section_cord;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
@@ -22,7 +23,6 @@ use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::xoroshiro128::Xoroshiro;
 use pumpkin_util::random::{RandomImpl, get_seed};
 use pumpkin_world::chunk::{ChunkData, ChunkHeightmapType};
-use pumpkin_world::generation::proto_chunk::GenerationCache;
 use rand::{RngExt, rng};
 use std::fmt;
 use std::sync::Arc;
@@ -576,9 +576,10 @@ pub fn get_random_pos_within(
     BlockPos::new(x, y, z)
 }
 
+/// `NaturalSpawner.spawnMobsForChunkGeneration`. Runs once the freshly generated chunk is published (see
+/// [`World::spawn_pending_chunk_mobs`]): the spawn predicates read blocks and light from the level.
 pub fn spawn_mobs_for_chunk_generation(
     world: &Arc<World>,
-    cache: &mut dyn GenerationCache,
     biome: &'static Biome,
     chunk_x: i32,
     chunk_z: i32,
@@ -622,9 +623,9 @@ pub fn spawn_mobs_for_chunk_generation(
                     break;
                 }
 
-                let pos = get_top_non_colliding_pos(world, cache, entity_type, x, z);
+                let pos = get_top_non_colliding_pos(world, entity_type, x, z);
 
-                if entity_type.summonable && is_spawn_position_ok_cache(cache, &pos, entity_type) {
+                if entity_type.summonable && is_spawn_position_ok(world, &pos, entity_type) {
                     let width = f64::from(entity_type.dimension[0]);
                     let fx =
                         (f64::from(x)).clamp(f64::from(xo) + width, f64::from(xo) + 16.0 - width);
@@ -648,14 +649,19 @@ pub fn spawn_mobs_for_chunk_generation(
                         entity
                             .get_entity()
                             .set_rotation(rand::random::<f32>() * 360.0, 0.0);
-                        group_data = finalize_spawn(
-                            &entity,
-                            world,
-                            crate::entity::mob::spawn::EntitySpawnReason::ChunkGeneration,
-                            group_data,
-                        );
-                        world.spawn_entity_non_save(entity);
-                        success = true;
+                        // `Mob.checkSpawnRules` and `Mob.checkSpawnObstruction`
+                        if mob_check_spawn_rules(&entity)
+                            && mob_check_spawn_obstruction(&entity, world)
+                        {
+                            group_data = finalize_spawn(
+                                &entity,
+                                world,
+                                crate::entity::mob::spawn::EntitySpawnReason::ChunkGeneration,
+                                group_data,
+                            );
+                            world.spawn_entity_non_save(entity);
+                            success = true;
+                        }
                     }
                 }
 
@@ -670,72 +676,43 @@ pub fn spawn_mobs_for_chunk_generation(
     }
 }
 
+/// `NaturalSpawner.getTopNonCollidingPos`
+#[must_use]
 pub fn get_top_non_colliding_pos(
     world: &World,
-    cache: &dyn GenerationCache,
     entity_type: &'static EntityType,
     x: i32,
     z: i32,
 ) -> BlockPos {
-    let mut y = cache.get_top_y(&entity_type.spawn_restriction.heightmap, x, z);
-    let mut pos_vec = Vector3::new(x, y, z);
+    // `LevelReader.getHeight` is the first free block. No creature uses an ocean floor heightmap.
+    let heightmap = match entity_type.spawn_restriction.heightmap {
+        HeightMap::MotionBlocking => ChunkHeightmapType::MotionBlocking,
+        HeightMap::MotionBlockingNoLeaves => ChunkHeightmapType::MotionBlockingNoLeaves,
+        HeightMap::WorldSurfaceWg
+        | HeightMap::WorldSurface
+        | HeightMap::OceanFloorWg
+        | HeightMap::OceanFloor => ChunkHeightmapType::WorldSurface,
+    };
+    let mut y = world.get_heightmap_height(heightmap, x, z) + 1;
     let min_y = world.min_y;
 
     if world.dimension.has_ceiling {
         loop {
             y -= 1;
-            pos_vec.y = y;
-            if GenerationCache::get_block_state(cache, &pos_vec)
-                .to_state()
-                .is_air()
-                || y <= min_y
-            {
+            if world.get_block_state(&BlockPos::new(x, y, z)).is_air() || y <= min_y {
                 break;
             }
         }
 
         loop {
             y -= 1;
-            pos_vec.y = y;
-            if !GenerationCache::get_block_state(cache, &pos_vec)
-                .to_state()
-                .is_air()
-                || y <= min_y
-            {
+            if !world.get_block_state(&BlockPos::new(x, y, z)).is_air() || y <= min_y {
                 break;
             }
         }
     }
 
-    let pos = BlockPos::new(x, y, z);
-
-    adjust_spawn_position_cache(world, cache, pos, entity_type)
-}
-
-pub fn adjust_spawn_position_cache(
-    world: &World,
-    cache: &dyn GenerationCache,
-    pos: BlockPos,
-    entity_type: &'static EntityType,
-) -> BlockPos {
-    if matches!(
-        entity_type.spawn_restriction.location,
-        SpawnLocation::OnGround
-    ) {
-        let below = pos.down();
-        let state = GenerationCache::get_block_state(cache, &below.0).to_state();
-
-        // vanilla `adjustSpawnPosition`: `isPathfindable(LAND)` (water is, lava is not)
-        let block = Block::from_state_id(state.id);
-        if block != &Block::LAVA
-            && world
-                .block_registry
-                .is_pathfindable(block, state, PathComputationType::Land)
-        {
-            return below;
-        }
-    }
-    pos
+    adjust_spawn_position(world, BlockPos::new(x, y, z), entity_type)
 }
 
 pub fn adjust_spawn_position(
@@ -1317,46 +1294,6 @@ pub const fn category_name(entity_type: &'static EntityType) -> &'static str {
         5 => "water_creature",
         6 => "water_ambient",
         _ => "misc",
-    }
-}
-
-#[must_use]
-pub fn is_spawn_position_ok_cache(
-    cache: &dyn GenerationCache,
-    block_pos: &BlockPos,
-    entity_type: &'static EntityType,
-) -> bool {
-    let pos_vec = block_pos.0;
-    let state = GenerationCache::get_block_state(cache, &pos_vec).to_state();
-
-    match entity_type.spawn_restriction.location {
-        SpawnLocation::InLava => {
-            World::get_fluid_from_state_id(state.id).has_tag(&MINECRAFT_LAVA)
-        }
-        SpawnLocation::InWater => {
-            let above_pos = block_pos.up().0;
-            let above_state = GenerationCache::get_block_state(cache, &above_pos).to_state();
-
-            World::get_fluid_from_state_id(state.id).has_tag(&MINECRAFT_WATER)
-                && !above_state.is_solid_block()
-        }
-        SpawnLocation::OnGround => {
-            let down_pos = block_pos.down().0;
-            let up_pos = block_pos.up().0;
-
-            let down = GenerationCache::get_block_state(cache, &down_pos).to_state();
-            let up = GenerationCache::get_block_state(cache, &up_pos).to_state();
-
-            let is_valid_spawn_below = is_valid_spawn_floor(down, entity_type);
-
-            if is_valid_spawn_below {
-                is_valid_empty_spawn_block(state, entity_type)
-                    && is_valid_empty_spawn_block(up, entity_type)
-            } else {
-                false
-            }
-        }
-        SpawnLocation::Unrestricted => true,
     }
 }
 

@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
 
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::item::Item;
+use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
 use pumpkin_nbt::compound::NbtCompound;
 
@@ -10,11 +13,11 @@ use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::goal::active_target::ActiveTargetGoal;
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::living::LivingEntity;
+use crate::entity::mob::equipment::apply_vindicator_weapon_enchantments;
 use crate::entity::{
-    Entity,
+    Entity, EntityBase,
     ai::goal::{
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
-        melee_attack::MeleeAttackGoal, open_door::OpenDoorGoal, swim::SwimGoal,
+        look_at_entity::LookAtEntityGoal, melee_attack::MeleeAttackGoal, swim::SwimGoal,
         wander_around::WanderAroundGoal,
     },
     mob::{
@@ -89,21 +92,37 @@ impl VindicatorEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
-            goal_selector.add_goal(1, Box::new(OpenDoorGoal::new(false)));
-            goal_selector.add_goal(1, Box::new(ObtainRaidLeaderBannerGoal));
             fleeing::apply(goal_selector, VINDICATOR_FLEES);
-            goal_selector.add_goal(2, Box::new(HoldGroundAttackGoal::new(10.0)));
-            goal_selector.add_goal(3, Box::new(MeleeAttackGoal::new(1.0, true)));
+            goal_selector.add_goal(1, Box::new(ObtainRaidLeaderBannerGoal::default()));
+            goal_selector.add_goal(2, Box::new(raider::RaidDoorBreakGoal::default()));
+            goal_selector.add_goal(3, Box::new(PathfindToRaidGoal::default()));
+            goal_selector.add_goal(3, Box::new(raider::RaidOpenDoorGoal::default()));
+            goal_selector.add_goal(4, Box::new(HoldGroundAttackGoal::new(10.0)));
             goal_selector.add_goal(4, Box::new(LongDistancePatrolGoal::new(0.7, 0.595)));
             goal_selector.add_goal(4, Box::new(RaiderMoveThroughVillageGoal::new(1.05)));
-            goal_selector.add_goal(4, Box::new(PathfindToRaidGoal::default()));
+            goal_selector.add_goal(5, Box::new(MeleeAttackGoal::new(1.0, false)));
             goal_selector.add_goal(5, Box::new(RaiderCelebrationGoal));
-            goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
+            goal_selector.add_goal(8, Box::new(WanderAroundGoal::new(0.6)));
             goal_selector.add_goal(
-                6,
-                LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 8.0),
+                9,
+                Box::new(LookAtEntityGoal::new(
+                    mob_weak.clone(),
+                    &EntityType::PLAYER,
+                    3.0,
+                    1.0,
+                    false,
+                )),
             );
-            goal_selector.add_goal(7, Box::new(RandomLookAroundGoal::default()));
+            goal_selector.add_goal(
+                10,
+                Box::new(LookAtEntityGoal::matching(
+                    mob_weak,
+                    TargetMatch::Mob,
+                    8.0,
+                    0.02,
+                    false,
+                )),
+            );
 
             let target_selector = &mob_arc.mob_entity.target_selector;
             target_selector.add_goal(1, raider::revenge_goal());
@@ -134,6 +153,27 @@ impl Mob for VindicatorEntity {
         Some(self)
     }
 
+    /// Vanilla `Vindicator.customServerAiStep`: paths through doors while inside a raid.
+    fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+        let entity = &self.mob_entity.living_entity.entity;
+        if entity.tick_count.load(Relaxed) % 20 != 0 {
+            return;
+        }
+        let raided = entity
+            .world
+            .load()
+            .raids
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_raid_at(&entity.block_pos.load())
+            .is_some();
+        self.mob_entity
+            .navigator
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .set_can_open_doors(raided);
+    }
+
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         self.write_raider_nbt(nbt);
         if self.johnny.load(Relaxed) {
@@ -158,6 +198,15 @@ impl PatrollingMonster for VindicatorEntity {
 impl Raider for VindicatorEntity {
     fn get_raider_data(&self) -> &RaiderData {
         &self.raider_data
+    }
+
+    fn apply_raid_buffs(&self, wave: i32, enchant_odds: f32) {
+        let mut axe = ItemStack::new(1, &Item::IRON_AXE);
+        if rand::random::<f32>() <= enchant_odds {
+            apply_vindicator_weapon_enchantments(&mut axe, Some(if wave > 5 { 5 } else { 1 }));
+        }
+        self.mob_entity
+            .set_item_slot(&EquipmentSlot::MAIN_HAND, axe);
     }
 
     fn get_celebrate_sound(&self) -> Sound {

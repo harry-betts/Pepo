@@ -43,7 +43,9 @@ impl CommandExecutor for ChangeExecutor {
         let targets = EntityArgumentType::get_entities(context, ARG_TARGETS)?;
         let tag = StringArgumentType::get(context, ARG_NAME)?.to_owned();
 
+        // Vanilla `CommandResponseTracker`: the single message names the only changed target.
         let mut changed = 0;
+        let mut changed_target = None;
         for target in &targets {
             let entity = target.get_entity();
             let success = match self.0 {
@@ -52,15 +54,16 @@ impl CommandExecutor for ChangeExecutor {
             };
             if success {
                 changed += 1;
+                changed_target = Some(target);
             }
         }
 
-        if changed == 0 {
+        let Some(changed_target) = changed_target else {
             return Err(match self.0 {
                 Action::Add => ADD_FAILED_ERROR_TYPE.create_without_context(),
                 Action::Remove => REMOVE_FAILED_ERROR_TYPE.create_without_context(),
             });
-        }
+        };
 
         let (single_key, multiple_key) = match self.0 {
             Action::Add => (
@@ -85,11 +88,11 @@ impl CommandExecutor for ChangeExecutor {
             ),
         };
 
-        let msg = if targets.len() == 1 {
+        let msg = if changed == 1 {
             TextComponent::translate_cross(
                 single_key.0,
                 single_key.1,
-                [TextComponent::text(tag), targets[0].get_display_name()],
+                [TextComponent::text(tag), changed_target.get_display_name()],
             )
         } else {
             TextComponent::translate_cross(
@@ -97,7 +100,7 @@ impl CommandExecutor for ChangeExecutor {
                 multiple_key.1,
                 [
                     TextComponent::text(tag),
-                    TextComponent::text(targets.len().to_string()),
+                    TextComponent::text(changed.to_string()),
                 ],
             )
         };
@@ -136,7 +139,8 @@ impl CommandExecutor for ListExecutor {
             all_tags
                 .iter()
                 .map(|tag| {
-                    TextComponent::text(tag.clone()).color_named(pumpkin_util::text::color::NamedColor::Green)
+                    TextComponent::text(tag.clone())
+                        .color_named(pumpkin_util::text::color::NamedColor::Green)
                 })
                 .collect(),
         );

@@ -1,6 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use crate::entity::player::ClientMove;
+use crate::entity::player::{ClientMove, ClientMoveOutcome};
 
 impl JavaClient {
     pub fn handle_rotation(
@@ -14,7 +14,8 @@ impl JavaClient {
         }
         self.received_movement_this_tick
             .store(true, Ordering::Relaxed);
-        player.apply_client_move(
+        let before = player.get_entity().pos.load().y;
+        let outcome = player.apply_client_move(
             server,
             ClientMove {
                 position: None,
@@ -25,5 +26,8 @@ impl JavaClient {
                 horizontal_collision: rotation.horizontal_collision,
             },
         );
+        if outcome == ClientMoveOutcome::Applied {
+            self.update_floating(player, server, player.get_entity().pos.load().y - before);
+        }
     }
 }

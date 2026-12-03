@@ -1,4 +1,4 @@
-use crate::block::blocks::amethyst::{AmethystBlock, BuddingAmethystBlock};
+use crate::block::blocks::amethyst::{AmethystBlock, BuddingAmethystBlock, FullAmethystBlock};
 use crate::block::blocks::anvil::AnvilBlock;
 use crate::block::blocks::banners::BannerBlock;
 use crate::block::blocks::barrel::BarrelBlock;
@@ -252,6 +252,7 @@ pub fn default_registry() -> Arc<BlockRegistry> {
 
     // Blocks
     manager.register(AnvilBlock);
+    manager.register(FullAmethystBlock);
     manager.register(BeaconBlock);
     manager.register(BedBlock);
     manager.register(StrawBedBlock);
@@ -537,6 +538,77 @@ pub enum BlockPlacingError {
     BlockOutOfWorld,
 }
 
+fn is_game_master_block(block: &Block) -> bool {
+    [
+        &Block::COMMAND_BLOCK,
+        &Block::CHAIN_COMMAND_BLOCK,
+        &Block::REPEATING_COMMAND_BLOCK,
+        &Block::JIGSAW,
+        &Block::STRUCTURE_BLOCK,
+        &Block::TEST_BLOCK,
+        &Block::TEST_INSTANCE_BLOCK,
+    ]
+    .contains(&block)
+}
+
+/// Vanilla `BlockEntityType.onlyOpCanSetNbt` (command blocks are covered by `is_game_master_block`).
+fn only_op_can_set_nbt(block: &Block) -> bool {
+    block == &Block::SPAWNER
+        || block == &Block::TRIAL_SPAWNER
+        || block == &Block::LECTERN
+        || block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_ALL_SIGNS)
+}
+
+/// Vanilla `ScaffoldingBlockItem.updatePlacementContext`: scaffolding placed on scaffolding goes to the end of the
+/// column (or of the horizontal run, at most 7 blocks).
+fn scaffolding_extension(
+    world: &World,
+    player: &Player,
+    use_item_on: &SUseItemOn,
+    start: BlockPos,
+    face: BlockDirection,
+) -> Option<(BlockPos, BlockDirection, BlockIsReplacing)> {
+    let entity = player.get_entity();
+    let direction = if entity.is_sneaking() {
+        if use_item_on.inside_block {
+            face.opposite()
+        } else {
+            face
+        }
+    } else if face == BlockDirection::Up {
+        pumpkin_data::HorizontalFacingExt::to_block_direction(&entity.get_horizontal_facing())
+    } else {
+        BlockDirection::Up
+    };
+    let horizontal = !matches!(direction, BlockDirection::Up | BlockDirection::Down);
+
+    let mut pos = BlockPos(start.0 + direction.to_offset());
+    let mut distance = 0;
+    while distance < 7 {
+        if pos.0.y < world.get_bottom_y() || pos.0.y > world.get_top_y() {
+            break;
+        }
+        let (block, state) = world.get_block_and_state(&pos);
+        if block != &Block::SCAFFOLDING {
+            if !can_replace_with_other_block(block, state) {
+                break;
+            }
+            let replacing = if block == &Block::WATER {
+                use pumpkin_data::block_properties::WaterLikeProperties;
+                BlockIsReplacing::Water(WaterLikeProperties::from_state_id(state.id).level)
+            } else {
+                BlockIsReplacing::None
+            };
+            return Some((pos, direction.opposite(), replacing));
+        }
+        pos = BlockPos(pos.0 + direction.to_offset());
+        if horizontal {
+            distance += 1;
+        }
+    }
+    None
+}
+
 pub(crate) fn can_replace_with_other_block(block: &Block, state: &BlockState) -> bool {
     // Vanilla SnowLayerBlock.canBeReplaced: only a single layer gives way to another item.
     if block == &Block::SNOW {
@@ -646,6 +718,19 @@ impl BlockRegistry {
         let clicked_block_pos = BlockPos(location.0);
         let (clicked_block, clicked_block_state) = world.get_block_and_state(&clicked_block_pos);
 
+        if placed_block == &Block::SCAFFOLDING {
+            let pos = if clicked_block == &Block::SCAFFOLDING
+                || can_replace_with_other_block(clicked_block, clicked_block_state)
+            {
+                clicked_block_pos
+            } else {
+                BlockPos(location.0 + face.to_offset())
+            };
+            if world.get_block(&pos) == &Block::SCAFFOLDING {
+                return scaffolding_extension(world, player, use_item_on, pos, face);
+            }
+        }
+
         let replace_clicked_block = if clicked_block == placed_block {
             self.can_update_at(
                 world,
@@ -738,6 +823,11 @@ impl BlockRegistry {
             _ => {}
         }
 
+        // Vanilla `GameMasterBlockItem.getPlacementState`: only operators in creative place these
+        if is_game_master_block(placed_block) && !player.can_use_game_master_blocks() {
+            return Ok(None);
+        }
+
         if location.0.y + face.to_offset().y < world.get_bottom_y() {
             return Err(BlockPlacingError::BlockOutOfWorld);
         }
@@ -764,13 +854,7 @@ impl BlockRegistry {
         };
 
         if world.is_in_spawn_protection(player, &final_block_pos) {
-            player.send_system_message(&pumpkin_util::text::TextComponent::translate_cross(
-                pumpkin_data::translation::java::BUILD_SPAWN_PROTECTION,
-                pumpkin_data::translation::java::BUILD_SPAWN_PROTECTION,
-                [pumpkin_util::text::TextComponent::text(
-                    player.gameprofile.name.clone(),
-                )],
-            ));
+            crate::net::java::play::send_spawn_protection_message(player, &final_block_pos);
             return Ok(None);
         }
 
@@ -903,6 +987,8 @@ impl BlockRegistry {
         {
             if let Some(block_entity_data) =
                 stack.get_data_component::<pumpkin_data::data_component_impl::BlockEntityDataImpl>()
+                // vanilla `BlockItem.updateCustomBlockEntityTag`: `onlyOpCanSetNbt`
+                && (!only_op_can_set_nbt(placed_block) || player.can_use_game_master_blocks())
                 && let Some(existing_be) = world.get_block_entity(&final_block_pos)
             {
                 let mut nbt = pumpkin_nbt::compound::NbtCompound::new();
@@ -1356,6 +1442,27 @@ impl BlockRegistry {
                 state,
                 position,
                 player,
+            });
+        }
+    }
+
+    pub fn player_will_destroy(
+        &self,
+        world: &Arc<World>,
+        block: &Block,
+        player: &Arc<Player>,
+        position: &BlockPos,
+        server: &Server,
+        state: &BlockState,
+    ) {
+        if let Some(pumpkin_block) = self.get_pumpkin_block(block.id) {
+            pumpkin_block.player_will_destroy(BrokenArgs {
+                block,
+                player,
+                position,
+                server,
+                world,
+                state,
             });
         }
     }

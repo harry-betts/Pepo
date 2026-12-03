@@ -8,6 +8,9 @@ impl JavaClient {
         input: &SPlayerInput,
         server: &Arc<Server>,
     ) {
+        if player.has_client_loaded() {
+            player.update_last_action_time();
+        }
         player.apply_client_input(server, input.input);
     }
 }

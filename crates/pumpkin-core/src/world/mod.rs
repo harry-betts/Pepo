@@ -875,7 +875,7 @@ impl World {
         )));
     }
 
-    fn process_poi_chunks(&self) {
+    fn process_poi_chunks(self: &Arc<Self>) {
         let mut chunks = Vec::new();
         if let Ok(receiver) = self.poi_chunk_receiver.try_lock() {
             for _ in 0..poi_scan::MAX_CHUNKS_PER_TICK {
@@ -890,13 +890,42 @@ impl World {
         if chunks.is_empty() {
             return;
         }
-        let mut storage = self
-            .portal_poi
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for chunk in chunks {
-            poi_scan::scan_chunk(&mut storage, &chunk);
+        {
+            let mut storage = self
+                .portal_poi
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for chunk in &chunks {
+                poi_scan::scan_chunk(&mut storage, chunk);
+            }
         }
+        for chunk in &chunks {
+            self.spawn_pending_chunk_mobs(chunk);
+        }
+    }
+
+    /// Chunk generation creature spawning (vanilla's `SPAWN` chunk status) for a newly generated chunk.
+    fn spawn_pending_chunk_mobs(self: &Arc<Self>, chunk: &ChunkData) {
+        use pumpkin_world::chunk::{PENDING_MOB_SPAWN_KEY, PENDING_MOB_SPAWN_NAMESPACE};
+        if !chunk.has_custom_data(PENDING_MOB_SPAWN_NAMESPACE, PENDING_MOB_SPAWN_KEY)
+            || !self.level.is_chunk_loaded(&Vector2::new(chunk.x, chunk.z))
+        {
+            return;
+        }
+        chunk.remove_custom_data(PENDING_MOB_SPAWN_NAMESPACE, PENDING_MOB_SPAWN_KEY);
+        // Flat and custom generators have no `spawnOriginalMobs`.
+        if !matches!(
+            &**self.level.world_gen.load(),
+            pumpkin_world::generation::generator::WorldGenerator::Noise(_)
+        ) {
+            return;
+        }
+        let biome = chunk
+            .section
+            .get_rough_biome_absolute_y(0, self.get_top_y(), 0)
+            .and_then(Biome::from_id)
+            .unwrap_or(&Biome::PLAINS);
+        natural_spawner::spawn_mobs_for_chunk_generation(self, biome, chunk.x, chunk.z);
     }
 
     fn count_natural_spawn_chunks(&self, player_chunks: impl Iterator<Item = Vector2<i32>>) -> i32 {
@@ -958,7 +987,12 @@ impl World {
             }
         }
 
-        let radius = server.basic_config.spawn_protection;
+        // the management protocol can change it while running
+        let radius = server
+            .management_hub
+            .settings
+            .spawn_protection_radius
+            .load(Relaxed);
         if radius == 0 {
             return false;
         }
@@ -1573,6 +1607,13 @@ impl World {
 
         let players = self.players.load();
         for player in players.iter() {
+            // vanilla `ServerPlayer.acceptsChatMessages`: only with chat visibility "full"
+            if !matches!(
+                player.config.load().chat_mode,
+                crate::entity::player::ChatMode::Enabled
+            ) {
+                continue;
+            }
             let filtered = is_filtered(player);
             tracked.send_to_player(player, filtered, chat_type, sender_name, target_name);
             was_fully_filtered |= filtered && message.is_fully_filtered();
@@ -2209,6 +2250,13 @@ impl World {
         let start = std::time::Instant::now();
 
         self.handling_tick.store(true, Ordering::Release);
+        if server.tick_rate_manager.runs_normally() {
+            let now = self.get_world_age();
+            self.worldborder
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .tick(now);
+        }
         self.level.light_engine.flush_pending(&self.level);
         self.flush_block_updates();
         self.update_active_chunks();
@@ -2594,8 +2642,13 @@ impl World {
                 .push((position, block_state_id));
         }
 
-        // TODO: only send packet to players who have the chunks loaded
-        // TODO: Send light updates to update the wire directly next to a broken block
+        // The water layer is a Bedrock-only packet: do not build it for a Java-only audience
+        let any_bedrock = !block_state_updates_by_chunk_section.is_empty()
+            && self
+                .players
+                .load()
+                .iter()
+                .any(|p| matches!(p.client.as_ref(), ClientPlatform::Bedrock(_)));
         for (chunk_section, updates) in block_state_updates_by_chunk_section {
             if updates.is_empty() {
                 continue;
@@ -2699,7 +2752,7 @@ impl World {
             }
 
             let mut bedrock_water_packets = Vec::new();
-            for (block_pos, block_state_id) in &updates {
+            for (block_pos, block_state_id) in updates.iter().filter(|_| any_bedrock) {
                 let water_state = bedrock_water_state(*block_state_id);
                 let packet = pumpkin_protocol::bedrock::client::CUpdateBlock::with_layer(
                     *block_pos,
@@ -2731,7 +2784,7 @@ impl World {
     }
 
     pub fn tick_environment(self: &Arc<Self>) {
-        let (is_night, time_of_day) = {
+        {
             let mut level_time = self
                 .level_time
                 .lock()
@@ -2783,49 +2836,60 @@ impl World {
                     }
                 }
             }
-            (level_time.is_night(), level_time.time_of_day)
-        };
+        }
 
-        let (should_reset_weather, weather_cycle_enabled) = {
-            let mut weather = self
-                .weather
+        // Vanilla `Level.canHaveWeather`
+        if self.dimension.has_skylight
+            && !self.dimension.has_ceiling
+            && self.dimension.minecraft_name != Dimension::THE_END.minecraft_name
+        {
+            let advance = self.level_info.load().game_rules.advance_weather;
+            self.weather
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if self.dimension.has_skylight {
-                let advance = self.level_info.load().game_rules.advance_weather;
-                weather.tick_weather(self, advance);
-            }
-            (
-                weather.is_raining_level(),
-                self.level_info.load().game_rules.advance_weather,
-            )
-        };
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .tick_weather(self, advance);
+        }
 
         self.update_sleeping_player_list();
+        // Vanilla's clock ticks before the level, so the skip lands exactly on the morning marker: after `tick` here
+        self.tick_sleeping();
+    }
 
-        if self.should_skip_night() && is_night {
+    /// Vanilla `ServerLevel.tick`: enough deep sleepers skip to the next morning, day-time thunderstorms included.
+    fn tick_sleeping(self: &Arc<Self>) {
+        if !self.should_skip_night() {
+            return;
+        }
+        let (advance_time, advance_weather) = {
+            let info = self.level_info.load();
+            (info.game_rules.advance_time, info.game_rules.advance_weather)
+        };
+        if advance_time {
             let level_time = {
                 let mut guard = self
                     .level_time
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                let time = time_of_day + 24000;
+                let time = guard.time_of_day + 24000;
                 guard.set_time(time - time % 24000);
                 guard.clone()
             };
             level_time.send_time(self);
+        }
 
-            for player in self.players.load().iter() {
-                player.wake_up();
+        // Vanilla `wakeUpAllPlayers`: the sleepers are removed first, so waking them announces nothing
+        self.sleep_status.fetch_and(0xFFFF_0000, Relaxed);
+        for player in self.players.load().iter() {
+            if player.is_sleeping() {
+                player.stop_sleep(false);
             }
+        }
 
-            if weather_cycle_enabled && should_reset_weather {
-                let mut weather = self
-                    .weather
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                weather.reset_weather_cycle(self);
-            }
+        if advance_weather && self.is_raining() {
+            self.weather
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .reset_weather_cycle(self);
         }
     }
 
@@ -2887,37 +2951,9 @@ impl World {
         let spawn_list = spawn_list_for_tick(self, &spawn_state, spawn_mobs, spawn_enemies);
 
         // 5. Sequential Chunk Spawners (vanilla `tickSpawningChunks`)
-        if !spawn_list.is_empty() {
-            let mut spawning_chunks = Vec::new();
-            for pos in active_chunks.iter() {
-                if let Some(chunk) = self.level.read_chunk_sync(pos, std::clone::Clone::clone) {
-                    spawning_chunks.push((*pos, chunk));
-                }
-            }
-
-            spawning_chunks.shuffle(&mut rng());
-
-            for (pos, chunk) in spawning_chunks {
-                self.tick_spawning_chunk(pos, &chunk, &spawn_list, &spawn_state);
-            }
-        }
-
-        if spawn_mobs && self.dimension == Dimension::OVERWORLD {
-            self.phantom_spawner.tick(self, spawn_enemies);
-            self.patrol_spawner.tick(self, spawn_enemies);
-            self.cat_spawner.tick(self);
-            self.village_siege.tick(self, spawn_enemies);
-            self.wandering_trader_spawner.tick(self);
-        }
-
-        // 6. Random ticks (vanilla `ServerChunkCache.tickChunks` -> `ServerLevel.tickChunk` per block-ticking chunk).
-        self.random_tick_chunks(&active_chunks);
-
-        // Batch these cheap lookups and atomic increments to avoid waking Rayon
-        // workers for tiny tasks every tick, while retaining parallelism for large sets.
-        let loaded_chunks = self.level.loaded_chunks.clone();
-        // vanilla `ServerChunkCache.tickChunks`: only chunks with a non-spectator player within 128 blocks of the chunk's middle
-        // (`anyPlayerCloseEnoughForSpawning`) gain inhabited time, a force-loaded chunk nobody is near does not
+        // vanilla `ChunkMap.collectSpawningChunks`: only chunks with a non-spectator player within 128 blocks of the
+        // chunk's middle (`anyPlayerCloseEnoughForSpawning`) spawn mobs, get lightning and gain inhabited time; a
+        // force-loaded chunk nobody is near does not
         let near_players: Vec<(f64, f64)> = self
             .players
             .load()
@@ -2928,7 +2964,7 @@ impl World {
                 (pos.x, pos.z)
             })
             .collect();
-        let active_chunks_vec: Vec<_> = active_chunks
+        let near_chunks: Vec<Vector2<i32>> = active_chunks
             .iter()
             .copied()
             .filter(|pos| {
@@ -2938,7 +2974,40 @@ impl World {
                     .any(|(x, z)| (x - mx) * (x - mx) + (z - mz) * (z - mz) < 16384.0)
             })
             .collect();
-        active_chunks_vec
+
+        // Thunder does not depend on the spawn list (vanilla `tickSpawningChunk`)
+        let thundering = self.is_raining() && self.is_thundering();
+        if thundering || !spawn_list.is_empty() {
+            let mut spawning_chunks = Vec::with_capacity(near_chunks.len());
+            for pos in &near_chunks {
+                if let Some(chunk) = self.level.read_chunk_sync(pos, std::clone::Clone::clone) {
+                    spawning_chunks.push((*pos, chunk));
+                }
+            }
+
+            spawning_chunks.shuffle(&mut rng());
+
+            for (pos, chunk) in spawning_chunks {
+                self.tick_spawning_chunk(pos, &chunk, &spawn_list, &spawn_state, thundering);
+            }
+        }
+
+        // 6. Random ticks (vanilla `ServerChunkCache.tickChunks` -> `ServerLevel.tickChunk` per block-ticking chunk).
+        self.random_tick_chunks(&active_chunks);
+
+        // 7. vanilla `tickCustomSpawners`, after the chunk ticks
+        if spawn_mobs && self.dimension == Dimension::OVERWORLD {
+            self.phantom_spawner.tick(self, spawn_enemies);
+            self.patrol_spawner.tick(self, spawn_enemies);
+            self.cat_spawner.tick(self);
+            self.village_siege.tick(self, spawn_enemies);
+            self.wandering_trader_spawner.tick(self);
+        }
+
+        // Batch these cheap lookups and atomic increments to avoid waking Rayon
+        // workers for tiny tasks every tick, while retaining parallelism for large sets.
+        let loaded_chunks = self.level.loaded_chunks.clone();
+        near_chunks
             .par_iter()
             .with_min_len(INHABITED_TIME_BATCH_SIZE)
             .for_each(|pos| {
@@ -3046,8 +3115,7 @@ impl World {
     /// `randomTickSpeed` `random.nextInt(48)` precipitation draws come first, then per randomly-ticking section
     /// `randomTickSpeed` positions from the `randValue` LCG, each followed immediately by the block and fluid callbacks
     /// (they run on the tick thread, sequentially, so one callback sees the changes of the previous one and the shared
-    /// stream is consumed in vanilla order). Precipitation (ice/snow/cauldron fill) is not implemented, only its
-    /// draws are (KNOWN_ISSUES).
+    /// stream is consumed in vanilla order). Precipitation (ice/snow/cauldron fill) is in `precipitation.rs`.
     fn random_tick_chunks(self: &Arc<Self>, active_chunks: &FxHashSet<Vector2<i32>>) {
         let speed = self.level_info.load().game_rules.random_tick_speed.max(0);
         if speed == 0 || active_chunks.is_empty() {
@@ -3603,18 +3671,29 @@ impl World {
         chunk: &Arc<ChunkData>,
         spawn_list: &Vec<&'static MobCategory>,
         spawn_state: &Arc<SpawnState>,
+        thundering: bool,
     ) {
-        //TODO check in simulation distance
-        let (is_raining, is_thundering) = (self.is_raining(), self.is_thundering());
-
-        if is_raining && is_thundering && rng().random_range(0..100_000) == 0 {
+        if thundering && rng().random_range(0..100_000) == 0 {
             self.tick_thunder(chunk_pos);
         }
 
         if spawn_list.is_empty() {
             return;
         }
-        // TODO this.level.canSpawnEntitiesInChunk(chunkPos)
+        // vanilla `canSpawnEntitiesInChunk`: the chunk has to be inside the world border
+        {
+            let border = self
+                .worldborder
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let (x, z) = (chunk_pos.x * 16, chunk_pos.y * 16);
+            if !border.contains(f64::from(x), f64::from(z))
+                || !border.contains(f64::from(x + 15), f64::from(z + 15))
+            {
+                return;
+            }
+        }
+        let is_thundering = self.is_thundering();
         spawn_for_chunk(
             self,
             chunk_pos,
@@ -4428,6 +4507,14 @@ impl World {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         // Send the login packet for our new player
+        let (reduced_debug_info, immediate_respawn, limited_crafting) = {
+            let info = self.level_info.load();
+            (
+                info.game_rules.reduced_debug_info,
+                info.game_rules.immediate_respawn,
+                info.game_rules.limited_crafting,
+            )
+        };
         client
             .send_packet(&CLogin::new(
                 entity_id,
@@ -4454,9 +4541,9 @@ impl World {
                     .simulation_distance
                     .get()
                     .into(), // TODO: sim view dinstance
-                false,
-                true,
-                false,
+                reduced_debug_info,
+                !immediate_respawn,
+                limited_crafting,
                 PlayerSpawnData::new(
                     self.dimension.clone(),
                     biome::hash_seed(self.level.seed.0), // seed
@@ -5101,12 +5188,36 @@ impl World {
                 .init_client(client);
         }
 
-        // TODO: World spawn (compass stuff)
+        // Vanilla `PlayerList.sendLevelInfo`: time, weather, chunk load start, tick rate (the callers send the spawn
+        // position)
+        player.send_time(self);
+        let (is_raining, rain_level, thunder_level) = {
+            let weather = self
+                .weather
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            (
+                weather.is_raining_level(),
+                weather.rain_level,
+                weather.thunder_level,
+            )
+        };
+        if is_raining {
+            player.try_send_client_packet(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
+            player.try_send_client_packet(&CGameEvent::new(GameEvent::RainLevelChange, rain_level));
+            player.try_send_client_packet(&CGameEvent::new(
+                GameEvent::ThunderLevelChange,
+                thunder_level,
+            ));
+        }
 
         if let ClientPlatform::Java(client) = player.client.as_ref()
             && client.version.load() >= JavaMinecraftVersion::V_1_20_2
         {
             player.try_send_client_packet(&CGameEvent::new(GameEvent::StartWaitingChunks, 0.0));
+        }
+        if let Some(server) = self.server.upgrade() {
+            server.tick_rate_manager.send_level_info(player);
         }
 
         player.send_client_information();
@@ -5117,8 +5228,6 @@ impl World {
 
         chunker::update_position(player);
         // Update commands
-
-        player.set_health(20.0);
     }
 
     pub fn explode(
@@ -5705,7 +5814,8 @@ impl World {
         player.get_entity().set_rotation(yaw, pitch);
         player.get_entity().last_pos.store(position);
 
-        // TODO: difficulty, exp bar, status effect
+        // experience is resent by `last_sent_xp` below; a new player has no effects
+        player.send_difficulty_update();
 
         // Registered after positioning; a same-dimension respawn keeps its client entities.
         if target_world.uuid == self.uuid {
@@ -5797,12 +5907,14 @@ impl World {
     pub fn should_skip_night(&self) -> bool {
         let players = self.players.load();
 
+        // Vanilla `SleepStatus`: spectators do not count
         let eligible_players: Vec<_> = players
             .iter()
             .filter(|player| {
-                !player
-                    .sleeping_ignored
-                    .load(std::sync::atomic::Ordering::Relaxed)
+                !player.is_spectator()
+                    && !player
+                        .sleeping_ignored
+                        .load(std::sync::atomic::Ordering::Relaxed)
             })
             .collect();
         let player_count = eligible_players.len();
@@ -5818,12 +5930,13 @@ impl World {
             return false;
         }
 
+        // above 100 percent more sleepers are needed than there are players: nights are never skipped
         let sleep_percentage = self
             .level_info
             .load()
             .game_rules
             .players_sleeping_percentage
-            .clamp(0, 100);
+            .max(0);
         let required_sleeping =
             ((player_count as f64 * sleep_percentage as f64) / 100.0).ceil() as usize;
         let required_sleeping = required_sleeping.max(1);
@@ -7223,11 +7336,7 @@ impl World {
         if let Some(player) = cause
             && self.is_in_spawn_protection(player, position)
         {
-            player.send_system_message(&TextComponent::translate_cross(
-                pumpkin_data::translation::java::BUILD_SPAWN_PROTECTION,
-                pumpkin_data::translation::java::BUILD_SPAWN_PROTECTION,
-                [TextComponent::text(player.gameprofile.name.clone())],
-            ));
+            crate::net::java::play::send_spawn_protection_message(player, position);
             return None;
         }
 
@@ -7285,6 +7394,21 @@ impl World {
                 broken_block_state.id,
             );
         }
+
+        // vanilla `Block.playerWillDestroy`; it may change the state the loot table reads (decorated pot `cracked`)
+        if let Some(player) = cause
+            && let Some(server) = self.server.upgrade()
+        {
+            self.block_registry.player_will_destroy(
+                self,
+                broken_block,
+                player,
+                position,
+                &server,
+                broken_block_state,
+            );
+        }
+        let broken_block_state = self.get_block_state(position);
 
         if event.drop {
             flags.remove(BlockFlags::SKIP_DROPS);
@@ -8038,7 +8162,30 @@ impl World {
             self.sync_world_event(world_event, position, data);
             return;
         }
-        self.broadcast_packet_all(&CWorldEvent::new(world_event as i32, position, data, true));
+        // Vanilla sends it to every player of the server; in this level a far source is moved to 32 blocks
+        // from the player towards it, elsewhere the player's own position is sent.
+        let center = position.to_centered_f64();
+        let event_id = world_event as i32;
+        let send = |world: &Self| {
+            for player in world.players.load().iter() {
+                let pos = player.position();
+                let sent = if world.uuid != self.uuid {
+                    BlockPos::floored_v(pos)
+                } else if pos.squared_distance_to_vec(&center) < 1024.0 {
+                    position
+                } else {
+                    BlockPos::floored_v(pos + (center - pos).normalize() * 32.0)
+                };
+                player.try_send_client_packet(&CWorldEvent::new(event_id, sent, data, true));
+            }
+        };
+        if let Some(server) = self.server.upgrade() {
+            for world in server.worlds.load().iter() {
+                send(world);
+            }
+        } else {
+            send(self);
+        }
     }
 
     pub fn set_block_destroy_stage(&self, entity_id: i32, location: BlockPos, stage: i8) {
@@ -9293,7 +9440,11 @@ impl World {
         Self::broadcast_bedrock_grouped(be_packet, bedrock_recipients.into_iter());
     }
 
-    pub fn emit_game_event(&self, event_key: impl Into<String>, position: Vector3<f64>) {
+    pub fn emit_game_event(
+        &self,
+        event_key: impl AsRef<str> + Into<String>,
+        position: Vector3<f64>,
+    ) {
         self.emit_game_event_with_context(
             event_key,
             position,
@@ -9305,17 +9456,27 @@ impl World {
 
     pub fn emit_game_event_with_context(
         &self,
-        event_key: impl Into<String>,
+        event_key: impl AsRef<str> + Into<String>,
         position: Vector3<f64>,
         context: &game_event::GameEventContext<'_>,
     ) {
+        // Without a plugin listening, skip the event object and its `String`: this runs for every step and block change
+        let server = self.server.upgrade().filter(|server| {
+            server
+                .plugin_manager
+                .has_handlers::<crate::plugin::api::events::world::generic_game::GenericGameEvent>()
+        });
+        let Some(server) = server else {
+            if let Some(kind) = pumpkin_data::game_event::GameEvent::from_name(event_key.as_ref()) {
+                self.post_game_event(kind, position, context);
+            }
+            return;
+        };
         let mut event = crate::plugin::api::events::world::generic_game::GenericGameEvent::new(
             event_key.into(),
             position,
         );
-        if let Some(server) = self.server.upgrade() {
-            server.plugin_manager.fire_blocking(&server, &mut event);
-        }
+        server.plugin_manager.fire_blocking(&server, &mut event);
         if event.cancelled {
             return;
         }
@@ -9772,11 +9933,12 @@ impl WorldPortalExt for WorldPortal {
     fn spawn_mobs_for_chunk_generation(
         &self,
         cache: &mut dyn GenerationCache,
-        biome: &'static Biome,
-        chunk_x: i32,
-        chunk_z: i32,
+        _biome: &'static Biome,
+        _chunk_x: i32,
+        _chunk_z: i32,
     ) {
-        natural_spawner::spawn_mobs_for_chunk_generation(&self.0, cache, biome, chunk_x, chunk_z);
+        // The chunk is not part of the level yet; `World::spawn_pending_chunk_mobs` spawns once it is.
+        cache.get_center_chunk_mut().pending_mob_spawn = true;
     }
 
     fn spawn_structure_entities(&self, entities: Vec<(NbtCompound, &'static Biome)>) {

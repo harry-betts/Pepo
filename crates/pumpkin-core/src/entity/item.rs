@@ -40,6 +40,8 @@ pub struct ItemEntity {
     entity: Entity,
     item_age: AtomicI32,
     thrower: crossbeam::atomic::AtomicCell<Option<uuid::Uuid>>,
+    /// Vanilla `target` (NBT `Owner`): when set, only this player can pick the item up.
+    target: crossbeam::atomic::AtomicCell<Option<uuid::Uuid>>,
     // These cannot be atomic values because we mutate their state based on what they are; we run
     // into the ABA problem
     item_stack: Mutex<ItemStack>,
@@ -121,6 +123,7 @@ impl ItemEntity {
             item_stack: Mutex::new(item_stack),
             item_age: AtomicI32::new(0),
             thrower: crossbeam::atomic::AtomicCell::new(None),
+            target: crossbeam::atomic::AtomicCell::new(None),
             pickup_delay: AtomicI32::new(i32::from(Self::DEFAULT_PICKUP_DELAY)),
             health: AtomicF32::new(5.0),
             never_despawn: AtomicBool::new(false),
@@ -145,6 +148,7 @@ impl ItemEntity {
             item_stack: Mutex::new(item_stack),
             item_age: AtomicI32::new(0),
             thrower: crossbeam::atomic::AtomicCell::new(None),
+            target: crossbeam::atomic::AtomicCell::new(None),
             pickup_delay: AtomicI32::new(i32::from(pickup_delay)), // Vanilla pickup delay is 10 ticks
             health: AtomicF32::new(5.0),
             never_despawn: AtomicBool::new(false),
@@ -162,6 +166,7 @@ impl ItemEntity {
             item_stack: Mutex::new(ItemStack::new(1, &pumpkin_data::item::Item::AIR)),
             item_age: AtomicI32::new(0),
             thrower: crossbeam::atomic::AtomicCell::new(None),
+            target: crossbeam::atomic::AtomicCell::new(None),
             pickup_delay: AtomicI32::new(0),
             health: AtomicF32::new(5.0),
             never_despawn: AtomicBool::new(false),
@@ -181,6 +186,10 @@ impl ItemEntity {
 
     pub fn get_thrower(&self) -> Option<uuid::Uuid> {
         self.thrower.load()
+    }
+
+    pub fn set_target(&self, target: Option<uuid::Uuid>) {
+        self.target.store(target);
     }
 
     pub fn get_pickup_delay(&self) -> u8 {
@@ -246,7 +255,10 @@ impl ItemEntity {
             let Some(item) = other.get_item_entity() else {
                 continue;
             };
-            if item.entity.entity_id == self.entity.entity_id || !item.is_mergeable() {
+            if item.entity.entity_id == self.entity.entity_id
+                || !item.is_mergeable()
+                || item.target.load() != self.target.load()
+            {
                 continue;
             }
 
@@ -817,7 +829,12 @@ impl EntityBase for ItemEntity {
     }
 
     fn on_player_collision(&self, player: &Arc<Player>) {
-        if self.pickup_delay.load(Ordering::Relaxed) > 0 {
+        if self.pickup_delay.load(Ordering::Relaxed) > 0
+            || self
+                .target
+                .load()
+                .is_some_and(|target| target != player.gameprofile.id)
+        {
             return;
         }
         if crate::parity_trace() {
@@ -894,7 +911,8 @@ impl EntityBase for ItemEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .send_content_updates();
 
-            if is_empty {
+            // vanilla `Inventory.add` uses up the whole stack for a player with infinite materials
+            if is_empty || player.is_creative() {
                 self.entity.remove();
             } else {
                 self.on_count_changed();
@@ -940,10 +958,14 @@ impl EntityBase for ItemEntity {
         if let Some(thrower) = self.thrower.load() {
             nbt.put_uuid("Thrower", thrower);
         }
+        if let Some(target) = self.target.load() {
+            nbt.put_uuid("Owner", target);
+        }
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         self.thrower.store(nbt.get_uuid("Thrower"));
+        self.target.store(nbt.get_uuid("Owner"));
         // Restore the item stack from the "Item" compound
         if let Some(item_compound) = nbt.get_compound("Item")
             && let Some(stack) = ItemStack::read_item_stack(item_compound)

@@ -10,6 +10,7 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::{chunk::ChunkHeightmapType::MotionBlocking, world::BlockFlags};
 
 use super::World;
+use crate::block::blocks::farmland::push_entities_up_between;
 use crate::block::blocks::snow::can_place_snow_at;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -116,6 +117,9 @@ impl World {
             if Block::from_state_id(state.id) == &Block::SNOW {
                 let mut props = SnowLikeProperties::from_state_id(state.id);
                 if i64::from(props.layers) < max_height.min(8) {
+                    // `Block.pushEntitiesUp`: the collision shape of n layers is (n - 1) / 8 high
+                    let old_top = f64::from(i32::from(props.layers) - 1) / 8.0;
+                    push_entities_up_between(self, &above, old_top, old_top + 0.125);
                     props.layers += 1;
                     self.set_block_state(
                         &above,

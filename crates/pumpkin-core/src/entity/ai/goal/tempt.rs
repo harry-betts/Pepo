@@ -34,6 +34,8 @@ pub struct TemptGoal {
     speed: f64,
     tempt_items: TemptItems,
     can_scare: bool,
+    /// Subclass overrides of `canScare`: while this holds the player cannot scare the mob off.
+    never_scared_while: Option<fn(&dyn Mob) -> bool>,
     stop_distance: f64,
     target_player: Option<Weak<Player>>,
     watched_pos: Vector3<f64>,
@@ -80,6 +82,7 @@ impl TemptGoal {
             speed,
             tempt_items: TemptItems::Items(tempt_items),
             can_scare,
+            never_scared_while: None,
             stop_distance,
             target_player: None,
             watched_pos: Vector3::new(0.0, 0.0, 0.0),
@@ -115,6 +118,10 @@ impl TemptGoal {
     #[must_use]
     pub fn target_player(&self) -> Option<Arc<Player>> {
         self.target_player.as_ref().and_then(Weak::upgrade)
+    }
+
+    pub fn set_never_scared_while(&mut self, gate: fn(&dyn Mob) -> bool) {
+        self.never_scared_while = Some(gate);
     }
 
     pub const fn set_can_scare(&mut self, can_scare: bool) {
@@ -235,7 +242,7 @@ impl Goal for TemptGoal {
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
-        if self.can_scare {
+        if self.can_scare && !self.never_scared_while.is_some_and(|gate| gate(mob)) {
             let Some(player) = self.target_player.as_ref().and_then(Weak::upgrade) else {
                 return false;
             };

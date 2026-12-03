@@ -96,6 +96,9 @@ pub struct LivingEntity {
     pub active_hand: std::sync::Mutex<Option<Hand>>,
     pub recent_kinetic_enemies: std::sync::Mutex<FxHashMap<i32, i32>>,
     pub death_time: AtomicU8,
+    /// Vanilla `DATA_ARROW_COUNT_ID` and `removeArrowTime`: arrows shown stuck in the body.
+    arrow_count: AtomicI32,
+    remove_arrow_time: AtomicI32,
     /// Vanilla `autoSpinAttackTicks` / `autoSpinAttackDmg` (riptide).
     pub auto_spin_ticks: std::sync::atomic::AtomicI32,
     pub auto_spin_damage: AtomicCell<f32>,
@@ -434,6 +437,8 @@ impl LivingEntity {
             absorption: AtomicCell::new(0.0),
             fall_distance: AtomicCell::new(0.0),
             death_time: AtomicU8::new(0),
+            arrow_count: AtomicI32::new(0),
+            remove_arrow_time: AtomicI32::new(0),
             auto_spin_ticks: std::sync::atomic::AtomicI32::new(0),
             auto_spin_damage: AtomicCell::new(0.0),
             dead: AtomicBool::new(false),
@@ -528,6 +533,59 @@ impl LivingEntity {
         }));
         self.last_hurt_by_mob_timestamp
             .store(self.entity.tick_count.load(Relaxed), Relaxed);
+    }
+
+    /// Vanilla `LivingEntity.createWitherRose` for a victim of the wither: planted where it died, else dropped.
+    fn create_wither_rose(&self) {
+        let world = self.entity.world.load_full();
+        let pos = self.entity.block_pos.load();
+        if world.level_info.load().game_rules.mob_griefing
+            && world.get_block_state(&pos).is_air()
+            && world
+                .get_block(&pos.down())
+                .has_tag(&tag::Block::MINECRAFT_SUPPORTS_WITHER_ROSE)
+        {
+            world.set_block_state(
+                &pos,
+                Block::WITHER_ROSE.default_state.id,
+                pumpkin_world::world::BlockFlags::NOTIFY_ALL,
+            );
+        } else {
+            self.entity.spawn_at_location(ItemStack::new(
+                1,
+                &pumpkin_data::item::Item::WITHER_ROSE,
+            ));
+        }
+    }
+
+    fn set_arrow_count(&self, count: i32) {
+        self.arrow_count.store(count, Relaxed);
+        self.entity.set_synced_data(
+            tracked_data::living_entity::DATA_ARROW_COUNT_ID,
+            VarInt(count),
+        );
+    }
+
+    /// Vanilla `setArrowCount(getArrowCount() + 1)`: an arrow stays stuck in the body.
+    pub fn add_stuck_arrow(&self) {
+        self.set_arrow_count(self.arrow_count.load(Relaxed) + 1);
+    }
+
+    /// Vanilla `LivingEntity.tick`: stuck arrows fall out one by one, faster the more there are.
+    fn tick_stuck_arrows(&self) {
+        let count = self.arrow_count.load(Relaxed);
+        if count <= 0 {
+            return;
+        }
+        let mut time = self.remove_arrow_time.load(Relaxed);
+        if time <= 0 {
+            time = 20 * (30 - count);
+        }
+        time -= 1;
+        if time <= 0 {
+            self.set_arrow_count(count - 1);
+        }
+        self.remove_arrow_time.store(time, Relaxed);
     }
 
     fn tick_last_hurt_by_mob(&self) {
@@ -1162,6 +1220,21 @@ impl LivingEntity {
         if is_blocking {
             self.set_bedrock_blocking(true);
         }
+        self.emit_use_vibration(pumpkin_data::game_event::GameEvent::ItemInteractStart);
+    }
+
+    /// Vanilla `ItemStack.causeUseVibration`; the source matters (sneaking users are not heard).
+    fn emit_use_vibration(&self, event: pumpkin_data::game_event::GameEvent) {
+        let world = self.entity.world.load();
+        if let Some(source) = world.get_entity_by_id(self.entity.entity_id) {
+            world.emit_game_event_with_context(
+                event.name(),
+                self.entity.pos.load(),
+                &crate::world::game_event::GameEventContext {
+                    source_entity: Some(source.as_ref()),
+                },
+            );
+        }
     }
 
     /// Vanilla `LivingEntity.startAutoSpinAttack`.
@@ -1259,7 +1332,11 @@ impl LivingEntity {
             .clear();
         self.item_use_time.store(0, Ordering::Relaxed);
 
+        let was_using = self.livings_flags.load(Ordering::Relaxed) & Self::USING_ITEM_FLAG != 0;
         self.set_living_flag(Self::USING_ITEM_FLAG, false);
+        if was_using {
+            self.emit_use_vibration(pumpkin_data::game_event::GameEvent::ItemInteractFinish);
+        }
         self.set_bedrock_blocking(false);
     }
 
@@ -2732,25 +2809,15 @@ impl LivingEntity {
 
             velo.y = velo.y.max(neg);
 
-            // TODO
-            // if velo.y < 0.0
-            //     && self.entity.entity_type == &EntityType::PLAYER
-            //     && self.entity.sneaking.load(Relaxed)
-            // {
-            //     let block = self
-            //         .entity
-            //         .world
-            //         .read()
-            //         .await
-            //         .get_block(&self.entity.block_pos.load())
-            //         .await;
-
-            //     if let Some(props) = block.properties(block.default_state.id) {
-            //         if props.name() == "ScaffoldingLikeProperties" {
-            //             velo.y = 0.0;
-            //         }
-            //     }
-            // }
+            // Vanilla `handleOnClimbable`: a sneaking player does not slide down (except in scaffolding)
+            if velo.y < 0.0
+                && self.entity.entity_type == &EntityType::PLAYER
+                && self.entity.sneaking.load(Relaxed)
+                && self.entity.world.load().get_block(&self.entity.block_pos.load())
+                    != &Block::SCAFFOLDING
+            {
+                velo.y = 0.0;
+            }
 
             self.entity.velocity.store(velo);
         }
@@ -3211,6 +3278,13 @@ impl LivingEntity {
             }
             if perished && let Some(mob) = dyn_self.get_mob() {
                 mob.drop_inventory();
+            }
+            if perished
+                && kill_credit
+                    .as_ref()
+                    .is_some_and(|killer| *killer.get_entity().entity_type == EntityType::WITHER)
+            {
+                self.create_wither_rose();
             }
 
             // Broadcast death message if it's a player and the gamerule is enabled
@@ -3905,6 +3979,9 @@ impl LivingEntity {
         self.fall_distance.store(0f32);
         self.reset_current_impulse_context();
         self.death_time.store(0, Relaxed);
+        if self.arrow_count.load(Relaxed) != 0 {
+            self.set_arrow_count(0);
+        }
         self.entity.extinguish();
         self.entity.fire_ticks.store(0, Relaxed);
 
@@ -4588,6 +4665,16 @@ impl LivingEntity {
         }
         self.last_damage_taken.store(amount);
 
+        // Body armor that takes the hit itself (wolf armor) leaves nothing for health.
+        let incoming = if caller
+            .get_mob()
+            .is_some_and(|mob| mob.armor_absorbs_damage(incoming, damage_type))
+        {
+            0.0
+        } else {
+            incoming
+        };
+
         // Vanilla `actuallyHurt`: armor, then enchantments and effects
         let damage_after_armor =
             self.get_damage_after_armor_absorb(caller, incoming, &damage_type, cause.or(source));
@@ -4961,6 +5048,7 @@ impl EntityBase for LivingEntity {
 
         self.entity.tick(caller, server);
         self.tick_last_hurt_by_mob();
+        self.tick_stuck_arrows();
         if let Some(mob) = caller.get_mob() {
             mob.tick_ambient_sound();
             // Water animals handle their air in `WaterAnimal.baseTick` AFTER `LivingEntity.baseTick` (which decrements `hurtTime`): their

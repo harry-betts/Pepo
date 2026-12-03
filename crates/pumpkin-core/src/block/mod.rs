@@ -110,6 +110,14 @@ pub trait BlockBehaviour: Send + Sync {
 
     fn explode(&self, _args: ExplodeArgs<'_>) {}
 
+    /// The part of vanilla `getDrops` that needs the block entity: an explosion is about to destroy the block.
+    /// `cause` is the explosion's direct source entity here.
+    fn before_exploded(&self, _args: ExplodeArgs<'_>) {}
+
+    /// Vanilla `Block.playerWillDestroy` / `playerDestroy`: a player is about to break the block; it and its block
+    /// entity are still in the world. A state change made here is what the loot table sees.
+    fn player_will_destroy(&self, _args: BrokenArgs<'_>) {}
+
     /// Vanilla `onExplosionHit` for explosions that only trigger blocks (wind charges): buttons, levers, bells.
     fn on_trigger_explosion_hit(&self, _args: ExplodeArgs<'_>) {}
 
@@ -674,4 +682,20 @@ pub fn calculate_comparator_output(inventory: &dyn pumpkin_inventory::Inventory)
     let percentage = fill_sum / (size as f32);
     let output = 1.0 + percentage * 14.0;
     output.floor() as u8
+}
+
+/// Vanilla `Projectile.mayInteract && Projectile.mayBreak`, for blocks that a projectile shatters.
+pub(crate) fn projectile_may_break(world: &World, projectile: &dyn EntityBase) -> bool {
+    let rules = world.level_info.load();
+    if !projectile
+        .get_entity()
+        .entity_type
+        .has_tag(&pumpkin_data::tag::EntityType::MINECRAFT_IMPACT_PROJECTILES)
+        || !rules.game_rules.projectiles_can_break_blocks
+    {
+        return false;
+    }
+    projectile
+        .get_owner_entity()
+        .is_none_or(|owner| owner.get_player().is_some() || rules.game_rules.mob_griefing)
 }

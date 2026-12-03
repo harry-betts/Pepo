@@ -16,8 +16,8 @@ use crate::block::{
 };
 use crate::entity::decoration::armor_stand::ArmorStandEntity;
 use crate::entity::item::ItemEntity;
+use crate::entity::mob::sulfur_cube::SulfurCubeEntity;
 use crate::entity::passive::armadillo::ArmadilloEntity;
-use crate::entity::passive::sheep::SheepEntity;
 use crate::entity::projectile::ThrownItemEntity;
 use crate::entity::projectile::arrow::{ArrowEntity, ArrowPickup};
 use crate::entity::projectile::egg::EggEntity;
@@ -42,6 +42,7 @@ use crate::item::items::bucket::{
 use crate::item::items::honeycomb::try_wax_block;
 use crate::item::items::ignite::ignition::Ignition;
 use crate::item::items::minecart::MinecartItem;
+use crate::item::items::shears::{shear_off_all_leashes, shear_shearable};
 use crate::item::items::spawn_egg::prepare_egg_mob;
 use crate::plugin::api::events::entity::creature_spawn::CreatureSpawnReason;
 use crate::world::World;
@@ -358,7 +359,7 @@ impl DispenserBlock {
             Self::dispense_tnt(ctx, item);
         } else if item.item.id == Item::SNOWBALL.id {
             Self::dispense_snowball(ctx, item);
-        } else if item.item.id == Item::EGG.id {
+        } else if [Item::EGG.id, Item::BLUE_EGG.id, Item::BROWN_EGG.id].contains(&item.item.id) {
             Self::dispense_egg(ctx, item);
         } else if item.item.id == Item::SPLASH_POTION.id {
             Self::dispense_splash_potion(ctx, item);
@@ -424,9 +425,16 @@ impl DispenserBlock {
             // Experience bottles (bottles o' enchanting) are thrown like splash potions
             Self::dispense_experience_bottle(ctx, item);
         } else if item.item.id == Item::BONE_MEAL.id {
-            // `DispenseItemBehavior` bone meal: grow the block in front (water plants not ported)
+            // `DispenseItemBehavior` bone meal: grow the block in front, else water plants there
             let front = Self::target_position(ctx);
-            if crate::item::items::bone_meal::BoneMealItem::grow_crop(item, ctx.world, &front) {
+            if crate::item::items::bone_meal::BoneMealItem::grow_crop(item, ctx.world, &front)
+                || crate::item::items::bone_meal::BoneMealItem::grow_water_plant(
+                    item,
+                    ctx.world,
+                    &front,
+                    ctx.facing.to_block_direction(),
+                )
+            {
                 ctx.world
                     .sync_world_event(WorldEvent::ParticlesAndSoundPlantGrowth, front, 15);
                 Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
@@ -444,6 +452,9 @@ impl DispenserBlock {
                 WorldEvent::SoundDispenserFail
             };
             Self::play_dispense_effects(ctx, event);
+        } else if Self::dispense_to_sulfur_cube(ctx, item) {
+            // Blocks a sulfur cube can swallow
+            Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         } else {
             // Default / Drop
             Self::drop_item(ctx, item);
@@ -1023,6 +1034,29 @@ impl DispenserBlock {
         false
     }
 
+    /// Vanilla `SulfurCubeBlockDispenseItemBehavior`, the default for swallowable items that are not equippable.
+    fn dispense_to_sulfur_cube(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
+        // chests have their own registered behaviour, equippables the equipment one
+        if item.item.id == Item::CHEST.id
+            || item.get_data_component::<EquippableImpl>().is_some()
+            || !item
+                .item
+                .has_tag(&tag::Item::MINECRAFT_SULFUR_CUBE_SWALLOWABLE)
+        {
+            return false;
+        }
+        let target_box = BoundingBox::from_block(&Self::target_position(ctx));
+        for entity in ctx.world.get_entities_at_box(&target_box) {
+            if let Some(cube) = entity.cast_any().downcast_ref::<SulfurCubeEntity>()
+                && cube.equip_item(item)
+            {
+                item.decrement(1);
+                return true;
+            }
+        }
+        false
+    }
+
     fn dispense_brush(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
         let target_box = BoundingBox::from_block(&Self::target_position(ctx));
         for entity in ctx.world.get_entities_at_box(&target_box) {
@@ -1068,6 +1102,17 @@ impl DispenserBlock {
         props.honey_level = 0;
         ctx.world
             .set_block_state(&target, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
+        if let Some(entity) = ctx.world.get_block_entity(&target)
+            && let Some(hive) = entity
+                .as_any()
+                .downcast_ref::<crate::block::entities::beehive::BeehiveBlockEntity>()
+        {
+            hive.release_all(
+                ctx.world,
+                crate::block::entities::beehive::BeeReleaseStatus::BeeReleased,
+                None,
+            );
+        }
 
         true
     }
@@ -1077,18 +1122,14 @@ impl DispenserBlock {
         let target_box = BoundingBox::from_block(&target);
 
         for entity in ctx.world.get_entities_at_box(&target_box) {
-            let Some(sheep) = entity.cast_any().downcast_ref::<SheepEntity>() else {
-                continue;
-            };
-            if !sheep.ready_for_shearing() || !entity.get_entity().is_alive() {
-                continue;
+            if shear_off_all_leashes(entity.as_ref(), entity.sound_source()) {
+                return true;
             }
-
-            sheep.shear(SoundCategory::Blocks, tool);
-            ctx.world
-                .emit_game_event(GameEvent::Shear.name(), target.to_centered_f64());
-
-            return true;
+            if shear_shearable(entity.as_ref(), SoundCategory::Blocks, tool) {
+                ctx.world
+                    .emit_game_event(GameEvent::Shear.name(), target.to_centered_f64());
+                return true;
+            }
         }
 
         false

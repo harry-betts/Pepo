@@ -16,13 +16,22 @@ impl JavaClient {
         player: &Arc<Player>,
         chat_message: SChatMessage<'_>,
     ) {
-        player.update_last_action_time();
-
         if let Some(command) = chat_message.message.strip_prefix('/') {
             let command_packet = SChatCommand { command };
             self.handle_chat_command(player, server, &command_packet)
                 .await;
             return;
+        }
+
+        let illegal = chat_message
+            .message
+            .chars()
+            .any(|c| c == '§' || c < ' ' || c == '\x7F');
+        if !illegal {
+            if self.refuses_hidden_chat(player) {
+                return;
+            }
+            player.update_last_action_time();
         }
 
         let gameprofile = &player.gameprofile;
@@ -116,6 +125,25 @@ impl JavaClient {
                 }
             }
         }}
+    }
+
+    /// Vanilla `tryHandleChat`: a client with chat hidden may not chat or run commands.
+    pub(super) fn refuses_hidden_chat(&self, player: &Player) -> bool {
+        if !matches!(player.config.load().chat_mode, ChatMode::Hidden) {
+            return false;
+        }
+        self.try_send_packet(
+            &pumpkin_protocol::java::client::play::CSystemChatMessage::new(
+                &TextComponent::translate_cross(
+                    translation::java::CHAT_DISABLED_OPTIONS,
+                    translation::java::CHAT_DISABLED_OPTIONS,
+                    [],
+                )
+                .color_named(pumpkin_util::text::color::NamedColor::Red),
+                false,
+            ),
+        );
+        true
     }
 
     /// Runs all vanilla checks for a valid chat message (`ServerGamePacketListenerImpl.handleChat`): the illegal character kick, the last

@@ -117,6 +117,15 @@ impl FireworkRocketEntity {
         }
     }
 
+    /// Vanilla `hasExplosion`
+    pub fn has_explosion(&self) -> bool {
+        self.item_stack
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_data_component::<FireworksImpl>()
+            .is_some_and(|fireworks| !fireworks.explosions.is_empty())
+    }
+
     pub fn set_shot_at_angle(&self, shot_at_angle: bool) {
         self.shot_at_angle.store(shot_at_angle, Ordering::Relaxed);
     }

@@ -311,6 +311,16 @@ impl BeehiveBlockEntity {
         data.put_int("InLove", 0.max(in_love.saturating_sub(ticks_in_hive)));
     }
 
+    /// Vanilla `BeehiveBlockEntity.getOccupantCount`.
+    #[must_use]
+    pub fn occupant_count(&self) -> usize {
+        self.bees
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map_or(0, Vec::len)
+    }
+
     /// Vanilla `BeehiveBlockEntity.isFull`.
     #[must_use]
     pub fn is_full(&self) -> bool {
@@ -393,6 +403,11 @@ impl BeehiveBlockEntity {
 
     /// Vanilla `BeehiveBlockEntity.emptyAllLivingFromHive` with `EMERGENCY`: every occupant leaves, hostile to `player`.
     pub fn release_all_emergency(&self, world: &Arc<World>, player: Option<Uuid>) {
+        self.release_all(world, BeeReleaseStatus::Emergency, player);
+    }
+
+    /// Vanilla `emptyAllLivingFromHive`: occupants the status does not let out stay in the hive.
+    pub fn release_all(&self, world: &Arc<World>, status: BeeReleaseStatus, player: Option<Uuid>) {
         let taken: Vec<NbtTag> = self
             .bees
             .lock()
@@ -404,22 +419,33 @@ impl BeehiveBlockEntity {
             .flower_pos
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut kept = Vec::new();
         for bee in taken {
-            let NbtTag::Compound(c) = bee else {
+            let NbtTag::Compound(c) = &bee else {
                 continue;
             };
             let ticks = c.get_int("ticks_in_hive").unwrap_or(0);
-            if let Some(data) = c.get_compound("entity_data") {
+            let released = c.get_compound("entity_data").is_none_or(|data| {
                 Self::release_occupant(
                     world,
                     &self.position,
                     data,
                     ticks,
-                    BeeReleaseStatus::Emergency,
+                    status,
                     flower_pos,
                     player,
-                );
+                )
+            });
+            if !released && status != BeeReleaseStatus::Emergency {
+                kept.push(bee);
             }
+        }
+        if !kept.is_empty() {
+            self.bees
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get_or_insert_with(Vec::new)
+                .append(&mut kept);
         }
     }
 

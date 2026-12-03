@@ -11,16 +11,17 @@ use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::ai::behavior::fleeing::{self, Flee};
 use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::control::LookControlTrait;
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
-        Controls, Goal, look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
-        swim::SwimGoal, wander_around::WanderAroundGoal,
+        Controls, Goal, look_at_entity::LookAtEntityGoal, swim::SwimGoal, to_goal_ticks,
+        wander_around::WanderAroundGoal,
     },
     mob::{
         Mob, MobEntity,
-        patrol::{PatrolData, PatrollingMonster},
+        patrol::{LongDistancePatrolGoal, PatrolData, PatrollingMonster},
         raider::{
             self, ObtainRaidLeaderBannerGoal, PathfindToRaidGoal, Raider, RaiderCelebrationGoal,
             RaiderData, RaiderMoveThroughVillageGoal,
@@ -96,20 +97,36 @@ impl EvokerEntity {
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
             goal_selector.add_goal(1, Box::new(EvokerCastingSpellGoal::new(mob_weak.clone())));
-            goal_selector.add_goal(2, Box::new(ObtainRaidLeaderBannerGoal));
+            goal_selector.add_goal(1, Box::new(ObtainRaidLeaderBannerGoal::default()));
             fleeing::apply(goal_selector, EVOKER_FLEES);
-            goal_selector.add_goal(3, Box::new(RaiderMoveThroughVillageGoal::new(1.05)));
             goal_selector.add_goal(3, Box::new(PathfindToRaidGoal::default()));
             goal_selector.add_goal(4, Box::new(EvokerSummonSpellGoal::new(mob_weak.clone())));
+            goal_selector.add_goal(4, Box::new(LongDistancePatrolGoal::new(0.7, 0.595)));
+            goal_selector.add_goal(4, Box::new(RaiderMoveThroughVillageGoal::new(1.05)));
             goal_selector.add_goal(5, Box::new(EvokerAttackSpellGoal::new(mob_weak.clone())));
+            goal_selector.add_goal(5, Box::new(RaiderCelebrationGoal));
             goal_selector.add_goal(6, Box::new(EvokerWololoSpellGoal::new(mob_weak)));
-            goal_selector.add_goal(7, Box::new(RaiderCelebrationGoal));
             goal_selector.add_goal(8, Box::new(WanderAroundGoal::new(0.6)));
             goal_selector.add_goal(
                 9,
-                LookAtEntityGoal::with_default(mob_interface_weak, &EntityType::PLAYER, 3.0),
+                Box::new(LookAtEntityGoal::new(
+                    mob_interface_weak.clone(),
+                    &EntityType::PLAYER,
+                    3.0,
+                    1.0,
+                    false,
+                )),
             );
-            goal_selector.add_goal(10, Box::new(RandomLookAroundGoal::default()));
+            goal_selector.add_goal(
+                10,
+                Box::new(LookAtEntityGoal::matching(
+                    mob_interface_weak,
+                    TargetMatch::Mob,
+                    8.0,
+                    0.02,
+                    false,
+                )),
+            );
 
             let target_selector = &mob_arc.mob_entity.target_selector;
             target_selector.add_goal(1, raider::revenge_goal());
@@ -222,14 +239,30 @@ impl Goal for EvokerCastingSpellGoal {
         evoker.is_casting_spell()
     }
 
-    fn start(&mut self, _mob: &dyn Mob) {
-        if let Some(evoker) = self.evoker.upgrade() {
-            evoker
-                .mob_entity
-                .living_entity
-                .entity
-                .velocity
-                .store(Vector3::new(0.0, 0.0, 0.0));
+    fn start(&mut self, mob: &dyn Mob) {
+        mob.get_mob_entity().steered().navigator().stop();
+    }
+
+    /// Vanilla `SpellcasterCastingSpellGoal.tick` and the evoker override: watch the target, or
+    /// the sheep being converted.
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(evoker) = self.evoker.upgrade() else {
+            return;
+        };
+        let target = evoker.mob_entity.get_target().or_else(|| {
+            let id = (*evoker
+                .wololo_target_id
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner))?;
+            mob.get_entity().world.load().get_entity_by_id(id)
+        });
+        if let Some(target) = target {
+            let (yaw, pitch) = (mob.get_max_head_rotation(), mob.get_max_look_pitch_change());
+            mob.get_mob_entity()
+                .look_control
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .look_at_entity_with_range(&target, yaw, pitch);
         }
     }
 
@@ -282,7 +315,7 @@ impl Goal for EvokerAttackSpellGoal {
     }
 
     fn start(&mut self, _mob: &dyn Mob) {
-        self.warmup_delay = 20;
+        self.warmup_delay = to_goal_ticks(20);
         if let Some(evoker) = self.evoker.upgrade() {
             evoker.set_spell_casting_time(40);
             let age = evoker
@@ -474,7 +507,7 @@ impl Goal for EvokerSummonSpellGoal {
     }
 
     fn start(&mut self, _mob: &dyn Mob) {
-        self.warmup_delay = 20;
+        self.warmup_delay = to_goal_ticks(20);
         if let Some(evoker) = self.evoker.upgrade() {
             evoker.set_spell_casting_time(100);
             let age = evoker
@@ -528,6 +561,12 @@ impl Goal for EvokerSummonSpellGoal {
                     // 30 to 119 seconds, then it starves
                     vex.set_limited_life(20 * (30 + rand::random_range(0..90)));
                 }
+                crate::entity::mob::spawn::finalize_spawn(
+                    &vex,
+                    &world,
+                    crate::entity::mob::spawn::EntitySpawnReason::MobSummoned,
+                    None,
+                );
                 world.spawn_entity(vex);
             }
         }
@@ -564,7 +603,15 @@ impl Goal for EvokerWololoSpellGoal {
             return false;
         }
         let target = evoker.mob_entity.get_target();
-        if target.is_some() {
+        if target.is_some()
+            || !entity
+                .world
+                .load()
+                .level_info
+                .load()
+                .game_rules
+                .mob_griefing
+        {
             return false;
         }
 
@@ -599,7 +646,7 @@ impl Goal for EvokerWololoSpellGoal {
     }
 
     fn start(&mut self, _mob: &dyn Mob) {
-        self.warmup_delay = 40;
+        self.warmup_delay = to_goal_ticks(40);
         if let Some(evoker) = self.evoker.upgrade() {
             evoker.set_spell_casting_time(60);
             let age = evoker

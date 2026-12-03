@@ -1,9 +1,13 @@
+mod ai;
+
 use std::sync::{
-    Arc, Weak,
+    Arc,
     atomic::{AtomicBool, Ordering},
 };
 
 use pumpkin_data::BlockState;
+use pumpkin_data::attributes::Attributes;
+use pumpkin_data::data_component_impl::InstrumentImpl;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
@@ -11,20 +15,29 @@ use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
+use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 use rand::RngExt;
 
 use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
-    ai::goal::{
-        breed::BreedGoal, escape_danger::EscapeDangerGoal, follow_parent::FollowParentGoal,
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
-        tempt::TemptGoal, wander_around::WanderAroundGoal,
+    ai::brain::{Brain, memory::PackedMemories},
+    custom_sound::CustomSound,
+    item::ItemEntity,
+    mob::{
+        Mob, MobEntity,
+        spawn::{EntitySpawnReason, SpawnGroupData},
     },
-    mob::{Mob, MobEntity},
     passive::animal::Animal,
     player::Player,
 };
+use crate::world::World;
+
+/// Vanilla chance of a screaming goat, at spawn and from non-screaming parents.
+const SCREAMING_CHANCE: f64 = 0.02;
+/// Vanilla chance of an adult goat spawning with one horn.
+const ONE_HORN_CHANCE: f32 = 0.1;
 
 pub struct GoatEntity {
     pub mob_entity: MobEntity,
@@ -44,36 +57,7 @@ impl GoatEntity {
             has_left_horn: AtomicBool::new(true),
             has_right_horn: AtomicBool::new(true),
         };
-        let mob_arc = Arc::new(goat);
-        let mob_weak: Weak<dyn Mob> = {
-            let mob_arc: Arc<dyn Mob> = mob_arc.clone();
-            Arc::downgrade(&mob_arc)
-        };
-
-        {
-            let goal_selector = &mob_arc.mob_entity.goals_selector;
-
-            goal_selector.add_goal(0, Box::new(SwimGoal::default()));
-            goal_selector.add_goal(1, EscapeDangerGoal::new(2.0));
-            goal_selector.add_goal(2, BreedGoal::new(1.0));
-            goal_selector.add_goal(
-                3,
-                Box::new(TemptGoal::with_tag(
-                    1.25,
-                    &tag::Item::MINECRAFT_GOAT_FOOD,
-                    false,
-                )),
-            );
-            goal_selector.add_goal(4, Box::new(FollowParentGoal::new(1.25)));
-            goal_selector.add_goal(6, Box::new(WanderAroundGoal::new(1.0)));
-            goal_selector.add_goal(
-                7,
-                LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 6.0),
-            );
-            goal_selector.add_goal(8, Box::new(RandomLookAroundGoal::default()));
-        };
-
-        mob_arc
+        Arc::new(goat)
     }
 
     #[must_use]
@@ -117,11 +101,122 @@ impl GoatEntity {
             has_horn,
         );
     }
+
+    /// Vanilla `Goat.dropHorn`: an adult loses one of its horns, which drops as an item.
+    pub fn drop_horn(&self) -> bool {
+        if self.mob_entity.living_entity.is_baby() {
+            return false;
+        }
+        let left = self.has_left_horn();
+        let right = self.has_right_horn();
+        if !left && !right {
+            return false;
+        }
+        let drop_left = if !left {
+            false
+        } else if !right {
+            true
+        } else {
+            self.get_random().random::<bool>()
+        };
+        if drop_left {
+            self.set_has_left_horn(false);
+        } else {
+            self.set_has_right_horn(false);
+        }
+
+        let entity = self.get_entity();
+        let world = entity.world.load_full();
+        let mut random = self.get_random();
+        let velocity = Vector3::new(
+            f64::from(random.random_range(-0.2f32..0.2)),
+            f64::from(random.random_range(0.3f32..0.7)),
+            f64::from(random.random_range(-0.2f32..0.2)),
+        );
+        let item = ItemEntity::new_with_velocity(
+            Entity::new(world.clone(), entity.pos.load(), &EntityType::ITEM),
+            self.create_horn(),
+            velocity,
+            0,
+        );
+        world.spawn_entity(Arc::new(item));
+        true
+    }
+
+    /// Vanilla `Goat.createHorn`: the instrument is fixed per goat, picked by its UUID.
+    fn create_horn(&self) -> ItemStack {
+        let bits = self.get_entity().entity_uuid.as_u128();
+        let folded = (bits >> 64) as u64 ^ bits as u64;
+        let hash = (folded >> 32) as i32 ^ folded as i32;
+        let instruments = if self.is_screaming() {
+            tag::Instrument::MINECRAFT_SCREAMING_GOAT_HORNS.0
+        } else {
+            tag::Instrument::MINECRAFT_REGULAR_GOAT_HORNS.0
+        };
+        let mut random = LegacyRand::from_seed(i64::from(hash) as u64);
+        let name = instruments[random.next_bounded_i32(instruments.len() as i32) as usize];
+        let name = name.strip_prefix("minecraft:").unwrap_or(name);
+        let mut horn = ItemStack::new(1, &Item::GOAT_HORN);
+        horn.set_data_component(InstrumentImpl {
+            instrument: format!("minecraft:{name}").into(),
+        });
+        horn
+    }
+
+    /// The spawn rolls shared by both finalize paths: screaming, a missing horn and the cooldowns.
+    fn roll_spawn_traits(&self) {
+        let mut random = self.get_random();
+        self.set_screaming(random.random::<f64>() < SCREAMING_CHANCE);
+        self.mob_entity
+            .with_brain(self, |brain| ai::init_memories(brain, self));
+        self.apply_age_attributes();
+        if !self.mob_entity.living_entity.is_baby() && random.random::<f32>() < ONE_HORN_CHANCE {
+            if random.random::<bool>() {
+                self.set_has_left_horn(false);
+            } else {
+                self.set_has_right_horn(false);
+            }
+        }
+    }
+
+    /// Vanilla `Goat.ageBoundaryReached`: babies hit half as hard.
+    fn apply_age_attributes(&self) {
+        let damage = if self.mob_entity.living_entity.is_baby() {
+            1.0
+        } else {
+            2.0
+        };
+        self.mob_entity
+            .living_entity
+            .set_attribute_base(&Attributes::ATTACK_DAMAGE, damage);
+    }
 }
 
 impl AgeableMob for GoatEntity {
     fn get_ageable_data(&self) -> &AgeableData {
         &self.ageable_data
+    }
+
+    fn age_boundary_reached(&self) {
+        self.apply_age_attributes();
+    }
+}
+
+impl CustomSound for GoatEntity {
+    fn death_sound(&self) -> Option<Sound> {
+        Some(if self.is_screaming() {
+            Sound::EntityGoatScreamingDeath
+        } else {
+            Sound::EntityGoatDeath
+        })
+    }
+
+    fn hurt_sound(&self) -> Option<Sound> {
+        Some(if self.is_screaming() {
+            Sound::EntityGoatScreamingHurt
+        } else {
+            Sound::EntityGoatHurt
+        })
     }
 }
 
@@ -139,6 +234,30 @@ impl Animal for GoatEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
         item_stack.item.has_tag(&tag::Item::MINECRAFT_GOAT_FOOD)
     }
+
+    /// Vanilla `Goat.getBreedOffspring`: a screaming parent, picked at random, passes it on.
+    fn get_breed_offspring(&self, partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
+        let entity = self.get_entity();
+        let baby = Self::new(Entity::new(
+            entity.world.load_full(),
+            entity.pos.load(),
+            entity.entity_type,
+        ));
+        baby.mob_entity.with_brain(baby.as_ref(), |brain| {
+            ai::init_memories(brain, baby.as_ref())
+        });
+        let mut random = self.get_random();
+        let parent_screams = if random.random::<bool>() {
+            self.is_screaming()
+        } else {
+            partner
+                .cast_any()
+                .downcast_ref::<Self>()
+                .is_some_and(Self::is_screaming)
+        };
+        baby.set_screaming(parent_screams || random.random::<f64>() < SCREAMING_CHANCE);
+        baby
+    }
 }
 
 impl Mob for GoatEntity {
@@ -147,6 +266,48 @@ impl Mob for GoatEntity {
             .living_entity
             .base_fall_damage(fall_distance, damage_modifier)
             - 10
+    }
+
+    fn make_brain(&self, packed: &PackedMemories) -> Brain {
+        ai::make_brain(self, packed)
+    }
+
+    fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
+        self.mob_entity.tick_brain(self);
+        self.mob_entity.with_brain(self, |brain| {
+            ai::update_activity(brain);
+        });
+    }
+
+    fn finalize_spawn(
+        &self,
+        _world: &Arc<World>,
+        _reason: EntitySpawnReason,
+        group_data: Option<SpawnGroupData>,
+    ) -> Option<SpawnGroupData> {
+        let group_data = self.finalize_spawn_super(group_data);
+        self.roll_spawn_traits();
+        group_data
+    }
+
+    fn finalize_spawn_in_biome(&self, _biome: &'static pumpkin_data::chunk::Biome) {
+        self.roll_spawn_traits();
+    }
+
+    fn get_max_head_rotation(&self) -> f32 {
+        15.0
+    }
+
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        Some(if self.is_screaming() {
+            Sound::EntityGoatScreamingAmbient
+        } else {
+            Sound::EntityGoatAmbient
+        })
+    }
+
+    fn as_custom_sound(&self) -> Option<&dyn CustomSound> {
+        Some(self)
     }
 
     fn mob_play_step_sound(&self, _pos: &BlockPos, _state: &BlockState) {

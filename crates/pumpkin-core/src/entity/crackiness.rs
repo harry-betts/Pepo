@@ -14,6 +14,7 @@ pub struct Crackiness {
 
 impl Crackiness {
     pub const GOLEM: Self = Self::new(0.75, 0.5, 0.25);
+    pub const WOLF_ARMOR: Self = Self::new(0.95, 0.69, 0.32);
 
     const fn new(low: f32, medium: f32, high: f32) -> Self {
         Self { low, medium, high }

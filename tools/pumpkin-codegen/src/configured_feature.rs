@@ -224,6 +224,7 @@ pub fn build() -> TokenStream {
                     attached_to_logs::AttachedToLogsTreeDecorator,
                     beehive::BeehiveTreeDecorator,
                     cocoa::CocoaTreeDecorator,
+                    shelf_mushroom::ShelfMushroomTreeDecorator,
                     creaking_heart::CreakingHeartTreeDecorator,
                     leave_vine::LeavesVineTreeDecorator,
                     pale_moss::PaleMossTreeDecorator,
@@ -1245,7 +1246,32 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
             }
         }
         "minecraft:template" => {
-            quote! { ConfiguredFeature::NoOp }
+            let templates: Vec<TokenStream> = config["templates"]
+                .as_array()
+                .map(|entries| {
+                    entries
+                        .iter()
+                        .map(|entry| {
+                            let id = entry["data"]["id"].as_str().unwrap_or("");
+                            let id = id.strip_prefix("minecraft:").unwrap_or(id);
+                            let weight = entry["weight"].as_i64().unwrap_or(1) as i32;
+                            quote! { (#id, #weight) }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let processors = if config["processors"].is_null() {
+                quote! { None }
+            } else {
+                let json = config["processors"].to_string();
+                quote! { Some(#json) }
+            };
+            quote! {
+                ConfiguredFeature::Template(crate::generation::feature::features::template::TemplateFeature::new(
+                    vec![#(#templates),*],
+                    #processors,
+                ))
+            }
         }
         other => {
             let msg = format!("unknown configured feature type: {other}");
@@ -2063,7 +2089,10 @@ fn value_to_tree_decorator(v: &Value) -> Option<TokenStream> {
                 })
             }
         }
-        "minecraft:shelf_mushroom" => return None,
+        "minecraft:shelf_mushroom" => {
+            let prob = v["probability"].as_f64().unwrap_or(0.0) as f32;
+            quote! { TreeDecorator::ShelfMushroom(ShelfMushroomTreeDecorator { probability: #prob }) }
+        }
         other => {
             let msg = format!("unknown tree decorator: {other}");
             quote! { compile_error!(#msg) }

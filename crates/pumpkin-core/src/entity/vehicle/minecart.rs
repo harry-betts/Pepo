@@ -19,7 +19,6 @@ use pumpkin_data::Block;
 use pumpkin_data::block_properties::PoweredRailLikeProperties;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
-use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_inventory::Inventory;
@@ -481,16 +480,6 @@ impl MinecartEntity {
             _ => None,
         }
     }
-
-    const fn drop_item(&self) -> Option<&'static Item> {
-        match &self.kind {
-            MinecartKind::Chest(_) => Some(&Item::CHEST_MINECART),
-            MinecartKind::Furnace(_) => Some(&Item::FURNACE_MINECART),
-            MinecartKind::Hopper(_) => Some(&Item::HOPPER_MINECART),
-            MinecartKind::Tnt(_) => Some(&Item::TNT_MINECART),
-            _ => None,
-        }
-    }
 }
 
 const LOWERED_PASSENGER_ATTACHMENT: Vector3<f64> = Vector3::new(0.0, 0.0, 0.0);
@@ -895,6 +884,11 @@ impl EntityBase for MinecartEntity {
         source: Option<&dyn EntityBase>,
         cause: Option<&dyn EntityBase>,
     ) -> bool {
+        // vanilla `VehicleEntity.hurtServer`
+        if self.vehicle.entity.is_invulnerable_to(&damage_type, cause) {
+            return false;
+        }
+
         let creative = source
             .and_then(EntityBase::get_player)
             .is_some_and(|player| player.gamemode.load() == GameMode::Creative);
@@ -963,18 +957,16 @@ impl EntityBase for MinecartEntity {
                 let inventory: Arc<dyn Inventory> = container.clone();
                 world.scatter_inventory(&position, &inventory);
             }
-            if !creative && entity_drops {
-                if let Some(item) = self.drop_item() {
-                    world.drop_stack(&position, ItemStack::new(1, item));
-                }
-                // vanilla `ContainerEntity.chestVehicleDestroyed`
-                if self.container().is_some()
-                    && let Some(player) = source
-                        .and_then(EntityBase::get_player)
-                        .and_then(|player| world.get_player_by_id(player.entity_id()))
-                {
-                    crate::entity::mob::piglin_ai::anger_nearby_piglins(&player, true);
-                }
+            // the cart's own item is dropped by `VehicleEntity::kill_and_drop_self`
+            // vanilla `ContainerEntity.chestVehicleDestroyed`
+            if !creative
+                && entity_drops
+                && self.container().is_some()
+                && let Some(player) = source
+                    .and_then(EntityBase::get_player)
+                    .and_then(|player| world.get_player_by_id(player.entity_id()))
+            {
+                crate::entity::mob::piglin_ai::anger_nearby_piglins(&player, true);
             }
         }
 

@@ -1,10 +1,17 @@
 use std::any::Any;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use crate::block::registry::BlockActionResult;
-use crate::entity::Entity;
 use crate::entity::item::ItemEntity;
+use crate::entity::mob::skeleton::bogged::BoggedSkeletonEntity;
+use crate::entity::mob::sulfur_cube::SulfurCubeEntity;
+use crate::entity::passive::copper_golem::CopperGolemEntity;
+use crate::entity::passive::mooshroom::MooshroomEntity;
+use crate::entity::passive::sheep::SheepEntity;
+use crate::entity::passive::snow_golem::SnowGolemEntity;
 use crate::entity::player::Player;
+use crate::entity::{Entity, EntityBase};
 use crate::item::{ItemBehaviour, ItemMetadata};
 use crate::server::Server;
 use pumpkin_data::BlockId;
@@ -18,11 +25,110 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::{Block, BlockDirection, BlockStateId};
+use pumpkin_util::math::boundingbox::{BoundingBox, EntityDimensions};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::world::BlockFlags;
 
 pub struct ShearsItem;
+
+/// Vanilla `Entity.shearOffAllLeashConnections`: drops the leash of the entity and of everything leashed to it.
+pub(crate) fn shear_off_all_leashes(target: &dyn EntityBase, category: SoundCategory) -> bool {
+    let entity = target.get_entity();
+    let world = entity.world.load_full();
+    let pos = entity.pos.load();
+    let holder_of = |leashed: &Entity| {
+        leashed
+            .leashed_to
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade)
+    };
+    let drop_leash = |leashed: &Entity| {
+        leashed.unleash();
+        leashed.spawn_at_location(ItemStack::new(1, &Item::LEAD));
+    };
+
+    let mut sheared = false;
+    if holder_of(entity).is_some() {
+        drop_leash(entity);
+        sheared = true;
+    }
+    let search = BoundingBox::new_from_pos(
+        pos.x,
+        pos.y - 16.0,
+        pos.z,
+        &EntityDimensions {
+            width: 32.0,
+            height: 32.0,
+            eye_height: 16.0,
+        },
+    );
+    for other in world.get_entities_at_box(&search) {
+        let leashed = other.get_entity();
+        if leashed.entity_id != entity.entity_id
+            && holder_of(leashed).is_some_and(|h| h.get_entity().entity_id == entity.entity_id)
+        {
+            drop_leash(leashed);
+            sheared = true;
+        }
+    }
+
+    if sheared {
+        world.play_sound(Sound::ItemShearsSnip, category, &pos);
+        world.emit_game_event(GameEvent::Shear.name(), pos);
+    }
+    sheared
+}
+
+/// Vanilla `Shearable` entities as the dispenser sees them: shears the target when it is ready.
+pub(crate) fn shear_shearable(
+    target: &dyn EntityBase,
+    category: SoundCategory,
+    tool: &ItemStack,
+) -> bool {
+    let entity = target.get_entity();
+    if !entity.is_alive() {
+        return false;
+    }
+    let is_baby = entity.age.load(Ordering::Relaxed) < 0;
+    let any = target.cast_any();
+    if let Some(sheep) = any.downcast_ref::<SheepEntity>() {
+        if !sheep.ready_for_shearing() {
+            return false;
+        }
+        sheep.shear(category, tool);
+    } else if let Some(mooshroom) = any.downcast_ref::<MooshroomEntity>() {
+        if is_baby {
+            return false;
+        }
+        mooshroom.shear(category, tool);
+    } else if let Some(bogged) = any.downcast_ref::<BoggedSkeletonEntity>() {
+        if !bogged.ready_for_shearing() {
+            return false;
+        }
+        bogged.shear(category, tool);
+    } else if let Some(golem) = any.downcast_ref::<SnowGolemEntity>() {
+        if !golem.has_pumpkin() {
+            return false;
+        }
+        golem.shear(category, tool);
+    } else if let Some(golem) = any.downcast_ref::<CopperGolemEntity>() {
+        if !golem.ready_for_shearing() {
+            return false;
+        }
+        golem.shear(category);
+    } else if let Some(cube) = any.downcast_ref::<SulfurCubeEntity>() {
+        if !cube.has_body_item() {
+            return false;
+        }
+        cube.shear();
+    } else {
+        return false;
+    }
+    true
+}
 
 impl ItemMetadata for ShearsItem {
     fn ids() -> Box<[u16]> {
@@ -155,6 +261,7 @@ fn handle_beehive(
         drops = event.harvested_items;
     }
 
+    crate::block::blocks::beehive::disturb_for_harvest(&world, location, player);
     props.honey_level = 0;
     let new_state_id = props.to_state_id(block);
 

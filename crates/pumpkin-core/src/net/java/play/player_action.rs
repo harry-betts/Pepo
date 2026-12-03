@@ -29,6 +29,23 @@ impl JavaClient {
                     let world = entity.world.load_full();
                     let (block, state) = world.get_block_and_state(&position);
 
+                    // vanilla `ServerPlayerGameMode.handleBlockBreakAction`: build height, spawn protection, border
+                    if position.0.y > world.get_top_y() {
+                        self.sync_block_state_to_client(&world, position);
+                        self.update_sequence(player_action.sequence.0);
+                        return;
+                    }
+                    if world.is_in_spawn_protection(player, &position) {
+                        send_spawn_protection_message(player, &position);
+                        self.update_sequence(player_action.sequence.0);
+                        return;
+                    }
+                    if !within_world_border(&world, &position) {
+                        self.sync_block_state_to_client(&world, position);
+                        self.update_sequence(player_action.sequence.0);
+                        return;
+                    }
+
                     if let Some(server_arc) = world.server.upgrade() {
                         let mut interact_event = PlayerInteractEvent::new(
                             player,
@@ -75,8 +92,6 @@ impl JavaClient {
                         return;
                     }
 
-                    // TODO: do validation
-                    // TODO: Config
                     if gamemode == GameMode::Creative {
                         // Block break & play sound
                         let new_state = world.break_block(
@@ -273,10 +288,14 @@ impl JavaClient {
                     self.update_sequence(player_action.sequence.0);
                 }
                 Status::DropItem => {
-                    player.drop_held_item(false);
+                    if !player.is_spectator() {
+                        player.drop_held_item(false);
+                    }
                 }
                 Status::DropItemStack => {
-                    player.drop_held_item(true);
+                    if !player.is_spectator() {
+                        player.drop_held_item(true);
+                    }
                 }
                 Status::ReleaseItemInUse => {
                     let item_in_use = player
@@ -292,7 +311,10 @@ impl JavaClient {
                     player.living_entity.clear_active_hand();
                 }
                 Status::SwapItem => {
-                    player.swap_item();
+                    if !player.is_spectator() {
+                        player.swap_item();
+                        player.living_entity.clear_active_hand();
+                    }
                 }
                 Status::SpearJab => {
                     if player.gamemode.load() == GameMode::Spectator {

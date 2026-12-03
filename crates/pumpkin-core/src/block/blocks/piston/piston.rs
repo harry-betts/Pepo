@@ -43,7 +43,7 @@ impl PistonBlock {
         can_break: bool,
         piston_dir: BlockDirection,
     ) -> bool {
-        // TODO: more checks
+        // the position checks are `super::in_push_bounds`
         if state.is_air() {
             return true;
         }
@@ -242,6 +242,7 @@ impl PistonBlock {
                 let (block, state) = world.get_block_and_state(&pull_pos);
                 if r#type == 1
                     && !state.is_air()
+                    && super::in_push_bounds(world, pull_pos, dir.opposite())
                     && Self::is_movable(block, state, dir.opposite(), false, dir)
                     && (state.piston_behavior == PistonBehavior::Normal
                         || block == &Block::PISTON

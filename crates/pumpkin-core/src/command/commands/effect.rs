@@ -82,7 +82,10 @@ impl CommandExecutor for GiveExecutor {
             false
         };
 
+        // Vanilla `CommandResponseTracker`: the feedback names the only successful target,
+        // else counts the successful ones.
         let mut successes = 0;
+        let mut succeeded = None;
 
         for target in &targets {
             let Some(living) = target.get_living_entity() else {
@@ -91,8 +94,15 @@ impl CommandExecutor for GiveExecutor {
             // Vanilla `LivingEntity.addEffect` merges with an active effect (a longer duration or a higher
             // amplifier replaces it) and the command counts the targets whose effect changed.
             let snapshot = |l: &crate::entity::living::LivingEntity| {
-                l.get_effect(effect)
-                    .map(|e| (e.duration, e.amplifier, e.show_particles, e.show_icon, e.ambient))
+                l.get_effect(effect).map(|e| {
+                    (
+                        e.duration,
+                        e.amplifier,
+                        e.show_particles,
+                        e.show_icon,
+                        e.ambient,
+                    )
+                })
             };
             let before = snapshot(living);
             let new_effect = Effect {
@@ -112,6 +122,7 @@ impl CommandExecutor for GiveExecutor {
             }
             if instantaneous || before != snapshot(living) {
                 successes += 1;
+                succeeded = Some(target);
             }
         }
 
@@ -121,18 +132,18 @@ impl CommandExecutor for GiveExecutor {
             [],
         );
 
-        if successes == 0 {
+        let Some(succeeded) = succeeded else {
             return Err(ERROR_GIVE_FAILED.create_without_context());
-        }
+        };
 
-        if targets.len() == 1 {
+        if successes == 1 {
             context.source.send_feedback(
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
                     [
                         translation_name,
-                        targets[0].get_display_name(),
+                        succeeded.get_display_name(),
                         TextComponent::text((duration_ticks / 20).to_string()),
                     ],
                 ),
@@ -145,7 +156,7 @@ impl CommandExecutor for GiveExecutor {
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_MULTIPLE,
                     [
                         translation_name,
-                        TextComponent::text(targets.len().to_string()),
+                        TextComponent::text(successes.to_string()),
                         TextComponent::text((duration_ticks / 20).to_string()),
                     ],
                 ),
@@ -184,6 +195,7 @@ impl CommandExecutor for ClearExecutor {
         match self.0 {
             ClearMode::SelfAll | ClearMode::TargetsAll => {
                 let mut succeeded_clears = 0;
+                let mut succeeded = None;
                 for target in &targets {
                     let Some(living) = target.get_living_entity() else {
                         continue;
@@ -209,19 +221,20 @@ impl CommandExecutor for ClearExecutor {
                             }
                         }
                         succeeded_clears += 1;
+                        succeeded = Some(target);
                     }
                 }
 
-                if succeeded_clears == 0 {
+                let Some(succeeded) = succeeded else {
                     return Err(ERROR_CLEAR_EVERYTHING_FAILED.create_without_context());
-                }
+                };
 
-                if targets.len() == 1 {
+                if succeeded_clears == 1 {
                     context.source.send_feedback(
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_SUCCESS_SINGLE,
                             translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_SUCCESS_SINGLE,
-                            [targets[0].get_display_name()],
+                            [succeeded.get_display_name()],
                         ),
                         true,
                     );
@@ -230,7 +243,7 @@ impl CommandExecutor for ClearExecutor {
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_SUCCESS_MULTIPLE,
                             translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_SUCCESS_MULTIPLE,
-                            [TextComponent::text(targets.len().to_string())],
+                            [TextComponent::text(succeeded_clears.to_string())],
                         ),
                         true,
                     );
@@ -240,6 +253,7 @@ impl CommandExecutor for ClearExecutor {
             ClearMode::TargetsSpecific => {
                 let effect = ResourceArgument::get_mob_effect(context, "effect")?;
                 let mut succeeded_clears = 0;
+                let mut succeeded = None;
                 for target in &targets {
                     let Some(living) = target.get_living_entity() else {
                         continue;
@@ -251,14 +265,15 @@ impl CommandExecutor for ClearExecutor {
                             living.remove_effect(effect);
                         }
                         succeeded_clears += 1;
+                        succeeded = Some(target);
                     }
                 }
 
-                if succeeded_clears == 0 {
+                let Some(succeeded) = succeeded else {
                     return Err(ERROR_CLEAR_SPECIFIC_FAILED.create_without_context());
-                }
+                };
 
-                if targets.len() == 1 {
+                if succeeded_clears == 1 {
                     context.source.send_feedback(
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_SUCCESS_SINGLE,
@@ -269,7 +284,7 @@ impl CommandExecutor for ClearExecutor {
                                     effect.translation_key,
                                     [],
                                 ),
-                                targets[0].get_display_name(),
+                                succeeded.get_display_name(),
                             ],
                         ),
                         true,
@@ -285,7 +300,7 @@ impl CommandExecutor for ClearExecutor {
                                     effect.translation_key,
                                     [],
                                 ),
-                                TextComponent::text(targets.len().to_string()),
+                                TextComponent::text(succeeded_clears.to_string()),
                             ],
                         ),
                         true,

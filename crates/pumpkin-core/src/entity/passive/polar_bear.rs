@@ -147,6 +147,14 @@ impl Mob for PolarBearEntity {
         Some(self)
     }
 
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        Some(if self.get_mob_entity().living_entity.is_baby() {
+            pumpkin_data::sound::Sound::EntityPolarBearAmbientBaby
+        } else {
+            pumpkin_data::sound::Sound::EntityPolarBearAmbient
+        })
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
     }

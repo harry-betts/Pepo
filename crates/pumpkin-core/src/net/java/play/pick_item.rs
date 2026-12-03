@@ -7,7 +7,12 @@ impl JavaClient {
         player: &Arc<Player>,
         pick_item: &SPickItemFromBlock,
     ) {
-        if !player.can_interact_with_block_at(&pick_item.pos, 1.0) {
+        if !player.can_interact_with_block_at(&pick_item.pos, 1.0)
+            || player
+                .world()
+                .get_block_state_id_if_loaded(&pick_item.pos)
+                .is_none()
+        {
             return;
         }
 
@@ -68,12 +73,7 @@ impl JavaClient {
             return;
         };
 
-        let p_eye = player.get_entity().get_eye_pos();
-        let t_eye = target.get_eye_pos();
-        let dx = p_eye.x - t_eye.x;
-        let dy = p_eye.y - t_eye.y;
-        let dz = p_eye.z - t_eye.z;
-        if dx * dx + dy * dy + dz * dz > 64.0 {
+        if !player.can_interact_with_entity(target.as_ref(), 3.0) {
             return;
         }
 
@@ -88,7 +88,20 @@ impl JavaClient {
             }
         }
 
-        if let Some(item) = found_egg.and_then(Item::from_id) {
+        // vanilla `getPickResult`: mobs give their spawn egg, other entities the item that makes them
+        let pick_result = found_egg.and_then(Item::from_id).or_else(|| {
+            let entity_type = target.get_entity().entity_type;
+            if entity_type == &pumpkin_data::entity::EntityType::ITEM {
+                None
+            } else if entity_type == &pumpkin_data::entity::EntityType::LEASH_KNOT {
+                Some(&Item::LEAD)
+            } else if entity_type == &pumpkin_data::entity::EntityType::SPAWNER_MINECART {
+                Some(&Item::MINECART)
+            } else {
+                Item::from_registry_key(entity_type.resource_name)
+            }
+        });
+        if let Some(item) = pick_result {
             let stack = ItemStack::new(1, item);
 
             let slot_with_stack = player.inventory().get_slot_with_stack(&stack);

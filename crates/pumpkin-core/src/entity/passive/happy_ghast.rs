@@ -240,6 +240,22 @@ impl Mob for HappyGhastEntity {
         }
     }
 
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        Some(if self.get_mob_entity().living_entity.is_baby() {
+            pumpkin_data::sound::Sound::EntityGhastlingAmbient
+        } else {
+            pumpkin_data::sound::Sound::EntityHappyGhastAmbient
+        })
+    }
+
+    fn get_ambient_sound_interval(&self) -> i32 {
+        if self.get_entity().has_passengers() {
+            720
+        } else {
+            120
+        }
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
     }

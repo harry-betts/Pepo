@@ -25,6 +25,10 @@ static ERROR_LOOP: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_RIDE_MOUNT_FAILURE_LOOP,
     "Cannot ride recursively",
 );
+static ERROR_MOUNT_FAILED: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_RIDE_MOUNT_FAILURE_GENERIC,
+    "Could not start riding",
+);
 static ERROR_ALREADY_RIDING: CommandErrorType<2> = CommandErrorType::new(
     translation::java::COMMANDS_RIDE_ALREADY_RIDING,
     "Already riding",
@@ -72,6 +76,12 @@ impl CommandExecutor for RideMountExecutor {
         let vehicle_world = vehicle.get_entity().world.load();
         if target_world.dimension.minecraft_name != vehicle_world.dimension.minecraft_name {
             return Err(ERROR_WRONG_DIMENSION.create_without_context());
+        }
+
+        // vanilla `Entity.startRiding` refuses a vehicle whose type is never saved
+        if !vehicle.get_entity().entity_type.saveable {
+            return Err(ERROR_MOUNT_FAILED
+                .create_without_context(target.get_display_name(), vehicle.get_display_name()));
         }
 
         vehicle

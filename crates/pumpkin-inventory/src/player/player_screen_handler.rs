@@ -46,7 +46,6 @@ impl RecipeFinderScreenHandler for PlayerScreenHandler {}
 
 impl CraftingScreenHandler<CraftingInventory> for PlayerScreenHandler {}
 
-// TODO: Fully implement this
 impl PlayerScreenHandler {
     /// Equipment slot order for armor display.
     const EQUIPMENT_SLOT_ORDER: [EquipmentSlot; 4] = [
@@ -106,7 +105,6 @@ impl PlayerScreenHandler {
         player_screen_handler.add_player_slots(&player_inventory);
 
         // Offhand slot (index 40 in player inventory, 45 in screen handler)
-        // TODO: onEquipStack callback for offhand
         player_screen_handler.add_slot(Arc::new(NormalSlot::new(player_inventory.clone(), 40)));
 
         player_screen_handler
@@ -136,7 +134,6 @@ impl ScreenHandler for PlayerScreenHandler {
 
     fn on_closed(&mut self, player: &dyn InventoryPlayer) {
         self.default_on_closed(player);
-        //TODO: this.craftingResultInventory.clear();
         self.drop_inventory(player, self.crafting_inventory.clone());
     }
 
@@ -152,8 +149,6 @@ impl ScreenHandler for PlayerScreenHandler {
     /// - Hotbar (36-44) -> Main inventory
     fn quick_move(&mut self, player: &dyn InventoryPlayer, slot_index: i32) -> ItemStack {
         let slot = self.get_behaviour().slots[slot_index as usize].clone();
-
-        // TODO: Equippable component
 
         if slot.has_stack() {
             let mut slot_stack = slot.get_stack();

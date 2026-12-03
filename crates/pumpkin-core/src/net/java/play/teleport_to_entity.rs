@@ -2,31 +2,37 @@
 use super::*;
 
 impl JavaClient {
+    /// Vanilla `handleTeleportToEntityPacket`: a spectator jumps to the entity with that UUID, in any level.
     pub fn handle_teleport_to_entity(
         &self,
         player: &Arc<Player>,
         packet: &STeleportToEntity,
         server: &Server,
     ) {
-        if !player.has_client_loaded() {
-            return;
-        }
-        player.update_last_action_time();
-
-        if player.gamemode.load() != GameMode::Spectator {
+        if !player.is_spectator() {
             return;
         }
 
-        if let Some(target_player) = server.get_player_by_uuid(packet.target) {
-            let target_pos = target_player.living_entity.entity.pos.load();
-            let target_yaw = target_player.living_entity.entity.yaw.load();
-            let target_pitch = target_player.living_entity.entity.pitch.load();
+        let worlds = server.worlds.load();
+        let target = worlds.iter().find_map(|world| {
+            world
+                .get_player_by_uuid(packet.target)
+                .map(|p| p as Arc<dyn EntityBase>)
+                .or_else(|| world.get_entity_by_uuid(packet.target))
+                .map(|entity| (entity, world.clone()))
+        });
+        let Some((target, world)) = target else {
+            return;
+        };
+        let target_entity = target.get_entity();
+        let position = target_entity.pos.load();
+        let yaw = target_entity.yaw.load();
+        let pitch = target_entity.pitch.load();
 
-            let target_id = target_player.living_entity.entity.entity_id;
-            player.camera_target_id.store(Some(target_id));
-            player.try_send_client_packet(&CSetCamera::new(target_id.into()));
-
-            player.request_teleport(target_pos, target_yaw, target_pitch);
+        // `teleportTo(..., resetCamera = true)`
+        if player.camera_target_id.load().is_some() {
+            player.reset_camera();
         }
+        EntityBase::teleport(&**player, position, Some(yaw), Some(pitch), world);
     }
 }

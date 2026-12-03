@@ -187,6 +187,36 @@ impl VibrationSystem {
         if !can_receive() || is_occluded(world, source_position, destination) {
             return false;
         }
+        self.add_candidate(world, destination, event, context, source_position);
+        true
+    }
+
+    /// Vanilla `VibrationSystem.Listener.forceScheduleVibration`: no tag, sneaking or occlusion checks.
+    pub fn force_schedule(
+        &self,
+        world: &World,
+        block: BlockPos,
+        event: GameEvent,
+        context: &GameEventContext<'_>,
+        source_position: Vector3<f64>,
+    ) {
+        self.add_candidate(
+            world,
+            block.to_centered_f64(),
+            event,
+            context,
+            source_position,
+        );
+    }
+
+    fn add_candidate(
+        &self,
+        world: &World,
+        destination: Vector3<f64>,
+        event: GameEvent,
+        context: &GameEventContext<'_>,
+        source_position: Vector3<f64>,
+    ) {
         let time = world.get_world_age();
         let distance = (source_position - destination).length() as f32;
         let mut data = self.lock();
@@ -214,7 +244,6 @@ impl VibrationSystem {
                 time,
             ));
         }
-        true
     }
 
     /// Vanilla `VibrationSystem.Ticker.tick`. `receive` is called with the arrived vibration.

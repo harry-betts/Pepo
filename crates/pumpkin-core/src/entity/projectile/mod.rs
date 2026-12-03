@@ -88,6 +88,55 @@ pub fn is_projectile(entity_type: &EntityType) -> bool {
         || *entity_type == EntityType::BREEZE_WIND_CHARGE
 }
 
+/// Vanilla `Entity.canBeHitByProjectile`: `isAlive() && isPickable()`. Projectiles pass through everything else.
+#[must_use]
+pub fn can_be_hit_by_projectile(target: &dyn EntityBase) -> bool {
+    let entity = target.get_entity();
+    if !entity.is_alive() {
+        return false;
+    }
+    if let Some(living) = target.get_living_entity() {
+        return living.health.load() > 0.0
+            && !target
+                .cast_any()
+                .downcast_ref::<crate::entity::decoration::armor_stand::ArmorStandEntity>()
+                .is_some_and(crate::entity::decoration::armor_stand::ArmorStandEntity::is_marker);
+    }
+    let entity_type = entity.entity_type;
+    // `ShulkerBullet.isPickable` and the `#redirectable_projectile` types (`Projectile.isPickable`)
+    if *entity_type == EntityType::SHULKER_BULLET
+        || *entity_type == EntityType::FIREBALL
+        || *entity_type == EntityType::WIND_CHARGE
+        || *entity_type == EntityType::BREEZE_WIND_CHARGE
+    {
+        return true;
+    }
+    !(is_projectile(entity_type)
+        || *entity_type == EntityType::AREA_EFFECT_CLOUD
+        || *entity_type == EntityType::EXPERIENCE_ORB
+        || *entity_type == EntityType::ITEM
+        || *entity_type == EntityType::MARKER
+        || *entity_type == EntityType::BLOCK_DISPLAY
+        || *entity_type == EntityType::ITEM_DISPLAY
+        || *entity_type == EntityType::TEXT_DISPLAY
+        || *entity_type == EntityType::LIGHTNING_BOLT
+        || *entity_type == EntityType::EVOKER_FANGS
+        || *entity_type == EntityType::EYE_OF_ENDER
+        || *entity_type == EntityType::OMINOUS_ITEM_SPAWNER)
+}
+
+/// Vanilla `AbstractArrow.canHitEntity`: an arrow of a player passes through the players it may not harm.
+#[must_use]
+pub fn spares_teammate(world: &World, owner: &owner::ProjectileOwner, target: &dyn EntityBase) -> bool {
+    target.get_player().is_some()
+        && owner
+            .get_player(world)
+            .is_some_and(|owner| {
+                let target_ref: &dyn EntityBase = owner.as_ref();
+                !target_ref.do_teams_allow_damage(target)
+            })
+}
+
 /// Helper to apply projectile spawned enchantment effects matching vanilla `Projectile::applyOnProjectileSpawned`.
 pub fn apply_on_projectile_spawned(
     projectile_entity: &Entity,
@@ -336,6 +385,17 @@ impl ThrownItemEntity {
 
         // Handle hit or continue
         if let Some(h) = hit {
+            // Vanilla `FireworkRocketEntity.onHitBlock`: a rocket without explosions is not spent on a block, it stays
+            // against it until its lifetime ends (an elytra boost must survive brushing the ground).
+            if let ProjectileHit::Block { hit_pos, .. } = &h
+                && caller
+                    .cast_any()
+                    .downcast_ref::<firework_rocket::FireworkRocketEntity>()
+                    .is_some_and(|rocket| !rocket.has_explosion())
+            {
+                entity.set_pos(*hit_pos);
+                return;
+            }
             if let ProjectileHit::Entity { entity: target, .. } = &h
                 && deflect_off_entity(caller, &self.owner, target.as_ref())
             {
@@ -385,18 +445,7 @@ impl ThrownItemEntity {
             return true;
         }
 
-        // Not pickable in vanilla: projectiles pass through these
-        // TODO: replace with `!can_hit()` once Player, TNT, falling blocks, end crystals, item
-        // frames, shulker bullets and redirectable projectiles override it like vanilla `isPickable`
-        if *other_ent.entity_type == EntityType::AREA_EFFECT_CLOUD
-            || *other_ent.entity_type == EntityType::EXPERIENCE_ORB
-            || *other_ent.entity_type == EntityType::ITEM
-        {
-            return true;
-        }
-
-        // Projectile vs projectile logic
-        if !self.collides_with_projectiles && is_projectile(other_ent.entity_type) {
+        if !can_be_hit_by_projectile(other.as_ref()) {
             return true;
         }
 

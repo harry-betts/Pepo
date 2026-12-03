@@ -1,6 +1,7 @@
 use rand::RngExt;
 
 use super::{Controls, Goal};
+use crate::entity::EntityBase;
 use crate::entity::ai::goal::melee_attack::MeleeAttackGoal;
 use crate::entity::mob::Mob;
 use crate::plugin::api::events::entity::entity_target::TargetReason;
@@ -21,7 +22,7 @@ impl SpiderAttackGoal {
 
 impl Goal for SpiderAttackGoal {
     fn can_start(&mut self, mob: &dyn Mob) -> bool {
-        self.melee_attack_goal.can_start(mob)
+        self.melee_attack_goal.can_start(mob) && !mob.get_entity().has_passengers()
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {

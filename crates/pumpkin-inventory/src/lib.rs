@@ -23,7 +23,6 @@
 //! - [`brewing`] - Brewing stand handling
 //! - [`slot`] - Slot trait and implementations (normal slots, armor slots)
 //! - [`container_click`] - Mouse and keyboard click handling
-//! - [`drag_handler`] - Item dragging across multiple slots
 //! - [`sync_handler`] - Client-server inventory synchronization
 //! - [`window_property`] - Container UI properties (furnace progress, enchantment levels, etc.)
 //!
@@ -40,7 +39,6 @@ pub mod cartography_table_screen_handler;
 pub mod container_click;
 pub mod crafting;
 pub mod double;
-pub mod drag_handler;
 pub mod enchanting;
 pub mod entity_equipment;
 mod error;

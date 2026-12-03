@@ -341,6 +341,13 @@ impl Chunk {
             inhabited_time: AtomicU64::new(0),
             custom_data: Mutex::new(NbtCompound::new()),
         };
+        if proto_chunk.pending_mob_spawn {
+            chunk.set_custom_data(
+                crate::chunk::PENDING_MOB_SPAWN_NAMESPACE,
+                crate::chunk::PENDING_MOB_SPAWN_KEY,
+                pumpkin_nbt::tag::NbtTag::Byte(1),
+            );
+        }
         if let Some(tag) = spawn_structures {
             chunk.set_custom_data(
                 crate::generation::structure::spawn_overrides::NAMESPACE,

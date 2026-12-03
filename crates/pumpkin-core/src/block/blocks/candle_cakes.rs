@@ -14,8 +14,9 @@ use pumpkin_world::world::{BlockAccessor, BlockFlags};
 
 use crate::{
     block::{
-        BlockBehaviour, CanPlaceAtArgs, GetComparatorOutputArgs, GetStateForNeighborUpdateArgs,
-        NormalUseArgs, PathComputationType, UseWithItemArgs,
+        BlockBehaviour, CanPlaceAtArgs, ExplodeArgs, GetComparatorOutputArgs,
+        GetStateForNeighborUpdateArgs, NormalUseArgs, OnProjectileHitArgs, PathComputationType,
+        UseWithItemArgs,
         blocks::cake::{CakeBlock, FULL_CAKE_SIGNAL},
         registry::BlockActionResult,
     },
@@ -83,6 +84,43 @@ impl CandleCakeBlock {
 }
 
 impl BlockBehaviour for CandleCakeBlock {
+    /// Vanilla `AbstractCandleBlock.onExplosionHit`: a wind charge puts the candle out.
+    fn on_trigger_explosion_hit(&self, args: ExplodeArgs<'_>) {
+        let mut properties =
+            CandleCakeProperties::from_state_id(args.world.get_block_state_id(args.position));
+        if !properties.lit {
+            return;
+        }
+        properties.lit = false;
+        args.world.set_block_state(
+            args.position,
+            properties.to_state_id(args.block),
+            BlockFlags::NOTIFY_ALL,
+        );
+        args.world.play_sound(
+            Sound::BlockCandleExtinguish,
+            SoundCategory::Blocks,
+            &args.position.to_centered_f64(),
+        );
+        args.world.emit_game_event(
+            GameEvent::BlockChange.name(),
+            args.position.to_centered_f64(),
+        );
+    }
+
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        let mut properties = CandleCakeProperties::from_state_id(args.state.id);
+        if !args.projectile.get_entity().is_on_fire() || properties.lit {
+            return;
+        }
+        properties.lit = true;
+        args.world.set_block_state(
+            args.position,
+            properties.to_state_id(args.block),
+            BlockFlags::NOTIFY_ALL,
+        );
+    }
+
     fn use_with_item(&self, args: UseWithItemArgs<'_>) -> BlockActionResult {
         let item_id = args.item_stack.item.id;
         if item_id == Item::FIRE_CHARGE.id || item_id == Item::FLINT_AND_STEEL.id {

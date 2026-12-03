@@ -953,7 +953,11 @@ pub(crate) fn map_bedrock_container_slot(
         .get_behaviour()
         .slots
         .len()
-        .saturating_sub(PlayerInventory::MAIN_SIZE);
+        .saturating_sub(PlayerInventory::MAIN_SIZE)
+        // the crafter's result preview follows the player slots
+        .saturating_sub(usize::from(
+            screen_handler.window_type() == Some(WindowType::Crafter3x3),
+        ));
 
     if let Some(equip_slot) = mount_equip_slot {
         match container_name {

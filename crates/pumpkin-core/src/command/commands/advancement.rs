@@ -371,10 +371,12 @@ fn perform(
 ) -> Result<i32, CommandSyntaxError> {
     let mut advancement_count = 0;
     let mut player_count = 0;
+    let mut changed_player = None;
     for player in targets {
         let changed = action.perform(player, advancements, show_advancement);
         if changed > 0 {
             player_count += 1;
+            changed_player = Some(player);
         }
         advancement_count += changed;
     }
@@ -419,8 +421,10 @@ fn perform(
             ]))
         };
     }
+    // Vanilla `CommandResponseTracker`: success names the only player with a change.
+    let only_changed = changed_player.filter(|_| player_count == 1);
     let translate = if let [first_advancement] = advancements[..] {
-        if let [first_player] = targets {
+        if let Some(first_player) = only_changed {
             TextComponent::translate(
                 format!("{}.one.to.one.success", action.get_key()),
                 [first_advancement.name(), first_player.get_display_name()],
@@ -434,7 +438,7 @@ fn perform(
                 ],
             )
         }
-    } else if let [first] = targets {
+    } else if let Some(first) = only_changed {
         TextComponent::translate(
             format!("{}.many.to.one.success", action.get_key()),
             [
@@ -491,11 +495,14 @@ pub fn perform_criterion(
         );
     }
 
-    let count = targets
-        .iter()
-        .map(|player| action.perform_criterion(player, advancement, criterion))
-        .filter(|&success| success)
-        .count() as i32;
+    let mut count = 0;
+    let mut succeeded = None;
+    for player in targets {
+        if action.perform_criterion(player, advancement, criterion) {
+            count += 1;
+            succeeded = Some(player);
+        }
+    }
 
     if count == 0 {
         if let [first_player] = targets {
@@ -520,7 +527,7 @@ pub fn perform_criterion(
             ]))
         }
     } else {
-        let translate = if let [first_player] = targets {
+        let translate = if let Some(first_player) = succeeded.filter(|_| count == 1) {
             TextComponent::translate(
                 format!("{}.criterion.to.one.success", action.get_key()),
                 [

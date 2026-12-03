@@ -15,6 +15,7 @@ use pumpkin_data::{entity::EntityType, item::Item};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::position::BlockPos;
+use rand::RngExt;
 
 use crate::entity::EntityBase;
 use crate::entity::custom_sound::CustomSound;
@@ -84,7 +85,7 @@ impl PigEntity {
                 )),
             );
             goal_selector.add_goal(4, Box::new(FollowParentGoal::new(1.1)));
-            goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
+            goal_selector.add_goal(5, Box::new(WanderAroundGoal::water_avoiding(1.0)));
             goal_selector.add_goal(
                 6,
                 LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 6.0),
@@ -151,6 +152,24 @@ impl Animal for PigEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
         item_stack.item.has_tag(&tag::Item::MINECRAFT_PIG_FOOD)
     }
+
+    /// Vanilla `Pig.getBreedOffspring`: the variant of a random parent.
+    fn get_breed_offspring(&self, partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
+        let entity = self.get_entity();
+        let baby = Self::new(Entity::new(
+            entity.world.load_full(),
+            entity.pos.load(),
+            &EntityType::PIG,
+        ));
+        let mut variant = self.variant.load(Ordering::Relaxed);
+        if let Some(partner) = partner.cast_any().downcast_ref::<Self>()
+            && self.get_random().random::<bool>()
+        {
+            variant = partner.variant.load(Ordering::Relaxed);
+        }
+        baby.set_variant_id(variant);
+        baby
+    }
 }
 
 impl Mob for PigEntity {
@@ -183,6 +202,10 @@ impl Mob for PigEntity {
     ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
         let biome = world.get_biome(&self.get_entity().block_pos.load());
         self.set_variant(PigVariant::select_for_biome(biome.registry_id));
+        let sound_variants = PigSoundVariant::ALL;
+        self.set_sound_variant(
+            sound_variants[self.get_random().random_range(0..sound_variants.len())],
+        );
         self.finalize_spawn_super(group_data)
     }
 
@@ -328,6 +351,12 @@ impl Mob for PigEntity {
             self.sound_variant
                 .store(sound_variant as u8, Ordering::Relaxed);
         }
+    }
+
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        let sound_variant = PigSoundVariant::from_id(self.sound_variant.load(Ordering::Relaxed))
+            .unwrap_or_default();
+        Some(sound_variant.ambient_sound(self.is_baby()))
     }
 
     fn get_mob_entity(&self) -> &MobEntity {

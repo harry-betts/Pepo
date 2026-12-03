@@ -4,8 +4,8 @@ use crate::block::entities::calibrated_sculk_sensor::CalibratedSculkSensorBlockE
 use crate::block::entities::sculk_sensor::SculkSensorBlockEntity;
 use crate::block::{
     BlockBehaviour, BlockMetadata, EmitsRedstonePowerArgs, GetComparatorOutputArgs,
-    GetRedstonePowerArgs, GetStateForNeighborUpdateArgs, OnPlaceArgs, OnScheduledTickArgs,
-    OnStateReplacedArgs, PathComputationType, PlacedArgs,
+    GetRedstonePowerArgs, GetStateForNeighborUpdateArgs, OnEntityStepArgs, OnPlaceArgs,
+    OnScheduledTickArgs, OnStateReplacedArgs, PathComputationType, PlacedArgs,
 };
 use crate::block::entities::vibration::{
     VibrationInfo, distance_between_blocks, redstone_strength_for_distance, source_entity,
@@ -194,6 +194,46 @@ impl SculkSensorBlock {
 }
 
 impl BlockBehaviour for SculkSensorBlock {
+    /// Vanilla `SculkSensorBlock.stepOn`: standing on the sensor activates it even while sneaking.
+    fn on_entity_step(&self, args: OnEntityStepArgs<'_>) {
+        if args.entity.get_entity().entity_type == &pumpkin_data::entity::EntityType::WARDEN {
+            return;
+        }
+        let calibrated = args.block.id == BlockId::CALIBRATED_SCULK_SENSOR;
+        let source = args.entity.get_entity().pos.load();
+        if !Self::can_receive_vibration(
+            args.world,
+            args.position,
+            *args.position,
+            GameEvent::Step,
+            calibrated,
+        ) {
+            return;
+        }
+        let Some(entity) = args.world.get_block_entity(args.position) else {
+            return;
+        };
+        let any = entity.as_any();
+        let system = if calibrated {
+            any.downcast_ref::<CalibratedSculkSensorBlockEntity>()
+                .map(|e| &e.vibration)
+        } else {
+            any.downcast_ref::<SculkSensorBlockEntity>()
+                .map(|e| &e.vibration)
+        };
+        if let Some(system) = system {
+            system.force_schedule(
+                args.world,
+                *args.position,
+                GameEvent::Step,
+                &GameEventContext {
+                    source_entity: Some(args.entity),
+                },
+                source,
+            );
+        }
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         if args.block.id == BlockId::CALIBRATED_SCULK_SENSOR {
             let mut props = CalibratedSculkSensorLikeProperties::default(args.block);

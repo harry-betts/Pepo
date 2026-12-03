@@ -115,6 +115,9 @@ impl ScreenHandler for LecternScreenHandler {
                 true
             }
             Self::TAKE_BOOK_BUTTON_ID => {
+                if !player.may_build() {
+                    return false;
+                }
                 let stack = self.inventory.remove_stack(0);
                 if stack.is_empty() {
                     return false;

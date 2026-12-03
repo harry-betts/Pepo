@@ -57,7 +57,6 @@ impl PlayerInventory {
     /// # Arguments
     /// - `entity_equipment` - The entity equipment storage for armor/off-hand
     /// - `equipment_slots` - Mapping of slot indices to equipment slots
-    // TODO: Add inventory load from nbt
     pub fn new(
         entity_equipment: Arc<Mutex<EntityEquipment>>,
         equipment_slots: Arc<FxHashMap<usize, EquipmentSlot>>,

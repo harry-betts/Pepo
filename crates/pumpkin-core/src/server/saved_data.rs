@@ -175,6 +175,7 @@ fn bossbar_from_nbt(id: &str, c: &NbtCompound) -> CustomBossbar {
 
 /// `WorldBorder.Settings`.
 fn border_to_nbt(world: &World) -> NbtCompound {
+    let now = world.get_world_age();
     let border = world
         .worldborder
         .lock()
@@ -182,8 +183,8 @@ fn border_to_nbt(world: &World) -> NbtCompound {
     let mut c = NbtCompound::new();
     c.put_double("center_x", border.center_x);
     c.put_double("center_z", border.center_z);
-    c.put_double("size", border.new_diameter);
-    c.put_long("lerp_time", 0);
+    c.put_double("size", border.size);
+    c.put_long("lerp_time", border.lerp_remaining(now));
     c.put_double("lerp_target", border.new_diameter);
     c.put_double("safe_zone", f64::from(border.buffer));
     c.put_double("damage_per_block", f64::from(border.damage_per_block));
@@ -193,19 +194,30 @@ fn border_to_nbt(world: &World) -> NbtCompound {
 }
 
 fn border_from_nbt(world: &World, c: &NbtCompound) {
+    let now = world.get_world_age();
     let mut border = world
         .worldborder
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let size = c
+    let target = c
         .get_double("lerp_target")
         .or_else(|| c.get_double("size"))
         .unwrap_or(border.new_diameter);
+    // a running lerp resumes from the saved size (`WorldBorder.applyInitialSettings`)
+    let lerp_ticks = c.get_long("lerp_time").unwrap_or(0).max(0);
+    let size = if lerp_ticks > 0 {
+        c.get_double("size").unwrap_or(target)
+    } else {
+        target
+    };
     border.center_x = c.get_double("center_x").unwrap_or(border.center_x);
     border.center_z = c.get_double("center_z").unwrap_or(border.center_z);
     border.old_diameter = size;
-    border.new_diameter = size;
-    border.speed = 0;
+    border.new_diameter = target;
+    border.size = size;
+    border.speed = lerp_ticks;
+    border.lerp_start = now;
+    border.lerp_ticks = lerp_ticks;
     border.buffer = c
         .get_double("safe_zone")
         .map_or(border.buffer, |v| v as f32);

@@ -86,8 +86,13 @@ impl JavaClient {
 
             // vanilla: `advMode.setCommand.success` with the command, only for a non-empty command
             if !command.command.is_empty() {
+                let enabled = player.world().level_info.load().game_rules.command_blocks_work;
                 player.send_system_message(&TextComponent::translate(
-                    "advMode.setCommand.success",
+                    if enabled {
+                        "advMode.setCommand.success"
+                    } else {
+                        "advMode.setCommand.disabled"
+                    },
                     [TextComponent::text(command.command.to_string())],
                 ));
             }

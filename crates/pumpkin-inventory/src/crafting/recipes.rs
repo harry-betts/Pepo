@@ -39,9 +39,4 @@ pub trait RecipeInputInventory: Inventory {
 
     /// Gets the height of the crafting grid.
     fn get_height(&self) -> usize;
-
-    // TODO: Additional methods for recipe input handling
-    // fn get_held_stacks(), Get a lock on the inventory instead
-    // createRecipeInput
-    // createPositionedRecipeInput
 }

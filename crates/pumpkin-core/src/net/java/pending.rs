@@ -12,7 +12,7 @@ use pumpkin_protocol::{
     ClientPacket, ConnectionState, PacketDecodeError, RawPacket, ServerPacket,
     codec::var_int::VarInt,
     java::{
-        client::config::CConfigDisconnectText,
+        client::config::{CConfigDisconnectText, CConfigKeepAlive},
         client::login::CLoginDisconnect,
         client::play::CPlayDisconnect,
         packet_decoder::TCPNetworkDecoder,
@@ -20,7 +20,7 @@ use pumpkin_protocol::{
         server::config::{
             SAcceptCodeOfConduct, SAcknowledgeFinishConfig, SClientInformationConfig,
             SConfigCookieResponse, SConfigPong, SConfigResourcePack, SKeepAlive, SKnownPacks,
-            SPluginMessage,
+            SPluginMessage, SCustomClickAction as SConfigCustomClickAction,
         },
     },
     packet::MultiVersionJavaPacket,
@@ -47,6 +47,9 @@ use crate::{
 use super::{JavaClient, JavaReadHalf, JavaWriteHalf};
 
 const BRAND_CHANNEL_PREFIX: &str = "minecraft:brand";
+
+/// Vanilla `ServerCommonPacketListenerImpl.keepConnectionAlive` interval.
+const CONFIG_KEEP_ALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// How long a connection may stay silent before login finishes.
 ///
@@ -187,6 +190,12 @@ impl PendingConnection {
     }
 
     pub async fn get_packet(&mut self) -> Option<RawPacket> {
+        // translated clients (a plugin rewrites the ids) keep the plain idle timeout
+        if self.connection_state.load() == ConnectionState::Config
+            && self.wire_version() == self.version.load()
+        {
+            return self.get_config_packet().await;
+        }
         let close_token = self.close_token.clone();
         let in_login = matches!(
             self.connection_state.load(),
@@ -238,6 +247,58 @@ impl PendingConnection {
                     let text = format!("Error while reading incoming packet {err}");
                     self.kick(TextComponent::text(text)).await;
                 }
+                None
+            }
+        }
+    }
+
+    /// Vanilla `ServerConfigurationPacketListenerImpl.tick` -> `keepConnectionAlive`: while the client is quiet
+    /// (a resource pack prompt, the code of conduct) it gets a keep alive every 15 s and answering keeps it connected.
+    async fn get_config_packet(&mut self) -> Option<RawPacket> {
+        let close_token = self.close_token.clone();
+        let version = self.wire_version();
+        let mut keep_alive_sent = false;
+        // pinned across the timer wake ups: dropping a half done read would lose bytes
+        let packet_result = {
+            let read = self.network_reader.get_raw_packet();
+            tokio::pin!(read);
+            loop {
+                tokio::select! {
+                    () = close_token.cancelled() => return None,
+                    result = &mut read => break Some(result),
+                    () = tokio::time::sleep(CONFIG_KEEP_ALIVE_INTERVAL) => {
+                        if keep_alive_sent {
+                            break None;
+                        }
+                        keep_alive_sent = true;
+                        let id = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map_or(0, |since| since.as_millis() as i64);
+                        if let Ok(data) = JavaClient::serialize_packet_for_version(
+                            &CConfigKeepAlive::new(id),
+                            version,
+                        ) && self.network_writer.write_packet(data).await.is_ok()
+                        {
+                            let _ = self.network_writer.flush().await;
+                        }
+                    }
+                }
+            }
+        };
+        match packet_result {
+            Some(Ok(packet)) => Some(packet),
+            Some(Err(err)) => {
+                if !matches!(err, PacketDecodeError::ConnectionClosed) {
+                    debug!("Failed to decode packet from client {}: {}", self.id, err);
+                    let text = format!("Error while reading incoming packet {err}");
+                    self.kick(TextComponent::text(text)).await;
+                }
+                None
+            }
+            // nothing for 30 s: vanilla's read timeout closes without a packet
+            None => {
+                debug!("Client {} timed out during configuration", self.id);
+                self.close();
                 None
             }
         }
@@ -700,7 +761,14 @@ impl PendingConnection {
                 self.handle_config_cookie_response(&SConfigCookieResponse::read(
                     &mut payload,
                     &version,
-                )?);
+                )?)
+                .await;
+                Ok(None)
+            }
+            // vanilla hands it to `MinecraftServer.handleCustomClickAction`, which ignores unknown ids
+            id if id == SConfigCustomClickAction::to_id(version) => {
+                let click = SConfigCustomClickAction::read(&mut payload, &version)?;
+                debug!("Custom click action during configuration: {}", click.action_id);
                 Ok(None)
             }
             id if id == SConfigPong::to_id(version) => {
@@ -785,11 +853,18 @@ impl PendingConnection {
         }
     }
 
-    pub fn handle_config_cookie_response(&self, packet: &SConfigCookieResponse<'_>) {
+    pub async fn handle_config_cookie_response(&mut self, packet: &SConfigCookieResponse<'_>) {
         debug!(
             "Received cookie_response[config]: key: \"{}\", payload_length: \"{:?}\"",
             packet.key,
             packet.payload.as_ref().map(|p| p.len())
         );
+        // vanilla `ServerCommonPacketListenerImpl.handleCookieResponse`: no cookie was requested
+        self.kick(TextComponent::translate_cross(
+            translation::java::MULTIPLAYER_DISCONNECT_UNEXPECTED_QUERY_RESPONSE,
+            translation::java::MULTIPLAYER_DISCONNECT_UNEXPECTED_QUERY_RESPONSE,
+            [],
+        ))
+        .await;
     }
 }

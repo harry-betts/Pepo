@@ -115,7 +115,7 @@ class Server(vanilla_world.Server):
         if kind == "vanilla":
             vanilla_world.Server.__init__(self, workdir, seed, jvm_args=JVM_DEFAULT if jvm is None else jvm,
                                           extra_props=dict({"pause-when-empty-seconds": "-1", "view-distance": str(vd), "simulation-distance": str(sd),
-                                                            "server-port": str(self.port), "max-players": "100", "white-list": "false", "gamemode": gamemode, "enforce-whitelist": "false", "network-compression-threshold": "256"}, **(props or {})))
+                                                            "server-port": str(self.port), "max-players": "100", "white-list": "false", "gamemode": gamemode, "enforce-whitelist": "false", "network-compression-threshold": "256", "allow-flight": "true"}, **(props or {})))
             return
         # Pumpkin: the first boot writes config/*.toml, then patch them and boot again.
         ensure_fresh_binary()
@@ -131,7 +131,7 @@ class Server(vanilla_world.Server):
 
     def _patch_config(self, seed, vd, sd, gamemode, extra=None):
         """Edit pumpkin.toml (written by the first boot): (section, key) -> raw TOML value."""
-        want = {("", "seed"): f'"{seed}"', ("", "spawn_protection"): "0", ("", "default_gamemode"): f'"{gamemode.capitalize()}"',
+        want = {("", "seed"): f'"{seed}"', ("", "spawn_protection"): "0", ("", "pause_when_empty_seconds"): "-1", ("", "allow_flight"): "true", ("", "default_gamemode"): f'"{gamemode.capitalize()}"',
                 ("networking.java", "address"): f'"127.0.0.1:{self.port}"', ("networking.java", "online_mode"): "false", ("networking.java", "encryption"): "false",
                 ("networking.java", "view_distance"): str(vd), ("networking.java", "simulation_distance"): str(sd),
                 ("networking.java", "max_players"): "200", ("networking.bedrock", "enabled"): "false", ("telemetry", "enabled"): "false", ("update_checker", "enabled"): "false"}

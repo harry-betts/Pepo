@@ -45,6 +45,8 @@ pub struct ShulkerBulletEntity {
     has_hit: AtomicBool,
     /// Tick counter; bullet is discarded after ~150 ticks if it never reaches its target
     age: AtomicI32,
+    /// Saved `Target` not yet resolved to an entity id (after a load).
+    pending_target: AtomicCell<Option<Uuid>>,
 }
 
 use std::sync::atomic::AtomicU8;
@@ -84,6 +86,7 @@ impl ShulkerBulletEntity {
             target_delta_z: AtomicCell::new(0.0),
             has_hit: AtomicBool::new(false),
             age: AtomicI32::new(0),
+            pending_target: AtomicCell::new(None),
         };
 
         // Prime target_delta and flight_steps so movement begins on tick 1.
@@ -267,6 +270,7 @@ impl ShulkerBulletEntity {
             target_delta_z: AtomicCell::new(0.0),
             has_hit: AtomicBool::new(false),
             age: AtomicI32::new(0),
+            pending_target: AtomicCell::new(None),
         }
     }
 }
@@ -286,6 +290,20 @@ impl EntityBase for ShulkerBulletEntity {
         nbt.put_double("TXD", self.target_delta_x.load());
         nbt.put_double("TYD", self.target_delta_y.load());
         nbt.put_double("TZD", self.target_delta_z.load());
+        let target = self
+            .entity
+            .world
+            .load()
+            .get_entity_by_id(self.target_id.load(Ordering::Relaxed))
+            .map(|target| target.get_entity().entity_uuid)
+            .or_else(|| self.pending_target.load());
+        if let Some(uuid) = target {
+            nbt.put_uuid("Target", uuid);
+        }
+        let dir = self.current_dir.load(Ordering::Relaxed);
+        if dir != DIR_NONE {
+            nbt.put_byte("Dir", dir as i8);
+        }
     }
 
     fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
@@ -300,6 +318,12 @@ impl EntityBase for ShulkerBulletEntity {
         }
         if let Some(v) = nbt.get_double("TZD") {
             self.target_delta_z.store(v);
+        }
+        if let Some(uuid) = nbt.get_uuid("Target") {
+            self.pending_target.store(Some(uuid));
+        }
+        if let Some(dir) = nbt.get_byte("Dir") {
+            self.current_dir.store(dir as u8, Ordering::Relaxed);
         }
     }
 
@@ -357,6 +381,24 @@ impl EntityBase for ShulkerBulletEntity {
         let entity = &self.entity;
         let world = entity.world.load();
 
+        // Vanilla `ShulkerBullet.checkDespawn`
+        if world.level_info.load().difficulty == pumpkin_util::Difficulty::Peaceful {
+            entity.remove();
+            return;
+        }
+        if self.target_id.load(Ordering::Relaxed) < 0
+            && let Some(uuid) = self.pending_target.load()
+            && let Some(target) = world.get_entity_by_uuid(uuid).or_else(|| {
+                world
+                    .get_player_by_uuid(uuid)
+                    .map(|player| player as Arc<dyn EntityBase>)
+            })
+        {
+            self.target_id
+                .store(target.get_entity().entity_id, Ordering::Relaxed);
+            self.pending_target.store(None);
+        }
+
         let target_id = self.target_id.load(Ordering::Relaxed);
         let target_opt = if target_id >= 0 {
             world.get_entity_by_id(target_id)
@@ -365,21 +407,17 @@ impl EntityBase for ShulkerBulletEntity {
         };
 
         // Apply gravity only if target is null, dead, or a spectator.
-        let target_alive = target_opt
-            .as_ref()
-            .is_some_and(|t| t.get_entity().is_alive());
+        let target_alive = target_opt.as_ref().is_some_and(|t| {
+            t.get_entity().is_alive()
+                && t.get_living_entity()
+                    .is_none_or(|living| living.health.load() > 0.0)
+                && !(t.get_player().is_some() && t.is_spectator())
+        });
 
         if !target_alive && target_id >= 0 {
             // Target ID is set but entity was not found (dead/left the world).
             // Only permanently clear the target when we're sure it's gone.
-            if let Some(t) = &target_opt {
-                if !t.get_entity().is_alive() {
-                    self.target_id.store(-1, Ordering::Relaxed);
-                }
-            } else {
-                // Not found -> clear target
-                self.target_id.store(-1, Ordering::Relaxed);
-            }
+            self.target_id.store(-1, Ordering::Relaxed);
         }
 
         if target_alive {
@@ -493,7 +531,7 @@ impl EntityBase for ShulkerBulletEntity {
 
             if damaged && let Some(living) = hit_entity.get_living_entity() {
                 // Apply levitation for 200 ticks
-                living.add_effect(Effect {
+                let effect = Effect {
                     effect_type: &StatusEffect::LEVITATION,
                     duration: 200,
                     amplifier: 0,
@@ -501,7 +539,12 @@ impl EntityBase for ShulkerBulletEntity {
                     show_particles: true,
                     show_icon: true,
                     blend: false,
-                });
+                };
+                if let Some(player) = hit_entity.get_player() {
+                    player.add_effect(effect);
+                } else {
+                    living.add_effect(effect);
+                }
             }
 
             let pos = entity.pos.load();

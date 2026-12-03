@@ -165,6 +165,46 @@ impl TridentEntity {
             })
     }
 
+    /// Vanilla `AbstractArrow` flag byte: only the no-physics bit matters for a trident.
+    fn sync_no_physics(&self, no_physics: bool) {
+        let flags: u8 = if no_physics { 0x02 } else { 0 };
+        self.entity
+            .set_synced_data(pumpkin_data::tracked_data::trident::ID_FLAGS, flags);
+    }
+
+    /// Vanilla `Enchantments.CHANNELING`: during a thunderstorm a lightning bolt strikes at a position that sees the sky.
+    fn channel_lightning(&self, world: &Arc<crate::world::World>, position: Vector3<f64>, sky_pos: BlockPos) {
+        let channeling = self
+            .item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_enchantment_level(&pumpkin_data::Enchantment::CHANNELING)
+            > 0;
+        if !channeling || !world.is_thundering() || !world.can_see_sky(&sky_pos) {
+            return;
+        }
+        let bolt = crate::entity::r#type::from_type(
+            &pumpkin_data::entity::EntityType::LIGHTNING_BOLT,
+            position,
+            world,
+            uuid::Uuid::new_v4(),
+        );
+        if let Some(lightning) = bolt
+            .cast_any()
+            .downcast_ref::<crate::entity::lightning::LightningBoltEntity>()
+        {
+            lightning.set_cause(self.owner.get_player(world).as_ref());
+        }
+        world.spawn_entity(bolt);
+        world.play_sound_raw(
+            Sound::ItemTridentThunder as u16,
+            SoundCategory::Neutral,
+            &position,
+            5.0,
+            1.0,
+        );
+    }
+
     /// Vanilla `ThrownTrident.tick` head: loyalty pulls the trident back to a valid owner.
     /// Returns false when the trident was discarded.
     fn tick_loyalty(&self, entity: &Entity) -> bool {
@@ -208,7 +248,9 @@ impl TridentEntity {
             entity.remove();
             return false;
         }
-        self.no_physics.store(true, Ordering::Relaxed);
+        if !self.no_physics.swap(true, Ordering::Relaxed) {
+            self.sync_no_physics(true);
+        }
         self.in_ground.store(false, Ordering::Relaxed);
         let level = f64::from(loyalty);
         entity.set_pos(Vector3::new(pos.x, to_owner.y.mul_add(0.015 * level, pos.y), pos.z));
@@ -233,16 +275,9 @@ impl TridentEntity {
             return true;
         }
 
-        // Skip other projectiles and item entities
-        if other_ent.entity_type == &pumpkin_data::entity::EntityType::ARROW
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::TRIDENT
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::ITEM
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::FALLING_BLOCK
-        {
-            return true;
-        }
-
-        false
+        other.is_spectator()
+            || !super::can_be_hit_by_projectile(other.as_ref())
+            || super::spares_teammate(&self_ent.world.load(), &self.owner, other.as_ref())
     }
 }
 
@@ -307,6 +342,24 @@ impl EntityBase for TridentEntity {
         }
     }
 
+    fn init_data_tracker(&self) {
+        let loyalty = self.loyalty().min(127) as u8;
+        let foil = self
+            .item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
+            .is_some_and(|e| !e.enchantment.is_empty());
+        self.entity
+            .set_synced_data(pumpkin_data::tracked_data::trident::ID_LOYALTY, loyalty);
+        self.entity
+            .set_synced_data(pumpkin_data::tracked_data::trident::ID_FOIL, foil);
+        self.entity.set_synced_data(
+            pumpkin_data::tracked_data::trident::IN_GROUND,
+            self.in_ground.load(Ordering::Relaxed),
+        );
+    }
+
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
@@ -322,12 +375,29 @@ impl EntityBase for TridentEntity {
         }
 
         if self.in_ground.load(Ordering::Relaxed) {
-            let _in_ground_time = self.in_ground_time.fetch_add(1, Ordering::Relaxed);
-            let life = self.life.fetch_add(1, Ordering::Relaxed) + 1;
-
-            // vanilla `tickDespawn`: `++life; if (life >= 1200) discard()`
-            if life >= Self::DESPAWN_TIME {
-                entity.remove();
+            let last_pos = *self
+                .last_block_pos
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if last_pos.is_some_and(|pos| world.get_block(&pos).is_air()) {
+                // Vanilla `AbstractArrow.startFalling`
+                self.in_ground.store(false, Ordering::Relaxed);
+                entity.set_synced_data(pumpkin_data::tracked_data::trident::IN_GROUND, false);
+                let mut v = entity.velocity.load();
+                v.x *= rand::random::<f64>() * 0.2;
+                v.y *= rand::random::<f64>() * 0.2;
+                v.z *= rand::random::<f64>() * 0.2;
+                entity.velocity.store(v);
+                self.life.store(0, Ordering::Relaxed);
+                self.has_hit.store(false, Ordering::Relaxed);
+            } else {
+                self.in_ground_time.fetch_add(1, Ordering::Relaxed);
+                // vanilla `ThrownTrident.tickDespawn`: a loyal trident that can be picked up never despawns
+                if (!matches!(self.pickup_rule(), ArrowPickup::Allowed) || self.loyalty() == 0)
+                    && self.life.fetch_add(1, Ordering::Relaxed) + 1 >= Self::DESPAWN_TIME
+                {
+                    entity.remove();
+                }
             }
             if entity.is_alive() {
                 Entity::check_block_collision(caller, server);
@@ -478,6 +548,7 @@ impl EntityBase for TridentEntity {
         match hit {
             ProjectileHit::Block { pos, hit_pos, .. } => {
                 self.in_ground.store(true, Ordering::Relaxed);
+                self.in_ground_time.store(0, Ordering::Relaxed);
                 self.shake_time.store(7, Ordering::Relaxed);
                 *self
                     .last_block_pos
@@ -490,6 +561,12 @@ impl EntityBase for TridentEntity {
                     world
                         .block_registry
                         .on_projectile_hit(block, &world, self, &pos, state, &hit_pos, &server);
+                }
+
+                entity.set_synced_data(pumpkin_data::tracked_data::trident::IN_GROUND, true);
+                // vanilla `channeling` `hit_block`: only on a lightning rod
+                if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_LIGHTNING_RODS) {
+                    self.channel_lightning(&world, hit_pos, pos.up());
                 }
 
                 // Stop the trident
@@ -548,14 +625,23 @@ impl EntityBase for TridentEntity {
                 // vanilla `damageSources().trident(this, owner)`; the trident counts as having dealt damage
                 self.dealt_damage.store(true, Ordering::Relaxed);
                 let owner = self.owner.get(&world);
-                target.damage_with_context(
+                if target.damage_with_context(
                     &*target,
                     damage_val,
                     DamageType::TRIDENT,
                     None,
                     Some(self),
                     owner.as_deref(),
-                );
+                ) {
+                    if let (Some(victim), Some(shooter)) =
+                        (target.get_living_entity(), owner.as_deref())
+                    {
+                        victim.do_post_attack_thorns(target.as_ref(), shooter);
+                    }
+                    // vanilla `channeling` `post_attack`
+                    let victim_pos = target.get_entity().pos.load();
+                    self.channel_lightning(&world, victim_pos, target.get_entity().block_pos.load());
+                }
 
                 // Play hit sound
                 let sound_packet = CSoundEffect::new(

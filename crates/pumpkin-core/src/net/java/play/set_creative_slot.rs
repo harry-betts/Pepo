@@ -7,8 +7,9 @@ impl JavaClient {
         player: &Arc<Player>,
         packet: SSetCreativeSlot,
     ) -> Result<(), InventoryError> {
+        // vanilla ignores the packet without infinite materials
         if player.gamemode.load() != GameMode::Creative {
-            return Err(InventoryError::PermissionError);
+            return Ok(());
         }
         let is_negative = packet.slot < 0;
         let valid_slot = packet.slot >= 1 && packet.slot as usize <= 45;
@@ -55,8 +56,15 @@ impl JavaClient {
             player_screen_handler.send_content_updates();
             drop(player_screen_handler);
         } else if is_negative && is_legal {
-            // Item drop
-            player.drop_item(item_stack);
+            // Item drop, rate limited like vanilla
+            if self.movement.allow_creative_drop() {
+                player.drop_item(item_stack);
+            } else {
+                warn!(
+                    "Player {} was dropping items too fast in creative mode, ignoring",
+                    player.gameprofile.name
+                );
+            }
         }
         Ok(())
     }

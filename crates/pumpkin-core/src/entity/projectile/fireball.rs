@@ -216,6 +216,12 @@ impl EntityBase for FireballEntity {
         {
             self.set_acceleration_power(accel);
         }
+        if let Some(item) = nbt
+            .get_compound("Item")
+            .and_then(ItemStack::read_item_stack)
+        {
+            self.set_item(item);
+        }
         if let Some(exp) = nbt.get_numeric_float("ExplosionPower") {
             self.set_explosion_power(f32::from(exp as i8));
         }

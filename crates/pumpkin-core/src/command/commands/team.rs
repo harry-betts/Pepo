@@ -335,7 +335,6 @@ impl CommandExecutor for TeamLeaveExecutor {
             vec![sender_name]
         };
 
-        let count = entity_names.len() as i32;
         let world = context.world().clone();
 
         let mut scoreboard = world
@@ -343,7 +342,9 @@ impl CommandExecutor for TeamLeaveExecutor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
+        // Vanilla `CommandResponseTracker`: the single message names the only removed holder.
         let mut removed_count = 0;
+        let mut removed_name = None;
         for name in &entity_names {
             let mut found_team = None;
             for team in scoreboard.get_teams().values() {
@@ -355,14 +356,15 @@ impl CommandExecutor for TeamLeaveExecutor {
             if let Some(team_name) = found_team {
                 scoreboard.remove_player_from_team(&world, &team_name, name);
                 removed_count += 1;
+                removed_name = Some(name);
             }
         }
 
-        let msg = if entity_names.len() == 1 {
+        let msg = if let (1, Some(name)) = (removed_count, removed_name) {
             TextComponent::translate_cross(
                 translation::java::COMMANDS_TEAM_LEAVE_SUCCESS_SINGLE,
                 translation::java::COMMANDS_TEAM_LEAVE_SUCCESS_SINGLE,
-                [TextComponent::text(entity_names[0].clone())],
+                [TextComponent::text(name.clone())],
             )
         } else {
             TextComponent::translate_cross(
@@ -374,8 +376,7 @@ impl CommandExecutor for TeamLeaveExecutor {
 
         context.source.send_feedback(msg, true);
 
-        // vanilla `CommandResponseTracker`: the result is the number of holders that were actually removed from a team
-        let _ = count;
+        // The result is the number of holders that were actually removed from a team.
         Ok(removed_count)
     }
 }
