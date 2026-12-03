@@ -106,7 +106,8 @@ pub fn build() -> TokenStream {
                 HasSturdyFacePredicate, InsideWorldBoundsBlockPredicate,
                 MatchingBlockTagPredicate, MatchingBlocksBlockPredicate, MatchingBlocksWrapper,
                 MatchingFluidsBlockPredicate, NotBlockPredicate, OffsetBlocksBlockPredicate,
-                ReplaceableBlockPredicate, SolidBlockPredicate, WouldSurviveBlockPredicate,
+                ReplaceableBlockPredicate, SolidBlockPredicate, VolumeMatchBlockPredicate,
+                WouldSurviveBlockPredicate,
                 HeightRangeBlockPredicate,
             };
             use crate::generation::height_provider::{
@@ -405,7 +406,25 @@ pub fn value_to_block_predicate(v: &Value) -> TokenStream {
 
     let type_str = v["type"].as_str().unwrap_or("");
     match type_str {
-        "minecraft:true" | "minecraft:volume_match" | "" => quote! { BlockPredicate::AlwaysTrue },
+        "minecraft:true" | "" => quote! { BlockPredicate::AlwaysTrue },
+        "minecraft:volume_match" => {
+            let corner = |c: &Value| {
+                let x = c[0].as_i64().unwrap_or(0) as i32;
+                let y = c[1].as_i64().unwrap_or(0) as i32;
+                let z = c[2].as_i64().unwrap_or(0) as i32;
+                quote! { Vector3::new(#x, #y, #z) }
+            };
+            let min = corner(&v["min"]);
+            let max = corner(&v["max"]);
+            let inner = value_to_block_predicate(&v["match"]);
+            quote! {
+                BlockPredicate::VolumeMatch(VolumeMatchBlockPredicate {
+                    min: #min,
+                    max: #max,
+                    predicate: Box::new(#inner),
+                })
+            }
+        }
         "minecraft:matching_blocks" => {
             let offset = value_to_offset_predicate(&v["offset"]);
             let blocks = value_to_matching_blocks_wrapper(&v["blocks"]);

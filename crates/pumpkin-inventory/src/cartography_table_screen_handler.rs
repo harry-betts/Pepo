@@ -175,9 +175,16 @@ impl ScreenHandler for CartographyTableScreenHandler {
         player: &dyn InventoryPlayer,
     ) {
         self.internal_on_slot_click(slot_index, button, action_type, player);
-        if (0..=2).contains(&slot_index) {
+        // drags (end click on -999) and double clicks write the inputs without naming them
+        let inputs_changed = self.input_inventory.take_changed();
+        if inputs_changed || (0..=2).contains(&slot_index) {
             self.slots_changed();
         }
+    }
+
+    /// `CartographyTableMenu.canTakeItemForPickAll`: not from the result slot.
+    fn can_take_item_for_pick_all(&self, _stack: &ItemStack, slot_index: usize) -> bool {
+        slot_index != Self::RESULT_SLOT
     }
 
     fn quick_move(&mut self, player: &dyn InventoryPlayer, slot_index: i32) -> ItemStack {

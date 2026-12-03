@@ -1,9 +1,11 @@
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::mob::Mob;
+use crate::entity::mob::guardian::guardian_state;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityStatus;
 use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_util::Difficulty;
+use std::sync::atomic::Ordering::Relaxed;
 
 /// Vanilla `Guardian.GuardianAttackGoal`: the beam charges while the guardian stands still and
 /// looks at a visible target, then hurts it with indirect magic damage plus a melee hit.
@@ -61,6 +63,10 @@ impl Goal for GuardianAttackGoal {
     /// Vanilla `stop`: the beam target is cleared and so is the attack target.
     fn stop(&mut self, mob: &dyn Mob) {
         self.attack_time = 0;
+        if let Some(state) = guardian_state(mob) {
+            state.beam.store(false, Relaxed);
+            state.stroll_now.store(true, Relaxed);
+        }
         mob.get_entity().set_synced_data(
             pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
             pumpkin_protocol::codec::var_int::VarInt(0),
@@ -93,6 +99,9 @@ impl Goal for GuardianAttackGoal {
         self.attack_time += 1;
         if self.attack_time == 0 {
             // Vanilla `setActiveAttackTarget` (the client draws the beam from this id) and the attack sound event
+            if let Some(state) = guardian_state(mob) {
+                state.beam.store(true, Relaxed);
+            }
             mob.get_entity().set_synced_data(
                 pumpkin_data::tracked_data::guardian::DATA_ID_ATTACK_TARGET,
                 pumpkin_protocol::codec::var_int::VarInt(target.get_entity().entity_id),

@@ -8,19 +8,22 @@ use crossbeam::atomic::AtomicCell;
 use pumpkin_data::BlockState;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::data_component_impl::EquipmentSlot;
+use pumpkin_data::dye_color::DyeColor;
 use pumpkin_data::entity::{EntityStatus, EntityType};
-use pumpkin_data::sound::Sound;
-use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_data::item::Item;
-use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::item_stack::{DamageResult, ItemStack};
+use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::wolf_sound_variant::WolfSoundVariant;
 use pumpkin_data::wolf_variant::WolfVariant;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
+use crate::entity::crackiness::{Crackiness, CrackinessLevel};
 use crate::entity::custom_sound::CustomSound;
 use crate::entity::{
     Entity, EntityBase,
@@ -45,7 +48,7 @@ use crate::entity::{
         neutral::{NeutralData, NeutralMob},
     },
     passive::{
-        animal::Animal,
+        animal::{Animal, get_mixed_color},
         llama::scares_wolves,
         tamable::{TamableAnimal, TamableData, is_untamed},
     },
@@ -66,6 +69,14 @@ const WOLF_HUNTS: &[Hunt] = &[
     hunting::baby_turtles(6, false).when(TargetCondition::Untamed),
     Hunt::new(7, TargetMatch::SKELETON_LIKE, false),
 ];
+
+fn wolf_armor_cracks(armor: &ItemStack) -> CrackinessLevel {
+    let max = armor.get_max_damage().unwrap_or(0);
+    if armor.is_empty() || max <= 0 {
+        return CrackinessLevel::None;
+    }
+    Crackiness::WOLF_ARMOR.by_fraction((max - armor.get_damage()) as f32 / max as f32)
+}
 
 /// `WolfSoundSet.whineSound` of every sound variant (the generated sound variant table has no whine accessor).
 const fn wolf_whine_sound(variant: WolfSoundVariant, is_baby: bool) -> Sound {
@@ -271,8 +282,53 @@ impl AgeableMob for WolfEntity {
 
 impl Animal for WolfEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
-        let item = item_stack.get_item();
-        item.has_tag(&tag::Item::MINECRAFT_WOLF_FOOD) || item == &Item::BONE
+        item_stack
+            .get_item()
+            .has_tag(&tag::Item::MINECRAFT_WOLF_FOOD)
+    }
+
+    /// Vanilla `Wolf.canMate`: both tame and standing up.
+    fn can_mate(&self, partner: &dyn EntityBase) -> bool {
+        self.is_tame()
+            && partner
+                .cast_any()
+                .downcast_ref::<Self>()
+                .is_some_and(|partner| partner.is_tame() && !partner.is_in_sitting_pose())
+    }
+
+    /// Vanilla `Wolf.getBreedOffspring`.
+    fn get_breed_offspring(&self, partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
+        let entity = self.get_entity();
+        let world = entity.world.load_full();
+        let baby = Self::new(Entity::new(
+            world.clone(),
+            entity.pos.load(),
+            &EntityType::WOLF,
+        ));
+        if let Some(partner) = partner.cast_any().downcast_ref::<Self>() {
+            let variant = if self.get_random().random::<bool>() {
+                &self.variant
+            } else {
+                &partner.variant
+            };
+            baby.set_variant_id(variant.load(Ordering::Relaxed));
+            if self.is_tame() {
+                baby.set_owner(self.get_owner());
+                baby.set_tame(true);
+                baby.apply_taming_side_effects();
+                let color = get_mixed_color(
+                    &world,
+                    DyeColor::from(self.get_collar_color()),
+                    DyeColor::from(partner.get_collar_color()),
+                );
+                baby.set_collar_color(color.id());
+            }
+        }
+        let sound_variants = WolfSoundVariant::ALL;
+        baby.set_sound_variant(
+            sound_variants[self.get_random().random_range(0..sound_variants.len())],
+        );
+        baby
     }
 }
 
@@ -325,6 +381,55 @@ impl Mob for WolfEntity {
         } else {
             variant.ambient_sound(is_baby)
         })
+    }
+
+    fn can_be_leashed(&self) -> bool {
+        !self.is_angry()
+    }
+
+    /// Vanilla `Wolf.actuallyHurt`: wolf armor takes the whole hit as wear.
+    fn armor_absorbs_damage(&self, damage: f32, damage_type: DamageType) -> bool {
+        if !self.wolf_armor_can_absorb(damage_type) {
+            return false;
+        }
+        let living = &self.mob_entity.living_entity;
+        let mut armor = living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&EquipmentSlot::BODY);
+        let before = wolf_armor_cracks(&armor);
+        let result = armor.damage_item(damage.ceil() as i32);
+        if result == DamageResult::Untouched {
+            return true;
+        }
+        living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(&EquipmentSlot::BODY, armor.clone());
+        living.send_equipment_changes(&[(EquipmentSlot::BODY, armor.clone())]);
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        if result == DamageResult::Broken {
+            world.send_entity_status(
+                entity,
+                crate::entity::equipment_break_status(&EquipmentSlot::BODY),
+                ActorEventID::None,
+            );
+        }
+        if wolf_armor_cracks(&armor) != before {
+            self.play_entity_sound(Sound::ItemWolfArmorCrack, 1.0, 1.0);
+            let pos = entity.pos.load();
+            world.spawn_item_particle(
+                Vector3::new(pos.x, pos.y + 1.0, pos.z),
+                Vector3::new(0.2, 0.1, 0.2),
+                0.1,
+                20,
+                &ItemStack::new(1, &Item::ARMADILLO_SCUTE),
+            );
+        }
+        true
     }
 
     fn can_shear_equipment(&self, player: &Player) -> bool {
@@ -534,8 +639,7 @@ impl Mob for WolfEntity {
                 && self.mob_entity.living_entity.health.load()
                     < self.mob_entity.living_entity.get_max_health()
             {
-                item_stack.decrement_unless_creative(player.gamemode.load(), 1);
-                self.mob_entity.living_entity.heal(2.0);
+                self.feed(player, item_stack, 2.0, 2.0);
                 return true;
             }
 
@@ -580,6 +684,10 @@ impl Mob for WolfEntity {
                     return true;
                 }
 
+                if self.is_in_sitting_pose() && self.repair_wolf_armor(player, item_stack) {
+                    return true;
+                }
+
                 let parent_interaction = self.animal_interact(player, item_stack);
                 if !parent_interaction {
                     if self.order_to_sit(!self.is_ordered_to_sit()) {
@@ -621,6 +729,10 @@ impl CustomSound for WolfEntity {
     }
 
     fn hurt_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        let last_damage = self.mob_entity.living_entity.get_last_damage_type();
+        if last_damage.is_some_and(|damage_type| self.wolf_armor_can_absorb(damage_type)) {
+            return Some(Sound::ItemWolfArmorDamage);
+        }
         let is_baby = self.is_baby();
         let sound_variant = WolfSoundVariant::from_id(self.sound_variant.load(Ordering::Relaxed))
             .unwrap_or_default();
@@ -629,6 +741,45 @@ impl CustomSound for WolfEntity {
 }
 
 impl WolfEntity {
+    /// Vanilla `Wolf.canArmorAbsorb`.
+    fn wolf_armor_can_absorb(&self, damage_type: DamageType) -> bool {
+        !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_WOLF_ARMOR)
+            && self
+                .mob_entity
+                .living_entity
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&EquipmentSlot::BODY)
+                .get_item()
+                == &Item::WOLF_ARMOR
+    }
+
+    /// The owner patches the armor of a sitting wolf with its repair item, an eighth of its durability each.
+    fn repair_wolf_armor(&self, player: &Player, item_stack: &mut ItemStack) -> bool {
+        let living = &self.mob_entity.living_entity;
+        let mut armor = living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&EquipmentSlot::BODY);
+        if armor.is_empty() || armor.get_damage() <= 0 || !armor.is_valid_repair_item(item_stack) {
+            return false;
+        }
+        item_stack.decrement_unless_creative(player.gamemode.load(), 1);
+        self.play_entity_sound(Sound::ItemWolfArmorRepair, 1.0, 1.0);
+        let repair = (armor.get_max_damage().unwrap_or(0) as f32 * 0.125) as i32;
+        let damage = (armor.get_damage() - repair).max(0);
+        armor.set_damage(damage);
+        living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(&EquipmentSlot::BODY, armor.clone());
+        living.send_equipment_changes(&[(EquipmentSlot::BODY, armor)]);
+        true
+    }
+
     pub fn get_collar_color(&self) -> u8 {
         self.collar_color.load(Ordering::Relaxed)
     }

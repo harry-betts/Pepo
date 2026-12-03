@@ -11,7 +11,7 @@ use pumpkin_gametest::GameTestRunner;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tracing::{debug, warn};
+use tracing::{debug, error, info, warn};
 
 const NANOSECONDS_PER_MILLISECOND: i64 = 1_000_000;
 const NANOSECONDS_PER_SECOND: i64 = 1_000_000_000;
@@ -47,8 +47,9 @@ pub struct Ticker;
 
 impl Ticker {
     /// Runs the main server tick loop on a dedicated thread.
-    /// `max_tick_time` is in milliseconds, `<= 0` runs without a watchdog.
-    pub fn run(server: &Arc<Server>, max_tick_time: i64) {
+    /// `max_tick_time` is in milliseconds, `<= 0` runs without a watchdog. `may_pause` enables
+    /// `pause-when-empty-seconds`.
+    pub fn run(server: &Arc<Server>, max_tick_time: i64, may_pause: bool) {
         // Single monotonic base, the schedule is plain nanosecond arithmetic.
         let base = Instant::now();
         let mut schedule = TickSchedule::new();
@@ -62,6 +63,7 @@ impl Ticker {
         });
 
         let watch = TickWatch::spawn(max_tick_time, server.stop_token.clone());
+        let mut empty_ticks = 0_i64;
 
         'ticker: loop {
             // Doubles as the tick-duration start, so the loop reads the clock twice.
@@ -88,6 +90,40 @@ impl Ticker {
             // Deadline for the next wait. Work below may finish late; then the
             // following iteration catch-up-runs with no park.
             schedule.next_tick_nanos += this_tick_nanos;
+
+            // Vanilla `MinecraftServer.tickServer`: an empty server only keeps its connections going
+            let pause_after = i64::from(
+                server
+                    .management_hub
+                    .settings
+                    .pause_when_empty_seconds
+                    .load(Ordering::Relaxed),
+            ) * 20;
+            if may_pause && pause_after > 0 {
+                let idle = server.get_player_count() == 0
+                    && !sprinting
+                    && !has_pending_game_tests()
+                    && game_test_runner.is_empty();
+                empty_ticks = if idle { empty_ticks + 1 } else { 0 };
+                if empty_ticks >= pause_after {
+                    if empty_ticks == pause_after {
+                        info!("Server empty for {} seconds, pausing", pause_after / 20);
+                        autosave(server);
+                    }
+                    if let Some(watch) = &watch {
+                        watch.tick_started();
+                    }
+                    server.tick_players_and_network();
+                    if let Some(watch) = &watch {
+                        watch.tick_finished();
+                    }
+                    wait_until_next_tick(server, base, schedule.next_tick_nanos);
+                    if server.stop_token.is_cancelled() {
+                        break 'ticker;
+                    }
+                    continue;
+                }
+            }
 
             manager.tick();
 
@@ -152,6 +188,22 @@ impl Ticker {
 
         debug!("Ticker stopped");
     }
+}
+
+/// The save vanilla runs once when it pauses.
+fn autosave(server: &Arc<Server>) {
+    for world in server.worlds.load().iter() {
+        if world.level.save_enabled.load(Ordering::Relaxed) {
+            world.level.should_save.store(true, Ordering::Relaxed);
+            world.level.level_channel.notify();
+        }
+    }
+    let server_clone = server.clone();
+    server.spawn_task(async move {
+        if let Err(err) = server_clone.save_world_info() {
+            error!("Failed to autosave level.dat: {err}");
+        }
+    });
 }
 
 /// Vanilla `MinecraftServer.runServer` overload skip. Returns the updated schedule and,

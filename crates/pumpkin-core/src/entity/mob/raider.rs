@@ -1,6 +1,8 @@
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crossbeam::atomic::AtomicCell;
+use pumpkin_data::attributes::Attributes;
 use pumpkin_data::data_component_impl::{BannerPatternsImpl, EquipmentSlot};
 use pumpkin_data::dye_color::DyeColor;
 use pumpkin_data::entity::EntityType;
@@ -10,16 +12,24 @@ use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_util::Difficulty;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::text::TextComponent;
+use rand::RngExt;
 
+use crate::entity::EntityBase;
 use crate::entity::ai::behavior::fleeing::Flee;
+use crate::entity::ai::goal::break_door::BreakDoorGoal;
+use crate::entity::ai::goal::open_door::OpenDoorGoal;
 use crate::entity::ai::goal::revenge::RevengeGoal;
+use crate::entity::ai::goal::to_goal_ticks;
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::pathfinder::NavigatorGoal;
 use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::item::ItemEntity;
 use crate::entity::mob::Mob;
 use crate::entity::mob::patrol::{PatrolData, PatrollingMonster};
+use crate::entity::mob::spawn::EntitySpawnReason;
 
 #[must_use]
 pub fn is_raider(entity_type: &'static EntityType) -> bool {
@@ -179,7 +189,16 @@ pub trait Raider: PatrollingMonster {
 
     fn get_celebrate_sound(&self) -> Sound;
 
-    fn apply_raid_buffs(&self, _wave: i32, _is_captain: bool) {}
+    /// Vanilla `Raider.applyRaidBuffs`; `enchant_odds` is `Raid.getEnchantOdds`.
+    fn apply_raid_buffs(&self, _wave: i32, _enchant_odds: f32) {}
+
+    /// Vanilla `Raider.finalizeSpawn` over `PatrollingMonster.finalizeSpawn`.
+    fn finalize_raider_spawn(&self, reason: EntitySpawnReason) {
+        let natural_witch = reason == EntitySpawnReason::Natural
+            && self.get_mob_entity().living_entity.entity.entity_type == &EntityType::WITCH;
+        self.set_can_join_raid(!natural_witch);
+        self.finalize_patrol_spawn(reason);
+    }
 
     /// Vanilla 26.3 `Raider.die` only updates the active raid. The Bad Omen of earlier versions is gone: a captain
     /// drops an ominous bottle through its loot table instead.
@@ -284,73 +303,242 @@ impl Goal for HoldGroundAttackGoal {
     }
 }
 
-/// Goal for raiders to pick up dropped ominous banners and become raid / patrol leaders.
-pub struct ObtainRaidLeaderBannerGoal;
+/// Vanilla `Raider.ObtainRaidLeaderBannerGoal`: a raider of a running raid whose wave has no
+/// living leader fetches a dropped ominous banner.
+#[derive(Default)]
+pub struct ObtainRaidLeaderBannerGoal {
+    banner: Option<Arc<dyn EntityBase>>,
+}
+
+impl ObtainRaidLeaderBannerGoal {
+    fn cannot_pick_up_banner(mob: &dyn Mob) -> bool {
+        let Some(raider) = mob.as_raider() else {
+            return true;
+        };
+        let Some(raid_id) = raider.get_raider_data().raid_id.load() else {
+            return true;
+        };
+        if !raider.can_be_leader() {
+            return true;
+        }
+        let wearing = mob
+            .get_mob_entity()
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .equipment
+            .get(&EquipmentSlot::HEAD)
+            .is_some_and(is_ominous_banner);
+        if wearing {
+            return true;
+        }
+        let world = mob.get_entity().world.load();
+        let leader = {
+            let raids = world
+                .raids
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(raid) = raids.get(raid_id) else {
+                return true;
+            };
+            if raid.is_over() {
+                return true;
+            }
+            raid.group_to_leader_map.get(&raider.get_wave()).copied()
+        };
+        leader
+            .and_then(|uuid| world.get_entity_by_uuid(uuid))
+            .is_some_and(|leader| leader.get_entity().is_alive())
+    }
+
+    fn is_wanted_banner(candidate: &dyn EntityBase) -> bool {
+        candidate.get_entity().is_alive()
+            && candidate
+                .cast_any()
+                .downcast_ref::<ItemEntity>()
+                .is_some_and(|item| {
+                    item.get_pickup_delay() == 0
+                        && is_ominous_banner(
+                            &item
+                                .get_item_stack()
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner),
+                        )
+                })
+    }
+}
 
 impl Goal for ObtainRaidLeaderBannerGoal {
     fn can_start(&mut self, mob: &dyn Mob) -> bool {
-        let Some(raider) = mob.as_raider() else {
-            return false;
-        };
-        if !raider.can_be_leader() || raider.is_patrol_leader() {
+        if Self::cannot_pick_up_banner(mob) {
             return false;
         }
-        // Check if dropped banner nearby
         let entity = mob.get_entity();
-        let world = entity.world.load();
-        let bb = entity.bounding_box.load().expand(16.0, 4.0, 16.0);
-        let nearby = world.get_entities_at_box(&bb);
+        let range = mob
+            .get_mob_entity()
+            .living_entity
+            .get_attribute_value(&Attributes::FOLLOW_RANGE);
+        let area = entity.bounding_box.load().expand(range, 8.0, range);
+        self.banner = entity
+            .world
+            .load()
+            .get_entities_at_box(&area)
+            .into_iter()
+            .find(|candidate| Self::is_wanted_banner(candidate.as_ref()));
+        self.banner.is_some()
+    }
 
-        nearby
-            .iter()
-            .any(|e| *e.get_entity().entity_type == EntityType::ITEM)
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.banner
+            .as_ref()
+            .is_some_and(|banner| !banner.get_entity().is_removed())
+            && !mob.is_navigator_idle()
+            && !Self::cannot_pick_up_banner(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        if let Some(banner) = &self.banner {
+            let pos = banner.get_entity().pos.load();
+            let mob_entity = mob.get_mob_entity();
+            mob_entity.steered().navigator().move_to_coords(
+                pos.x,
+                pos.y,
+                pos.z,
+                f64::from(1.15_f32),
+                &mob_entity.living_entity,
+            );
+        }
+    }
+
+    fn stop(&mut self, _mob: &dyn Mob) {
+        self.banner = None;
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        let Some(banner) = &self.banner else {
+            return;
+        };
+        let entity = mob.get_entity();
+        if banner.get_entity().is_removed()
+            || banner
+                .get_entity()
+                .pos
+                .load()
+                .squared_distance_to_vec(&entity.pos.load())
+                >= 1.414 * 1.414
+            || Self::cannot_pick_up_banner(mob)
+        {
+            return;
+        }
+        let Some(raider) = mob.as_raider() else {
+            return;
+        };
+        let Some(raid_id) = raider.get_raider_data().raid_id.load() else {
+            return;
+        };
+        // vanilla `Raider.pickUpItem` then `Raid.setLeader`
+        banner.get_entity().remove();
+        let mob_entity = mob.get_mob_entity();
+        mob_entity
+            .set_item_slot_and_drop_when_killed(&EquipmentSlot::HEAD, create_ominous_banner());
+        raider.set_patrol_leader(true);
+        let world = entity.world.load();
+        if let Some(raid) = world
+            .raids
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_mut(raid_id)
+        {
+            raid.group_to_leader_map
+                .insert(raider.get_wave(), entity.entity_uuid);
+        }
     }
 
     fn controls(&self) -> Controls {
         Controls::MOVE
     }
+}
+
+/// Vanilla `Vindicator.VindicatorBreakDoorGoal`: breaks doors on normal and hard, in a raid only.
+pub struct RaidDoorBreakGoal(BreakDoorGoal);
+
+impl Default for RaidDoorBreakGoal {
+    fn default() -> Self {
+        Self(BreakDoorGoal::new(Arc::new(|difficulty| {
+            matches!(difficulty, Difficulty::Normal | Difficulty::Hard)
+        })))
+    }
+}
+
+fn in_raid(mob: &dyn Mob) -> bool {
+    mob.as_raider().is_some_and(Raider::has_active_raid)
+}
+
+impl Goal for RaidDoorBreakGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        in_raid(mob)
+            && mob.get_random().random_range(0..to_goal_ticks(10)) == 0
+            && self.0.can_start(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        in_raid(mob) && self.0.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.0.start(mob);
+        mob.get_mob_entity()
+            .living_entity
+            .no_action_time
+            .store(0, Ordering::Relaxed);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.0.stop(mob);
+    }
 
     fn tick(&mut self, mob: &dyn Mob) {
-        let Some(raider) = mob.as_raider() else {
-            return;
-        };
-        if !raider.can_be_leader() || raider.is_patrol_leader() {
-            return;
-        }
+        self.0.tick(mob);
+    }
 
-        let entity = mob.get_entity();
-        let pos = entity.pos.load();
-        let world = entity.world.load();
-        let bb = entity.bounding_box.load().expand(16.0, 4.0, 16.0);
-        let nearby = world.get_entities_at_box(&bb);
+    fn should_run_every_tick(&self) -> bool {
+        true
+    }
+}
 
-        for cand in nearby {
-            if *cand.get_entity().entity_type == EntityType::ITEM {
-                let cand_pos = cand.get_entity().pos.load();
-                let dist = pos.squared_distance_to_vec(&cand_pos);
-                if dist < 2.0 {
-                    raider.set_patrol_leader(true);
-                    let banner = create_ominous_banner();
-                    let living = &mob.get_mob_entity().living_entity;
-                    if let Ok(mut equipment) = living.entity_equipment.try_lock() {
-                        equipment.put(&EquipmentSlot::HEAD, banner.clone());
-                        drop(equipment);
-                        living.send_equipment_changes(&[(EquipmentSlot::HEAD, banner)]);
-                    }
-                    cand.get_entity().remove();
-                    break;
-                }
-                let steered = mob.get_mob_entity().steered();
-                let mut nav = steered.navigator();
-                nav.set_progress(NavigatorGoal {
-                    current_progress: pos,
-                    destination: cand_pos,
-                    speed: 1.15,
-                    reach: 1,
-                });
-                break;
-            }
-        }
+/// Vanilla `AbstractIllager.RaiderOpenDoorGoal`.
+pub struct RaidOpenDoorGoal(OpenDoorGoal);
+
+impl Default for RaidOpenDoorGoal {
+    fn default() -> Self {
+        Self(OpenDoorGoal::new(false))
+    }
+}
+
+impl Goal for RaidOpenDoorGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        in_raid(mob) && self.0.can_start(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.0.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.0.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.0.stop(mob);
+    }
+
+    fn tick(&mut self, mob: &dyn Mob) {
+        self.0.tick(mob);
+    }
+
+    fn should_run_every_tick(&self) -> bool {
+        true
     }
 }
 

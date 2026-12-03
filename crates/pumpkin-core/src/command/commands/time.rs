@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use pumpkin_data::dimension::Dimension;
 use pumpkin_data::translation;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
@@ -11,7 +14,7 @@ use crate::command::argument_types::time::TimeArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
-use pumpkin_util::identifier::Identifier;
+use crate::world::World;
 use pumpkin_command::argument_types::FromStringReader;
 use pumpkin_command::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
 use pumpkin_command::errors::command_syntax_error::CommandSyntaxError;
@@ -19,6 +22,7 @@ use pumpkin_command::source::CommandSource;
 use pumpkin_command::string_reader::StringReader;
 use pumpkin_command::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
 use pumpkin_protocol::java::client::play::SuggestionProviders;
+use pumpkin_util::identifier::Identifier;
 
 const DESCRIPTION: &str = "Query or modify the world time and clocks.";
 const PERMISSION: &str = "minecraft:command.time";
@@ -56,6 +60,47 @@ const ERROR_WRONG_TIMELINE: CommandErrorType<2> = CommandErrorType::new(
     translation::java::COMMANDS_TIME_WRONG_TIMELINE_FOR_CLOCK,
     translation::java::COMMANDS_TIME_WRONG_TIMELINE_FOR_CLOCK,
 );
+
+const ERROR_NO_DEFAULT_CLOCK: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_TIME_NO_DEFAULT_CLOCK,
+    translation::java::COMMANDS_TIME_NO_DEFAULT_CLOCK,
+);
+
+const END_CLOCK: &str = "minecraft:the_end";
+
+/// The clock a command works on (the `of <clock>` argument, else the default clock of the source's
+/// dimension type; the nether has none) and the world that keeps that clock.
+fn selected_clock(
+    context: &CommandContext,
+    has_clock: bool,
+) -> Result<(String, Arc<World>), CommandSyntaxError> {
+    let source_world = context.source.world();
+    let source_dimension = source_world.dimension.minecraft_name;
+    let clock_name = if has_clock {
+        IdentifierArgumentType::get(context, "clock")
+            .map_or_else(|_| DEFAULT_CLOCK.to_string(), |id| id.to_string())
+    } else if source_dimension == Dimension::THE_NETHER.minecraft_name {
+        return Err(
+            ERROR_NO_DEFAULT_CLOCK.create_without_context(TextComponent::text(source_dimension))
+        );
+    } else if source_dimension == Dimension::THE_END.minecraft_name {
+        END_CLOCK.to_string()
+    } else {
+        DEFAULT_CLOCK.to_string()
+    };
+
+    let dimension = if clock_name == END_CLOCK {
+        &Dimension::THE_END
+    } else {
+        &Dimension::OVERWORLD
+    };
+    let world = if source_dimension == dimension.minecraft_name {
+        source_world.clone()
+    } else {
+        context.server().get_world_from_dimension(dimension)
+    };
+    Ok((clock_name, world))
+}
 
 /// Time markers of the `minecraft:day` timeline (repeating every 24000 ticks) of the overworld clock.
 const TIME_MARKERS: [(&str, i32); 6] = [
@@ -107,7 +152,9 @@ struct ClockScopedArgumentType {
 }
 
 impl ClockScopedArgumentType {
-    fn selected_clock<S: CommandSource>(context: &pumpkin_command::context::command_context::CommandContext<S>) -> Identifier {
+    fn selected_clock<S: CommandSource>(
+        context: &pumpkin_command::context::command_context::CommandContext<S>,
+    ) -> Identifier {
         context
             .get_argument::<Identifier>("clock")
             .cloned()
@@ -213,14 +260,12 @@ struct QueryExecutor {
 
 impl CommandExecutor for QueryExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let clock_name = if self.has_clock {
-            IdentifierArgumentType::get(context, "clock")
-                .map_or_else(|_| DEFAULT_CLOCK.to_string(), |id| id.to_string())
+        // `query gametime` does not involve a clock
+        let (clock_name, world) = if matches!(self.mode, QueryMode::GameTime) {
+            (String::new(), context.source.world().clone())
         } else {
-            DEFAULT_CLOCK.to_string()
+            selected_clock(context, self.has_clock)?
         };
-
-        let world = context.source.world();
         let level_time = world
             .level_time
             .lock()
@@ -315,14 +360,8 @@ struct ActionExecutor {
 impl CommandExecutor for ActionExecutor {
     #[allow(clippy::too_many_lines)]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let clock_name = if self.has_clock {
-            IdentifierArgumentType::get(context, "clock")
-                .map_or_else(|_| DEFAULT_CLOCK.to_string(), |id| id.to_string())
-        } else {
-            DEFAULT_CLOCK.to_string()
-        };
-
-        let world = context.source.world();
+        let (clock_name, world) = selected_clock(context, self.has_clock)?;
+        let world = &world;
 
         match self.action {
             Action::Set => {
@@ -360,7 +399,10 @@ impl CommandExecutor for ActionExecutor {
                         .to_string()
                         .as_str(),
                 );
-                let Some((_, ticks)) = TIME_MARKERS.iter().find(|(n, _)| *n == marker) else {
+                let Some((_, ticks)) = TIME_MARKERS
+                    .iter()
+                    .find(|(n, _)| *n == marker && clock_name == DEFAULT_CLOCK)
+                else {
                     return Err(ERROR_NO_TIME_MARKER.create_without_context(
                         TextComponent::text(marker),
                         TextComponent::text(clock_name),

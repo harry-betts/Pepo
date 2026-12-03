@@ -59,7 +59,13 @@ impl SnowGolemEntity {
                 1,
                 Box::new(RangedAttackGoal::new(ranged_weak, 1.25, 20, 10.0)),
             );
-            goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
+            goal_selector.add_goal(
+                5,
+                Box::new(WanderAroundGoal::water_avoiding_with_probability(
+                    1.0,
+                    1.000_000_1E-5,
+                )),
+            );
             goal_selector.add_goal(
                 6,
                 LookAtEntityGoal::with_default(mob_weak, &EntityType::PLAYER, 6.0),
@@ -85,6 +91,47 @@ impl SnowGolemEntity {
             pumpkin_data::tracked_data::snow_golem::DATA_PUMPKIN_ID,
             flags as i8,
         );
+    }
+
+    /// Vanilla `SnowGolem.shear`: drops the carved pumpkin.
+    pub(crate) fn shear(&self, category: SoundCategory, tool: &ItemStack) {
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        self.set_has_pumpkin(false);
+        let pos = entity.pos.load();
+        // Vanilla `Level.playSound(null, entity, ..)`: an entity-bound sound.
+        world.play_sound_at_entity(Sound::EntitySnowGolemShear, category, entity, 1.0, 1.0);
+        let drops = world
+            .get_loot_table("minecraft:shearing/snow_golem")
+            .map_or_else(
+                || vec![ItemStack::new(1, &Item::CARVED_PUMPKIN)],
+                |handle| {
+                    let params = crate::world::loot::LootContextParameters {
+                        world: Some(&world),
+                        position: Some(pos),
+                        this_entity: Some(self as &dyn EntityBase),
+                        tool: Some(tool.clone()),
+                        ..Default::default()
+                    };
+                    crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
+                },
+            );
+        for drop_stack in drops {
+            let item_entity = Arc::new(ItemEntity::new(
+                // Vanilla `spawnAtLocation(level, stack, getEyeHeight())`.
+                Entity::new(
+                    world.clone(),
+                    pos + pumpkin_util::math::vector3::Vector3::new(
+                        0.0,
+                        f64::from(entity.entity_dimension.load().eye_height),
+                        0.0,
+                    ),
+                    &EntityType::ITEM,
+                ),
+                drop_stack,
+            ));
+            world.spawn_entity(item_entity);
+        }
     }
 
     pub fn throw_snowball(&self, target: &Arc<dyn EntityBase>) {
@@ -132,6 +179,14 @@ impl Mob for SnowGolemEntity {
         if let Some(pumpkin) = nbt.get_bool("Pumpkin") {
             self.set_has_pumpkin(pumpkin);
         }
+    }
+
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        Some(pumpkin_data::sound::Sound::EntitySnowGolemAmbient)
+    }
+
+    fn get_ambient_sound_interval(&self) -> i32 {
+        120
     }
 
     fn get_mob_entity(&self) -> &MobEntity {
@@ -212,47 +267,7 @@ impl Mob for SnowGolemEntity {
                     return false;
                 }
             }
-            self.set_has_pumpkin(false);
-            let pos = entity.pos.load();
-            // Vanilla `Level.playSound(null, entity, ..)`: an entity-bound sound.
-            world.play_sound_at_entity(
-                Sound::EntitySnowGolemShear,
-                SoundCategory::Players,
-                entity,
-                1.0,
-                1.0,
-            );
-            let drops = world
-                .get_loot_table("minecraft:shearing/snow_golem")
-                .map_or_else(
-                    || vec![ItemStack::new(1, &Item::CARVED_PUMPKIN)],
-                    |handle| {
-                        let params = crate::world::loot::LootContextParameters {
-                            world: Some(&world),
-                            position: Some(pos),
-                            this_entity: Some(self as &dyn EntityBase),
-                            tool: Some(item_stack.clone()),
-                            ..Default::default()
-                        };
-                        crate::world::loot::generate_loot_from_handle(&handle, 0, &params)
-                    },
-                );
-            for drop_stack in drops {
-                let item_entity = Arc::new(ItemEntity::new(
-                    // Vanilla `spawnAtLocation(level, stack, getEyeHeight())`.
-                    Entity::new(
-                        world.clone(),
-                        pos + pumpkin_util::math::vector3::Vector3::new(
-                            0.0,
-                            f64::from(entity.entity_dimension.load().eye_height),
-                            0.0,
-                        ),
-                        &EntityType::ITEM,
-                    ),
-                    drop_stack,
-                ));
-                world.spawn_entity(item_entity);
-            }
+            self.shear(SoundCategory::Players, item_stack);
             if player.gamemode.load() != pumpkin_util::GameMode::Creative {
                 let _ = item_stack.damage_item(1);
             }

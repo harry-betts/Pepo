@@ -164,14 +164,24 @@ fn turn_to_dirt(world: &Arc<World>, pos: &BlockPos, entity: Option<&dyn EntityBa
 /// Vanilla `Block.pushEntitiesUp` from a 15/16 block to a full one: whatever stands in the
 /// new top sixteenth is lifted onto it.
 pub(super) fn push_entities_up(world: &Arc<World>, pos: &BlockPos) {
+    push_entities_up_between(world, pos, 0.9375, 1.0);
+}
+
+/// [`push_entities_up`] for a full-width shape growing from `old_top` to `new_top` (heights within the block).
+pub(crate) fn push_entities_up_between(
+    world: &Arc<World>,
+    pos: &BlockPos,
+    old_top: f64,
+    new_top: f64,
+) {
     let (x, y, z) = (
         f64::from(pos.0.x),
         f64::from(pos.0.y),
         f64::from(pos.0.z),
     );
     let grown = BoundingBox::new(
-        Vector3::new(x, y + 0.9375, z),
-        Vector3::new(x + 1.0, y + 1.0, z + 1.0),
+        Vector3::new(x, y + old_top, z),
+        Vector3::new(x + 1.0, y + new_top, z + 1.0),
     );
     for entity in world.get_all_at_box(&grown) {
         if entity.is_spectator() {
@@ -179,11 +189,11 @@ pub(super) fn push_entities_up(world: &Arc<World>, pos: &BlockPos) {
         }
         let base = entity.get_entity();
         let min_y = base.bounding_box.load().min.y;
-        if min_y < y || min_y >= y + 1.0 {
+        if min_y < y || min_y >= y + new_top {
             continue;
         }
         let mut target = base.pos.load();
-        target.y += y + 1.0 - min_y;
+        target.y += y + new_top - min_y;
         if let Some(player) = entity.get_player() {
             player.request_teleport(target, base.yaw.load(), base.pitch.load());
         } else {

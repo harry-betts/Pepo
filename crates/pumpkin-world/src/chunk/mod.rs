@@ -18,7 +18,10 @@ pub mod format;
 pub mod io;
 pub mod palette;
 
-// TODO
+/// Chunk custom data marking a generated chunk whose creature spawning has not run yet.
+pub const PENDING_MOB_SPAWN_NAMESPACE: &str = "pumpkin";
+pub const PENDING_MOB_SPAWN_KEY: &str = "pending_mob_spawn";
+
 pub const CHUNK_WIDTH: usize = BlockPalette::SIZE;
 pub const CHUNK_AREA: usize = CHUNK_WIDTH * CHUNK_WIDTH;
 pub const BIOME_VOLUME: usize = BiomePalette::VOLUME;
@@ -909,7 +912,7 @@ impl ChunkData {
             .set_relative_block(relative_x, relative_y, relative_z, block_state_id);
     }
 
-    //TODO: Tracking heightmaps update.
+    /// Full scan of all columns; block changes keep the stored heightmaps current incrementally.
     pub fn calculate_heightmap(&self) -> ChunkHeightmaps {
         let highest_non_empty_subchunk = self.get_highest_non_empty_subchunk();
         let mut heightmaps = ChunkHeightmaps::default();

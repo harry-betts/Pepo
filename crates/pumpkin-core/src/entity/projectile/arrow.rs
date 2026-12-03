@@ -703,7 +703,28 @@ impl EntityBase for ArrowEntity {
                 }
             }
 
-            let _in_ground_time = self.in_ground_time.fetch_add(1, Ordering::Relaxed);
+            // Vanilla `Arrow.tick`: a tipped arrow stuck for 600 ticks loses its potion
+            if self.in_ground_time.fetch_add(1, Ordering::Relaxed) + 1 == 600 {
+                let tipped = self
+                    .item_stack
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+                    .is_some_and(|contents| {
+                        contents.potion_id.is_some() || !contents.custom_effects.is_empty()
+                    });
+                if tipped && entity.entity_type.id == EntityType::ARROW.id {
+                    *self
+                        .item_stack
+                        .write()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                        ItemStack::new(1, &Item::ARROW);
+                    entity.set_synced_data(
+                        pumpkin_data::tracked_data::arrow::ID_EFFECT_COLOR,
+                        -1,
+                    );
+                }
+            }
             // Vanilla either starts falling or ticks the despawn timer, never both.
             // vanilla `tickDespawn`: `++life; if (life >= 1200) discard()`
             if !started_falling && self.life.fetch_add(1, Ordering::Relaxed) + 1 >= Self::DESPAWN_TIME {
@@ -979,6 +1000,7 @@ impl EntityBase for ArrowEntity {
             } => {
                 // Arrow hit a block - stick into it
                 self.in_ground.store(true, Ordering::Relaxed);
+                self.in_ground_time.store(0, Ordering::Relaxed);
                 self.shake_time.store(7, Ordering::Relaxed);
                 *self
                     .last_block_pos
@@ -1136,6 +1158,9 @@ impl EntityBase for ArrowEntity {
                 }
 
                 if let Some(living) = target.get_living_entity() {
+                    if pierce == 0 && !is_enderman {
+                        living.add_stuck_arrow();
+                    }
                     if punch > 0 {
                         let norm = Vector3::new(velocity.x, 0.0, velocity.z).normalize();
                         let push_scale = f64::from(punch) * 0.6;
@@ -1288,22 +1313,10 @@ impl ArrowEntity {
             return true;
         }
 
-        // Skip dead entities and spectators (vanilla `Projectile.canHitEntity`)
-        if !other_ent.is_alive() || other.is_spectator() {
-            return true;
-        }
-
-        // Skip other arrows, item entities, falling block entities, and area effect clouds
-        if (other_ent.entity_type == &pumpkin_data::entity::EntityType::ARROW
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::SPECTRAL_ARROW)
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::ITEM
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::FALLING_BLOCK
-            || other_ent.entity_type == &pumpkin_data::entity::EntityType::AREA_EFFECT_CLOUD
-        {
-            return true;
-        }
-
-        false
+        // Vanilla `Projectile.canHitEntity` and `AbstractArrow.canHitEntity`
+        other.is_spectator()
+            || !super::can_be_hit_by_projectile(other.as_ref())
+            || super::spares_teammate(&self_ent.world.load(), &self.owner, other.as_ref())
     }
 }
 

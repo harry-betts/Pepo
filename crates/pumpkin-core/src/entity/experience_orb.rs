@@ -4,7 +4,7 @@ use std::sync::{
     atomic::{AtomicI32, AtomicU32, Ordering},
 };
 
-use pumpkin_data::{damage::DamageType, entity::EntityType};
+use pumpkin_data::{damage::DamageType, entity::EntityType, fluid::Fluid};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::{
     boundingbox::BoundingBox,
@@ -28,6 +28,8 @@ pub struct ExperienceOrbEntity {
     health: AtomicI32,
     orb_age: AtomicU32,
     following_player: WeakSlot<Player>,
+    /// Vanilla `count`: how many merged orbs of this value this entity stands for.
+    count: AtomicI32,
 }
 
 impl ExperienceOrbEntity {
@@ -42,6 +44,48 @@ impl ExperienceOrbEntity {
             health: AtomicI32::new(Self::DEFAULT_HEALTH),
             orb_age: AtomicU32::new(0),
             following_player: WeakSlot::new(),
+            count: AtomicI32::new(1),
+        }
+    }
+
+    /// Vanilla `canMerge`
+    fn can_merge(&self, id: i32, value: u32) -> bool {
+        !self.entity.is_removed()
+            && self.entity.entity_id.wrapping_sub(id) % ORB_MERGE_DRAW_BOUND == 0
+            && self.amount.load(Ordering::Relaxed) == value
+    }
+
+    /// Vanilla `tryMergeToExisting`: a new orb joins an equal one within a block of its spawn point.
+    fn try_merge_to_existing(world: &World, position: Vector3<f64>, id: i32, value: u32) -> bool {
+        let half = Vector3::new(0.5, 0.5, 0.5);
+        let area = BoundingBox::new(position - half, position + half);
+        for candidate in world.get_entities_at_box(&area) {
+            if let Some(orb) = candidate.cast_any().downcast_ref::<Self>()
+                && orb.can_merge(id, value)
+            {
+                orb.count.fetch_add(1, Ordering::Relaxed);
+                orb.orb_age.store(0, Ordering::Relaxed);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Vanilla `scanForMerges`
+    fn scan_for_merges(&self) {
+        let world = self.entity.world.load();
+        let area = self.entity.bounding_box.load().expand(0.5, 0.5, 0.5);
+        for candidate in world.get_entities_at_box(&area) {
+            if let Some(orb) = candidate.cast_any().downcast_ref::<Self>()
+                && orb.entity.entity_id != self.entity.entity_id
+                && orb.can_merge(self.entity.entity_id, self.amount.load(Ordering::Relaxed))
+            {
+                self.count
+                    .fetch_add(orb.count.load(Ordering::Relaxed), Ordering::Relaxed);
+                self.orb_age
+                    .fetch_min(orb.orb_age.load(Ordering::Relaxed), Ordering::Relaxed);
+                orb.entity.remove();
+            }
         }
     }
 
@@ -117,7 +161,7 @@ impl ExperienceOrbEntity {
                 .worldborder
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let half = border.new_diameter * 0.5;
+            let half = border.size * 0.5;
             let epsilon = f64::from(1.0e-5f32);
             collisions.retain(|shape| {
                 shape.min.x >= border.center_x - half
@@ -145,9 +189,11 @@ impl ExperienceOrbEntity {
         while amount > 0 {
             let i = Self::round_to_orb_size(amount);
             amount -= i;
-            // vanilla `tryMergeToExisting` draws `level.random.nextInt(40)` for every orb chunk (orb merging itself
-            // is not implemented); keeps the shared world stream in vanilla order
-            world.random_int(ORB_MERGE_DRAW_BOUND);
+            // vanilla `tryMergeToExisting` draws `level.random.nextInt(40)` for every orb chunk
+            let id = world.random_int(ORB_MERGE_DRAW_BOUND);
+            if Self::try_merge_to_existing(world, position, id, i) {
+                continue;
+            }
             let orb = Arc::new(Self::new_with_direction(world, position, direction, i));
             world.spawn_entity(orb);
         }
@@ -287,7 +333,8 @@ impl EntityBase for ExperienceOrbEntity {
                 velocity.x.hypot(velocity.z) + fluid_push,
                 velocity.y.abs() + self.get_gravity() + SURFACE_UPWARD_ACCELERATION + fluid_push,
             ),
-            entities: 0.0,
+            // `scan_for_merges`
+            entities: 0.5,
             players: 0.0,
             block_reads: 1.0,
             route: None,
@@ -303,7 +350,7 @@ impl EntityBase for ExperienceOrbEntity {
         nbt.put_short("Health", self.health.load(Ordering::Relaxed) as i16);
         nbt.put_short("Age", self.orb_age.load(Ordering::Relaxed) as i16);
         nbt.put_short("Value", self.amount.load(Ordering::Relaxed) as i16);
-        nbt.put_int("Count", 1);
+        nbt.put_int("Count", self.count.load(Ordering::Relaxed));
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
@@ -320,6 +367,10 @@ impl EntityBase for ExperienceOrbEntity {
             self.amount.store(value.max(0) as u32, Ordering::Relaxed);
             self.sync_value();
         }
+        self.count.store(
+            nbt.get_int("Count").filter(|count| *count > 0).unwrap_or(1),
+            Ordering::Relaxed,
+        );
     }
 
     /// Vanilla `ExperienceOrb.DATA_VALUE` (`setValue`): the client draws the orb icon from the synced value.
@@ -351,7 +402,20 @@ impl EntityBase for ExperienceOrbEntity {
             velo.y -= self.get_gravity();
         }
 
+        // Vanilla `ExperienceOrb.tick`: an orb in lava hops about
+        let (fluid, fluid_state) = entity
+            .world
+            .load()
+            .get_fluid_and_fluid_state(&entity.block_pos.load());
+        if !fluid_state.is_empty && fluid.matches_type(&Fluid::LAVA) {
+            let spread = || f64::from((rand::random::<f32>() - rand::random::<f32>()) * 0.2);
+            velo = Vector3::new(spread(), f64::from(0.2_f32), spread());
+        }
+
         entity.velocity.store(velo);
+        if entity.tick_count.load(Ordering::Relaxed) % 20 == 1 {
+            self.scan_for_merges();
+        }
         self.follow_nearby_player();
         let velo = entity.velocity.load();
 
@@ -457,7 +521,9 @@ impl EntityBase for ExperienceOrbEntity {
         };
         if can_pickup {
             player.living_entity.pickup(&self.entity, 1);
-            self.entity.remove();
+            if self.count.fetch_sub(1, Ordering::Relaxed) <= 1 {
+                self.entity.remove();
+            }
             let amount = self.amount.load(Ordering::Relaxed) as i32;
             let remaining = player.apply_mending_from_xp(amount);
             if remaining > 0 {

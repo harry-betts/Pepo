@@ -215,6 +215,38 @@ impl CopperGolemEntity {
         );
     }
 
+    fn antenna_item(&self) -> ItemStack {
+        self.mob_entity
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&EQUIPMENT_SLOT_ANTENNA)
+    }
+
+    /// Vanilla `CopperGolem.readyForShearing`: a poppy on the antenna.
+    pub(crate) fn ready_for_shearing(&self) -> bool {
+        self.antenna_item()
+            .item
+            .has_tag(&tag::Item::MINECRAFT_SHEARABLE_FROM_COPPER_GOLEM)
+    }
+
+    /// Vanilla `CopperGolem.shear`.
+    pub(crate) fn shear(&self, category: SoundCategory) {
+        let entity = &self.mob_entity.living_entity.entity;
+        let item = self.antenna_item();
+        entity.world.load().play_sound_at_entity(
+            Sound::EntityCopperGolemShear,
+            category,
+            entity,
+            1.0,
+            1.0,
+        );
+        self.mob_entity
+            .set_item_slot(&EQUIPMENT_SLOT_ANTENNA, ItemStack::EMPTY.clone());
+        entity.spawn_at_location(item);
+    }
+
     #[must_use]
     pub fn get_weather_state(&self) -> WeatherState {
         WeatherState::from_id(self.weather_state.load(Ordering::Relaxed))
@@ -392,6 +424,16 @@ impl Mob for CopperGolemEntity {
                     .set_item_slot(&EquipmentSlot::MAIN_HAND, ItemStack::EMPTY.clone());
                 return true;
             }
+        }
+
+        if item_stack.item.id == Item::SHEARS.id && self.ready_for_shearing() {
+            self.shear(SoundCategory::Players);
+            world.emit_game_event(
+                pumpkin_data::game_event::GameEvent::Shear.name(),
+                entity.pos.load(),
+            );
+            let _ = player.damage_item_stack(item_stack, 1);
+            return true;
         }
 
         // Honeycomb waxing (`levelEvent` 3003, the wax sound for everyone, the comb is used up)

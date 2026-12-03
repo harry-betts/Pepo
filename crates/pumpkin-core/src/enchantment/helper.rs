@@ -1,11 +1,13 @@
 use pumpkin_data::tag::Taggable as _;
-use crate::enchantment::effects::EnchantmentEntityEffectExt;
+use crate::enchantment::effects::{ApplyEntityImpulse, EnchantmentEntityEffectExt};
 use crate::entity::projectile::arrow::ArrowEntity;
 use crate::entity::{Entity, EntityBase};
 use pumpkin_data::data_component_impl::EnchantmentsImpl;
 use pumpkin_data::enchantment::{Enchantment, EnchantmentEntityEffect, EnchantmentTarget};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::sound::Sound;
+use pumpkin_util::math::vector3::Vector3;
 
 /// Data-driven helper for enchantment effects matching vanilla `EnchantmentHelper`.
 pub struct EnchantmentHelper;
@@ -165,6 +167,63 @@ impl EnchantmentHelper {
                 }
             }
         });
+    }
+
+    /// Vanilla `EnchantmentHelper.doPostPiercingAttackEffects`. The only data-driven user is Lunge (`lunge.json`), whose
+    /// effects and requirements are not carried by the generated data, so they are written out here.
+    pub fn on_post_piercing_attack(user: &dyn crate::entity::EntityBase) {
+        let Some(living) = user.get_living_entity() else {
+            return;
+        };
+        let level = living
+            .held_item(user)
+            .get_enchantment_level(&Enchantment::LUNGE);
+        if level <= 0 {
+            return;
+        }
+        let entity = user.get_entity();
+        let player = user.get_player();
+        if entity.has_vehicle()
+            || entity.is_fall_flying()
+            || entity.is_in_water()
+            || player.is_some_and(|player| {
+                player.gamemode.load() != pumpkin_util::GameMode::Creative
+                    && player.get_food_level() < 7
+            })
+        {
+            return;
+        }
+
+        if let Some(player) = player {
+            player.damage_held_item(1);
+            player.add_exhaustion(4.0 * level as f32);
+        }
+
+        let direction = ApplyEntityImpulse::compute_local_direction(
+            entity.yaw.load(),
+            entity.pitch.load(),
+            Vector3::new(0.0, 0.0, 1.0),
+        );
+        let magnitude = f64::from(0.458 * level as f32);
+        entity.add_velocity(Vector3::new(
+            direction.x * magnitude,
+            0.0,
+            direction.z * magnitude,
+        ));
+        living.apply_post_impulse_grace_time(10);
+
+        if !entity.is_silent() {
+            // `PlaySoundEffect`: the sound list is indexed by level
+            let sound = match level {
+                1 => Sound::ItemSpearLunge1,
+                2 => Sound::ItemSpearLunge2,
+                _ => Sound::ItemSpearLunge3,
+            };
+            entity
+                .world
+                .load()
+                .play_sound(sound, user.sound_source(), &entity.pos.load());
+        }
     }
 
     /// Computes projectile spread angle using data-driven projectile spread effects.

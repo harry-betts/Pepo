@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 
 use crate::entity::experience_orb::ExperienceOrbEntity;
 use crate::entity::item::ItemEntity;
-use crate::entity::projectile::{ProjectileHit, is_projectile};
+use crate::entity::projectile::{ProjectileHit, can_be_hit_by_projectile};
 use crate::world::loot::{LootContextParameters, LootTableHandle, generate_loot_from_handle};
 use crate::{
     entity::{Entity, EntityBase, living::LivingEntity, player::Player},
@@ -14,6 +14,7 @@ use pumpkin_data::attributes::Attributes;
 use pumpkin_data::entity::{EntityStatus, EntityType};
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::fluid::Fluid;
+use pumpkin_data::item::Item;
 use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::Block;
@@ -48,6 +49,8 @@ pub struct FishingBobberEntity {
     pub out_of_water_time: AtomicI32,
     /// vanilla `lureSpeed`
     pub lure_speed: i32,
+    /// vanilla `life`: ticks spent lying on the ground
+    ground_life: AtomicI32,
 }
 
 impl FishingBobberEntity {
@@ -77,7 +80,37 @@ impl FishingBobberEntity {
             open_water: AtomicBool::new(true),
             out_of_water_time: AtomicI32::new(0),
             lure_speed: time_reduction,
+            ground_life: AtomicI32::new(0),
         }
+    }
+
+    /// Vanilla `FishingHook.shouldStopFishing` negated: the owner can still fish with this hook.
+    fn can_keep_fishing(&self, player: &Player) -> bool {
+        let inventory = player.inventory();
+        player.get_entity().is_alive()
+            && player.living_entity.health.load() > 0.0
+            && !player.is_spectator()
+            && (inventory.held_item().item.id == Item::FISHING_ROD.id
+                || inventory.off_hand_item().item.id == Item::FISHING_ROD.id)
+            && player
+                .get_entity()
+                .pos
+                .load()
+                .squared_distance_to_vec(&self.entity.pos.load())
+                <= 1024.0
+    }
+
+    /// Vanilla `FishingHook.remove` (`updateOwnerInfo(null)`) and `discard`.
+    fn discard(&self, owner: Option<&Player>) {
+        if let Some(player) = owner {
+            let _ = player.fishing_bobber.compare_exchange(
+                self.entity.entity_id,
+                -1,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            );
+        }
+        self.entity.remove();
     }
 
 
@@ -264,12 +297,10 @@ impl FishingBobberEntity {
         {
             let player_pos = player.get_entity().pos.load();
             let bobber_pos = self.entity.pos.load();
-            let delta = player_pos - bobber_pos;
-            let motion =
-                delta
-                    .multiply(0.1, 0.1, 0.1)
-                    .add_raw(0.0, delta.length().sqrt() * 0.08, 0.0);
-            hooked.get_entity().add_velocity(motion);
+            // vanilla `pullEntity`: a tenth of the way to the owner, added to the motion
+            hooked
+                .get_entity()
+                .add_velocity((player_pos - bobber_pos).multiply(0.1, 0.1, 0.1));
             world.send_entity_status(
                 &self.entity,
                 EntityStatus::FishingRodReelIn,
@@ -334,10 +365,10 @@ impl FishingBobberEntity {
                     0,
                 );
                 world.spawn_entity(Arc::new(item_entity));
+                // vanilla: one orb for every caught stack
+                let xp_amount = rand::rng().random_range(1..=6);
+                ExperienceOrbEntity::spawn(&world, player_pos.add_raw(0.0, 0.5, 0.5), xp_amount);
             }
-
-            let xp_amount = rand::rng().random_range(1..=6);
-            ExperienceOrbEntity::spawn(&world, player_pos.add_raw(0.0, 0.5, 0.5), xp_amount);
             dmg = 1;
         }
 
@@ -360,7 +391,20 @@ impl FishingBobberEntity {
         entity.update_fluid_state(caller);
         entity.first_tick.store(false, Ordering::Relaxed);
 
+        let owner = self.owner.get_player(&world);
+        let Some(owner) = owner else {
+            self.discard(None);
+            return;
+        };
+        if !self.can_keep_fishing(&owner) {
+            self.discard(Some(&owner));
+            return;
+        }
+
         if self.in_ground.load(Ordering::Relaxed) {
+            if self.ground_life.fetch_add(1, Ordering::Relaxed) + 1 >= 1200 {
+                self.discard(Some(&owner));
+            }
             return;
         }
 
@@ -371,7 +415,8 @@ impl FishingBobberEntity {
                     self.hooked_entity_id.store(0, Ordering::Relaxed);
                 } else {
                     let mut hooked_pos = hooked.get_entity().pos.load();
-                    hooked_pos.y += hooked.get_entity().get_eye_height() * 0.8;
+                    hooked_pos.y +=
+                        f64::from(hooked.get_entity().entity_dimension.load().height) * 0.8;
                     entity.set_pos(hooked_pos);
                     return;
                 }
@@ -461,7 +506,14 @@ impl FishingBobberEntity {
         let candidates = if bobbing {
             Vec::new()
         } else {
-            world.get_entities_at_box(&search_box)
+            let mut candidates = world.get_entities_at_box(&search_box);
+            candidates.extend(
+                world
+                    .get_players_at_box(&search_box)
+                    .into_iter()
+                    .map(|player| player as Arc<dyn EntityBase>),
+            );
+            candidates
         };
         for cand in candidates {
             if !self.owner.can_hit(&world, cand.get_entity())
@@ -470,7 +522,12 @@ impl FishingBobberEntity {
                 continue;
             }
 
-            if is_projectile(cand.get_entity().entity_type) {
+            // vanilla `FishingHook.canHitEntity`: whatever a projectile can hit, and item entities
+            if cand.is_spectator()
+                || !(can_be_hit_by_projectile(cand.as_ref())
+                    || (cand.get_entity().entity_type == &EntityType::ITEM
+                        && cand.get_entity().is_alive()))
+            {
                 continue;
             }
 

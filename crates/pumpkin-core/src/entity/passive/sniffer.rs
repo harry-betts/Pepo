@@ -358,6 +358,17 @@ impl Animal for SnifferEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
         item_stack.item.has_tag(&tag::Item::MINECRAFT_SNIFFER_FOOD)
     }
+
+    /// Vanilla `Sniffer.canMate`: both idle, scenting or happy.
+    fn can_mate(&self, partner: &dyn EntityBase) -> bool {
+        fn calm(sniffer: &SnifferEntity) -> bool {
+            matches!(
+                sniffer.get_state(),
+                SnifferState::Idling | SnifferState::Scenting | SnifferState::FeelingHappy
+            )
+        }
+        calm(self) && partner.cast_any().downcast_ref::<Self>().is_some_and(calm)
+    }
 }
 
 impl Mob for SnifferEntity {
@@ -392,6 +403,14 @@ impl Mob for SnifferEntity {
         if let Some(drop_tick) = nbt.get_int("DropSeedAtTick") {
             self.drop_seed_at_tick.store(drop_tick, Ordering::Relaxed);
         }
+    }
+
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        (!matches!(
+            self.get_state(),
+            SnifferState::Digging | SnifferState::Searching
+        ))
+        .then_some(pumpkin_data::sound::Sound::EntitySnifferIdle)
     }
 
     fn get_mob_entity(&self) -> &MobEntity {

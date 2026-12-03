@@ -67,9 +67,23 @@ impl ScreenHandlerFactory for CrafterScreenFactory {
         player_inventory: &Arc<PlayerInventory>,
         player: &dyn InventoryPlayer,
     ) -> Option<SharedScreenHandler> {
-        let mut handler = create_crafter_3x3(sync_id, player_inventory, self.0.clone(), player);
         // vanilla `CrafterMenu` data slots: 0..9 = slot disabled, 9 = triggered
-        let data = Arc::new(CrafterMenuData(self.0.clone()));
+        let data: Arc<dyn PropertyDelegate> = Arc::new(CrafterMenuData(self.0.clone()));
+        let crafter_inventory = self.0.clone();
+        let mut handler = create_crafter_3x3(
+            sync_id,
+            player_inventory,
+            self.0.clone(),
+            &data,
+            Box::new(move || {
+                crafter_inventory
+                    .as_any()
+                    .downcast_ref::<CrafterBlockEntity>()
+                    .and_then(|crafter| match_crafting_recipe(crafter, None))
+                    .map_or_else(|| ItemStack::EMPTY.clone(), |recipe| recipe.to_item_stack())
+            }),
+            player,
+        );
         for index in 0..=CrafterBlockEntity::INVENTORY_SIZE as u8 {
             handler.add_property(ScreenProperty::new(data.clone(), index));
         }

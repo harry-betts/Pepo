@@ -573,7 +573,7 @@ impl SulfurCubeEntity {
         true
     }
 
-    fn equip_item(&self, held_item: &ItemStack) -> bool {
+    pub(crate) fn equip_item(&self, held_item: &ItemStack) -> bool {
         if AgeableMob::is_baby(self) {
             return false;
         }
@@ -591,7 +591,7 @@ impl SulfurCubeEntity {
         true
     }
 
-    fn shear(&self) {
+    pub(crate) fn shear(&self) {
         let body_item = self.body_item();
         self.mob_entity
             .set_item_slot(&EquipmentSlot::BODY, ItemStack::EMPTY.clone());

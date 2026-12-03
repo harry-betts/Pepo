@@ -72,6 +72,45 @@ use pumpkin_util::{GameMode, text::TextComponent};
 use pumpkin_world::generation::structure::structures::jigsaw::JigsawJointType;
 use pumpkin_world::world::BlockFlags;
 
+/// `WorldBorder.isWithinBounds(BlockPos)`: vanilla ignores packets aimed outside the border.
+fn within_world_border(world: &World, pos: &BlockPos) -> bool {
+    world
+        .worldborder
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .contains(f64::from(pos.0.x), f64::from(pos.0.z))
+}
+
+/// Vanilla `ServerPlayer.sendSpawnProtectionMessage`: red action bar text with the position.
+pub(crate) fn send_spawn_protection_message(player: &Player, pos: &BlockPos) {
+    player.send_system_message_raw(
+        &TextComponent::translate_cross(
+            translation::java::BUILD_SPAWN_PROTECTION,
+            translation::java::BUILD_SPAWN_PROTECTION,
+            [TextComponent::text(format!(
+                "{}, {}, {}",
+                pos.0.x, pos.0.y, pos.0.z
+            ))],
+        )
+        .color_named(pumpkin_util::text::color::NamedColor::Red),
+        true,
+    );
+}
+
+/// Vanilla `ServerPlayer.sendBuildLimitMessage`.
+fn send_build_limit_message(player: &Player, too_high: bool, limit: i32) {
+    let (java, bedrock) = if too_high {
+        (translation::java::BUILD_TOOHIGH, translation::bedrock::BUILD_TOOHIGH)
+    } else {
+        (translation::java::BUILD_TOOLOW, translation::bedrock::BUILD_TOOLOW)
+    };
+    player.send_system_message_raw(
+        &TextComponent::translate_cross(java, bedrock, [TextComponent::text(limit.to_string())])
+            .color_named(pumpkin_util::text::color::NamedColor::Red),
+        true,
+    );
+}
+
 #[derive(Debug, Error)]
 pub enum BlockPlacingError {
     BlockOutOfReach,
@@ -273,6 +312,7 @@ pub mod container_slot_state_changed;
 pub mod cookie_response;
 pub mod debug_subscription_request;
 pub mod edit_book;
+pub mod flying;
 pub mod interact;
 pub mod jigsaw_generate;
 pub mod keep_alive;

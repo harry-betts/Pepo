@@ -40,12 +40,8 @@ fn stored_text(world: &pumpkin_core::world::World, pos: BlockPos) -> String {
 
 fn sign_editor(world: &pumpkin_core::world::World, pos: BlockPos) -> Option<uuid::Uuid> {
     world.get_block_entity(&pos).and_then(|entity| {
-        SignEntityRef::from_block_entity(&*entity).and_then(|sign| {
-            *sign
-                .currently_editing_player()
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-        })
+        SignEntityRef::from_block_entity(&*entity)
+            .and_then(|sign| sign.currently_editing_player().get())
     })
 }
 
@@ -53,10 +49,7 @@ fn set_editor(world: &pumpkin_core::world::World, pos: BlockPos, editor: Option<
     if let Some(entity) = world.get_block_entity(&pos)
         && let Some(sign) = SignEntityRef::from_block_entity(&*entity)
     {
-        *sign
-            .currently_editing_player()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = editor;
+        sign.currently_editing_player().set(editor);
     }
 }
 
@@ -95,10 +88,7 @@ fn set_click_component(
             .unwrap_or_else(std::sync::PoisonError::into_inner) = messages;
         sign.allow_op_features
             .store(allow_op_features, Ordering::Relaxed);
-        *sign
-            .currently_editing_player
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        sign.currently_editing_player.set(None);
     }
 }
 

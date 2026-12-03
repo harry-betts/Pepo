@@ -42,8 +42,12 @@ impl BoggedSkeletonEntity {
             .set_synced_data(pumpkin_data::tracked_data::bogged::DATA_SHEARED, sheared);
     }
 
+    pub(crate) fn ready_for_shearing(&self) -> bool {
+        !self.sheared.load(Ordering::Relaxed)
+    }
+
     /// Vanilla `Bogged.shear`: the shear sound, the `shearing/bogged` loot as items and the sheared flag.
-    fn shear(&self, category: SoundCategory, tool: &ItemStack) {
+    pub(crate) fn shear(&self, category: SoundCategory, tool: &ItemStack) {
         let entity = &self.entity.mob_entity.living_entity.entity;
         let world = entity.world.load();
         let pos = entity.pos.load();

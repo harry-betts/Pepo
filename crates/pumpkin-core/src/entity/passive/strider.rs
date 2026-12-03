@@ -258,6 +258,15 @@ impl Mob for StriderEntity {
             .read_legacy_saddle(nbt.get_bool("Saddle") == Some(true));
     }
 
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        let tempted = self
+            .get_mob_entity()
+            .goals_selector
+            .is_running::<crate::entity::ai::goal::tempt::TemptGoal>();
+        (!self.is_panicking() && !tempted)
+            .then_some(pumpkin_data::sound::Sound::EntityStriderAmbient)
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
     }

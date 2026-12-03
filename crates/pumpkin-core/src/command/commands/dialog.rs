@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::dialog::{DialogArg, DialogArgumentType};
 use crate::command::argument_types::entity::EntityArgumentType;
@@ -5,6 +7,9 @@ use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::LiteralCommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
+use crate::entity::EntityBase;
+use crate::entity::player::Player;
+use pumpkin_data::translation;
 use pumpkin_protocol::IdOr;
 use pumpkin_protocol::java::client::dialog::DialogNBT;
 use pumpkin_protocol::java::client::play::{CPlayClearDialog, CPlayShowDialog};
@@ -18,35 +23,46 @@ const PERMISSION: &str = "minecraft:command.dialog";
 const ARG_TARGETS: &str = "targets";
 const ARG_DIALOG: &str = "dialog";
 
+/// Vanilla `DialogCommand` feedback (`CommandResponseTracker` over every target).
+fn send_feedback(
+    context: &CommandContext,
+    targets: &[Arc<Player>],
+    single_key: &'static str,
+    multiple_key: &'static str,
+) {
+    let (key, subject) = match targets {
+        [player] => (single_key, player.get_display_name()),
+        _ => (multiple_key, TextComponent::text(targets.len().to_string())),
+    };
+    context
+        .source
+        .send_feedback(TextComponent::translate_cross(key, key, [subject]), true);
+}
+
 struct DialogClearExecutor;
 
 impl CommandExecutor for DialogClearExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_players(context, ARG_TARGETS)?;
 
-        let count = targets.len();
         let packet = CPlayClearDialog::new();
         for player in &targets {
             player.try_send_client_packet(&packet);
         }
 
-        let msg = if count == 1 {
-            TextComponent::text(format!(
-                "Cleared dialog for {}",
-                targets[0].gameprofile.name
-            ))
-        } else {
-            TextComponent::text(format!("Cleared dialogs for {count} players"))
-        };
-        context.source.send_feedback(msg, true);
+        send_feedback(
+            context,
+            &targets,
+            translation::java::COMMANDS_DIALOG_CLEAR_SINGLE,
+            translation::java::COMMANDS_DIALOG_CLEAR_MULTIPLE,
+        );
 
-        Ok(count as i32)
+        Ok(targets.len() as i32)
     }
 }
 
-static REGISTRY_ERROR: LiteralCommandErrorType = LiteralCommandErrorType::new(
-    "Registry-defined dialogs are not yet supported. Please specify the dialog inline using SNBT.",
-);
+static REGISTRY_ERROR: LiteralCommandErrorType =
+    LiteralCommandErrorType::new("The dialog is missing from the dialog registry");
 
 fn tag_is(tag: &pumpkin_nbt::tag::NbtTag, value: f64) -> bool {
     use pumpkin_nbt::tag::NbtTag;
@@ -73,7 +89,9 @@ fn drop_default_fields(compound: &mut pumpkin_nbt::compound::NbtCompound) {
             }
         }
         Some(
-            "minecraft:text" | "minecraft:number_range" | "minecraft:single_option"
+            "minecraft:text"
+            | "minecraft:number_range"
+            | "minecraft:single_option"
             | "minecraft:plain_message",
         ) => {
             if compound.get("width").is_some_and(|t| tag_is(t, 200.0)) {
@@ -82,7 +100,8 @@ fn drop_default_fields(compound: &mut pumpkin_nbt::compound::NbtCompound) {
         }
         _ => {}
     }
-    if compound.get_string("id").is_some() && compound.get("count").is_some_and(|t| tag_is(t, 1.0)) {
+    if compound.get_string("id").is_some() && compound.get("count").is_some_and(|t| tag_is(t, 1.0))
+    {
         compound.child_tags.remove("count");
     }
     for tag in compound.child_tags.values_mut() {
@@ -109,7 +128,6 @@ impl CommandExecutor for DialogShowExecutor {
 
         match dialog_arg {
             DialogArg::Nbt(compound) => {
-                let count = targets.len();
                 let mut compound = compound.clone();
                 drop_default_fields(&mut compound);
                 let dialog_nbt = DialogNBT::from_nbt(&compound);
@@ -118,18 +136,37 @@ impl CommandExecutor for DialogShowExecutor {
                 for player in &targets {
                     player.try_send_client_packet(&packet);
                 }
-
-                let msg = if count == 1 {
-                    TextComponent::text(format!("Showed dialog to {}", targets[0].gameprofile.name))
-                } else {
-                    TextComponent::text(format!("Showed dialog to {count} players"))
-                };
-                context.source.send_feedback(msg, true);
-
-                Ok(count as i32)
             }
-            DialogArg::Id(_id) => Err(REGISTRY_ERROR.create_without_context()),
+            DialogArg::Id(id) => {
+                // A registry dialog is sent as a holder reference to its synced registry entry.
+                let raw_id = context
+                    .source
+                    .server
+                    .as_ref()
+                    .and_then(|server| {
+                        server
+                            .datapack_manager
+                            .dynamic_registry_manager
+                            .get_raw_id("minecraft:dialog", &id.to_string())
+                    })
+                    .and_then(|raw_id| u16::try_from(raw_id).ok())
+                    .ok_or_else(|| REGISTRY_ERROR.create_without_context())?;
+                let packet = CPlayShowDialog::new(IdOr::Id(raw_id));
+
+                for player in &targets {
+                    player.try_send_client_packet(&packet);
+                }
+            }
         }
+
+        send_feedback(
+            context,
+            &targets,
+            translation::java::COMMANDS_DIALOG_SHOW_SINGLE,
+            translation::java::COMMANDS_DIALOG_SHOW_MULTIPLE,
+        );
+
+        Ok(targets.len() as i32)
     }
 }
 

@@ -6,6 +6,7 @@ use pumpkin_data::BlockDirection;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::tag::Taggable;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_protocol::java::client::play::CEntityPositionSync;
@@ -21,8 +22,10 @@ use crate::entity::ai::goal::look_at_entity::LookAtEntityGoal;
 use crate::entity::ai::goal::revenge::RevengeGoal;
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::target_match::{SearchArea, TargetMatch};
+use crate::entity::custom_sound::CustomSound;
 use crate::entity::mob::{Mob, MobEntity};
 use crate::entity::projectile::shulker_bullet::ShulkerBulletEntity;
+use crate::entity::r#type::from_type;
 use crate::entity::{Entity, EntityBase};
 
 const DEFAULT_ATTACH_FACE: BlockDirection = BlockDirection::Down;
@@ -325,18 +328,75 @@ impl ShulkerEntity {
         false
     }
 
-    pub fn on_shulker_damage(&self) {
+    pub fn on_shulker_damage(&self, damage_type: DamageType, source: Option<&dyn EntityBase>) {
         let living = &self.mob_entity.living_entity;
         let health = living.health.load();
         let max = living.get_max_health();
 
         if health < max * 0.5 && rand::rng().random_range(0..4) == 0 {
             self.teleport_somewhere();
+        } else if damage_type.has_tag(&pumpkin_data::tag::DamageType::MINECRAFT_IS_PROJECTILE)
+            && source.is_some_and(|source| {
+                source.get_entity().entity_type == &EntityType::SHULKER_BULLET
+            })
+        {
+            self.hit_by_shulker_bullet();
         }
+    }
+
+    /// Vanilla `Shulker.hitByShulkerBullet`: an open shulker teleports and, less likely the more
+    /// shulkers are around, leaves a new one of its color behind.
+    fn hit_by_shulker_bullet(&self) {
+        let entity = &self.mob_entity.living_entity.entity;
+        let old_pos = entity.pos.load();
+        let old_box = entity.bounding_box.load();
+        if self.is_closed() || !self.teleport_somewhere() {
+            return;
+        }
+        let world = entity.world.load_full();
+        let shulkers = world
+            .get_entities_of_type_at_box(&old_box.expand(8.0, 8.0, 8.0), |entity_type| {
+                entity_type == &EntityType::SHULKER
+            })
+            .iter()
+            .filter(|shulker| shulker.get_entity().is_alive())
+            .count();
+        let crowding = (shulkers as f32 - 1.0) / 5.0;
+        if rand::rng().random::<f32>() < crowding {
+            return;
+        }
+        let child = from_type(&EntityType::SHULKER, old_pos, &world, uuid::Uuid::new_v4());
+        if let Some(child) = child.cast_any().downcast_ref::<Self>() {
+            child.set_color(self.get_color());
+        }
+        world.spawn_entity(child);
+    }
+}
+
+impl CustomSound for ShulkerEntity {
+    fn hurt_sound(&self) -> Option<Sound> {
+        Some(if self.is_closed() {
+            Sound::EntityShulkerHurtClosed
+        } else {
+            Sound::EntityShulkerHurt
+        })
+    }
+
+    fn death_sound(&self) -> Option<Sound> {
+        Some(Sound::EntityShulkerDeath)
     }
 }
 
 impl Mob for ShulkerEntity {
+    fn as_custom_sound(&self) -> Option<&dyn CustomSound> {
+        Some(self)
+    }
+
+    /// Vanilla `Shulker.playAmbientSound`: silent while closed.
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        (!self.is_closed()).then_some(Sound::EntityShulkerAmbient)
+    }
+
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_byte("AttachFace", self.attach_face.load(Ordering::Relaxed) as i8);
         nbt.put_byte("Peek", self.peek_amount.load(Ordering::Relaxed) as i8);
@@ -381,12 +441,14 @@ impl Mob for ShulkerEntity {
         }
     }
 
-    fn on_damage(&self, _damage_type: DamageType, _source: Option<&dyn EntityBase>) {
-        self.on_shulker_damage();
+    fn on_damage(&self, damage_type: DamageType, source: Option<&dyn EntityBase>) {
+        self.on_shulker_damage(damage_type, source);
     }
 
     fn pre_damage(&self, damage_type: DamageType, _source: Option<&dyn EntityBase>) -> bool {
-        !(self.is_closed() && damage_type == DamageType::ARROW)
+        // vanilla: any `AbstractArrow` direct entity, tridents included
+        !(self.is_closed()
+            && (damage_type == DamageType::ARROW || damage_type == DamageType::TRIDENT))
     }
 
     fn modify_incoming_damage(&self, amount: f32, damage_type: DamageType) -> f32 {

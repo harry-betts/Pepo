@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use pumpkin_data::data_component_impl::EnchantmentsImpl;
+use pumpkin_data::data_component_impl::{EnchantmentsImpl, EquipmentSlot};
 use pumpkin_data::{Enchantment, translation};
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
@@ -29,6 +29,11 @@ const ERROR_FAILED_LEVEL: CommandErrorType<2> = CommandErrorType::new(
     translation::java::COMMANDS_ENCHANT_FAILED_LEVEL,
 );
 
+const ERROR_FAILED_ENTITY: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_ENCHANT_FAILED_ENTITY,
+    translation::java::COMMANDS_ENCHANT_FAILED_ENTITY,
+);
+
 const ERROR_FAILED_ITEMLESS: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_ENCHANT_FAILED_ITEMLESS,
     translation::java::COMMANDS_ENCHANT_FAILED_ITEMLESS,
@@ -44,11 +49,11 @@ fn enchant_target(
     enchantment: &'static Enchantment,
     level: i32,
 ) -> Result<(), crate::command::errors::command_syntax_error::CommandSyntaxError> {
-    let Some(player) = target.get_player() else {
-        return Err(ERROR_FAILED.create_without_context());
+    let Some(living) = target.get_living_entity() else {
+        return Err(ERROR_FAILED_ENTITY.create_without_context(target.get_display_name()));
     };
 
-    let mut item = player.inventory().held_item();
+    let mut item = living.held_item(target.as_ref());
 
     if item.is_empty() {
         return Err(ERROR_FAILED_ITEMLESS.create_without_context(target.get_display_name()));
@@ -65,10 +70,18 @@ fn enchant_target(
     }
 
     item.enchant(enchantment, level);
-    let inventory = player.inventory();
-    inventory.set_held_item(item.clone());
-
-    player.sync_hand_slot(inventory.get_selected_slot() as usize, item);
+    if let Some(player) = target.get_player() {
+        let inventory = player.inventory();
+        inventory.set_held_item(item.clone());
+        player.sync_hand_slot(inventory.get_selected_slot() as usize, item);
+    } else {
+        living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(&EquipmentSlot::MAIN_HAND, item.clone());
+        living.send_equipment_changes(&[(EquipmentSlot::MAIN_HAND, item)]);
+    }
 
     Ok(())
 }
@@ -94,40 +107,44 @@ impl CommandExecutor for EnchantExecutor {
             ));
         }
 
+        // Vanilla `EnchantCommand`: failures are errors only for a single target; the feedback
+        // counts (and names) the successfully enchanted entities.
         let mut successful_targets = 0;
+        let mut last_success = None;
+        for target in &targets {
+            match enchant_target(target, enchantment, level) {
+                Ok(()) => {
+                    successful_targets += 1;
+                    last_success = Some(target);
+                }
+                Err(error) if targets.len() == 1 => return Err(error),
+                Err(_) => {}
+            }
+        }
 
-        if targets.len() == 1 {
-            enchant_target(&targets[0], enchantment, level)?;
-            let msg = TextComponent::translate_cross(
+        let Some(last_success) = last_success else {
+            return Err(ERROR_FAILED.create_without_context());
+        };
+
+        let msg = if successful_targets == 1 {
+            TextComponent::translate_cross(
                 translation::java::COMMANDS_ENCHANT_SUCCESS_SINGLE,
                 translation::bedrock::COMMANDS_ENCHANT_SUCCESS,
                 [
                     enchantment.get_fullname(level),
-                    targets[0].as_ref().get_display_name(),
+                    last_success.as_ref().get_display_name(),
                 ],
-            );
-            context.source.send_feedback(msg, true);
-            return Ok(1);
-        }
-
-        for target in &targets {
-            if enchant_target(target, enchantment, level).is_ok() {
-                successful_targets += 1;
-            }
-        }
-
-        if successful_targets == 0 {
-            return Err(ERROR_FAILED.create_without_context());
-        }
-
-        let msg = TextComponent::translate_cross(
-            translation::java::COMMANDS_ENCHANT_SUCCESS_MULTIPLE,
-            translation::bedrock::COMMANDS_ENCHANT_SUCCESS,
-            [
-                enchantment.get_fullname(level),
-                TextComponent::text(targets.len().to_string()),
-            ],
-        );
+            )
+        } else {
+            TextComponent::translate_cross(
+                translation::java::COMMANDS_ENCHANT_SUCCESS_MULTIPLE,
+                translation::bedrock::COMMANDS_ENCHANT_SUCCESS,
+                [
+                    enchantment.get_fullname(level),
+                    TextComponent::text(successful_targets.to_string()),
+                ],
+            )
+        };
         context.source.send_feedback(msg, true);
 
         Ok(successful_targets)

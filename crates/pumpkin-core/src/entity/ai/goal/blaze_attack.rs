@@ -1,4 +1,5 @@
 use crate::entity::ai::util::RandomExt;
+use pumpkin_data::attributes::Attributes;
 use pumpkin_protocol::java::client::play::CWorldEvent;
 use pumpkin_util::math::vector3::Vector3;
 use std::sync::Arc;
@@ -27,11 +28,6 @@ impl BlazeShootFireballGoal {
             attack_time: 0,
             last_seen: 0,
         }
-    }
-
-    const fn get_follow_distance() -> f64 {
-        // TODO: use FOLLOW_RANGE
-        48.0
     }
 }
 
@@ -109,7 +105,14 @@ impl Goal for BlazeShootFireballGoal {
                 target_pos.z,
                 1.0,
             );
-        } else if distance_sq < Self::get_follow_distance().powi(2) && has_line_of_sight {
+        } else if distance_sq
+            < blaze
+                .entity
+                .living_entity
+                .get_attribute_value(&Attributes::FOLLOW_RANGE)
+                .powi(2)
+            && has_line_of_sight
+        {
             let yd = (target_pos.y + f64::from(target_entity.entity_dimension.load().height) * 0.5)
                 - (blaze_pos.y + f64::from(entity.entity_dimension.load().height) * 0.5);
 

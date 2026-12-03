@@ -92,7 +92,7 @@ impl World {
     /// against `#dampens_vibrations`.
     pub fn emit_game_event_affecting_block(
         &self,
-        event_key: impl Into<String>,
+        event_key: impl AsRef<str> + Into<String>,
         position: Vector3<f64>,
         context: &GameEventContext<'_>,
         affected_block: &Block,

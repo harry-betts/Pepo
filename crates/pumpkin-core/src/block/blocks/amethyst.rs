@@ -1,13 +1,15 @@
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockStateId, FacingExt,
-    block_properties::AmethystClusterLikeProperties, fluid::Fluid,
+    block_properties::AmethystClusterLikeProperties,
+    fluid::Fluid,
+    sound::{Sound, SoundCategory},
 };
 use pumpkin_macros::pumpkin_block;
 use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 
 use crate::block::{
     BlockBehaviour, BlockMetadata, CanPlaceAtArgs, GetStateForNeighborUpdateArgs, OnPlaceArgs,
-    RandomTickArgs, blocks::abstract_wall_mounting::WallMountedBlock,
+    OnProjectileHitArgs, RandomTickArgs, blocks::abstract_wall_mounting::WallMountedBlock,
 };
 
 const ALL_DIRECTIONS: [BlockDirection; 6] = [
@@ -18,6 +20,27 @@ const ALL_DIRECTIONS: [BlockDirection; 6] = [
     BlockDirection::West,
     BlockDirection::East,
 ];
+
+/// Vanilla `AmethystBlock.onProjectileHit`.
+fn chime_on_hit(args: &OnProjectileHitArgs<'_>) {
+    args.world.play_sound_raw(
+        Sound::BlockAmethystBlockChime as u16,
+        SoundCategory::Blocks,
+        &args.position.to_centered_f64(),
+        1.0,
+        rand::random::<f32>().mul_add(1.2, 0.5),
+    );
+}
+
+/// The full `amethyst_block`, which only chimes.
+#[pumpkin_block("minecraft:amethyst_block")]
+pub struct FullAmethystBlock;
+
+impl BlockBehaviour for FullAmethystBlock {
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        chime_on_hit(&args);
+    }
+}
 
 pub struct AmethystBlock;
 
@@ -34,6 +57,10 @@ impl BlockMetadata for AmethystBlock {
 }
 
 impl BlockBehaviour for AmethystBlock {
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        chime_on_hit(&args);
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         let mut props = AmethystClusterLikeProperties::from_state_id(args.block.default_state.id);
         props.facing = args.direction.opposite().to_facing();
@@ -78,6 +105,10 @@ impl WallMountedBlock for AmethystBlock {
 pub struct BuddingAmethystBlock;
 
 impl BlockBehaviour for BuddingAmethystBlock {
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        chime_on_hit(&args);
+    }
+
     fn random_tick(&self, args: RandomTickArgs<'_>) {
         if args.world.random_int(5) == 0 {
             let grow_direction =

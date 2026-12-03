@@ -83,13 +83,15 @@ impl Mob for CaveSpiderEntity {
         self.play_entity_sound(Sound::EntitySpiderStep, 0.15, 1.0);
     }
 
+    /// Vanilla `CaveSpider.finalizeSpawn` returns the group data unchanged: no jockeys, effects or
+    /// the `Mob` spawn bonuses.
     fn finalize_spawn(
         &self,
-        world: &Arc<crate::world::World>,
-        reason: crate::entity::mob::spawn::EntitySpawnReason,
+        _world: &Arc<crate::world::World>,
+        _reason: crate::entity::mob::spawn::EntitySpawnReason,
         group_data: Option<super::spawn::SpawnGroupData>,
     ) -> Option<super::spawn::SpawnGroupData> {
-        super::spider::finalize_spider_spawn(&self.mob_entity, world, reason, group_data)
+        group_data
     }
 
     fn get_mob_entity(&self) -> &MobEntity {

@@ -189,6 +189,7 @@ impl ItemFrameEntity {
 
     pub fn set_invisible(&self, invisible: bool) {
         self.invisible.store(invisible, Ordering::Relaxed);
+        self.entity.set_invisible(invisible);
     }
 
     pub fn get_frame_item_stack(&self) -> ItemStack {
@@ -270,6 +271,16 @@ impl ItemFrameEntity {
             pumpkin_data::tracked_data::item_frame::ITEM,
             item_serializer,
         );
+        if !item_stack.is_empty() {
+            // vanilla `setItem` -> `updateNeighbourForOutputSignal` (comparators)
+            let world = self.entity.world.load();
+            world.update_neighbors(&self.entity.block_pos.load(), None);
+        }
+
+        // vanilla `ItemFrame.dropItem`: nothing is dropped without `entity_drops`
+        if !self.entity.world.load().level_info.load().game_rules.entity_drops {
+            return;
+        }
 
         let is_creative_player = caused_by.is_some_and(|s| {
             s.cast_any()
@@ -352,10 +363,7 @@ impl EntityBase for ItemFrameEntity {
         self.recalculate_hanging_position();
         self.item_drop_chance
             .store(nbt.get_float("ItemDropChance").unwrap_or(1.0));
-        self.invisible.store(
-            nbt.get_bool("Invisible").unwrap_or(false),
-            Ordering::Relaxed,
-        );
+        self.set_invisible(nbt.get_bool("Invisible").unwrap_or(false));
         self.fixed
             .store(nbt.get_bool("Fixed").unwrap_or(false), Ordering::Relaxed);
     }

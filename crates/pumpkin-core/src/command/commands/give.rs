@@ -1,6 +1,10 @@
+use pumpkin_data::data_component_impl::Rarity;
+use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
+use pumpkin_util::text::color::NamedColor;
 use pumpkin_util::text::hover::HoverEvent;
 
 use crate::command::argument_builder::{ArgumentBuilder, argument, command};
@@ -8,12 +12,38 @@ use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::item::ItemStackArgumentType;
 use crate::command::context::command_context::CommandContext;
+use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::entity::EntityBase;
 
 const DESCRIPTION: &str = "Give items to player(s).";
 const PERMISSION: &str = "minecraft:command.give";
+
+const ERROR_TOO_MANY_ITEMS: CommandErrorType<2> = CommandErrorType::new(
+    pumpkin_data::translation::java::COMMANDS_GIVE_FAILED_TOOMANYITEMS,
+    pumpkin_data::translation::java::COMMANDS_GIVE_FAILED_TOOMANYITEMS,
+);
+
+/// Vanilla `ItemStack.getDisplayName`: `[name]` as `chat.square_brackets` in the rarity colour
+/// with a `show_item` hover.
+fn item_display_name(stack: &ItemStack) -> TextComponent {
+    let rarity_color = match stack.get_rarity() {
+        Rarity::Common => NamedColor::White,
+        Rarity::Uncommon => NamedColor::Yellow,
+        Rarity::Rare => NamedColor::Aqua,
+        Rarity::Epic => NamedColor::LightPurple,
+    };
+    TextComponent::text("")
+        .add_child(stack.item.translated_name())
+        .wrap_in_square_brackets()
+        .color_named(rarity_color)
+        .hover_event(HoverEvent::ShowItem {
+            id: format!("minecraft:{}", stack.item.registry_key).into(),
+            count: None,
+            components: None,
+        })
+}
 
 struct GiveExecutor {
     has_count: bool,
@@ -23,7 +53,6 @@ impl CommandExecutor for GiveExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_players(context, "targets")?;
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
-        let item = parsed_stack.item;
 
         let item_count = if self.has_count {
             IntegerArgumentType::get(context, "count")?
@@ -31,38 +60,41 @@ impl CommandExecutor for GiveExecutor {
             1
         };
 
+        // Vanilla `GiveCommand`: at most 100 stacks per player.
+        let max_stack = i32::from(parsed_stack.get_max_stack_size());
+        let max_count = max_stack * 100;
+        if item_count > max_count {
+            return Err(ERROR_TOO_MANY_ITEMS.create_without_context(
+                TextComponent::text(max_count.to_string()),
+                item_display_name(&parsed_stack),
+            ));
+        }
+
         for target in &targets {
-            let max_stack = i32::from(parsed_stack.get_max_stack_size());
             let mut remaining = item_count;
 
             while remaining > 0 {
                 let take = remaining.min(max_stack);
                 let mut stack = parsed_stack.clone();
                 stack.item_count = take as u8;
-                target.inventory().insert_stack_anywhere(&mut stack);
-                if !stack.is_empty() {
-                    target.drop_item(stack);
+                if target.inventory().insert_stack_anywhere(&mut stack) && stack.is_empty() {
+                    let entity = target.get_entity();
+                    entity.world.load().play_sound_fine(
+                        Sound::EntityItemPickup,
+                        SoundCategory::Players,
+                        &entity.pos.load(),
+                        0.2,
+                        ((rand::random::<f32>() - rand::random::<f32>()) * 0.7 + 1.0) * 2.0,
+                    );
+                } else if !stack.is_empty() {
+                    // The overflow can be picked up at once and does not count as a drop.
+                    target.throw_item(stack, 0);
                 }
                 remaining -= take;
             }
         }
 
-        // vanilla `ItemStack.getDisplayName`: `[name]` as `chat.square_brackets` in the rarity colour with a `show_item` hover
-        let rarity_color = match parsed_stack.get_rarity() {
-            pumpkin_data::data_component_impl::Rarity::Common => pumpkin_util::text::color::NamedColor::White,
-            pumpkin_data::data_component_impl::Rarity::Uncommon => pumpkin_util::text::color::NamedColor::Yellow,
-            pumpkin_data::data_component_impl::Rarity::Rare => pumpkin_util::text::color::NamedColor::Aqua,
-            pumpkin_data::data_component_impl::Rarity::Epic => pumpkin_util::text::color::NamedColor::LightPurple,
-        };
-        let item_display_name = TextComponent::text("")
-            .add_child(item.translated_name())
-            .wrap_in_square_brackets()
-            .color_named(rarity_color)
-            .hover_event(HoverEvent::ShowItem {
-                id: format!("minecraft:{}", item.registry_key).into(),
-                count: None,
-                components: None,
-            });
+        let item_display_name = item_display_name(&parsed_stack);
         let msg = if targets.len() == 1 {
             TextComponent::translate_cross(
                 pumpkin_data::translation::java::COMMANDS_GIVE_SUCCESS_SINGLE,

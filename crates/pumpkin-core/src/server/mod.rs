@@ -1140,7 +1140,7 @@ impl Server {
     ///
     /// # Note
     ///
-    /// This function does not handle the actual mob spawn options update, which is a TODO item for future implementation.
+    /// The spawn settings vanilla updates here (`setSpawnSettings`) are derived from the difficulty every tick.
     pub fn set_difficulty(&self, difficulty: Difficulty, force_update: bool) {
         let current_info = self.level_info.load();
         if current_info.difficulty_locked && !force_update {

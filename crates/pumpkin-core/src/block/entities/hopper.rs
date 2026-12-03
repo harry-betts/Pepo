@@ -24,7 +24,6 @@ pub struct HopperBlockEntity {
     pub comparator_dirty: AtomicBool,
     /// Lock and deferred loot table (vanilla `RandomizableContainerBlockEntity`).
     pub meta: crate::block::container_meta::ContainerMeta,
-    pub facing: FacingHopper,
     pub cooldown_time: AtomicI32,
     pub ticked_game_time: AtomicI64,
 }
@@ -80,7 +79,6 @@ impl BlockEntity for HopperBlockEntity {
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
             meta,
-            facing: FacingHopper::Down,
             cooldown_time: AtomicI32::from(nbt.get_int("TransferCooldown").unwrap_or(-1)),
             ticked_game_time: AtomicI64::new(0),
         };
@@ -161,11 +159,6 @@ impl BlockEntity for HopperBlockEntity {
         Some(self)
     }
 
-    fn set_block_state(&mut self, block_state: BlockStateId) {
-        // TODO !!!IMPORTANT!!! set block state when loading the chunk
-        self.facing = HopperLikeProperties::from_state_id(block_state).facing;
-    }
-
     fn is_comparator_dirty(&self) -> bool {
         self.comparator_dirty.load(Ordering::Relaxed)
     }
@@ -215,14 +208,13 @@ impl HopperBlockEntity {
     pub const ID: &'static str = "minecraft:hopper";
 
     #[must_use]
-    pub fn new(position: BlockPos, facing: FacingHopper) -> Self {
+    pub fn new(position: BlockPos) -> Self {
         Self {
             position,
             items: RwLock::new(from_fn(|_| ItemStack::EMPTY.clone())),
             dirty: AtomicBool::new(false),
             comparator_dirty: AtomicBool::new(false),
             meta: crate::block::container_meta::ContainerMeta::default(),
-            facing,
             cooldown_time: AtomicI32::new(-1),
             ticked_game_time: AtomicI64::new(0),
         }
@@ -232,7 +224,8 @@ impl HopperBlockEntity {
             let mut success = if self.is_empty() {
                 false
             } else {
-                self.eject_items(world)
+                // the facing is read from the block state, never cached (it must survive a chunk reload)
+                self.eject_items(world, state.facing)
             };
             if !self.inventory_full() {
                 success |= self.suck_in_items(world);
@@ -462,11 +455,16 @@ impl HopperBlockEntity {
     /// Vanilla `ComposterBlock.InputContainer` (a `WorldlyContainerHolder`): a hopper facing a composter below level 7
     /// offers its items from above; a compostable one is consumed (the level may or may not rise) and the fill
     /// level event 1500 is sent.
-    fn eject_into_composter(&self, world: &Arc<World>, target: &BlockPos) -> bool {
+    fn eject_into_composter(
+        &self,
+        world: &Arc<World>,
+        target: &BlockPos,
+        facing: FacingHopper,
+    ) -> bool {
         use crate::block::blocks::composter::ComposterBlock;
         use pumpkin_data::block_properties::ComposterLikeProperties;
         use pumpkin_data::data_component_impl::CompostableImpl;
-        if self.facing != FacingHopper::Down || world.get_block(target) != &pumpkin_data::Block::COMPOSTER {
+        if facing != FacingHopper::Down || world.get_block(target) != &pumpkin_data::Block::COMPOSTER {
             return false;
         }
         let state_id = world.get_block_state_id(target);
@@ -492,9 +490,9 @@ impl HopperBlockEntity {
         false
     }
 
-    fn eject_items(&self, world: &Arc<World>) -> bool {
-        let target = self.position.offset(to_offset(&self.facing));
-        if self.eject_into_composter(world, &target) {
+    fn eject_items(&self, world: &Arc<World>, facing: FacingHopper) -> bool {
+        let target = self.position.offset(to_offset(&facing));
+        if self.eject_into_composter(world, &target, facing) {
             return true;
         }
         let block_container = world.get_block_entity(&target).and_then(|entity| {
@@ -503,7 +501,7 @@ impl HopperBlockEntity {
             entity.get_inventory()
         });
         let (container, face) = match block_container {
-            Some(container) => (Some(container), Some(Self::opposite_face(&self.facing))),
+            Some(container) => (Some(container), Some(Self::opposite_face(&facing))),
             // Vanilla falls back to a container entity; entities are not sided.
             None => (
                 Self::entity_container_at(world, target.to_centered_f64()),
@@ -511,19 +509,19 @@ impl HopperBlockEntity {
             ),
         };
         if let Some(container) = container {
-            // TODO check WorldlyContainer
-            let mut is_full = true;
-            for i in 0..container.size() {
-                let item = container.get_stack(i);
-                if item.item_count < item.get_max_stack_size() {
-                    is_full = false;
-                    break;
-                }
-            }
+            // vanilla `isFullContainer`: only the slots reachable through the face count
+            let is_full = face
+                .and_then(|face| container.slots_for_face(face))
+                .unwrap_or_else(|| (0..container.size()).collect())
+                .into_iter()
+                .all(|i| {
+                    let item = container.get_stack(i);
+                    item.item_count >= item.get_max_stack_size()
+                });
             if is_full {
                 return false;
             }
-            let target_pos = self.position.offset(to_offset(&self.facing));
+            let target_pos = self.position.offset(to_offset(&facing));
             for slot in 0..Self::INVENTORY_SIZE {
                 let item = self.get_stack(slot);
                 if item.is_empty() {
@@ -763,7 +761,7 @@ mod tests {
     }
 
     fn hopper_holding(stack: ItemStack) -> HopperBlockEntity {
-        let hopper = HopperBlockEntity::new(BlockPos::new(0, 0, 0), FacingHopper::Down);
+        let hopper = HopperBlockEntity::new(BlockPos::new(0, 0, 0));
         hopper.set_stack(0, stack);
         hopper
     }

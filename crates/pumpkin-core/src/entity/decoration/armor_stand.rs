@@ -500,8 +500,15 @@ impl EntityBase for ArmorStandEntity {
     }
 
     fn kill(&self, _caller: &dyn EntityBase) {
-        self.get_entity().remove();
-        // TODO: emit GameEvent::ENTITY_DIE
+        let entity = self.get_entity();
+        entity.world.load().emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::EntityDie.name(),
+            entity.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(self),
+            },
+        );
+        entity.remove();
     }
 
     fn interact(&self, player: &std::sync::Arc<Player>, item_stack: &mut ItemStack) -> bool {

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::registry_id::RegistryIdArgumentType;
@@ -8,6 +10,7 @@ use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::command::suggestion::provider::{SuggestionProvider, SuggestionProviderResult};
 use crate::command::suggestion::suggestions::SuggestionsBuilder;
 use crate::entity::EntityBase;
+use crate::entity::player::Player;
 use crate::net::java::recipe_helper::displayable_dynamic_recipes;
 use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPE_IDS, RECIPES_COOKING, RECIPES_CRAFTING};
 use pumpkin_data::translation;
@@ -24,6 +27,69 @@ const PERMISSION: &str = "minecraft:command.recipe";
 
 static ERROR_RECIPE_NOT_FOUND: CommandErrorType<1> =
     CommandErrorType::new(translation::java::RECIPE_NOTFOUND, "Unknown recipe: %s");
+
+/// Vanilla `RecipeCommand` feedback (`CommandResponseTracker`): counts the recipe-book entries
+/// that changed and the players for whom anything changed; the result is that total.
+#[derive(Default)]
+struct RecipeTracker<'a> {
+    total: usize,
+    players: usize,
+    only: Option<&'a Arc<Player>>,
+}
+
+impl<'a> RecipeTracker<'a> {
+    fn track(&mut self, player: &'a Arc<Player>, count: usize) {
+        if count > 0 {
+            self.total += count;
+            self.players += 1;
+            self.only = Some(player);
+        }
+    }
+
+    fn finish(
+        self,
+        context: &CommandContext,
+        single_key: &'static str,
+        multiple_key: &'static str,
+        error: &'static CommandErrorType<0>,
+    ) -> CommandExecutorResult {
+        let Some(only) = self.only else {
+            return Err(error.create_without_context());
+        };
+        let (key, subject) = if self.players == 1 {
+            (single_key, only.get_display_name())
+        } else {
+            (multiple_key, TextComponent::text(self.players.to_string()))
+        };
+        context.source.send_feedback(
+            TextComponent::translate_cross(
+                key,
+                key,
+                [TextComponent::text(self.total.to_string()), subject],
+            ),
+            true,
+        );
+        Ok(self.total as i32)
+    }
+}
+
+fn finish_give(context: &CommandContext, tracker: RecipeTracker) -> CommandExecutorResult {
+    tracker.finish(
+        context,
+        translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
+        translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
+        &ERROR_GIVE_FAILED,
+    )
+}
+
+fn finish_take(context: &CommandContext, tracker: RecipeTracker) -> CommandExecutorResult {
+    tracker.finish(
+        context,
+        translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
+        translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
+        &ERROR_TAKE_FAILED,
+    )
+}
 
 fn get_recipe_id(recipe: &DynamicRecipe) -> String {
     recipe.recipe_id().map_or_else(
@@ -65,8 +131,13 @@ fn is_special_recipe(id: &str) -> bool {
 /// 2026-11-24: 1746 entries for the 1739 recipes of the book).
 fn recipe_display_count(id: &str) -> usize {
     match id.strip_prefix("minecraft:").unwrap_or(id) {
-        "leather_helmet_dyed" | "leather_chestplate_dyed" | "leather_leggings_dyed" | "leather_boots_dyed"
-        | "leather_horse_armor_dyed" | "wolf_armor_dyed" | "tipped_arrow" => 2,
+        "leather_helmet_dyed"
+        | "leather_chestplate_dyed"
+        | "leather_leggings_dyed"
+        | "leather_boots_dyed"
+        | "leather_horse_armor_dyed"
+        | "wolf_armor_dyed"
+        | "tipped_arrow" => 2,
         _ => 1,
     }
 }
@@ -149,33 +220,14 @@ impl CommandExecutor for RecipeGiveExecutor {
         // is id based, so unlock it directly (vanilla `RecipeCommand.giveRecipes`: fails when nothing was new)
         let static_id = normalized_recipe_id(&recipe_str);
         if !is_all && matching_recipes.is_empty() && RECIPE_IDS.contains(&static_id.as_str()) {
-            let mut newly = 0usize;
+            let mut tracker = RecipeTracker::default();
             if !is_special_recipe(&static_id) {
                 for player in &targets {
-                    newly += player.award_recipes([static_id.as_str()]);
+                    let newly = player.award_recipes([static_id.as_str()]);
+                    tracker.track(player, newly * recipe_display_count(&static_id));
                 }
             }
-            if newly == 0 {
-                return Err(ERROR_GIVE_FAILED.create_without_context());
-            }
-            let msg = if targets.len() == 1 {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
-                    [TextComponent::text("1".to_string()), targets[0].get_display_name()],
-                )
-            } else {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text("1".to_string()),
-                        TextComponent::text(targets.len().to_string()),
-                    ],
-                )
-            };
-            context.source.send_feedback(msg, true);
-            return Ok((newly * recipe_display_count(&static_id)) as i32);
+            return finish_give(context, tracker);
         }
 
         if !is_all && matching_recipes.is_empty() {
@@ -197,8 +249,7 @@ impl CommandExecutor for RecipeGiveExecutor {
                     ids.push(id);
                 }
             }
-            let recipe_count = RECIPE_IDS.len() + matching_recipes.len();
-            let mut result = 0usize;
+            let mut tracker = RecipeTracker::default();
             for player in &targets {
                 let fresh: Vec<&str> = {
                     let book = player
@@ -210,72 +261,37 @@ impl CommandExecutor for RecipeGiveExecutor {
                         .filter(|id| !book.contains(id))
                         .collect()
                 };
-                result += fresh.iter().map(|id| recipe_display_count(id)).sum::<usize>();
+                tracker.track(
+                    player,
+                    fresh.iter().map(|id| recipe_display_count(id)).sum(),
+                );
                 player.award_recipes(fresh);
             }
-            if result == 0 {
-                return Err(ERROR_GIVE_FAILED.create_without_context());
+            if tracker.players > 0 {
+                let packet = CRecipeBookAdd::new(false, &matching_recipes);
+                for player in &targets {
+                    player.try_send_client_packet(&packet);
+                }
             }
+            return finish_give(context, tracker);
+        }
+
+        let ids: Vec<String> = matching_recipes
+            .iter()
+            .map(get_recipe_id)
+            .filter(|id| !id.is_empty())
+            .collect();
+        let mut tracker = RecipeTracker::default();
+        for player in &targets {
+            tracker.track(player, player.award_recipes(ids.iter().map(String::as_str)));
+        }
+        if tracker.players > 0 {
             let packet = CRecipeBookAdd::new(false, &matching_recipes);
             for player in &targets {
                 player.try_send_client_packet(&packet);
             }
-            let msg = if targets.len() == 1 {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
-                    [TextComponent::text(recipe_count.to_string()), targets[0].get_display_name()],
-                )
-            } else {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text(recipe_count.to_string()),
-                        TextComponent::text(targets.len().to_string()),
-                    ],
-                )
-            };
-            context.source.send_feedback(msg, true);
-            return Ok(result as i32);
         }
-
-        let recipe_count = matching_recipes.len();
-        for player in &targets {
-            player.award_recipes(matching_recipes.iter().filter_map(|r| {
-                let id = get_recipe_id(r);
-                (!id.is_empty()).then_some(id)
-            }).collect::<Vec<_>>().iter().map(String::as_str));
-        }
-        let packet = CRecipeBookAdd::new(false, &matching_recipes);
-        for player in &targets {
-            player.try_send_client_packet(&packet);
-        }
-
-        let recipe_count_str = recipe_count.to_string();
-        if targets.len() == 1 {
-            let msg = TextComponent::translate_cross(
-                translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
-                translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_SINGLE,
-                [
-                    TextComponent::text(recipe_count_str),
-                    targets[0].get_display_name(),
-                ],
-            );
-            context.source.send_feedback(msg, true);
-        } else {
-            let msg = TextComponent::translate_cross(
-                translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
-                translation::java::COMMANDS_RECIPE_GIVE_SUCCESS_MULTIPLE,
-                [
-                    TextComponent::text(recipe_count_str),
-                    TextComponent::text(targets.len().to_string()),
-                ],
-            );
-            context.source.send_feedback(msg, true);
-        }
-
-        Ok((targets.len() * recipe_count) as i32)
+        finish_give(context, tracker)
     }
 }
 
@@ -335,76 +351,44 @@ impl CommandExecutor for RecipeTakeExecutor {
 
         // vanilla `RecipeCommand.takeRecipes` with `*`: the result is the number of recipes the players actually knew
         if is_all {
-            let shown = RECIPE_IDS.len() + all_recipes.len();
-            let mut taken = 0usize;
+            let mut tracker = RecipeTracker::default();
             for player in &targets {
                 let mut book = player
                     .recipe_book
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                taken += book.known_ids().iter().map(|id| recipe_display_count(id)).sum::<usize>();
+                let taken = book
+                    .known_ids()
+                    .iter()
+                    .map(|id| recipe_display_count(id))
+                    .sum();
                 book.clear();
+                drop(book);
+                tracker.track(player, taken);
             }
-            if taken == 0 {
-                return Err(ERROR_TAKE_FAILED.create_without_context());
+            if tracker.players > 0 {
+                let packet = CRecipeBookRemove::new(&recipe_ids_to_remove);
+                for player in &targets {
+                    player.try_send_client_packet(&packet);
+                }
             }
-            let packet = CRecipeBookRemove::new(&recipe_ids_to_remove);
-            for player in &targets {
-                player.try_send_client_packet(&packet);
-            }
-            let msg = if targets.len() == 1 {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
-                    [TextComponent::text(shown.to_string()), targets[0].get_display_name()],
-                )
-            } else {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text(shown.to_string()),
-                        TextComponent::text(targets.len().to_string()),
-                    ],
-                )
-            };
-            context.source.send_feedback(msg, true);
-            return Ok(taken as i32);
+            return finish_take(context, tracker);
         }
 
         let static_id = normalized_recipe_id(&recipe_str);
         if !is_all && recipe_ids_to_remove.is_empty() && RECIPE_IDS.contains(&static_id.as_str()) {
-            let mut taken = 0usize;
+            let mut tracker = RecipeTracker::default();
             for player in &targets {
-                let mut book = player
+                let removed = player
                     .recipe_book
                     .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if book.remove(&static_id) {
-                    taken += 1;
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .remove(&static_id);
+                if removed {
+                    tracker.track(player, recipe_display_count(&static_id));
                 }
             }
-            if taken == 0 {
-                return Err(ERROR_TAKE_FAILED.create_without_context());
-            }
-            let msg = if targets.len() == 1 {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
-                    [TextComponent::text("1".to_string()), targets[0].get_display_name()],
-                )
-            } else {
-                TextComponent::translate_cross(
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
-                    [
-                        TextComponent::text("1".to_string()),
-                        TextComponent::text(targets.len().to_string()),
-                    ],
-                )
-            };
-            context.source.send_feedback(msg, true);
-            return Ok((taken * recipe_display_count(&static_id)) as i32);
+            return finish_take(context, tracker);
         }
 
         if recipe_ids_to_remove.is_empty() {
@@ -413,47 +397,26 @@ impl CommandExecutor for RecipeTakeExecutor {
         }
 
         let taken_count = recipe_ids_to_remove.len();
+        let mut tracker = RecipeTracker::default();
         for player in &targets {
-            let mut book = player
+            let removed = player
                 .recipe_book
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if is_all {
-                book.clear();
-            } else {
-                book.remove(&recipe_str);
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(&recipe_str);
+            if removed {
+                tracker.track(player, taken_count);
             }
         }
 
-        let packet = CRecipeBookRemove::new(&recipe_ids_to_remove);
-        for player in &targets {
-            player.try_send_client_packet(&packet);
+        if tracker.players > 0 {
+            let packet = CRecipeBookRemove::new(&recipe_ids_to_remove);
+            for player in &targets {
+                player.try_send_client_packet(&packet);
+            }
         }
 
-        let taken_count_str = taken_count.to_string();
-        if targets.len() == 1 {
-            let msg = TextComponent::translate_cross(
-                translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
-                translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_SINGLE,
-                [
-                    TextComponent::text(taken_count_str),
-                    targets[0].get_display_name(),
-                ],
-            );
-            context.source.send_feedback(msg, true);
-        } else {
-            let msg = TextComponent::translate_cross(
-                translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
-                translation::java::COMMANDS_RECIPE_TAKE_SUCCESS_MULTIPLE,
-                [
-                    TextComponent::text(taken_count_str),
-                    TextComponent::text(targets.len().to_string()),
-                ],
-            );
-            context.source.send_feedback(msg, true);
-        }
-
-        Ok((targets.len() * taken_count) as i32)
+        finish_take(context, tracker)
     }
 }
 

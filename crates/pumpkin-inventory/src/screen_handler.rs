@@ -26,7 +26,6 @@
 //! - `-999` - Outside inventory (drop to world)
 
 use crate::{
-    container_click::MouseClick,
     player::player_inventory::PlayerInventory,
     slot::{NormalSlot, Slot},
     sync_handler::{SyncHandler, TrackedStack},
@@ -223,6 +222,16 @@ pub trait InventoryPlayer: Send + Sync {
         rand::random::<f32>()
     }
 
+    /// `ServerPlayer.hasDisconnected`: a leaving player's cursor and crafting items are dropped, not put away.
+    fn has_disconnected(&self) -> bool {
+        false
+    }
+
+    /// `Player.mayBuild` (false in adventure and spectator mode).
+    fn may_build(&self) -> bool {
+        true
+    }
+
     /// Increments a statistic for the player.
     fn increment_stat(&self, category: StatisticCategory, stat_id: i32, amount: i32);
 
@@ -291,13 +300,19 @@ pub trait InventoryPlayer: Send + Sync {
     fn on_brewed_potion(&self) {}
 }
 
-/// Gives a stack to the player or drops it if inventory is full.
+/// `AbstractContainerMenu.dropOrPlaceInInventory`.
 ///
-/// Tries to insert the stack into the player's inventory first,
-/// and drops it in the world if there's no room.
+/// Inserts the stack into the player's inventory and drops what does not fit; a player who has
+/// disconnected drops the whole stack.
 pub fn offer_or_drop_stack(player: &dyn InventoryPlayer, stack: ItemStack) {
-    // TODO: Super weird disconnect logic in vanilla, investigate this later
-    player.get_inventory().offer_or_drop_stack(stack, player);
+    if stack.is_empty() {
+        return;
+    }
+    if player.has_disconnected() {
+        player.drop_item(stack, false);
+    } else {
+        player.get_inventory().offer_or_drop_stack(stack, player);
+    }
 }
 
 /// The main trait for container screen handlers.
@@ -316,7 +331,6 @@ pub fn offer_or_drop_stack(player: &dyn InventoryPlayer, stack: ItemStack) {
 /// - [`quick_move`](ScreenHandler::quick_move) for shift-click behavior
 /// - [`as_any`](ScreenHandler::as_any) for downcasting
 // ScreenHandler.java
-// TODO: Fully implement this
 pub trait ScreenHandler: Send + Sync {
     // --- Synchronous Methods ---
 
@@ -821,21 +835,6 @@ pub trait ScreenHandler: Send + Sync {
         }
 
         success
-    }
-
-    /// Handles a slot click event.
-    ///
-    /// Override for custom click handling. Return true to prevent default handling.
-    fn handle_slot_click(
-        &self,
-        _player: &dyn InventoryPlayer,
-        _click_type: MouseClick,
-        _slot: Arc<dyn Slot>,
-        _slot_stack: ItemStack,
-        _cursor_stack: ItemStack,
-    ) -> bool {
-        // TODO: required for bundle in the future
-        false
     }
 
     /// Cancels any client-side changes and resynchronizes the state.
@@ -1527,7 +1526,6 @@ pub struct ScreenHandlerBehaviour {
     /// Sync handler for sending updates to the client.
     pub sync_handler: Option<Arc<SyncHandler>>,
     /// Current tracked stacks for comparison with previous state.
-    //TODO: Check if this is needed
     pub tracked_stacks: Vec<ItemStack>,
     /// The item currently held by the player's cursor (held item).
     pub cursor_stack: Arc<Mutex<ItemStack>>,

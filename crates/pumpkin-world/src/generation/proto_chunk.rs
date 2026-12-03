@@ -75,6 +75,8 @@ pub trait GenerationCache: HeightLimitView + BlockAccessor {
     fn get_chunk(&self, chunk_x: i32, chunk_z: i32) -> Option<&ProtoChunk>;
 
     fn try_get_proto_chunk(&self, chunk_x: i32, chunk_z: i32) -> Option<&ProtoChunk>;
+    /// Adds the biomes of an already finished neighbour chunk (old terrain) that are not in `biomes` yet.
+    fn add_level_chunk_biomes(&self, _chunk_x: i32, _chunk_z: i32, _biomes: &mut Vec<u8>) {}
 
     fn get_block_state(&self, pos: &Vector3<i32>) -> BlockStateId;
     fn get_fluid_and_fluid_state(&self, position: &Vector3<i32>) -> (Fluid, FluidState);
@@ -190,6 +192,8 @@ pub struct ProtoChunk {
     pub no_old_neighbours: bool,
     pub pending_block_entities: Vec<NbtCompound>,
     pending_structure_entities: Vec<NbtCompound>,
+    /// Set by the `Spawn` stage when the level still has to run chunk generation mob spawning for this chunk.
+    pub pending_mob_spawn: bool,
     pub fluid_ticks: Vec<ScheduledTick<&'static Fluid>>,
     pub(crate) surface_height_cache: FxHashMap<u64, i32>,
     pub(crate) aquifer_sampler:
@@ -343,6 +347,7 @@ impl ProtoChunk {
             no_old_neighbours: false,
             pending_block_entities: Vec::new(),
             pending_structure_entities: Vec::new(),
+            pending_mob_spawn: false,
             fluid_ticks: Vec::new(),
             surface_height_cache: FxHashMap::default(),
             aquifer_sampler: None,
@@ -366,6 +371,10 @@ impl ProtoChunk {
         proto_chunk
             .blending_data
             .clone_from(&chunk_data.blending_data);
+        proto_chunk.pending_mob_spawn = chunk_data.has_custom_data(
+            crate::chunk::PENDING_MOB_SPAWN_NAMESPACE,
+            crate::chunk::PENDING_MOB_SPAWN_KEY,
+        );
 
         // Chunks loaded from disk carry their block entities in the chunk data.
         // Keep them so the world can create the block entities when the chunk
@@ -1472,6 +1481,8 @@ impl ProtoChunk {
                             possible_biomes.push(biome_id);
                         }
                     }
+                } else {
+                    cache.add_level_chunk_biomes(chunk_x, chunk_z, &mut possible_biomes);
                 }
             }
         }

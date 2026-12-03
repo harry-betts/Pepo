@@ -3,7 +3,9 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
+use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::{
     entity::EntityType,
     item::Item,
@@ -84,7 +86,7 @@ impl CreeperEntity {
             );
             fleeing::apply(goal_selector, CREEPER_FLEES);
             goal_selector.add_goal(4, Box::new(MeleeAttackGoal::new(1.0, false)));
-            goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(0.8)));
+            goal_selector.add_goal(5, Box::new(WanderAroundGoal::water_avoiding(0.8)));
 
             goal_selector.add_goal(
                 6,
@@ -355,6 +357,7 @@ impl Mob for CreeperEntity {
                 1.0,
                 0.5,
             );
+            world.emit_game_event(GameEvent::PrimeFuse.name(), entity.pos.load());
         }
 
         let fuse_time = self.fuse_time.load(Ordering::Relaxed);
@@ -368,7 +371,10 @@ impl Mob for CreeperEntity {
     }
 
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
-        if item_stack.item.id != Item::FLINT_AND_STEEL.id {
+        if !item_stack
+            .item
+            .has_tag(&pumpkin_data::tag::Item::MINECRAFT_CREEPER_IGNITERS)
+        {
             return self
                 .mob_entity
                 .mob_interact(player, item_stack, self.can_be_leashed());
@@ -378,8 +384,13 @@ impl Mob for CreeperEntity {
         let world = entity.world.load();
         let pos = entity.pos.load();
 
+        let fire_charge = item_stack.item.id == Item::FIRE_CHARGE.id;
         world.play_sound_fine(
-            Sound::ItemFlintandsteelUse,
+            if fire_charge {
+                Sound::ItemFirechargeUse
+            } else {
+                Sound::ItemFlintandsteelUse
+            },
             SoundCategory::Hostile,
             &pos,
             1.0,
@@ -389,8 +400,10 @@ impl Mob for CreeperEntity {
         self.ignited.store(true, Ordering::Relaxed);
         entity.set_synced_data(pumpkin_data::tracked_data::creeper::IS_IGNITED, true);
 
-        if player.gamemode.load() != pumpkin_util::GameMode::Creative {
-            let _ = item_stack.damage_item(1);
+        if !item_stack.is_damageable() {
+            item_stack.decrement_unless_creative(player.gamemode.load(), 1);
+        } else {
+            let _ = player.damage_item_stack(item_stack, 1);
         }
 
         true

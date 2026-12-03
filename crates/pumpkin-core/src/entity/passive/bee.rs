@@ -8,7 +8,9 @@ use pumpkin_data::block_properties::DoubleBlockHalf;
 use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{Block, BlockState, BlockStateId, Property};
 use pumpkin_data::damage::DamageType;
+use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
@@ -216,7 +218,14 @@ impl BeeEntity {
             );
             goal_selector.add_goal(1, Box::new(BeeEnterHiveGoal));
             goal_selector.add_goal(2, BreedGoal::new(1.0));
-            goal_selector.add_goal(3, Box::new(TemptGoal::new(1.25, &[], false)));
+            goal_selector.add_goal(
+                3,
+                Box::new(TemptGoal::with_tag(
+                    1.25,
+                    &tag::Item::MINECRAFT_BEE_FOOD,
+                    false,
+                )),
+            );
             goal_selector.add_goal(3, Box::new(ValidateHiveGoal::new()));
             goal_selector.add_goal(3, Box::new(ValidateFlowerGoal::new()));
             goal_selector.add_goal(4, Box::new(BeePollinateGoal::default()));
@@ -1385,8 +1394,17 @@ impl AgeableMob for BeeEntity {
 
 impl Animal for BeeEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
-        item_stack.item.has_tag(&tag::Item::MINECRAFT_FLOWERS)
-            || item_stack.item.has_tag(&tag::Item::MINECRAFT_BEE_FOOD)
+        item_stack.item.has_tag(&tag::Item::MINECRAFT_BEE_FOOD)
+    }
+
+    /// Vanilla `Bee.getWalkTargetValue`: bees fly between open blocks.
+    fn animal_walk_target_value(&self, pos: &BlockPos) -> f32 {
+        let world = self.get_entity().world.load();
+        if world.get_block_state(pos).is_air() {
+            10.0
+        } else {
+            0.0
+        }
     }
 }
 
@@ -1597,7 +1615,38 @@ impl Mob for BeeEntity {
         self.init_anger_end_time_data();
     }
 
+    /// Vanilla `Bee.mobInteract`: a bee food flower with a bee interaction effect (wither rose, eyeblossoms) applies it.
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        if self.is_food(item_stack) {
+            let item = item_stack.get_item();
+            let effect = if item == &Item::WITHER_ROSE {
+                Some((&StatusEffect::WITHER, 40))
+            } else if item == &Item::OPEN_EYEBLOSSOM || item == &Item::CLOSED_EYEBLOSSOM {
+                Some((&StatusEffect::POISON, 25))
+            } else {
+                None
+            };
+            if let Some((effect_type, duration)) = effect {
+                item_stack.decrement_unless_creative(player.gamemode.load(), 1);
+                self.mob_entity
+                    .living_entity
+                    .add_effect(pumpkin_data::potion::Effect {
+                        effect_type,
+                        duration,
+                        amplifier: 0,
+                        ambient: false,
+                        show_particles: true,
+                        show_icon: true,
+                        blend: false,
+                    });
+                return true;
+            }
+        }
         self.animal_interact(player, item_stack)
+    }
+
+    /// Vanilla `Bee.hurtServer`: any hit breaks off pollination.
+    fn on_damage(&self, _damage_type: DamageType, _source: Option<&dyn EntityBase>) {
+        self.pollinating.store(false, Ordering::Relaxed);
     }
 }

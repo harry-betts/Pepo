@@ -34,7 +34,9 @@ impl JavaClient {
             .or_else(|| world.get_entity_by_id(entity_id.0));
 
         if let Some(target) = target {
-            if !player.can_interact_with_entity(target.as_ref(), 3.0) {
+            if !within_world_border(&world, &target.get_entity().block_pos.load())
+                || !player.can_interact_with_entity(target.as_ref(), 3.0)
+            {
                 return;
             }
             if player.gamemode.load() == GameMode::Spectator {

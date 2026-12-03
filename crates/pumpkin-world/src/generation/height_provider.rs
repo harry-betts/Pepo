@@ -66,7 +66,8 @@ impl UniformHeightProvider {
             .resolve_y(min_y as i16, height, sea_level);
 
         if min > max {
-            // TODO: investigate why min > max occurs (e.g. min=136, max=127)
+            // Vanilla `UniformHeight.sample` also returns the minimum for an empty range: the anchors resolve against
+            // the generator's height, so an absolute minimum can lie above a `below_top` maximum (Nether).
             return min;
         }
 

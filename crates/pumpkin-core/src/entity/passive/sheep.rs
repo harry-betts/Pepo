@@ -326,6 +326,10 @@ impl Mob for SheepEntity {
         self.color_and_sheared.store(byte, Ordering::Relaxed);
     }
 
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        Some(pumpkin_data::sound::Sound::EntitySheepAmbient)
+    }
+
     fn get_mob_entity(&self) -> &MobEntity {
         &self.mob_entity
     }

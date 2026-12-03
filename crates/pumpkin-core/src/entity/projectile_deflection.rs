@@ -28,7 +28,6 @@ impl ProjectileDeflectionType {
                 let yaw = entity.yaw.load() + vel;
                 let pitch = entity.pitch.load();
                 entity.set_rotation(yaw, pitch);
-                // TODO: Add entity.lastYaw += vel
                 entity.velocity_dirty.store(true, Ordering::Relaxed);
             }
             Self::Redirected => {

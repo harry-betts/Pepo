@@ -1,6 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use crate::entity::player::ClientMove;
+use crate::entity::player::{ClientMove, ClientMoveOutcome};
 
 impl JavaClient {
     pub fn handle_position(
@@ -22,7 +22,8 @@ impl JavaClient {
         // A movement packet was received this tick — tracked for SClientTickEnd zeroing.
         self.received_movement_this_tick
             .store(true, Ordering::Relaxed);
-        player.apply_client_move(
+        let before = player.get_entity().pos.load().y;
+        let outcome = player.apply_client_move(
             server,
             ClientMove {
                 position: Some(packet.position),
@@ -33,6 +34,9 @@ impl JavaClient {
                 horizontal_collision: packet.collision & FLAG_HORIZONTAL_COLLISION != 0,
             },
         );
+        if outcome == ClientMoveOutcome::Applied {
+            self.update_floating(player, server, player.get_entity().pos.load().y - before);
+        }
     }
 
     pub fn handle_position_rotation(
@@ -53,7 +57,8 @@ impl JavaClient {
         }
         self.received_movement_this_tick
             .store(true, Ordering::Relaxed);
-        player.apply_client_move(
+        let before = player.get_entity().pos.load().y;
+        let outcome = player.apply_client_move(
             server,
             ClientMove {
                 position: Some(packet.position),
@@ -64,5 +69,8 @@ impl JavaClient {
                 horizontal_collision: packet.collision & FLAG_HORIZONTAL_COLLISION != 0,
             },
         );
+        if outcome == ClientMoveOutcome::Applied {
+            self.update_floating(player, server, player.get_entity().pos.load().y - before);
+        }
     }
 }

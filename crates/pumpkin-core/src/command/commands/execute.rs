@@ -97,6 +97,14 @@ const ERROR_FUNCTION_CONDITION_INSTANTIATION: CommandErrorType<2> = CommandError
     translation::java::COMMANDS_EXECUTE_FUNCTION_INSTANTIATIONFAILURE,
 );
 
+/// Vanilla `ExecuteCommand.MAX_TEST_AREA`.
+const MAX_TEST_AREA: i64 = 32768;
+
+const ERROR_BLOCKS_TOO_BIG: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_EXECUTE_BLOCKS_TOOBIG,
+    translation::java::COMMANDS_EXECUTE_BLOCKS_TOOBIG,
+);
+
 fn execute_as_modifier(context: &CommandContext) -> crate::command::node::RedirectModifierResult {
     let targets = EntityArgumentType::get_optional_entities(context, "targets")?;
     let mut sources = Vec::new();
@@ -1080,49 +1088,78 @@ fn execute_unless_score_ge_modifier(
     Ok(vec![])
 }
 
-/// The number of compared blocks, `None` when the regions differ.
+/// The number of compared blocks, `None` when the regions differ (vanilla
+/// `ExecuteCommand.checkRegions`: block states and block entity data must be equal).
 fn count_blocks_match(
     context: &CommandContext,
     masked: bool,
 ) -> Result<Option<i32>, CommandSyntaxError> {
-    let start = BlockPosArgumentType::get_block_pos(context, "start")?;
-    let end = BlockPosArgumentType::get_block_pos(context, "end")?;
-    let destination = BlockPosArgumentType::get_block_pos(context, "destination")?;
+    let start = BlockPosArgumentType::get_loaded_block_pos(context, "start")?;
+    let end = BlockPosArgumentType::get_loaded_block_pos(context, "end")?;
+    let destination = BlockPosArgumentType::get_loaded_block_pos(context, "destination")?;
 
-    if let Some(ref world) = context.source.world {
-        let min_x = start.0.x.min(end.0.x);
-        let max_x = start.0.x.max(end.0.x);
-        let min_y = start.0.y.min(end.0.y);
-        let max_y = start.0.y.max(end.0.y);
-        let min_z = start.0.z.min(end.0.z);
-        let max_z = start.0.z.max(end.0.z);
+    let Some(ref world) = context.source.world else {
+        return Ok(None);
+    };
+    let min = BlockPos::new(
+        start.0.x.min(end.0.x),
+        start.0.y.min(end.0.y),
+        start.0.z.min(end.0.z),
+    );
+    let max = BlockPos::new(
+        start.0.x.max(end.0.x),
+        start.0.y.max(end.0.y),
+        start.0.z.max(end.0.z),
+    );
+    let area = (i64::from(max.0.x - min.0.x) + 1)
+        .saturating_mul(i64::from(max.0.y - min.0.y) + 1)
+        .saturating_mul(i64::from(max.0.z - min.0.z) + 1);
+    if area > MAX_TEST_AREA {
+        return Err(ERROR_BLOCKS_TOO_BIG.create_without_context(
+            TextComponent::text(MAX_TEST_AREA.to_string()),
+            TextComponent::text(area.to_string()),
+        ));
+    }
 
-        let dx = destination.0.x - min_x;
-        let dy = destination.0.y - min_y;
-        let dz = destination.0.z - min_z;
+    let dx = destination.0.x - min.0.x;
+    let dy = destination.0.y - min.0.y;
+    let dz = destination.0.z - min.0.z;
 
-        let mut count = 0i32;
-        for y in min_y..=max_y {
-            for z in min_z..=max_z {
-                for x in min_x..=max_x {
-                    let src_pos = BlockPos::new(x, y, z);
-                    let dst_pos = BlockPos::new(x + dx, y + dy, z + dz);
-                    let src_block = world.get_block(&src_pos);
-                    let dst_block = world.get_block(&dst_pos);
+    let mut count = 0i32;
+    for z in min.0.z..=max.0.z {
+        for y in min.0.y..=max.0.y {
+            for x in min.0.x..=max.0.x {
+                let src_pos = BlockPos::new(x, y, z);
+                let dst_pos = BlockPos::new(x + dx, y + dy, z + dz);
+                let src_state = world.get_block_state_id(&src_pos);
 
-                    if masked && src_block.is_air() {
-                        continue;
-                    }
-                    if src_block != dst_block {
+                // `masked` skips plain air only, not cave or void air
+                if masked && src_state == pumpkin_data::Block::AIR.default_state.id {
+                    continue;
+                }
+                if src_state != world.get_block_state_id(&dst_pos) {
+                    return Ok(None);
+                }
+                if let Some(source_entity) = world.get_block_entity(&src_pos) {
+                    let Some(destination_entity) = world.get_block_entity(&dst_pos) else {
+                        return Ok(None);
+                    };
+                    if source_entity.resource_location() != destination_entity.resource_location() {
                         return Ok(None);
                     }
-                    count = count.saturating_add(1);
+                    let mut source_nbt = pumpkin_nbt::compound::NbtCompound::new();
+                    source_entity.write_nbt(&mut source_nbt);
+                    let mut destination_nbt = pumpkin_nbt::compound::NbtCompound::new();
+                    destination_entity.write_nbt(&mut destination_nbt);
+                    if source_nbt != destination_nbt {
+                        return Ok(None);
+                    }
                 }
+                count += 1;
             }
         }
-        return Ok(Some(count));
     }
-    Ok(None)
+    Ok(Some(count))
 }
 
 fn execute_if_blocks_all_modifier(

@@ -7,6 +7,7 @@ use pumpkin_data::translation;
 use pumpkin_data::{Block, BlockDirection, BlockState, BlockStateId};
 use pumpkin_macros::pumpkin_block_from_tag;
 use pumpkin_util::GameMode;
+use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::world::BlockFlags;
@@ -17,11 +18,29 @@ use crate::block::{
     OnPlaceArgs, OnStateReplacedArgs, PathComputationType, PlacedArgs,
 };
 use crate::entity::dismount_helper;
+use crate::entity::passive::villager::VillagerEntity;
 use crate::entity::{Entity, EntityBase, player::Player};
 use crate::world::World;
 use pumpkin_data::HorizontalFacingExt;
 
 type BedProperties = pumpkin_data::block_properties::WhiteBedLikeProperties;
+
+/// Vanilla `AbstractBedBlock.kickVillagerOutOfBed`: the first sleeping villager in the bed's block gets up.
+fn kick_villager_out_of_bed(world: &Arc<World>, position: &BlockPos) -> bool {
+    let min = position.0.to_f64();
+    let area = BoundingBox::new(min, min.add(&Vector3::new(1.0, 1.0, 1.0)));
+    world
+        .get_entities_of_type_at_box(&area, |t| t == &EntityType::VILLAGER)
+        .iter()
+        .find_map(|entity| {
+            entity
+                .cast_any()
+                .downcast_ref::<VillagerEntity>()
+                .filter(|villager| villager.is_sleeping())
+                .map(VillagerEntity::stop_sleeping)
+        })
+        .is_some()
+}
 
 const NO_SLEEP_IDS: &[u16] = &[
     EntityType::BLAZE.id,
@@ -256,7 +275,9 @@ impl BedBlock {
 
         // Make sure the bed is not occupied
         if bed_props.occupied {
-            // TODO: Wake up villager
+            if kick_villager_out_of_bed(world, &bed_head_pos) {
+                return BlockActionResult::SuccessServer;
+            }
 
             player.send_system_message_raw(
                 &pumpkin_macros::translate_cross!(

@@ -430,7 +430,8 @@ impl PumpkinServer {
             std::thread::Builder::new()
                 .name("Server-Ticker".into())
                 .spawn(move || {
-                    Ticker::run(&ticker_server, max_tick_time);
+                    // An embedding host drives an empty server on purpose, so only a standalone one pauses.
+                    Ticker::run(&ticker_server, max_tick_time, standalone);
                 })
                 .map_err(ServerSetupError::TickerSpawn)?;
         };

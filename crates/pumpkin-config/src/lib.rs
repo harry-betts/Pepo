@@ -228,10 +228,18 @@ pub struct BasicConfiguration {
     /// Players without operator privileges cannot break or place blocks within this radius.
     /// Set to 0 to disable spawn protection.
     pub spawn_protection: u32,
+    /// Whether survival players may stay airborne (`allow-flight`). When off, a player or the
+    /// vehicle it controls is kicked after floating for about 80 ticks, as in vanilla.
+    #[serde(alias = "allow-flight")]
+    pub allow_flight: bool,
     /// Milliseconds a single tick may take before the watchdog considers the server crashed
     /// and shuts it down (`max-tick-time`). `-1` or `0` disables the watchdog.
     #[serde(alias = "max-tick-time")]
     pub max_tick_time: i64,
+    /// Seconds without any player after which the server stops ticking its worlds
+    /// (`pause-when-empty-seconds`). `0` or less never pauses.
+    #[serde(alias = "pause-when-empty-seconds")]
+    pub pause_when_empty_seconds: i32,
 }
 
 impl Default for BasicConfiguration {
@@ -256,7 +264,9 @@ impl Default for BasicConfiguration {
             enforce_whitelist: false,
             accepts_transfers: true,
             spawn_protection: 16,
+            allow_flight: false,
             max_tick_time: 60_000,
+            pause_when_empty_seconds: 60,
         }
     }
 }

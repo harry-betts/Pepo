@@ -769,6 +769,14 @@ impl Explosion {
             }
         }
 
+        if let Some(pumpkin_block) = pumpkin_block {
+            pumpkin_block.before_exploded(ExplodeArgs {
+                cause: self.direct_source.as_ref(),
+                world,
+                block,
+                position: pos,
+            });
+        }
         world.set_block_state(pos, BlockStateId::AIR, BlockFlags::NOTIFY_ALL);
         world.close_container_screens_at(pos);
 

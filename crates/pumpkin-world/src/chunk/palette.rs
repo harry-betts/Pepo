@@ -1508,7 +1508,7 @@ pub struct BeNetworkSerialization<V> {
 // serialization always uses a palette if greater than one entry. Network serialization packs ids
 // directly instead of using a palette above a certain bits-per-entry
 
-// TODO: Do our own testing; do we really need to handle network and disk serialization differently?
+// Both formats are vanilla's, so they have to stay separate.
 pub type BlockPalette = PalettedContainer<BlockStateId, 16>;
 const BLOCK_DISK_MIN_BITS: u8 = 4;
 const BLOCK_NETWORK_MIN_MAP_BITS: u8 = 4;

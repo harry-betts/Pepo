@@ -3,13 +3,17 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
+use pumpkin_data::damage::DamageType;
+use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::potion::Effect;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
+use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
 use crate::entity::{
@@ -83,18 +87,14 @@ impl AxolotlVariant {
         })
     }
 
+    /// Vanilla `Variant.getCommonSpawnVariant`: blue only comes from breeding.
     #[must_use]
     pub fn random_variant() -> Self {
-        let mut rng = rand::rng();
-        if rng.random_range(0..1200) == 0 {
-            Self::Blue
-        } else {
-            match rng.random_range(0..4) {
-                1 => Self::Wild,
-                2 => Self::Gold,
-                3 => Self::Cyan,
-                _ => Self::Lucy,
-            }
+        match rand::rng().random_range(0..4) {
+            1 => Self::Wild,
+            2 => Self::Gold,
+            3 => Self::Cyan,
+            _ => Self::Lucy,
         }
     }
 }
@@ -106,6 +106,8 @@ pub struct AxolotlEntity {
     pub playing_dead: AtomicBool,
     pub from_bucket: AtomicBool,
     pub play_dead_ticks: AtomicI32,
+    /// Entity id of the prey being fought, 0 when idle.
+    prey_id: AtomicI32,
     /// Vanilla `HAS_HUNTING_COOLDOWN` (2400 ticks, set when a fight ends): no hunting of `#axolotl_hunt_targets` while it runs.
     hunting_cooldown: AtomicI32,
     was_fighting: AtomicBool,
@@ -155,6 +157,7 @@ impl AxolotlEntity {
             playing_dead: AtomicBool::new(false),
             from_bucket: AtomicBool::new(false),
             play_dead_ticks: AtomicI32::new(0),
+            prey_id: AtomicI32::new(0),
             hunting_cooldown: AtomicI32::new(0),
             was_fighting: AtomicBool::new(false),
         };
@@ -231,6 +234,52 @@ impl AxolotlEntity {
         mob_arc
     }
 
+    /// Vanilla `Axolotl.onStopAttacking`: the player who finished the prey off nearby gets
+    /// regeneration and loses mining fatigue.
+    fn support_player_after_kill(&self, prey_id: i32) {
+        if prey_id == 0 {
+            return;
+        }
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        let Some(prey) = world.get_entity_by_id(prey_id) else {
+            return;
+        };
+        let Some(living) = prey.get_living_entity() else {
+            return;
+        };
+        if !living.is_dead_or_dying() {
+            return;
+        }
+        let Some((_, attacker_id)) = living.get_last_damage_source() else {
+            return;
+        };
+        let Some(player) = world.get_player_by_id(attacker_id) else {
+            return;
+        };
+        let area = entity.bounding_box.load().expand(20.0, 20.0, 20.0);
+        if !area.intersects(&player.get_entity().bounding_box.load()) {
+            return;
+        }
+        let current = player
+            .living_entity
+            .get_effect(&StatusEffect::REGENERATION)
+            .map(|effect| effect.duration);
+        // An infinite regeneration (negative duration) is left alone.
+        if current.is_none_or(|duration| (0..=2399).contains(&duration)) {
+            player.add_effect(Effect {
+                effect_type: &StatusEffect::REGENERATION,
+                duration: (100 + current.unwrap_or(0)).min(2400),
+                amplifier: 0,
+                ambient: false,
+                show_particles: true,
+                show_icon: true,
+                blend: false,
+            });
+        }
+        player.remove_effect(&StatusEffect::MINING_FATIGUE);
+    }
+
     #[must_use]
     pub fn get_variant(&self) -> AxolotlVariant {
         AxolotlVariant::from_id(self.variant.load(Ordering::Relaxed))
@@ -283,6 +332,30 @@ impl AgeableMob for AxolotlEntity {
 impl Animal for AxolotlEntity {
     fn is_food(&self, item_stack: &ItemStack) -> bool {
         item_stack.item.has_tag(&tag::Item::MINECRAFT_AXOLOTL_FOOD)
+    }
+
+    /// Vanilla `Axolotl.getBreedOffspring`: a parent's variant, or blue once in 1200.
+    fn get_breed_offspring(&self, partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
+        let entity = self.get_entity();
+        let baby = Self::new(Entity::new(
+            entity.world.load_full(),
+            entity.pos.load(),
+            &EntityType::AXOLOTL,
+        ));
+        let mut random = self.get_random();
+        let variant = if random.random_range(0..1200) == 0 {
+            AxolotlVariant::Blue
+        } else if random.random::<bool>() {
+            self.get_variant()
+        } else {
+            partner
+                .cast_any()
+                .downcast_ref::<Self>()
+                .map_or_else(|| self.get_variant(), Self::get_variant)
+        };
+        baby.set_variant(variant);
+        baby.mob_entity.set_persistence_required();
+        baby
     }
 }
 
@@ -376,20 +449,110 @@ impl Mob for AxolotlEntity {
 
     fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {
         // vanilla `AxolotlAi.updateActivity`: a fight that ended starts the hunting cooldown
-        let fighting = self.mob_entity.get_target().is_some();
+        let target = self.mob_entity.get_target();
+        let fighting = target.is_some();
+        if let Some(target) = target {
+            self.prey_id
+                .store(target.get_entity().entity_id, Ordering::Relaxed);
+        }
         if self.was_fighting.swap(fighting, Ordering::Relaxed) && !fighting {
             self.hunting_cooldown.store(2400, Ordering::Relaxed);
+            self.support_player_after_kill(self.prey_id.swap(0, Ordering::Relaxed));
         } else if self.hunting_cooldown.load(Ordering::Relaxed) > 0 {
             self.hunting_cooldown.fetch_sub(1, Ordering::Relaxed);
         }
-        let play_dead_ticks = self.play_dead_ticks.load(Ordering::Relaxed);
-        if play_dead_ticks > 0 {
-            let remaining = play_dead_ticks - 1;
+    }
+
+    /// Vanilla `Axolotl.handleAirSupply`: out of water it dries out. Also runs the play dead timer.
+    fn base_tick(&self) {
+        let entity = self.get_entity();
+        let living = &self.mob_entity.living_entity;
+        let ticks = self.play_dead_ticks.load(Ordering::Relaxed);
+        if ticks > 0 {
+            let remaining = if entity.is_in_water() { ticks - 1 } else { 0 };
             self.play_dead_ticks.store(remaining, Ordering::Relaxed);
             if remaining == 0 {
                 self.set_playing_dead(false);
             }
         }
+        if self.mob_entity.is_no_ai() || !living.is_alive() {
+            return;
+        }
+        if entity.is_in_water_or_rain() {
+            entity.set_air_supply(self.mob_max_air_supply());
+        } else {
+            entity.set_air_supply(entity.air_supply.load(Ordering::Relaxed) - 1);
+            if living.should_take_drowning_damage() {
+                entity.set_air_supply(0);
+                self.damage(self, 2.0, DamageType::DRY_OUT);
+            }
+        }
+    }
+
+    fn air_supply_managed(&self) -> bool {
+        true
+    }
+
+    /// A playing dead axolotl runs no AI.
+    fn is_mob_immobile(&self) -> bool {
+        self.mob_entity.living_entity.is_dead_or_dying() || self.is_playing_dead()
+    }
+
+    fn mob_can_be_seen_as_enemy(&self) -> bool {
+        !self.is_playing_dead()
+    }
+
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        if self.is_playing_dead() {
+            return None;
+        }
+        Some(if self.get_entity().is_in_water() {
+            Sound::EntityAxolotlIdleWater
+        } else {
+            Sound::EntityAxolotlIdleAir
+        })
+    }
+
+    /// Vanilla `Axolotl.hurtServer`: a hurt axolotl in water may play dead, then `PlayDead` heals it.
+    fn mob_hurt_server(
+        &self,
+        amount: f32,
+        _damage_type: DamageType,
+        _position: Option<Vector3<f64>>,
+        source: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
+    ) -> Option<bool> {
+        let living = &self.mob_entity.living_entity;
+        let health = living.health.load();
+        let mut random = self.get_random();
+        if !self.mob_entity.is_no_ai()
+            && random.random_range(0..3) == 0
+            && ((random.random_range(0..3) as f32) < amount
+                || health / living.get_max_health() < 0.5)
+            && amount < health
+            && self.get_entity().is_in_water()
+            && (source.is_some() || cause.is_some())
+            && !self.is_playing_dead()
+        {
+            self.play_dead_ticks.store(200, Ordering::Relaxed);
+            self.set_playing_dead(true);
+            self.mob_entity
+                .navigator
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .stop();
+            self.mob_entity.set_target(None);
+            living.add_effect(Effect {
+                effect_type: &StatusEffect::REGENERATION,
+                duration: 200,
+                amplifier: 0,
+                ambient: false,
+                show_particles: true,
+                show_icon: true,
+                blend: false,
+            });
+        }
+        None
     }
 
     fn mob_init_data_tracker(&self) {

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::Ordering;
 
 use crate::block::{
     GetComparatorOutputArgs, GetScreenHandlerFactoryArgs, OnPlaceArgs, OnSyncedBlockEventArgs,
@@ -11,8 +12,8 @@ use crate::block::{
 };
 
 use crate::block::entities::shulker_box::ShulkerBoxBlockEntity;
-use pumpkin_data::BlockStateId;
-use pumpkin_data::translation;
+use crate::world::World;
+use pumpkin_data::{BlockStateId, FacingExt as _, translation};
 use pumpkin_inventory::Inventory;
 use pumpkin_inventory::generic_container_screen_handler::create_shulker_box;
 use pumpkin_inventory::player::player_inventory::PlayerInventory;
@@ -20,6 +21,9 @@ use pumpkin_inventory::screen_handler::{
     InventoryPlayer, ScreenHandlerFactory, SharedScreenHandler,
 };
 use pumpkin_macros::pumpkin_block_from_tag;
+use pumpkin_util::math::boundingbox::BoundingBox;
+use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::text::TextComponent;
 
 struct ShulkerBoxScreenFactory(Arc<dyn Inventory>);
@@ -50,6 +54,43 @@ pub struct ShulkerBoxBlock;
 
 type EndRodLikeProperties = pumpkin_data::block_properties::EndRodLikeProperties;
 
+/// Vanilla `ShulkerBoxBlock.canOpen`: a closed box needs half a block of room for its lid
+/// (`Shulker.getProgressDeltaAabb`); an already open one can always be joined.
+fn can_open(world: &World, position: &BlockPos) -> bool {
+    let already_open = world.get_block_entity(position).is_some_and(|entity| {
+        entity
+            .as_any()
+            .downcast_ref::<ShulkerBoxBlockEntity>()
+            .is_some_and(|shulker| shulker.viewers.current.load(Ordering::Relaxed) > 0)
+    });
+    if already_open {
+        return true;
+    }
+    let facing = EndRodLikeProperties::from_state_id(world.get_block_state_id(position))
+        .facing
+        .to_block_direction();
+    let step = facing.to_offset().to_f64();
+    let corner = position.0.to_f64();
+    // the unit box moved out of the block along the facing, then cut to the 0.5 the lid travels
+    let mut min = corner;
+    let mut max = corner.add(&Vector3::new(1.0, 1.0, 1.0));
+    for (low, high, d) in [
+        (&mut min.x, &mut max.x, step.x),
+        (&mut min.y, &mut max.y, step.y),
+        (&mut min.z, &mut max.z, step.z),
+    ] {
+        if d > 0.0 {
+            *low = *high;
+            *high += 0.5;
+        } else if d < 0.0 {
+            *high = *low;
+            *low -= 0.5;
+        }
+    }
+    let margin = Vector3::new(1.0e-6, 1.0e-6, 1.0e-6);
+    world.is_space_empty(BoundingBox::new(min.add(&margin), max.sub(&margin)))
+}
+
 impl BlockBehaviour for ShulkerBoxBlock {
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         let mut props = EndRodLikeProperties::default(args.block);
@@ -59,7 +100,6 @@ impl BlockBehaviour for ShulkerBoxBlock {
 
     fn on_synced_block_event(&self, args: OnSyncedBlockEventArgs<'_>) -> bool {
         // On the server, we don't need the Animation steps for now, because the client is responsible for that.
-        // TODO: Do not open the shulker box when it is currently closing
         args.r#type == Self::OPEN_ANIMATION_EVENT_TYPE
     }
 
@@ -71,6 +111,9 @@ impl BlockBehaviour for ShulkerBoxBlock {
     }
 
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
+        if !can_open(args.world, args.position) {
+            return BlockActionResult::Success;
+        }
         if let Some(factory) = self.get_screen_handler_factory(GetScreenHandlerFactoryArgs {
             server: args.server,
             world: args.world,

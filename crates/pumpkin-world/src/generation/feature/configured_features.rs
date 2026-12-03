@@ -112,6 +112,7 @@ pub enum ConfiguredFeature {
     ReplaceSingleBlock(ReplaceSingleBlockFeature),
     VoidStartPlatform(VoidStartPlatformFeature),
     DesertWell(DesertWellFeature),
+    Template(crate::generation::feature::features::template::TemplateFeature),
     Fossil(FossilFeature),
     HugeRedMushroom(HugeRedMushroomFeature),
     HugeBrownMushroom(HugeBrownMushroomFeature),
@@ -555,6 +556,7 @@ impl ConfiguredFeature {
             Self::SteppedColumnCluster(feature) => {
                 feature.generate(chunk, block_registry, random, pos)
             }
+            Self::Template(feature) => feature.generate(chunk, random, pos),
             Self::NoOp => false,
         }
     }

@@ -547,8 +547,39 @@ impl Generator<'_, '_> {
                     );
                 }
             }
-            // Dynamic drops emit nothing without a block-registered callback.
-            Kind::Dynamic(_name) => {}
+            // Vanilla `DecoratedPotBlock.getDrops`: `sherds` is the four sides, a brick where one is blank.
+            Kind::Dynamic(name) if name.trim_start_matches("minecraft:") == "sherds" => {
+                let sherds = self
+                    .params
+                    .block_entity_components
+                    .as_ref()
+                    .and_then(|components| {
+                        components.iter().find_map(|(_, value)| {
+                            value
+                                .as_any()
+                                .downcast_ref::<pumpkin_data::data_component_impl::PotDecorationsImpl>()
+                        })
+                    })
+                    .map(|decorations| decorations.sherds.clone())
+                    .unwrap_or_default();
+                for side in 0..4 {
+                    let item = sherds
+                        .get(side)
+                        .and_then(|id| Item::from_registry_key(id.trim_start_matches("minecraft:")))
+                        .unwrap_or(&Item::BRICK);
+                    self.emit(
+                        Stack {
+                            item,
+                            count: 1,
+                            patch: Vec::new(),
+                        },
+                        functions,
+                        output,
+                    );
+                }
+            }
+            // Other dynamic drops emit nothing without a block-registered callback.
+            Kind::Dynamic(_) => {}
             Kind::Tag(name, _) => {
                 for name in Item::get_tag_values(name).unwrap_or_default() {
                     if let Some(item) =

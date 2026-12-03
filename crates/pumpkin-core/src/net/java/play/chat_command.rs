@@ -22,6 +22,9 @@ impl JavaClient {
             ));
             return;
         }
+        if self.refuses_hidden_chat(player) {
+            return;
+        }
         player.update_last_action_time();
         if player.check_chat_spam(server, crate::entity::player::SpamType::Command) {
             return;

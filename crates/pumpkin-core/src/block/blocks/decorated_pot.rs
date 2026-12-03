@@ -5,17 +5,20 @@ use pumpkin_data::fluid::Fluid;
 use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_data::{BlockState, BlockStateId};
+use pumpkin_data::tag::{self, Taggable};
+use pumpkin_data::{BlockState, BlockStateId, Enchantment};
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::tick::TickPriority;
+use pumpkin_world::world::BlockFlags;
 
 use crate::block::entities::decorated_pot::DecoratedPotBlockEntity;
 use crate::world::game_event::GameEventContext;
 use crate::block::registry::BlockActionResult;
 use crate::block::{
     BlockBehaviour, BrokenArgs, GetComparatorOutputArgs, GetStateForNeighborUpdateArgs,
-    NormalUseArgs, OnPlaceArgs, OnSyncedBlockEventArgs, PathComputationType, PlacedArgs, UseWithItemArgs,
+    NormalUseArgs, OnPlaceArgs, OnProjectileHitArgs, OnSyncedBlockEventArgs, PathComputationType,
+    PlacedArgs, UseWithItemArgs,
 };
 
 /// Vanilla `DecoratedPotBlockEntity.wobble` sends block event 1 whose data is the wobble style ordinal.
@@ -31,6 +34,49 @@ enum WobbleStyle {
 pub struct DecoratedPotBlock;
 
 impl BlockBehaviour for DecoratedPotBlock {
+    /// Vanilla `DecoratedPotBlock.playerWillDestroy`: a tool in `#breaks_decorated_pots` without silk touch
+    /// shatters the pot, so it drops its sherds.
+    fn player_will_destroy(&self, args: BrokenArgs<'_>) {
+        let tool = args.player.inventory.held_item();
+        if !tool
+            .item
+            .has_tag(&tag::Item::MINECRAFT_BREAKS_DECORATED_POTS)
+            || tool.get_enchantment_level(&Enchantment::SILK_TOUCH) > 0
+        {
+            return;
+        }
+        let mut props = DecoratedPotLikeProperties::from_state_id(args.state.id);
+        props.cracked = true;
+        args.world.set_block_state(
+            args.position,
+            props.to_state_id(args.block),
+            BlockFlags::SKIP_BLOCK_ADDED_CALLBACK,
+        );
+    }
+
+    /// Vanilla `DecoratedPotBlock.onProjectileHit`.
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        if !crate::block::projectile_may_break(args.world, args.projectile) {
+            return;
+        }
+        let mut props = DecoratedPotLikeProperties::from_state_id(args.state.id);
+        props.cracked = true;
+        args.world.set_block_state(
+            args.position,
+            props.to_state_id(args.block),
+            BlockFlags::SKIP_BLOCK_ADDED_CALLBACK,
+        );
+        // `break_block` does not run the `broken` hook, so the held item is dropped here
+        if let Some(entity) = args.world.get_block_entity(args.position)
+            && let Some(pot) = entity.as_any().downcast_ref::<DecoratedPotBlockEntity>()
+            && let Some(contained) = pot.take_item()
+        {
+            args.world.drop_stack(args.position, contained);
+        }
+        args.world
+            .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
+    }
+
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
         let mut props = DecoratedPotLikeProperties::from_state_id(args.block.default_state.id);
         props.facing = args.player.living_entity.entity.get_horizontal_facing();

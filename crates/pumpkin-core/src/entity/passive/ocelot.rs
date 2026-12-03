@@ -31,6 +31,10 @@ const OCELOT_HUNTS: &[Hunt] = &[
     hunting::baby_turtles(1, false),
 ];
 
+fn is_trusting_ocelot(mob: &dyn Mob) -> bool {
+    !is_wary(mob)
+}
+
 fn is_wary(mob: &dyn Mob) -> bool {
     mob.cast_any()
         .downcast_ref::<OcelotEntity>()
@@ -66,7 +70,9 @@ impl OcelotEntity {
             // Goal 1: FloatGoal (SwimGoal)
             goal_selector.add_goal(1, Box::new(SwimGoal::default()));
             // Goal 3: OcelotTemptGoal
-            goal_selector.add_goal(3, feline::tempt_goal());
+            let mut tempt = feline::tempt_goal();
+            tempt.set_never_scared_while(is_trusting_ocelot);
+            goal_selector.add_goal(3, tempt);
             // Goal 4: OcelotAvoidEntityGoal (when not trusting)
             fleeing::apply(goal_selector, OCELOT_FLEES);
             // Goal 7-11: LeapAtTarget, OcelotAttack, Breed, Stroll, LookAtPlayer
@@ -121,6 +127,10 @@ impl Mob for OcelotEntity {
         Some(self)
     }
 
+    fn remove_when_far_away(&self, _distance_sq: f64) -> bool {
+        !self.is_trusting() && self.get_entity().tick_count.load(Ordering::Relaxed) > 2400
+    }
+
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_bool("Trusting", self.is_trusting.load(Ordering::Relaxed));
     }
@@ -129,6 +139,14 @@ impl Mob for OcelotEntity {
         if let Some(trusting) = nbt.get_bool("Trusting") {
             self.is_trusting.store(trusting, Ordering::Relaxed);
         }
+    }
+
+    fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
+        Some(pumpkin_data::sound::Sound::EntityOcelotAmbient)
+    }
+
+    fn get_ambient_sound_interval(&self) -> i32 {
+        900
     }
 
     fn get_mob_entity(&self) -> &MobEntity {

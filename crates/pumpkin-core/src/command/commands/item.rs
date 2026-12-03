@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::translation;
@@ -56,8 +58,13 @@ const ERROR_SOURCE_NOT_CONTAINER: CommandErrorType<3> = CommandErrorType::new(
 );
 
 const ERROR_TARGET_NO_CHANGES: CommandErrorType<0> = CommandErrorType::new(
-    translation::java::COMMANDS_ITEM_TARGET_NO_CHANGES,
-    translation::java::COMMANDS_ITEM_TARGET_NO_CHANGES,
+    translation::java::COMMANDS_ITEM_TARGET_FAILED,
+    translation::java::COMMANDS_ITEM_TARGET_FAILED,
+);
+
+const ERROR_TARGET_NO_CHANGES_KNOWN_ITEM: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_ITEM_TARGET_FAILED_KNOWN_ITEM,
+    translation::java::COMMANDS_ITEM_TARGET_FAILED_KNOWN_ITEM,
 );
 
 const ERROR_STACK_TOO_BIG: CommandErrorType<2> = CommandErrorType::new(
@@ -78,6 +85,53 @@ fn check_stack_size(
         ));
     }
     Ok(())
+}
+
+/// Vanilla `CommandResponseTracker` of `EntityItemAccessor`: changed slots in total, the number of
+/// entities with a change, and the entity itself when there is only one.
+#[derive(Default)]
+struct EntityTracker<'a> {
+    slots: i32,
+    entities: i32,
+    last: Option<&'a Arc<dyn EntityBase>>,
+}
+
+impl<'a> EntityTracker<'a> {
+    fn track(&mut self, target: &'a Arc<dyn EntityBase>, slots: i32) {
+        if slots > 0 {
+            self.slots += slots;
+            self.entities += 1;
+            self.last = Some(target);
+        }
+    }
+
+    /// `single_key` takes the slot count and the entity, `multiple_key` the entity count; both
+    /// take `item` as a further argument when it is known.
+    fn send(
+        &self,
+        context: &CommandContext,
+        single_key: &'static str,
+        multiple_key: &'static str,
+        item: Option<TextComponent>,
+    ) {
+        let (key, mut args) = match self.last {
+            Some(target) if self.entities == 1 => (
+                single_key,
+                vec![
+                    TextComponent::text(self.slots.to_string()),
+                    target.get_display_name(),
+                ],
+            ),
+            _ => (
+                multiple_key,
+                vec![TextComponent::text(self.entities.to_string())],
+            ),
+        };
+        args.extend(item);
+        context
+            .source
+            .send_feedback(TextComponent::translate_cross(key, key, args), true);
+    }
 }
 
 struct BlockReplaceExecutor {
@@ -176,7 +230,6 @@ impl CommandExecutor for EntityReplaceExecutor {
         let targets = EntityArgumentType::get_entities(context, "target")?;
         let mojang_slot = SlotsArgumentType::get_single(context, "slots")?;
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
-        let item = parsed_stack.item;
         let count = if self.has_count {
             IntegerArgumentType::get(context, "count")?
         } else {
@@ -188,7 +241,9 @@ impl CommandExecutor for EntityReplaceExecutor {
         let mut item_stack = parsed_stack.clone();
         item_stack.item_count = count as u8;
 
+        let mut tracker = EntityTracker::default();
         for target in &targets {
+            let before = modified_count;
             if let Some(player) = target.get_player() {
                 if let Some(player_arc) = player.world().get_player_by_uuid(player.gameprofile.id) {
                     if (200..=226).contains(&mojang_slot) {
@@ -254,7 +309,9 @@ impl CommandExecutor for EntityReplaceExecutor {
                             // vanilla `ItemCommands` calls `containerMenu.broadcastChanges()` after every replace
                             player_arc.sync_inventory_to_client();
                             // ... which fires `inventory_changed` in the same tick (game07: vanilla grants at the give tick)
-                            player_arc.inventory_changed.store(true, std::sync::atomic::Ordering::Relaxed);
+                            player_arc
+                                .inventory_changed
+                                .store(true, std::sync::atomic::Ordering::Relaxed);
                             player_arc.check_inventory_advancements();
                         }
                     }
@@ -290,6 +347,7 @@ impl CommandExecutor for EntityReplaceExecutor {
                     modified_count += 1;
                 }
             }
+            tracker.track(target, modified_count - before);
         }
 
         if modified_count == 0 {
@@ -303,41 +361,12 @@ impl CommandExecutor for EntityReplaceExecutor {
             );
         }
 
-        let item_name = item.registry_key;
-        let msg = if targets.len() == 1 {
-            TextComponent::translate_cross(
-                translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_SINGLE,
-                translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_SINGLE,
-                [
-                    targets[0].as_ref().get_display_name(),
-                    TextComponent::text("[")
-                        .add_child(item.translated_name())
-                        .add_child(TextComponent::text("]"))
-                        .hover_event(HoverEvent::ShowItem {
-                            id: item_name.to_string().into(),
-                            count: Some(count),
-                            components: None,
-                        }),
-                ],
-            )
-        } else {
-            TextComponent::translate_cross(
-                translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
-                translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
-                [
-                    TextComponent::text(modified_count.to_string()),
-                    TextComponent::text("[")
-                        .add_child(item.translated_name())
-                        .add_child(TextComponent::text("]"))
-                        .hover_event(HoverEvent::ShowItem {
-                            id: item_name.to_string().into(),
-                            count: Some(count),
-                            components: None,
-                        }),
-                ],
-            )
-        };
-        context.source.send_feedback(msg, true);
+        tracker.send(
+            context,
+            translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE_KNOWN_ITEM,
+            translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE_KNOWN_ITEM,
+            Some(item_hover_name(&item_stack)),
+        );
 
         Ok(modified_count)
     }
@@ -440,53 +469,36 @@ impl CommandExecutor for ItemSetExecutor {
 
         if self.target_entity {
             let targets = EntityArgumentType::get_entities(context, "target")?;
+            let mut tracker = EntityTracker::default();
             for target in &targets {
+                let mut replaced = 0;
                 for (index, &slot) in slots.iter().enumerate() {
                     let value = item_set_value(self.mode, index, &stacks);
-                    changed += put_entity_slot(target.as_ref(), slot, value);
+                    replaced += put_entity_slot(target.as_ref(), slot, value);
                 }
+                changed += replaced;
+                tracker.track(target, replaced);
             }
+            // `with` knows the item, `from` does not
+            let item = (!from_source).then(|| item_hover_name(&stacks[0]));
             if changed == 0 {
-                return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
+                return Err(item.map_or_else(
+                    || ERROR_TARGET_NO_CHANGES.create_without_context(),
+                    |item| ERROR_TARGET_NO_CHANGES_KNOWN_ITEM.create_without_context(item),
+                ));
             }
-            let (key, args) = if targets.len() == 1 {
-                if from_source {
-                    (
-                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE,
-                        vec![
-                            TextComponent::text(changed.to_string()),
-                            EntityArgumentType::get_entity(context, "target")?.get_name(),
-                        ],
-                    )
-                } else {
-                    (
-                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE_KNOWN_ITEM,
-                        vec![
-                            TextComponent::text(changed.to_string()),
-                            EntityArgumentType::get_entity(context, "target")?.get_name(),
-                            item_hover_name(&stacks[0]),
-                        ],
-                    )
-                }
+            let (single_key, multiple_key) = if from_source {
+                (
+                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE,
+                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE,
+                )
             } else {
-                if from_source {
-                    (
-                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE,
-                        vec![TextComponent::text(targets.len().to_string())],
-                    )
-                } else {
-                    (
-                        translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE_KNOWN_ITEM,
-                        vec![
-                            TextComponent::text(targets.len().to_string()),
-                            item_hover_name(&stacks[0]),
-                        ],
-                    )
-                }
+                (
+                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE_KNOWN_ITEM,
+                    translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE_KNOWN_ITEM,
+                )
             };
-            context
-                .source
-                .send_feedback(TextComponent::translate_cross(key, key, args), true);
+            tracker.send(context, single_key, multiple_key, item);
             Ok(changed)
         } else {
             let position = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
@@ -513,7 +525,12 @@ impl CommandExecutor for ItemSetExecutor {
                 changed += 1;
             }
             if changed == 0 {
-                return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
+                return Err(if from_source {
+                    ERROR_TARGET_NO_CHANGES.create_without_context()
+                } else {
+                    ERROR_TARGET_NO_CHANGES_KNOWN_ITEM
+                        .create_without_context(item_hover_name(&stacks[0]))
+                });
             }
             let coords = [
                 TextComponent::text(changed.to_string()),
@@ -580,7 +597,10 @@ impl CommandExecutor for ItemModifyExecutor {
         if self.target_entity {
             let targets = EntityArgumentType::get_entities(context, "target")?;
             let mut changed = 0;
+            let mut selected = false;
+            let mut tracker = EntityTracker::default();
             for target in &targets {
+                let mut modified_slots = 0;
                 for &slot in slots {
                     let Some(stack) = entity_item_slot(target.as_ref(), slot) else {
                         continue;
@@ -588,35 +608,28 @@ impl CommandExecutor for ItemModifyExecutor {
                     if stack.is_empty() {
                         continue;
                     }
+                    selected = true;
                     let modified = crate::world::loot::apply_dynamic_item_modifier(
                         stack, &functions, 0, &params,
                     );
-                    changed += put_entity_slot(target.as_ref(), slot, modified);
+                    modified_slots += put_entity_slot(target.as_ref(), slot, modified);
                 }
+                changed += modified_slots;
+                tracker.track(target, modified_slots);
+            }
+            // only non-empty slots count as existing for `modify`
+            if !selected {
+                return Err(no_such_slot(context));
             }
             if changed == 0 {
                 return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
             }
-            let (key, args) = if targets.len() == 1 {
-                (
-                    translation::java::COMMANDS_ITEM_ENTITY_MODIFY_SUCCESS_SINGLE,
-                    vec![
-                        TextComponent::text(changed.to_string()),
-                        EntityArgumentType::get_entity(context, "target")?.get_name(),
-                    ],
-                )
-            } else {
-                (
-                    translation::java::COMMANDS_ITEM_ENTITY_MODIFY_SUCCESS_MULTIPLE,
-                    vec![
-                        TextComponent::text(changed.to_string()),
-                        TextComponent::text(targets.len().to_string()),
-                    ],
-                )
-            };
-            context
-                .source
-                .send_feedback(TextComponent::translate_cross(key, key, args), true);
+            tracker.send(
+                context,
+                translation::java::COMMANDS_ITEM_ENTITY_MODIFY_SUCCESS_SINGLE,
+                translation::java::COMMANDS_ITEM_ENTITY_MODIFY_SUCCESS_MULTIPLE,
+                None,
+            );
             Ok(changed)
         } else {
             let position = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
@@ -651,7 +664,7 @@ impl CommandExecutor for ItemModifyExecutor {
                 changed += 1;
             }
             if changed == 0 {
-                return Err(ERROR_TARGET_NO_CHANGES.create_without_context());
+                return Err(no_such_slot(context));
             }
             context.source.send_feedback(
                 TextComponent::translate_cross(
@@ -712,40 +725,21 @@ impl CommandExecutor for ItemFromExecutor {
             let targets = EntityArgumentType::get_entities(context, "target")?;
             let destination_slot = SlotsArgumentType::get_single(context, "slots")?;
             let mut modified = 0;
+            let mut tracker = EntityTracker::default();
             for target in &targets {
-                modified += put_entity_slot(target.as_ref(), destination_slot, stack.clone());
+                let replaced = put_entity_slot(target.as_ref(), destination_slot, stack.clone());
+                modified += replaced;
+                tracker.track(target, replaced);
             }
             if modified == 0 {
-                return Err(
-                    ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
-                        context
-                            .argument_input("slots")
-                            .unwrap_or_default()
-                            .to_string(),
-                    )),
-                );
+                return Err(no_such_slot(context));
             }
-            let (translation_key, fallback_key, args) = if targets.len() == 1 {
-                (
-                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_SINGLE,
-                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_SINGLE,
-                    vec![
-                        EntityArgumentType::get_entity(context, "target")?.get_name(),
-                        item_hover_name(&stack),
-                    ],
-                )
-            } else {
-                (
-                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
-                    translation::java::COMMANDS_ITEM_ENTITY_SET_SUCCESS_MULTIPLE,
-                    vec![
-                        TextComponent::text(targets.len().to_string()),
-                        item_hover_name(&stack),
-                    ],
-                )
-            };
-            let msg = TextComponent::translate_cross(translation_key, fallback_key, args);
-            context.source.send_feedback(msg, true);
+            tracker.send(
+                context,
+                translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_SINGLE,
+                translation::java::COMMANDS_ITEM_ENTITY_REPLACE_SUCCESS_MULTIPLE,
+                None,
+            );
             Ok(modified)
         } else {
             let position = BlockPosArgumentType::get_loaded_block_pos(context, "target")?;
@@ -792,6 +786,17 @@ impl CommandExecutor for ItemFromExecutor {
             Ok(1)
         }
     }
+}
+
+fn no_such_slot(
+    context: &CommandContext,
+) -> pumpkin_command::errors::command_syntax_error::CommandSyntaxError {
+    ERROR_NO_SUCH_SLOT.create_without_context(TextComponent::text(
+        context
+            .argument_input("slots")
+            .unwrap_or_default()
+            .to_string(),
+    ))
 }
 
 fn item_hover_name(stack: &ItemStack) -> TextComponent {
@@ -952,7 +957,9 @@ fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i3
                         .living_entity
                         .send_equipment_changes(&[(equipment_slot, stack)]);
                 }
-                player_arc.inventory_changed.store(true, std::sync::atomic::Ordering::Relaxed);
+                player_arc
+                    .inventory_changed
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
                 player_arc.check_inventory_advancements();
                 return 1;
             }

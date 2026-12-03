@@ -232,6 +232,11 @@ impl PaintingEntity {
     fn drop_and_remove(&self, caused_by: Option<&dyn EntityBase>) {
         let entity = &self.entity;
         let world = entity.world.load();
+        // vanilla `Painting.dropItem`: no sound and no item without `entity_drops`
+        if !world.level_info.load().game_rules.entity_drops {
+            entity.remove();
+            return;
+        }
         world.play_sound(
             Sound::EntityPaintingBreak,
             // `Entity.playSound` uses the entity's sound source (neutral)
@@ -373,14 +378,18 @@ impl EntityBase for PaintingEntity {
 
     fn damage_with_context(
         &self,
-        caller: &dyn EntityBase,
+        _caller: &dyn EntityBase,
         _amount: f32,
-        _damage_type: DamageType,
+        damage_type: DamageType,
         _position: Option<Vector3<f64>>,
-        _source: Option<&dyn EntityBase>,
-        _cause: Option<&dyn EntityBase>,
+        source: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
     ) -> bool {
-        self.drop_and_remove(Some(caller));
+        // vanilla `BlockAttachedEntity.hurtServer`
+        if self.entity.is_removed() || self.entity.is_invulnerable_to(&damage_type, cause) {
+            return false;
+        }
+        self.drop_and_remove(cause.or(source));
         true
     }
 

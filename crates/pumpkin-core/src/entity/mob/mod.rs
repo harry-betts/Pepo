@@ -542,9 +542,9 @@ impl MobEntity {
     }
 
     fn update_control_flags(&self, mob: &dyn Mob) {
-        let no_controller = mob
-            .get_controlling_passenger()
-            .is_none_or(|passenger| passenger.get_mob().is_none());
+        let no_controller = mob.get_controlling_passenger().is_none_or(|passenger| {
+            passenger.get_mob().is_none() || mob.keeps_controls_with_rider(passenger.as_ref())
+        });
         let not_in_boat = self
             .living_entity
             .entity
@@ -1088,6 +1088,7 @@ impl MobEntity {
             if let Some(victim) = target.get_living_entity() {
                 victim.do_post_attack_thorns(target, caller);
             }
+            crate::enchantment::EnchantmentHelper::on_post_piercing_attack(caller);
             // Vanilla `Mob.doHurtTarget` then `LivingEntity.causeExtraKnockback`.
             let weapon = self.living_entity.held_item(caller);
             let knockback = crate::enchantment::EnchantmentHelper::modify_knockback(
@@ -1253,6 +1254,36 @@ impl MobEntity {
 
 const RANDOM_DESPAWN_IDLE_TICKS: i32 = 600;
 const RANDOM_DESPAWN_CHANCE: u32 = 800;
+
+/// Hostile classes whose vanilla `getAmbientSound` is just their one sound event; the others
+/// without an override are silent.
+fn default_ambient_sound(entity_type: &'static EntityType) -> Option<Sound> {
+    use EntityType as T;
+    [
+        T::BLAZE.id,
+        T::BOGGED.id,
+        T::CAMEL_HUSK.id,
+        T::CAVE_SPIDER.id,
+        T::EVOKER.id,
+        T::GHAST.id,
+        T::ILLUSIONER.id,
+        T::PARCHED.id,
+        T::PIGLIN_BRUTE.id,
+        T::PILLAGER.id,
+        T::RAVAGER.id,
+        T::SILVERFISH.id,
+        T::SKELETON.id,
+        T::SPIDER.id,
+        T::STRAY.id,
+        T::VINDICATOR.id,
+        T::WITCH.id,
+        T::WITHER.id,
+        T::WITHER_SKELETON.id,
+    ]
+    .contains(&entity_type.id)
+    .then_some(entity_type.ambient_sound)
+    .flatten()
+}
 
 /// Vanilla `Mob.getAttackBoundingBox` without the ravager shrink.
 pub(super) fn attack_bounding_box(entity: &Entity, horizontal_expansion: f64) -> BoundingBox {
@@ -1594,8 +1625,12 @@ pub trait Mob: EntityBase + Send + Sync {
             .has_line_of_sight(&mob_entity.living_entity.entity, target)
     }
 
+    /// Vanilla `Mob.requiresCustomPersistence` (a passenger) and the `Raider` override.
     fn requires_custom_persistence(&self) -> bool {
-        false
+        self.get_entity().has_vehicle()
+            || self
+                .as_raider()
+                .is_some_and(raider::Raider::has_active_raid)
     }
 
     /// Whether daylight burns this mob. Default: entity tag `burn_in_daylight`.
@@ -1636,8 +1671,12 @@ pub trait Mob: EntityBase + Send + Sync {
         self.get_entity().is_sneaking()
     }
 
-    fn remove_when_far_away(&self, _distance_sq: f64) -> bool {
+    fn remove_when_far_away(&self, distance_sq: f64) -> bool {
         use pumpkin_data::entity::EntityType as T;
+        // vanilla `PatrollingMonster.removeWhenFarAway`: a patrol only beyond 128 blocks
+        if let Some(patrol) = self.as_patrolling_monster() {
+            return !patrol.is_patrolling() || distance_sq > 16384.0;
+        }
         let id = self.get_entity().entity_type.id;
         // vanilla overrides (`return false` / `return true`) on classes Pumpkin models as plain mobs or animals
         if [
@@ -1695,6 +1734,11 @@ pub trait Mob: EntityBase + Send + Sync {
         self.get_mob_entity().living_entity.is_dead_or_dying()
     }
 
+    /// `false` while enemies ignore the mob, like an axolotl playing dead.
+    fn mob_can_be_seen_as_enemy(&self) -> bool {
+        true
+    }
+
     /// See [`EntityBase::passenger_attachment_point`].
     fn mob_passenger_attachment_point(
         &self,
@@ -1716,6 +1760,11 @@ pub trait Mob: EntityBase + Send + Sync {
 
     fn mob_hurt_gear_slots(&self, _gear: GearDamage) -> &'static [EquipmentSlot] {
         &[]
+    }
+
+    /// A mob rider that leaves this mob's own goals in control (ravager under a raider).
+    fn keeps_controls_with_rider(&self, _rider: &dyn EntityBase) -> bool {
+        false
     }
 
     fn mob_controlling_passenger(&self) -> Option<Arc<dyn EntityBase>> {
@@ -2266,6 +2315,11 @@ pub trait Mob: EntityBase + Send + Sync {
         amount
     }
 
+    /// Vanilla `actuallyHurt` overrides that put the hit on body armor instead of health (wolf armor).
+    fn armor_absorbs_damage(&self, _damage: f32, _damage_type: DamageType) -> bool {
+        false
+    }
+
     fn can_attack_with_owner(&self, _target: &dyn EntityBase, _owner: &dyn EntityBase) -> bool {
         true
     }
@@ -2295,11 +2349,16 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 
     fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {
-        None
+        default_ambient_sound(self.get_entity().entity_type)
     }
 
+    /// `Mob` waits 80 ticks, vanilla `Animal` overrides that with 120.
     fn get_ambient_sound_interval(&self) -> i32 {
-        MobEntity::DEFAULT_AMBIENT_SOUND_INTERVAL
+        if self.as_animal().is_some() {
+            120
+        } else {
+            MobEntity::DEFAULT_AMBIENT_SOUND_INTERVAL
+        }
     }
 
     fn play_ambient_sound(&self) {
@@ -2543,9 +2602,12 @@ pub trait Mob: EntityBase + Send + Sync {
     fn finalize_spawn(
         &self,
         world: &Arc<World>,
-        _reason: crate::entity::mob::spawn::EntitySpawnReason,
+        reason: crate::entity::mob::spawn::EntitySpawnReason,
         group_data: Option<spawn::SpawnGroupData>,
     ) -> Option<spawn::SpawnGroupData> {
+        if let Some(raider) = self.as_raider() {
+            raider.finalize_raider_spawn(reason);
+        }
         self.default_finalize_spawn(world, group_data)
     }
 
@@ -3066,6 +3128,13 @@ pub trait Mob: EntityBase + Send + Sync {
     }
 }
 impl<T: Mob + Send + 'static> EntityBase for T {
+    /// `LivingEntity.canBeSeenAsEnemy` with the per-mob veto.
+    fn can_be_seen_as_enemy(&self) -> bool {
+        self.mob_can_be_seen_as_enemy()
+            && !self.get_entity().invulnerable.load(Relaxed)
+            && self.can_be_seen_by_anyone()
+    }
+
     fn get_name(&self) -> pumpkin_util::text::TextComponent {
         if let Some(custom) = self.get_entity().custom_name.load().as_ref().clone() {
             return custom;
@@ -3278,6 +3347,13 @@ impl<T: Mob + Send + 'static> EntityBase for T {
     }
 
     fn interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        // Vanilla `Entity.interact`: shears cut the leashes first
+        if item_stack.get_item() == &Item::SHEARS
+            && crate::item::items::shears::shear_off_all_leashes(self, player.sound_source())
+        {
+            let _ = player.damage_item_stack(item_stack, 1);
+            return true;
+        }
         if item_stack.get_item() == &Item::SHEARS
             && self.can_shear_equipment(player)
             && !player.get_entity().is_sneaking()

@@ -3,6 +3,7 @@ use std::sync::{Arc, Weak};
 
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::sound::Sound;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
@@ -14,6 +15,7 @@ use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::control::move_control::Operation;
 use crate::entity::ai::control::{Control, MoveControlTrait};
 use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::custom_sound::CustomSound;
 use crate::entity::projectile::fireball::FireballEntity;
 use crate::entity::{
     Entity, EntityBase,
@@ -109,7 +111,26 @@ impl GhastEntity {
     }
 }
 
+/// Vanilla `Ghast.getSoundVolume`.
+impl CustomSound for GhastEntity {
+    fn hurt_sound(&self) -> Option<Sound> {
+        Some(Sound::EntityGhastHurt)
+    }
+
+    fn death_sound(&self) -> Option<Sound> {
+        Some(Sound::EntityGhastDeath)
+    }
+
+    fn sound_volume(&self) -> f32 {
+        5.0
+    }
+}
+
 impl Mob for GhastEntity {
+    fn as_custom_sound(&self) -> Option<&dyn CustomSound> {
+        Some(self)
+    }
+
     fn mob_support_quad_leash_as_holder(&self) -> bool {
         true
     }
@@ -202,6 +223,7 @@ impl Goal for GhastLookGoal {
                 let dz = target_pos.z - mob_pos.z;
                 let yaw = (-f64::atan2(dx, dz).to_degrees()) as f32;
                 mob_entity.living_entity.entity.yaw.store(yaw);
+                mob_entity.living_entity.entity.body_yaw.store(yaw);
                 mob_entity.living_entity.entity.head_yaw.store(yaw);
             }
         } else {
@@ -209,6 +231,7 @@ impl Goal for GhastLookGoal {
             if velocity.x != 0.0 || velocity.z != 0.0 {
                 let yaw = (-f64::atan2(velocity.x, velocity.z).to_degrees()) as f32;
                 mob_entity.living_entity.entity.yaw.store(yaw);
+                mob_entity.living_entity.entity.body_yaw.store(yaw);
                 mob_entity.living_entity.entity.head_yaw.store(yaw);
             }
         }

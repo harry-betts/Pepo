@@ -17,6 +17,9 @@ impl JavaClient {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
 
+            if !screen_handler.can_use(player.as_ref()) {
+                return;
+            }
             let Some(beacon_handler) = screen_handler
                 .as_any_mut()
                 .downcast_mut::<BeaconScreenHandler>()

@@ -28,6 +28,8 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
             allow_nether: true,
             allow_end: true,
             allow_chat_reports: false,
+            // the vanilla oracle runs with `allow-flight=true` (live_lib.VanillaDriver)
+            allow_flight: true,
             op_permission_level: PermissionLvl::Four,
             hardcore: std::env::var("PARITY_HARDCORE").is_ok_and(|v| v == "true"),
             // live harness knob (`PUMPKIN_ENV`): the vanilla oracle has no `server-icon.png`, so no icon in `server_data`

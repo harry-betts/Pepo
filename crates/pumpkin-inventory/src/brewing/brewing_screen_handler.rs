@@ -166,7 +166,7 @@ impl ScreenHandler for BrewingScreenHandler {
                     if !self.insert_item(&mut stack, 3, 4, false) {
                         return ItemStack::EMPTY.clone();
                     }
-                } else if is_potion_item(clicked.item) {
+                } else if is_potion_input(clicked.item) {
                     if !self.insert_item(&mut stack, 0, 3, false) {
                         return ItemStack::EMPTY.clone();
                     }
@@ -199,8 +199,9 @@ impl ScreenHandler for BrewingScreenHandler {
                 return ItemStack::EMPTY.clone();
             }
 
-            // vanilla `BrewingStandMenu.quickMoveStack` ends with `slot.onTake(player, stack)` (the brewed potion trigger)
-            slot.on_take_item(player, &stack);
+            // vanilla `BrewingStandMenu.quickMoveStack` ends with `slot.onTake(player, clicked)`, the copy made before the
+            // move (the brewed potion trigger needs it: the moved stack is empty by now)
+            slot.on_take_item(player, &clicked);
         }
 
         clicked
@@ -238,7 +239,7 @@ impl Slot for BrewingPotionSlot {
     }
 
     fn can_insert(&self, stack: &ItemStack) -> bool {
-        is_potion_item(stack.item)
+        is_potion_input(stack.item)
     }
 
     fn get_max_item_count(&self) -> u8 {

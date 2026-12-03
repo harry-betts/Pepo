@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::{
     block::{
         BlockBehaviour, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
-        OnLandedUponArgs, OnPlaceArgs, OnScheduledTickArgs, PathComputationType,
+        OnLandedUponArgs, OnPlaceArgs, OnProjectileHitArgs, OnScheduledTickArgs, PathComputationType,
         RandomTickArgs,
     },
     entity::{EntityBase as _, player::Player},
@@ -26,6 +26,18 @@ use pumpkin_world::{
 pub struct DripstoneBlock;
 
 impl BlockBehaviour for DripstoneBlock {
+    /// Vanilla `SpeleothemBlock.onProjectileHit`: a fast trident shatters the spike.
+    fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
+        let entity = args.projectile.get_entity();
+        if entity.entity_type == &pumpkin_data::entity::EntityType::TRIDENT
+            && entity.velocity.load().length() > 0.6
+            && crate::block::projectile_may_break(args.world, args.projectile)
+        {
+            args.world
+                .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
+        }
+    }
+
     fn can_place_at(&self, args: CanPlaceAtArgs<'_>) -> bool {
         // No placing player/direction (a falling stalactite landing, `BlockState.canSurvive`): use the state's tip.
         if args.player.is_none() && args.direction.is_none() {

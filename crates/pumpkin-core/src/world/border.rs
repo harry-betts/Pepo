@@ -14,6 +14,8 @@ pub struct Worldborder {
     pub center_z: f64,
     pub old_diameter: f64,
     pub new_diameter: f64,
+    /// The diameter now (vanilla `BorderExtent.getSize`), between the two while a lerp runs; see [`Self::tick`].
+    pub size: f64,
     pub speed: i64,
     /// World age (ticks) at which the current lerp started and its length in ticks (0 = no lerp).
     pub lerp_start: i64,
@@ -40,6 +42,7 @@ impl Worldborder {
             center_z: z,
             old_diameter: diameter,
             new_diameter: diameter,
+            size: diameter,
             speed,
             lerp_start: 0,
             lerp_ticks: 0,
@@ -61,11 +64,26 @@ impl Worldborder {
         self.old_diameter + (self.new_diameter - self.old_diameter) * progress
     }
 
+    /// Vanilla `WorldBorder.tick`: advances the lerp to world age `now`.
+    pub fn tick(&mut self, now: i64) {
+        if self.speed > 0 {
+            self.size = self.current_diameter(now);
+            // `init_client` sends the ticks left of the lerp
+            self.speed = self.lerp_remaining(now);
+        }
+    }
+
+    /// Ticks left of the running lerp at world age `now` (vanilla `getLerpTime`).
+    #[must_use]
+    pub fn lerp_remaining(&self, now: i64) -> i64 {
+        (self.lerp_ticks - (now - self.lerp_start)).max(0)
+    }
+
     pub fn init_client(&self, client: &JavaClient) {
         if let Ok(data) = client.serialize_packet(&CInitializeWorldBorder::new(
             self.center_x,
             self.center_z,
-            self.old_diameter,
+            self.size,
             self.new_diameter,
             self.speed.into(),
             self.portal_teleport_boundary.into(),
@@ -94,6 +112,8 @@ impl Worldborder {
         self.new_diameter = diameter;
         self.lerp_start = now;
         self.lerp_ticks = speed.unwrap_or(0);
+        self.speed = self.lerp_ticks;
+        self.size = self.current_diameter(now);
 
         match speed {
             Some(speed) => {
@@ -138,6 +158,7 @@ impl Worldborder {
         self.center_z = 0.0;
         self.old_diameter = 29_999_984.0;
         self.new_diameter = 29_999_984.0;
+        self.size = 29_999_984.0;
         self.speed = 0;
         self.lerp_ticks = 0;
         self.portal_teleport_boundary = 29_999_984;
@@ -160,7 +181,7 @@ impl Worldborder {
 
     #[must_use]
     pub fn get_distance_to_border(&self, x: f64, z: f64) -> f64 {
-        let half = self.new_diameter / 2.0;
+        let half = self.size / 2.0;
         let from_west = x - (self.center_x - half);
         let from_east = self.center_x + half - x;
         let from_north = z - (self.center_z - half);
@@ -170,7 +191,7 @@ impl Worldborder {
 
     #[must_use]
     pub fn is_within_bounds(&self, x: f64, z: f64, margin: f64) -> bool {
-        let half = self.new_diameter / 2.0;
+        let half = self.size / 2.0;
         x >= self.center_x - half - margin
             && x < self.center_x + half + margin
             && z >= self.center_z - half - margin
@@ -190,7 +211,7 @@ impl Worldborder {
 
     #[must_use]
     pub fn collision_shape_contains(&self, bounding_box: &BoundingBox) -> bool {
-        let half = self.new_diameter / 2.0;
+        let half = self.size / 2.0;
         let min_x = (self.center_x - half).floor();
         let max_x = (self.center_x + half).ceil();
         let min_z = (self.center_z - half).floor();
@@ -214,7 +235,7 @@ impl Worldborder {
 
     #[must_use]
     pub fn clamp_block(&self, x: i32, z: i32) -> (i32, i32) {
-        let half = self.new_diameter / 2.0;
+        let half = self.size / 2.0;
         // A border narrower than one block spans no block boundary, leaving `max`
         // below `min`. `Ord::clamp` panics on an inverted range, so collapse the
         // range onto the single block that holds the centre instead.
@@ -230,7 +251,7 @@ impl Worldborder {
     pub fn clamp_to_bound(&self, x: f64, z: f64) -> (f64, f64) {
         // Unlike `f64::clamp`, an inverted range does not panic.
         let clamp = |value: f64, min: f64, max: f64| if value < min { min } else { value.min(max) };
-        let half = self.new_diameter / 2.0;
+        let half = self.size / 2.0;
         let margin = f64::from(1.0E-5f32);
         (
             clamp(x, self.center_x - half, self.center_x + half - margin),

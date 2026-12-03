@@ -2,14 +2,18 @@ use std::sync::Arc;
 
 use crate::block::registry::BlockActionResult;
 use crate::block::{
-    BlockBehaviour, BlockMetadata, GetComparatorOutputArgs, PathComputationType, UseWithItemArgs,
+    BlockBehaviour, BlockMetadata, GetComparatorOutputArgs, GetInsideCollisionShapeArgs,
+    OnEntityCollisionArgs, PathComputationType, UseWithItemArgs,
 };
 use pumpkin_data::block_properties::WaterCauldronLikeProperties;
+use pumpkin_data::damage::DamageType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockId, BlockState};
+use pumpkin_util::math::boundingbox::BoundingBox;
+use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::world::BlockFlags;
 
 pub struct CauldronBlock;
@@ -397,6 +401,72 @@ impl BlockBehaviour for CauldronBlock {
         }
 
         BlockActionResult::PassToDefaultBlockAction
+    }
+
+    /// Vanilla `getEntityInsideCollisionShape`: the content column (12x12 pixels on a 4 pixel floor).
+    fn get_inside_collision_shape(&self, args: GetInsideCollisionShapeArgs<'_>) -> BoundingBox {
+        let top = match args.block.id {
+            // `LayeredCauldronBlock.getPixelContentHeight`: 6 + 3 * level
+            BlockId::WATER_CAULDRON | BlockId::POWDER_SNOW_CAULDRON => {
+                6 + 3 * i32::from(WaterCauldronLikeProperties::from_state_id(args.state.id).level)
+            }
+            BlockId::LAVA_CAULDRON => 15,
+            _ => return BoundingBox::full_block(),
+        };
+        BoundingBox::new(
+            Vector3::new(0.125, 0.25, 0.125),
+            Vector3::new(0.875, f64::from(top) / 16.0, 0.875),
+        )
+    }
+
+    /// Vanilla `LayeredCauldronBlock.entityInside` / `LavaCauldronBlock.entityInside`.
+    fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
+        let entity = args.entity.get_entity();
+        match args.block.id {
+            BlockId::WATER_CAULDRON | BlockId::POWDER_SNOW_CAULDRON => {
+                if entity.fire_ticks.load(std::sync::atomic::Ordering::Relaxed) <= 0 {
+                    return;
+                }
+                if args.entity.get_player().is_some()
+                    || args.world.level_info.load().game_rules.mob_griefing
+                {
+                    // a powder snow cauldron melts into water of the same level, then loses one
+                    let level = WaterCauldronLikeProperties::from_state_id(args.state.id).level;
+                    let new_state = if level <= 1 {
+                        Block::CAULDRON.default_state.id
+                    } else {
+                        Block::WATER_CAULDRON
+                            .from_properties(&[pumpkin_data::Property::Level(level - 1)])
+                            .to_state_id(&Block::WATER_CAULDRON)
+                    };
+                    args.world
+                        .set_block_state(args.position, new_state, BlockFlags::NOTIFY_ALL);
+                    args.world.emit_cauldron_block_change(args.position);
+                }
+                entity.extinguish();
+            }
+            BlockId::LAVA_CAULDRON => {
+                if entity.get_frozen_ticks() > 0 {
+                    entity.set_frozen_ticks(0);
+                }
+                if entity.is_fire_immune() {
+                    return;
+                }
+                args.entity.set_on_fire_for(15.0);
+                // `Entity.lavaHurt`
+                if args.entity.damage(args.entity, 4.0, DamageType::LAVA) && !entity.is_silent() {
+                    let pitch = 0.4f32.mul_add(rand::random::<f32>(), 2.0);
+                    args.world.play_sound_fine(
+                        Sound::EntityGenericBurn,
+                        args.entity.sound_source(),
+                        &entity.pos.load(),
+                        0.4,
+                        pitch,
+                    );
+                }
+            }
+            _ => {}
+        }
     }
 
     fn on_scheduled_tick(&self, args: crate::block::OnScheduledTickArgs<'_>) {

@@ -156,6 +156,8 @@ pub struct JavaClient {
     pub received_position_this_tick: AtomicBool,
     /// Set once the client has sent `SClientTickEnd` (older versions never do, so they are not checked).
     pub sends_client_tick_end: AtomicBool,
+    /// Floating and controlled vehicle tracking of vanilla `ServerGamePacketListenerImpl`.
+    pub movement: play::flying::ConnectionMovement,
     /// The keep alive packet payload we send. The client should respond with the same id.
     pub keep_alive_id: AtomicCell<i64>,
     /// The last time we sent a keep alive packet.
@@ -203,6 +205,7 @@ impl JavaClient {
             received_movement_this_tick: AtomicBool::new(false),
             received_position_this_tick: AtomicBool::new(false),
             sends_client_tick_end: AtomicBool::new(false),
+            movement: play::flying::ConnectionMovement::default(),
             keep_alive_id: AtomicCell::new(0),
             last_keep_alive_time: AtomicCell::new(Instant::now()),
             last_packet_time: AtomicCell::new(Instant::now()),
@@ -935,6 +938,7 @@ impl JavaClient {
             id if id == SConfirmTeleport::to_id(version) => {
                 self.handle_confirm_teleport(
                     player,
+                    server,
                     &SConfirmTeleport::read(&mut payload, &version)?,
                 );
             }

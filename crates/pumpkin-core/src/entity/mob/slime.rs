@@ -23,8 +23,10 @@ use crate::entity::{
             CubeMob, CubeMobData, CubeMobFloatGoal, CubeMobKeepOnJumpingGoal, CubeMobMoveControl,
             CubeMobRandomDirectionGoal,
         },
+        magma_cube::MagmaCubeEntity,
         spawn::EntitySpawnReason,
     },
+    r#type::from_type,
 };
 use crate::world::World;
 use pumpkin_util::random::RandomImpl;
@@ -113,9 +115,15 @@ impl SlimeEntity {
                 speed.base_value = (0.2 + 0.1 * actual_size as f32) as f64;
                 speed.dirty.store(true, Ordering::Relaxed);
             }
+            let magma = self.is_magma_cube();
             if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
-                damage.base_value = actual_size as f64;
+                // vanilla `MagmaCube.getAttackDamage` adds 2
+                damage.base_value = f64::from(actual_size + if magma { 2 } else { 0 });
                 damage.dirty.store(true, Ordering::Relaxed);
+            }
+            if magma && let Some(armor) = attributes.get_mut(&Attributes::ARMOR.id) {
+                armor.base_value = f64::from(actual_size * 3);
+                armor.dirty.store(true, Ordering::Relaxed);
             }
         }
 
@@ -156,6 +164,10 @@ impl SlimeEntity {
 
     pub fn get_size(&self) -> i32 {
         CubeMob::get_size(self)
+    }
+
+    fn is_magma_cube(&self) -> bool {
+        self.entity.living_entity.entity.entity_type == &EntityType::MAGMA_CUBE
     }
 
     pub fn is_tiny(&self) -> bool {
@@ -223,8 +235,19 @@ impl CubeMob for SlimeEntity {
         &self.cube
     }
 
+    fn get_jump_delay(&self) -> i32 {
+        let delay = rand::random_range(10..30);
+        if self.is_magma_cube() {
+            delay * 4
+        } else {
+            delay
+        }
+    }
+
     fn get_jump_sound(&self) -> Sound {
-        if self.is_tiny() {
+        if self.is_magma_cube() {
+            Sound::EntityMagmaCubeJump
+        } else if self.is_tiny() {
             Sound::EntitySlimeJumpSmall
         } else {
             Sound::EntitySlimeJump
@@ -232,7 +255,13 @@ impl CubeMob for SlimeEntity {
     }
 
     fn get_squish_sound(&self) -> Sound {
-        if self.is_tiny() {
+        if self.is_magma_cube() {
+            if self.is_tiny() {
+                Sound::EntityMagmaCubeSquishSmall
+            } else {
+                Sound::EntityMagmaCubeSquish
+            }
+        } else if self.is_tiny() {
             Sound::EntitySlimeSquishSmall
         } else {
             Sound::EntitySlimeSquish
@@ -241,6 +270,10 @@ impl CubeMob for SlimeEntity {
 }
 
 impl CustomSound for SlimeEntity {
+    fn sound_volume(&self) -> f32 {
+        0.4 * self.get_size() as f32
+    }
+
     fn death_sound(&self) -> Option<Sound> {
         let size = self.get_size();
         Some(if size == 1 {
@@ -370,20 +403,32 @@ impl Mob for SlimeEntity {
                     pos.y + 0.5,
                     pos.z + zd as f64,
                 );
-                let new_entity = Entity::new(
-                    world.clone(),
-                    new_pos,
+                // the same type again: magma cubes split into magma cubes
+                let slime_like = from_type(
                     self.entity.living_entity.entity.entity_type,
+                    new_pos,
+                    &world,
+                    uuid::Uuid::new_v4(),
                 );
-                let slime_like = Self::new(new_entity);
-                slime_like.set_size(half_size, true);
+                let child = slime_like.cast_any().downcast_ref::<Self>().or_else(|| {
+                    slime_like
+                        .cast_any()
+                        .downcast_ref::<MagmaCubeEntity>()
+                        .map(|magma| magma.slime.as_ref())
+                });
+                if let Some(child) = child {
+                    child.set_size(half_size, true);
+                    // vanilla `convertTo` keeps persistence and `NoAI`
+                    if self.entity.persistence_required.load(Ordering::Relaxed) {
+                        child.entity.set_persistence_required();
+                    }
+                    child.entity.set_no_ai(self.entity.is_no_ai());
+                }
                 slime_like
-                    .entity
-                    .living_entity
-                    .entity
+                    .get_entity()
                     .yaw
                     .store(rand::random_range(0.0..360.0));
-                world.spawn_entity_non_save(slime_like as Arc<dyn EntityBase>);
+                world.spawn_entity_non_save(slime_like);
             }
         }
     }

@@ -1,5 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
+use pumpkin_util::math::wrap_degrees;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 impl JavaClient {
@@ -21,6 +22,21 @@ impl JavaClient {
             return;
         }
         self.update_sequence(use_item.sequence.0);
+
+        // vanilla `handleUseItem`: the packet carries the look direction the item is used with
+        if self.version.load() >= JavaMinecraftVersion::V_1_21 {
+            let (yaw, pitch) = (wrap_degrees(use_item.yaw), wrap_degrees(use_item.pitch));
+            if (yaw, pitch) != player.rotation() {
+                player
+                    .get_entity()
+                    .set_rotation(yaw, pitch.clamp(-90.0, 90.0));
+            }
+        }
+
+        // vanilla `ServerPlayerGameMode.useItem`: nothing happens for spectators and items on cooldown
+        if player.is_spectator() || Self::is_hand_item_on_cooldown(player, hand) {
+            return;
+        }
 
         let mut item_in_hand = inventory.get_stack_in_hand(hand);
 
@@ -117,18 +133,17 @@ impl JavaClient {
         }
     }
 
+    /// `ItemCooldowns.isOnCooldown`: by the `use_cooldown` group, else by the item id.
+    fn is_hand_item_on_cooldown(player: &Player, hand: Hand) -> bool {
+        let held = player.inventory().get_stack_in_hand(hand);
+        let group = held
+            .get_use_cooldown()
+            .and_then(|cooldown| cooldown.cooldown_group.clone());
+        player.is_on_cooldown(group.as_deref().unwrap_or(held.item.registry_key))
+    }
+
     fn prepare_hand_item_for_use(player: &Arc<Player>, hand: Hand, held: &mut ItemStack) {
         let inventory = player.inventory();
-
-        if let Some(cooldown) = held.get_use_cooldown() {
-            let group = cooldown
-                .cooldown_group
-                .clone()
-                .unwrap_or_else(|| held.item.registry_key.to_string());
-            if player.is_on_cooldown(&group) {
-                return;
-            }
-        }
 
         if held.get_data_component::<ConsumableImpl>().is_some()
             || held.get_data_component::<BlocksAttacksImpl>().is_some()
@@ -224,7 +239,6 @@ impl JavaClient {
             return true;
         }
 
-        // TODO: Apply fishing rod durability on retrieval based on catch type.
         let mut fish_event = PlayerFishEvent::new(
             player.clone(),
             None,

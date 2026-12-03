@@ -26,10 +26,18 @@ impl JavaClient {
             return;
         }
 
+        // vanilla `ServerLevel.getEntity` includes players and answers only for an existing entity
+        let world = player.world();
+        let id = packet.entity_id.0;
+        let Some(entity) = world
+            .get_player_by_id(id)
+            .map(|p| p as Arc<dyn EntityBase>)
+            .or_else(|| world.get_entity_by_id(id))
+        else {
+            return;
+        };
         let mut compound = NbtCompound::new();
-        if let Some(entity) = player.world().get_entity_by_id(packet.entity_id.0) {
-            entity.write_nbt(&mut compound);
-        }
+        entity.write_nbt(&mut compound);
 
         let nbt_bytes = Nbt::new(String::new(), compound).write_unnamed();
         self.try_send_packet(&CTagQueryResponse::new(packet.transaction_id, &nbt_bytes));

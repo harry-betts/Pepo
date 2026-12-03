@@ -278,6 +278,33 @@ impl GenerationCache for Cache {
         }
     }
 
+    // vanilla wraps a full neighbour in an `ImposterProtoChunk`, so its biomes take part in feature selection
+    fn add_level_chunk_biomes(&self, chunk_x: i32, chunk_z: i32, biomes: &mut Vec<u8>) {
+        let dx = chunk_x - self.x;
+        let dz = chunk_z - self.z;
+
+        if dx < 0 || dx >= self.size || dz < 0 || dz >= self.size {
+            return;
+        }
+
+        if let Chunk::Level(data) = &self.chunks[(dx * self.size + dz) as usize] {
+            let sections = data
+                .section
+                .biome_sections
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for section in sections.iter() {
+                // never matches: only visits the stored values
+                let _ = section.contains_matching(|biome| {
+                    if !biomes.contains(&biome) {
+                        biomes.push(biome);
+                    }
+                    false
+                });
+            }
+        }
+    }
+
     fn get_center_chunk(&self) -> &ProtoChunk {
         let mid = ((self.size * self.size) >> 1) as usize;
         self.chunks[mid].get_proto_chunk()

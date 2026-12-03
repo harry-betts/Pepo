@@ -10,11 +10,11 @@ use pumpkin_macros::pumpkin_block;
 use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
 
-use crate::block::entities::creaking_heart::CreakingHeartBlockEntity;
+use crate::block::entities::creaking_heart::{CreakingHeartBlockEntity, ProtectorRemoval};
 use crate::entity::experience_orb::ExperienceOrbEntity;
 use crate::block::{
-    BlockBehaviour, BrokenArgs, GetComparatorOutputArgs, GetStateForNeighborUpdateArgs, OnPlaceArgs,
-    OnScheduledTickArgs, PlacedArgs,
+    BlockBehaviour, BrokenArgs, ExplodeArgs, GetComparatorOutputArgs,
+    GetStateForNeighborUpdateArgs, OnPlaceArgs, OnScheduledTickArgs, PlacedArgs,
 };
 
 #[pumpkin_block("minecraft:creaking_heart")]
@@ -118,6 +118,15 @@ impl BlockBehaviour for CreakingHeartBlock {
                 props.to_state_id(args.block),
                 BlockFlags::NOTIFY_ALL,
             );
+        }
+    }
+
+    /// Vanilla `onExplosionHit`: the heart's creaking dies with a heart that is blown up.
+    fn before_exploded(&self, args: ExplodeArgs<'_>) {
+        if let Some(entity) = args.world.get_block_entity(args.position)
+            && let Some(heart) = entity.as_any().downcast_ref::<CreakingHeartBlockEntity>()
+        {
+            heart.remove_protector(args.world, ProtectorRemoval::Killed);
         }
     }
 

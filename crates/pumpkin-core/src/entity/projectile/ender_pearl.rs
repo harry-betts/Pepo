@@ -155,6 +155,18 @@ impl EntityBase for EnderPearlEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // Vanilla `ThrownEnderpearl.tick`: the pearls of a dead player vanish (`ender_pearls_vanish_on_death`).
+        let world = self.get_entity().world.load();
+        if self
+            .thrown
+            .owner
+            .get_player(&world)
+            .is_some_and(|player| player.living_entity.health.load() <= 0.0)
+            && world.level_info.load().game_rules.ender_pearls_vanish_on_death
+        {
+            self.get_entity().remove();
+            return;
+        }
         let chunk_before = self.get_entity().chunk_pos.load();
         self.thrown.process_tick(caller);
         self.update_chunk_tickets(chunk_before);

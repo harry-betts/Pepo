@@ -9,10 +9,43 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::{Block, BlockDirection};
+use pumpkin_inventory::Inventory;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 
 pub struct CompassItem;
+
+/// Vanilla `CompassItem.inventoryTick` -> `LodestoneTracker.tick`: a tracked target whose lodestone is gone is cleared
+/// (the needle spins). A target in an unloaded chunk is kept.
+pub(crate) fn tick_lodestone_compasses(player: &Player) {
+    let world = player.world();
+    let inventory = player.inventory();
+    for slot in 0..inventory.size() {
+        let mut stack = inventory.get_stack(slot);
+        let Some(tracker) = stack.get_data_component::<LodestoneTrackerImpl>() else {
+            continue;
+        };
+        let Some(target) = tracker.target.as_ref().filter(|_| tracker.tracked) else {
+            continue;
+        };
+        if target.dimension != world.dimension.minecraft_name {
+            continue;
+        }
+        let position = BlockPos::new(target.x, target.y, target.z);
+        if world.is_in_build_limit(position)
+            && world
+                .get_block_state_id_if_loaded(&position)
+                .is_none_or(|id| Block::from_state_id(id) == &Block::LODESTONE)
+        {
+            continue;
+        }
+        stack.set_data_component(LodestoneTrackerImpl {
+            target: None,
+            tracked: true,
+        });
+        inventory.set_stack(slot, stack);
+    }
+}
 
 impl ItemMetadata for CompassItem {
     fn ids() -> Box<[u16]> {

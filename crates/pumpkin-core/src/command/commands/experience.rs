@@ -155,22 +155,23 @@ impl CommandExecutor for ExperienceExecutor {
 
         let amount = IntegerArgumentType::get(context, "amount")?;
 
-        let mut successes = 0;
+        // Vanilla `CommandResponseTracker`: `set points` counts only the players it applied to.
+        let mut succeeded = Vec::with_capacity(targets.len());
         for target in &targets {
             if self.handle_modify(target, amount) {
-                successes += 1;
+                succeeded.push(target.clone());
             }
         }
 
-        if self.mode == Mode::Set && successes == 0 {
+        let Some(first) = succeeded.first() else {
             return Err(ERROR_SET_POINTS_INVALID.create_without_context());
-        }
+        };
 
-        let first_name = targets[0].as_ref().get_display_name();
-        let msg = self.get_success_message(amount, &targets, first_name);
+        let first_name = first.as_ref().get_display_name();
+        let msg = self.get_success_message(amount, &succeeded, first_name);
         context.source.send_feedback(msg, true);
 
-        Ok(targets.len() as i32)
+        Ok(succeeded.len() as i32)
     }
 }
 

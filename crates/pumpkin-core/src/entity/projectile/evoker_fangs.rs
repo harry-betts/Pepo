@@ -72,7 +72,12 @@ impl EntityBase for EvokerFangsEntity {
 
                 for cand in candidates {
                     let cand_ent = cand.get_entity();
-                    if self.owner.matches(cand_ent) {
+                    if self.owner.matches(cand_ent)
+                        // Vanilla `dealDamageTo`: allies of the owner are spared
+                        || owner
+                            .as_deref()
+                            .is_some_and(|owner| owner.considers_entity_as_ally(cand.as_ref()))
+                    {
                         continue;
                     }
 

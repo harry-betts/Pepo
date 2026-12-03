@@ -22,6 +22,7 @@ pub enum BlockPredicate {
     AllOf(AllOfBlockPredicate),
     Not(NotBlockPredicate),
     Unobstructed(UnobstructedBlockPredicate),
+    VolumeMatch(VolumeMatchBlockPredicate),
     AlwaysTrue,
 }
 
@@ -46,6 +47,7 @@ impl BlockPredicate {
             Self::AllOf(predicate) => predicate.test(block_registry, chunk, pos),
             Self::Not(predicate) => predicate.test(block_registry, chunk, pos),
             Self::Unobstructed(predicate) => predicate.test(chunk, pos),
+            Self::VolumeMatch(predicate) => predicate.test(block_registry, chunk, pos),
             Self::AlwaysTrue => true,
         }
     }
@@ -70,6 +72,7 @@ impl BlockPredicate {
             Self::AllOf(predicate) => predicate.test_world(block_registry, world, pos),
             Self::Not(predicate) => predicate.test_world(block_registry, world, pos),
             Self::Unobstructed(predicate) => predicate.test_world(world, pos),
+            Self::VolumeMatch(predicate) => predicate.test_world(block_registry, world, pos),
             Self::AlwaysTrue => true,
         }
     }
@@ -400,6 +403,44 @@ impl UnobstructedBlockPredicate {
 
     pub const fn test_world(&self, _world: &dyn BlockAccessor, _pos: &BlockPos) -> bool {
         true
+    }
+}
+
+/// Vanilla `VolumeMatchPredicate`: every position of the box `pos + min ..= pos + max` must match.
+pub struct VolumeMatchBlockPredicate {
+    pub min: Vector3<i32>,
+    pub max: Vector3<i32>,
+    pub predicate: Box<BlockPredicate>,
+}
+
+impl VolumeMatchBlockPredicate {
+    fn positions(&self, pos: BlockPos) -> impl Iterator<Item = BlockPos> {
+        let (min, max) = (self.min, self.max);
+        (min.x..=max.x).flat_map(move |x| {
+            (min.z..=max.z).flat_map(move |z| {
+                (min.y..=max.y).map(move |y| pos.offset(Vector3::new(x, y, z)))
+            })
+        })
+    }
+
+    pub fn test<T: GenerationCache>(
+        &self,
+        block_registry: &dyn WorldPortalExt,
+        chunk: &T,
+        pos: &BlockPos,
+    ) -> bool {
+        self.positions(*pos)
+            .all(|at| self.predicate.test(block_registry, chunk, &at))
+    }
+
+    pub fn test_world(
+        &self,
+        block_registry: Option<&dyn WorldPortalExt>,
+        world: &dyn BlockAccessor,
+        pos: &BlockPos,
+    ) -> bool {
+        self.positions(*pos)
+            .all(|at| self.predicate.test_world(world, block_registry, &at))
     }
 }
 

@@ -3,7 +3,8 @@ use super::*;
 
 impl JavaClient {
     pub fn handle_attack(&self, player: &Arc<Player>, attack: &SAttack, server: &Arc<Server>) {
-        if !player.has_client_loaded() {
+        // spectators act through `ServerboundSpectatorActionPacket`
+        if !player.has_client_loaded() || player.is_spectator() {
             return;
         }
         player.update_last_action_time();
@@ -36,8 +37,16 @@ impl JavaClient {
         let Some(target) = target else {
             return;
         };
-        if target.get_entity().entity_type == &pumpkin_data::entity::EntityType::ITEM
-            || target.get_entity().entity_type == &pumpkin_data::entity::EntityType::EXPERIENCE_ORB
+        if !within_world_border(&world, &target.get_entity().block_pos.load()) {
+            return;
+        }
+        let target_type = target.get_entity().entity_type;
+        // arrows are only attackable when tagged `redirectable_projectile`
+        if target_type == &pumpkin_data::entity::EntityType::ITEM
+            || target_type == &pumpkin_data::entity::EntityType::EXPERIENCE_ORB
+            || target_type == &pumpkin_data::entity::EntityType::ARROW
+            || target_type == &pumpkin_data::entity::EntityType::SPECTRAL_ARROW
+            || target_type == &pumpkin_data::entity::EntityType::TRIDENT
         {
             self.try_kick(&TextComponent::translate_cross(
                 translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,

@@ -3,59 +3,65 @@ use std::sync::{Arc, Weak};
 
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::effect::StatusEffect;
-use pumpkin_data::entity::EntityType;
 use pumpkin_data::potion::Effect;
 use pumpkin_data::sound::Sound;
 use pumpkin_protocol::java::client::play::{CGameEvent, GameEvent};
 use pumpkin_util::GameMode;
 
-use crate::entity::ai::behavior::hunting;
-use crate::entity::mob::guardian::GUARDIAN_HUNTS;
+use crate::entity::custom_sound::CustomSound;
+use crate::entity::mob::guardian::{self, GuardianState};
 use crate::entity::{
     Entity, EntityBase,
-    ai::goal::{
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
-        wander_around::WanderAroundGoal,
-    },
     mob::{Mob, MobEntity},
 };
+use crate::world::World;
 
 const EFFECT_INTERVAL: i32 = 1200;
 
 pub struct ElderGuardianEntity {
     pub mob_entity: MobEntity,
+    pub(crate) state: GuardianState,
 }
 
 impl ElderGuardianEntity {
     pub fn new(entity: Entity) -> Arc<Self> {
-        let mob_entity = MobEntity::new(entity);
-        let guardian = Self { mob_entity };
-        let mob_arc = Arc::new(guardian);
+        let mut mob_entity = MobEntity::new(entity);
+        guardian::initialize_guardian_movement(&mut mob_entity);
+        let elder = Self {
+            mob_entity,
+            state: GuardianState::default(),
+        };
+        let mob_arc = Arc::new(elder);
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
             Arc::downgrade(&mob_arc)
         };
 
-        {
-            let goal_selector = &mob_arc.mob_entity.goals_selector;
-
-            goal_selector.add_goal(0, Box::new(SwimGoal::default()));
-            goal_selector.add_goal(
-                3,
-                Box::new(crate::entity::ai::goal::guardian_attack::GuardianAttackGoal::new(true)),
-            );
-            goal_selector.add_goal(4, Box::new(WanderAroundGoal::new(1.0)));
-            goal_selector.add_goal(
-                5,
-                LookAtEntityGoal::with_default(mob_weak.clone(), &EntityType::PLAYER, 8.0),
-            );
-            goal_selector.add_goal(6, Box::new(RandomLookAroundGoal::default()));
-
-            let target_selector = &mob_arc.mob_entity.target_selector;
-            hunting::apply(target_selector, &mob_arc.mob_entity, GUARDIAN_HUNTS);
-        };
+        guardian::register_guardian_goals(&mob_arc.mob_entity, mob_weak, true);
 
         mob_arc
+    }
+}
+
+impl CustomSound for ElderGuardianEntity {
+    fn hurt_sound(&self) -> Option<Sound> {
+        Some(
+            if self.get_entity().touching_water.load(Ordering::Relaxed) {
+                Sound::EntityElderGuardianHurt
+            } else {
+                Sound::EntityElderGuardianHurtLand
+            },
+        )
+    }
+
+    fn death_sound(&self) -> Option<Sound> {
+        Some(
+            if self.get_entity().touching_water.load(Ordering::Relaxed) {
+                Sound::EntityElderGuardianDeath
+            } else {
+                Sound::EntityElderGuardianDeathLand
+            },
+        )
     }
 }
 
@@ -86,7 +92,10 @@ impl Mob for ElderGuardianEntity {
         if !entity.is_alive() {
             return;
         }
-        crate::entity::mob::guardian::flop_on_land(entity);
+        guardian::flop_on_land(entity);
+        if self.state.beam.load(Ordering::Relaxed) {
+            entity.yaw.store(entity.head_yaw.load());
+        }
 
         // vanilla `ElderGuardian.customServerAiStep`: `MobEffectUtil.addEffectToPlayersAround` (survival / adventure players within
         // 50 blocks that are not allied, lack the effect, have a lower amplifier or less than 1200 ticks left)
@@ -133,11 +142,40 @@ impl Mob for ElderGuardianEntity {
         }
     }
 
-    fn on_damage(&self, _damage_type: DamageType, source: Option<&dyn EntityBase>) {
-        if let Some(src) = source
-            && let Some(living) = src.get_living_entity()
-        {
-            let _ = living.damage(src, 2.0, DamageType::THORNS);
+    fn as_custom_sound(&self) -> Option<&dyn CustomSound> {
+        Some(self)
+    }
+
+    fn get_ambient_sound_interval(&self) -> i32 {
+        160
+    }
+
+    fn get_max_look_pitch_change(&self) -> f32 {
+        180.0
+    }
+
+    fn check_spawn_obstruction(&self, world: &World) -> bool {
+        world.is_unobstructed(self.get_entity())
+    }
+
+    fn travel_in_water(&self, caller: &dyn EntityBase, _gravity: f64, _falling: bool) {
+        guardian::travel_in_water(self, caller, &self.state);
+    }
+
+    fn post_tick(&self) {
+        let entity = &self.mob_entity.living_entity.entity;
+        if entity.is_alive() && entity.touching_water.load(Ordering::Relaxed) {
+            entity.set_air_supply(300);
         }
+    }
+
+    fn on_damage_with_context(
+        &self,
+        damage_type: DamageType,
+        source: Option<&dyn EntityBase>,
+        _cause: Option<&dyn EntityBase>,
+    ) -> bool {
+        guardian::guardian_hurt(self, &self.state, damage_type, source);
+        true
     }
 }
