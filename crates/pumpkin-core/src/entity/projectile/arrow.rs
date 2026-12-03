@@ -850,11 +850,16 @@ impl EntityBase for ArrowEntity {
             }
 
             let margin = super::hit_margin(entity);
-            let ebb = cand
-                .get_entity()
-                .bounding_box
-                .load()
-                .expand(margin, margin, margin);
+            let bb = cand.get_entity().bounding_box.load();
+            let ebb = bb.expand(margin, margin, margin);
+            // vanilla `getManyEntityHitResult`: a start only within the margin hits just by crossing the box itself, so an
+            // arrow leaving a deflector is not caught again by the growing margin
+            if super::skips_hit_from_inside(&ebb, &start_pos)
+                && !super::skips_hit_from_inside(&bb, &start_pos)
+                && calculate_ray_intersection(&start_pos, &velocity, &bb).is_none()
+            {
+                continue;
+            }
             if moving
                 && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
                 && t < block_t
@@ -893,10 +898,15 @@ impl EntityBase for ArrowEntity {
                     caller.on_hit(h);
                     super::emit_projectile_land(caller, land_pos, land_block);
                 }
-                ProjectileHit::Entity { entity: ref target, .. } => {
-                    // vanilla `hitTargetOrDeflectSelf`: a deflected arrow has no `onHit` and flies on
-                    if super::deflect_off_entity(caller, target.as_ref()) {
-                        continue;
+                ProjectileHit::Entity {
+                    entity: ref target,
+                    hit_pos,
+                    ..
+                } => {
+                    // vanilla `stepMoveAndHit`: a deflected arrow stays at the hit point, has no `onHit` and ends its hits
+                    if super::deflect_off_entity(caller, &self.owner, target.as_ref()) {
+                        entity.set_pos(hit_pos);
+                        break;
                     }
                     let pierce = self.pierce_level.load(Ordering::Relaxed);
                     if pierce == 0 && self.has_hit.swap(true, Ordering::SeqCst) {

@@ -75,6 +75,9 @@ pub struct DragonFight {
     /// Vanilla `EnderDragonFight.tick` adds a `TicketType.DRAGON` ticket (radius 9) at the origin chunk while a
     /// player is in range, so the arena loads regardless of the player's view distance.
     arena_ticketed: bool,
+    /// Ticketed gateway chunks outside the arena tickets: position and whether the gateway is built. Vanilla's dragon ticket
+    /// (radius 9) covers the gateway ring and its block writes load the chunk; here writes to unloaded chunks are dropped.
+    gateway_tickets: Vec<(BlockPos, bool)>,
 
     // ── Boss bar ──────────────────────────────────────────────────────────────
     bossbar_uuid: Uuid,
@@ -139,6 +142,7 @@ impl DragonFight {
             // Start above threshold so first tick with players triggers a scan
             ticks_since_last_player_scan: TIME_BETWEEN_PLAYER_SCANS + 1,
             arena_ticketed: false,
+            gateway_tickets: Vec::new(),
             bossbar_uuid: Uuid::new_v4(),
             bossbar_players: Vec::new(),
             bossbar_progress: 1.0,
@@ -203,6 +207,8 @@ impl DragonFight {
             fight.on_crystal_destroyed(world, uuid);
         }
 
+        fight.build_pending_gateways(world);
+
         // 1. Update boss-bar recipients every 20 ticks
         fight.ticks_since_last_player_scan += 1;
         if fight.ticks_since_last_player_scan >= TIME_BETWEEN_PLAYER_SCANS {
@@ -213,6 +219,7 @@ impl DragonFight {
         // Nothing to do without nearby players
         if fight.bossbar_players.is_empty() {
             fight.set_arena_ticket(world, false);
+            fight.release_gateway_tickets(world);
             return;
         }
         fight.set_arena_ticket(world, true);
@@ -1014,8 +1021,34 @@ impl DragonFight {
             let z = (GATEWAY_DISTANCE * angle.sin()).floor() as i32;
             let pos = BlockPos::new(x, GATEWAY_Y, z);
             info!("Spawning new end gateway at pos {:?}", pos);
-            Self::spawn_new_gateway_at(world, pos);
+            set_gateway_ticket(world, pos, true);
+            self.gateway_tickets.push((pos, false));
+            self.build_pending_gateways(world);
         }
+    }
+
+    fn build_pending_gateways(&mut self, world: &Arc<World>) {
+        for (pos, built) in &mut self.gateway_tickets {
+            if !*built
+                && world
+                    .level
+                    .read_chunk_sync(&pos.chunk_position(), |_| ())
+                    .is_some()
+            {
+                Self::spawn_new_gateway_at(world, *pos);
+                *built = true;
+            }
+        }
+    }
+
+    /// Drops the tickets of built gateways; unbuilt ones keep theirs until the chunk is there.
+    fn release_gateway_tickets(&mut self, world: &Arc<World>) {
+        self.gateway_tickets.retain(|(pos, built)| {
+            if *built {
+                set_gateway_ticket(world, *pos, false);
+            }
+            !*built
+        });
     }
 
     pub fn spawn_new_gateway_at(world: &Arc<World>, pos: BlockPos) {
@@ -1231,4 +1264,19 @@ impl DragonFight {
     pub const fn dragon_uuid(&self) -> Option<Uuid> {
         self.dragon_uuid
     }
+}
+
+fn set_gateway_ticket(world: &World, pos: BlockPos, wanted: bool) {
+    let mut loading = world
+        .level
+        .chunk_loading
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let level = pumpkin_world::chunk_system::ChunkLoading::FULL_CHUNK_LEVEL;
+    if wanted {
+        loading.add_ticket(pos.chunk_position(), level);
+    } else {
+        loading.remove_ticket(pos.chunk_position(), level);
+    }
+    loading.send_change();
 }

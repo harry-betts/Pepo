@@ -34,7 +34,6 @@ use pumpkin_data::item_stack::ItemStack;
 
 #[must_use]
 /// Vanilla `Projectile.lerpRotation`: 20 percent of the way to `new`, taking the short way round.
-#[must_use]
 pub fn lerp_rotation(mut old: f32, new: f32) -> f32 {
     while new - old < -180.0 {
         old -= 360.0;
@@ -336,7 +335,7 @@ impl ThrownItemEntity {
         // Handle hit or continue
         if let Some(h) = hit {
             if let ProjectileHit::Entity { entity: target, .. } = &h
-                && deflect_off_entity(caller, target.as_ref())
+                && deflect_off_entity(caller, &self.owner, target.as_ref())
             {
                 return;
             }
@@ -416,8 +415,13 @@ impl ThrownItemEntity {
 }
 
 /// Vanilla `Projectile.hitTargetOrDeflectSelf` for an entity hit: `Entity.deflection` is `REVERSE` for the `deflects_projectiles` types
-/// (the breeze), and `Breeze.deflection` lets its own and ordinary wind charges through. A deflected projectile has no `onHit`.
-pub fn deflect_off_entity(projectile: &dyn EntityBase, target: &dyn EntityBase) -> bool {
+/// (the breeze), and `Breeze.deflection` lets its own and ordinary wind charges through. A deflected projectile has no `onHit`,
+/// and the same entity (`lastDeflectedBy`) does not turn it a second time.
+pub fn deflect_off_entity(
+    projectile: &dyn EntityBase,
+    owner: &owner::ProjectileOwner,
+    target: &dyn EntityBase,
+) -> bool {
     use pumpkin_data::sound::{Sound, SoundCategory};
     use pumpkin_data::tag::{self, Taggable};
 
@@ -435,19 +439,20 @@ pub fn deflect_off_entity(projectile: &dyn EntityBase, target: &dyn EntityBase) 
     {
         return false;
     }
+    if !owner.note_deflected_by(target_entity.entity_id) {
+        return true;
+    }
     if *target_entity.entity_type == EntityType::BREEZE {
-        let entity = projectile.get_entity();
-        entity.world.load().play_sound(
+        target_entity.world.load().play_sound(
             Sound::EntityBreezeDeflect,
             SoundCategory::Hostile,
-            &entity.pos.load(),
+            &target_entity.pos.load(),
         );
     }
     crate::entity::projectile_deflection::ProjectileDeflectionType::Simple.deflect(projectile, Some(target));
     true
 }
 
-/// Ray intersection algorithm for AABBs, returning a t value
 /// Whether a ray starting inside `bb` skips this entity: vanilla `AABB.clip` is empty for a start inside the box.
 fn skips_hit_from_inside(bb: &BoundingBox, start: &Vector3<f64>) -> bool {
     (bb.min.x..bb.max.x).contains(&start.x)
@@ -455,6 +460,7 @@ fn skips_hit_from_inside(bb: &BoundingBox, start: &Vector3<f64>) -> bool {
         && (bb.min.z..bb.max.z).contains(&start.z)
 }
 
+/// Ray intersection algorithm for AABBs, returning a t value
 fn calculate_ray_intersection(
     start: &Vector3<f64>,
     dir: &Vector3<f64>,
