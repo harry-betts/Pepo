@@ -16,7 +16,9 @@ pub use pumpkin_util::loot_table::{
 use pumpkin_util::random::{RandomGenerator, RandomImpl, get_seed, legacy_rand::LegacyRand};
 
 mod components;
+mod functions;
 mod generation;
+mod numbers;
 mod predicates;
 mod raw;
 
@@ -232,6 +234,7 @@ fn check_dynamic_condition(
             predicates::matches_value(*value, range, params, rng)
         }
         DynamicLootCondition::Reference(name) => evaluate_predicate_with_random(name, params, rng),
+        DynamicLootCondition::Other(condition) => numbers::matches_other(condition, params, rng),
     }
 }
 

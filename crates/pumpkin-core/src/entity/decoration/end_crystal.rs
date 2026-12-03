@@ -143,14 +143,42 @@ impl EntityBase for EndCrystalEntity {
             return false;
         }
 
+        let world = self.entity.world.load_full();
+        // looked up before the removal takes the crystal out of the world
+        let this = world.get_entity_by_id(self.entity.entity_id);
         self.entity.remove();
-        let world = self.entity.world.load();
         if !damage_type.has_tag(&tag::DamageType::MINECRAFT_IS_EXPLOSION) {
+            // vanilla: the crystal is the explosion's source and the attacker its cause
             let pos = self.entity.pos.load();
-            world.explode(pos, 6.0, crate::world::ExplosionInteraction::Block);
+            let block_interaction =
+                world.get_block_interaction(crate::world::ExplosionInteraction::Block);
+            let mut explosion = crate::world::Explosion::new(6.0, pos, block_interaction);
+            if let Some(this) = this {
+                explosion = explosion.with_direct_source(this);
+            }
+            if let Some(attacker) =
+                cause.and_then(|cause| world.get_entity_by_id(cause.get_entity().entity_id))
+            {
+                explosion = explosion.with_owner(attacker);
+            }
+            world.run_explosion(&explosion, pos, 6.0);
         }
 
         if world.dragon_fight.is_some() {
+            let crystal_pos = self.entity.pos.load();
+            for dragon in world.entities.load().iter() {
+                if let Some(ender_dragon) = dragon
+                    .cast_any()
+                    .downcast_ref::<crate::entity::boss::ender_dragon::EnderDragonEntity>()
+                {
+                    ender_dragon.on_crystal_destroyed(
+                        dragon.as_ref(),
+                        self.entity.entity_uuid,
+                        crystal_pos,
+                        cause,
+                    );
+                }
+            }
             // Deferred to the fight tick: the fight's own tick explodes crystals while holding its lock.
             crate::world::dragon_fight::DragonFight::queue_crystal_destroyed(self.entity.entity_uuid);
         }

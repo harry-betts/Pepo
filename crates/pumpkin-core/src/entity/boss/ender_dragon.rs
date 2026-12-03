@@ -891,6 +891,66 @@ impl EnderDragonEntity {
             == EnderDragonPhase::Dying
     }
 
+    /// Vanilla `EnderDragon.onCrystalDestroyed`: losing the healing crystal hurts, and a holding pattern dragon
+    /// strafes the player (`DragonHoldingPatternPhase`).
+    pub fn on_crystal_destroyed(
+        &self,
+        this: &dyn EntityBase,
+        crystal: uuid::Uuid,
+        crystal_pos: Vector3<f64>,
+        attacker: Option<&dyn EntityBase>,
+    ) {
+        // `CRYSTAL_DESTROY_TARGETING`: else the nearest player within 64 blocks
+        const TARGETING_RANGE: f64 = 64.0;
+        let world = self.mob_entity.living_entity.entity.world.load_full();
+        let players = world.players.load();
+        let attackable = |p: &Arc<Player>| p.living_entity.is_alive() && !p.is_spectator() && !p.is_creative();
+        let player = attacker
+            .and_then(|attacker| attacker.get_player())
+            .and_then(|attacker| {
+                players
+                    .iter()
+                    .find(|p| p.gameprofile.id == attacker.gameprofile.id)
+            })
+            .or_else(|| {
+                let distance = |p: &Arc<Player>| {
+                    p.living_entity.entity.pos.load().distance_squared(crystal_pos)
+                };
+                players
+                    .iter()
+                    .filter(|p| attackable(p) && distance(p) < TARGETING_RANGE * TARGETING_RANGE)
+                    .min_by(|a, b| distance(a).total_cmp(&distance(b)))
+            });
+
+        let healing = *self
+            .nearest_crystal
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            == Some(crystal);
+        if healing {
+            let (damage_type, cause) = player.map_or((DamageType::EXPLOSION, None), |p| {
+                let cause: &dyn EntityBase = p.as_ref();
+                (DamageType::PLAYER_EXPLOSION, Some(cause))
+            });
+            this.damage_with_context(this, 10.0, damage_type, None, None, cause);
+        }
+
+        let circling = *self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            == EnderDragonPhase::Circling;
+        if circling
+            && let Some(player) = player.filter(|p| attackable(p))
+        {
+            *self
+                .target_player
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(player.gameprofile.id);
+            self.set_phase(EnderDragonPhase::Strafing);
+        }
+    }
+
     pub fn hurt(&self, damage: f32) {
         let phase_type: EnderDragonPhase = *self
             .phase

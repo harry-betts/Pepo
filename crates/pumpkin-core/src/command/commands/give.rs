@@ -87,8 +87,11 @@ impl CommandExecutor for GiveExecutor {
                         ((rand::random::<f32>() - rand::random::<f32>()) * 0.7 + 1.0) * 2.0,
                     );
                 } else if !stack.is_empty() {
-                    // The overflow can be picked up at once and does not count as a drop.
-                    target.throw_item(stack, 0);
+                    // The overflow can be picked up at once, only by its target, and does not
+                    // count as a drop.
+                    target
+                        .throw_item(stack, 0)
+                        .set_target(Some(target.gameprofile.id));
                 }
                 remaining -= take;
             }

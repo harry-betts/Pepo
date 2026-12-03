@@ -87,6 +87,9 @@ pub enum LootNumberProvider {
     Constant(f64),
     Uniform { min: f64, max: f64 },
     Binomial { n: i32, probability: f32 },
+    /// Any other provider (or one with non-constant arguments): its JSON text, interned by the parser and evaluated by
+    /// pumpkin-core. Only data packs use it.
+    Expr(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -139,6 +142,8 @@ pub enum LootEntryKind {
     Sequence(&'static [LootEntry]),
     Table(&'static str),
     InlineTable(&'static LootTable),
+    /// `minecraft:slots`: the `slot_source` as JSON text.
+    Slots(&'static str),
 }
 
 /// A weighted leaf or an ordered composite entry in a loot pool.
@@ -232,6 +237,8 @@ pub enum DynamicLootCondition {
         range: serde_json::Value,
     },
     Reference(String),
+    /// A data pack condition without a dedicated variant (`entity_scores`, `int_value_check`, ...): the whole object.
+    Other(serde_json::Value),
 }
 
 impl From<LootCondition> for DynamicLootCondition {
@@ -348,6 +355,7 @@ pub enum DynamicLootEntryKind {
     Sequence(Vec<DynamicLootEntry>),
     Table(String),
     InlineTable(Box<DynamicLootTable>),
+    Slots(String),
 }
 
 #[derive(Clone, Debug)]
@@ -382,6 +390,7 @@ impl From<LootEntry> for DynamicLootEntry {
                 LootEntryKind::InlineTable(table) => {
                     DynamicLootEntryKind::InlineTable(Box::new(table.into()))
                 }
+                LootEntryKind::Slots(source) => DynamicLootEntryKind::Slots(source.into()),
             },
             weight: entry.weight,
             quality: entry.quality,

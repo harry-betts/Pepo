@@ -236,10 +236,11 @@ impl ArmorStandEntity {
                 Some(CustomNameImpl { name }.to_dyn()),
             ));
         }
-        entity
-            .world
-            .load()
-            .drop_stack(&entity.block_pos.load(), armor_stand_item);
+        // Vanilla `Block.popResource`: nothing drops with the `block_drops` rule off.
+        let world = entity.world.load();
+        if world.level_info.load().game_rules.block_drops {
+            world.drop_stack(&entity.block_pos.load(), armor_stand_item);
+        }
 
         self.broken_by_anything();
     }
@@ -357,11 +358,12 @@ impl ArmorStandEntity {
             // Curse of vanishing: the item is destroyed with the stand.
             .filter(|stack| !stack.is_empty() && !prevents_equipment_drop(stack))
             .collect();
+        let world = entity.world.load();
+        if !world.level_info.load().game_rules.block_drops {
+            return;
+        }
         for stack in worn {
-            entity
-                .world
-                .load()
-                .drop_stack(&entity.block_pos.load().up(), stack);
+            world.drop_stack(&entity.block_pos.load().up(), stack);
         }
     }
 

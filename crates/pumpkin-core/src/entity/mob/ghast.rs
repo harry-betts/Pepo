@@ -4,12 +4,15 @@ use std::sync::{Arc, Weak};
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::Sound;
+use pumpkin_data::BlockDirection;
 use pumpkin_data::attributes::Attributes;
+use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
+use pumpkin_world::chunk::ChunkHeightmapType;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::control::move_control::Operation;
@@ -52,7 +55,7 @@ impl GhastEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             // Priority 5: Random floating around
-            goal_selector.add_goal(5, Box::new(RandomFloatAroundGoal));
+            goal_selector.add_goal(5, Box::new(RandomFloatAroundGoal::new(0)));
 
             *mob_arc
                 .mob_entity
@@ -381,6 +384,8 @@ pub struct GhastMoveControl {
     speed_modifier: f64,
     operation: Operation,
     float_duration: i32,
+    /// Vanilla `careful` (happy ghast): keeps a block of clearance and avoids its tag.
+    careful: bool,
 }
 
 impl GhastMoveControl {
@@ -393,11 +398,19 @@ impl GhastMoveControl {
             speed_modifier: 0.0,
             operation: Operation::Wait,
             float_duration: 0,
+            careful: false,
         }
     }
 
+    #[must_use]
+    pub const fn careful() -> Self {
+        let mut control = Self::new();
+        control.careful = true;
+        control
+    }
+
     /// Vanilla `canReach` without the `careful` and fluid cases: no block with a collision shape in the path that the moved box does not already contain.
-    fn can_reach(mob: &dyn Mob, travel: Vector3<f64>) -> bool {
+    fn can_reach(mob: &dyn Mob, travel: Vector3<f64>, careful: bool) -> bool {
         let entity = &mob.get_mob_entity().living_entity.entity;
         let start = entity.bounding_box.load();
         let end = BoundingBox {
@@ -406,6 +419,18 @@ impl GhastMoveControl {
         };
         let swept = start.expand_towards(travel.x, travel.y, travel.z);
         let world = entity.world.load();
+        if careful {
+            let clearance = end.expand(1.0, 1.0, 1.0);
+            for pos in BlockPos::iterate(clearance.min_block_pos(), clearance.max_block_pos()) {
+                let (block, state) = world.get_block_and_state(&pos);
+                if !state.is_air()
+                    && (block.has_tag(&tag::Block::MINECRAFT_HAPPY_GHAST_AVOIDS)
+                        || state.get_block_collision_shapes_at(&pos).next().is_some())
+                {
+                    return false;
+                }
+            }
+        }
         for pos in BlockPos::iterate(swept.min_block_pos(), swept.max_block_pos()) {
             let state = world.get_block_state(&pos);
             if state.is_air() || end.intersects(&BoundingBox::from_block(&pos)) {
@@ -444,7 +469,7 @@ impl MoveControlTrait for GhastMoveControl {
             self.wanted_y - pos.y,
             self.wanted_z - pos.z,
         );
-        if Self::can_reach(mob, travel) {
+        if Self::can_reach(mob, travel, self.careful) {
             let speed = mob
                 .get_mob_entity()
                 .living_entity
@@ -471,6 +496,10 @@ impl MoveControlTrait for GhastMoveControl {
         self.operation == Operation::MoveTo
     }
 
+    fn set_wait(&mut self) {
+        self.operation = Operation::Wait;
+    }
+
     fn get_speed_modifier(&self) -> f64 {
         self.speed_modifier
     }
@@ -481,18 +510,68 @@ impl MoveControlTrait for GhastMoveControl {
 }
 
 /// Vanilla `Ghast.RandomFloatAroundGoal`: a random point within 16 blocks.
-pub struct RandomFloatAroundGoal;
+pub struct RandomFloatAroundGoal {
+    /// A good point has a block within this many blocks of it; 0 accepts any point.
+    distance_to_blocks: i32,
+}
 
 impl RandomFloatAroundGoal {
+    #[must_use]
+    pub const fn new(distance_to_blocks: i32) -> Self {
+        Self { distance_to_blocks }
+    }
+
     fn choose_random_position(pos: Vector3<f64>) -> Vector3<f64> {
         let offset = || f64::from((rand::random::<f32>() * 2.0 - 1.0) * 16.0);
         Vector3::new(pos.x + offset(), pos.y + offset(), pos.z + offset())
     }
 
-    /// Vanilla `getSuitableFlyToPosition(mob, 0)`: the first random point is good (`isGoodTarget` is true for distance 0, and no ghast has a
-    /// home), so nothing pushes it towards the ground; the heightmap fallback only runs when all 64 attempts fail.
-    fn suitable_fly_to_position(mob: &dyn Mob) -> Vector3<f64> {
-        Self::choose_random_position(mob.get_mob_entity().living_entity.entity.pos.load())
+    /// Vanilla `isGoodTarget`: an air block with some block in reach along an axis.
+    fn is_good_target(world: &World, target: Vector3<f64>, distance: i32) -> bool {
+        if distance <= 0 {
+            return true;
+        }
+        let pos = BlockPos::floored_v(target);
+        if !world.get_block_state(&pos).is_air() {
+            return false;
+        }
+        BlockDirection::all().iter().any(|direction| {
+            let offset = direction.to_offset();
+            (1..distance).any(|i| {
+                let other = BlockPos::new(
+                    pos.0.x + offset.x * i,
+                    pos.0.y + offset.y * i,
+                    pos.0.z + offset.z * i,
+                );
+                !world.get_block_state(&other).is_air()
+            })
+        })
+    }
+
+    /// Vanilla `getSuitableFlyToPosition`: 64 tries, then any point, kept at the mob's height or
+    /// below when the column above ground is under it.
+    fn suitable_fly_to_position(&self, mob: &dyn Mob) -> Vector3<f64> {
+        let mob_entity = mob.get_mob_entity();
+        let entity = &mob_entity.living_entity.entity;
+        let pos = entity.pos.load();
+        let world = entity.world.load();
+        for _ in 0..64 {
+            let target = Self::choose_random_position(pos);
+            if mob_entity.is_in_position_target_range_pos(&BlockPos::floored_v(target))
+                && Self::is_good_target(&world, target, self.distance_to_blocks)
+            {
+                return target;
+            }
+        }
+        let mut target = Self::choose_random_position(pos);
+        let block = BlockPos::floored_v(target);
+        let height =
+            world.get_heightmap_height(ChunkHeightmapType::MotionBlocking, block.0.x, block.0.z)
+                + 1;
+        if height < block.0.y && height > world.dimension.min_y {
+            target.y = pos.y - (pos.y - target.y).abs();
+        }
+        target
     }
 }
 
@@ -517,7 +596,7 @@ impl Goal for RandomFloatAroundGoal {
     }
 
     fn start(&mut self, mob: &dyn Mob) {
-        let target = Self::suitable_fly_to_position(mob);
+        let target = self.suitable_fly_to_position(mob);
         mob.get_mob_entity()
             .move_control
             .lock()

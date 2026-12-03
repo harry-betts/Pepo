@@ -1540,6 +1540,9 @@ impl Mob for BeeEntity {
             eprintln!("[PARITY_TRACE bee_sting] bee={} hit={hit} pos={:?}", self.get_entity().entity_id, self.get_entity().pos.load());
         }
         if hit {
+            if let Some(living) = target.get_living_entity() {
+                living.add_stinger();
+            }
             let world = self.get_entity().world.load_full();
             let seconds = match world.level_info.load().difficulty {
                 pumpkin_util::Difficulty::Normal => 10,

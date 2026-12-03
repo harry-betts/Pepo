@@ -3,7 +3,8 @@ use std::sync::atomic::Ordering;
 use pumpkin_data::{
     data_component::DataComponent,
     data_component_impl::{
-        DataComponentImpl, EnchantmentsImpl, EquipmentSlot,
+        BundleContentsImpl, ContainerImpl, DataComponentImpl, EnchantmentsImpl, EquipmentSlot,
+        JukeboxPlayableImpl, PotionContentsImpl,
         basic::{CustomDataImpl, DamageImpl},
         combat::StoredEnchantmentsImpl,
         read_data,
@@ -17,6 +18,7 @@ use pumpkin_util::random::RandomImpl;
 use serde_json::Value;
 
 use super::{EntityBase, LootContextParameters, LootEntityTarget, Taggable, World};
+use crate::entity::player::advancement::predicate::EffectRequirement;
 use pumpkin_util::random::RandomGenerator;
 
 pub(super) fn matches_entity(
@@ -119,11 +121,74 @@ fn entity_matches(
                                 })
                         }
                         "is_on_ground" => entity.get_entity().on_ground.load(Ordering::Relaxed),
+                        "is_in_water" => entity.get_entity().is_in_water(),
+                        "is_fall_flying" => entity.get_entity().is_fall_flying(),
+                        "is_flying" => entity.get_player().is_some_and(|player| {
+                            player
+                                .abilities
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .flying
+                        }),
                         _ => true,
                     };
                     actual == expected_val
                 })
             }),
+            "effects" => expected.as_object().is_some_and(|effects| {
+                let Some(living) = entity.get_living_entity() else {
+                    return false;
+                };
+                effects.iter().all(|(id, expected)| {
+                    let full = if id.contains(':') {
+                        id.clone()
+                    } else {
+                        format!("minecraft:{id}")
+                    };
+                    pumpkin_data::effect::StatusEffect::from_minecraft_name(&full)
+                        .and_then(|effect| living.get_effect(effect))
+                        .is_some_and(|active| {
+                            EffectRequirement::from_value(&full, expected).matches(
+                                i32::from(active.amplifier),
+                                active.duration,
+                                active.ambient,
+                                active.show_particles,
+                            )
+                        })
+                })
+            }),
+            // vanilla `getBlockPosBelowThatAffectsMyMovement`
+            "movement_affected_by" => {
+                let pos = entity.get_entity().pos.load();
+                let world_arc = entity.get_entity().world.load();
+                let world = params.world.unwrap_or(&world_arc);
+                matches_location(
+                    [0, 0, 0],
+                    expected,
+                    &LootContextParameters {
+                        position: Some(pos.add_raw(0.0, -0.500_001, 0.0)),
+                        world: Some(world),
+                        ..params.clone()
+                    },
+                )
+            }
+            "periodic_tick" => expected.as_i64().is_some_and(|period| {
+                period > 0
+                    && i64::from(entity.get_entity().tick_count.load(Ordering::Relaxed)) % period
+                        == 0
+            }),
+            "entity_tags" => {
+                let tags = entity
+                    .get_entity()
+                    .scoreboard_tags
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let has = |name: &Value| name.as_str().is_some_and(|name| tags.contains(name));
+                let list = |key: &str| expected.get(key).and_then(Value::as_array);
+                list("any_of").is_none_or(|names| names.iter().any(has))
+                    && list("all_of").is_none_or(|names| names.iter().all(has))
+                    && list("none_of").is_none_or(|names| !names.iter().any(has))
+            }
             "equipment" => expected.as_object().is_some_and(|slots| {
                 slots.iter().all(|(slot_name, item_pred)| {
                     let stack = get_entity_equipment_stack(
@@ -288,7 +353,34 @@ fn match_type_specific(
                 let target = player.get_target_entity(&player.world(), 64.0);
                 target.is_some_and(|t| entity_matches(t.as_ref(), look_pred, params))
             });
-            gm_ok && lvl_ok && look_ok
+            let food_ok = obj.get("food").is_none_or(|food| {
+                food.get("level").is_none_or(|range| {
+                    integer_matches(i32::from(player.hunger_manager.level.load()), range)
+                }) && food.get("saturation").is_none_or(|range| {
+                    float_matches(f64::from(player.hunger_manager.saturation.load()), range)
+                })
+            });
+            let stats_ok = obj
+                .get("stats")
+                .and_then(Value::as_array)
+                .is_none_or(|stats| {
+                    let counter = player
+                        .stats
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    stats.iter().all(|stat| {
+                        let field = |key: &str| stat.get(key).and_then(Value::as_str);
+                        let (Some(category), Some(name), Some(range)) =
+                            (field("type"), field("stat"), stat.get("value"))
+                        else {
+                            return false;
+                        };
+                        counter
+                            .value_by_name(category, name)
+                            .is_some_and(|value| integer_matches(value, range))
+                    })
+                });
+            gm_ok && lvl_ok && look_ok && food_ok && stats_ok
         }
         "lightning" => obj
             .get("blocks_set_on_fire")
@@ -602,13 +694,105 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
                     "stored_enchantments" => match_enchantments(tool, requirements, true),
                     "damage" => match_damage(tool, requirements),
                     "custom_data" => match_custom_data(tool, requirements),
-                    _ => false,
+                    "potion_contents" => match_potion(tool, requirements),
+                    "container" => match_collection(
+                        &tool
+                            .get_data_component::<ContainerImpl>()
+                            .map(|c| c.items.iter().map(|(_, item)| item).collect::<Vec<_>>()),
+                        requirements,
+                    ),
+                    "bundle_contents" => match_collection(
+                        &tool
+                            .get_data_component::<BundleContentsImpl>()
+                            .map(|c| c.items.iter().collect::<Vec<_>>()),
+                        requirements,
+                    ),
+                    "jukebox_playable" => tool
+                        .get_data_component::<JukeboxPlayableImpl>()
+                        .is_some_and(|playable| {
+                            requirements.get("song").is_none_or(|songs| {
+                                holder_set_matches(songs, |name| {
+                                    name.strip_prefix("minecraft:").unwrap_or(name)
+                                        == playable
+                                            .song
+                                            .strip_prefix("minecraft:")
+                                            .unwrap_or(playable.song)
+                                })
+                            })
+                        }),
+                    // an empty predicate on any other component type is a presence check
+                    other => {
+                        requirements
+                            .as_object()
+                            .is_some_and(serde_json::Map::is_empty)
+                            && DataComponent::try_from_name(other).is_some_and(|component| {
+                                get_item_data_component(tool, component).is_some()
+                            })
+                    }
                 }
             })
         }),
         // The vanilla `ItemPredicate` codec ignores unknown fields.
         _ => true,
     })
+}
+
+/// `PotionsPredicate`: a holder set of potions.
+fn match_potion(tool: &ItemStack, requirements: &Value) -> bool {
+    let Some(potion) = tool
+        .get_data_component::<PotionContentsImpl>()
+        .and_then(|contents| contents.potion_id)
+        .and_then(|id| u8::try_from(id).ok())
+        .and_then(pumpkin_data::potion::Potion::from_id)
+    else {
+        return false;
+    };
+    holder_set_matches(
+        requirements.get("potions").unwrap_or(requirements),
+        |name| {
+            name.strip_prefix('#').map_or_else(
+                || potion.name == name.strip_prefix("minecraft:").unwrap_or(name),
+                |tag| {
+                    pumpkin_data::tag::get_tag_values(pumpkin_data::tag::RegistryKey::Potion, tag)
+                        .is_some_and(|values| {
+                            values.iter().any(|value| {
+                                value.strip_prefix("minecraft:").unwrap_or(value) == potion.name
+                            })
+                        })
+                },
+            )
+        },
+    )
+}
+
+/// `ContainerPredicate` / `BundlePredicate`: `{items: CollectionPredicate<ItemPredicate>}`.
+fn match_collection(items: &Option<Vec<&ItemStack>>, requirements: &Value) -> bool {
+    let Some(items) = items else {
+        return false;
+    };
+    let Some(collection) = requirements.get("items") else {
+        return true;
+    };
+    let matching =
+        |test: &Value| items.iter().filter(|item| item_matches(item, test)).count() as i32;
+    collection
+        .get("size")
+        .is_none_or(|range| integer_matches(items.len() as i32, range))
+        && collection
+            .get("contains")
+            .and_then(Value::as_array)
+            .is_none_or(|tests| tests.iter().all(|test| matching(test) > 0))
+        && collection
+            .get("count")
+            .and_then(Value::as_array)
+            .is_none_or(|counts| {
+                counts.iter().all(|entry| {
+                    entry
+                        .get("test")
+                        .zip(entry.get("count"))
+                        .is_some_and(|(test, range)| integer_matches(matching(test), range))
+                })
+            })
 }
 
 /// Whether vanilla's `ItemPredicate.CODEC` would accept this predicate (used by container locks: a lock the codec
@@ -1012,7 +1196,7 @@ pub(super) fn matches_time(
 pub(super) fn matches_value(
     value: LootNumberProvider,
     range: &Value,
-    _params: &LootContextParameters<'_>,
+    params: &LootContextParameters<'_>,
     rng: &mut RandomGenerator,
 ) -> bool {
     let num = match value {
@@ -1028,6 +1212,7 @@ pub(super) fn matches_value(
         LootNumberProvider::Binomial { n, probability } => {
             (0..n).filter(|_| rng.next_f32() < probability).count() as f32
         }
+        LootNumberProvider::Expr(json) => super::numbers::float_from_str(json, params, rng),
     };
     float_matches(f64::from(num), range)
 }

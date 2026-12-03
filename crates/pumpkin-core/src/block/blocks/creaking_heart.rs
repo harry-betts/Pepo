@@ -60,6 +60,29 @@ impl CreakingHeartBlock {
 }
 
 impl CreakingHeartBlock {
+    /// Vanilla `tryAwardExperience`: a natural heart destroyed by a survival or adventure player
+    /// (mined or blown up) drops 20 to 24 xp.
+    fn try_award_experience(
+        world: &Arc<crate::world::World>,
+        position: &pumpkin_util::math::position::BlockPos,
+        state_id: BlockStateId,
+        player: &crate::entity::player::Player,
+    ) {
+        if CreakingHeartLikeProperties::from_state_id(state_id).natural
+            && !matches!(
+                player.gamemode.load(),
+                pumpkin_util::GameMode::Creative | pumpkin_util::GameMode::Spectator
+            )
+            && world.level_info.load().game_rules.block_drops
+        {
+            ExperienceOrbEntity::spawn(
+                world,
+                position.to_centered_f64(),
+                rand::random_range(20..=24),
+            );
+        }
+    }
+
     /// Vanilla `CreakingHeartBlock.updateState`: an uprooted heart with both logs wakes up (`awake` where
     /// `creaking_active`, else `dormant`); every other state is kept (the block entity does the rest).
     fn update_state(
@@ -121,31 +144,27 @@ impl BlockBehaviour for CreakingHeartBlock {
         }
     }
 
-    /// Vanilla `onExplosionHit`: the heart's creaking dies with a heart that is blown up.
-    fn before_exploded(&self, args: ExplodeArgs<'_>) {
+    /// Vanilla `onExplosionHit`: the heart's creaking dies with a heart that is blown up, and a
+    /// blast caused by a player pays the experience of mining it.
+    fn before_exploded(
+        &self,
+        args: ExplodeArgs<'_>,
+        indirect: Option<&Arc<dyn crate::entity::EntityBase>>,
+    ) {
         if let Some(entity) = args.world.get_block_entity(args.position)
             && let Some(heart) = entity.as_any().downcast_ref::<CreakingHeartBlockEntity>()
         {
             heart.remove_protector(args.world, ProtectorRemoval::Killed);
+            if let Some(player) = indirect.and_then(|source| source.get_player()) {
+                let state_id = args.world.get_block_state_id(args.position);
+                Self::try_award_experience(args.world, args.position, state_id, player);
+            }
         }
     }
 
     /// Vanilla `tryAwardExperience`: a natural heart mined by a player in survival or adventure drops 20 to 24 xp.
     fn broken(&self, args: BrokenArgs<'_>) {
-        let props = CreakingHeartLikeProperties::from_state_id(args.state.id);
-        if props.natural
-            && !matches!(
-                args.player.gamemode.load(),
-                pumpkin_util::GameMode::Creative | pumpkin_util::GameMode::Spectator
-            )
-            && args.world.level_info.load().game_rules.block_drops
-        {
-            ExperienceOrbEntity::spawn(
-                args.world,
-                args.position.to_centered_f64(),
-                rand::random_range(20..=24),
-            );
-        }
+        Self::try_award_experience(args.world, args.position, args.state.id, args.player);
     }
 
     /// Vanilla `getAnalogOutputSignal`: the block entity's distance signal.

@@ -1,6 +1,6 @@
 //! Loot functions that are stored as JSON (`LootFunctionKind::Raw`): set_damage, set_enchantments,
 //! enchant_randomly, enchant_with_levels, set_potion, set_instrument, set_ominous_bottle_amplifier, set_name,
-//! set_components, copy_state, copy_components, filtered and exploration_map.
+//! set_components, copy_state, copy_components, filtered and exploration_map (the rest: `functions.rs`).
 //! Behaviour follows vanilla's `net.minecraft.world.level.storage.loot.functions` (including the order of random
 //! draws); verified against vanilla by `tools/parity/harnesses/loot_gen.py`.
 
@@ -17,19 +17,19 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::potion::Potion;
 use pumpkin_data::tag::RegistryKey;
-use pumpkin_util::loot_table::parser::provider;
+use pumpkin_util::loot_table::parser::{parse_functions, provider};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::random::RandomImpl;
 use serde_json::Value;
 
 use super::generation::{Generator, Stack};
 
-fn strip(name: &str) -> &str {
+pub(super) fn strip(name: &str) -> &str {
     name.strip_prefix("minecraft:").unwrap_or(name)
 }
 
 /// Members (registry names with namespace) of an `options`-style holder set: `#tag`, a single id or a list.
-fn holder_set(value: &Value, key: RegistryKey) -> Vec<String> {
+pub(super) fn holder_set(value: &Value, key: RegistryKey) -> Vec<String> {
     match value {
         Value::String(s) => {
             if let Some(tag) = s.strip_prefix('#') {
@@ -528,22 +528,11 @@ impl Generator<'_, '_> {
                 } else {
                     p.get("on_fail")
                 };
-                if let Some(b) = branch {
-                    let k = b
-                        .get("type")
-                        .and_then(Value::as_str)
-                        .map(strip)
-                        .unwrap_or_default();
-                    if k == "discard" {
-                        return false;
-                    }
-                    let params = b.to_string();
-                    return self.raw(k, &params, stack);
+                if let Some(branch) = branch {
+                    return self.apply_all(&parse_functions(branch), stack);
                 }
             }
-            other => {
-                tracing::debug!("Unsupported loot function {other}");
-            }
+            other => return self.extra_function(other, &p, stack),
         }
         true
     }

@@ -47,6 +47,7 @@ pub enum SensorType {
     BreezeAttackEntity,
     IsInWater,
     NearestAdult,
+    NearestAdultAnyType,
     NearestBed,
     VillagerBabies,
     VillagerHostiles,
@@ -69,6 +70,7 @@ impl SensorType {
             Self::BreezeAttackEntity => "minecraft:breeze_attack_entity_sensor",
             Self::IsInWater => "minecraft:is_in_water",
             Self::NearestAdult => "minecraft:nearest_adult",
+            Self::NearestAdultAnyType => "minecraft:nearest_adult_any_type",
             Self::NearestBed => "minecraft:nearest_bed",
             Self::VillagerBabies => "minecraft:villager_babies",
             Self::VillagerHostiles => "minecraft:villager_hostiles",
@@ -91,6 +93,7 @@ impl SensorType {
             | Self::BreezeAttackEntity
             | Self::IsInWater
             | Self::NearestAdult
+            | Self::NearestAdultAnyType
             | Self::NearestBed
             | Self::VillagerBabies
             | Self::VillagerHostiles => DEFAULT_SCAN_RATE,
@@ -112,6 +115,7 @@ impl SensorType {
             Self::BreezeAttackEntity => Box::new(breeze_attack_entity::BreezeAttackEntitySensor),
             Self::IsInWater => Box::new(is_in_water::IsInWaterSensor),
             Self::NearestAdult => Box::new(adult::AdultSensor),
+            Self::NearestAdultAnyType => Box::new(adult::AdultAnyTypeSensor),
             Self::NearestBed => Box::<nearest_bed::NearestBedSensor>::default(),
             Self::VillagerBabies => Box::new(villager_babies::VillagerBabiesSensor),
             Self::VillagerHostiles => Box::new(villager_hostiles::VillagerHostilesSensor),

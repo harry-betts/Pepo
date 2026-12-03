@@ -111,8 +111,13 @@ pub trait BlockBehaviour: Send + Sync {
     fn explode(&self, _args: ExplodeArgs<'_>) {}
 
     /// The part of vanilla `getDrops` that needs the block entity: an explosion is about to destroy the block.
-    /// `cause` is the explosion's direct source entity here.
-    fn before_exploded(&self, _args: ExplodeArgs<'_>) {}
+    /// `cause` is the explosion's direct source entity here, `indirect` its indirect one.
+    fn before_exploded(
+        &self,
+        _args: ExplodeArgs<'_>,
+        _indirect: Option<&Arc<dyn crate::entity::EntityBase>>,
+    ) {
+    }
 
     /// Vanilla `Block.playerWillDestroy` / `playerDestroy`: a player is about to break the block; it and its block
     /// entity are still in the world. A state change made here is what the loot table sees.

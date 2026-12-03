@@ -10,6 +10,8 @@ use pumpkin_data::poi_type::PoiType;
 use pumpkin_data::potion::Effect;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{PointOfInterestType, Taggable};
+use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::difficulty::Difficulty;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
@@ -924,6 +926,89 @@ pub struct Raids {
 }
 
 impl Raids {
+    /// The `data` compound of `raids.dat` (vanilla `Raids.CODEC`).
+    #[must_use]
+    pub fn to_nbt(&self) -> NbtCompound {
+        let raids = self
+            .raid_map
+            .iter()
+            .filter(|(_, raid)| !raid.is_stopped())
+            .map(|(&id, raid)| {
+                let mut c = NbtCompound::new();
+                c.put_int("id", id);
+                c.put_bool("started", raid.started);
+                c.put_bool("active", raid.active);
+                c.put_long("ticks_active", raid.ticks_active as i64);
+                c.put_int("raid_omen_level", raid.raid_omen_level);
+                c.put_int("groups_spawned", raid.groups_spawned);
+                c.put_int("cooldown_ticks", raid.raid_cooldown_ticks);
+                c.put_int("post_raid_ticks", raid.post_raid_ticks);
+                c.put_float("total_health", raid.total_health);
+                c.put_int("group_count", raid.num_groups);
+                c.put_string("status", raid.status.get_serialized_name().to_string());
+                let center = raid.center.0;
+                c.put("center", NbtTag::IntArray(vec![center.x, center.y, center.z]));
+                c.put_list(
+                    "heroes_of_the_village",
+                    raid.heroes_of_the_village
+                        .iter()
+                        .map(|&uuid| NbtTag::uuid(uuid))
+                        .collect(),
+                );
+                NbtTag::Compound(c)
+            })
+            .collect();
+        let mut data = NbtCompound::new();
+        data.put_list("raids", raids);
+        data.put_int("next_id", self.next_id);
+        data.put_int("tick", self.tick_counter as i32);
+        data
+    }
+
+    #[must_use]
+    pub fn from_nbt(data: &NbtCompound) -> Self {
+        let mut result = Self {
+            raid_map: HashMap::new(),
+            next_id: data.get_int("next_id").unwrap_or(0),
+            tick_counter: data.get_int("tick").unwrap_or(0).max(0) as u64,
+        };
+        for c in data
+            .get_list("raids")
+            .unwrap_or_default()
+            .iter()
+            .filter_map(NbtTag::extract_compound)
+        {
+            let (Some(id), Some(&[x, y, z])) = (c.get_int("id"), c.get_int_array("center")) else {
+                continue;
+            };
+            let mut raid = Raid::new(id, BlockPos::new(x, y, z), Difficulty::Peaceful);
+            raid.started = c.get_bool("started").unwrap_or(false);
+            raid.active = c.get_bool("active").unwrap_or(true);
+            raid.ticks_active = c.get_long("ticks_active").unwrap_or(0).max(0) as u64;
+            raid.raid_omen_level = c.get_int("raid_omen_level").unwrap_or(0);
+            raid.groups_spawned = c.get_int("groups_spawned").unwrap_or(0).clamp(0, 8);
+            raid.raid_cooldown_ticks = c.get_int("cooldown_ticks").unwrap_or(0);
+            raid.post_raid_ticks = c.get_int("post_raid_ticks").unwrap_or(0);
+            raid.total_health = c.get_float("total_health").unwrap_or(0.0);
+            // the wave tables have one entry per group count up to Hard
+            raid.num_groups = c.get_int("group_count").unwrap_or(0).clamp(0, 7);
+            raid.status = match c.get_string("status") {
+                Some("victory") => RaidStatus::Victory,
+                Some("loss") => RaidStatus::Loss,
+                Some("stopped") => RaidStatus::Stopped,
+                _ => RaidStatus::Ongoing,
+            };
+            raid.heroes_of_the_village = c
+                .get_list("heroes_of_the_village")
+                .unwrap_or_default()
+                .iter()
+                .filter_map(NbtTag::extract_uuid)
+                .collect();
+            result.raid_map.insert(id, raid);
+        }
+        result
+    }
+
     #[must_use]
     pub fn get(&self, raid_id: i32) -> Option<&Raid> {
         self.raid_map.get(&raid_id)
@@ -1036,10 +1121,29 @@ impl Raids {
             let Some(raider) = mob.as_raider() else {
                 continue;
             };
+            let living = &mob.get_mob_entity().living_entity;
+            let data = raider.get_raider_data();
+            // vanilla `Raider.readAdditionalSaveData`: a saved member re-enters its own wave without adding to the
+            // total health; a raid that no longer exists is forgotten
+            if data.loaded_in_raid.swap(false, Ordering::Relaxed)
+                && let Some(raid_id) = data.raid_id.load()
+            {
+                if let Some(raid) = self.raid_map.get_mut(&raid_id) {
+                    let uuid = entity.get_entity().entity_uuid;
+                    let wave = raider.get_wave();
+                    raid.group_raider_map.entry(wave).or_default().insert(uuid);
+                    if raider.is_patrol_leader() {
+                        raid.group_to_leader_map.insert(wave, uuid);
+                    }
+                    raid.update_bossbar(world);
+                } else {
+                    data.raid_id.store(None);
+                }
+                continue;
+            }
             if !raider.can_join_raid() {
                 continue;
             }
-            let living = &mob.get_mob_entity().living_entity;
             // vanilla `Raider.aiStep`: a raid member hunting a player or iron golem does not idle (once a second
             // here, far below the 2400 tick threshold)
             if raider.has_active_raid()

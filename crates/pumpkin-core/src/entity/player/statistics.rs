@@ -162,6 +162,15 @@ impl Statistics {
         self.dirty.insert((category as i32, stat));
     }
 
+    /// The value of a statistic named like in the data pack format (`minecraft:custom`, `minecraft:jump`).
+    #[must_use]
+    pub fn value_by_name(&self, category: &str, stat: &str) -> Option<i32> {
+        let category = category.strip_prefix("minecraft:").unwrap_or(category);
+        let category = CATEGORY_NAMES.iter().position(|name| *name == category)? as i32;
+        let stat = stat_id(category, stat)?;
+        Some(self.stats.get(&(category, stat)).copied().unwrap_or(0))
+    }
+
     #[must_use]
     pub fn get(&self, category: StatisticCategory, stat: i32) -> i32 {
         *self.stats.get(&(category as i32, stat)).unwrap_or(&0)

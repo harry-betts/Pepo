@@ -179,7 +179,11 @@ impl BlockBehaviour for BeehiveBlock {
     }
 
     /// Vanilla `BeehiveBlock.getDrops`: TNT, creepers and withers destroying the hive let the bees out first.
-    fn before_exploded(&self, args: ExplodeArgs<'_>) {
+    fn before_exploded(
+        &self,
+        args: ExplodeArgs<'_>,
+        _indirect: Option<&Arc<dyn crate::entity::EntityBase>>,
+    ) {
         let releases = args.cause.is_some_and(|source| {
             let entity_type = source.get_entity().entity_type;
             [

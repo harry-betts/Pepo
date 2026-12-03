@@ -229,7 +229,7 @@ pub struct BasicConfiguration {
     /// Set to 0 to disable spawn protection.
     pub spawn_protection: u32,
     /// Whether survival players may stay airborne (`allow-flight`). When off, a player or the
-    /// vehicle it controls is kicked after floating for about 80 ticks, as in vanilla.
+    /// vehicle it controls is kicked after floating for about 80 ticks, as in vanilla. Defaults to on (D175).
     #[serde(alias = "allow-flight")]
     pub allow_flight: bool,
     /// Milliseconds a single tick may take before the watchdog considers the server crashed
@@ -264,7 +264,7 @@ impl Default for BasicConfiguration {
             enforce_whitelist: false,
             accepts_transfers: true,
             spawn_protection: 16,
-            allow_flight: false,
+            allow_flight: true,
             max_tick_time: 60_000,
             pause_when_empty_seconds: 60,
         }

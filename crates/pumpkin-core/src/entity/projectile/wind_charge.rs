@@ -115,9 +115,11 @@ impl WindChargeEntity {
             pumpkin_data::particle::Particle::GustEmitterLarge,
             sound,
         );
-        if is_normal {
-            explosion = explosion.from_wind_charge();
-        }
+        explosion = if is_normal {
+            explosion.from_wind_charge()
+        } else {
+            explosion.from_breeze_charge()
+        };
         world.run_explosion(&explosion, position, power);
     }
 

@@ -90,22 +90,96 @@ fn scalar(value: &Value) -> Option<f64> {
         .or_else(|| value.get("value").and_then(Value::as_f64))
 }
 
-/// Parses a number provider (constant, uniform, binomial) from its JSON form.
+/// Number provider types that are evaluated from their JSON (`ContextIntProviderTypes`/`ContextFloatProviderTypes`).
+const EXPRESSION_PROVIDERS: &[&str] = &[
+    "abs",
+    "add",
+    "avg",
+    "ceil",
+    "conditional",
+    "cos",
+    "div",
+    "enchantment_level",
+    "environment_attribute",
+    "floor",
+    "floor_div",
+    "floor_mod",
+    "from_float",
+    "from_int",
+    "length",
+    "max",
+    "min",
+    "mod",
+    "mul",
+    "negate",
+    "number_dispatcher",
+    "pow",
+    "round",
+    "score",
+    "sin",
+    "sqrt",
+    "storage",
+    "sub",
+    "truncate",
+    "weighted_list",
+];
+
+/// Interns the JSON text of a provider or slot source so the descriptor types stay `Copy`; equal texts (data pack
+/// reloads) share one allocation.
+fn intern(text: String) -> &'static str {
+    static TEXTS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::LazyLock::new(Default::default);
+    let mut texts = TEXTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(known) = texts.get(text.as_str()) {
+        return known;
+    }
+    let leaked: &'static str = Box::leak(text.into_boxed_str());
+    texts.insert(leaked);
+    leaked
+}
+
+/// Parses a number provider from its JSON form.
 pub fn provider(value: &Value) -> Option<LootNumberProvider> {
+    let name = kind(value);
+    if EXPRESSION_PROVIDERS.contains(&name) {
+        return Some(LootNumberProvider::Expr(intern(value.to_string())));
+    }
     if let Some(value) = scalar(value) {
         return Some(LootNumberProvider::Constant(value));
     }
-    match kind(value) {
-        "uniform" | "" => Some(LootNumberProvider::Uniform {
-            min: scalar(value.get("min")?)?,
-            max: scalar(value.get("max")?)?,
-        }),
-        "binomial" => Some(LootNumberProvider::Binomial {
-            n: number(value.get("n")?)?,
-            probability: scalar(value.get("p")?)? as f32,
-        }),
+    let expression = || Some(LootNumberProvider::Expr(intern(value.to_string())));
+    match name {
+        "uniform" | "" => {
+            let (min, max) = (value.get("min")?, value.get("max")?);
+            match (scalar(min), scalar(max)) {
+                (Some(min), Some(max)) => Some(LootNumberProvider::Uniform { min, max }),
+                _ => expression(),
+            }
+        }
+        "binomial" => {
+            let (n, p) = (value.get("n")?, value.get("p")?);
+            match (number(n), scalar(p)) {
+                (Some(n), Some(p)) => Some(LootNumberProvider::Binomial {
+                    n,
+                    probability: p as f32,
+                }),
+                _ => expression(),
+            }
+        }
         _ => None,
     }
+}
+
+/// Parses an item modifier (one function object or an array of them), as nested in `sequence`, `filtered` and
+/// `modify_contents`.
+#[must_use]
+pub fn parse_functions(value: &Value) -> Vec<Function> {
+    Parser {
+        predicates: &|_: &str| None,
+    }
+    .function_list(value)
 }
 
 impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
@@ -186,6 +260,7 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
                     .and_then(Value::as_bool)
                     .unwrap_or(false),
             },
+            "slots" => EntryKind::Slots(value.get("slot_source")?.to_string()),
             "loot_table" => {
                 let table = value.get("value").or_else(|| value.get("name"))?;
                 if let Some(name) = table.as_str() {
@@ -354,6 +429,11 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
                     .and_then(|value| self.condition(&value, depth + 1))
                     .unwrap_or_else(|| Condition::Reference(name.to_owned()))
             }
+            "entity_scores"
+            | "int_value_check"
+            | "float_value_check"
+            | "enchantment_active_check"
+            | "environment_attribute_check" => Condition::Other(value.clone()),
             _ => return None,
         })
     }
@@ -464,9 +544,13 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
     }
 
     fn functions(&self, value: &Value) -> Vec<Function> {
-        let Some(functions) = value.get("modifier").or_else(|| value.get("functions")) else {
-            return Vec::new();
-        };
+        value
+            .get("modifier")
+            .or_else(|| value.get("functions"))
+            .map_or_else(Vec::new, |functions| self.function_list(functions))
+    }
+
+    fn function_list(&self, functions: &Value) -> Vec<Function> {
         many(functions)
             .iter()
             .filter_map(|function| {

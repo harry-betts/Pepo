@@ -60,6 +60,9 @@ pub struct EnderPearlEntity {
     /// Ticks this pearl has run, the clock of the ticket timeouts.
     ticks: AtomicI64,
     tickets: Mutex<Vec<PearlTicket>>,
+    /// Set once the owning player tracks this pearl: it is then saved in the player data
+    /// (vanilla `ServerPlayer.saveEnderPearls`), not in the entity chunk.
+    saved_with_player: AtomicBool,
 }
 
 impl EnderPearlEntity {
@@ -83,7 +86,13 @@ impl EnderPearlEntity {
             ticket_timer: AtomicI64::new(0),
             ticks: AtomicI64::new(0),
             tickets: Mutex::new(Vec::new()),
+            saved_with_player: AtomicBool::new(false),
         }
+    }
+
+    #[must_use]
+    pub fn is_saved_with_player(&self) -> bool {
+        self.saved_with_player.load(Ordering::Relaxed)
     }
 
     /// Vanilla `ThrownEnderpearl.tick` (end): a pearl owned by a player keeps the chunks around it loaded. A ticket is
@@ -105,13 +114,32 @@ impl EnderPearlEntity {
         if timer > 0 && chunk_now == chunk_before {
             return;
         }
-        if self
-            .get_owner_entity()
-            .is_none_or(|owner| owner.get_player().is_none())
-        {
+        let Some(owner) = self.get_owner_entity() else {
             return;
+        };
+        let Some(player) = owner.get_player() else {
+            return;
+        };
+        if let Some(pearl) = entity.world.load().get_entity_by_id(entity.entity_id) {
+            player.register_ender_pearl(&pearl);
+            self.saved_with_player.store(true, Ordering::Relaxed);
         }
-        let world = entity.world.load_full();
+        self.place_ticket(chunk_now, now);
+    }
+
+    /// A pearl restored at login: tracked by its owner again and its chunks ticketed at once
+    /// (vanilla `ServerPlayer.loadAndSpawnEnderPearl`).
+    pub fn restore_for(&self, player: &crate::entity::player::Player, pearl: &Arc<dyn EntityBase>) {
+        player.register_ender_pearl(pearl);
+        self.saved_with_player.store(true, Ordering::Relaxed);
+        self.place_ticket(
+            self.get_entity().chunk_pos.load(),
+            self.ticks.load(Ordering::Relaxed),
+        );
+    }
+
+    fn place_ticket(&self, chunk_now: Vector2<i32>, now: i64) {
+        let world = self.get_entity().world.load_full();
         let level = world.level.clone();
         let level_value = ChunkLoading::get_level_from_simulation_distance(PEARL_TICKET_RADIUS);
         {

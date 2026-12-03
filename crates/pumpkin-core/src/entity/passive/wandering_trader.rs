@@ -36,6 +36,7 @@ use crate::entity::ai::behavior::fleeing::{self, Flee};
 use crate::entity::ai::goal::escape_danger::EscapeDangerGoal;
 use crate::entity::ai::goal::interact::InteractGoal;
 use crate::entity::ai::goal::look_at_entity::LookAtEntityGoal;
+use crate::entity::ai::goal::move_towards_restriction::MoveTowardsRestrictionGoal;
 use crate::entity::ai::goal::swim::SwimGoal;
 use crate::entity::ai::goal::trade_with_player::TradeWithPlayerGoal;
 use crate::entity::ai::goal::use_item::UseItemGoal;
@@ -541,7 +542,8 @@ impl WanderingTraderEntity {
 
         if reward_exp {
             let position = self.get_entity().pos.load().add_raw(0.0, 0.5, 0.0);
-            ExperienceOrbEntity::spawn(world, position, reward_amount);
+            // vanilla adds one orb (`new ExperienceOrb`), not a split award
+            ExperienceOrbEntity::spawn_single(world, position, reward_amount);
         }
 
         if let Some(player) = world.get_player_by_uuid(player_uuid) {
@@ -1083,50 +1085,6 @@ impl Goal for WanderToPositionGoal {
                     self.speed_modifier,
                 ));
         }
-    }
-
-    fn controls(&self) -> Controls {
-        Controls::MOVE
-    }
-}
-
-pub struct MoveTowardsRestrictionGoal {
-    speed: f64,
-}
-
-impl MoveTowardsRestrictionGoal {
-    #[must_use]
-    pub const fn new(speed: f64) -> Self {
-        Self { speed }
-    }
-}
-
-impl Goal for MoveTowardsRestrictionGoal {
-    fn can_start(&mut self, mob: &dyn Mob) -> bool {
-        let mob_entity = mob.get_mob_entity();
-        mob_entity.has_position_target() && !mob_entity.is_in_position_target_range()
-    }
-
-    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
-        let mob_entity = mob.get_mob_entity();
-        !mob_entity.steered().navigator().is_idle()
-            && mob_entity.has_position_target()
-            && !mob_entity.is_in_position_target_range()
-    }
-
-    fn start(&mut self, mob: &dyn Mob) {
-        let mob_entity = mob.get_mob_entity();
-        let target = mob_entity.position_target.load();
-        let entity_pos = mob_entity.living_entity.entity.pos.load();
-        let dest = Vector3::new(
-            target.0.x as f64 + 0.5,
-            target.0.y as f64,
-            target.0.z as f64 + 0.5,
-        );
-        mob_entity
-            .steered()
-            .navigator()
-            .set_progress(NavigatorGoal::new(entity_pos, dest, self.speed));
     }
 
     fn controls(&self) -> Controls {
