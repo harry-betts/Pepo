@@ -802,33 +802,6 @@ impl BlockPlacer for RegionPlacer<'_> {
 }
 
 impl StructurePieceBase for RuinedPortalPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        use crate::generation::structure::persistence as saved;
-        saved::put_template_id(nbt, &self.template_name, self.template_position);
-        saved::put_rotation(nbt, "Rotation", self.place_settings.get_rotation());
-        saved::put_mirror(nbt, "Mirror", self.place_settings.get_mirror());
-        let placement = match self.vertical_placement {
-            VerticalPlacement::OnLandSurface => "on_land_surface",
-            VerticalPlacement::PartlyBuried => "partly_buried",
-            VerticalPlacement::OnOceanFloor => "on_ocean_floor",
-            VerticalPlacement::InMountain => "in_mountain",
-            VerticalPlacement::Underground => "underground",
-            VerticalPlacement::InNether => "in_nether",
-        };
-        nbt.put_string("VerticalPlacement", placement.to_string());
-        let mut properties = pumpkin_nbt::compound::NbtCompound::new();
-        properties.put_bool("cold", self.properties.cold);
-        properties.put_float("mossiness", self.properties.mossiness);
-        properties.put_bool("air_pocket", self.properties.air_pocket);
-        properties.put_bool("overgrown", self.properties.overgrown);
-        properties.put_bool("vines", self.properties.vines);
-        properties.put_bool(
-            "replace_with_blackstone",
-            self.properties.replace_with_blackstone,
-        );
-        nbt.put_compound("Properties", properties);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

@@ -638,18 +638,6 @@ impl MineShaftRoom {
 }
 
 impl StructurePieceBase for MineShaftRoom {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        nbt.put_int("MST", i32::from(matches!(self.shaft_type, MineshaftType::Mesa)));
-        let entrances = self
-            .child_entrance_boxes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-            .map(crate::generation::structure::persistence::box_tag)
-            .collect();
-        nbt.put_list("Entrances", entrances);
-    }
-
     fn place_in_region(
         &mut self,
         cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
@@ -1389,14 +1377,6 @@ impl MineShaftCorridor {
 }
 
 impl StructurePieceBase for MineShaftCorridor {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        nbt.put_int("MST", i32::from(matches!(self.shaft_type, MineshaftType::Mesa)));
-        nbt.put_bool("hr", self.has_rails);
-        nbt.put_bool("sc", self.spider_corridor);
-        nbt.put_bool("hps", self.has_placed_spider);
-        nbt.put_int("Num", self.num_sections);
-    }
-
     fn place_in_region(
         &mut self,
         cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
@@ -1845,15 +1825,6 @@ impl MineShaftCrossing {
 }
 
 impl StructurePieceBase for MineShaftCrossing {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        nbt.put_int("MST", i32::from(matches!(self.shaft_type, MineshaftType::Mesa)));
-        nbt.put_bool("tf", self.is_two_floored);
-        nbt.put_byte(
-            "D",
-            crate::generation::structure::persistence::direction_2d(self.direction),
-        );
-    }
-
     fn place_in_region(
         &mut self,
         cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
@@ -2103,10 +2074,6 @@ impl MineShaftStairs {
 }
 
 impl StructurePieceBase for MineShaftStairs {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        nbt.put_int("MST", i32::from(matches!(self.shaft_type, MineshaftType::Mesa)));
-    }
-
     fn place_in_region(
         &mut self,
         cache: &mut dyn crate::generation::proto_chunk::GenerationCache,

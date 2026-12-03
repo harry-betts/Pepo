@@ -112,7 +112,6 @@ impl StructureGenerator for ShipwreckGenerator {
         let template = get_template(template_name)?;
 
         let mut piece = ShipwreckPiece::new(template, position, rotation, self.is_beached);
-        piece.template_name = template_name;
 
         if piece.is_too_big_to_fit_in_world_gen_region() {
             let bb = piece.piece.bounding_box;
@@ -155,7 +154,6 @@ pub struct ShipwreckPiece {
     template_position: Vector3<i32>,
     is_beached: bool,
     height_adjusted: bool,
-    template_name: &'static str,
 }
 
 impl ShipwreckPiece {
@@ -181,7 +179,6 @@ impl ShipwreckPiece {
             template_position: position,
             is_beached,
             height_adjusted: false,
-            template_name: "",
         }
     }
 
@@ -249,14 +246,6 @@ impl ShipwreckPiece {
 }
 
 impl StructurePieceBase for ShipwreckPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        use crate::generation::structure::persistence as saved;
-        saved::put_template_id(nbt, self.template_name, self.template_position);
-        saved::put_rotation(nbt, "Rot", self.rotation);
-        nbt.put_bool("isBeached", self.is_beached);
-        nbt.put_bool("height_adjusted", self.height_adjusted);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

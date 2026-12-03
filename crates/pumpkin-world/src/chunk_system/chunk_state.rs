@@ -300,13 +300,6 @@ impl Chunk {
         let spawn_structures = crate::generation::structure::spawn_overrides::collect_spawn_structures(
             &proto_chunk,
         );
-        let mut custom_data = proto_chunk.saved_custom_data.clone();
-        if !crate::generation::structure::persistence::is_stored(&custom_data)
-            && let Some(structures) =
-                crate::generation::structure::persistence::collect_structures(&proto_chunk)
-        {
-            crate::generation::structure::persistence::store(&mut custom_data, structures);
-        }
         let sections = Self::build_level_sections(&proto_chunk, dimension);
         let heightmaps = Self::build_level_heightmaps(&proto_chunk, dimension.min_y);
 
@@ -346,7 +339,7 @@ impl Chunk {
             status: proto_chunk.stage.into(),
             blending_data: proto_chunk.blending_data,
             inhabited_time: AtomicU64::new(0),
-            custom_data: Mutex::new(custom_data),
+            custom_data: Mutex::new(NbtCompound::new()),
         };
         if let Some(tag) = spawn_structures {
             chunk.set_custom_data(

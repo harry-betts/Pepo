@@ -59,10 +59,6 @@ impl PrisonHallPiece {
 }
 
 impl StructurePieceBase for PrisonHallPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        crate::generation::structure::persistence::put_entry_door(nbt, &self.piece.entry_door);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

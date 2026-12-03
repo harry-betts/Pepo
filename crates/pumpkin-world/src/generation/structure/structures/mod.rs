@@ -83,14 +83,6 @@ pub trait StructurePieceBase: Send + Sync {
         false
     }
 
-    /// Vanilla `addAdditionalSaveData` (may also override the common `O`) for the saved `structures` compound.
-    fn save_data(&self, _nbt: &mut pumpkin_nbt::compound::NbtCompound) {}
-
-    /// `false` for helper pieces that have no vanilla counterpart.
-    fn is_saved(&self) -> bool {
-        true
-    }
-
     #[expect(clippy::too_many_arguments)]
     fn fill_openings(
         &self,
@@ -717,8 +709,6 @@ impl StructurePieceBase for StructurePiece {
 pub struct StructurePiecesCollector {
     pub pieces: Vec<Box<dyn StructurePieceBase>>,
     cached_box: Option<BlockBox>,
-    /// Chunk that owns the start (vanilla `StructureStart.chunkPos`), set by the start memo.
-    pub start_chunk: (i32, i32),
 }
 
 impl StructurePiecesCollector {
@@ -727,7 +717,6 @@ impl StructurePiecesCollector {
         Self {
             pieces: Vec::new(),
             cached_box: None,
-            start_chunk: (0, 0),
         }
     }
 

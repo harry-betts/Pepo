@@ -229,7 +229,6 @@ struct MansionTemplatePiece {
     template_position: Vector3<i32>,
     rotation: Rotation,
     mirror: TemplateMirror,
-    template_name: String,
 }
 
 impl MansionTemplatePiece {
@@ -260,7 +259,6 @@ impl MansionTemplatePiece {
             template_position: descriptor.position,
             rotation: descriptor.rotation,
             mirror: descriptor.mirror,
-            template_name: descriptor.template.clone(),
         })
     }
 
@@ -432,18 +430,6 @@ impl MansionTemplatePiece {
 }
 
 impl StructurePieceBase for MansionTemplatePiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        use crate::generation::structure::persistence as saved;
-        saved::put_template(nbt, &self.template_name, self.template_position);
-        saved::put_rotation(nbt, "Rot", self.rotation);
-        let mirror = match self.mirror {
-            TemplateMirror::None => Mirror::None,
-            TemplateMirror::LeftRight => Mirror::LeftRight,
-            TemplateMirror::FrontBack => Mirror::FrontBack,
-        };
-        saved::put_mirror(nbt, "Mi", mirror);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -504,10 +490,6 @@ impl MansionFoundationPiece {
 }
 
 impl StructurePieceBase for MansionFoundationPiece {
-    fn is_saved(&self) -> bool {
-        false
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

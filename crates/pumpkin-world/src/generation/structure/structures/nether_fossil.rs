@@ -258,12 +258,6 @@ impl NetherFossilPiece {
 }
 
 impl StructurePieceBase for NetherFossilPiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        use crate::generation::structure::persistence as saved;
-        saved::put_template_id(nbt, &self.template_name, self.template_position);
-        saved::put_rotation(nbt, "Rot", self.place_settings.get_rotation());
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

@@ -159,33 +159,9 @@ fn structure_references_are_rebuilt_when_resuming_generation() {
         unreachable!()
     };
 
-    // The vanilla `structures` compound survives an Anvil round trip, and a resumed chunk keeps it.
-    let reloaded = {
-        use crate::chunk::ChunkData;
-        let bytes = chunk_data.internal_to_bytes();
-        ChunkData::internal_from_bytes(&bytes, pumpkin_util::math::vector2::Vector2::new(-553, 174))
-            .expect("chunk parses")
-    };
-    let mut custom = reloaded
-        .custom_data
-        .lock()
-        .unwrap()
-        .clone();
-    let structures =
-        crate::generation::structure::persistence::take(&mut custom).expect("structures saved");
-    assert!(
-        structures
-            .get_compound("References")
-            .and_then(|references| references.get_long_array("minecraft:monument"))
-            .is_some_and(|chunks| !chunks.is_empty())
-    );
-
-    let resumed = ProtoChunk::from_chunk_data(&reloaded, &world_gen);
+    let resumed = ProtoChunk::from_chunk_data(&chunk_data, &world_gen);
     assert_eq!(resumed.stage, StagedChunkEnum::StructureReferences);
     assert!(resumed.has_structure(StructureKeys::Monument));
-    assert!(crate::generation::structure::persistence::is_stored(
-        &resumed.saved_custom_data
-    ));
 }
 
 #[test]

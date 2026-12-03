@@ -255,17 +255,6 @@ impl EndCityTemplatePiece {
 }
 
 impl StructurePieceBase for EndCityTemplatePiece {
-    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        use crate::generation::structure::persistence as saved;
-        saved::put_template(
-            nbt,
-            self.descriptor.template_name,
-            self.descriptor.template_position,
-        );
-        saved::put_rotation(nbt, "Rot", self.descriptor.rotation);
-        nbt.put_bool("OW", self.descriptor.overwrite);
-    }
-
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
