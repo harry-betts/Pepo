@@ -528,7 +528,14 @@ impl StructurePieceBase for MansionFoundationPiece {
                 }
                 for y in (bottom..self.y).rev() {
                     let state = chunk.get_block_state(&Vector3::new(x, y, z)).to_state();
-                    if !state.is_air() && !state.is_liquid() {
+                    // vanilla `liquid()`: water, lava and bubble column only, not waterlogged states
+                    let liquid = matches!(
+                        Block::from_state_id(state.id).id,
+                        pumpkin_data::BlockId::WATER
+                            | pumpkin_data::BlockId::LAVA
+                            | pumpkin_data::BlockId::BUBBLE_COLUMN
+                    );
+                    if !state.is_air() && !liquid {
                         break;
                     }
                     chunk.set_block_state(x, y, z, Block::COBBLESTONE.default_state);
