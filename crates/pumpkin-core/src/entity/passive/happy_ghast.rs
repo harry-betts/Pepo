@@ -96,6 +96,50 @@ impl HappyGhastEntity {
         );
     }
 
+    /// Vanilla `HappyGhast.scanPlayerAboveGhast`: someone standing on its back holds it still.
+    fn scan_player_above(&self) -> bool {
+        let entity = self.get_entity();
+        let world = entity.world.load();
+        let players = world.players.load();
+        if players.is_empty() {
+            return false;
+        }
+        let own = entity.bounding_box.load();
+        let (min, max) = (own.min, own.max);
+        players.iter().any(|player| {
+            let other = player.get_entity();
+            let pos = other.pos.load();
+            !player.is_spectator()
+                && pos.x >= min.x - 1.0
+                && pos.x < max.x + 1.0
+                && pos.y >= max.y - 1.0E-5
+                && pos.y < max.y + (max.y - min.y) / 2.0
+                && pos.z >= min.z - 1.0
+                && pos.z < max.z + 1.0
+                && other.get_vehicle().is_none_or(|vehicle| {
+                    vehicle.get_entity().entity_type != &EntityType::HAPPY_GHAST
+                })
+        })
+    }
+
+    /// Vanilla `HappyGhast.continuousHeal`: every second in rain or snow, else every 30 seconds.
+    fn continuous_heal(&self) {
+        let living = &self.mob_entity.living_entity;
+        let entity = self.get_entity();
+        if !living.is_alive() || living.health.load() >= living.get_max_health() {
+            return;
+        }
+        let world = entity.world.load();
+        let interval = if world.is_raining_at(&entity.block_pos.load()) {
+            20
+        } else {
+            600
+        };
+        if entity.tick_count.load(Ordering::Relaxed) % interval == 0 {
+            living.heal(1.0);
+        }
+    }
+
     fn sync_stay_still_flag(&self) {
         let stays_still = self.server_still_timeout.load(Ordering::Relaxed) > 0;
         self.stays_still.store(stays_still, Ordering::Relaxed);
@@ -276,21 +320,10 @@ impl Mob for HappyGhastEntity {
             self.sync_stay_still_flag();
         }
 
-        // Continuous healing
-        let entity = self.get_entity();
-        if entity.is_alive() {
-            let living = &self.mob_entity.living_entity;
-            let current_health = living.health.load();
-            let max_health = living.get_max_health();
-            if current_health < max_health {
-                let world = entity.world.load();
-                let ticks = world.get_world_age();
-                let heal_interval = 600;
-                if ticks % heal_interval == 0 {
-                    living.set_health(current_health + 1.0);
-                }
-            }
+        if self.scan_player_above() {
+            self.set_server_still_timeout(10);
         }
+        self.continuous_heal();
     }
 
     fn mob_init_data_tracker(&self) {

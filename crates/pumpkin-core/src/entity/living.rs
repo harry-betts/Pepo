@@ -1669,6 +1669,14 @@ impl LivingEntity {
         {
             return false;
         }
+        // `Spider.canBeAffected` (cave spiders too) and `Parched.canBeAffected`
+        if ((entity_type == &EntityType::SPIDER || entity_type == &EntityType::CAVE_SPIDER)
+            && effect.effect_type == &StatusEffect::POISON)
+            || (entity_type == &EntityType::PARCHED
+                && effect.effect_type == &StatusEffect::WEAKNESS)
+        {
+            return false;
+        }
 
         if entity_type.has_tag(&tag::EntityType::MINECRAFT_IMMUNE_TO_INFESTED) {
             effect.effect_type != &StatusEffect::INFESTED
@@ -1684,6 +1692,13 @@ impl LivingEntity {
 
     #[expect(clippy::too_many_lines)]
     pub fn add_effect(&self, effect: Effect) {
+        // Vanilla `WitherBoss.addEffect` / `EnderDragon.addEffect` always refuse (splash instant effects
+        // bypass `addEffect` and still apply).
+        if self.entity.entity_type == &EntityType::WITHER
+            || self.entity.entity_type == &EntityType::ENDER_DRAGON
+        {
+            return;
+        }
         if !self.can_be_affected(&effect) {
             return;
         }
@@ -2490,7 +2505,7 @@ impl LivingEntity {
         let levitation = self.get_effect(&StatusEffect::LEVITATION);
 
         if let Some(lev) = levitation {
-            velo.y += 0.05f64.mul_add(f64::from(lev.amplifier + 1), -velo.y) * 0.2;
+            velo.y += 0.05f64.mul_add(f64::from(i32::from(lev.amplifier) + 1), -velo.y) * 0.2;
         } else {
             velo.y -= self.get_effective_gravity(caller);
 
@@ -4318,7 +4333,8 @@ impl LivingEntity {
         if !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_RESISTANCE)
             && let Some(effect) = self.get_effect(&StatusEffect::RESISTANCE)
         {
-            let absorb_value = (effect.amplifier + 1) * 5;
+            // vanilla int math: Resistance V and above absorbs everything (u8 math would overflow)
+            let absorb_value = (i32::from(effect.amplifier) + 1) * 5;
             let absorb = 25 - absorb_value;
             let v = damage * absorb as f32;
             let old_damage = damage;
@@ -4394,6 +4410,21 @@ impl LivingEntity {
 
         // Check invulnerability before applying damage
         if self.entity.is_invulnerable_to(&damage_type, cause) {
+            return false;
+        }
+
+        // Vanilla `LivingEntity.isInvulnerableTo` -> `EnchantmentHelper.isImmuneToDamage`: Frost Walker's
+        // `damage_immunity` covers `burn_from_stepping` (magma blocks and campfires).
+        if damage_type.has_tag(&tag::DamageType::MINECRAFT_BURN_FROM_STEPPING)
+            && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY)
+            && self
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&EquipmentSlot::FEET)
+                .get_enchantment_level(&Enchantment::FROST_WALKER)
+                > 0
+        {
             return false;
         }
 

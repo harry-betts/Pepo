@@ -7,7 +7,7 @@ use crate::{
 };
 use pumpkin_data::data_component_impl::CookingFuelImpl;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::recipes::{CookingRecipeKind, CookingRecipeType};
+use pumpkin_data::recipes::CookingRecipeKind;
 use pumpkin_data::screen::WindowType;
 
 use crate::{
@@ -21,7 +21,7 @@ use crate::{
 use super::furnace_like_slot::{FurnaceLikeSlot, FurnaceLikeSlotType, FurnaceOutputSlot};
 
 #[must_use]
-pub fn can_smelt_item(item: &pumpkin_data::item::Item, window_type: WindowType) -> bool {
+pub fn can_smelt_item(item: &'static pumpkin_data::item::Item, window_type: WindowType) -> bool {
     let kind = match window_type {
         WindowType::Furnace => CookingRecipeKind::Smelting,
         WindowType::BlastFurnace => CookingRecipeKind::Blasting,
@@ -29,16 +29,7 @@ pub fn can_smelt_item(item: &pumpkin_data::item::Item, window_type: WindowType) 
         _ => return false,
     };
 
-    pumpkin_data::recipes::RECIPES_COOKING
-        .iter()
-        .any(|recipe| match (recipe, &kind) {
-            (CookingRecipeType::Smelting(r), CookingRecipeKind::Smelting)
-            | (CookingRecipeType::Blasting(r), CookingRecipeKind::Blasting)
-            | (CookingRecipeType::Smoking(r), CookingRecipeKind::Smoking) => {
-                r.ingredient.match_item(item)
-            }
-            _ => false,
-        })
+    crate::crafting::cooking::find_cooking_recipe(item, kind).is_some()
 }
 
 pub struct FurnaceLikeScreenHandler {

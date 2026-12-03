@@ -50,11 +50,11 @@ impl CommandExecutor for SpawnpointExecutor {
                 (block_pos, (0.0, 0.0))
             }
             SpawnpointMode::TargetsPos => {
-                let block_pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
+                let block_pos = BlockPosArgumentType::get_spawnable_pos(context, "pos")?;
                 (block_pos, (0.0, 0.0))
             }
             SpawnpointMode::TargetsPosRotation => {
-                let block_pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
+                let block_pos = BlockPosArgumentType::get_spawnable_pos(context, "pos")?;
                 let rot = RotationArgumentType::get(context, "rotation")?.rotation(&context.source);
                 (block_pos, (rot.x, rot.y))
             }

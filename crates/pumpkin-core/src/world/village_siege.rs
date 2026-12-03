@@ -156,7 +156,8 @@ fn find_random_spawn_pos(world: &Arc<World>, pos: BlockPos) -> Option<Vector3<f6
     for _ in 0..SPAWN_POS_ATTEMPTS {
         let x = pos.0.x + rng.random_range(0..SPAWN_POS_SPREAD) - SPAWN_POS_SPREAD / 2;
         let z = pos.0.z + rng.random_range(0..SPAWN_POS_SPREAD) - SPAWN_POS_SPREAD / 2;
-        let y = world.get_heightmap_height(ChunkHeightmapType::WorldSurface, x, z);
+        // Vanilla `getHeight` is the first free y above the top block.
+        let y = world.get_heightmap_height(ChunkHeightmapType::WorldSurface, x, z) + 1;
         let offset = BlockPos::new(x, y, z);
         if world.is_village(&offset)
             && world.level_info.load().difficulty != pumpkin_util::Difficulty::Peaceful

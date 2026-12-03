@@ -5969,12 +5969,14 @@ impl Player {
             tracing::debug!("damage {damage_type:?} on {} ignored: client not loaded", self.gameprofile.name);
             return false;
         }
-        // Vanilla `ServerPlayer.hurtServer` -> `canHarmPlayer`: team friendly fire.
+        // Vanilla `ServerPlayer.hurtServer` -> `canHarmPlayer`: the `pvp` rule (also for arrows and other
+        // player-caused damage) and team friendly fire.
         if let Some(attacker) = cause
             && attacker.get_player().is_some()
         {
             let this: &dyn crate::entity::EntityBase = self;
-            if !this.do_teams_allow_damage(attacker) {
+            if !self.world().level_info.load().game_rules.pvp || !this.do_teams_allow_damage(attacker)
+            {
                 return false;
             }
         }

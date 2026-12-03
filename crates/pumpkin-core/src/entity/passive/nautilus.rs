@@ -22,6 +22,7 @@ use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::{
     Entity, EntityBase,
+    ai::goal::{breed::BreedGoal, escape_danger::EscapeDangerGoal, tempt::TemptGoal},
     custom_sound::CustomSound,
     mob::{Mob, MobEntity, equipment::equip_on_target},
     passive::animal::Animal,
@@ -50,6 +51,19 @@ impl NautilusEntity {
         mob_entity.goals_selector.add_goal(
             4,
             Box::new(crate::entity::ai::goal::random_swimming::RandomSwimmingGoal::new(1.0, 10)),
+        );
+        // `NautilusAi`: panic, breeding and following food.
+        mob_entity
+            .goals_selector
+            .add_goal(0, EscapeDangerGoal::new(1.6));
+        mob_entity.goals_selector.add_goal(1, BreedGoal::new(0.4));
+        mob_entity.goals_selector.add_goal(
+            2,
+            Box::new(TemptGoal::with_tag(
+                1.3,
+                &pumpkin_data::tag::Item::MINECRAFT_NAUTILUS_FOOD,
+                false,
+            )),
         );
         let nautilus = Self {
             mob_entity,
@@ -172,6 +186,20 @@ impl Animal for NautilusEntity {
             || item_stack.item == &pumpkin_data::item::Item::SALMON
             || item_stack.item == &pumpkin_data::item::Item::TROPICAL_FISH
     }
+
+    /// Vanilla `Nautilus.getBreedOffspring`: the young of a tame parent belongs to its owner.
+    fn get_breed_offspring(&self, _partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
+        let entity = self.get_entity();
+        let baby = Self::new(Entity::new(
+            entity.world.load_full(),
+            entity.pos.load(),
+            entity.entity_type,
+        ));
+        if self.is_tame() {
+            baby.set_tame(true, self.owner.load());
+        }
+        baby
+    }
 }
 
 impl CustomSound for NautilusEntity {
@@ -229,6 +257,10 @@ impl Mob for NautilusEntity {
 
     fn is_tamed(&self) -> bool {
         self.is_tame()
+    }
+
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        Some(Self::get_ambient_sound(self))
     }
 
     fn get_owner_uuid(&self) -> Option<Uuid> {

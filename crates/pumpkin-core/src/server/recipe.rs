@@ -1,5 +1,6 @@
 use std::sync::{Arc, RwLock, Weak};
 
+use pumpkin_inventory::crafting::cooking;
 use pumpkin_inventory::crafting::recipe_provider::RecipeProvider;
 pub use pumpkin_protocol::codec::recipe::DynamicRecipe;
 
@@ -29,6 +30,7 @@ impl RecipeManager {
             .dynamic_recipes
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cooking::add_data_pack_recipe(&recipe);
         recipes.push(recipe);
     }
 
@@ -37,7 +39,10 @@ impl RecipeManager {
             .dynamic_recipes
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        recipes.extend(new_recipes);
+        for recipe in new_recipes {
+            cooking::add_data_pack_recipe(&recipe);
+            recipes.push(recipe);
+        }
     }
 
     pub fn set_recipes(&self, new_recipes: Vec<DynamicRecipe>) {
@@ -45,6 +50,7 @@ impl RecipeManager {
             .dynamic_recipes
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cooking::set_data_pack_recipes(&new_recipes);
         *recipes = new_recipes;
     }
 
@@ -54,6 +60,7 @@ impl RecipeManager {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         recipes.clear();
+        cooking::set_data_pack_recipes(&[]);
     }
 
     pub fn get_dynamic_recipes_internal(&self) -> Vec<DynamicRecipe> {

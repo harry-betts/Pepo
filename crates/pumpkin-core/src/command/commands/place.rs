@@ -77,6 +77,22 @@ static FEATURE_FAILED: CommandErrorType<1> = CommandErrorType::new(
     "commands.place.feature.failed",
 );
 
+/// The optional position argument (which has to be loaded), else the block of the source.
+fn position_argument(
+    context: &CommandContext,
+    name: &str,
+) -> Result<BlockPos, crate::command::errors::command_syntax_error::CommandSyntaxError> {
+    if context.arguments.contains_key(name) {
+        return BlockPosArgumentType::get_loaded_block_pos(context, name);
+    }
+    let p = context.source.position;
+    Ok(BlockPos::new(
+        p.x.floor() as i32,
+        p.y.floor() as i32,
+        p.z.floor() as i32,
+    ))
+}
+
 const CHUNK_DIM: i32 = 16;
 
 /// Clamps a world Y into valid chunk bounds, placing the surface one block below the target.
@@ -160,10 +176,7 @@ impl CommandExecutor for PlaceTemplateExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let template_name = context.get_argument::<String>("template")?.clone();
 
-        let block_pos = BlockPosArgumentType::get_block_pos(context, "pos").unwrap_or_else(|_| {
-            let p = context.source.position;
-            BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
-        });
+        let block_pos = position_argument(context, "pos")?;
 
         let display_name = if template_name.contains(':') {
             template_name.clone()
@@ -262,11 +275,7 @@ impl CommandExecutor for PlaceJigsawExecutor {
         let target = context.get_argument::<Identifier>("target")?.to_string();
         let max_depth = *context.get_argument::<i32>("max_depth")?;
 
-        let block_pos =
-            BlockPosArgumentType::get_block_pos(context, "position").unwrap_or_else(|_| {
-                let p = context.source.position;
-                BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
-            });
+        let block_pos = position_argument(context, "position")?;
 
         let (_piece_count, placer) = {
             let seed = hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64;
@@ -358,10 +367,7 @@ impl CommandExecutor for PlaceStructureExecutor {
 
         let structure = Structure::get(&key);
 
-        let block_pos = BlockPosArgumentType::get_block_pos(context, "pos").unwrap_or_else(|_| {
-            let p = context.source.position;
-            BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
-        });
+        let block_pos = position_argument(context, "pos")?;
 
         // vanilla `PlaceCommand` builds the start with the level seed and the chunk's large-feature seed
         let seed = match &*context.world().level.world_gen() {
@@ -779,10 +785,7 @@ impl CommandExecutor for PlaceFeatureExecutor {
                 FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
             })?;
 
-        let block_pos = BlockPosArgumentType::get_block_pos(context, "pos").unwrap_or_else(|_| {
-            let p = context.source.position;
-            BlockPos::new(p.x as i32, p.y as i32, p.z as i32)
-        });
+        let block_pos = position_argument(context, "pos")?;
 
         // Live-world mode (vanilla `/place feature` places in the real chunks): a sculk patch sequence runs its patch
         // over the loaded world, neighbouring chunks included.

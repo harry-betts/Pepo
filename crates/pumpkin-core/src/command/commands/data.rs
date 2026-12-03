@@ -620,7 +620,7 @@ impl TargetKind {
                 Ok(Box::new(EntityDataAccessor::new(entity)))
             }
             Self::Block => {
-                let pos = BlockPosArgumentType::get_block_pos(context, prefix)?;
+                let pos = BlockPosArgumentType::get_loaded_block_pos(context, prefix)?;
                 let world = context.world().clone();
                 let accessor = BlockDataAccessor::new(pos, world)?;
                 Ok(Box::new(accessor))

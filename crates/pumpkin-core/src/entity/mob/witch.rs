@@ -1,6 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Weak};
 
+use crate::entity::attributes::{Modifier, ModifierOperation};
+use pumpkin_data::attributes::Attributes;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::effect::StatusEffect;
@@ -53,6 +55,8 @@ fn create_potion_stack(item: &'static Item, potion: &'static Potion) -> ItemStac
     ));
     stack
 }
+
+const SPEED_MODIFIER_DRINKING_ID: &str = "minecraft:drinking";
 
 /// Vanilla `NearestHealableRaiderTargetGoal.DEFAULT_COOLDOWN` through `reducedTickDelay`.
 const HEAL_COOLDOWN: i32 = 100;
@@ -207,6 +211,19 @@ impl WitchEntity {
 
     pub fn set_drinking_potion(&self, drinking: bool) {
         self.drinking_potion.store(drinking, Ordering::Relaxed);
+        // vanilla `SPEED_MODIFIER_DRINKING`: -0.25 while drinking
+        self.mob_entity
+            .living_entity
+            .update_attribute(&Attributes::MOVEMENT_SPEED, |speed| {
+                speed.remove_modifier(SPEED_MODIFIER_DRINKING_ID);
+                if drinking {
+                    speed.add_or_replace_modifier(Modifier {
+                        id: SPEED_MODIFIER_DRINKING_ID.to_string(),
+                        amount: -0.25,
+                        operation: ModifierOperation::Add,
+                    });
+                }
+            });
         self.mob_entity
             .living_entity
             .entity

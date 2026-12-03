@@ -9,6 +9,7 @@ use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
 
+use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
@@ -20,6 +21,13 @@ use crate::entity::{
     mob::{Mob, MobEntity, MobMetadata, hoglin::throw_target},
 };
 use crate::world::World;
+
+fn is_zoglin_prey(_zoglin: &dyn Mob, target: &LivingEntity, _world: &World) -> bool {
+    let entity_type = target.entity.entity_type;
+    entity_type != &EntityType::ZOGLIN
+        && entity_type != &EntityType::CREEPER
+        && entity_type != &EntityType::ARMOR_STAND
+}
 
 pub struct ZoglinEntity {
     pub mob_entity: MobEntity,
@@ -78,19 +86,11 @@ impl ZoglinEntity {
 
             let target_selector = &mob_arc.mob_entity.target_selector;
             target_selector.add_goal(1, Box::new(RevengeGoal::new(true)));
+            // vanilla `ZoglinAi.isTargetable`: any attackable living entity but zoglins and creepers
             target_selector.add_goal(
                 2,
-                Box::new(ActiveTargetGoal::new(
-                    &mob_arc.mob_entity,
-                    &EntityType::PLAYER,
-                    10,
-                    true,
-                    false,
-                    Some(|target: &LivingEntity, _world: &World| {
-                        target.entity.entity_type != &EntityType::ZOGLIN
-                            && target.entity.entity_type != &EntityType::CREEPER
-                    }),
-                )),
+                ActiveTargetGoal::with_default(&mob_arc.mob_entity, TargetMatch::Any, true)
+                    .selecting(is_zoglin_prey),
             );
         };
 
@@ -117,6 +117,14 @@ impl ZoglinEntity {
 impl Mob for ZoglinEntity {
     fn mob_play_step_sound(&self, _pos: &BlockPos, _state: &BlockState) {
         self.play_entity_sound(Sound::EntityZoglinStep, 0.15, 1.0);
+    }
+
+    fn get_ambient_sound(&self) -> Option<Sound> {
+        Some(if self.mob_entity.get_target().is_some() {
+            Sound::EntityZoglinAngry
+        } else {
+            Sound::EntityZoglinAmbient
+        })
     }
 
     fn mob_metadata(&self) -> Option<MobMetadata> {

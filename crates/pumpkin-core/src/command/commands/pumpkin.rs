@@ -536,11 +536,6 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             .then(literal("contributors").executes(ContributorsExecutor))
             .executes(Executor),
     );
-    dispatcher.register(
-        command("version", DESCRIPTION)
-            .requires(PERMISSION)
-            .executes(Executor),
-    );
 }
 
 #[cfg(test)]
