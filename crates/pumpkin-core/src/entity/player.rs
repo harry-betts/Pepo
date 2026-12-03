@@ -640,6 +640,8 @@ pub struct Player {
     pub open_container: AtomicCell<Option<u64>>,
     /// The block position of the currently open container screen (if any).
     pub open_container_pos: AtomicCell<Option<BlockPos>>,
+    /// Entity id of the vehicle whose container screen is open.
+    pub open_vehicle: AtomicCell<Option<i32>>,
     /// Sync id and Bedrock equipment slot of an open mount screen.
     bedrock_mount_screen: AtomicCell<Option<(u8, usize)>>,
     /// The village position where Raid Omen was triggered.
@@ -1016,6 +1018,7 @@ impl Player {
             fall_fly_ticks: AtomicI32::new(0),
             open_container: AtomicCell::new(None),
             open_container_pos: AtomicCell::new(None),
+            open_vehicle: AtomicCell::new(None),
             bedrock_mount_screen: AtomicCell::new(None),
             raid_omen_position: AtomicCell::new(None),
             entered_lava_pos: AtomicCell::new(None),
@@ -3148,10 +3151,7 @@ impl Player {
             && let Some(sign) =
                 crate::block::entities::sign::SignEntityRef::from_block_entity(&*block_entity)
         {
-            *sign
-                .currently_editing_player()
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(self.gameprofile.id);
+            sign.currently_editing_player().set(Some(self.gameprofile.id));
         }
         self.try_enqueue_packet_editioned(
             &COpenSignEditor::new(location, is_front_text),
@@ -3417,7 +3417,8 @@ impl Player {
             let is_invalid = current_screen_handler
                 .try_lock()
                 .is_ok_and(|screen_handler| !screen_handler.can_use(self))
-                || self.block_container_out_of_reach();
+                || self.block_container_out_of_reach()
+                || self.vehicle_container_gone();
 
             if is_invalid {
                 if let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id) {
@@ -4430,6 +4431,30 @@ impl Player {
             let dz = f64::from(pos.0.z) + 0.5 - self.position().z;
             dx * dx + dy * dy + dz * dz > 64.0
         }
+    }
+
+    /// Vanilla `ContainerEntity.isChestVehicleStillValid`: not removed and within the entity
+    /// interaction range plus 4.
+    fn vehicle_container_gone(&self) -> bool {
+        let Some(id) = self.open_vehicle.load() else {
+            return false;
+        };
+        let Some(vehicle) = self.world().get_entity_by_id(id) else {
+            return true;
+        };
+        let entity = vehicle.get_entity();
+        if entity.is_removed() {
+            return true;
+        }
+        let eye = self.eye_position();
+        let aabb = entity.bounding_box.load();
+        let dx = (aabb.min.x - eye.x).max(eye.x - aabb.max.x).max(0.0);
+        let dy = (aabb.min.y - eye.y).max(eye.y - aabb.max.y).max(0.0);
+        let dz = (aabb.min.z - eye.z).max(eye.z - aabb.max.z).max(0.0);
+        let range = self.living_entity.get_attribute_value(
+            &pumpkin_data::attributes::Attributes::ENTITY_INTERACTION_RANGE,
+        ) + 4.0;
+        dx * dx + dy * dy + dz * dz >= range * range
     }
 
     pub fn eye_position(&self) -> Vector3<f64> {
@@ -7564,6 +7589,7 @@ impl Player {
             .unwrap_or_else(std::sync::PoisonError::into_inner) =
             self.player_screen_handler.clone();
         self.open_container_pos.store(None);
+        self.open_vehicle.store(None);
         self.bedrock_mount_screen.store(None);
     }
 

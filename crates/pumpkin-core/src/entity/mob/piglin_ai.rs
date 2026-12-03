@@ -210,6 +210,7 @@ impl PiglinAi {
         match activity {
             PiglinActivity::AdmireItem => Sound::EntityPiglinAdmiringItem,
             PiglinActivity::Celebrate => Sound::EntityPiglinCelebrate,
+            PiglinActivity::Avoid => Sound::EntityPiglinRetreat,
             _ if Self::sees_player_holding_loved_item(piglin) => Sound::EntityPiglinJealous,
             _ if piglin.is_near_repellent() => Sound::EntityPiglinRetreat,
             _ => Sound::EntityPiglinAmbient,

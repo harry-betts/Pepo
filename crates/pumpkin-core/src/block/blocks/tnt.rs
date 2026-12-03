@@ -28,6 +28,15 @@ pub struct TNTBlock;
 impl TNTBlock {
     /// Vanilla `TntBlock.prime` plus the block removal its callers do.
     pub fn prime(world: &Arc<World>, location: &BlockPos) -> bool {
+        Self::prime_by(world, location, None)
+    }
+
+    /// [`Self::prime`] with the entity that lit it.
+    pub fn prime_by(
+        world: &Arc<World>,
+        location: &BlockPos,
+        owner: Option<&dyn EntityBase>,
+    ) -> bool {
         if !world.level_info.load().game_rules.tnt_explodes {
             return false;
         }
@@ -43,7 +52,9 @@ impl TNTBlock {
             return false;
         };
 
-        if Self::spawn_primed(world, location) {
+        if let Some(tnt) = Self::prepare(world, location) {
+            tnt.set_owner(owner);
+            Self::ignite(world, location, tnt);
             return true;
         }
 
@@ -121,7 +132,7 @@ impl BlockBehaviour for TNTBlock {
             return BlockActionResult::PassToDefaultBlockAction;
         }
 
-        if Self::prime(args.world, args.position) {
+        if Self::prime_by(args.world, args.position, Some(args.player.as_ref())) {
             if args.player.gamemode.load() != GameMode::Creative {
                 if item_id == Item::FLINT_AND_STEEL.id {
                     let _ = args.item_stack.damage_item(1);
@@ -167,7 +178,8 @@ impl BlockBehaviour for TNTBlock {
 
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
         if args.projectile.get_entity().is_on_fire() {
-            Self::prime(args.world, args.position);
+            let owner = args.projectile.get_owner_entity();
+            Self::prime_by(args.world, args.position, owner.as_deref());
         }
     }
 
@@ -182,6 +194,7 @@ impl BlockBehaviour for TNTBlock {
             args.world,
             TNTEntity::DEFAULT_FUSE,
         ));
+        tnt.set_owner(args.cause.map(|cause| &**cause));
         args.world.spawn_entity(tnt);
     }
 

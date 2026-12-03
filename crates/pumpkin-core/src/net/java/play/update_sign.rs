@@ -63,10 +63,7 @@ impl JavaClient {
         ];
 
         text.set_client_messages(&new_messages);
-        *sign_entity
-            .currently_editing_player()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        sign_entity.currently_editing_player().set(None);
         world.update_block_entity(&block_entity);
     }
 }

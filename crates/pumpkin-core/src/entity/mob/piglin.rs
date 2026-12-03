@@ -25,6 +25,7 @@ use crate::entity::ai::target_predicate::TargetPredicate;
 use crate::plugin::api::events::entity::entity_target::TargetReason;
 use crate::entity::item::ItemEntity;
 use crate::entity::living::LivingEntity;
+use crate::entity::mob::retreat::{self, AvoidMemory, RetreatGoal};
 use crate::entity::mob::{MobMetadata, equipment as mob_equipment};
 use crate::entity::player::Player;
 use crate::entity::{
@@ -49,6 +50,7 @@ pub enum PiglinActivity {
     AdmireItem,
     Fight,
     Celebrate,
+    Avoid,
 }
 
 pub struct PiglinEntity {
@@ -74,6 +76,8 @@ pub struct PiglinEntity {
     pub activity: AtomicCell<PiglinActivity>,
     /// Brain memory `angry_at` and its remaining ticks.
     angry_at: Mutex<Option<(uuid::Uuid, i32)>>,
+    /// Brain memory `avoid_target`.
+    avoid: AvoidMemory,
 }
 
 /// Vanilla `StartAttacking` on the `angry_at` memory (`PiglinAi.findNearestValidAttackTarget`).
@@ -132,6 +136,11 @@ impl Goal for AngryAtGoal {
 
 /// Vanilla `MeleeAttack.create(..)` does not run while the mob holds a usable projectile weapon (a crossbow): the crossbow
 /// attack behaviour owns the fight then.
+fn avoid_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
+    let piglin = mob.cast_any().downcast_ref::<PiglinEntity>()?;
+    piglin.avoid.get(piglin)
+}
+
 fn not_holding_crossbow(mob: &dyn Mob) -> bool {
     let equipment = mob.get_mob_entity().living_entity.entity_equipment.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     equipment.get(&EquipmentSlot::MAIN_HAND).item.id != Item::CROSSBOW.id
@@ -168,6 +177,7 @@ impl PiglinEntity {
             near_repellent: AtomicBool::new(false),
             activity: AtomicCell::new(PiglinActivity::Idle),
             angry_at: Mutex::new(None),
+            avoid: AvoidMemory::default(),
         };
         let mob_arc = Arc::new(piglin);
         mob_arc.mob_entity.set_can_pick_up_loot(true);
@@ -181,6 +191,7 @@ impl PiglinEntity {
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
             goal_selector.add_goal(1, Box::new(OpenDoorGoal::new(true)));
+            goal_selector.add_goal(1, Box::new(RetreatGoal::new(avoid_target, 1.0, 12.0)));
             goal_selector.add_goal(
                 2,
                 Box::new(GoToWantedItemGoal::new(Arc::downgrade(&mob_arc), 1.0)),
@@ -239,7 +250,10 @@ impl PiglinEntity {
                     false,
                     Some(move |target: &LivingEntity, _world: &World| {
                         // vanilla `Hoglin.canBeHunted()`: only an adult hoglin is hunted
-                        !target.is_baby() && piglin_clone.is_adult() && piglin_clone.can_hunt()
+                        !target.is_baby()
+                            && piglin_clone.is_adult()
+                            && piglin_clone.can_hunt()
+                            && !piglin_clone.avoid.is_set()
                     }),
                 )),
             );
@@ -729,6 +743,8 @@ impl PiglinEntity {
             PiglinActivity::AdmireItem
         } else if self.has_attack_target() {
             PiglinActivity::Fight
+        } else if self.avoid.is_set() {
+            PiglinActivity::Avoid
         } else if self.celebration_timer.load(Ordering::Relaxed) > 0 {
             PiglinActivity::Celebrate
         } else {
@@ -890,6 +906,88 @@ impl PiglinEntity {
         if attacker_entity.entity_type.id == EntityType::PLAYER.id {
             self.admiring_disabled_timer
                 .store(PiglinAi::ADMIRING_DISABLED_DURATION, Ordering::Relaxed);
+        }
+        // `PiglinAi.wasHurtBy`: another kind of attacker ends the current retreat.
+        if self
+            .avoid
+            .get(self)
+            .is_some_and(|threat| threat.get_entity().entity_type != attacker_entity.entity_type)
+        {
+            self.avoid.clear();
+        }
+        let world = self.get_entity().world.load();
+        let Some(attacker) = retreat::resolve(&world, attacker_entity.entity_uuid) else {
+            return;
+        };
+        if self.is_baby() {
+            self.forget_targets();
+            self.avoid.set(self, attacker.as_ref(), PiglinAi::BABY_FLEE_DURATION);
+        } else if attacker.get_entity().entity_type == &EntityType::HOGLIN
+            && self.hoglins_outnumber_piglins()
+        {
+            self.avoid_and_stop_hunting(attacker.as_ref());
+            for other in retreat::visible_adults(self, &[&EntityType::PIGLIN]) {
+                if let Some(piglin) = other.cast_any().downcast_ref::<Self>() {
+                    let candidates = [
+                        piglin.avoid.get(piglin),
+                        piglin.mob_entity.get_target(),
+                        Some(attacker.clone()),
+                    ];
+                    if let Some(nearest) =
+                        retreat::nearest(piglin, candidates.into_iter().flatten())
+                    {
+                        piglin.avoid_and_stop_hunting(nearest.as_ref());
+                    }
+                }
+            }
+        }
+    }
+
+    /// `PiglinAi.hoglinsOutnumberPiglins`.
+    fn hoglins_outnumber_piglins(&self) -> bool {
+        let piglins = retreat::visible_adults(
+            self,
+            &[&EntityType::PIGLIN, &EntityType::PIGLIN_BRUTE],
+        )
+        .len()
+            + 1;
+        retreat::visible_adults(self, &[&EntityType::HOGLIN]).len() > piglins
+    }
+
+    fn forget_targets(&self) {
+        self.set_angry_at(None);
+        self.mob_entity.set_target(None);
+        self.mob_entity.steered().navigator().stop();
+    }
+
+    /// `PiglinAi.setAvoidTargetAndDontHuntForAWhile`.
+    fn avoid_and_stop_hunting(&self, threat: &dyn EntityBase) {
+        self.forget_targets();
+        self.avoid.set(self, threat, retreat::retreat_ticks());
+        self.hunt_cooldown_timer.store(
+            rand::random_range(
+                PiglinAi::MIN_TIME_BETWEEN_HUNTS..=PiglinAi::MAX_TIME_BETWEEN_HUNTS,
+            ),
+            Ordering::Relaxed,
+        );
+    }
+
+    /// `PiglinAi.wantsToStopFleeing`; while fleeing nothing is attacked.
+    fn tick_retreat(&self) {
+        if !self.avoid.is_set() {
+            return;
+        }
+        let Some(threat) = self.avoid.get(self) else {
+            return;
+        };
+        let tick = self.get_entity().tick_count.load(Ordering::Relaxed);
+        if tick % 10 == 0
+            && threat.get_entity().entity_type == &EntityType::HOGLIN
+            && !self.hoglins_outnumber_piglins()
+        {
+            self.avoid.clear();
+        } else {
+            self.mob_entity.set_target(None);
         }
     }
 
@@ -1208,6 +1306,7 @@ impl Mob for PiglinEntity {
         }
 
         self.tick_anger(&world);
+        self.tick_retreat();
         let tick = world.get_world_age() + i64::from(entity.entity_id);
         if tick.rem_euclid(PiglinAi::SENSOR_SCAN_INTERVAL) == 0 {
             self.tick_sensors();

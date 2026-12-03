@@ -234,6 +234,17 @@ impl ArmadilloEntity {
     }
 
     pub fn brush_off_scute(&self, player: &Player, item_stack: &mut ItemStack) -> bool {
+        if !self.shed_brushed_scute(item_stack) {
+            return false;
+        }
+        if player.gamemode.load() != pumpkin_util::GameMode::Creative {
+            let _ = item_stack.damage_item(16);
+        }
+        true
+    }
+
+    /// `brushOffScute` without the tool wear, which differs for players and dispensers.
+    pub fn shed_brushed_scute(&self, item_stack: &ItemStack) -> bool {
         if self.is_baby() || !self.get_entity().is_alive() {
             return false;
         }
@@ -257,9 +268,6 @@ impl ArmadilloEntity {
             }
         }
         world.play_sound(Sound::EntityArmadilloBrush, SoundCategory::Neutral, &pos);
-        if player.gamemode.load() != pumpkin_util::GameMode::Creative {
-            let _ = item_stack.damage_item(16);
-        }
         true
     }
 

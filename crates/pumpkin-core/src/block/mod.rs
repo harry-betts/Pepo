@@ -296,6 +296,8 @@ pub struct OnEntityStepArgs<'a> {
 }
 
 pub struct ExplodeArgs<'a> {
+    /// Vanilla `Explosion.getIndirectSourceEntity`.
+    pub cause: Option<&'a Arc<dyn crate::entity::EntityBase>>,
     pub world: &'a Arc<World>,
     pub block: &'a Block,
     pub position: &'a BlockPos,

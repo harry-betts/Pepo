@@ -5147,6 +5147,23 @@ impl World {
         self.run_explosion(&explosion, position, power);
     }
 
+    /// `PrimedTnt.explode`: the TNT is the direct source, its owner the cause.
+    pub fn explode_tnt(
+        self: &Arc<Self>,
+        source: Arc<dyn EntityBase>,
+        owner: Option<Arc<dyn EntityBase>>,
+        position: Vector3<f64>,
+        power: f32,
+    ) {
+        let block_interaction = self.get_block_interaction(ExplosionInteraction::Tnt);
+        let mut explosion =
+            Explosion::new(power, position, block_interaction).with_direct_source(source);
+        if let Some(owner) = owner {
+            explosion = explosion.with_owner(owner);
+        }
+        self.run_explosion(&explosion, position, power);
+    }
+
     pub fn explode_with_calculator(
         self: &Arc<Self>,
         position: Vector3<f64>,

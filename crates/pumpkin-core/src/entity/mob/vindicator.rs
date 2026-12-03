@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Weak};
 
 use pumpkin_data::entity::EntityType;
@@ -6,7 +7,9 @@ use pumpkin_nbt::compound::NbtCompound;
 
 use crate::entity::ai::behavior::fleeing::{self, Flee};
 use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::goal::active_target::ActiveTargetGoal;
 use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::living::LivingEntity;
 use crate::entity::{
     Entity,
     ai::goal::{
@@ -23,6 +26,7 @@ use crate::entity::{
         },
     },
 };
+use crate::world::World;
 
 const VINDICATOR_FLEES: &[Flee] = &[raider::flee_creaking(1, 1.0, 1.2)];
 
@@ -32,9 +36,38 @@ const VINDICATOR_HUNTS: &[Hunt] = &[
     Hunt::new(3, TargetMatch::Type(&EntityType::IRON_GOLEM), true),
 ];
 
+/// A vindicator named "Johnny" stays Johnny, even when renamed.
+fn is_johnny(mob: &dyn Mob) -> bool {
+    let Some(vindicator) = mob.cast_any().downcast_ref::<VindicatorEntity>() else {
+        return false;
+    };
+    if vindicator.johnny.load(Relaxed) {
+        return true;
+    }
+    let name = vindicator
+        .mob_entity
+        .living_entity
+        .entity
+        .custom_name
+        .load();
+    let named = (**name)
+        .clone()
+        .is_some_and(|name| name.get_text() == "Johnny");
+    if named {
+        vindicator.johnny.store(true, Relaxed);
+    }
+    named
+}
+
+/// `LivingEntity.attackable`: armor stands are not.
+fn johnny_prey(_vindicator: &dyn Mob, target: &LivingEntity, _world: &World) -> bool {
+    target.entity.entity_type != &EntityType::ARMOR_STAND
+}
+
 pub struct VindicatorEntity {
     pub mob_entity: MobEntity,
     pub raider_data: RaiderData,
+    johnny: AtomicBool,
 }
 
 impl VindicatorEntity {
@@ -44,6 +77,7 @@ impl VindicatorEntity {
         let vindicator = Self {
             mob_entity,
             raider_data: RaiderData::default(),
+            johnny: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(vindicator);
         let mob_weak: Weak<dyn Mob> = {
@@ -74,7 +108,13 @@ impl VindicatorEntity {
             let target_selector = &mob_arc.mob_entity.target_selector;
             target_selector.add_goal(1, raider::revenge_goal());
             hunting::apply(target_selector, &mob_arc.mob_entity, VINDICATOR_HUNTS);
-            // TODO: VindicatorJohnnyAttackGoal at 4.
+            target_selector.add_goal(
+                4,
+                ActiveTargetGoal::with_default(&mob_arc.mob_entity, TargetMatch::Any, true)
+                    .every(0)
+                    .selecting(johnny_prey)
+                    .gated_by(is_johnny),
+            );
         };
 
         mob_arc
@@ -96,10 +136,16 @@ impl Mob for VindicatorEntity {
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         self.write_raider_nbt(nbt);
+        if self.johnny.load(Relaxed) {
+            nbt.put_bool("Johnny", true);
+        }
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         self.read_raider_nbt(nbt);
+        if let Some(johnny) = nbt.get_bool("Johnny") {
+            self.johnny.store(johnny, Relaxed);
+        }
     }
 }
 

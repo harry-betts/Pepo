@@ -2228,15 +2228,13 @@ impl LivingEntity {
 
         if client_controlled {
             let simulated = caller.get_entity().is_alive()
-                && caller
-                    .get_controlling_passenger()
-                    .is_some_and(|rider| {
-                        rider.get_player().is_some_and(|player| {
-                            caller
-                                .get_mob()
-                                .is_some_and(|mob| mob.server_ridden_travel(caller, player))
-                        })
-                    });
+                && caller.get_controlling_passenger().is_some_and(|rider| {
+                    rider.get_player().is_some_and(|player| {
+                        caller
+                            .get_mob()
+                            .is_some_and(|mob| mob.server_ridden_travel(caller, player))
+                    })
+                });
             if !simulated {
                 self.entity.velocity.store(Vector3::default());
             }
@@ -5283,24 +5281,7 @@ impl EntityBase for LivingEntity {
                     });
                 }
 
-                if let Some(stew) = item
-                    .get_data_component::<pumpkin_data::data_component_impl::SuspiciousStewEffectsImpl>()
-                {
-                    for entry in stew.effects.iter() {
-                        if let Some(effect_type) = StatusEffect::from_minecraft_name(&entry.effect)
-                        {
-                            self.add_effect(Effect {
-                                effect_type,
-                                duration: entry.duration,
-                                amplifier: 0,
-                                ambient: false,
-                                show_particles: true,
-                                show_icon: true,
-                                blend: false,
-                            });
-                        }
-                    }
-                }
+                self.apply_stew_effects(item);
 
                 // Vanilla `Consumable.onConsume` tail: `gameEvent(DRINK)` for the drink animation, `EAT` otherwise
                 // (vibration for sculk sensors), emitted with the consumer as source before the stack is consumed.
@@ -5510,6 +5491,50 @@ impl LivingEntity {
         let efficiency = self.get_attribute_value(&Attributes::MOVEMENT_EFFICIENCY) as f32;
         let super_factor = self.entity.get_block_speed_factor();
         super_factor + efficiency * (1.0 - super_factor)
+    }
+
+    fn apply_stew_effects(&self, item: &ItemStack) {
+        let Some(stew) = item
+            .get_data_component::<pumpkin_data::data_component_impl::SuspiciousStewEffectsImpl>()
+        else {
+            return;
+        };
+        for entry in stew.effects.iter() {
+            if let Some(effect_type) = StatusEffect::from_minecraft_name(&entry.effect) {
+                self.add_effect(Effect {
+                    effect_type,
+                    duration: entry.duration,
+                    amplifier: 0,
+                    ambient: false,
+                    show_particles: true,
+                    show_icon: true,
+                    blend: false,
+                });
+            }
+        }
+    }
+
+    /// Vanilla `ItemStack.finishUsingItem` for a mob eating the food it holds; returns what is left.
+    pub(crate) fn finish_mob_eating(&self, caller: &dyn EntityBase, item: &ItemStack) -> ItemStack {
+        self.play_consume_sound(caller, item, false);
+        self.apply_consumable_effects(caller, item);
+        self.apply_stew_effects(item);
+        self.entity.world.load().emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::Eat.name(),
+            self.entity.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(caller),
+            },
+        );
+        let mut rest = item.clone();
+        let count = rest.item_count;
+        rest.decrement(1);
+        match item.get_data_component::<UseRemainderImpl>() {
+            Some(remainder) => remainder.convert_into_remainder(rest, count, false, |extra| {
+                self.entity.spawn_at_location(extra);
+            }),
+            None => rest,
+        }
     }
 
     fn play_consume_sound(&self, caller: &dyn EntityBase, item: &ItemStack, echo_to_self: bool) {

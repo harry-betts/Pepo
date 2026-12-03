@@ -223,7 +223,7 @@ pub(in crate::entity::vehicle) fn open(
         });
     }
 
-    player
+    let opened = player
         .open_handled_screen(
             &MinecartScreenFactory {
                 inventory: inventory.clone(),
@@ -232,7 +232,11 @@ pub(in crate::entity::vehicle) fn open(
             },
             None,
         )
-        .is_some()
+        .is_some();
+    if opened {
+        player.open_vehicle.store(Some(entity.entity_id));
+    }
+    opened
 }
 
 pub(super) fn velocity(

@@ -83,7 +83,11 @@ pub struct ActiveTargetGoal {
     gate: Option<MobFilter>,
     target_filter: Option<MobFilter>,
     selector: Option<TargetPredicateFn>,
+    search_area: Option<SearchAreaFn>,
 }
+
+/// Vanilla `getTargetSearchArea` overrides: the box for the follow range.
+pub type SearchAreaFn = fn(&dyn Mob, f64) -> SearchArea;
 
 impl ActiveTargetGoal {
     pub fn new<F>(
@@ -117,6 +121,7 @@ impl ActiveTargetGoal {
             gate: None,
             target_filter: None,
             selector: None,
+            search_area: None,
         }
     }
 
@@ -153,6 +158,13 @@ impl ActiveTargetGoal {
     #[must_use]
     pub fn selecting(mut self: Box<Self>, selector: TargetPredicateFn) -> Box<Self> {
         self.selector = Some(selector);
+        self
+    }
+
+    /// Replaces the default follow range box.
+    #[must_use]
+    pub fn searching_in(mut self: Box<Self>, area: SearchAreaFn) -> Box<Self> {
+        self.search_area = Some(area);
         self
     }
 
@@ -197,6 +209,7 @@ impl ActiveTargetGoal {
             gate: None,
             target_filter: None,
             selector: None,
+            search_area: None,
         })
     }
 
@@ -225,7 +238,13 @@ impl ActiveTargetGoal {
 
         let entity = &mob_entity.living_entity.entity;
         let world = entity.world.load();
-        let area = SearchArea::from_eyes(entity, follow_range, follow_range).players_anywhere();
+        let area = self
+            .search_area
+            .map_or_else(
+                || SearchArea::from_eyes(entity, follow_range, follow_range),
+                |area| area(mob, follow_range),
+            )
+            .players_anywhere();
 
         // Pick the nearest candidate that passes the conditions, not the nearest overall.
         let target_type = self.target_type;

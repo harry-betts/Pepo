@@ -20,13 +20,58 @@ pub use pumpkin_data::dye_color::DyeColor;
 /// `Player#isWithinBlockInteractionRange` from `SignBlockEntity#playerIsTooFarAwayToEdit`.
 pub const SIGN_EDIT_RANGE_BUFFER: f64 = 4.0;
 
+/// The player allowed to edit a sign. Signs check it every block entity tick, so the usual
+/// "nobody" case is answered without taking the lock.
+#[derive(Default)]
+pub struct SignEditor {
+    occupied: AtomicBool,
+    player: Mutex<Option<uuid::Uuid>>,
+}
+
+impl SignEditor {
+    pub fn set(&self, player: Option<uuid::Uuid>) {
+        let mut guard = self
+            .player
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *guard = player;
+        self.occupied.store(player.is_some(), Ordering::Release);
+    }
+
+    #[must_use]
+    pub fn get(&self) -> Option<uuid::Uuid> {
+        if !self.occupied.load(Ordering::Acquire) {
+            return None;
+        }
+        *self
+            .player
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Removes the editor unless `keep` accepts them, under one lock.
+    pub fn retain(&self, keep: impl FnOnce(uuid::Uuid) -> bool) {
+        if !self.occupied.load(Ordering::Acquire) {
+            return;
+        }
+        let mut guard = self
+            .player
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if guard.is_some_and(|player| !keep(player)) {
+            *guard = None;
+            self.occupied.store(false, Ordering::Release);
+        }
+    }
+}
+
 pub struct SignBlockEntity {
     pub front_text: SignText,
     pub back_text: SignText,
     pub is_waxed: AtomicBool,
     pub allow_op_features: AtomicBool,
     position: BlockPos,
-    pub currently_editing_player: Arc<Mutex<Option<uuid::Uuid>>>,
+    pub currently_editing_player: SignEditor,
 }
 
 pub type Text = SignText;
@@ -414,7 +459,7 @@ impl BlockEntity for SignBlockEntity {
             back_text,
             is_waxed: AtomicBool::new(is_waxed),
             allow_op_features: AtomicBool::new(allow_op_features),
-            currently_editing_player: Arc::new(Mutex::new(None)),
+            currently_editing_player: SignEditor::default(),
         }
     }
 
@@ -554,7 +599,7 @@ impl SignBlockEntity {
             } else {
                 SignText::from_messages(messages)
             },
-            currently_editing_player: Arc::new(Mutex::new(None)),
+            currently_editing_player: SignEditor::default(),
         }
     }
 
@@ -566,7 +611,7 @@ impl SignBlockEntity {
             allow_op_features: AtomicBool::new(false),
             front_text: SignText::default(),
             back_text: SignText::default(),
-            currently_editing_player: Arc::new(Mutex::new(None)),
+            currently_editing_player: SignEditor::default(),
         }
     }
 }
@@ -631,7 +676,7 @@ impl<'a> SignEntityRef<'a> {
     }
 
     #[must_use]
-    pub const fn currently_editing_player(&self) -> &'a Arc<Mutex<Option<uuid::Uuid>>> {
+    pub const fn currently_editing_player(&self) -> &'a SignEditor {
         match self {
             Self::Sign(s) => &s.currently_editing_player,
             Self::Hanging(s) => &s.currently_editing_player,
@@ -666,11 +711,8 @@ impl<'a> SignEntityRef<'a> {
             return false;
         }
 
-        let mut editor = self
-            .currently_editing_player()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if *editor != Some(player.gameprofile.id) {
+        let editor = self.currently_editing_player();
+        if editor.get() != Some(player.gameprofile.id) {
             return false;
         }
 
@@ -680,7 +722,7 @@ impl<'a> SignEntityRef<'a> {
         }
         if !player.can_interact_with_block_at(&pos, SIGN_EDIT_RANGE_BUFFER) {
             // Vanilla also clears this from `SignBlockEntity#tick` (`clear_invalid_editor`).
-            *editor = None;
+            editor.retain(|id| id != player.gameprofile.id);
             return false;
         }
         true
@@ -688,21 +730,12 @@ impl<'a> SignEntityRef<'a> {
 }
 
 /// Vanilla `SignBlockEntity.clearInvalidPlayerWhoMayEdit`: an editor who left (or is gone) loses the permission.
-pub(crate) fn clear_invalid_editor(
-    editor: &Mutex<Option<uuid::Uuid>>,
-    position: BlockPos,
-    world: &World,
-) {
-    let mut editor = editor
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(id) = *editor
-        && !world.get_player_by_uuid(id).is_some_and(|player| {
+pub(crate) fn clear_invalid_editor(editor: &SignEditor, position: BlockPos, world: &World) {
+    editor.retain(|id| {
+        world.get_player_by_uuid(id).is_some_and(|player| {
             player.can_interact_with_block_at(&position, SIGN_EDIT_RANGE_BUFFER)
         })
-    {
-        *editor = None;
-    }
+    });
 }
 
 /// Writes the sign's operator-feature flag, matching vanilla's write-only-when-true NBT.

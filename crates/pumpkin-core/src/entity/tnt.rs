@@ -1,3 +1,4 @@
+use super::projectile::owner::EntityReference;
 use super::{Entity, EntityBase, living::LivingEntity};
 use crate::server::Server;
 use crate::world::World;
@@ -23,12 +24,13 @@ const TAU_F32_AS_F64: f64 = 6.283_185_482_025_146_5;
 /// Vanilla `Entity.getAirDrag`, applied every tick.
 const AIR_DRAG: f32 = 0.98;
 
-// TODO: `owner` (igniter, projectile owner or explosion source): NBT, kill credit, damage source.
 // TODO: `block_state` NBT tag and `usedPortal` damage calculator.
 pub struct TNTEntity {
     entity: Entity,
     power: AtomicCell<f32>,
     fuse: AtomicU32,
+    /// Vanilla `PrimedTnt.owner`: who lit it.
+    owner: EntityReference,
 }
 
 impl TNTEntity {
@@ -43,7 +45,17 @@ impl TNTEntity {
             entity,
             power: AtomicCell::new(power),
             fuse: AtomicU32::new(fuse),
+            owner: EntityReference::none(),
         }
+    }
+
+    /// Only living entities own TNT.
+    pub fn set_owner(&self, owner: Option<&dyn EntityBase>) {
+        self.owner.set(
+            owner
+                .filter(|owner| owner.get_living_entity().is_some())
+                .map(EntityBase::get_entity),
+        );
     }
 
     pub(crate) fn is_about_to_explode(&self) -> bool {
@@ -96,6 +108,7 @@ impl EntityBase for TNTEntity {
         if (power - Self::DEFAULT_POWER).abs() > f32::EPSILON {
             nbt.put_float("explosion_power", power);
         }
+        self.owner.write_nbt(nbt, "owner");
     }
 
     /// Vanilla `PrimedTnt.readAdditionalSaveData`.
@@ -109,6 +122,7 @@ impl EntityBase for TNTEntity {
                 .unwrap_or(Self::DEFAULT_POWER)
                 .clamp(0.0, 128.0),
         );
+        self.owner.read_nbt(nbt, "owner");
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
@@ -151,12 +165,11 @@ impl EntityBase for TNTEntity {
                 let y = pos.y + f64::from(entity.entity_type.dimension[1]) * 0.0625;
                 let centre = Vector3::new(pos.x, y, pos.z);
                 if let Some(source) = source {
-                    world.explode_from_entity(
-                        source,
-                        centre,
-                        self.power.load(),
-                        crate::world::ExplosionInteraction::Tnt,
-                    );
+                    let owner = self
+                        .owner
+                        .get(&world)
+                        .filter(|owner| owner.get_living_entity().is_some());
+                    world.explode_tnt(source, owner, centre, self.power.load());
                 } else {
                     world.explode(
                         centre,

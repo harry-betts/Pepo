@@ -16,6 +16,7 @@ use crate::block::{
 };
 use crate::entity::decoration::armor_stand::ArmorStandEntity;
 use crate::entity::item::ItemEntity;
+use crate::entity::passive::armadillo::ArmadilloEntity;
 use crate::entity::passive::sheep::SheepEntity;
 use crate::entity::projectile::ThrownItemEntity;
 use crate::entity::projectile::arrow::{ArrowEntity, ArrowPickup};
@@ -432,8 +433,18 @@ impl DispenserBlock {
             } else {
                 Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserFail);
             }
+        } else if item.item.id == Item::CHEST.id && Self::dispense_chest(ctx, item) {
+            // Chests go onto tamed donkeys, mules and llamas
+            Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
+        } else if item.item.id == Item::BRUSH.id {
+            // Brushes brush armadillos, and are never dropped
+            let event = if Self::dispense_brush(ctx, item) {
+                WorldEvent::SoundDispenserDispense
+            } else {
+                WorldEvent::SoundDispenserFail
+            };
+            Self::play_dispense_effects(ctx, event);
         } else {
-            // TODO: chests onto llamas, brushes onto armadillos
             // Default / Drop
             Self::drop_item(ctx, item);
         }
@@ -986,6 +997,43 @@ impl DispenserBlock {
         } else {
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserFail);
         }
+    }
+
+    fn dispense_chest(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
+        let target_box = BoundingBox::from_block(&Self::target_position(ctx));
+        for entity in ctx.world.get_entities_at_box(&target_box) {
+            let Some(mob) = entity.get_mob() else {
+                continue;
+            };
+            let Some(horse) = mob.as_abstract_horse() else {
+                continue;
+            };
+            if !entity.get_entity().is_alive()
+                || !horse.can_carry_chest()
+                || horse.has_chest()
+                || !mob.is_tamed()
+            {
+                continue;
+            }
+            horse.set_chest(true);
+            horse.create_inventory();
+            item.decrement(1);
+            return true;
+        }
+        false
+    }
+
+    fn dispense_brush(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
+        let target_box = BoundingBox::from_block(&Self::target_position(ctx));
+        for entity in ctx.world.get_entities_at_box(&target_box) {
+            if let Some(armadillo) = entity.cast_any().downcast_ref::<ArmadilloEntity>()
+                && armadillo.shed_brushed_scute(item)
+            {
+                let _ = item.damage_item(16);
+                return true;
+            }
+        }
+        false
     }
 
     fn shear_beehive(ctx: &DispenseContext<'_>, tool: &ItemStack) -> bool {

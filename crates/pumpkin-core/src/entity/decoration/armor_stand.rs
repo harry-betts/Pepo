@@ -1,13 +1,15 @@
 use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 
-use crate::entity::{Entity, EntityBase, living::LivingEntity, player::Player};
+use crate::entity::living::{LivingEntity, prevents_equipment_drop};
+use crate::entity::{Entity, EntityBase, player::Player};
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::{
     Block,
     attributes::Attributes,
     damage::DamageType,
-    data_component_impl::{EquipmentSlot, EquipmentType},
+    data_component::DataComponent,
+    data_component_impl::{CustomNameImpl, DataComponentImpl, EquipmentSlot, EquipmentType},
     entity::{EntityStatus, EntityType},
     item::Item,
     sound::{Sound, SoundCategory},
@@ -227,10 +229,13 @@ impl ArmorStandEntity {
 
     fn break_and_drop_items(&self) {
         let entity = self.get_entity();
-        //let name = entity.custom_name.unwrap_or(entity.get_name());
-
-        //TODO: i am stupid! let armor_stand_item = ItemStack::new_with_component(1, &Item::ARMOR_STAND, vec![(DataComponent::CustomName, self.get_custom_name())]);
-        let armor_stand_item = ItemStack::new(1, &Item::ARMOR_STAND);
+        let mut armor_stand_item = ItemStack::new(1, &Item::ARMOR_STAND);
+        if let Some(name) = (**entity.custom_name.load()).clone() {
+            armor_stand_item.patch.push((
+                DataComponent::CustomName,
+                Some(CustomNameImpl { name }.to_dyn()),
+            ));
+        }
         entity
             .world
             .load()
@@ -349,13 +354,25 @@ impl ArmorStandEntity {
             .equipment
             .drain()
             .map(|(_, stack)| stack)
-            .filter(|stack| !stack.is_empty())
+            // Curse of vanishing: the item is destroyed with the stand.
+            .filter(|stack| !stack.is_empty() && !prevents_equipment_drop(stack))
             .collect();
         for stack in worn {
             entity
                 .world
                 .load()
                 .drop_stack(&entity.block_pos.load().up(), stack);
+        }
+    }
+
+    /// Vanilla `ArmorStand.causeDamage`: fire wears the stand down until it falls apart.
+    fn cause_damage(&self, amount: f32) {
+        let health = self.living_entity.health.load() - amount;
+        if health <= 0.5 {
+            self.broken_by_anything();
+            self.get_entity().remove();
+        } else {
+            self.living_entity.set_health(health);
         }
     }
 
@@ -542,8 +559,20 @@ impl EntityBase for ArmorStandEntity {
             return false;
         }
 
-        // TODO: IGNITES_ARMOR_STANDS (in_fire, campfire) - set on fire
-        // TODO: BURNS_ARMOR_STANDS (on_fire) - reduce health
+        if damage_type.has_tag(&tag::DamageType::MINECRAFT_IGNITES_ARMOR_STANDS) {
+            if entity.fire_ticks.load(Ordering::Relaxed) > 0 {
+                self.cause_damage(0.15);
+            } else {
+                self.set_on_fire_for(5.0);
+            }
+            return false;
+        }
+        if damage_type.has_tag(&tag::DamageType::MINECRAFT_BURNS_ARMOR_STANDS)
+            && self.living_entity.health.load() > 0.5
+        {
+            self.cause_damage(4.0);
+            return false;
+        }
 
         let can_break = damage_type.has_tag(&tag::DamageType::MINECRAFT_CAN_BREAK_ARMOR_STAND);
         let always_kills =

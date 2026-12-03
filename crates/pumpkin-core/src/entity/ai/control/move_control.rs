@@ -39,6 +39,53 @@ impl Default for MoveControl {
     }
 }
 
+/// The default move control, held still while `allowed` is false (vanilla `PandaMoveControl`,
+/// `FoxMoveControl`).
+pub struct GatedMoveControl {
+    inner: MoveControl,
+    allowed: fn(&dyn Mob) -> bool,
+}
+
+impl GatedMoveControl {
+    #[must_use]
+    pub fn new(allowed: fn(&dyn Mob) -> bool) -> Self {
+        Self {
+            inner: MoveControl::default(),
+            allowed,
+        }
+    }
+}
+
+impl Control for GatedMoveControl {}
+
+impl MoveControlTrait for GatedMoveControl {
+    fn tick(&mut self, mob: &dyn Mob) {
+        if (self.allowed)(mob) {
+            MoveControlTrait::tick(&mut self.inner, mob);
+        }
+    }
+
+    fn set_wanted_position(&mut self, x: f64, y: f64, z: f64, speed_modifier: f64) {
+        self.inner.set_wanted_position(x, y, z, speed_modifier);
+    }
+
+    fn strafe(&mut self, forward: f32, right: f32) {
+        self.inner.strafe(forward, right);
+    }
+
+    fn has_wanted(&self) -> bool {
+        self.inner.has_wanted()
+    }
+
+    fn get_speed_modifier(&self) -> f64 {
+        self.inner.get_speed_modifier()
+    }
+
+    fn get_wanted_position(&self) -> Vector3<f64> {
+        MoveControlTrait::get_wanted_position(&self.inner)
+    }
+}
+
 impl Control for MoveControl {}
 
 impl MoveControlTrait for MoveControl {

@@ -185,6 +185,8 @@ pub struct Explosion {
     source_entity_id: Option<i32>,
     /// The exploding entity itself, kept because it may already be removed from the world (primed TNT).
     direct_source: Option<Arc<dyn EntityBase>>,
+    /// Vanilla `getIndirectSourceEntity` when it is not the source itself (a primed TNT's owner).
+    owner: Option<Arc<dyn EntityBase>>,
     damage_type: DamageType,
     small_particle: Particle,
     large_particle: Particle,
@@ -209,6 +211,7 @@ impl Explosion {
             preserve_rails: false,
             source_entity_id: None,
             direct_source: None,
+            owner: None,
             damage_type: DamageType::EXPLOSION,
             small_particle: Particle::Explosion,
             large_particle: Particle::ExplosionEmitter,
@@ -266,6 +269,20 @@ impl Explosion {
         self.source_entity_id = Some(source.get_entity().entity_id);
         self.direct_source = Some(source);
         self
+    }
+
+    #[must_use]
+    pub fn with_owner(mut self, owner: Arc<dyn EntityBase>) -> Self {
+        self.mob_source = owner.get_mob().is_some();
+        self.owner = Some(owner);
+        self
+    }
+
+    /// Vanilla `Explosion.getIndirectSourceEntity`.
+    fn indirect_source(&self) -> Option<&Arc<dyn EntityBase>> {
+        self.owner
+            .as_ref()
+            .or_else(|| self.direct_source.as_ref().filter(|_| self.mob_source))
     }
 
     #[must_use]
@@ -570,7 +587,7 @@ impl Explosion {
                 // Vanilla `DamageSources.explosion(direct, causing)`: direct = the exploding entity, position = the centre
                 // when there is none; a mob is also its own cause, and a direct plus causing entity is `player_explosion`.
                 let direct = self.direct_source.clone();
-                let cause = if self.mob_source { direct.clone() } else { None };
+                let cause = self.indirect_source();
                 let damage_type = if direct.is_some() && cause.is_some() {
                     DamageType::PLAYER_EXPLOSION
                 } else {
@@ -582,7 +599,7 @@ impl Explosion {
                     damage_type,
                     direct.is_none().then_some(self.pos),
                     direct.as_deref(),
-                    cause.as_deref(),
+                    cause.map(|cause| &**cause),
                 );
             }
 
@@ -757,6 +774,7 @@ impl Explosion {
 
         if let Some(pumpkin_block) = pumpkin_block {
             pumpkin_block.explode(ExplodeArgs {
+                cause: self.indirect_source(),
                 world,
                 block,
                 position: pos,
@@ -804,6 +822,7 @@ impl Explosion {
                 let block = Block::from_state_id(state_id);
                 if let Some(pumpkin_block) = world.block_registry.get_pumpkin_block(block.id) {
                     pumpkin_block.on_trigger_explosion_hit(ExplodeArgs {
+                        cause: None,
                         world,
                         block,
                         position: pos,
