@@ -503,15 +503,19 @@ impl Goal for EvokerSummonSpellGoal {
             evoker_ent.play_sound(Sound::EntityEvokerCastSpell);
 
             let world = evoker_ent.world.load();
-            let evoker_pos = evoker_ent.pos.load();
+            let evoker_block = evoker_ent.block_pos.load();
 
+            // Vanilla `EvokerSummonSpellGoal.performSpellCasting`
             for _ in 0..3 {
-                let offset_x = (rand::random::<i32>() % 5 - 2) as f64;
-                let offset_z = (rand::random::<i32>() % 5 - 2) as f64;
+                let origin = BlockPos::new(
+                    evoker_block.0.x + rand::random_range(-2..3),
+                    evoker_block.0.y + 1,
+                    evoker_block.0.z + rand::random_range(-2..3),
+                );
                 let spawn_pos = Vector3::new(
-                    evoker_pos.x + offset_x,
-                    evoker_pos.y + 1.0,
-                    evoker_pos.z + offset_z,
+                    f64::from(origin.0.x) + 0.5,
+                    f64::from(origin.0.y),
+                    f64::from(origin.0.z) + 0.5,
                 );
 
                 let vex = from_type(&EntityType::VEX, spawn_pos, &world, Uuid::new_v4());
@@ -520,6 +524,9 @@ impl Goal for EvokerSummonSpellGoal {
                     .downcast_ref::<crate::entity::mob::vex::VexEntity>()
                 {
                     vex.set_owner(evoker_ent);
+                    vex.set_bound_origin(origin);
+                    // 30 to 119 seconds, then it starves
+                    vex.set_limited_life(20 * (30 + rand::random_range(0..90)));
                 }
                 world.spawn_entity(vex);
             }

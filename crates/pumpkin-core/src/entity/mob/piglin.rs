@@ -134,13 +134,13 @@ impl Goal for AngryAtGoal {
     }
 }
 
-/// Vanilla `MeleeAttack.create(..)` does not run while the mob holds a usable projectile weapon (a crossbow): the crossbow
-/// attack behaviour owns the fight then.
 fn avoid_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
     let piglin = mob.cast_any().downcast_ref::<PiglinEntity>()?;
     piglin.avoid.get(piglin)
 }
 
+/// Vanilla `MeleeAttack.create(..)` does not run while the mob holds a usable projectile weapon (a crossbow): the crossbow
+/// attack behaviour owns the fight then.
 fn not_holding_crossbow(mob: &dyn Mob) -> bool {
     let equipment = mob.get_mob_entity().living_entity.entity_equipment.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     equipment.get(&EquipmentSlot::MAIN_HAND).item.id != Item::CROSSBOW.id

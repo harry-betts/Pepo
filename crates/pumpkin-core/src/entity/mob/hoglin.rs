@@ -402,6 +402,8 @@ impl Mob for HoglinEntity {
         if attacker.get_living_entity().is_none() {
             return true;
         }
+        // `wasHurtBy` erases `PACIFIED`; `HoglinRepelGoal` notices on its next refresh.
+        self.pacified.store(false, Ordering::Relaxed);
         let entity = &self.mob_entity.living_entity.entity;
         let Some(attacker) =
             retreat::resolve(&entity.world.load(), attacker.get_entity().entity_uuid)
@@ -528,13 +530,20 @@ impl HoglinRepelGoal {
             self.repellent = Self::scan(mob);
         }
         let mob_entity = mob.get_mob_entity();
+        let hoglin = mob.cast_any().downcast_ref::<HoglinEntity>();
+        // Between refreshes the flag mirrors the timer unless being hurt erased the memory.
+        if now < self.pacified_until
+            && hoglin.is_some_and(|hoglin| !hoglin.pacified.load(Ordering::Relaxed))
+        {
+            self.pacified_until = i32::MIN;
+        }
         // `BecomePassiveIfMemoryPresent`: needs only the repellent memory and no PACIFIED memory (an attack
         // target is not required), it sets PACIFIED for 200 ticks and erases the target.
         if self.repellent.is_some() && now >= self.pacified_until {
             self.pacified_until = now + Self::PACIFY_TIME;
         }
         let pacified = now < self.pacified_until;
-        if let Some(hoglin) = mob.cast_any().downcast_ref::<HoglinEntity>() {
+        if let Some(hoglin) = hoglin {
             hoglin.pacified.store(pacified, Ordering::Relaxed);
         }
         if pacified {
