@@ -1,4 +1,5 @@
 use super::server_test_manager::{drain_game_test_queue, has_pending_game_tests};
+use super::watchdog::TickWatch;
 
 use crate::{
     plugin::server::{
@@ -46,7 +47,8 @@ pub struct Ticker;
 
 impl Ticker {
     /// Runs the main server tick loop on a dedicated thread.
-    pub fn run(server: &Arc<Server>) {
+    /// `max_tick_time` is in milliseconds, `<= 0` runs without a watchdog.
+    pub fn run(server: &Arc<Server>, max_tick_time: i64) {
         // Single monotonic base, the schedule is plain nanosecond arithmetic.
         let base = Instant::now();
         let mut schedule = TickSchedule::new();
@@ -58,6 +60,8 @@ impl Ticker {
             stop.cancelled().await;
             park_thread.unpark();
         });
+
+        let watch = TickWatch::spawn(max_tick_time, server.stop_token.clone());
 
         'ticker: loop {
             // Doubles as the tick-duration start, so the loop reads the clock twice.
@@ -86,6 +90,10 @@ impl Ticker {
             schedule.next_tick_nanos += this_tick_nanos;
 
             manager.tick();
+
+            if let Some(watch) = &watch {
+                watch.tick_started();
+            }
 
             let tick_number = server.tick_count.load(Ordering::Relaxed);
             if server.plugin_manager.has_handlers::<ServerTickStartEvent>() {
@@ -126,6 +134,10 @@ impl Ticker {
             }
 
             server.update_tick_times(tick_duration_nanos);
+
+            if let Some(watch) = &watch {
+                watch.tick_finished();
+            }
 
             if server.stop_token.is_cancelled() {
                 break 'ticker;

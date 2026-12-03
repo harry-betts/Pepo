@@ -53,7 +53,7 @@ impl SpawnStrategy {
                     || block == &Block::TINTED_GLASS
                     || block == &Block::GLASS;
                 !forbidden
-                    && (above_state.is_air() || above_state.is_liquid())
+                    && (above_state.is_air() || above_state.is_liquid_block())
                     && (state.is_solid() || block == &Block::POWDER_SNOW)
             }
         }

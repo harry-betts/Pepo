@@ -18,6 +18,16 @@ use crate::entity::living::LivingEntity;
 use crate::entity::mob::piglin::{PiglinActivity, PiglinEntity};
 use crate::entity::player::Player;
 
+/// Vanilla `PiglinAi.angerNearbyPiglins`: a player used or broke something piglins guard.
+pub fn anger_nearby_piglins(player: &Arc<Player>, only_if_can_see: bool) {
+    let search = player.get_entity().bounding_box.load().expand_all(16.0);
+    for entity in player.world().get_entities_at_box(&search) {
+        if let Some(mob) = entity.get_mob() {
+            mob.on_guarded_block_use(player, only_if_can_see);
+        }
+    }
+}
+
 pub struct PiglinAi;
 
 impl PiglinAi {

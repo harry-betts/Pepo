@@ -910,7 +910,10 @@ thread_local! {
 
 static PARITY_EXPLOSION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-struct ParityExplosionGuard(Option<std::sync::MutexGuard<'static, ()>>);
+/// Holds `PARITY_EXPLOSION_LOCK` (outermost explosion only) until dropped.
+struct ParityExplosionGuard {
+    _lock: Option<std::sync::MutexGuard<'static, ()>>,
+}
 
 impl Drop for ParityExplosionGuard {
     fn drop(&mut self) {
@@ -924,15 +927,17 @@ fn parity_explosion_guard() -> ParityExplosionGuard {
         d.set(d.get() + 1);
         nested
     });
-    ParityExplosionGuard(if nested {
-        None
-    } else {
-        Some(
-            PARITY_EXPLOSION_LOCK
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        )
-    })
+    ParityExplosionGuard {
+        _lock: if nested {
+            None
+        } else {
+            Some(
+                PARITY_EXPLOSION_LOCK
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            )
+        },
+    }
 }
 
 /// Vanilla `Vec3.normalize`: divides by the length (`Vector3::normalize` multiplies by the reciprocal, which differs in the last bit)

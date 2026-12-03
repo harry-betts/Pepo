@@ -72,9 +72,7 @@ impl PendingConnection {
                 profile_actions: None,
             };
 
-            if server.advanced_config.networking.java.compression.enabled {
-                self.enable_compression(server).await;
-            }
+            self.compression_pending = server.advanced_config.networking.java.compression.enabled;
 
             self.gameprofile = Some(profile.clone());
 

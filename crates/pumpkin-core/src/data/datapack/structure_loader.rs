@@ -13,7 +13,7 @@ pub fn load_structures_from_dir(namespace: &str, structure_dir: &Path) -> usize 
 }
 
 fn visit_structure_dir(dir: &Path, namespace: &str, prefix: &str, count: &mut usize) {
-    let Ok(entries) = fs::read_dir(dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(dir) else {
         return;
     };
 
@@ -76,7 +76,7 @@ pub fn load_template_pools_from_dir(namespace: &str, template_pool_dir: &Path) -
 }
 
 fn visit_template_pool_dir(dir: &Path, namespace: &str, prefix: &str, count: &mut usize) {
-    let Ok(entries) = fs::read_dir(dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(dir) else {
         return;
     };
 
@@ -147,7 +147,7 @@ pub fn load_processor_lists_from_dir(namespace: &str, processor_list_dir: &Path)
 }
 
 fn visit_processor_list_dir(dir: &Path, namespace: &str, prefix: &str, count: &mut usize) {
-    let Ok(entries) = fs::read_dir(dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(dir) else {
         return;
     };
 

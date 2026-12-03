@@ -1549,6 +1549,9 @@ pub trait Mob: EntityBase + Send + Sync {
         })
     }
 
+    /// Vanilla `PiglinAi.angerNearbyPiglins`, per mob; only piglins react.
+    fn on_guarded_block_use(&self, _player: &Arc<Player>, _only_if_can_see: bool) {}
+
     /// Whether the species' own tick code stays within the reach `MobEntity` computes.
     fn has_audited_tick(&self) -> bool {
         false

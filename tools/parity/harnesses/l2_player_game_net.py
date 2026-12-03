@@ -334,7 +334,8 @@ def player09_stats_scores_recipes(S):
         S.cmd(f"scoreboard objectives add {obj} {crit}", tick=0)
     give(S, bot, "hotbar.0", "apple 3", tick=1)
     S.summon("item", -2.5, 0, 0.5, 'Item:{id:"minecraft:stone",count:2},PickupDelay:0s,Motion:[0.0d,0.0d,0.0d]', tick=2)
-    ps = [M.probe(S, i) for i in range(9)]
+    # invulnerable probes: a sunburning zombie loses stored absorption (459 -> 458, 1 or 2 -> 0)
+    ps = [S.summon("zombie", -6.5 + i, 0, 6.5, M.NOAI + ",Invulnerable:1b", label=f"dp{i}_{S.idx}") for i in range(9)]
     arc = []
     vy, y = 0.42, 0.0
     while True:

@@ -19,6 +19,7 @@ use pumpkin_data::structures::StructureSet;
 use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{Block, BlockDirection};
 use pumpkin_util::Hand;
+use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::generation::generator::structure_finder::{
@@ -27,6 +28,32 @@ use pumpkin_world::generation::generator::structure_finder::{
 use pumpkin_world::world::BlockFlags;
 
 use crate::entity::player::Player;
+
+/// Vanilla `Block.pushEntitiesUp` for a frame receiving its eye: entities intersecting the added part (the 8x3x8 pixel
+/// eye on top of the frame) are moved up so their feet rest on it.
+fn push_entities_out_of_eye(world: &World, pos: BlockPos) {
+    let base = Vector3::new(f64::from(pos.0.x), f64::from(pos.0.y), f64::from(pos.0.z));
+    let eye = BoundingBox::new(
+        Vector3::new(base.x + 0.25, base.y + 0.8125, base.z + 0.25),
+        Vector3::new(base.x + 0.75, base.y + 1.0, base.z + 0.75),
+    );
+    for entity in world.get_all_at_box(&eye) {
+        let data = entity.get_entity();
+        let current = data.pos.load();
+        // vanilla collides the box raised by 1 downwards: a box starting below the frame's cell is not moved
+        if current.y + 1.0 < eye.max.y - 1.0e-7 {
+            continue;
+        }
+        let target = Vector3::new(current.x, eye.max.y.max(current.y), current.z);
+        if let Some(player) = entity.get_player() {
+            if !player.is_spectator() {
+                player.request_teleport(target, data.yaw.load(), data.pitch.load());
+            }
+        } else {
+            data.set_pos(target);
+        }
+    }
+}
 
 pub struct EnderEyeItem;
 
@@ -62,6 +89,7 @@ impl ItemBehaviour for EnderEyeItem {
         props.eye = true;
         let new_state_id = props.to_state_id(block);
 
+        push_entities_out_of_eye(&world, location);
         world.set_block_state(&location, new_state_id, BlockFlags::NOTIFY_LISTENERS);
         world.update_neighbour_for_output_signal(&location, block);
         // Consume one item.

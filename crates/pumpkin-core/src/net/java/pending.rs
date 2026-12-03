@@ -85,6 +85,9 @@ pub struct PendingConnection {
     /// Whether `CLoginSuccess` has been sent, mirroring vanilla's
     /// `State::PROTOCOL_SWITCHING`. Login acknowledgement is only valid after it.
     pub login_success_sent: bool,
+    /// Whether `CSetCompression` is still to be sent. Vanilla `verifyLoginAndFinishConnectionSetup` sends it after
+    /// encryption, authentication and `canPlayerLogin`, right before `login_finished`.
+    pub compression_pending: bool,
     /// Whether the resource pack configuration task already finished (vanilla `finishCurrentTask`): later responses are ignored.
     pub resource_pack_task_finished: bool,
     /// For the connection packet events.
@@ -137,6 +140,7 @@ impl PendingConnection {
             login_started: false,
             login_since: None,
             login_success_sent: false,
+            compression_pending: false,
             resource_pack_task_finished: false,
             verify_token: None,
             vine_challenge: None,
@@ -360,7 +364,8 @@ impl PendingConnection {
     pub async fn kick(&mut self, reason: TextComponent) {
         match self.connection_state.load() {
             // After `login_finished` vanilla's outbound protocol has moved on: `login_disconnect` cannot be encoded and the connection just closes.
-            ConnectionState::Login if !self.login_success_sent => {
+            // A transfer login (handshake intent 3) uses the login protocol too.
+            ConnectionState::Login | ConnectionState::Transfer if !self.login_success_sent => {
                 self.send_packet_now(&CLoginDisconnect::new(
                     serde_json::to_string(&reason.0).unwrap_or_else(|_| String::new()),
                 ))
@@ -425,7 +430,10 @@ impl PendingConnection {
             return PacketHandlerResult::Stop;
         }
 
-        while let Some(packet) = self.get_packet().await {
+        // A kick closes the connection: packets the client had already sent are not handled any more.
+        while !self.is_closed()
+            && let Some(packet) = self.get_packet().await
+        {
             if !self.packet_limiter.check_packet() {
                 warn!(
                     "Pending client {} exceeded packet rate limit (rate: {}/s)",
@@ -562,22 +570,28 @@ impl PendingConnection {
 
         match packet.id {
             id if id == pumpkin_protocol::java::server::login::SLoginStart::to_id(version) => {
-                let start = pumpkin_protocol::java::server::login::SLoginStart::read(
+                let Ok(start) = pumpkin_protocol::java::server::login::SLoginStart::read(
                     &mut payload,
                     &version,
-                )?;
+                ) else {
+                    // Vanilla `Connection.exceptionCaught` on a decoder error (e.g. a name over 16 characters).
+                    self.kick(TextComponent::translate_cross(
+                        translation::java::DISCONNECT_GENERICREASON,
+                        translation::java::DISCONNECT_GENERICREASON,
+                        [TextComponent::text(
+                            "Internal Exception: io.netty.handler.codec.DecoderException: Failed to decode packet 'serverbound/minecraft:hello'",
+                        )],
+                    ))
+                    .await;
+                    return Ok(Some(PacketHandlerResult::Stop));
+                };
                 // Vanilla's codec rejects a login hello with bytes left over.
                 if !payload.is_empty() {
                     return Err(ReadingError::Message(
                         "Login start has trailing bytes".to_string(),
                     ));
                 }
-                Ok(self
-                    .handle_login_start(
-                        server,
-                        start,
-                    )
-                    .await)
+                Ok(self.handle_login_start(server, start).await)
             }
             id if id
                 == pumpkin_protocol::java::server::login::SEncryptionResponse::to_id(version) =>

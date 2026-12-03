@@ -105,6 +105,9 @@ fn frame_packet(packet_id: i32, payload: &[u8]) -> Option<Bytes> {
     Some(framed.into())
 }
 
+/// Vanilla's netty `ReadTimeoutHandler(30)`.
+const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 #[repr(C)]
 pub struct JavaClient {
     pub id: u64,
@@ -265,9 +268,15 @@ impl JavaClient {
         // The interval fires `keep_alive_time` after the send timestamp minus a few microseconds, hence the slack.
         let timeout_duration = std::time::Duration::from_secs(keep_alive_time.max(1))
             .saturating_sub(std::time::Duration::from_millis(250));
-        // Pumpkin-only guard (vanilla has none): no packet at all for two intervals.
-        let silence_duration =
-            std::time::Duration::from_secs(keep_alive_time.saturating_mul(2).max(1));
+        // Vanilla's netty `ReadTimeoutHandler`: 30 s without a packet from the client closes the connection without a
+        // disconnect packet. The timer is only re-armed when it fires, so incoming packets cost nothing here.
+        // At least a second, so packets that arrived during a slow join are read first.
+        let read_timeout = tokio::time::sleep(
+            READ_TIMEOUT
+                .saturating_sub(self.last_packet_time.load().elapsed())
+                .max(std::time::Duration::from_secs(1)),
+        );
+        tokio::pin!(read_timeout);
 
         // Skip the immediate first tick so we don't send a keep-alive the exact millisecond they join
         keep_alive_interval.tick().await;
@@ -283,11 +292,16 @@ impl JavaClient {
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
                         pending.iter().any(|(_, send_time)| send_time.elapsed() > timeout_duration)
-                    } || (self.wait_for_keep_alive.load(Ordering::Relaxed) && self.last_keep_alive_time.load().elapsed() > timeout_duration)
-                      || (self.last_packet_time.load().elapsed() > silence_duration);
+                    } || (self.wait_for_keep_alive.load(Ordering::Relaxed) && self.last_keep_alive_time.load().elapsed() > timeout_duration);
 
                     if has_timed_out {
-                        self.kick(pumpkin_macros::translate_cross!(translation::java::DISCONNECT_TIMEOUT, translation::bedrock::DISCONNECT_TIMEOUT)).await;
+                        // Nothing at all from the client for the read timeout too: vanilla's read timeout wins (no packet).
+                        if self.last_packet_time.load().elapsed() + std::time::Duration::from_millis(250) >= READ_TIMEOUT {
+                            warn!("Closing connection for {}: Timed out", self.id);
+                            self.close();
+                        } else {
+                            self.kick(pumpkin_macros::translate_cross!(translation::java::DISCONNECT_TIMEOUT, translation::bedrock::DISCONNECT_TIMEOUT)).await;
+                        }
                         break;
                     }
 
@@ -317,6 +331,18 @@ impl JavaClient {
 
                 () = self.close_token.cancelled() => {
                     break;
+                }
+
+                () = &mut read_timeout => {
+                    let idle = self.last_packet_time.load().elapsed();
+                    if idle >= READ_TIMEOUT {
+                        warn!("Closing connection for {}: Timed out", self.id);
+                        self.close();
+                        break;
+                    }
+                    read_timeout
+                        .as_mut()
+                        .reset(tokio::time::Instant::now() + (READ_TIMEOUT - idle));
                 }
 
                 // INCOMING PACKETS

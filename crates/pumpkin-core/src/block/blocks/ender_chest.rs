@@ -106,7 +106,7 @@ impl BlockBehaviour for EnderChestBlock {
             );
             args.player
                 .open_handled_screen(factory.as_ref(), Some(*args.position));
-            // TODO: PiglinBrain.onGuardedBlockInteracted(serverWorld, player, true);
+            crate::entity::mob::piglin_ai::anger_nearby_piglins(args.player, true);
         }
 
         BlockActionResult::Success

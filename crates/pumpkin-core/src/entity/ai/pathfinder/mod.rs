@@ -15,6 +15,7 @@ use crate::entity::ai::pathfinder::pathfinding_context::PathfindingContext;
 use crate::entity::ai::pathfinder::swim_node_evaluator::SwimNodeEvaluator;
 use crate::entity::ai::pathfinder::walk_node_evaluator::WalkNodeEvaluator;
 use pumpkin_data::attributes::Attributes;
+use pumpkin_data::tag::Taggable;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -923,8 +924,11 @@ impl PathNavigation {
             let mut steps = 0;
             loop {
                 let bp = BlockPos::new(pos.x.floor() as i32, surface, pos.z.floor() as i32);
-                let state = world.get_block_state(&bp);
-                if state.is_liquid() {
+                // vanilla `getSurfaceY`: the fluid state is `#entity_floatable`
+                let state_id = world.get_block_state_id(&bp);
+                if World::get_fluid_from_state_id(state_id)
+                    .has_tag(&pumpkin_data::tag::Fluid::MINECRAFT_ENTITY_FLOATABLE)
+                {
                     surface += 1;
                     steps += 1;
                     if steps > 16 {

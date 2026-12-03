@@ -21,6 +21,8 @@ use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
 
 use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::ai::target_predicate::TargetPredicate;
+use crate::plugin::api::events::entity::entity_target::TargetReason;
 use crate::entity::item::ItemEntity;
 use crate::entity::living::LivingEntity;
 use crate::entity::mob::{MobMetadata, equipment as mob_equipment};
@@ -28,11 +30,11 @@ use crate::entity::player::Player;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
-        active_target::ActiveTargetGoal, go_to_wanted_item::GoToWantedItemGoal,
+        Controls, Goal, active_target::ActiveTargetGoal, go_to_wanted_item::GoToWantedItemGoal,
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
         melee_attack::MeleeAttackGoal, open_door::OpenDoorGoal,
         ranged_crossbow_attack::RangedCrossbowAttackGoal, revenge::RevengeGoal, swim::SwimGoal,
-        wander_around::WanderAroundGoal,
+        track_target::TrackTargetGoal, wander_around::WanderAroundGoal,
     },
     mob::{
         Mob, MobEntity, crossbow_attack_mob::CrossbowAttackMob, equipment::RegionalDifficulty,
@@ -70,6 +72,62 @@ pub struct PiglinEntity {
     pub nearest_visible_player: Mutex<Option<Weak<Player>>>,
     pub near_repellent: AtomicBool,
     pub activity: AtomicCell<PiglinActivity>,
+    /// Brain memory `angry_at` and its remaining ticks.
+    angry_at: Mutex<Option<(uuid::Uuid, i32)>>,
+}
+
+/// Vanilla `StartAttacking` on the `angry_at` memory (`PiglinAi.findNearestValidAttackTarget`).
+struct AngryAtGoal {
+    piglin: Weak<PiglinEntity>,
+    track_target_goal: TrackTargetGoal,
+}
+
+impl Goal for AngryAtGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let Some(id) = self.piglin.upgrade().and_then(|piglin| piglin.angry_at()) else {
+            return false;
+        };
+        let world = mob.get_entity().world.load();
+        let Some(player) = world.get_player_by_uuid(id) else {
+            return false;
+        };
+        let target: Arc<dyn EntityBase> = player;
+        let predicate = TargetPredicate::create_attackable()
+            .ignore_visibility()
+            .ignore_distance_scaling_factor();
+        if !self
+            .track_target_goal
+            .can_track(mob, Some(target.as_ref()), &predicate)
+        {
+            return false;
+        }
+        self.track_target_goal.set_target_mob(Some(&target));
+        true
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.track_target_goal.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        let target = self
+            .piglin
+            .upgrade()
+            .and_then(|piglin| piglin.angry_at())
+            .and_then(|id| mob.get_entity().world.load().get_player_by_uuid(id))
+            .map(|player| player as Arc<dyn EntityBase>);
+        self.track_target_goal
+            .start_targeting(mob, target, TargetReason::ClosestPlayer);
+        self.track_target_goal.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.track_target_goal.stop(mob);
+    }
+
+    fn controls(&self) -> Controls {
+        self.track_target_goal.controls()
+    }
 }
 
 /// Vanilla `MeleeAttack.create(..)` does not run while the mob holds a usable projectile weapon (a crossbow): the crossbow
@@ -109,6 +167,7 @@ impl PiglinEntity {
             nearest_visible_player: Mutex::new(None),
             near_repellent: AtomicBool::new(false),
             activity: AtomicCell::new(PiglinActivity::Idle),
+            angry_at: Mutex::new(None),
         };
         let mob_arc = Arc::new(piglin);
         mob_arc.mob_entity.set_can_pick_up_loot(true);
@@ -141,6 +200,14 @@ impl PiglinEntity {
             let target_selector = &mob_arc.mob_entity.target_selector;
 
             target_selector.add_goal(1, Box::new(RevengeGoal::new(true)));
+
+            target_selector.add_goal(
+                2,
+                Box::new(AngryAtGoal {
+                    piglin: Arc::downgrade(&mob_arc),
+                    track_target_goal: TrackTargetGoal::with_default(false),
+                }),
+            );
 
             target_selector.add_goal(
                 2,
@@ -269,6 +336,35 @@ impl PiglinEntity {
         self.eat_cooldown_timer.load(Ordering::Relaxed) > 0
     }
 
+    fn angry_at(&self) -> Option<uuid::Uuid> {
+        self.angry_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .map(|(id, _)| id)
+    }
+
+    fn set_angry_at(&self, memory: Option<(uuid::Uuid, i32)>) {
+        *self
+            .angry_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = memory;
+    }
+
+    /// Expiry of `angry_at`, and vanilla `StopBeingAngryIfTargetDead`.
+    fn tick_anger(&self, world: &World) {
+        let mut memory = self
+            .angry_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((id, ttl)) = *memory else {
+            return;
+        };
+        let dead = world
+            .get_player_by_uuid(id)
+            .is_some_and(|player| player.living_entity.health.load() <= 0.0);
+        *memory = (ttl > 1 && !dead).then_some((id, ttl - 1));
+    }
+
     const fn expiring_memories(&self) -> [(&'static str, &AtomicI32); 3] {
         [
             ("minecraft:admiring_item", &self.admire_timer),
@@ -287,6 +383,16 @@ impl PiglinEntity {
                 memory.put_long("ttl", i64::from(ttl));
                 memories.put(key, NbtTag::Compound(memory));
             }
+        }
+        let anger = *self
+            .angry_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((id, ttl)) = anger {
+            let mut memory = NbtCompound::new();
+            memory.put_uuid("value", id);
+            memory.put_long("ttl", i64::from(ttl));
+            memories.put("minecraft:angry_at", NbtTag::Compound(memory));
         }
         if !memories.child_tags.is_empty() {
             let mut brain = NbtCompound::new();
@@ -308,6 +414,14 @@ impl PiglinEntity {
                 .and_then(|memory| memory.get_long("ttl"))
             {
                 timer.store(ttl.clamp(0, i64::from(i32::MAX)) as i32, Ordering::Relaxed);
+            }
+        }
+        if let Some(memory) = memories.get_compound("minecraft:angry_at")
+            && let Some(id) = memory.get_uuid("value")
+        {
+            let ttl = memory.get_long("ttl").unwrap_or(0);
+            if ttl > 0 {
+                self.set_angry_at(Some((id, ttl.min(i64::from(i32::MAX)) as i32)));
             }
         }
     }
@@ -1093,6 +1207,7 @@ impl Mob for PiglinEntity {
             self.admire_timer.fetch_sub(1, Ordering::Relaxed);
         }
 
+        self.tick_anger(&world);
         let tick = world.get_world_age() + i64::from(entity.entity_id);
         if tick.rem_euclid(PiglinAi::SENSOR_SCAN_INTERVAL) == 0 {
             self.tick_sensors();
@@ -1100,6 +1215,30 @@ impl Mob for PiglinEntity {
         self.stop_holding_item_if_no_longer_admiring();
         self.start_admiring_if_seen();
         self.update_activity();
+    }
+
+    /// Vanilla `PiglinAi.angerNearbyPiglins`: idle piglins turn on the player.
+    fn on_guarded_block_use(&self, player: &Arc<Player>, only_if_can_see: bool) {
+        // vanilla `isIdle`
+        if self.has_attack_target() || self.current_activity() != PiglinActivity::Idle {
+            return;
+        }
+        if only_if_can_see && !self.has_line_of_sight(player.get_entity()) {
+            return;
+        }
+        let world = self.get_entity().world.load();
+        let universal = world.level_info.load().game_rules.universal_anger;
+        // vanilla `setAngerTargetToNearestTargetablePlayerIfFound`
+        let target = universal
+            .then(|| self.nearest_visible_player())
+            .flatten()
+            .unwrap_or_else(|| player.clone());
+        let conditions = TargetPredicate::create_attackable()
+            .set_base_max_distance(PiglinAi::PLAYER_ANGER_RANGE)
+            .ignore_visibility();
+        if conditions.test(&world, Some(self), target.as_ref()) {
+            self.set_angry_at(Some((target.gameprofile.id, PiglinAi::ANGER_DURATION)));
+        }
     }
 
     fn wants_to_pick_up(&self, stack: &ItemStack) -> bool {

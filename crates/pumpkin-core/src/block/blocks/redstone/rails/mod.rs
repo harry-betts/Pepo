@@ -56,37 +56,6 @@ impl RailProperties {
         }
     }
 
-    const fn directions(&self) -> [HorizontalFacing; 2] {
-        match self {
-            Self::Rail(props) => match props.shape {
-                RailShape::EastWest | RailShape::AscendingEast | RailShape::AscendingWest => {
-                    [HorizontalFacing::West, HorizontalFacing::East]
-                }
-                RailShape::NorthSouth | RailShape::AscendingNorth | RailShape::AscendingSouth => {
-                    [HorizontalFacing::North, HorizontalFacing::South]
-                }
-                RailShape::SouthEast => [HorizontalFacing::East, HorizontalFacing::South],
-                RailShape::SouthWest => [HorizontalFacing::West, HorizontalFacing::South],
-                RailShape::NorthWest => [HorizontalFacing::West, HorizontalFacing::North],
-                RailShape::NorthEast => [HorizontalFacing::East, HorizontalFacing::North],
-            },
-
-            Self::StraightRail(props) => match props.shape {
-                RailShapeStraight::EastWest
-                | RailShapeStraight::AscendingEast
-                | RailShapeStraight::AscendingWest => {
-                    [HorizontalFacing::West, HorizontalFacing::East]
-                }
-
-                RailShapeStraight::NorthSouth
-                | RailShapeStraight::AscendingNorth
-                | RailShapeStraight::AscendingSouth => {
-                    [HorizontalFacing::North, HorizontalFacing::South]
-                }
-            },
-        }
-    }
-
     fn to_state_id(&self, block: &Block) -> BlockStateId {
         match self {
             Self::Rail(props) => props.to_state_id(block),
@@ -125,13 +94,6 @@ impl RailProperties {
                     }
                 }
             }
-        }
-    }
-
-    fn set_straight_shape(&mut self, shape: RailShapeStraight) {
-        match self {
-            Self::Rail(props) => props.shape = shape.as_shape(),
-            Self::StraightRail(props) => props.shape = shape,
         }
     }
 

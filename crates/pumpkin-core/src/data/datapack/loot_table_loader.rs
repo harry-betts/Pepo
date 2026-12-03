@@ -29,7 +29,7 @@ fn load_loot_tables_recursive<S: std::hash::BuildHasher>(
     current_dir: &Path,
     registry: &mut HashMap<String, Arc<DynamicLootTable>, S>,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -60,12 +60,13 @@ fn load_loot_tables_recursive<S: std::hash::BuildHasher>(
                         return None;
                     }
                     let data_dir = base_dir.parent()?.parent()?;
-                    let file = data_dir
-                        .join(namespace)
-                        .join("predicate")
-                        .join(format!("{path}.json"));
-                    fs::read_to_string(file)
-                        .ok()
+                    let file = crate::data::datapack::pack_view::find_data_file(
+                        data_dir,
+                        &Path::new(namespace)
+                            .join("predicate")
+                            .join(format!("{path}.json")),
+                    );
+                    file.and_then(|file| fs::read_to_string(file).ok())
                         .and_then(|json| serde_json::from_str(&json).ok())
                         .or_else(|| {
                             pumpkin_data::loot_table::get_loot_predicate(&format!(

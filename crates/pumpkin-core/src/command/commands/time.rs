@@ -185,27 +185,8 @@ fn normalize(name: &str) -> String {
 }
 
 #[derive(Clone, Copy)]
-enum PresetTime {
-    Day,
-    Noon,
-    Night,
-    Midnight,
-}
-
-impl PresetTime {
-    const fn to_ticks(self) -> i32 {
-        match self {
-            Self::Day => 1000,
-            Self::Noon => 6000,
-            Self::Night => 13000,
-            Self::Midnight => 18000,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
 enum Action {
-    Set(Option<PresetTime>),
+    Set,
     SetMarker,
     Add,
     Pause,
@@ -344,12 +325,8 @@ impl CommandExecutor for ActionExecutor {
         let world = context.source.world();
 
         match self.action {
-            Action::Set(preset) => {
-                let time_count = if let Some(p) = preset {
-                    p.to_ticks()
-                } else {
-                    TimeArgumentType::get(context, "time")?
-                };
+            Action::Set => {
+                let time_count = TimeArgumentType::get(context, "time")?;
                 let level_time = {
                     let mut guard = world
                         .level_time
@@ -530,7 +507,7 @@ macro_rules! build_branches {
         let set_node = literal("set")
             .then(
                 argument("time", TimeArgumentType::any()).executes(ActionExecutor {
-                    action: Action::Set(None),
+                    action: Action::Set,
                     has_clock: $has_clock,
                 }),
             )

@@ -781,6 +781,73 @@ pub struct JigsawJunction {
     pub projection: JigsawProjection,
 }
 
+const fn projection_name(projection: JigsawProjection) -> &'static str {
+    match projection {
+        JigsawProjection::Rigid => "rigid",
+        JigsawProjection::TerrainMatching => "terrain_matching",
+    }
+}
+
+/// Vanilla `StructurePoolElement.CODEC`.
+fn element_to_nbt(
+    kind: &PoolElementKind,
+    projection: JigsawProjection,
+) -> pumpkin_nbt::compound::NbtCompound {
+    use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
+
+    let namespaced = |name: &str| {
+        if name.contains(':') {
+            name.to_string()
+        } else {
+            format!("minecraft:{name}")
+        }
+    };
+    let mut nbt = NbtCompound::new();
+    let element_type = match kind {
+        PoolElementKind::Empty => "minecraft:empty_pool_element",
+        PoolElementKind::Single {
+            template,
+            processors,
+            legacy,
+            ..
+        } => {
+            nbt.put_string("location", namespaced(template));
+            match processors {
+                ProcessorListRef::Named(name) => {
+                    nbt.put_string("processors", namespaced(name));
+                }
+                ProcessorListRef::Empty => {
+                    let mut list = NbtCompound::new();
+                    list.put_list("processors", Vec::new());
+                    nbt.put_compound("processors", list);
+                }
+            }
+            if *legacy {
+                "minecraft:legacy_single_pool_element"
+            } else {
+                "minecraft:single_pool_element"
+            }
+        }
+        PoolElementKind::List(elements) => {
+            let elements = elements
+                .iter()
+                .map(|element| NbtTag::Compound(element_to_nbt(element, projection)))
+                .collect();
+            nbt.put_list("elements", elements);
+            "minecraft:list_pool_element"
+        }
+        PoolElementKind::Feature(feature) => {
+            nbt.put_string("feature", namespaced(feature.to_name()));
+            "minecraft:feature_pool_element"
+        }
+    };
+    nbt.put_string("element_type", element_type.to_string());
+    if !matches!(kind, PoolElementKind::Empty) {
+        nbt.put_string("projection", projection_name(projection).to_string());
+    }
+    nbt
+}
+
 pub struct PoolElementStructurePiece {
     pub piece: crate::generation::structure::structures::StructurePiece,
     pub element: Arc<PoolElement>,
@@ -795,6 +862,40 @@ pub struct PoolElementStructurePiece {
 }
 
 impl StructurePieceBase for PoolElementStructurePiece {
+    fn save_data(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
+        use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
+
+        nbt.put_int("PosX", self.pos.0.x);
+        nbt.put_int("PosY", self.pos.0.y);
+        nbt.put_int("PosZ", self.pos.0.z);
+        nbt.put_int("ground_level_delta", self.ground_level_delta);
+        nbt.put_compound(
+            "pool_element",
+            element_to_nbt(&self.element.kind, self.element.projection),
+        );
+        crate::generation::structure::persistence::put_rotation(nbt, "rotation", self.rotation);
+        let junctions = self
+            .junctions
+            .iter()
+            .map(|junction| {
+                let mut tag = NbtCompound::new();
+                tag.put_int("source_x", junction.source_x);
+                tag.put_int("source_ground_y", junction.source_ground_y);
+                tag.put_int("source_z", junction.source_z);
+                tag.put_int("delta_y", junction.delta_y);
+                tag.put_string("dest_proj", projection_name(junction.projection).to_string());
+                NbtTag::Compound(tag)
+            })
+            .collect();
+        nbt.put_list("junctions", junctions);
+        let liquid = if self.liquid_settings == LiquidSettings::ApplyWaterlog {
+            "apply_waterlogging"
+        } else {
+            "ignore_waterlogging"
+        };
+        nbt.put_string("liquid_settings", liquid.to_string());
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }

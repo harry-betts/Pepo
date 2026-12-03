@@ -1,6 +1,6 @@
 use super::chunk_state::{Chunk, StagedChunkEnum};
 use crate::ProtoChunk;
-use crate::chunk::ChunkHeightmapType;
+use crate::chunk::{ChunkData, ChunkHeightmapType};
 use crate::generation::biome_coords;
 use crate::generation::generator;
 use crate::generation::height_limit::HeightLimitView;
@@ -8,14 +8,33 @@ use crate::generation::proto_chunk::GenerationCache;
 use crate::world::{BlockAccessor, WorldPortalExt};
 use pumpkin_config::lighting::LightingEngineConfig;
 use pumpkin_data::biome::Biome;
-use pumpkin_data::block_properties::is_air;
+use pumpkin_data::block_properties::{blocks_movement, is_air};
 use pumpkin_data::fluid::{Fluid, FluidState};
-use pumpkin_data::{Block, BlockState, BlockStateId};
+use pumpkin_data::{Block, BlockId, BlockState, BlockStateId};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::HeightMap;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use tracing::debug;
+
+/// `OCEAN_FLOOR` of a full chunk (first free y above the highest movement-blocking block). `ChunkData` keeps no such
+/// heightmap, so the column is scanned down from `WORLD_SURFACE`; only old/loaded neighbours of a generating chunk need it.
+fn level_ocean_floor_height_exclusive(data: &ChunkData, x: i32, z: i32) -> i32 {
+    let min_y = data.section.min_y;
+    let top = data
+        .heightmap
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(ChunkHeightmapType::WorldSurface, x, z, min_y);
+    (min_y..=top)
+        .rev()
+        .find(|&y| {
+            data.section
+                .get_block_absolute_y((x & 15) as usize, y, (z & 15) as usize)
+                .is_some_and(|id| blocks_movement(id.to_state(), BlockId::from_state_id(id)))
+        })
+        .map_or(min_y, |y| y + 1)
+}
 
 pub struct Cache {
     pub x: i32,
@@ -456,9 +475,7 @@ impl GenerationCache for Cache {
             return 0;
         }
         match &self.chunks[(dx * self.size + dy) as usize] {
-            Chunk::Level(_data) => {
-                0 // todo missing
-            }
+            Chunk::Level(data) => level_ocean_floor_height_exclusive(data, x, z),
             Chunk::Proto(data) => data.ocean_floor_height_exclusive(x, z),
         }
     }
@@ -470,7 +487,8 @@ impl GenerationCache for Cache {
             return 0;
         }
         match &self.chunks[(dx * self.size + dy) as usize] {
-            Chunk::Level(_data) => 0,
+            // vanilla `ImposterProtoChunk.fixType`: a full chunk answers `OCEAN_FLOOR_WG` with `OCEAN_FLOOR`
+            Chunk::Level(data) => level_ocean_floor_height_exclusive(data, x, z),
             Chunk::Proto(data) => data.ocean_floor_wg_height_exclusive(x, z),
         }
     }

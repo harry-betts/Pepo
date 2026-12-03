@@ -25,7 +25,7 @@ impl ChestMinecart {
     }
 
     pub(super) fn interact(&self, entity: &crate::entity::Entity, player: &Arc<Player>) -> bool {
-        container::open(
+        let opened = container::open(
             entity,
             player,
             &self.inventory,
@@ -35,7 +35,11 @@ impl ChestMinecart {
                 [],
             ),
             false,
-        )
+        );
+        if opened {
+            crate::entity::mob::piglin_ai::anger_nearby_piglins(player, true);
+        }
+        opened
     }
 
     pub(super) fn write_nbt(&self, nbt: &mut NbtCompound) {

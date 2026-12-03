@@ -294,12 +294,6 @@ fn normal_use_chest_impl(args: &NormalUseArgs<'_>) -> BlockActionResult {
     } else {
         pumpkin_data::statistic::CustomStatistic::OpenChest
     };
-    args.player.increment_stat(
-        pumpkin_data::statistic::StatisticCategory::Custom,
-        stat as i32,
-        1,
-    );
-
     if let Some(factory) = get_chest_screen_handler_factory(GetScreenHandlerFactoryArgs {
         server: args.server,
         world: args.world,
@@ -309,6 +303,13 @@ fn normal_use_chest_impl(args: &NormalUseArgs<'_>) -> BlockActionResult {
     }) {
         args.player
             .open_handled_screen(factory.as_ref(), Some(*args.position));
+        // vanilla `ChestBlock.useWithoutItem`: both only when the chest can be opened
+        args.player.increment_stat(
+            pumpkin_data::statistic::StatisticCategory::Custom,
+            stat as i32,
+            1,
+        );
+        crate::entity::mob::piglin_ai::anger_nearby_piglins(args.player, true);
     }
 
     BlockActionResult::Success

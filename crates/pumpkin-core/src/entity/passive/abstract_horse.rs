@@ -1057,7 +1057,7 @@ pub fn spawn_age_up_particle(entity: &Entity, rng: &mut impl rand::Rng) {
 
 /// Step sound for every horse that doesn't pick its own.
 pub fn play_horse_step_sound(horse: &dyn AbstractHorse, pos: &BlockPos, state: &BlockState) {
-    if state.is_liquid() {
+    if state.is_liquid_block() {
         return;
     }
     let entity = horse.get_entity();

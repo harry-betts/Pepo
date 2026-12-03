@@ -18,7 +18,11 @@ use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 
+use crate::entity::vehicle::minecart::container::{self, MinecartInventory};
 use crate::entity::vehicle::vehicle::VehicleEntity;
+use pumpkin_inventory::Inventory;
+use pumpkin_util::GameMode;
+use pumpkin_util::text::TextComponent;
 
 const FRONT_SEAT_OFFSET: f32 = 0.2;
 const BACK_SEAT_OFFSET: f32 = -0.6;
@@ -46,6 +50,8 @@ pub struct BoatEntity {
     ticks_underwater: AtomicCell<f32>,
     left_paddle_moving: AtomicBool,
     right_paddle_moving: AtomicBool,
+    /// The 27 slots of a chest boat or chest raft (`AbstractChestBoat`).
+    chest: Option<Arc<MinecartInventory>>,
 }
 
 impl BoatEntity {
@@ -54,7 +60,11 @@ impl BoatEntity {
 
     pub fn new(mut entity: Entity) -> Self {
         entity.blocks_building = true;
+        let name = entity.entity_type.resource_name;
+        let chest = (name.ends_with("_chest_boat") || name.ends_with("_chest_raft"))
+            .then(|| Arc::new(MinecartInventory::new(27)));
         Self {
+            chest,
             vehicle: VehicleEntity::new(entity),
             status: AtomicCell::new(BoatStatus::Unset),
             old_status: AtomicCell::new(BoatStatus::Unset),
@@ -65,6 +75,27 @@ impl BoatEntity {
             left_paddle_moving: AtomicBool::new(false),
             right_paddle_moving: AtomicBool::new(false),
         }
+    }
+
+    /// Vanilla `getMaxPassengers`: the chest takes the second seat.
+    const fn max_passengers(&self) -> usize {
+        if self.chest.is_some() { 1 } else { 2 }
+    }
+
+    /// Vanilla `AbstractChestBoat.openCustomInventoryScreen`; false for a boat without a chest.
+    pub fn open_chest(&self, player: &Arc<Player>) -> bool {
+        let Some(inventory) = &self.chest else {
+            return false;
+        };
+        let entity = &self.vehicle.entity;
+        let title = TextComponent::translate(
+            format!("entity.minecraft.{}", entity.entity_type.resource_name),
+            [],
+        );
+        if container::open(entity, player, inventory, title, false) {
+            crate::entity::mob::piglin_ai::anger_nearby_piglins(player, true);
+        }
+        true
     }
 
     pub fn set_paddles(&self, left: bool, right: bool) {
@@ -352,12 +383,29 @@ impl EntityBase for BoatEntity {
         &self.vehicle.entity
     }
 
-    /// Vanilla `AbstractChestBoat.addAdditionalSaveData`: the (here always empty) `Items` list.
+    /// Vanilla `AbstractChestBoat.addAdditionalSaveData`: `Items` or `LootTable`.
     fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        let name = self.vehicle.entity.entity_type.resource_name;
-        if name.ends_with("_chest_boat") || name.ends_with("_chest_raft") {
-            nbt.put_list("Items", Vec::new());
+        if let Some(chest) = &self.chest {
+            chest.write_nbt(nbt);
         }
+    }
+
+    fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
+        if let Some(chest) = &self.chest {
+            chest.read_nbt(nbt);
+        }
+    }
+
+    fn get_container_inventory(&self) -> Option<Arc<dyn Inventory>> {
+        self.chest.as_ref().map(|chest| {
+            let inventory: Arc<dyn Inventory> = chest.clone();
+            inventory
+        })
+    }
+
+    fn get_slot_inventory(&self) -> Option<(usize, Arc<dyn Inventory>)> {
+        self.get_container_inventory()
+            .map(|inventory| (0, inventory))
     }
 
     fn get_living_entity(&self) -> Option<&LivingEntity> {
@@ -431,7 +479,7 @@ impl EntityBase for BoatEntity {
                 if is_passenger_here {
                     continue;
                 }
-                if seats_used < 2
+                if seats_used < self.max_passengers()
                     && !other_entity.has_vehicle()
                     && other_entity.entity_dimension.load().width < self.vehicle.entity.entity_dimension.load().width
                     && other.get_living_entity().is_some()
@@ -479,48 +527,67 @@ impl EntityBase for BoatEntity {
         source: Option<&dyn EntityBase>,
         _cause: Option<&dyn EntityBase>,
     ) -> bool {
-        self.vehicle.damage_with_context(amount, source)
+        let was_alive = self.vehicle.entity.is_alive();
+        let damaged = self.vehicle.damage_with_context(amount, source);
+
+        // vanilla `AbstractChestBoat.remove` / `chestVehicleDestroyed`
+        if let Some(chest) = &self.chest
+            && was_alive
+            && self.vehicle.entity.is_removed()
+            && chest.claim_drops()
+        {
+            let world = self.vehicle.entity.world.load_full();
+            chest.unpack_loot(&crate::world::loot::LootContextParameters {
+                world: Some(&world),
+                position: Some(self.vehicle.entity.pos.load()),
+                ..Default::default()
+            });
+            let inventory: Arc<dyn Inventory> = chest.clone();
+            world.scatter_inventory(&self.vehicle.entity.block_pos.load(), &inventory);
+
+            if world.level_info.load().game_rules.entity_drops
+                && let Some(player) = source
+                    .and_then(EntityBase::get_player)
+                    .filter(|player| player.gamemode.load() != GameMode::Creative)
+                    .and_then(|player| world.get_player_by_id(player.entity_id()))
+            {
+                crate::entity::mob::piglin_ai::anger_nearby_piglins(&player, true);
+            }
+        }
+
+        damaged
     }
 
     fn interact(&self, player: &Arc<Player>, _item_stack: &mut ItemStack) -> bool {
-        if player.get_entity().is_sneaking() {
-            return false;
-        }
-
-        if self.ticks_underwater.load() >= 60.0 {
-            return false;
-        }
-
-        if self
+        let sneaking = player.get_entity().is_sneaking();
+        let seats_full = self
             .vehicle
             .entity
             .passengers
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len()
-            >= 2
+            >= self.max_passengers();
+
+        // vanilla `AbstractBoat.interact`: board unless sneaking, out of control or full
+        if !sneaking
+            && !seats_full
+            && self.ticks_underwater.load() < 60.0
+            && !player.get_entity().has_vehicle()
         {
-            return false;
+            let world = self.vehicle.entity.world.load();
+            if let Some(vehicle) = world.get_entity_by_id(self.vehicle.entity.entity_id)
+                && let Some(passenger) = world.get_player_by_id(player.entity_id())
+            {
+                self.vehicle
+                    .entity
+                    .add_passenger(vehicle, passenger as Arc<dyn EntityBase>);
+                return true;
+            }
         }
 
-        if player.get_entity().has_vehicle() {
-            return false;
-        }
-
-        let world = self.vehicle.entity.world.load();
-        let Some(vehicle) = world.get_entity_by_id(self.vehicle.entity.entity_id) else {
-            return false;
-        };
-
-        let Some(passenger) = world.get_player_by_id(player.entity_id()) else {
-            return false;
-        };
-
-        self.vehicle
-            .entity
-            .add_passenger(vehicle, passenger as Arc<dyn EntityBase>);
-
-        true
+        // vanilla `AbstractChestBoat.interact`: otherwise the chest opens
+        (sneaking || seats_full) && self.open_chest(player)
     }
 
     fn set_paddle_state(&self, left: bool, right: bool) {

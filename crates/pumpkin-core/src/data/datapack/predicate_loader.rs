@@ -21,7 +21,7 @@ fn load_predicates_recursive<S: std::hash::BuildHasher>(
     predicates: &mut HashMap<String, Value, S>,
     loaded: &mut usize,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {

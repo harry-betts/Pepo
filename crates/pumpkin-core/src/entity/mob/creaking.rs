@@ -594,8 +594,10 @@ impl Mob for CreakingEntity {
         let blamed = cause
             .or(source)
             .is_some_and(|e| e.get_player().is_some());
+        // any living entity or `Projectile` as the direct entity, with or without an owner (dispenser shots)
         let direct_ok = source.is_some_and(|e| {
-            e.get_living_entity().is_some() || e.get_projectile_owner().is_some()
+            e.get_living_entity().is_some()
+                || crate::entity::projectile::is_projectile(e.get_entity().entity_type)
         });
         if !direct_ok && !blamed {
             return Some(false);

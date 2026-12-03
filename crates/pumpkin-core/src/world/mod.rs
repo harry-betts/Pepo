@@ -2831,7 +2831,6 @@ impl World {
 
     #[expect(clippy::too_many_lines)]
     pub fn tick_chunks(self: &Arc<Self>) {
-        const BATCH_SIZE: usize = 32;
         const INHABITED_TIME_BATCH_SIZE: usize = 1024;
         let active_chunks = self
             .active_chunks
@@ -4738,37 +4737,20 @@ impl World {
             (position, yaw, pitch)
         } else {
             let info = &self.level_info.load();
-            let spawn_position = Vector2::new(info.spawn_x, info.spawn_z);
-            let chunk_pos = Vector2::new(info.spawn_x >> 4, info.spawn_z >> 4);
-            self.level.get_or_fetch_chunk(chunk_pos, |_| ()).await;
             let radius = info.game_rules.respawn_radius.clamp(0, 64);
-            let top = self.get_top_block(spawn_position);
-            let pos_y = if top > self.dimension.min_y {
-                top + 1
-            } else {
-                info.spawn_y
-            };
-
-            let mut position = Vector3::new(
-                f64::from(info.spawn_x) + 0.5,
-                f64::from(pos_y),
-                f64::from(info.spawn_z) + 0.5,
-            );
-            {
-                // vanilla `PlayerSpawnFinder.findSpawn` for every radius (0 has the one candidate column, found like the other
-                // candidates: first full-top-face block below the heightmap, then `fixupSpawnHeight`)
-                let reach = radius as i32 + 1;
-                for cx in (info.spawn_x - reach) >> 4..=(info.spawn_x + reach) >> 4 {
-                    for cz in (info.spawn_z - reach) >> 4..=(info.spawn_z + reach) >> 4 {
-                        self.level
-                            .get_or_fetch_chunk(Vector2::new(cx, cz), |_| ())
-                            .await;
-                    }
+            // vanilla `PlayerSpawnFinder.findSpawn` for every radius (0 has the one candidate column, found like the other
+            // candidates: first full-top-face block below the heightmap, then `fixupSpawnHeight`)
+            let reach = radius as i32 + 1;
+            for cx in (info.spawn_x - reach) >> 4..=(info.spawn_x + reach) >> 4 {
+                for cz in (info.spawn_z - reach) >> 4..=(info.spawn_z + reach) >> 4 {
+                    self.level
+                        .get_or_fetch_chunk(Vector2::new(cx, cz), |_| ())
+                        .await;
                 }
-                let (x, y, z) =
-                    self.find_level_spawn_in_radius(info.spawn_x, info.spawn_y, info.spawn_z, radius);
-                position = Vector3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5);
             }
+            let (x, y, z) =
+                self.find_level_spawn_in_radius(info.spawn_x, info.spawn_y, info.spawn_z, radius);
+            let position = Vector3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5);
             (position, info.spawn_yaw, info.spawn_pitch)
         };
 
@@ -6268,6 +6250,22 @@ impl World {
             })
     }
 
+    /// Vanilla `ServerLevel.anyPlayerCloseEnoughForSpawning`: chunk based, horizontal only. A player within 5 chunks counts
+    /// (spectators too when they generate chunks), otherwise a non-spectator within 128 blocks of the chunk centre.
+    pub fn any_player_close_enough_for_spawning(&self, pos: &BlockPos) -> bool {
+        let (cx, cz) = (pos.0.x >> 4, pos.0.z >> 4);
+        let (mx, mz) = (f64::from(cx * 16 + 8), f64::from(cz * 16 + 8));
+        let spectators_count = self.level_info.load().game_rules.spectators_generate_chunks;
+        self.players.load().iter().any(|player| {
+            let p = player.get_entity().pos.load();
+            let spectator = player.is_spectator();
+            let near_chunk = ((p.x.floor() as i32 >> 4) - cx).abs() <= 5
+                && ((p.z.floor() as i32 >> 4) - cz).abs() <= 5;
+            (near_chunk && (!spectator || spectators_count))
+                || (!spectator && (p.x - mx) * (p.x - mx) + (p.z - mz) * (p.z - mz) < 16384.0)
+        })
+    }
+
     pub fn get_closest_player(&self, pos: Vector3<f64>, radius: f64) -> Option<Arc<Player>> {
         self.get_nearest_player(pos, radius, |_| true)
     }
@@ -7619,7 +7617,7 @@ impl World {
         pos = pos.down();
         while pos.0.y > position.0.y {
             let state = self.get_block_state(&pos);
-            if state.opacity > 0 && !state.is_liquid() {
+            if state.opacity > 0 && !state.is_liquid_block() {
                 return false;
             }
             pos = pos.down();

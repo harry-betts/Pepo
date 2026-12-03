@@ -1368,6 +1368,10 @@ impl BlockRegistry {
         server: &Server,
         state: &BlockState,
     ) {
+        // vanilla `Block.playerWillDestroy`
+        if block.has_tag(&tag::Block::MINECRAFT_GUARDED_BY_PIGLINS) {
+            crate::entity::mob::piglin_ai::anger_nearby_piglins(player, false);
+        }
         let pumpkin_block = self.get_pumpkin_block(block.id);
         if let Some(pumpkin_block) = pumpkin_block {
             pumpkin_block.broken(BrokenArgs {

@@ -63,7 +63,7 @@ fn load_test_instances_recursive(
     current_dir: &Path,
     registry: &mut TestInstanceRegistry,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = crate::data::datapack::pack_view::read_dir(current_dir) else {
         return;
     };
 

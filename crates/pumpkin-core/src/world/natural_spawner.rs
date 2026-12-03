@@ -709,10 +709,11 @@ pub fn get_top_non_colliding_pos(
 
     let pos = BlockPos::new(x, y, z);
 
-    adjust_spawn_position_cache(cache, pos, entity_type)
+    adjust_spawn_position_cache(world, cache, pos, entity_type)
 }
 
 pub fn adjust_spawn_position_cache(
+    world: &World,
     cache: &dyn GenerationCache,
     pos: BlockPos,
     entity_type: &'static EntityType,
@@ -724,7 +725,13 @@ pub fn adjust_spawn_position_cache(
         let below = pos.down();
         let state = GenerationCache::get_block_state(cache, &below.0).to_state();
 
-        if !state.is_full_cube() && !state.is_liquid() {
+        // vanilla `adjustSpawnPosition`: `isPathfindable(LAND)` (water is, lava is not)
+        let block = Block::from_state_id(state.id);
+        if block != &Block::LAVA
+            && world
+                .block_registry
+                .is_pathfindable(block, state, PathComputationType::Land)
+        {
             return below;
         }
     }
@@ -742,9 +749,10 @@ pub fn adjust_spawn_position(
     ) {
         let below = pos.down();
         let (block, state) = world.get_block_and_state(&below);
-        if world
-            .block_registry
-            .is_pathfindable(block, state, PathComputationType::Land)
+        if block != &Block::LAVA
+            && world
+                .block_registry
+                .is_pathfindable(block, state, PathComputationType::Land)
         {
             return below;
         }
@@ -1323,14 +1331,13 @@ pub fn is_spawn_position_ok_cache(
 
     match entity_type.spawn_restriction.location {
         SpawnLocation::InLava => {
-            state.is_liquid() && Block::from_state_id(state.id).has_tag(&MINECRAFT_LAVA)
+            World::get_fluid_from_state_id(state.id).has_tag(&MINECRAFT_LAVA)
         }
         SpawnLocation::InWater => {
             let above_pos = block_pos.up().0;
             let above_state = GenerationCache::get_block_state(cache, &above_pos).to_state();
 
-            state.is_liquid()
-                && Block::from_state_id(state.id).has_tag(&MINECRAFT_WATER)
+            World::get_fluid_from_state_id(state.id).has_tag(&MINECRAFT_WATER)
                 && !above_state.is_solid_block()
         }
         SpawnLocation::OnGround => {

@@ -174,6 +174,10 @@ impl PendingConnection {
             return Some(PacketHandlerResult::Stop);
         }
 
+        if std::mem::take(&mut self.compression_pending) {
+            self.enable_compression(server).await;
+        }
+
         let props = profile.properties.load();
         let packet = CLoginSuccess::new(
             &profile.id,

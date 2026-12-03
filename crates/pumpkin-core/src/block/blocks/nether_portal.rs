@@ -1,7 +1,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use pumpkin_data::{
-    Block, BlockDirection, BlockState, BlockStateId, Rotation,
+    Block, BlockState, BlockStateId, Rotation,
     block_properties::{Axis, HorizontalAxis, NetherPortalLikeProperties},
     dimension::Dimension,
     entity::EntityType,
@@ -16,7 +16,7 @@ use crate::{
         RandomTickArgs,
     },
     entity::{EntityBase, r#type::from_type},
-    world::{World, portal::nether::NetherPortal},
+    world::{World, natural_spawner::is_valid_spawn_floor, portal::nether::NetherPortal},
 };
 
 #[pumpkin_block("minecraft:nether_portal")]
@@ -70,7 +70,9 @@ impl BlockBehaviour for NetherPortalBlock {
     fn random_tick(&self, args: RandomTickArgs<'_>) {
         let level_info = args.world.level_info.load();
         let difficulty = level_info.difficulty;
+        // vanilla `isSpawningMonsters`: both game rules
         if !level_info.game_rules.spawn_mobs
+            || !level_info.game_rules.spawn_monsters
             || difficulty == Difficulty::Peaceful
             || !args.world.dimension.nether_portal_spawns_piglin
         {
@@ -84,11 +86,10 @@ impl BlockBehaviour for NetherPortalBlock {
             return;
         }
 
-        let player_close = args
+        if !args
             .world
-            .get_closest_player(args.position.to_centered_f64(), 128.0)
-            .is_some();
-        if !player_close {
+            .any_player_close_enough_for_spawning(args.position)
+        {
             return;
         }
 
@@ -97,11 +98,11 @@ impl BlockBehaviour for NetherPortalBlock {
             bottom_pos = bottom_pos.down();
         }
 
-        if args
-            .world
-            .get_block_state(&bottom_pos)
-            .is_side_solid(BlockDirection::Up)
-        {
+        // vanilla `isValidSpawn` (default: sturdy top face and light emission below 14)
+        if is_valid_spawn_floor(
+            args.world.get_block_state(&bottom_pos),
+            &EntityType::ZOMBIFIED_PIGLIN,
+        ) {
             let spawn_pos = Vector3::new(
                 bottom_pos.0.x as f64 + 0.5,
                 (bottom_pos.0.y + 1) as f64,

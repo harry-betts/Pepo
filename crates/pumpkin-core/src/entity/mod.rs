@@ -943,6 +943,17 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         false
     }
 
+    /// Vanilla `Entity.interact` for entities that care where they were clicked (relative to
+    /// their position). `None` falls through to the other interactions.
+    fn interact_at(
+        &self,
+        _player: &Arc<Player>,
+        _item_stack: &mut ItemStack,
+        _location: Vector3<f64>,
+    ) -> Option<bool> {
+        None
+    }
+
     fn interact_with_hand(
         &self,
         _player: &Arc<Player>,

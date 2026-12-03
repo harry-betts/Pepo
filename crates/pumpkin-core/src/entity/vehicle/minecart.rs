@@ -1,5 +1,5 @@
 mod chest;
-mod container;
+pub(super) mod container;
 mod furnace;
 mod hopper;
 mod rideable;
@@ -947,23 +947,33 @@ impl EntityBase for MinecartEntity {
 
         let damaged = self.vehicle.damage_with_context(amount, source);
 
-        if will_break && !creative && self.vehicle.entity.is_removed() {
+        if will_break && self.vehicle.entity.is_removed() {
             let world = self.vehicle.entity.world.load();
-            if world.level_info.load().game_rules.entity_drops {
-                let position = self.vehicle.entity.block_pos.load();
-                if let Some(container) = self.container()
-                    && container.claim_drops()
-                {
-                    container.unpack_loot(&crate::world::loot::LootContextParameters {
-                        world: Some(&world),
-                        position: Some(self.vehicle.entity.pos.load()),
-                        ..Default::default()
-                    });
-                    let inventory: Arc<dyn Inventory> = container.clone();
-                    world.scatter_inventory(&position, &inventory);
-                }
+            let entity_drops = world.level_info.load().game_rules.entity_drops;
+            let position = self.vehicle.entity.block_pos.load();
+            // vanilla `AbstractMinecartContainer.remove`: the contents drop on any destroying removal
+            if let Some(container) = self.container()
+                && container.claim_drops()
+            {
+                container.unpack_loot(&crate::world::loot::LootContextParameters {
+                    world: Some(&world),
+                    position: Some(self.vehicle.entity.pos.load()),
+                    ..Default::default()
+                });
+                let inventory: Arc<dyn Inventory> = container.clone();
+                world.scatter_inventory(&position, &inventory);
+            }
+            if !creative && entity_drops {
                 if let Some(item) = self.drop_item() {
                     world.drop_stack(&position, ItemStack::new(1, item));
+                }
+                // vanilla `ContainerEntity.chestVehicleDestroyed`
+                if self.container().is_some()
+                    && let Some(player) = source
+                        .and_then(EntityBase::get_player)
+                        .and_then(|player| world.get_player_by_id(player.entity_id()))
+                {
+                    crate::entity::mob::piglin_ai::anger_nearby_piglins(&player, true);
                 }
             }
         }

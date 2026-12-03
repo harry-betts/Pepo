@@ -3,7 +3,7 @@ use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_util::Hand;
+use pumpkin_util::{Difficulty, Hand};
 use rand::RngExt;
 use std::sync::Arc;
 
@@ -20,6 +20,8 @@ pub struct BowAttackGoal {
     goal_control: Controls,
     speed: f64,
     attack_interval: i32,
+    /// Skeletons: the interval follows the type and difficulty (`reassessWeaponGoal`).
+    skeleton_intervals: bool,
     squared_range: f64,
     attack_time: i32,
     see_time: i32,
@@ -42,6 +44,7 @@ impl BowAttackGoal {
             goal_control: Controls::MOVE | Controls::LOOK,
             speed,
             attack_interval,
+            skeleton_intervals: false,
             squared_range: f64::from(range * range),
             attack_time: -1,
             see_time: 0,
@@ -50,6 +53,29 @@ impl BowAttackGoal {
             strafing_time: -1,
             draw_ticks: 0,
             drawing: false,
+        }
+    }
+
+    /// Vanilla `AbstractSkeleton.getAttackInterval` / `getHardAttackInterval`.
+    #[must_use]
+    pub const fn with_skeleton_intervals(mut self) -> Self {
+        self.skeleton_intervals = true;
+        self
+    }
+
+    fn interval_for(&self, mob: &dyn Mob) -> i32 {
+        if !self.skeleton_intervals {
+            return self.attack_interval;
+        }
+        let entity = mob.get_entity();
+        let hard = entity.world.load().level_info.load().difficulty == Difficulty::Hard;
+        let slow =
+            entity.entity_type == &EntityType::BOGGED || entity.entity_type == &EntityType::PARCHED;
+        match (slow, hard) {
+            (false, true) => 20,
+            (false, false) => 40,
+            (true, true) => 50,
+            (true, false) => 70,
         }
     }
 
@@ -248,7 +274,7 @@ impl Goal for BowAttackGoal {
                 if self.draw_ticks >= Self::DRAW_TIME {
                     self.stop_drawing(mob);
                     Self::shoot(mob, &target);
-                    self.attack_time = self.attack_interval;
+                    self.attack_time = self.interval_for(mob);
                 }
             }
         } else {

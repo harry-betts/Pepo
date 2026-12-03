@@ -404,6 +404,43 @@ def datapacks(s):
                      ("dp_enable_a_before", 'datapack enable "file/a_pack" before "file/b_pack"'),
                      ("dp_list_enabled2", "datapack list enabled"), ("dp_schedule", "schedule function parity:hello 100000t")):
         out[tag] = dp_norm(q(s, cmd, 0.7))
+    out.update(overlay_filter_packs(s, base))
+    return out
+
+
+def overlay_filter_packs(s, base):
+    """PERS-08: `pack.mcmeta` `overlays` (applicable and not) and `filter`, plus enabled-order override."""
+    def write(pack, rel, value):
+        f = base / pack / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"scoreboard players set #{Path(rel).stem} l2p {value}\n")
+
+    fmt = {"pack": {"description": "o", "min_format": 121, "max_format": 121}}
+    overlay = dict(fmt, overlays={"entries": [
+        {"directory": "new", "min_format": 121, "max_format": 121},
+        {"directory": "old", "formats": [48, 81], "min_format": 48, "max_format": 81},
+    ]})
+    filt = dict(fmt, filter={"block": [{"namespace": "^parity$", "path": "function/blocked"}]})
+    for name, meta in (("d_overlay", overlay), ("e_filter", filt)):
+        (base / name).mkdir(parents=True, exist_ok=True)
+        (base / name / "pack.mcmeta").write_text(json.dumps(meta))
+    fn = "data/parity/function/"
+    for pack, rel, value in (("d_overlay", fn + "over.mcfunction", 1), ("d_overlay", "new/" + fn + "over.mcfunction", 2),
+                             ("d_overlay", "old/" + fn + "over.mcfunction", 3), ("d_overlay", "new/" + fn + "only_new.mcfunction", 4),
+                             ("d_overlay", fn + "blocked.mcfunction", 5), ("e_filter", fn + "kept.mcfunction", 6)):
+        write(pack, rel, value)
+    out = {}
+    for tag, cmd in (("dp_ov_reload", "reload"), ("dp_ov_over", "function parity:over"), ("dp_ov_over_score", "scoreboard players get #over l2p"),
+                     ("dp_ov_only_new", "function parity:only_new"), ("dp_ov_only_new_score", "scoreboard players get #only_new l2p"),
+                     ("dp_ov_blocked", "function parity:blocked"), ("dp_ov_blocked_score", "scoreboard players get #blocked l2p"),
+                     ("dp_ov_filter_off", 'datapack disable "file/e_filter"'),
+                     ("dp_ov_filter_below", 'datapack enable "file/e_filter" before "file/d_overlay"'),
+                     ("dp_ov_unblocked", "function parity:blocked"), ("dp_ov_unblocked_score", "scoreboard players get #blocked l2p")):
+        out[tag] = dp_norm(q(s, cmd, 1.0))
+    # restore the pack set the restart checks expect
+    for name in ("d_overlay", "e_filter"):
+        q(s, f'datapack disable "file/{name}"', 0.7)
+        shutil.rmtree(base / name, ignore_errors=True)
     return out
 
 

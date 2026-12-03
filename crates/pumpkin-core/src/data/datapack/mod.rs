@@ -6,6 +6,7 @@ pub mod dynamic_registry_manager;
 pub mod function_loader;
 pub mod item_modifier_loader;
 pub mod loot_table_loader;
+pub mod pack_view;
 pub mod predicate_loader;
 pub mod recipe_loader;
 pub mod slot_source_loader;
@@ -14,11 +15,11 @@ pub mod tag_loader;
 pub mod test_loader;
 pub mod trade_loader;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use tracing::{info, warn};
+use tracing::info;
 
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::registry::RegistryEntryData;
@@ -228,6 +229,10 @@ pub struct LoadedDatapack {
     pub description: String,
     pub pack_format: u32,
     pub root_path: PathBuf,
+    /// `root_path` plus the applicable overlay directories, lowest priority first.
+    pub data_roots: Vec<PathBuf>,
+    /// Files shadowed by an overlay or blocked by a higher pack's filter.
+    pub hidden_files: Arc<HashSet<PathBuf>>,
     pub recipe_count: usize,
     pub function_count: usize,
     pub known_packs: Vec<KnownPackData>,
@@ -379,18 +384,16 @@ impl DatapackManager {
             tags: &mut all_tags,
         };
 
-        scan_datapacks_dir(
+        load_selected_packs(
             &datapacks_dir,
             enabled_packs,
             &mut acc,
             &mut loaded_packs_vec,
         );
 
-        load_bundled_datapacks(enabled_packs, &mut acc, &mut loaded_packs_vec);
-
         let damage_type_registry = build_damage_type_registry(all_damage_type_defs);
 
-        recipe_manager.set_recipes(all_recipes);
+        recipe_manager.set_recipes(override_recipes(all_recipes));
         *self
             .loaded_packs
             .write()
@@ -1223,17 +1226,18 @@ impl DatapackManager {
 
             // Runtime datapacks override embedded resources.
             'packs: for pack in loaded_packs.iter().rev() {
-                for structure_dir in ["structure", "structures"] {
-                    let candidate = pack
-                        .root_path
-                        .join("data")
-                        .join(namespace)
-                        .join(structure_dir)
-                        .join(format!("{path}.nbt"));
+                for root in pack.data_roots.iter().rev() {
+                    for structure_dir in ["structure", "structures"] {
+                        let candidate = root
+                            .join("data")
+                            .join(namespace)
+                            .join(structure_dir)
+                            .join(format!("{path}.nbt"));
 
-                    if candidate.is_file() {
-                        nbt_path = Some(candidate);
-                        break 'packs;
+                        if candidate.is_file() && !pack.hidden_files.contains(&candidate) {
+                            nbt_path = Some(candidate);
+                            break 'packs;
+                        }
                     }
                 }
             }
@@ -2016,106 +2020,92 @@ fn find_bundled_datapack_dir(pack_name: &str) -> Option<PathBuf> {
     None
 }
 
-fn load_bundled_datapacks(
-    enabled_packs: &[String],
-    acc: &mut PackContentAccumulators<'_>,
-    loaded_packs_vec: &mut Vec<LoadedDatapack>,
-) {
-    for bundled in [
-        "trade_rebalance",
-        "minecart_improvements",
-        "redstone_experiments",
-    ] {
-        let is_enabled = enabled_packs.iter().any(|p| {
-            p == bundled
-                || p == &format!("minecraft:{bundled}")
-                || p == &format!("file/{bundled}")
-                || p.strip_prefix("file/") == Some(bundled)
-                || p.strip_prefix("minecraft:") == Some(bundled)
-        });
-        let already_loaded = loaded_packs_vec.iter().any(|p| {
-            p.id == bundled || p.id == format!("minecraft:{bundled}") || p.name == bundled
-        });
-        if is_enabled
-            && !already_loaded
-            && let Some(pack_path) = find_bundled_datapack_dir(bundled)
-        {
-            let (description, pack_format, known_packs) = read_pack_mcmeta(&pack_path);
-            let counts = load_pack_contents(&pack_path, acc);
-            info!(
-                "Loaded bundled datapack '{bundled}': {} recipe(s), {} function(s), {} test instance(s), {} damage type(s), {} int provider(s), {} float provider(s), {} loot table(s), {} structure(s), {} template pool(s), {} processor list(s), {} dynamic registry entry/entries, {} trade set(s), {} trade(s), {} advancement(s), {} predicate(s), {} tag(s)",
-                counts.recipes,
-                counts.functions,
-                counts.test_instances,
-                counts.damage_types,
-                counts.int_providers,
-                counts.float_providers,
-                counts.loot_tables,
-                counts.structures,
-                counts.template_pools,
-                counts.processor_lists,
-                counts.dynamic_registries,
-                counts.trade_sets,
-                counts.trades,
-                counts.advancements,
-                counts.predicates,
-                counts.tags,
-            );
-            loaded_packs_vec.push(LoadedDatapack {
-                id: format!("minecraft:{bundled}"),
-                name: bundled.to_string(),
-                description,
-                pack_format,
-                root_path: pack_path,
-                recipe_count: counts.recipes,
-                function_count: counts.functions,
-                known_packs,
-            });
-        }
-    }
+const BUNDLED_DATAPACKS: [&str; 3] = [
+    "trade_rebalance",
+    "minecart_improvements",
+    "redstone_experiments",
+];
+
+/// A pack selected for loading.
+struct SelectedPack {
+    id: String,
+    name: String,
+    path: PathBuf,
 }
 
-fn scan_datapacks_dir(
+/// Resolves the enabled pack names, keeping their order (later packs override earlier ones, as
+/// in vanilla's selected pack list). A world pack wins over a bundled pack of the same name.
+fn select_packs(datapacks_dir: &Path, enabled_packs: &[String]) -> Vec<SelectedPack> {
+    let mut selected: Vec<SelectedPack> = Vec::new();
+    for enabled in enabled_packs {
+        let file_name = enabled.strip_prefix("file/").unwrap_or(enabled);
+        let world_path = datapacks_dir.join(file_name);
+        let is_world_pack = !file_name.is_empty()
+            && !file_name.starts_with('.')
+            && !file_name.contains(['/', '\\'])
+            && world_path.is_dir();
+
+        let pack = if is_world_pack {
+            SelectedPack {
+                id: format!("file/{file_name}"),
+                name: file_name.to_string(),
+                path: world_path,
+            }
+        } else {
+            let name = file_name.strip_prefix("minecraft:").unwrap_or(file_name);
+            if !BUNDLED_DATAPACKS.contains(&name) {
+                continue;
+            }
+            let Some(path) = find_bundled_datapack_dir(name) else {
+                continue;
+            };
+            SelectedPack {
+                id: format!("minecraft:{name}"),
+                name: name.to_string(),
+                path,
+            }
+        };
+
+        if !selected.iter().any(|other| other.name == pack.name) {
+            selected.push(pack);
+        }
+    }
+    selected
+}
+
+fn load_selected_packs(
     datapacks_dir: &Path,
     enabled_packs: &[String],
     acc: &mut PackContentAccumulators<'_>,
     loaded_packs_vec: &mut Vec<LoadedDatapack>,
 ) {
-    if !datapacks_dir.is_dir() {
-        return;
-    }
-    let entries = match fs::read_dir(datapacks_dir) {
-        Ok(entries) => entries,
-        Err(error) => {
-            warn!(
-                "Failed to read datapacks directory '{}': {error}",
-                datapacks_dir.display()
-            );
-            return;
-        }
-    };
+    let packs = select_packs(datapacks_dir, enabled_packs);
+    let sections: Vec<pack_view::PackSections> = packs
+        .iter()
+        .map(|pack| pack_view::read_pack_sections(&pack.path))
+        .collect();
 
-    for entry in entries.flatten() {
-        let pack_path = entry.path();
-        let file_name = entry.file_name().to_string_lossy().to_string();
-
-        if file_name.starts_with('.') || !pack_path.is_dir() {
-            continue;
-        }
-
-        let pack_id = format!("file/{file_name}");
-        let is_enabled = enabled_packs
+    for (index, pack) in packs.into_iter().enumerate() {
+        // Only the filters of higher priority packs apply to a pack.
+        let higher_filters: Vec<pack_view::IdentifierPattern> = sections[index + 1..]
             .iter()
-            .any(|p| p == &pack_id || p == &file_name);
-        if !is_enabled {
-            continue;
-        }
+            .flat_map(|section| section.filter.iter().cloned())
+            .collect();
+        let data_roots = pack_view::pack_roots(&pack.path, &sections[index]);
+        let hidden_files = Arc::new(pack_view::hidden_files(&data_roots, &higher_filters));
 
-        let (description, pack_format, known_packs) = read_pack_mcmeta(&pack_path);
-        let counts = load_pack_contents(&pack_path, acc);
+        let (description, pack_format, known_packs) = read_pack_mcmeta(&pack.path);
+        let mut counts = PackContentCounts::default();
+        {
+            let _active = pack_view::activate(data_roots.clone(), Arc::clone(&hidden_files));
+            for root in &data_roots {
+                load_pack_contents(root, acc, &mut counts);
+            }
+        }
 
         info!(
-            "Loaded datapack '{file_name}': {} recipe(s), {} function(s), {} test instance(s), {} damage type(s), {} int provider(s), {} float provider(s), {} loot table(s), {} structure(s), {} template pool(s), {} processor list(s), {} dynamic registry entry/entries, {} trade set(s), {} trade(s), {} advancement(s), {} predicate(s), {} tag(s)",
+            "Loaded datapack '{}': {} recipe(s), {} function(s), {} test instance(s), {} damage type(s), {} int provider(s), {} float provider(s), {} loot table(s), {} structure(s), {} template pool(s), {} processor list(s), {} dynamic registry entry/entries, {} trade set(s), {} trade(s), {} advancement(s), {} predicate(s), {} tag(s)",
+            pack.name,
             counts.recipes,
             counts.functions,
             counts.test_instances,
@@ -2135,16 +2125,34 @@ fn scan_datapacks_dir(
         );
 
         loaded_packs_vec.push(LoadedDatapack {
-            id: pack_id,
-            name: file_name,
+            id: pack.id,
+            name: pack.name,
             description,
             pack_format,
-            root_path: pack_path,
+            root_path: pack.path,
+            data_roots,
+            hidden_files,
             recipe_count: counts.recipes,
             function_count: counts.functions,
             known_packs,
         });
     }
+}
+
+/// A recipe of a higher pack replaces the one with the same id.
+fn override_recipes(recipes: Vec<DynamicRecipe>) -> Vec<DynamicRecipe> {
+    let mut seen = HashSet::new();
+    let mut kept: Vec<DynamicRecipe> = recipes
+        .into_iter()
+        .rev()
+        .filter(|recipe| {
+            recipe
+                .recipe_id()
+                .is_none_or(|id| seen.insert(id.to_owned()))
+        })
+        .collect();
+    kept.reverse();
+    kept
 }
 
 /// Loads recipes, functions, function tags, test instances, damage types, context number providers,
@@ -2153,12 +2161,12 @@ fn scan_datapacks_dir(
 fn load_pack_contents(
     pack_path: &Path,
     acc: &mut PackContentAccumulators<'_>,
-) -> PackContentCounts {
+    counts: &mut PackContentCounts,
+) {
     let data_dir = pack_path.join("data");
-    let mut counts = PackContentCounts::default();
 
     if data_dir.is_dir()
-        && let Ok(ns_entries) = fs::read_dir(&data_dir)
+        && let Ok(ns_entries) = pack_view::read_dir(&data_dir)
     {
         for ns_entry in ns_entries.flatten() {
             let ns_path = ns_entry.path();
@@ -2380,8 +2388,6 @@ fn load_pack_contents(
             }
         }
     }
-
-    counts
 }
 
 #[must_use]
@@ -2511,7 +2517,7 @@ fn load_recipes_recursive(
     all_recipes: &mut Vec<DynamicRecipe>,
     count: &mut usize,
 ) {
-    let Ok(entries) = fs::read_dir(current_dir) else {
+    let Ok(entries) = pack_view::read_dir(current_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -2759,7 +2765,8 @@ mod tests {
             tags: &mut tags,
         };
 
-        let counts = super::load_pack_contents(&datapack_path, &mut acc);
+        let mut counts = super::PackContentCounts::default();
+        super::load_pack_contents(&datapack_path, &mut acc, &mut counts);
         assert_eq!(counts.recipes, 2042, "all vanilla recipes must load");
         assert_eq!(
             counts.loot_tables, 1447,
@@ -2839,7 +2846,8 @@ mod tests {
                 tags: &mut tags,
             };
 
-            let counts = super::load_pack_contents(&pack_path, &mut acc);
+            let mut counts = super::PackContentCounts::default();
+        super::load_pack_contents(&pack_path, &mut acc, &mut counts);
             assert!(counts.trades > 0, "trade rebalance must load trades");
             assert!(
                 counts.trade_tags > 0,
