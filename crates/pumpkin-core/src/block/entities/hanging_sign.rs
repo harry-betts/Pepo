@@ -1,13 +1,9 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::BlockEntity;
-use crate::block::entities::sign::Text;
+use crate::block::entities::sign::{SignEditor, Text};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
-use std::sync::Mutex;
 
 pub struct HangingSignBlockEntity {
     pub front_text: Text,
@@ -15,7 +11,7 @@ pub struct HangingSignBlockEntity {
     pub is_waxed: AtomicBool,
     pub allow_op_features: AtomicBool,
     position: BlockPos,
-    pub currently_editing_player: Arc<Mutex<Option<uuid::Uuid>>>,
+    pub currently_editing_player: SignEditor,
 }
 
 impl BlockEntity for HangingSignBlockEntity {
@@ -55,7 +51,7 @@ impl BlockEntity for HangingSignBlockEntity {
             back_text,
             is_waxed: AtomicBool::new(is_waxed),
             allow_op_features: AtomicBool::new(allow_op_features),
-            currently_editing_player: Arc::new(Mutex::new(None)),
+            currently_editing_player: SignEditor::default(),
         }
     }
 
@@ -131,7 +127,7 @@ impl HangingSignBlockEntity {
             } else {
                 Text::from_messages(messages)
             },
-            currently_editing_player: Arc::new(Mutex::new(None)),
+            currently_editing_player: SignEditor::default(),
         }
     }
     #[must_use]
@@ -142,7 +138,7 @@ impl HangingSignBlockEntity {
             allow_op_features: AtomicBool::new(false),
             front_text: Text::default(),
             back_text: Text::default(),
-            currently_editing_player: Arc::new(Mutex::new(None)),
+            currently_editing_player: SignEditor::default(),
         }
     }
 }

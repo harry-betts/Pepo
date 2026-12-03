@@ -1,7 +1,28 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use pumpkin_data::registry::RegistryEntryData;
+use pumpkin_data::registry::{REGISTRY_V_26_3, RegistryEntryData};
 use pumpkin_protocol::KnownPack;
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+type VanillaEntries = HashMap<&'static str, &'static [u8]>;
+
+/// The vanilla synced registries by id and entry name (both without `minecraft:`), indexed once
+/// and borrowing the static data.
+static VANILLA_REGISTRIES: LazyLock<HashMap<&'static str, VanillaEntries>> = LazyLock::new(|| {
+    REGISTRY_V_26_3
+        .iter()
+        .map(|registry| {
+            let id = registry.registry_id;
+            let entries = registry
+                .entries
+                .iter()
+                .map(|entry| (entry.name, entry.data))
+                .collect();
+            (id.strip_prefix("minecraft:").unwrap_or(id), entries)
+        })
+        .collect()
+});
 
 impl PendingConnection {
     /// Registries and tags are sent in the 26.3 format; for older clients the multiversion
@@ -57,11 +78,12 @@ impl PendingConnection {
             let knows_core = client_packs
                 .iter()
                 .any(|p| p.namespace == "minecraft" && p.id == "core" && p.version == current);
-            let vanilla = knows_core.then(|| pumpkin_data::registry::Registry::get_synced(version));
             for reg in &synced {
-                let base = vanilla
-                    .as_ref()
-                    .and_then(|regs| regs.iter().find(|base| base.registry_id == reg.registry_id));
+                let base = reg
+                    .registry_id
+                    .strip_prefix("minecraft:")
+                    .filter(|_| knows_core)
+                    .and_then(|id| VANILLA_REGISTRIES.get(id));
                 let Some(base) = base else {
                     self.send_packet_now(&CRegistryData::new(
                         &reg.registry_id,
@@ -70,17 +92,17 @@ impl PendingConnection {
                     .await;
                     continue;
                 };
-                let base: std::collections::HashMap<&str, _> = base
-                    .registry_entries
-                    .iter()
-                    .map(|entry| (entry.entry_id.as_str(), &entry.data))
-                    .collect();
                 let entries: Vec<RegistryEntryData> = reg
                     .registry_entries
                     .iter()
                     .map(|entry| RegistryEntryData {
                         entry_id: entry.entry_id.clone(),
-                        data: if base.get(entry.entry_id.as_str()) == Some(&&entry.data) {
+                        data: if entry
+                            .entry_id
+                            .strip_prefix("minecraft:")
+                            .and_then(|name| base.get(name))
+                            .is_some_and(|data| entry.data.as_deref() == Some(*data))
+                        {
                             None
                         } else {
                             entry.data.clone()

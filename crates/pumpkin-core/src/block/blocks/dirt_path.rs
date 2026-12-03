@@ -17,7 +17,7 @@ pub struct DirtPathBlock;
 
 impl BlockBehaviour for DirtPathBlock {
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
-        // TODO: push up entities
+        super::farmland::push_entities_up(args.world, args.position);
         args.world.set_block_state(
             args.position,
             Block::DIRT.default_state.id,

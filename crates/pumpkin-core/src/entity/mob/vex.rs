@@ -6,8 +6,12 @@ use pumpkin_data::entity::EntityType;
 use pumpkin_nbt::compound::NbtCompound;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::goal::track_target::TrackTargetGoal;
+use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::ai::target_predicate::TargetPredicate;
 use crate::entity::mob::raider;
+use crate::entity::projectile::owner::EntityReference;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
@@ -16,6 +20,7 @@ use crate::entity::{
     },
     mob::{Mob, MobEntity},
 };
+use crate::plugin::api::events::entity::entity_target::TargetReason;
 
 const VEX_HUNTS: &[Hunt] = &[Hunt::new(3, TargetMatch::Type(&EntityType::PLAYER), true)];
 
@@ -26,6 +31,52 @@ pub struct VexEntity {
     pub mob_entity: MobEntity,
     has_limited_life: AtomicBool,
     limited_life_ticks: AtomicI32,
+    /// The mob that summoned this vex.
+    owner: EntityReference,
+}
+
+fn owner_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
+    let vex = mob.cast_any().downcast_ref::<VexEntity>()?;
+    let world = vex.mob_entity.living_entity.entity.world.load();
+    let owner = vex.owner.get(&world)?;
+    let target = owner.get_mob()?.get_mob_entity().get_target();
+    target
+}
+
+/// Vanilla `VexCopyOwnerTargetGoal`.
+struct CopyOwnerTargetGoal {
+    track: TrackTargetGoal,
+}
+
+impl Goal for CopyOwnerTargetGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let Some(target) = owner_target(mob) else {
+            return false;
+        };
+        let world = mob.get_entity().world.load();
+        TargetPredicate::create_non_attackable()
+            .ignore_visibility()
+            .ignore_distance_scaling_factor()
+            .test(&world, Some(mob), target.as_ref())
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.track.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.track
+            .start_targeting(mob, owner_target(mob), TargetReason::Unknown);
+        self.track.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.track.stop(mob);
+    }
+
+    fn controls(&self) -> Controls {
+        self.track.controls()
+    }
 }
 
 impl VexEntity {
@@ -35,6 +86,7 @@ impl VexEntity {
             mob_entity,
             has_limited_life: AtomicBool::new(false),
             limited_life_ticks: AtomicI32::new(0),
+            owner: EntityReference::none(),
         };
         let mob_arc = Arc::new(vex);
         let mob_weak: Weak<dyn Mob> = {
@@ -56,11 +108,20 @@ impl VexEntity {
 
             let target_selector = &mob_arc.mob_entity.target_selector;
             target_selector.add_goal(1, raider::revenge_goal());
-            // TODO: VexCopyOwnerTargetGoal at 2.
+            target_selector.add_goal(
+                2,
+                Box::new(CopyOwnerTargetGoal {
+                    track: TrackTargetGoal::with_default(false),
+                }),
+            );
             hunting::apply(target_selector, &mob_arc.mob_entity, VEX_HUNTS);
         };
 
         mob_arc
+    }
+
+    pub fn set_owner(&self, owner: &Entity) {
+        self.owner.set(Some(owner));
     }
 }
 
@@ -82,6 +143,7 @@ impl Mob for VexEntity {
         if self.has_limited_life.load(Relaxed) {
             nbt.put_int("life_ticks", self.limited_life_ticks.load(Relaxed));
         }
+        self.owner.write_nbt(nbt, "owner");
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
@@ -89,5 +151,6 @@ impl Mob for VexEntity {
             self.has_limited_life.store(true, Relaxed);
             self.limited_life_ticks.store(ticks, Relaxed);
         }
+        self.owner.read_nbt(nbt, "owner");
     }
 }

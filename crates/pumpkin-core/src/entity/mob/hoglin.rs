@@ -4,6 +4,7 @@ use std::sync::{Arc, Weak};
 use pumpkin_data::BlockState;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_nbt::compound::NbtCompound;
@@ -14,17 +15,22 @@ use rand::RngExt;
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::pathfinder::NavigatorGoal;
 use crate::entity::ai::util::land_random_pos;
+use crate::entity::mob::retreat::{self, AvoidMemory, RetreatGoal};
 use crate::entity::mob::spawn::SpawnGroupData;
+use crate::entity::passive::animal::Animal;
+use crate::entity::player::Player;
 use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::goal::{
-        active_target::ActiveTargetGoal, look_around::RandomLookAroundGoal,
-        look_at_entity::LookAtEntityGoal, melee_attack::MeleeAttackGoal, revenge::RevengeGoal,
-        swim::SwimGoal, wander_around::WanderAroundGoal,
+        active_target::ActiveTargetGoal, breed::BreedGoal, follow_parent::FollowParentGoal,
+        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
+        melee_attack::MeleeAttackGoal, revenge::RevengeGoal, swim::SwimGoal,
+        wander_around::WanderAroundGoal,
     },
     mob::{Mob, MobEntity},
 };
+use crate::plugin::api::events::entity::entity_target::TargetReason;
 use crate::world::World;
 
 pub struct HoglinEntity {
@@ -33,6 +39,9 @@ pub struct HoglinEntity {
     pub time_in_overworld: AtomicI32,
     pub cannot_be_hunted: AtomicBool,
     pub ageable_data: AgeableData,
+    /// Brain memory `pacified`, kept by [`HoglinRepelGoal`].
+    pacified: AtomicBool,
+    avoid: AvoidMemory,
 }
 
 impl HoglinEntity {
@@ -70,6 +79,8 @@ impl HoglinEntity {
             time_in_overworld: AtomicI32::new(0),
             cannot_be_hunted: AtomicBool::new(false),
             ageable_data: AgeableData::default(),
+            pacified: AtomicBool::new(false),
+            avoid: AvoidMemory::default(),
         };
         let mob_arc = Arc::new(hoglin);
         let mob_weak: Weak<dyn Mob> = {
@@ -82,7 +93,10 @@ impl HoglinEntity {
 
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
             goal_selector.add_goal(1, Box::new(HoglinRepelGoal::new()));
+            goal_selector.add_goal(2, Box::new(RetreatGoal::new(avoid_target, 1.3, 15.0)));
+            goal_selector.add_goal(3, BreedGoal::new(0.6));
             goal_selector.add_goal(4, Box::new(MeleeAttackGoal::new(1.0, true)));
+            goal_selector.add_goal(5, Box::new(FollowParentGoal::new(0.6)));
             goal_selector.add_goal(5, Box::new(WanderAroundGoal::new(1.0)));
             goal_selector.add_goal(
                 6,
@@ -112,6 +126,34 @@ impl HoglinEntity {
             pumpkin_data::tracked_data::hoglin::DATA_IMMUNE_TO_ZOMBIFICATION,
             immune,
         );
+    }
+
+    /// `HoglinAi.piglinsOutnumberHoglins`.
+    fn piglins_outnumber_hoglins(&self) -> bool {
+        if self.is_baby() {
+            return false;
+        }
+        let piglins = retreat::visible_adults(self, &[&EntityType::PIGLIN]).len();
+        let hoglins = retreat::visible_adults(self, &[&EntityType::HOGLIN]).len() + 1;
+        piglins > hoglins
+    }
+
+    fn avoid(&self, threat: &dyn EntityBase) {
+        self.mob_entity.set_target(None);
+        self.mob_entity.steered().navigator().stop();
+        self.avoid.set(self, threat, retreat::retreat_ticks());
+    }
+
+    /// `HoglinAi.retreatFromNearestTarget`.
+    fn retreat_from_nearest(&self, threat: Arc<dyn EntityBase>) {
+        let candidates = [
+            self.avoid.get(self),
+            self.mob_entity.get_target(),
+            Some(threat),
+        ];
+        if let Some(nearest) = retreat::nearest(self, candidates.into_iter().flatten()) {
+            self.avoid(nearest.as_ref());
+        }
     }
 
     pub fn is_converting(&self, world: &World) -> bool {
@@ -178,8 +220,53 @@ impl AgeableMob for HoglinEntity {
     }
 }
 
-// TODO: vanilla hoglins are `Animal`s: crimson fungus breeds adults and grows babies.
+fn avoid_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
+    let hoglin = mob.cast_any().downcast_ref::<HoglinEntity>()?;
+    hoglin.avoid.get(hoglin)
+}
+
+impl Animal for HoglinEntity {
+    fn is_food(&self, item_stack: &ItemStack) -> bool {
+        item_stack.item.has_tag(&tag::Item::MINECRAFT_HOGLIN_FOOD)
+    }
+
+    fn can_fall_in_love(&self) -> bool {
+        !self.pacified.load(Ordering::Relaxed) && !self.mob_entity.is_in_love()
+    }
+
+    fn get_breed_offspring(&self, _partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
+        let entity = &self.mob_entity.living_entity.entity;
+        let baby = crate::entity::r#type::from_type(
+            &EntityType::HOGLIN,
+            entity.pos.load(),
+            &entity.world.load(),
+            uuid::Uuid::new_v4(),
+        );
+        if let Some(mob) = baby.get_mob() {
+            mob.get_mob_entity().set_persistence_required();
+        }
+        baby
+    }
+}
+
 impl Mob for HoglinEntity {
+    fn as_animal(&self) -> Option<&dyn Animal> {
+        Some(self)
+    }
+
+    fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        let used = self.animal_interact(player, item_stack);
+        if used {
+            self.mob_entity.set_persistence_required();
+        }
+        used
+    }
+
+    /// Unlike other animals, hoglins despawn.
+    fn remove_when_far_away(&self, _distance_sq: f64) -> bool {
+        true
+    }
+
     fn mob_play_step_sound(&self, _pos: &BlockPos, _state: &BlockState) {
         self.play_entity_sound(Sound::EntityHoglinStep, 0.15, 1.0);
     }
@@ -217,11 +304,6 @@ impl Mob for HoglinEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
-        // vanilla `Animal.addAdditionalSaveData`: `InLove` (and `LoveCause`)
-        nbt.put_int("InLove", self.mob_entity.love_ticks.load(Ordering::Relaxed));
-        if let Some(uuid) = self.mob_entity.breeder.load() {
-            nbt.put_uuid("LoveCause", uuid);
-        }
         nbt.put_bool("IsImmuneToZombification", self.is_immune_to_zombification());
         let time = self.time_in_overworld.load(Ordering::Relaxed);
         nbt.put_int("TimeInOverworld", time);
@@ -232,8 +314,6 @@ impl Mob for HoglinEntity {
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
-        self.mob_entity
-            .set_love_ticks(nbt.get_int("InLove").unwrap_or(0), nbt.get_uuid("LoveCause"));
         if let Some(immune) = nbt.get_bool("IsImmuneToZombification") {
             self.set_immune_to_zombification(immune);
         }
@@ -249,6 +329,18 @@ impl Mob for HoglinEntity {
         let entity = &self.mob_entity.living_entity.entity;
         if !entity.is_alive() {
             return;
+        }
+
+        if self.avoid.is_set() {
+            // `wantsToStopFleeing`, checked twice a second to spare the entity queries.
+            if entity.tick_count.load(Ordering::Relaxed) % 10 == 0
+                && !self.is_baby()
+                && !self.piglins_outnumber_hoglins()
+            {
+                self.avoid.clear();
+            } else if self.avoid.get(self).is_some() {
+                self.mob_entity.set_target(None);
+            }
         }
 
         let world = entity.world.load();
@@ -268,6 +360,75 @@ impl Mob for HoglinEntity {
             return;
         }
         throw_target(&self.mob_entity.living_entity.entity, target);
+
+        // `HoglinAi.onHitTarget`
+        let entity = &self.mob_entity.living_entity.entity;
+        let Some(target) = retreat::resolve(&entity.world.load(), target.get_entity().entity_uuid)
+        else {
+            return;
+        };
+        let is_piglin = target.get_entity().entity_type == &EntityType::PIGLIN;
+        let herd = retreat::visible_adults(self, &[&EntityType::HOGLIN]);
+        if is_piglin && self.piglins_outnumber_hoglins() {
+            self.avoid(target.as_ref());
+            for other in &herd {
+                if let Some(hoglin) = other.cast_any().downcast_ref::<Self>() {
+                    hoglin.retreat_from_nearest(target.clone());
+                }
+            }
+        } else {
+            for other in &herd {
+                if let Some(hoglin) = other.cast_any().downcast_ref::<Self>()
+                    && !hoglin.pacified.load(Ordering::Relaxed)
+                {
+                    let candidates = [hoglin.mob_entity.get_target(), Some(target.clone())];
+                    let nearest = retreat::nearest(hoglin, candidates.into_iter().flatten());
+                    hoglin.set_mob_target(nearest, TargetReason::TargetAttackedNearbyEntity);
+                }
+            }
+        }
+    }
+
+    /// `HoglinAi.wasHurtBy`.
+    fn on_damage_with_context(
+        &self,
+        _damage_type: pumpkin_data::damage::DamageType,
+        source: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
+    ) -> bool {
+        let Some(attacker) = cause.or(source) else {
+            return true;
+        };
+        if attacker.get_living_entity().is_none() {
+            return true;
+        }
+        let entity = &self.mob_entity.living_entity.entity;
+        let Some(attacker) =
+            retreat::resolve(&entity.world.load(), attacker.get_entity().entity_uuid)
+        else {
+            return true;
+        };
+        if self.is_baby() {
+            self.retreat_from_nearest(attacker);
+            return true;
+        }
+        let attacker_type = attacker.get_entity().entity_type;
+        if attacker_type == &EntityType::HOGLIN
+            || (self.avoid.is_set() && attacker_type == &EntityType::PIGLIN)
+        {
+            return true;
+        }
+        // `maybeRetaliate`: not on an attacker 4 blocks further off than the current target.
+        let pos = entity.pos.load();
+        let too_far = self.mob_entity.get_target().is_some_and(|current| {
+            pos.squared_distance_to_vec(&attacker.get_entity().pos.load())
+                > pos.squared_distance_to_vec(&current.get_entity().pos.load()) + 16.0
+        });
+        if !too_far && self.can_attack(attacker.as_ref()) {
+            self.avoid.clear();
+            self.set_mob_target(Some(attacker), TargetReason::TargetAttackedEntity);
+        }
+        true
     }
 }
 
@@ -353,7 +514,10 @@ impl HoglinRepelGoal {
     /// targeting hoglin is pacified for 200 ticks and drops its target; while pacified it finds none. Runs every tick,
     /// also while the retreat is under way (the memory acts in the brain whatever activity runs).
     fn refresh(&mut self, mob: &dyn Mob) {
-        let now = mob.get_entity().tick_count.load(std::sync::atomic::Ordering::Relaxed);
+        let now = mob
+            .get_entity()
+            .tick_count
+            .load(std::sync::atomic::Ordering::Relaxed);
         if !self.started {
             self.started = true;
             self.scan_cooldown = now + mob.get_random().random_range(0..Self::SCAN_INTERVAL);
@@ -369,7 +533,11 @@ impl HoglinRepelGoal {
         if self.repellent.is_some() && now >= self.pacified_until {
             self.pacified_until = now + Self::PACIFY_TIME;
         }
-        if now < self.pacified_until {
+        let pacified = now < self.pacified_until;
+        if let Some(hoglin) = mob.cast_any().downcast_ref::<HoglinEntity>() {
+            hoglin.pacified.store(pacified, Ordering::Relaxed);
+        }
+        if pacified {
             mob_entity.set_target(None);
         }
     }

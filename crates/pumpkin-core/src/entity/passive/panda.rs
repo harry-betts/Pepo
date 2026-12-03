@@ -3,14 +3,14 @@ use std::sync::{
     atomic::{AtomicI32, AtomicU8, Ordering},
 };
 
-use pumpkin_data::{Block, BlockState};
-use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::damage::DamageType;
-use pumpkin_data::game_event::GameEvent;
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
+use pumpkin_data::{Block, BlockState};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
@@ -19,14 +19,21 @@ use rand::RngExt;
 use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
+    ai::control::move_control::GatedMoveControl,
     ai::goal::{
-        Controls, Goal, GoalReach, avoid_entity::{AvoidEntityGoal, not_spectator},
-        breed::BreedGoal, escape_danger::EscapeDangerGoal, follow_parent::FollowParentGoal,
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
-        melee_attack::MeleeAttackGoal, revenge::RevengeGoal, tempt::TemptGoal,
+        Controls, Goal, GoalReach,
+        avoid_entity::{AvoidEntityGoal, not_spectator},
+        breed::BreedGoal,
+        escape_danger::EscapeDangerGoal,
+        follow_parent::FollowParentGoal,
+        look_around::RandomLookAroundGoal,
+        look_at_entity::LookAtEntityGoal,
+        melee_attack::MeleeAttackGoal,
+        revenge::RevengeGoal,
+        swim::SwimGoal,
+        tempt::TemptGoal,
         wander_around::WanderAroundGoal,
     },
-    ai::control::{Control, MoveControlTrait, move_control::MoveControl},
     ai::target_match::TargetMatch,
     mob::{Mob, MobEntity, drop_from_gift_loot_table},
     passive::animal::Animal,
@@ -324,41 +331,6 @@ impl Goal for PandaLookAtPlayerGoal {
     }
 }
 
-/// Vanilla `PandaMoveControl`: a panda that is sitting, rolling, eating or on its back does not move.
-struct PandaMoveControl {
-    inner: MoveControl,
-}
-
-impl Control for PandaMoveControl {}
-
-impl MoveControlTrait for PandaMoveControl {
-    fn tick(&mut self, mob: &dyn Mob) {
-        if can_perform_action(mob) {
-            MoveControlTrait::tick(&mut self.inner, mob);
-        }
-    }
-
-    fn set_wanted_position(&mut self, x: f64, y: f64, z: f64, speed_modifier: f64) {
-        self.inner.set_wanted_position(x, y, z, speed_modifier);
-    }
-
-    fn strafe(&mut self, forward: f32, right: f32) {
-        self.inner.strafe(forward, right);
-    }
-
-    fn has_wanted(&self) -> bool {
-        self.inner.has_wanted()
-    }
-
-    fn get_speed_modifier(&self) -> f64 {
-        self.inner.get_speed_modifier()
-    }
-
-    fn get_wanted_position(&self) -> Vector3<f64> {
-        MoveControlTrait::get_wanted_position(&self.inner)
-    }
-}
-
 /// Vanilla `PandaSitGoal`: sits down to eat a held item, goes for a dropped one nearby.
 struct PandaSitGoal {
     cooldown: i32,
@@ -374,9 +346,9 @@ impl PandaSitGoal {
             .get_entities_at_box(&area)
             .into_iter()
             .filter(|candidate| {
-                candidate.get_item_entity().is_some_and(|item| {
-                    can_pick_up_and_eat(item)
-                })
+                candidate
+                    .get_item_entity()
+                    .is_some_and(|item| can_pick_up_and_eat(item))
             })
             .collect()
     }
@@ -431,14 +403,13 @@ impl Goal for PandaSitGoal {
             if let Some(item) = Self::items_around(panda, 8.0).first() {
                 let pos = item.get_entity().pos.load();
                 let speed = 1.2;
-                mob.get_mob_entity()
-                    .steered()
-                    .navigator()
-                    .set_progress(crate::entity::ai::pathfinder::NavigatorGoal::new(
+                mob.get_mob_entity().steered().navigator().set_progress(
+                    crate::entity::ai::pathfinder::NavigatorGoal::new(
                         panda.get_entity().pos.load(),
                         pos,
                         speed,
-                    ));
+                    ),
+                );
             }
         } else {
             panda.try_to_sit();
@@ -602,13 +573,13 @@ impl PandaEntity {
             roll_delta: std::sync::Mutex::new(Vector3::default()),
         };
         let mob_arc = Arc::new(panda);
+        // vanilla `PandaMoveControl`: no moving while sitting, rolling, eating or on its back
         *mob_arc
             .mob_entity
             .move_control
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Box::new(PandaMoveControl {
-            inner: MoveControl::default(),
-        });
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            Box::new(GatedMoveControl::new(can_perform_action));
         mob_arc.mob_entity.set_can_pick_up_loot(true);
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
@@ -681,10 +652,12 @@ impl PandaEntity {
             target_selector.add_goal(
                 1,
                 // Vanilla `PandaHurtByTargetGoal`: every panda retaliates; only aggressive ones are alerted.
-                Box::new(RevengeGoal::new(true)
+                Box::new(
+                    RevengeGoal::new(true)
                         .alerting_others()
                         .alerting_only(is_aggressive_panda)
-                        .continuing_while(grudge_goes_on)),
+                        .continuing_while(grudge_goes_on),
+                ),
             );
         };
 
@@ -816,9 +789,11 @@ impl PandaEntity {
                 0.0,
                 delta.z + yaw.cos() * speed,
             );
-            entity
-                .velocity
-                .store(Vector3::new(roll_delta.x, roll_delta.y + 0.27, roll_delta.z));
+            entity.velocity.store(Vector3::new(
+                roll_delta.x,
+                roll_delta.y + 0.27,
+                roll_delta.z,
+            ));
         } else if counter == 7 || counter == 15 || counter == 23 {
             let y = if entity.on_ground.load(Ordering::Relaxed) {
                 0.27

@@ -15,11 +15,12 @@ use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::goal::active_target::ActiveTargetGoal;
 use crate::entity::ai::goal::look_around::RandomLookAroundGoal;
 use crate::entity::ai::goal::look_at_entity::LookAtEntityGoal;
 use crate::entity::ai::goal::revenge::RevengeGoal;
 use crate::entity::ai::goal::{Controls, Goal};
-use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::ai::target_match::{SearchArea, TargetMatch};
 use crate::entity::mob::{Mob, MobEntity};
 use crate::entity::projectile::shulker_bullet::ShulkerBulletEntity;
 use crate::entity::{Entity, EntityBase};
@@ -51,6 +52,27 @@ impl BlockDirectionExt for BlockDirection {
 }
 
 const SHULKER_HUNTS: &[Hunt] = &[Hunt::new(2, TargetMatch::Type(&EntityType::PLAYER), true)];
+
+fn has_team(mob: &dyn Mob) -> bool {
+    let mob: &dyn EntityBase = mob;
+    mob.get_team_name().is_some()
+}
+
+/// `getTargetSearchArea`: only 4 blocks along the axis the shulker is attached on.
+fn defense_search_area(mob: &dyn Mob, range: f64) -> SearchArea {
+    let mut area = SearchArea::from_eyes(mob.get_entity(), range, range);
+    let axis = mob
+        .cast_any()
+        .downcast_ref::<ShulkerEntity>()
+        .map(|shulker| shulker.get_attach_face().axis_of());
+    let (x, y, z) = match axis {
+        Some(Axis::X) => (4.0, range, range),
+        Some(Axis::Z) => (range, range, 4.0),
+        _ => (range, 4.0, range),
+    };
+    area.area = mob.get_entity().bounding_box.load().expand(x, y, z);
+    area
+}
 
 pub struct ShulkerEntity {
     pub mob_entity: MobEntity,
@@ -102,7 +124,13 @@ impl ShulkerEntity {
                 ),
             );
             hunting::apply(target_selector, &mob_arc.mob_entity, SHULKER_HUNTS);
-            // TODO: search box flattened to 4 along the attach face; ShulkerDefenseAttackGoal at 3.
+            // `ShulkerDefenseAttackGoal`: a shulker in a team also fights monsters.
+            target_selector.add_goal(
+                3,
+                ActiveTargetGoal::with_default(&mob_arc.mob_entity, TargetMatch::Enemy, true)
+                    .searching_in(defense_search_area)
+                    .gated_by(has_team),
+            );
         };
 
         mob_arc

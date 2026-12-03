@@ -12,8 +12,10 @@ use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::tracked_data;
 
-use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::goal::active_target::ActiveTargetGoal;
+use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::living::LivingEntity;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
@@ -31,6 +33,7 @@ use crate::entity::{
     },
     projectile::splash_potion::SplashPotionEntity,
 };
+use crate::world::World;
 
 fn create_potion_stack(item: &'static Item, potion: &'static Potion) -> ItemStack {
     use pumpkin_data::data_component::DataComponent;
@@ -54,13 +57,81 @@ fn create_potion_stack(item: &'static Item, potion: &'static Potion) -> ItemStac
 /// Represents a Witch, a hostile ranged mob that throws splash potions and drinks restorative potions.
 ///
 /// Wiki: <https://minecraft.wiki/w/Witch>
-const WITCH_HUNTS: &[Hunt] = &[Hunt::new(3, TargetMatch::Type(&EntityType::PLAYER), true)];
+/// Vanilla `NearestHealableRaiderTargetGoal.DEFAULT_COOLDOWN` through `reducedTickDelay`.
+const HEAL_COOLDOWN: i32 = 100;
+
+/// Vanilla `Witch.registerGoals` heal selector.
+fn healable_raider(witch: &dyn Mob, target: &LivingEntity, _world: &World) -> bool {
+    witch.as_raider().is_some_and(Raider::has_active_raid)
+        && target.entity.entity_type != &EntityType::WITCH
+}
+
+/// Vanilla `NearestHealableRaiderTargetGoal`.
+struct HealRaidersGoal {
+    inner: Box<ActiveTargetGoal>,
+    cooldown: Arc<AtomicI32>,
+}
+
+impl Goal for HealRaidersGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        self.cooldown.load(Ordering::Relaxed) <= 0
+            && mob.as_raider().is_some_and(Raider::has_active_raid)
+            && rand::random::<bool>()
+            && self.inner.can_start(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.inner.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.cooldown.store(HEAL_COOLDOWN, Ordering::Relaxed);
+        self.inner.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.inner.stop(mob);
+    }
+
+    fn controls(&self) -> Controls {
+        self.inner.controls()
+    }
+}
+
+/// Vanilla `NearestAttackableWitchTargetGoal`: no new player target while a heal is recent.
+struct WitchAttackPlayersGoal {
+    inner: Box<ActiveTargetGoal>,
+    heal_cooldown: Arc<AtomicI32>,
+}
+
+impl Goal for WitchAttackPlayersGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        self.heal_cooldown.load(Ordering::Relaxed) <= 0 && self.inner.can_start(mob)
+    }
+
+    fn should_continue(&mut self, mob: &dyn Mob) -> bool {
+        self.inner.should_continue(mob)
+    }
+
+    fn start(&mut self, mob: &dyn Mob) {
+        self.inner.start(mob);
+    }
+
+    fn stop(&mut self, mob: &dyn Mob) {
+        self.inner.stop(mob);
+    }
+
+    fn controls(&self) -> Controls {
+        self.inner.controls()
+    }
+}
 
 pub struct WitchEntity {
     pub mob_entity: MobEntity,
     pub raider_data: RaiderData,
     drinking_potion: AtomicBool,
     using_time: AtomicI32,
+    heal_cooldown: Arc<AtomicI32>,
 }
 
 impl WitchEntity {
@@ -72,6 +143,7 @@ impl WitchEntity {
             raider_data: RaiderData::default(),
             drinking_potion: AtomicBool::new(false),
             using_time: AtomicI32::new(0),
+            heal_cooldown: Arc::new(AtomicI32::new(0)),
         };
         let mob_arc = Arc::new(witch);
         let mob_weak: Weak<dyn Mob> = {
@@ -103,8 +175,30 @@ impl WitchEntity {
             goal_selector.add_goal(6, Box::new(RandomLookAroundGoal::default()));
 
             target_selector.add_goal(1, Box::new(RevengeGoal::new(true).ignoring(is_raider)));
-            // TODO: NearestHealableRaiderTargetGoal at 2, attack goal off while healing in a raid.
-            hunting::apply(target_selector, &mob_arc.mob_entity, WITCH_HUNTS);
+            target_selector.add_goal(
+                2,
+                Box::new(HealRaidersGoal {
+                    inner: ActiveTargetGoal::with_default(
+                        &mob_arc.mob_entity,
+                        TargetMatch::Tag(&tag::EntityType::MINECRAFT_RAIDERS),
+                        true,
+                    )
+                    .every(0)
+                    .selecting(healable_raider),
+                    cooldown: mob_arc.heal_cooldown.clone(),
+                }),
+            );
+            target_selector.add_goal(
+                3,
+                Box::new(WitchAttackPlayersGoal {
+                    inner: ActiveTargetGoal::with_default(
+                        &mob_arc.mob_entity,
+                        TargetMatch::Type(&EntityType::PLAYER),
+                        true,
+                    ),
+                    heal_cooldown: mob_arc.heal_cooldown.clone(),
+                }),
+            );
         };
 
         mob_arc
@@ -143,7 +237,17 @@ impl WitchEntity {
 
         let mut potion = &Potion::HARMING;
 
-        if let Some(target_living) = target.get_living_entity() {
+        let heals = is_raider(target_entity.entity_type);
+        if let Some(target_living) = target.get_living_entity()
+            && heals
+        {
+            potion = if target_living.health.load() <= 4.0 {
+                &Potion::HEALING
+            } else {
+                &Potion::REGENERATION
+            };
+            self.mob_entity.set_target(None);
+        } else if let Some(target_living) = target.get_living_entity() {
             let r: f32 = rand::random();
             if dist >= 8.0 && !target_living.has_effect(&StatusEffect::SLOWNESS) {
                 potion = &Potion::SLOWNESS;
@@ -219,6 +323,10 @@ impl Mob for WitchEntity {
         let entity = &self.mob_entity.living_entity.entity;
         let living = &self.mob_entity.living_entity;
         let world = entity.world.load();
+
+        if self.heal_cooldown.load(Ordering::Relaxed) > 0 {
+            self.heal_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
 
         if self.is_drinking_potion() {
             let remaining = self.using_time.fetch_sub(1, Ordering::Relaxed) - 1;

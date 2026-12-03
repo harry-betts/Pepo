@@ -13,6 +13,7 @@ use pumpkin_data::tag;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockDirection, BlockState, BlockStateId};
 use pumpkin_macros::pumpkin_block;
+use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::tick::TickPriority;
@@ -27,7 +28,6 @@ pub struct FarmlandBlock;
 
 impl BlockBehaviour for FarmlandBlock {
     fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
-        // TODO: push up entities
         if !can_place_at(args.world.as_ref(), args.position) {
             turn_to_dirt(args.world, args.position, None);
         }
@@ -116,7 +116,6 @@ impl BlockBehaviour for FarmlandBlock {
                 .get_block(&args.position.up())
                 .has_tag(&tag::Block::MINECRAFT_MAINTAINS_FARMLAND)
             {
-                //TODO push entities up
                 turn_to_dirt(args.world, args.position, None);
             }
         } else {
@@ -151,6 +150,7 @@ impl BlockBehaviour for FarmlandBlock {
 /// Vanilla `FarmlandBlock.turnToDirt`: the dirt block, then `gameEvent(entity, BLOCK_CHANGE, pos)` (sculk sensors hear a
 /// trampled or dried out field).
 fn turn_to_dirt(world: &Arc<World>, pos: &BlockPos, entity: Option<&dyn EntityBase>) {
+    push_entities_up(world, pos);
     world.set_block_state(pos, Block::DIRT.default_state.id, BlockFlags::NOTIFY_ALL);
     world.emit_game_event_with_context(
         GameEvent::BlockChange.name(),
@@ -159,6 +159,37 @@ fn turn_to_dirt(world: &Arc<World>, pos: &BlockPos, entity: Option<&dyn EntityBa
             source_entity: entity,
         },
     );
+}
+
+/// Vanilla `Block.pushEntitiesUp` from a 15/16 block to a full one: whatever stands in the
+/// new top sixteenth is lifted onto it.
+pub(super) fn push_entities_up(world: &Arc<World>, pos: &BlockPos) {
+    let (x, y, z) = (
+        f64::from(pos.0.x),
+        f64::from(pos.0.y),
+        f64::from(pos.0.z),
+    );
+    let grown = BoundingBox::new(
+        Vector3::new(x, y + 0.9375, z),
+        Vector3::new(x + 1.0, y + 1.0, z + 1.0),
+    );
+    for entity in world.get_all_at_box(&grown) {
+        if entity.is_spectator() {
+            continue;
+        }
+        let base = entity.get_entity();
+        let min_y = base.bounding_box.load().min.y;
+        if min_y < y || min_y >= y + 1.0 {
+            continue;
+        }
+        let mut target = base.pos.load();
+        target.y += y + 1.0 - min_y;
+        if let Some(player) = entity.get_player() {
+            player.request_teleport(target, base.yaw.load(), base.pitch.load());
+        } else {
+            entity.teleport(target, None, None, world.clone());
+        }
+    }
 }
 
 fn can_place_at(world: &dyn BlockAccessor, block_pos: &BlockPos) -> bool {

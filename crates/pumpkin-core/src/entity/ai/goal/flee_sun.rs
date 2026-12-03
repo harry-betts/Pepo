@@ -26,7 +26,7 @@ impl FleeSunGoal {
         }
     }
 
-    fn find_hide_pos(mob: &dyn Mob) -> Option<Vector3<f64>> {
+    pub(crate) fn find_hide_pos(mob: &dyn Mob) -> Option<Vector3<f64>> {
         let mob_pos = mob.get_entity().block_pos.load();
         let world = mob.get_entity().world.load();
         let mut rng = mob.get_random();

@@ -333,7 +333,9 @@ impl Goal for EvokerAttackSpellGoal {
                     let angle = angle_towards_target + (i as f32) * std::f32::consts::PI * 0.4;
                     let spawn_x = evoker_pos.x + (angle.cos() as f64) * 1.5;
                     let spawn_z = evoker_pos.z + (angle.sin() as f64) * 1.5;
-                    create_spell_entity(evoker_ent, &world, spawn_x, spawn_z, min_y, max_y, angle, 0);
+                    create_spell_entity(
+                        evoker_ent, &world, spawn_x, spawn_z, min_y, max_y, angle, 0,
+                    );
                 }
 
                 for i in 0..8 {
@@ -342,7 +344,9 @@ impl Goal for EvokerAttackSpellGoal {
                         + 1.256_637_1;
                     let spawn_x = evoker_pos.x + (angle.cos() as f64) * 2.5;
                     let spawn_z = evoker_pos.z + (angle.sin() as f64) * 2.5;
-                    create_spell_entity(evoker_ent, &world, spawn_x, spawn_z, min_y, max_y, angle, 3);
+                    create_spell_entity(
+                        evoker_ent, &world, spawn_x, spawn_z, min_y, max_y, angle, 3,
+                    );
                 }
             } else {
                 for i in 0..16 {
@@ -410,7 +414,12 @@ fn create_spell_entity(
         Vector3::new(x, f64::from(pos.0.y) + offset, z),
         &EntityType::EVOKER_FANGS,
     );
-    world.spawn_entity(Arc::new(EvokerFangsEntity::new(entity, warmup, angle, Some(evoker))));
+    world.spawn_entity(Arc::new(EvokerFangsEntity::new(
+        entity,
+        warmup,
+        angle,
+        Some(evoker),
+    )));
 }
 
 pub struct EvokerSummonSpellGoal {
@@ -506,6 +515,12 @@ impl Goal for EvokerSummonSpellGoal {
                 );
 
                 let vex = from_type(&EntityType::VEX, spawn_pos, &world, Uuid::new_v4());
+                if let Some(vex) = vex
+                    .cast_any()
+                    .downcast_ref::<crate::entity::mob::vex::VexEntity>()
+                {
+                    vex.set_owner(evoker_ent);
+                }
                 world.spawn_entity(vex);
             }
         }

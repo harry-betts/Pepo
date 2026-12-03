@@ -84,6 +84,7 @@ pub mod piglin_brute;
 pub mod pillager;
 pub mod raider;
 pub mod ravager;
+pub mod retreat;
 pub mod shulker;
 pub mod silverfish;
 pub mod skeleton;

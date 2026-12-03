@@ -20,10 +20,16 @@ use crate::entity::{
         tempt::TemptGoal, wander_around::WanderAroundGoal,
     },
     item_steerable::{ItemBasedSteering, ItemSteerable},
-    mob::{Mob, MobEntity, equipment::equip_on_target},
+    mob::{
+        Mob, MobEntity,
+        equipment::equip_on_target,
+        spawn::{EntitySpawnReason, SpawnGroupData, finalize_spawn},
+    },
     passive::animal::Animal,
     player::Player,
+    r#type::from_type,
 };
+use crate::world::World;
 
 pub struct StriderEntity {
     pub mob_entity: MobEntity,
@@ -93,8 +99,6 @@ impl AgeableMob for StriderEntity {
         &self.ageable_data
     }
 
-    // TODO: vanilla `Strider.finalizeSpawn` jockeys: 1/30 a zombified piglin rider (if monsters
-    // spawn), else 1/10 a baby strider rider; both drop the group's baby chance to 0.
     fn default_baby_spawn_chance(&self) -> f32 {
         crate::entity::ageable::STRIDER_BABY_SPAWN_CHANCE
     }
@@ -110,15 +114,25 @@ impl Mob for StriderEntity {
     /// Vanilla `Strider.tickRidden` / `getRiddenInput` / `getRiddenSpeed`: the rider's yaw and half its pitch, input (0, 0, 1)
     /// at `movementSpeed * (0.35 suffocating | 0.55) * boostFactor`.
     fn server_ridden_travel(&self, caller: &dyn EntityBase, _rider: &Player) -> bool {
-        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+        crate::entity::item_steerable::adopt_rider_rotation(
+            self.get_entity(),
+            self.mob_controlling_passenger(),
+        );
         self.steering.tick_boost();
         let living = &self.mob_entity.living_entity;
-        let factor = if self.is_suffocating() { 0.35f32 } else { 0.55f32 };
-        let speed = (living.get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED)
+        let factor = if self.is_suffocating() {
+            0.35f32
+        } else {
+            0.55f32
+        };
+        let speed = (living
+            .get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED)
             * f64::from(factor)
             * f64::from(self.steering.boost_factor())) as f32;
         living.set_speed(speed);
-        living.movement_input.store(pumpkin_util::math::vector3::Vector3::new(0.0, 0.0, 1.0));
+        living
+            .movement_input
+            .store(pumpkin_util::math::vector3::Vector3::new(0.0, 0.0, 1.0));
         living.travel_ridden(caller, || {
             living.travel(caller);
         });
@@ -126,7 +140,10 @@ impl Mob for StriderEntity {
     }
 
     fn mob_tick(&self, _caller: &dyn EntityBase) {
-        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+        crate::entity::item_steerable::adopt_rider_rotation(
+            self.get_entity(),
+            self.mob_controlling_passenger(),
+        );
     }
 
     /// Vanilla `Strider.floatStrider`: in lava the strider is on ground when it stands above the stable half of the
@@ -163,6 +180,64 @@ impl Mob for StriderEntity {
             Sound::EntityStriderStep
         };
         self.play_entity_sound(sound, 1.0, 1.0);
+    }
+
+    /// Vanilla `Strider.finalizeSpawn`: 1/30 a zombified piglin rider (if monsters spawn),
+    /// else 1/10 a baby strider rider.
+    fn finalize_spawn(
+        &self,
+        world: &Arc<World>,
+        _reason: EntitySpawnReason,
+        group_data: Option<SpawnGroupData>,
+    ) -> Option<SpawnGroupData> {
+        if self.is_baby() {
+            return self.finalize_spawn_super(group_data);
+        }
+        let entity = &self.mob_entity.living_entity.entity;
+        let jockey = |entity_type: &'static EntityType| {
+            let rider = from_type(entity_type, entity.pos.load(), world, uuid::Uuid::new_v4());
+            rider.get_entity().set_rotation(entity.yaw.load(), 0.0);
+            rider
+        };
+        let mut baby_spawn_chance = 0.0;
+        if rand::random_range(0..30) == 0 && world.should_spawn_monsters() {
+            let rider = jockey(&EntityType::ZOMBIFIED_PIGLIN);
+            finalize_spawn(
+                &rider,
+                world,
+                EntitySpawnReason::Jockey,
+                Some(SpawnGroupData::Zombie {
+                    is_baby: rand::random::<f32>() < 0.05,
+                    can_spawn_jockey: false,
+                }),
+            );
+            if let Some(mob) = rider.get_mob() {
+                let _ = mob.get_mob_entity().set_item_slot(
+                    &EquipmentSlot::MAIN_HAND,
+                    ItemStack::new(1, &Item::WARPED_FUNGUS_ON_A_STICK),
+                );
+            }
+            let _ = self
+                .mob_entity
+                .set_item_slot(&EquipmentSlot::SADDLE, ItemStack::new(1, &Item::SADDLE));
+            self.mob_entity.set_guaranteed_drop(&EquipmentSlot::SADDLE);
+            self.mob_entity.add_pending_rider(rider);
+        } else if rand::random_range(0..10) == 0 {
+            let rider = jockey(&EntityType::STRIDER);
+            if let Some(mob) = rider.get_mob() {
+                mob.spawn_as_baby();
+            }
+            finalize_spawn(&rider, world, EntitySpawnReason::Jockey, None);
+            self.mob_entity.add_pending_rider(rider);
+        } else {
+            baby_spawn_chance = 0.5;
+        }
+        // Always a fresh group, as vanilla builds it.
+        self.finalize_spawn_super(Some(SpawnGroupData::Ageable {
+            group_size: 0,
+            should_spawn_baby: true,
+            baby_spawn_chance,
+        }))
     }
 
     fn as_ageable(&self) -> Option<&dyn AgeableMob> {
@@ -250,7 +325,9 @@ impl ItemSteerable for StriderEntity {
             // vanilla `ItemBasedSteering.boost` stores the drawn total in the synched `DATA_BOOST_TIME`
             self.get_entity().set_synced_data(
                 pumpkin_data::tracked_data::strider::DATA_BOOST_TIME,
-                self.steering.boost_time_total.load(std::sync::atomic::Ordering::Relaxed),
+                self.steering
+                    .boost_time_total
+                    .load(std::sync::atomic::Ordering::Relaxed),
             );
         }
         boosted

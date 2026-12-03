@@ -133,7 +133,7 @@ fn look_at(mob: &dyn Mob, target: &Arc<dyn EntityBase>, max_yaw: f32, max_pitch:
         .look_at_entity_with_range(target, max_yaw, max_pitch);
 }
 
-fn stop_navigation(mob: &dyn Mob) {
+pub(super) fn stop_navigation(mob: &dyn Mob) {
     mob.get_mob_entity().steered().navigator().stop();
 }
 
