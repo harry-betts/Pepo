@@ -262,7 +262,7 @@ def mob14e_sculk_catalyst_kill(S):
     S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 "
           "run fill ~-5 ~-1 ~-2 ~5 ~2 ~8 minecraft:air replace minecraft:sculk" % _dash(P), tick=120)
     S.record(P, "AbsorptionAmount", mode="final", tol=1e9,
-             known="the sculk cursor walk (`SculkSpreader.updateCursors`) draws from the level random: the count of sculk blocks differs per run, tolerance covers presence only")
+             known="D1: the sculk cursor walk (`SculkSpreader.updateCursors`) draws from the level random: the count of sculk blocks differs per run, tolerance covers presence only")
 
 
 def mob14f_sculk_veins(S):
@@ -352,7 +352,7 @@ def mob14ef_sculk_spread_statistics(S):
         for probe, kind in ((pc, "sculk"), (pv, "sculk_vein")):
             S.cmd("execute store result entity %s AbsorptionAmount float 1 run fill %d %d %d %d %d %d minecraft:air replace minecraft:%s"
                   % ((_dash(probe),) + a + b + (kind,)), tick=SPREAD_TICKS - 2)
-            S.record(probe, "AbsorptionAmount", mode="final", tol=1e9, known="D1/D182: sculk cursor walk draws from the level random, only the SUM over the sites is compared (check_traces)")
+            S.record(probe, "AbsorptionAmount", mode="final", tol=1e9, known="D1: sculk cursor walk draws from the level random (D182), only the SUM over the sites is compared (check_traces)")
         probes.append((pc, pv))
     _SPREAD_PROBES["mob14ef_sculk_spread_statistics"] = probes
 

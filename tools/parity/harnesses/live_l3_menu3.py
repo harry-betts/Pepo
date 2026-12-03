@@ -137,8 +137,12 @@ def menu08_jigsaw_structure(S):
 def menu08_beacon_crafter(S):
     """MENU-08: a beacon on a full level-1 iron pyramid: an operator-less player opens it, puts an iron ingot into the payment slot and
     `set_beacon` selects speed as primary effect (payment consumed, `primary_effect` stored); a second `set_beacon` without payment
-    is ignored; the 80 tick pulse applies the effect. A crafter: `container_slot_state_changed` disables and re-enables grid slots
+    disconnects; the 80 tick pulse applies the effect. A crafter: `container_slot_state_changed` disables and re-enables grid slots
     (`disabled_slots`), including slot 9 (result) and a stale container id."""
+    # The pyramid level is computed on a game time multiple of 80, at a different scenario tick on each server (the Pumpkin
+    # world starts at the saved game time of the finished vanilla run). Every interaction therefore waits `T0` ticks: an
+    # effect chosen while the level is still 0 is invalid and gets the player disconnected (both servers).
+    T0 = 82
     S.rules(**RULES)
     floor(S)
     a = S.bot("Be", 0.5, 0, 0.5, gamemode="survival")
@@ -147,24 +151,26 @@ def menu08_beacon_crafter(S):
     S.block(3, 0, 3, "crafter[orientation=north_up,crafting=false,triggered=false]")
     B.give(S, a, "hotbar.0", "iron_ingot")
     B.give(S, a, "hotbar.1", "iron_ingot")
-    B.use_on(S, a, 3, 0, 0, 3)
-    S.at(6, lambda T: T.bot(a).container_click(28, 0, 1))                                  # shift-click the ingot into the payment slot
-    S.at(8, lambda T: T.bot(a).send("set_beacon", _w().bool(True).varint(0).bool(False).bytes()))
-    S.at(10, lambda T: T.bot(a).send("set_beacon", _w().bool(True).varint(1).bool(False).bytes()))   # no payment left
-    S.at(12, lambda T: T.bot(a).close_container())
-    B.use_on(S, a, 14, 3, 0, 3)
+    B.use_on(S, a, T0 + 3, 0, 0, 3)
+    S.at(T0 + 6, lambda T: T.bot(a).container_click(28, 0, 1))                                  # shift-click the ingot into the payment slot
+    S.at(T0 + 8, lambda T: T.bot(a).send("set_beacon", _w().bool(True).varint(0).bool(False).bytes()))
+    S.at(T0 + 12, lambda T: T.bot(a).close_container())
+    B.use_on(S, a, T0 + 14, 3, 0, 3)
 
     def slot(T, s, state, cid=None):
         c = T.bot(a).open_container_id() if cid is None else cid
         T.bot(a).send("container_slot_state_changed", _w().varint(s).varint(c).bool(state).bytes())
     for i, (s, st) in enumerate([(3, False), (5, False), (3, True), (9, False), (0, False)]):
-        S.at(17 + i, lambda T, s=s, st=st: slot(T, s, st))
-    S.at(23, lambda T: slot(T, 8, False, 99))
-    S.at(25, lambda T: T.bot(a).close_container())
+        S.at(T0 + 17 + i, lambda T, s=s, st=st: slot(T, s, st))
+    S.at(T0 + 23, lambda T: slot(T, 8, False, 99))
+    S.at(T0 + 25, lambda T: T.bot(a).close_container())
+    # a second choice without a payment item: vanilla disconnects (`BeaconMenu.updateEffects` returns false)
+    B.use_on(S, a, T0 + 99, 0, 0, 3)
+    S.at(T0 + 102, lambda T: T.bot(a).send("set_beacon", _w().bool(True).varint(0).bool(False).bytes()))
     R200 = "D200 (draft): the 80 tick beacon pulse of the vanilla server never gave the bot the speed effect (probe: Levels and primary_effect equal on both servers at tick 100)"
     S.watch(a, None, "effects", known=R200)
     S.watch(a, None,
-            events=("block_entity_data", "set_container_slot", "container_set_data", "update_mob_effect", "sound"), event_ignore=("state", "pitch", "seed"),
+            events=("block_entity_data", "set_container_slot", "container_set_data", "update_mob_effect", "sound", "disconnect"), event_ignore=("state", "pitch", "seed"),
             event_shift=6,   # the 80 tick pulse (level update, activate sound) is 1-5 ticks apart per run (D174 family)
             event_known=[("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0"),
                          ("update_mob_effect", R200)])
@@ -173,8 +179,8 @@ def menu08_beacon_crafter(S):
     BX, BY, BZ = S.abs(0, 0, 3)
     for i, (tag, q) in enumerate((("lv", f"run data get block {BX} {BY} {BZ} Levels"), ("pe", f"if data block {BX} {BY} {BZ} primary_effect"))):
         z = S.summon("zombie", -12.5 + i, 0, -6.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b", label=f"pr_{tag}_{S.idx}")
-        S.cmd("execute store result entity %s AbsorptionAmount float 1 %s" % (dash(z), q), tick=100)
-        S.record(z, "AbsorptionAmount", window=(100, 101), tol=1)
+        S.cmd("execute store result entity %s AbsorptionAmount float 1 %s" % (dash(z), q), tick=T0 + 100)
+        S.record(z, "AbsorptionAmount", window=(T0 + 100, T0 + 101))
     for p in ((0, 0, 3), (3, 0, 3)):
         S.watch(a, None, S.blk(*p), mode="final")
 
@@ -182,7 +188,7 @@ def menu08_beacon_crafter(S):
 SCENARIOS = [
     ("menu08_command_block", menu08_command_block, 24),
     ("menu08_jigsaw_structure", menu08_jigsaw_structure, 20),
-    ("menu08_beacon_crafter", menu08_beacon_crafter, 130),
+    ("menu08_beacon_crafter", menu08_beacon_crafter, 187),
 ]
 
 

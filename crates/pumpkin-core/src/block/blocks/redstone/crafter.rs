@@ -21,12 +21,13 @@ use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::translation;
 use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{Block, BlockDirection, BlockStateId, FacingExt};
-use pumpkin_inventory::Inventory;
+use pumpkin_inventory::{Inventory, PropertyDelegate};
 use pumpkin_inventory::crafting::crafting_screen_handler::match_crafting_recipe;
 use pumpkin_inventory::generic_container_screen_handler::create_crafter_3x3;
 use pumpkin_inventory::player::player_inventory::PlayerInventory;
 use pumpkin_inventory::screen_handler::{
-    InventoryPlayer, ScreenHandlerFactory, SharedScreenHandler,
+    InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerFactory, ScreenProperty,
+    SharedScreenHandler,
 };
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::math::position::BlockPos;
@@ -37,6 +38,28 @@ use pumpkin_world::world::BlockFlags;
 
 struct CrafterScreenFactory(Arc<dyn Inventory>);
 
+struct CrafterMenuData(Arc<dyn Inventory>);
+
+impl PropertyDelegate for CrafterMenuData {
+    fn get_property(&self, index: i32) -> i32 {
+        let Some(crafter) = self.0.as_any().downcast_ref::<CrafterBlockEntity>() else {
+            return 0;
+        };
+        let index = index as usize;
+        i32::from(if index == CrafterBlockEntity::INVENTORY_SIZE {
+            crafter.is_triggered()
+        } else {
+            crafter.is_slot_disabled(index)
+        })
+    }
+
+    fn set_property(&self, _index: i32, _value: i32) {}
+
+    fn get_properties_size(&self) -> i32 {
+        CrafterBlockEntity::INVENTORY_SIZE as i32 + 1
+    }
+}
+
 impl ScreenHandlerFactory for CrafterScreenFactory {
     fn create_screen_handler(
         &self,
@@ -44,7 +67,13 @@ impl ScreenHandlerFactory for CrafterScreenFactory {
         player_inventory: &Arc<PlayerInventory>,
         player: &dyn InventoryPlayer,
     ) -> Option<SharedScreenHandler> {
-        let handler = create_crafter_3x3(sync_id, player_inventory, self.0.clone(), player);
+        let mut handler = create_crafter_3x3(sync_id, player_inventory, self.0.clone(), player);
+        // vanilla `CrafterMenu` data slots: 0..9 = slot disabled, 9 = triggered
+        let data = Arc::new(CrafterMenuData(self.0.clone()));
+        for index in 0..=CrafterBlockEntity::INVENTORY_SIZE as u8 {
+            handler.add_property(ScreenProperty::new(data.clone(), index));
+        }
+        handler.add_listener(Arc::new(PropertySyncListener));
         let screen_handler_arc = Arc::new(Mutex::new(handler));
 
         Some(screen_handler_arc as SharedScreenHandler)

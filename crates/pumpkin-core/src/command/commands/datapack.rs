@@ -159,7 +159,9 @@ impl CommandExecutor for DatapackListExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let server = context.server();
         let enabled = get_enabled_packs(server);
-        let available = get_available_packs(server);
+        let mut available = get_available_packs(server);
+        // vanilla only lists unselected packs whose requested features are enabled; Pumpkin has no feature flags
+        available.retain(|pack| !EXPERIMENTAL_FEATURE_PACKS.contains(&pack.as_str()));
 
         match self.0 {
             ListFilter::All => {

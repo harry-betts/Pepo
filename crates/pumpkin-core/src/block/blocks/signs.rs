@@ -9,6 +9,7 @@ use pumpkin_data::Block;
 use pumpkin_data::BlockDirection;
 use pumpkin_data::BlockId;
 use pumpkin_data::BlockStateId;
+use pumpkin_data::FacingExt;
 use pumpkin_data::HorizontalFacingExt;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::translation;
@@ -242,8 +243,24 @@ impl SignBlock {
             support.side_direction.unwrap_or(args.direction)
         };
 
-        let player_yaw = args.player.get_entity().yaw.load();
-        let facing = Self::calculate_wall_hanging_facing(wall_dir, player_yaw);
+        // Vanilla `WallHangingSignBlock.getStateForPlacement`: on a side face, face away from the nearest looking direction
+        // that is not on the clicked axis.
+        let looking = args.direction.is_horizontal().then(|| {
+            args.player
+                .get_entity()
+                .get_entity_facing_order()
+                .into_iter()
+                .map(|facing| facing.to_block_direction())
+                .find(|dir| {
+                    dir.is_horizontal()
+                        && *dir != args.direction
+                        && *dir != args.direction.opposite()
+                })
+        });
+        let facing = looking.flatten().map_or_else(
+            || Self::calculate_wall_hanging_facing(wall_dir, args.player.get_entity().yaw.load()),
+            |dir| dir.opposite().to_facing(),
+        );
 
         let player_rot = args.player.get_entity().get_flipped_rotation_16();
         let rotation = Self::calculate_wall_hanging_rotation(wall_dir, player_rot, is_sneaking);

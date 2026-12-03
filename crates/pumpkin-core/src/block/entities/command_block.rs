@@ -3,12 +3,12 @@ use std::sync::{
     atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
-use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::math::position::BlockPos;
 
 use super::BlockEntity;
 
-// todo: CustomName, LastExecution, UpdateLastExecution
+// todo: LastExecution, UpdateLastExecution
 pub struct CommandBlockEntity {
     pub position: BlockPos,
     pub powered: AtomicBool,
@@ -19,6 +19,8 @@ pub struct CommandBlockEntity {
     pub last_output: StdMutex<String>,
     pub track_output: AtomicBool,
     pub success_count: AtomicU32,
+    /// Raw `CustomName` tag (vanilla `BaseCommandBlock.customName`), kept so it survives save/load.
+    pub custom_name: StdMutex<Option<NbtTag>>,
 }
 
 impl CommandBlockEntity {
@@ -35,6 +37,7 @@ impl CommandBlockEntity {
             last_output: StdMutex::new(String::new()),
             track_output: AtomicBool::new(track_output),
             success_count: AtomicU32::new(0),
+            custom_name: StdMutex::new(None),
         }
     }
 
@@ -48,6 +51,14 @@ impl CommandBlockEntity {
                 .to_string(),
         );
         nbt.put_bool("conditionMet", self.condition_met.load(Ordering::SeqCst));
+        if let Some(name) = self
+            .custom_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+        {
+            nbt.put("CustomName", name);
+        }
         // Vanilla only stores `LastOutput` once the block produced output.
         let last_output = self
             .last_output
@@ -97,6 +108,7 @@ impl BlockEntity for CommandBlockEntity {
             last_output,
             track_output,
             success_count,
+            custom_name: StdMutex::new(nbt.get("CustomName").cloned()),
             dirty: AtomicBool::new(false),
         }
     }

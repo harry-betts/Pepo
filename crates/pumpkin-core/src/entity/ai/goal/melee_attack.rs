@@ -2,7 +2,7 @@ use super::{Controls, Goal};
 
 use crate::entity::EntityBase;
 use crate::entity::ai::goal::revenge::MobFilter;
-use crate::entity::ai::pathfinder::{NavigatorGoal, PathNavigationTrait};
+use crate::entity::ai::pathfinder::NavigatorGoal;
 use crate::entity::mob::Mob;
 use crate::entity::predicate::EntityPredicate;
 use crate::plugin::api::events::entity::entity_target::TargetReason;

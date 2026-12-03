@@ -14,9 +14,18 @@ pub struct SCustomClickAction<'a> {
 
 impl<'a> ServerPacket<'a> for SCustomClickAction<'a> {
     fn read(bytebuf: &mut &'a [u8], _version: &JavaMinecraftVersion) -> Result<Self, ReadingError> {
+        // Vanilla `ServerboundCustomClickActionPacket`: id, then a length prefixed (at most 65536 bytes)
+        // optional network tag, where a lone `TAG_End` means "no payload".
+        let action_id = bytebuf.get_str_borrowed()?;
+        let len = bytebuf.get_var_int()?.0;
+        let len = usize::try_from(len)
+            .ok()
+            .filter(|len| (1..=65536).contains(len))
+            .ok_or_else(|| ReadingError::TooLarge("custom click action payload".to_string()))?;
+        let tag = bytebuf.read_slice_borrowed(len)?;
         Ok(Self {
-            action_id: bytebuf.get_str_borrowed()?,
-            payload: bytebuf.get_option(|v| v.read_remaining_slice_borrowed(32767))?,
+            action_id,
+            payload: (tag != [0]).then_some(tag),
         })
     }
 }
@@ -29,12 +38,9 @@ impl crate::ClientPacket for SCustomClickAction<'_> {
     ) -> Result<(), crate::ser::WritingError> {
         use crate::ser::NetworkWriteExt;
         write.write_string(self.action_id)?;
-        if let Some(payload) = self.payload {
-            write.write_bool(true)?;
-            write.write_slice(payload)?;
-        } else {
-            write.write_bool(false)?;
-        }
+        let tag = self.payload.unwrap_or(&[0]);
+        write.write_var_int(&crate::codec::var_int::VarInt(tag.len() as i32))?;
+        write.write_slice(tag)?;
         Ok(())
     }
 }

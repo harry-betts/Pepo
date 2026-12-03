@@ -3,7 +3,6 @@ use crossbeam::channel::Receiver;
 use dashmap::DashMap;
 use pumpkin_data::chunk::Biome;
 use pumpkin_data::item::{BedrockItem, BedrockItemVersion};
-use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_data::poi_type::PoiType;
 use pumpkin_protocol::bedrock::client::item_registry::{CItemRegistry, ItemData};
 use pumpkin_protocol::bedrock::client::level_event::{CLevelEvent, LevelEvent};
@@ -164,7 +163,7 @@ use pumpkin_util::{
 };
 use pumpkin_util::{
     math::{get_section_cord, position::chunk_section_from_pos, vector2::Vector2},
-    random::{RandomImpl, get_seed, xoroshiro128::Xoroshiro},
+    random::{RandomImpl, get_seed},
 };
 use pumpkin_world::world::{GetBlockError, WorldPortalExt};
 use pumpkin_world::{
@@ -2241,7 +2240,7 @@ impl World {
         // Vanilla `runBlockEvents`: after scheduled and random ticks, before entities
         let t_ev = std::time::Instant::now();
         self.flush_synced_block_events();
-        let ev_elapsed = t_ev.elapsed();
+        let _ev_elapsed = t_ev.elapsed();
         self.level.light_engine.flush_pending(&self.level);
         self.handling_tick.store(false, Ordering::Release);
 
@@ -3317,6 +3316,28 @@ impl World {
         }
     }
 
+    /// Vanilla `LiquidBlock.getCollisionShape` for the one entity that can stand on a fluid: a strider above the
+    /// lower half of a lava source block with no lava above it collides with that half block.
+    fn strider_lava_shape(
+        &self,
+        entity: &dyn EntityBase,
+        pos: &BlockPos,
+        state_id: BlockStateId,
+    ) -> Option<BoundingBox> {
+        let entity = entity.get_entity();
+        let top = f64::from(pos.0.y) + 0.5;
+        (entity.entity_type == &EntityType::STRIDER
+            && state_id == Block::LAVA.default_state.id
+            && entity.pos.load().y > top - 1.0E-5
+            && self.get_block(&pos.up()) != &Block::LAVA)
+            .then(|| {
+                BoundingBox::new(
+                    pos.0.to_f64(),
+                    Vector3::new(f64::from(pos.0.x) + 1.0, top, f64::from(pos.0.z) + 1.0),
+                )
+            })
+    }
+
     // For adjusting movement
     pub fn get_block_collisions(
         &self,
@@ -3341,7 +3362,14 @@ impl World {
             let block = Block::from_state_id(state.id);
             let mut collided = false;
 
-            if block == &Block::POWDER_SNOW {
+            if block == &Block::LAVA {
+                if let Some(shape) = self.strider_lava_shape(entity, &pos, state.id)
+                    && shape.intersects(&bounding_box)
+                {
+                    collided = true;
+                    collisions.push(shape);
+                }
+            } else if block == &Block::POWDER_SNOW {
                 if let Some(shape) =
                     crate::block::blocks::powder_snow::collision_shape_for_entity(entity, &pos)
                 {

@@ -511,7 +511,8 @@ def consume_vibrations(S):
     S.at(60, lambda T: T.bot(bot).use_item())
     hotbar(S, bot, 125, 1)
     S.at(130, lambda T: T.bot(bot).use_item())
-    S.watch(bot, None, S.blk(4, 0, 0), S.blk(6, 0, 0), mode="shift", shift=1)
+    # from tick 55: the sensor has cooled down from the events of the join (landing before the sneak)
+    S.watch(bot, None, *[L.F(S.blk(x, 0, 0), mode="shift", shift=1, window=(55, 190)) for x in (4, 6)])
 
 
 SCENARIOS = [

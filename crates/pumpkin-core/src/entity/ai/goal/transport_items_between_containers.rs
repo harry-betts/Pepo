@@ -18,7 +18,6 @@ use crate::block::container_meta::LockCode;
 use crate::block::entities::BlockEntity;
 use crate::block::entities::chest::ChestBlockEntity;
 use crate::block::entities::trapped_chest::TrappedChestBlockEntity;
-use crate::entity::EntityBase;
 use crate::entity::ai::pathfinder::NavigatorGoal;
 use crate::entity::mob::Mob;
 use crate::entity::passive::copper_golem::{CopperGolemEntity, CopperGolemState};

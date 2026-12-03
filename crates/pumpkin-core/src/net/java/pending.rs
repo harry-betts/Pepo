@@ -193,8 +193,9 @@ impl PendingConnection {
         if in_login {
             let since = *self.login_since.get_or_insert_with(std::time::Instant::now);
             let left = LOGIN_TIMEOUT.saturating_sub(since.elapsed());
-            // a silent client right after the handshake hits the 30 s read timeout first in vanilla (it started a tick earlier than the login clock)
-            if left + std::time::Duration::from_millis(100) < wait {
+            // a client that goes silent right after its login start hits the 30 s read timeout first in vanilla (600 server ticks take a
+            // little longer than 30 s)
+            if left + std::time::Duration::from_millis(500) < wait {
                 wait = left;
                 slow_login = true;
             }
@@ -358,7 +359,8 @@ impl PendingConnection {
 
     pub async fn kick(&mut self, reason: TextComponent) {
         match self.connection_state.load() {
-            ConnectionState::Login => {
+            // After `login_finished` vanilla's outbound protocol has moved on: `login_disconnect` cannot be encoded and the connection just closes.
+            ConnectionState::Login if !self.login_success_sent => {
                 self.send_packet_now(&CLoginDisconnect::new(
                     serde_json::to_string(&reason.0).unwrap_or_else(|_| String::new()),
                 ))

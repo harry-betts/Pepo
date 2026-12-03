@@ -28,7 +28,6 @@ use crate::entity::{
 };
 use crate::world::World;
 use pumpkin_util::random::RandomImpl;
-use rand::RngExt;
 
 const PASSENGER_SINK_PER_SIZE: f64 = 0.015_625;
 

@@ -27,6 +27,14 @@ impl BlockEntity for HangingSignBlockEntity {
         self.position
     }
 
+    fn tick(&self, world: &std::sync::Arc<crate::world::World>) {
+        crate::block::entities::sign::clear_invalid_editor(
+            &self.currently_editing_player,
+            self.position,
+            world,
+        );
+    }
+
     fn from_nbt(nbt: &pumpkin_nbt::compound::NbtCompound, position: BlockPos) -> Self
     where
         Self: Sized,

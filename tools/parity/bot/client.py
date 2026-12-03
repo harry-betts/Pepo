@@ -47,12 +47,12 @@ class Bot:
         self.stats_seen = 0
 
     # ------------------------------------------------------------------ connection
-    def connect(self, host, port, timeout=120):
+    def connect(self, host, port, timeout=120, intent=2):
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.sock.settimeout(None)
         self.f = Framer(self.sock)
-        self.f.write(0, W().varint(PROTOCOL).string(host).u16(port).varint(2).bytes())
+        self.f.write(0, W().varint(PROTOCOL).string(host).u16(port).varint(intent).bytes())
         self.f.write(SB["login"]["hello"], W().string(self.name).uuid(self.uuid).bytes())
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()

@@ -723,8 +723,13 @@ impl EntityBase for BlockDisplayEntity {
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         self.display.read_display_nbt(nbt);
+        // vanilla `BlockState.CODEC` is a name or `{id, properties}`; the palette form `{Name}` is ignored
         if let Some(state) = nbt
             .get("block_state")
+            .filter(|tag| {
+                tag.extract_compound()
+                    .is_none_or(|compound| compound.get_string("Name").is_none())
+            })
             .and_then(pumpkin_world::block::BlockStateCodec::state_from_tag)
         {
             self.set_block_state(i32::from(state.as_u16()));

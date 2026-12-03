@@ -523,7 +523,7 @@ def biom02h_snow_golem_series(S):
 
 
 def biom09_ice_snow_runtime(S):
-    """BIOM-09. Ice and snow layers under block light at run time (`random_tick_speed` 3000, so every block is random ticked many
+    """BIOM-09 / BLKS-10. Ice and snow layers under block light at run time (`random_tick_speed` 3000, so every block is random ticked many
     times; final state read at the end). Ice melts to water when the block light inside it is above 8 (11 minus its
     light block 3, the ice itself dims the light by 3): ice 4 blocks (light 9) from a glowstone melts, ice 5 blocks away (light 8)
     and ice with no light nearby stay, packed ice next to the glowstone stays. A snow layer melts away when the block light is above
@@ -569,7 +569,7 @@ def biom09_snow_golem_trail(S):
 
 
 def biom09_powder_snow_freeze(S):
-    """BIOM-09. Entities inside powder snow: a NoAI cow and two survival bots (one with a leather helmet, which makes it
+    """BIOM-09 / BLKS-10. Entities inside powder snow: a NoAI cow and two survival bots (one with a leather helmet, which makes it
     freeze immune). `TicksFrozen` and `Health` every tick for 200 ticks (freezing damage starts at 140 frozen ticks and
     repeats every 40)."""
     S.rules(**RULES)

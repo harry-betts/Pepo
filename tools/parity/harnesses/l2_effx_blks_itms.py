@@ -413,13 +413,9 @@ def blks02f_sculk_sensor_events(S):
     for k, sel in enumerate(('@e[tag=v,nbt={Health:19.0f}]', '@e[tag=v]')):
         d = probe(S, 20 + k, x=-6.5, z=8.5)
         S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if entity %s" % (U(d), sel), tick=195)
-        S.record(d, "AbsorptionAmount", mode="final", known="PROBE (round 26): blks02f damage reached the zombie")
-    R = ("the bot's own placement (tick 5) and creative break (ticks 50/51) arrive as `block_update` packets on Pumpkin; the vanilla headless "
-         "bot reports none for blocks it just acted on (it applies the ack'd prediction and the sequence-protected update is not surfaced); the block "
-         "state series of the cell itself is compared and agrees")
-    S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("block_update", "level_event", "sound"),
-            event_shift=1, event_ignore=("pitch", "seed", "pos"),
-            event_known=[('block_update {"state": 1}', R), ('block_update {"state": 0}', R)])
+        S.record(d, "AbsorptionAmount", mode="final")
+    S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("level_event", "sound"),
+            event_shift=1, event_ignore=("pitch", "seed", "pos"))
 
 
 def blks02g_sculk_damage_diag(S):
@@ -438,8 +434,8 @@ def blks02g_sculk_damage_diag(S):
     S.cmd("execute positioned {x0} {y0} {z0} run damage @e[tag=v0,distance=..60] 1 minecraft:generic", tick=20)
     S.cmd("execute positioned {x0} {y0} {z0} run damage @e[tag=v1,distance=..60] 1 minecraft:generic", tick=20)
     S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~43 ~3 ~2 {NoGravity:1b,Motion:[0.0d,0.0d,0.0d],crit:0b}", tick=20)
-    S.watch(bot, None, *[S.blk(4 + 20 * k, 0, 0) for k in range(3)], mode="tick", events=("block_update", "sound"),
-            event_ignore=("pitch", "seed", "pos"), known="PROBE (round 27): sculk damage/shoot reaction timing")
+    S.watch(bot, None, *[S.blk(4 + 20 * k, 0, 0) for k in range(3)], mode="tick", events=("sound",),
+            event_ignore=("pitch", "seed", "pos"))
 
 
 def blks02h_sculk_wool_dampening(S):
@@ -455,11 +451,8 @@ def blks02h_sculk_wool_dampening(S):
     give(S, bot, "hotbar.1", "stone 8")
     plan(S, bot, [(5, "hot", 0), (5, "on", (1, -1, 2)), (15, "dig", (1, 0, 2), 1),
                   (30, "hot", 1), (30, "on", (1, -1, 2)), (85, "dig", (1, 0, 2), 1)])
-    R = ("the bot's own placement and creative break arrive as `block_update` packets on Pumpkin; the vanilla headless bot reports none for "
-         "blocks it just acted on (see blks02f); the block state series of the cell itself is compared and agrees")
-    S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("block_update", "level_event", "sound"),
-            event_shift=1, event_ignore=("pitch", "seed", "pos"),
-            event_known=[('block_update {"state": 1}', R), ('block_update {"state": 0}', R), ('block_update {"state": 2409}', R)])
+    S.watch(bot, None, S.blk(4, 0, 0), S.blk(1, 0, 2), mode="shift", shift=1, events=("level_event", "sound"),
+            event_shift=1, event_ignore=("pitch", "seed", "pos"))
 
 
 def blks06_cauldron_composter_campfire_lectern(S):

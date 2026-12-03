@@ -129,6 +129,25 @@ impl Mob for StriderEntity {
         crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
     }
 
+    /// Vanilla `Strider.floatStrider`: in lava the strider is on ground when it stands above the stable half of the
+    /// top lava block, otherwise it rises.
+    fn post_tick(&self) {
+        let entity = self.get_entity();
+        if !entity.touching_lava.load(Ordering::Relaxed) {
+            return;
+        }
+        let pos = entity.block_pos.load();
+        let stable = entity.pos.load().y > f64::from(pos.0.y) + 0.5 - 1.0E-5
+            && entity.world.load().get_block(&pos.up()) != &pumpkin_data::Block::LAVA;
+        if stable {
+            entity.on_ground.store(true, Ordering::Relaxed);
+        } else {
+            let mut velocity = entity.velocity.load() * 0.5;
+            velocity.y += 0.05;
+            entity.velocity.store(velocity);
+        }
+    }
+
     fn can_dispenser_equip_into_slot(&self, slot: &EquipmentSlot) -> bool {
         *slot == EquipmentSlot::SADDLE || self.mob_entity.can_pick_up_loot()
     }

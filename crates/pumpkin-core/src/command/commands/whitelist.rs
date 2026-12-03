@@ -55,7 +55,7 @@ pub fn kick_non_whitelisted_players(server: &Server) {
                 DisconnectReason::Kicked,
                 &pumpkin_macros::translate_cross!(
                     translation::java::MULTIPLAYER_DISCONNECT_NOT_WHITELISTED,
-                    translation::bedrock::DISCONNECT_KICKED
+                    translation::java::MULTIPLAYER_DISCONNECT_NOT_WHITELISTED
                 ),
             );
         }
