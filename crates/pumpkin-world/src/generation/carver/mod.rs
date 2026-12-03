@@ -69,6 +69,9 @@ pub struct CarvingContext<'a> {
     pub surface_rule: &'a MaterialRule,
     pub surface_height_sampler: SurfaceHeightEstimateSampler<'a>,
     pub carver_aquifer: Option<CarverAquiferSampler<'a>>,
+    /// Biome source for fuzzy lookups that land in a neighbouring chunk (vanilla reads that chunk's own biomes).
+    pub biome_source: Option<&'a VanillaGenerator>,
+    pub outside_biome_sampler: Option<MultiNoiseSampler<'a>>,
 }
 
 pub struct CarveRun<'a, 'b> {
@@ -101,6 +104,21 @@ impl CarvingContext<'_> {
         context.init_horizontal(x, z);
         context.set_steep_material_condition(steep);
         context.init_vertical(1, 1, y, if under_fluid { y + 1 } else { i32::MIN });
+        // The proto chunk only holds its own biomes: without this a lookup that crosses the border wraps around.
+        let biome_pos = chunk.get_terrain_gen_biome_pos(x, y, z);
+        if (biome_pos.x >> 2 != chunk.x || biome_pos.z >> 2 != chunk.z)
+            && let Some(generator) = self.biome_source
+        {
+            let sampler = self.outside_biome_sampler.get_or_insert_with(|| {
+                MultiNoiseSampler::generate(&generator.base_router.multi_noise)
+            });
+            context.biome = Some(generator.biome_supplier.biome(
+                biome_pos.x,
+                biome_pos.y,
+                biome_pos.z,
+                sampler,
+            ));
+        }
 
         try_apply_material_rule(
             self.surface_rule,
@@ -345,6 +363,8 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
             surface_rule: generator.surface_rule,
             surface_height_sampler,
             carver_aquifer,
+            biome_source: Some(generator),
+            outside_biome_sampler: None,
         };
 
         let mut run = CarveRun {
@@ -570,6 +590,8 @@ fn with_carve_run_options<F>(
         surface_rule: surface_rule.unwrap_or(generator.surface_rule),
         surface_height_sampler,
         carver_aquifer,
+        biome_source: None,
+        outside_biome_sampler: None,
     };
     let mut run = CarveRun {
         ctx: &mut context,

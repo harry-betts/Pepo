@@ -547,7 +547,7 @@ def stage_diffs(wf, lab_, seed, dim, cs, stage):
     return diffs, missing
 
 
-KNOWN_TERRAIN_DIFFS = {(12345, "overworld", (400, 88, 567)): ("grass_block", "snow_block")}   # KNOWN_ISSUES 13/17
+KNOWN_TERRAIN_DIFFS = {}   # B71 fixed (carver top material uses the neighbour chunk's biome)
 
 
 def run_gen(lab, fresh, show):
