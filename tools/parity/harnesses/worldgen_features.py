@@ -93,10 +93,10 @@ ONLY = os.environ.get("PARITY_ONLY_FEATURES", "")   # isolate placed features (v
 STATUS = os.environ.get("WORLDGEN_FEATURES_STATUS", "features")   # "terrain": compare the state before decoration
 
 
-def vanilla_dump(seed, dim, cs):
+def vanilla_dump(seed, dim, cs, oracle="FeaturesOracle"):
     """Run the vanilla oracle (cached). Returns (dump path, server world dir containing level.dat/data)."""
-    classes = lab.build_oracle("FeaturesOracle")
-    key = lab.sha(lab.file_sha(lab.PARITY / "oracle" / "FeaturesOracle.java"), lab.jar_id(), seed, dim, cs, STATUS, ONLY)[:16]
+    classes = lab.build_oracle(oracle)
+    key = lab.sha(lab.file_sha(lab.PARITY / "oracle" / f"{oracle}.java"), lab.jar_id(), seed, dim, cs, STATUS, ONLY)[:16]
     work = lab.LOCAL / "worlds" / f"vfeat-{seed}-{dim}-{key}"
     out = work / "features.out"
     if out.exists() and (work / "world" / "level.dat").exists():
@@ -118,7 +118,7 @@ def vanilla_dump(seed, dim, cs):
     corpus.write_text("".join(f"{dim} {x} {z}\n" for x, z in cs))
     tmp = work / "features.tmp"
     r = subprocess.run(["java", f"-Xmx{os.environ.get('PARITY_FEATURES_XMX', '3g')}", "-XX:+UseG1GC", "--add-opens", "java.base/java.lang=ALL-UNNAMED",
-                        "-cp", lab.classpath([classes]), "FeaturesOracle", str(corpus), str(tmp), STATUS],
+                        "-cp", lab.classpath([classes]), oracle, str(corpus), str(tmp), STATUS],
                        cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if r.returncode or not tmp.exists():
         sys.exit(f"FeaturesOracle failed:\n{r.stdout[-2000:]}\n{r.stderr[-3000:]}")

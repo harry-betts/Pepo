@@ -495,6 +495,25 @@ def written_book_edit_offhand(S):
     S.watch(bot, None, "slot.45", "slot.36", events=("container_set_slot",), event_ignore=("state",))
 
 
+def consume_vibrations(S):
+    """ITMS-01: a finished consumable emits the game event `eat` / `drink` (vanilla `Consumable.onConsume`). A sneaking
+    bot (item_interact_start/finish are then ignored) eats a golden apple and later drinks a water bottle 4 blocks from a
+    sculk sensor; a comparator behind the sensor drives a wire, so the wire power is the vibration frequency."""
+    S.rules(**RULES)
+    floor(S, -3, -3, 9, 5)
+    bot = S.bot("Cv", 0.5, 0, 0.5)
+    give(S, bot, "hotbar.0", "golden_apple")
+    give(S, bot, "hotbar.1", 'potion[potion_contents={potion:"minecraft:water"}]')
+    S.at(2, lambda T: T.bot(bot).sneak(True))
+    S.block(4, 0, 0, "sculk_sensor")
+    S.block(5, 0, 0, "comparator[facing=west]")
+    S.block(6, 0, 0, "redstone_wire")
+    S.at(60, lambda T: T.bot(bot).use_item())
+    hotbar(S, bot, 125, 1)
+    S.at(130, lambda T: T.bot(bot).use_item())
+    S.watch(bot, None, S.blk(4, 0, 0), S.blk(6, 0, 0), mode="shift", shift=1)
+
+
 SCENARIOS = [
     ("inv_pickup_place", inv_pickup_place, 14),
     ("inv_quick_move", inv_quick_move, 14),
@@ -517,6 +536,7 @@ SCENARIOS = [
     ("equipment_broadcast", equipment_broadcast, 18),
     ("written_book_edit", written_book_edit, 14),
     ("written_book_edit_offhand", written_book_edit_offhand, 14),
+    ("consume_vibrations", consume_vibrations, 190),
 ]
 
 

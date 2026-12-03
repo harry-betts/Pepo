@@ -111,7 +111,7 @@ def blks01_doors_hand_and_power(S):
     cmd_at(S, 62, "setblock ~8 ~ ~9 air")
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN,
             event_known=(('"event": 2001', D46),
-                         ('"sound": "entity.generic.splash", "volume": 0.016', "D58: a naturally spawned entity of the shared vanilla world (a mineshaft minecart of the arena's chunks) splashes in water near the observer")))
+                         ('"category": 8, "sound": "entity.generic.splash"', "D58: a naturally spawned entity of the shared vanilla world (a mineshaft minecart of the arena's chunks) splashes in water near the observer")))
     S.record(bot, "Inventory", mode="final")
 
 
@@ -206,7 +206,7 @@ def blks17_fluid_products(S):
     S.fill(6, 0, 2, 6, 3, 2, "water")
     box(9, 2, 9, 2, 3)
     S.fill(9, 0, 2, 9, 3, 2, "water")
-    S.block(9, 0, 2, "kelp[age=0]")
+    S.block(9, 0, 2, "kelp[age=25]")  # full age: random-tick growth is a draw of its own
     box(12, 2, 12, 2, 2)
     S.fill(12, 0, 2, 12, 2, 2, "water")
     S.block(12, 0, 2, "seagrass")

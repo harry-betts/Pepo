@@ -141,7 +141,9 @@ _probe_built = False
 
 def probe_binary(release=True):
     global _probe_built
-    prof = "parity" if release else "debug"
+    if os.environ.get("PARITY_PROBE_BIN"):   # A/B runs: a prebuilt probe binary, never rebuilt (results do not cover the tree)
+        return Path(os.environ["PARITY_PROBE_BIN"])
+    prof ="parity" if release else "debug"
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     exe = target / prof / "pumpkin-parity"
     if not _probe_built:
