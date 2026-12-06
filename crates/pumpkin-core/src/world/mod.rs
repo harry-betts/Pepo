@@ -8045,6 +8045,48 @@ impl World {
         self.spawn_entity(item_entity);
     }
 
+    /// Vanilla `PumpkinBlock.useItemOn` seed drop: the stack appears 0.65 blocks out of the carved face at `y + 0.1` and
+    /// moves `0.05 * step + random * 0.02` horizontally and `0.05` up (not `Block.popResourceFromFace`).
+    pub fn drop_carved_pumpkin_stack(
+        self: &Arc<Self>,
+        pos: &BlockPos,
+        face: BlockDirection,
+        stack: ItemStack,
+    ) {
+        if stack.is_empty() {
+            return;
+        }
+        let offset = face.to_offset();
+        let (step_x, step_z) = (f64::from(offset.x), f64::from(offset.z));
+        let (rx, rz) = {
+            let mut r = rand::rng();
+            (r.random_range(0.0..1.0), r.random_range(0.0..1.0))
+        };
+        let spawn_pos = Vector3::new(
+            f64::from(pos.0.x) + 0.5 + step_x * 0.65,
+            f64::from(pos.0.y) + 0.1,
+            f64::from(pos.0.z) + 0.5 + step_z * 0.65,
+        );
+        let velocity = Vector3::new(0.05 * step_x + rx * 0.02, 0.05, 0.05 * step_z + rz * 0.02);
+
+        let entity = Entity::new(self.clone(), spawn_pos, &EntityType::ITEM);
+        let mut item_event = crate::plugin::api::events::entity::item_spawn::ItemSpawnEvent::new(
+            entity.entity_id,
+            spawn_pos,
+            stack.item.registry_key.to_string(),
+        );
+        if let Some(server) = self.server.upgrade() {
+            server
+                .plugin_manager
+                .fire_blocking(&server, &mut item_event);
+        }
+        if item_event.cancelled {
+            return;
+        }
+        let item_entity = Arc::new(ItemEntity::new_with_velocity(entity, stack, velocity, 10));
+        self.spawn_entity(item_entity);
+    }
+
     pub fn strike_lightning(self: &Arc<Self>, pos: Vector3<f64>, effect_only: bool) {
         use pumpkin_data::entity::EntityType;
         use uuid::Uuid;

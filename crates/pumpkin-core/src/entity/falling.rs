@@ -42,6 +42,9 @@ pub struct FallingEntity {
     stalactite_damage: (std::sync::atomic::AtomicU32, AtomicI32),
     /// Vanilla `hurtEntities` (anvils and falling pointed dripstone tips, or the saved `HurtEntities` key).
     hurts: AtomicBool,
+    /// Started by a block falling (`FallingBlockEntity.fall`), not summoned: observed on vanilla 26.3 (`tmp` probe next to
+    /// `l3_block08_anvil_falling_damage`) that only these landings / breaks send the level events 1031 / 1029 / 1045.
+    from_block: AtomicBool,
 }
 
 /// `f64` stored as bits for lock free access.
@@ -71,6 +74,7 @@ impl FallingEntity {
             drop_item: AtomicBool::new(true),
             stalactite_damage: (std::sync::atomic::AtomicU32::new(per_distance.to_bits()), AtomicI32::new(max)),
             hurts: AtomicBool::new(is_anvil),
+            from_block: AtomicBool::new(false),
         }
     }
 
@@ -105,6 +109,7 @@ impl FallingEntity {
             .data
             .store(i32::from(block_state.as_u16()), Ordering::Relaxed);
         let entity = Self::new(entity, block_state);
+        entity.from_block.store(true, Ordering::Relaxed);
         if let Some((per_distance, max)) = hurts {
             entity
                 .stalactite_damage
@@ -322,11 +327,38 @@ impl EntityBase for FallingEntity {
                         &CBlockUpdate::new(landing_pos, i32::from(placed.as_u16()).into()),
                         &CUpdateBlock::new(landing_pos, BlockState::to_be_network_id(placed)),
                     );
+                    // Vanilla `AnvilBlock.onLand`: level event 1031 unless the falling block is silent
+                    if block.has_tag(&tag::Block::MINECRAFT_ANVIL)
+                        && !entity.is_silent()
+                        && self.from_block.load(Ordering::Relaxed)
+                    {
+                        world.sync_world_event(
+                            pumpkin_data::world::WorldEvent::SoundAnvilLand,
+                            landing_pos,
+                            0,
+                        );
+                    }
                 } else if world.level_info.load().game_rules.entity_drops
                     && !self.cancel_drop.load(Ordering::Relaxed)
                     && self.drop_item.load(Ordering::Relaxed)
                     && let Some(item) = Item::from_id(block.item_id)
                 {
+                    // Vanilla `callOnBrokenAfterFall`: `AnvilBlock` 1029, `PointedDripstoneBlock` 1045 (unless silent)
+                    if !entity.is_silent() && self.from_block.load(Ordering::Relaxed) {
+                        if block.has_tag(&tag::Block::MINECRAFT_ANVIL) {
+                            world.sync_world_event(
+                                pumpkin_data::world::WorldEvent::SoundAnvilBroken,
+                                landing_pos,
+                                0,
+                            );
+                        } else if block == &Block::POINTED_DRIPSTONE {
+                            world.sync_world_event(
+                                pumpkin_data::world::WorldEvent::SoundPointedDripstoneLand,
+                                landing_pos,
+                                0,
+                            );
+                        }
+                    }
                     entity.spawn_at_location(ItemStack::new(1, item));
                 }
                 self.entity.remove();

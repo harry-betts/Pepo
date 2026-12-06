@@ -21,7 +21,14 @@ impl PaleHangingMossBlock {
     pub fn can_stay_at_position(accessor: &dyn BlockAccessor, pos: &BlockPos) -> bool {
         let above_pos = pos.up();
         let (above_block, above_state) = accessor.get_block_and_state(&above_pos);
-        above_state.is_side_solid(BlockDirection::Down) || above_block == &Block::PALE_HANGING_MOSS
+        // Vanilla `HangingMossBlock.canStayAtPosition` -> `MultifaceBlock.canAttachTo`: the lower face of the support or
+        // collision shape is full (leaves have no support shape but a full collision shape)
+        above_state.is_side_solid(BlockDirection::Down)
+            || crate::block::blocks::walls::is_covered(
+                &crate::block::blocks::walls::down_face_footprint(above_state),
+                (0.0, 1.0, 0.0, 1.0),
+            )
+            || above_block == &Block::PALE_HANGING_MOSS
     }
 
     #[must_use]

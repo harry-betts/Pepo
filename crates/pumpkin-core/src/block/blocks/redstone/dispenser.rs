@@ -586,8 +586,8 @@ impl DispenserBlock {
         entity.set_rotation(yaw, 0.0);
         ctx.world.spawn_entity(Arc::new(BoatEntity::new(entity)));
 
-        ctx.world
-            .sync_world_event(WorldEvent::SoundDispenserDispense, *ctx.position, 0);
+        // vanilla `DefaultDispenseItemBehavior.dispense`: the click sound and the smoke particles
+        Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         true
     }
 
@@ -616,8 +616,8 @@ impl DispenserBlock {
         ctx.world
             .spawn_entity(Arc::new(ArmorStandEntity::new(entity)));
 
-        ctx.world
-            .sync_world_event(WorldEvent::SoundDispenserDispense, *ctx.position, 0);
+        // vanilla `DefaultDispenseItemBehavior.dispense`: the click sound and the smoke particles
+        Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         true
     }
 
@@ -669,8 +669,8 @@ impl DispenserBlock {
             item.decrement(1);
         }
 
-        ctx.world
-            .sync_world_event(WorldEvent::SoundDispenserDispense, *ctx.position, 0);
+        // vanilla `DefaultDispenseItemBehavior.dispense`: the click sound and the smoke particles
+        Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
     }
 
     fn dispense_snowball(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -900,6 +900,10 @@ impl DispenserBlock {
         };
 
         if emptied {
+            // Vanilla `BucketItem.emptyContents` -> `playEmptySound(null, ..)` (neutral for mob buckets)
+            if !should_evaporate_in_nether(item.item, ctx.world) {
+                crate::item::items::bucket::play_dispense_empty_sound(ctx.world, item.item, &front);
+            }
             crate::item::items::bucket::spawn_bucket_mob(ctx.world, item.item, item, front, None);
             *item = ItemStack::new(1, &Item::BUCKET);
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
@@ -995,8 +999,8 @@ impl DispenserBlock {
         ctx.world
             .spawn_entity(Arc::new(MinecartEntity::new(entity)));
 
-        ctx.world
-            .sync_world_event(WorldEvent::SoundDispenserDispense, *ctx.position, 0);
+        // vanilla `DefaultDispenseItemBehavior.dispense`: the click sound and the smoke particles
+        Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
         true
     }
 
@@ -1306,6 +1310,19 @@ impl DispenserBlock {
         if let Some(block_entity) = ctx.world.get_block_entity(&target) {
             block_entity.apply_item_components(&placed);
         }
+        // Vanilla `BlockItem.place` (via `DirectionalPlaceContext`): the place sound and the `BLOCK_PLACE` game event
+        let sound_type = ctx.world.get_block_state(&target).get_sound_type();
+        ctx.world.play_sound_raw(
+            sound_type.place_sound as u16,
+            pumpkin_data::sound::SoundCategory::Blocks,
+            &target.to_centered_f64(),
+            (sound_type.volume + 1.0) / 2.0,
+            sound_type.pitch * 0.8,
+        );
+        ctx.world.emit_game_event(
+            pumpkin_data::game_event::GameEvent::BlockPlace.name(),
+            target.to_centered_f64(),
+        );
         Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
 
         true

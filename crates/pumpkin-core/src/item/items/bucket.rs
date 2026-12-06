@@ -329,14 +329,17 @@ fn try_place_powder_snow(
     direction: BlockDirection,
     actor: Option<&Player>,
 ) -> Option<BlockPos> {
-    let state = world.get_block_state(&pos);
-    let target_pos = if state.replaceable() {
+    let (block, state) = world.get_block_and_state(&pos);
+    let target_pos = if crate::block::registry::can_replace_with_other_block(block, state) {
         pos
     } else {
         pos.offset(direction.to_offset())
     };
-    let target_state = world.get_block_state(&target_pos);
-    if !target_state.is_air() && !target_state.is_liquid() && !target_state.replaceable() {
+    let (target_block, target_state) = world.get_block_and_state(&target_pos);
+    if !target_state.is_air()
+        && !target_state.is_liquid()
+        && !crate::block::registry::can_replace_with_other_block(target_block, target_state)
+    {
         return None;
     }
     if !target_state.is_air() && !target_state.is_liquid() {
@@ -436,6 +439,20 @@ fn try_place_liquid(
 
 /// Vanilla `MobBucketItem.checkExtraContent`: spawns the bucketed mob at the emptied position. `player` is `None`
 /// for a dispenser.
+/// The empty sound of a bucket emptied by a dispenser (no acting player): `playEmptySound(null, ..)` in the
+/// bucket's category.
+pub(crate) fn play_dispense_empty_sound(world: &Arc<World>, item: &Item, pos: &BlockPos) {
+    if item.id == Item::POWDER_SNOW_BUCKET.id || item.id == Item::SULFUR_CUBE_BUCKET.id {
+        return;
+    }
+    let category = if get_mob_for_bucket(item).is_some() {
+        SoundCategory::Neutral
+    } else {
+        SoundCategory::Blocks
+    };
+    world.play_sound(get_empty_sound(item), category, &pos.to_centered_f64());
+}
+
 pub(crate) fn spawn_bucket_mob(
     world: &Arc<World>,
     item: &Item,
@@ -465,9 +482,13 @@ pub(crate) fn spawn_bucket_mob(
             mob.clone(),
             crate::plugin::api::events::entity::creature_spawn::CreatureSpawnReason::Bucket,
             spawner,
-        ) && let Some(fish) = mob.get_mob().and_then(|mob| mob.as_fish())
-        {
-            fish.play_ambient_sound();
+        ) {
+            // Vanilla `MobBucketItem.spawn`: `mob.playAmbientSound()` for every bucketable mob
+            if let Some(fish) = mob.get_mob().and_then(|mob| mob.as_fish()) {
+                fish.play_ambient_sound();
+            } else if let Some(m) = mob.get_mob() {
+                m.play_ambient_sound();
+            }
         }
     } else {
         apply_mob_bucket_components(bucket_stack, mob.as_ref(), player);

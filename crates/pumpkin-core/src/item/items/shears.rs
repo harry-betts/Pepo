@@ -332,7 +332,7 @@ fn handle_pumpkin(
         // Vanilla `Block.popResourceFromFace`: the seeds pop out of the carved face
         let pop_face = pumpkin_data::HorizontalFacingExt::to_block_direction(&props.facing);
         for drop_stack in drops {
-            world.drop_stack_from_face(location, pop_face, drop_stack);
+            world.drop_carved_pumpkin_stack(location, pop_face, drop_stack);
         }
         if player.gamemode.load() != pumpkin_util::GameMode::Creative {
             let _ = item.damage_item(1);

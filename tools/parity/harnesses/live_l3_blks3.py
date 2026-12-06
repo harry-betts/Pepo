@@ -975,6 +975,13 @@ DISPENSE = [
 ]
 
 
+PROJ_KNOWN = "D1: dispenser projectile spread (random uncertainty): where and when a projectile lands or sticks is a random draw"
+PROJ_TYPES = ("arrow", "spectral_arrow", "egg", "snowball", "splash_potion", "lingering_potion", "experience_bottle", "small_fireball",
+              "wind_charge", "firework_rocket")
+DISPENSE_EVK = [('"event": 2002', PROJ_KNOWN), ('"event": 1053', PROJ_KNOWN), ("entity.arrow.hit", PROJ_KNOWN),
+                ("entity.axolotl.idle_water", "D1: ambient sound is a random draw")]
+
+
 def blks04_dispense_items(S):
     """BLKS-04: one dispenser per item, pulsed once: water / lava / powder snow / fish / axolotl buckets, an empty bucket and a
     glass bottle on water, flint and steel (fire, TNT, campfire), bone meal, shears on a hive, TNT, fire charge, boat, minecart,
@@ -985,7 +992,7 @@ def blks04_dispense_items(S):
     S.rules(**dict(RULES, random_tick_speed=0))
     floor(S)
     bot = S.bot("Qi", 0.5, 0, -6.5, yaw=0)
-    cells = []
+    cells, wheat_cells = [], []
     for i, (item, front, entity) in enumerate(DISPENSE):
         x, z = -22 + 3 * (i % 15), 0 + 4 * (i // 15)
         if front == "water":
@@ -1008,15 +1015,19 @@ def blks04_dispense_items(S):
             S.block(x, -1, z, 'dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:%s",count:1%s}]}' % (base, comps))
         y = -1 if front == "water" else 0
         cmd_at(S, 4, f"setblock ~{x} ~{y + 1} ~{z} redstone_block")
-        cells.append(S.blk(*cell))
+        if item == "bone_meal":
+            wheat_cells.append(S.blk(*cell))     # `CropBlock.growCrops`: age + nextInt(2, 5) (D1)
+        else:
+            cells.append(S.blk(*cell))
         if entity:
             pr = probe(S)
             cmd_at(S, 10, f"execute positioned ~{x}.5 ~0 ~{z + 1}.5 store result entity {U(pr)} AbsorptionAmount float 1 if entity @e[type={entity},distance=..2.5]")
-            S.record(pr, "AbsorptionAmount")
+            S.record(pr, "AbsorptionAmount", known=PROJ_KNOWN if entity in PROJ_TYPES else "")
         pc = probe(S)
         cmd_at(S, 10, f"data modify entity {U(pc)} CustomName set from block ~{x} ~{y} ~{z} Items[0].id")
         S.record(pc, "CustomName", mode="final")
-    S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK)
+    S.watch(bot, None, *wheat_cells, known="D1: bone meal growth age is a random draw (2 to 5 stages)")
+    S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK + DISPENSE_EVK)
 
 
 # ------------------------------------------------------------------------------------------------ BLKS-16
