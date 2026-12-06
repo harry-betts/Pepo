@@ -11,7 +11,7 @@ import live_lib as L  # noqa: E402
 from l2_common import probe, store, U, bn, give  # noqa: E402
 
 NAME = "live_l3_ent10"
-AREA = "L3 entity traces round 10: tempt, flee, door breaking, creeper fuse, job site claims, warden summon (live, envelopes)"
+AREA = "L3 entity traces round 10: tempt, flee, door breaking, creeper fuse, job site claims, warden summon, raids and patrols (live, envelopes)"
 
 NIGHT = dict(time=18000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
 HOLD = "PersistenceRequired:1b,Silent:1b,Rotation:[180f,0f]"
@@ -143,6 +143,103 @@ def entity10_warden_shrieker_summon(S):
     S.watch(bot, None, S.blk(4, 0, 2), S.blk(6, 0, 2), events=("sound",), event_ignore=("pitch", "seed", "pos"))
 
 
+def _count_probe(S, idx, tick, selector, lo, hi, obj, prefix=H):
+    """Probe 1 when the number of entities matching `selector` (relative to the scenario origin) is within lo..hi at `tick`."""
+    p = probe(S, idx, x=-6.5, z=-8.5)
+    S.cmd(prefix + f"execute store result score #n{idx} {obj} if entity {selector}", tick=tick)
+    store(S, p, tick + 1, f"run execute if score #n{idx} {obj} matches {lo}..{hi}", how="success")
+    return p
+
+
+_VILLAGE_JOBS = [("composter", "farmer", 3), ("lectern[facing=south]", "librarian", -3), ("loom[facing=south]", "shepherd", 6), ("blast_furnace[facing=south]", "armorer", -6)]
+_RAID_BOT = 'effect give {bot:%s} resistance 3000 4 true'
+
+
+def _village_for_raid(S):
+    """The `mob26h_active_raid` fixture (four beds, a bell, four job sites, four villagers, a resistant bot): the raid needs occupied points of interest."""
+    S.extent = (-48, -48, 48, 48)
+    S.fill(-40, -1, -40, 40, -1, 40, "stone")
+    bot = S.bot("Rd", 0.5, 0, -1.5, yaw=0)
+    n = bn(S, bot)
+    S.cmd(_RAID_BOT % n, tick=1)
+    S.cmd("effect give {bot:%s} regeneration 3000 4 true" % n, tick=1)
+    S.block(0, 0, 3, "bell[attachment=floor,facing=north]")
+    for i, (blk, prof, x) in enumerate(_VILLAGE_JOBS):
+        S.block(x, 0, 3, blk)
+        bx = -12 + 8 * i
+        S.block(bx, 0, 12, "red_bed[facing=south,part=foot]")
+        S.block(bx, 0, 13, "red_bed[facing=south,part=head]")
+        S.summon("villager", x + 0.5, 0, 1.5, 'PersistenceRequired:1b,VillagerData:{profession:"minecraft:%s",level:1,type:"minecraft:plains"}' % prof,
+                 label=f"rd{i}_{S.idx}")
+    S.cmd("effect give {bot:%s} minecraft:bad_omen 200 1 true" % n, tick=100)
+    return bot
+
+
+_D192 = (('"progress": NaN', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
+         ('"progress": 1.0', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"))
+
+
+def entity10_raid_first_wave_composition(S):
+    """ENTITY-10 (raids): `Raid.spawnGroup` for wave 1 on normal difficulty with Bad Omen I: pillagers `spawnsPerWave[1] = 4` plus a bonus draw
+    `nextInt(2)` (4..5), vindicators 0 plus `nextInt(2)` (0..1), no evoker, witch or ravager, exactly one captain (the first raider of the wave
+    wears the ominous banner: `Raid.getOminousBannerInstance`, `setPatrolLeader`) and every raider belongs to the raid (Raider NBT `Wave:1`).
+    Counted at tick 1100 with the same village fixture as `mob26h_active_raid`; the draws are D1, the envelopes strict."""
+    S.rules(difficulty="normal", **{**dict(time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)})
+    bot = _village_for_raid(S)
+    obj = f"rw{S.idx}"
+    S.cmd(f"scoreboard objectives add {obj} dummy", tick=0)
+    S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"), event_known=_D192)
+    here = "execute positioned {x0} {y0} {z0} run "
+    _count_probe(S, 0, 1100, "@e[type=pillager,distance=..90]", 4, 5, obj, here)
+    _count_probe(S, 1, 1100, "@e[type=vindicator,distance=..90]", 0, 1, obj, here)
+    _count_probe(S, 2, 1100, "@e[type=#minecraft:raiders,distance=..90]", 4, 6, obj, here)
+    _count_probe(S, 3, 1100, "@e[type=#minecraft:raiders,distance=..90,type=!pillager,type=!vindicator]", 0, 0, obj, here)
+    _count_probe(S, 4, 1100, '@e[type=#minecraft:raiders,distance=..90,nbt={Wave:1}]', 4, 6, obj, here)
+    _count_probe(S, 5, 1100, '@e[type=#minecraft:raiders,distance=..90,nbt={equipment:{head:{id:"minecraft:white_banner"}}}]', 1, 1, obj, here)
+
+
+def entity10_raid_victory_by_commands(S):
+    """ENTITY-10 (raids): the whole lifecycle on normal difficulty with Bad Omen I (5 waves, no bonus wave): every raider is killed by `/kill` 20 ticks
+    after it is seen (no hero of the village: the damage has no player attacker), each wave is followed by the 300 tick wait (`raidCooldownTicks`,
+    boss bar progress per tick), the 5th wave empties, `postRaidTicks` 40 later the raid is a victory and the bar says victory for 600 ticks (compared
+    through the bot's boss bar packets: title text, progress, the add / update / remove sequence). Probes: no raider is left at the end, and the bot has
+    no Hero of the Village (nobody killed a raider)."""
+    S.rules(difficulty="normal", **dict(time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100))
+    bot = _village_for_raid(S)
+    S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"), event_known=_D192)
+    for t in range(1100, 3600, 20):
+        S.cmd("execute positioned {x0} {y0} {z0} run kill @e[type=#minecraft:raiders,distance=..100]", tick=t)
+    p0 = probe(S, 0, x=-6.5, z=-8.5)
+    p1 = probe(S, 1, x=-6.5, z=-8.5)
+    store(S, p0, 3590, "run execute if entity @e[type=#minecraft:raiders,distance=..120]", how="success", prefix="execute positioned {x0} {y0} {z0} run ")
+    store(S, p1, 3590, "run execute if entity @a[nbt={active_effects:[{id:\"minecraft:hero_of_the_village\"}]}]", how="success")
+
+
+def entity10_patrol_follow_leader(S):
+    """ENTITY-10 (patrols): `PatrollingMonster` + `LongDistancePatrolGoal`. Four pillagers with `Patrolling:1b`, the first one the patrol leader with a
+    `PatrolTarget` 300 blocks south, the other three without a target: the leader walks in 10 block steps towards it and hands each waypoint to the
+    companions within 16 blocks (`findPatrolCompanions`: `canJoinPatrol`), so at tick 100 at least three of the four are more than 8 blocks from
+    the start (probe), the leader is one of them, all are still within 30 blocks of each other (cohesion), and a lone patrolling pillager 60 blocks
+    away (no companion within 16 blocks) switches `Patrolling` off at once (`setPatrolling(false)` in `tick` when the navigation is done)."""
+    S.rules(difficulty="normal", **NIGHT)
+    _arena(S, x0=-30, z0=-30, x1=30, z1=30)
+    S.bot("Pt", 0.5, 0, -28.5, yaw=0, gamemode="spectator")
+    tx, ty, tz = S.abs(0, 0, 300)
+    base = "PersistenceRequired:1b,Silent:1b,Patrolling:1b"
+    S.summon("pillager", 0.5, 0, -20.5, base + f",PatrolLeader:1b,PatrolTarget:[I;{tx},{ty},{tz}]", label=f"pt_l_{S.idx}")
+    for k, x in enumerate((-1.5, 2.5, 4.5)):
+        S.summon("pillager", x, 0, -21.5, base, label=f"pt_f{k}_{S.idx}")
+    S.summon("pillager", 20.5, 0, 20.5, base + f",PatrolTarget:[I;{tx},{ty},{tz}]", label=f"pt_lone_{S.idx}")
+    obj = f"pf{S.idx}"
+    S.cmd(f"scoreboard objectives add {obj} dummy", tick=0)
+    at = "execute positioned {x0} {y0} {z0} run "
+    # moved at least 8.5 blocks south of the start row (z0 - 21.5): the box starts 12 blocks south of the origin
+    _count_probe(S, 0, 100, "@e[type=pillager,dx=40,dy=4,dz=40]", 3, 4, obj, "execute positioned {x0} {y0} {z0} positioned ~-20 ~ ~-12 run ")
+    _count_probe(S, 1, 100, "@e[type=pillager,nbt={PatrolLeader:1b},dx=40,dy=4,dz=40]", 1, 1, obj, "execute positioned {x0} {y0} {z0} positioned ~-20 ~ ~-12 run ")
+    _count_probe(S, 2, 100, "@e[type=pillager,nbt={Patrolling:1b},dx=70,dy=10,dz=70]", 4, 4, obj, "execute positioned {x0} {y0} {z0} positioned ~-30 ~-2 ~-30 run ")
+    _count_probe(S, 3, 5, "@e[type=pillager,nbt={Patrolling:0b},distance=..80]", 1, 1, obj, at)
+
+
 SCENARIOS = [
     ("entity05_tempt", entity05_tempt, 90),
     ("entity05_avoid_zombie", entity05_avoid_zombie, 50),
@@ -150,6 +247,9 @@ SCENARIOS = [
     ("entity08_creeper_fuse", entity08_creeper_fuse, 50),
     ("entity09_job_site_claim", entity09_job_site_claim, 700),
     ("entity10_warden_shrieker_summon", entity10_warden_shrieker_summon, 1010),
+    ("entity10_raid_first_wave_composition", entity10_raid_first_wave_composition, 1110),
+    ("entity10_raid_victory_by_commands", entity10_raid_victory_by_commands, 3600),
+    ("entity10_patrol_follow_leader", entity10_patrol_follow_leader, 110),
 ]
 
 
