@@ -2105,6 +2105,24 @@ impl ProtoChunk {
         ordered
     }
 
+    /// Whether two collectors hold the same structure start: the same `Arc`, or a recomputed copy whose pieces have
+    /// identical bounding boxes.
+    fn same_structure_start(
+        a: &Arc<Mutex<StructurePiecesCollector>>,
+        b: &Arc<Mutex<StructurePiecesCollector>>,
+    ) -> bool {
+        if Arc::ptr_eq(a, b) {
+            return true;
+        }
+        let a = a.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let b = b.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        a.pieces.len() == b.pieces.len()
+            && a.pieces
+                .iter()
+                .zip(b.pieces.iter())
+                .all(|(x, y)| x.get_structure_piece().bounding_box == y.get_structure_piece().bounding_box)
+    }
+
     /// Adds references to nearby structure starts that intersect this chunk.
     pub fn set_structure_references(&mut self, generator: &super::generator::VanillaGenerator) {
         debug_assert_eq!(self.stage, StagedChunkEnum::StructureStart);
@@ -2123,6 +2141,14 @@ impl ProtoChunk {
         );
 
         for (key, pos) in references {
+            // B108: the memo (`GlobalStructureCache`) drops placed starts past `STRUCTURE_START_MEMO_LIMIT`, so the
+            // reference to this chunk's own start can be a recomputed copy with a different `Arc`. Beardifier dedup
+            // is by `Arc::ptr_eq`, so the copy counted the same fossil twice. Vanilla holds each start once.
+            if let Some(StructureInstance::Start(own)) = self.structure_starts.get(&key)
+                && Self::same_structure_start(&own.collector, &pos)
+            {
+                continue;
+            }
             self.structure_starts
                 .entry(key)
                 .or_insert_with(|| StructureInstance::Reference(pos.clone()));
