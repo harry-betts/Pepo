@@ -501,17 +501,18 @@ impl Generator<'_, '_> {
                     target.0.z,
                     zoom,
                 );
-                map.lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .decorations
-                    .push(crate::world::map::MapDecoration {
-                        icon_type: decoration.id as i32,
-                        x: 0,
-                        z: 0,
-                        direction: 8,
-                        display_name: None,
-                        key: None,
-                    });
+                let _ = map;
+                // vanilla `MapItemSavedData.addTargetDecoration(stack, pos, "+", type)`: the marker rides in the item's component
+                let mut decorations = pumpkin_data::data_component_impl::MapDecorationsImpl::default();
+                decorations.put(
+                    "+",
+                    pumpkin_data::data_component_impl::MapDecorationEntry {
+                        decoration_type: decoration.id,
+                        x: f64::from(target.0.x),
+                        z: f64::from(target.0.z),
+                        rotation: 180.0,
+                    },
+                );
                 stack.item = &Item::FILLED_MAP;
                 stack
                     .patch
@@ -520,6 +521,8 @@ impl Generator<'_, '_> {
                     DataComponent::MapId,
                     Some(MapIdImpl { id: map_id }.to_dyn()),
                 ));
+                stack.patch.retain(|(component, _)| *component != DataComponent::MapDecorations);
+                stack.patch.push((DataComponent::MapDecorations, Some(decorations.to_dyn())));
             }
             "filtered" => {
                 let passes = p.get("item_filter").is_none_or(|f| item_filter(stack, f));

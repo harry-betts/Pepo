@@ -199,6 +199,9 @@ def dp_norm(lines):
     for l in lines:
         if l.startswith("Loaded "):
             continue
+        # vanilla's offline Mojang services discovery logs its failed connection (and a stack trace) at an arbitrary moment
+        if l.startswith(("Failed to connect", "com.mojang.authlib", "at ", "Caused by", "\t")) or "Minecraft Services" in l or re.fullmatch(r"\.\.\. \d+ more", l):
+            continue
         l = re.sub(r"at gametime \d+", "at gametime <t>", l)
         if "pumpkin-unit-test" in l:
             l = l.replace(", [pumpkin-unit-test (built-in)]", "").replace("[pumpkin-unit-test (built-in)], ", "")
@@ -417,7 +420,7 @@ def overlay_filter_packs(s, base):
 
     fmt = {"pack": {"description": "o", "min_format": 121, "max_format": 121}}
     overlay = dict(fmt, overlays={"entries": [
-        {"directory": "new", "min_format": 121, "max_format": 121},
+        {"directory": "new", "formats": 121, "min_format": 121, "max_format": 121},
         {"directory": "old", "formats": [48, 81], "min_format": 48, "max_format": 81},
     ]})
     filt = dict(fmt, filter={"block": [{"namespace": "^parity$", "path": "function/blocked"}]})

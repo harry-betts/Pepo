@@ -733,7 +733,10 @@ impl PendingConnection {
                 };
                 let config = self.config.clone().unwrap_or_default();
                 self.connection_state.store(ConnectionState::Play);
-                if let Some(reason) = can_not_join(&profile, &self.address, server).await {
+                if let Some(reason) = can_not_join(&profile, &self.address, server)
+                    .await
+                    .or_else(|| crate::net::server_full_for(&profile, server))
+                {
                     self.kick(reason).await;
                     Ok(Some(PacketHandlerResult::Stop))
                 } else {

@@ -2365,12 +2365,39 @@ impl DataComponentCodec<Self> for DyeImpl {
 }
 
 impl DataComponentCodec<Self> for MapDecorationsImpl {
-    fn serialize(&self, _seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
+    /// `map(string, entry { type (registry id), x double, z double, rotation float })`
+    fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
+        seq.write_var_int(&VarInt::from(self.decorations.len() as i32))?;
+        for (key, entry) in &self.decorations {
+            seq.write_string(key)?;
+            seq.write_var_int(&VarInt::from(entry.decoration_type as i32))?;
+            seq.write_f64_be(entry.x)?;
+            seq.write_f64_be(entry.z)?;
+            seq.write_f32_be(entry.rotation)?;
+        }
         Ok(())
     }
 
-    fn deserialize(_seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        Ok(Self)
+    fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
+        let len = seq.get_var_int()?.0.max(0) as usize;
+        let mut decorations = Vec::with_capacity(len.min(256));
+        for _ in 0..len {
+            let key = seq.get_str()?.to_string();
+            let decoration_type = seq.get_var_int()?.0.max(0) as u32;
+            let x = seq.get_f64_be()?;
+            let z = seq.get_f64_be()?;
+            let rotation = seq.get_f32_be()?;
+            decorations.push((
+                key,
+                pumpkin_data::data_component_impl::MapDecorationEntry {
+                    decoration_type,
+                    x,
+                    z,
+                    rotation,
+                },
+            ));
+        }
+        Ok(Self { decorations })
     }
 }
 

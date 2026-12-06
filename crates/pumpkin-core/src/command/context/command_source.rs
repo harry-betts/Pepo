@@ -477,7 +477,8 @@ impl CommandSource {
         if rules.log_admin_commands && !matches!(self.output, CommandSender::Console) {
             #[allow(clippy::print_stdout)]
             {
-                println!("{}", text.clone().to_pretty_console());
+                // vanilla `MinecraftServer.sendSystemMessage` logs `System chat: {}`
+                println!("System chat: {}", text.clone().to_pretty_console());
             }
         }
         if rules.send_command_feedback {

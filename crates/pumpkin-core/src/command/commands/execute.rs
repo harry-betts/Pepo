@@ -238,7 +238,7 @@ fn execute_if_entity_modifier(
 }
 
 /// SNBT -> JSON for an inline predicate (bytes `0b`/`1b` become booleans, like vanilla's codec leniency).
-fn inline_predicate_json(tag: &NbtTag) -> Option<serde_json::Value> {
+pub(crate) fn inline_predicate_json(tag: &NbtTag) -> Option<serde_json::Value> {
     use serde_json::Value;
     Some(match tag {
         NbtTag::Byte(v) => Value::Bool(*v != 0),

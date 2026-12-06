@@ -146,6 +146,10 @@ impl Goal for PandaSneezeGoal {
     fn start(&mut self, mob: &dyn Mob) {
         if let Some(panda) = mob.cast_any().downcast_ref::<PandaEntity>() {
             panda.sneeze(true);
+            // Vanilla runs the goals inside `super.tick()` and the sneeze counter right after it in the same `Panda.tick`;
+            // `mob_tick` runs before the AI here, so the first counter step (and the pre-sneeze sound) happens on the start tick.
+            panda.set_sneeze_counter(1);
+            panda.play_entity_sound(Sound::EntityPandaPreSneeze, 1.0, 1.0);
         }
     }
 

@@ -17,7 +17,9 @@ impl JavaClient {
                     return;
                 };
                 let hardcore = server.basic_config.hardcore;
-                server.spawn_task(async move {
+                // Vanilla handles the respawn inside the packet handling of the tick; a detached task raced the tick
+                // (the respawn then landed a tick late under load), so run it to completion here.
+                let work = async move {
                     player_c
                         .world()
                         .clone()
@@ -47,7 +49,12 @@ impl JavaClient {
                         abilities.set_for_gamemode(player_c.gamemode.load());
                     };
                     player_c.send_abilities_update();
-                });
+                };
+                if tokio::runtime::Handle::try_current().is_ok() {
+                    tokio::task::block_in_place(|| server.runtime.block_on(work));
+                } else {
+                    server.runtime.block_on(work);
+                }
             }
             SClientCommand::REQUEST_STATS => {
                 // Request stats

@@ -23,6 +23,20 @@ impl ChunkLightExt for CLightUpdate {
     }
 }
 
+/// Vanilla stores no light layer above the section over the highest non-empty one: those sections are in neither light
+/// mask (the client treats them as open sky), which keeps the packet small for the empty upper world.
+#[must_use]
+pub fn highest_light_section(chunk: &ChunkData) -> usize {
+    chunk
+        .section
+        .block_sections
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .rposition(|palette| !palette.has_only_air())
+        .map_or(0, |top| top + 1)
+}
+
 #[expect(clippy::too_many_lines)]
 pub fn light_data_from_chunk(
     chunk: &ChunkData,
@@ -181,7 +195,9 @@ pub fn light_data_from_chunk(
         sky_light_empty_mask |= 1 << 0;
         block_light_empty_mask |= 1 << 0;
 
-        for section_index in 0..num_sections {
+        let top_light_section = highest_light_section(chunk);
+
+        for section_index in 0..num_sections.min(top_light_section + 1) {
             let bit_index = section_index + 1;
 
             if let Some(data) = light_engine.sky_light[section_index].to_array() {
@@ -198,9 +214,6 @@ pub fn light_data_from_chunk(
                 block_light_empty_mask |= 1 << bit_index;
             }
         }
-
-        sky_light_empty_mask |= 1 << (num_sections + 1);
-        block_light_empty_mask |= 1 << (num_sections + 1);
 
         Ok(LightData {
             trust_edges: true,

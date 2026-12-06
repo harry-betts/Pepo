@@ -169,7 +169,10 @@ impl PendingConnection {
 
         // Vanilla refuses banned / non-whitelisted players with a login disconnect
         // (`canPlayerLogin` in `handleAcceptedLogin`), before `LoginSuccess`.
-        if let Some(reason) = crate::net::can_not_join(profile, &self.address, server).await {
+        if let Some(reason) = crate::net::can_not_join(profile, &self.address, server)
+            .await
+            .or_else(|| crate::net::server_full_for(profile, server))
+        {
             self.kick(reason).await;
             return Some(PacketHandlerResult::Stop);
         }

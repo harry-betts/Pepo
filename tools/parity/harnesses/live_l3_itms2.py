@@ -142,6 +142,7 @@ def itms01_cake_bowls_full(S):
     for b in (fc, fs):
         S.watch(b, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.38", "slot.39")
     S.watch(ff, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.39")
+    S.watch(fc, "item#1", "present", "pos", "meta.DATA_ITEM")   # diagnostic: the stray candle item that vanilla's Fc picks up at tick 10
     S.watch(ff, None, "slot.38", known="D60: Pumpkin resyncs the whole inventory after the refused use (multi-slot sync, same client state)")
     S.watch(fk, None, "slot.36", "slot.37", "slot.38")
     for p in ((-9, 0, 2), (-8, 0, 2), (4, 0, 2), (5, 0, 2)):

@@ -592,17 +592,18 @@ impl VillagerEntity {
             target.0.z,
             2,
         );
-        map.lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .decorations
-            .push(crate::world::map::MapDecoration {
-                icon_type,
-                x: 0,
-                z: 0,
-                direction: 8,
-                display_name: None,
-                key: None,
-            });
+        let _ = map;
+        // vanilla `MapItemSavedData.addTargetDecoration(stack, pos, "+", type)`: the marker rides in the item's component
+        let mut decorations = pumpkin_data::data_component_impl::MapDecorationsImpl::default();
+        decorations.put(
+            "+",
+            pumpkin_data::data_component_impl::MapDecorationEntry {
+                decoration_type: icon_type as u32,
+                x: f64::from(target.0.x),
+                z: f64::from(target.0.z),
+                rotation: 180.0,
+            },
+        );
 
         // 26.3 trades hand out a dedicated map item that already carries its own
         // name; older data trades a plain filled map that has to be named here.
@@ -625,6 +626,9 @@ impl VillagerEntity {
             DataComponent::MapId,
             Some(MapIdImpl { id: map_id }.to_dyn()),
         ));
+        stack
+            .patch
+            .push((DataComponent::MapDecorations, Some(decorations.to_dyn())));
         Some(stack)
     }
 

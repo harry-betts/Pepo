@@ -1137,7 +1137,7 @@ def blks16_gravity(S):
     cells.extend([S.blk(14, 0, 4), S.blk(14, 5, 4)])
     for x, item in ((-15, "scaffolding"), (0, "suspicious_sand"), (3, "suspicious_gravel"), (7, "pointed_dripstone")):
         count_items(S, 45, x + 0.5, 0.5, 4.5, item, radius=5 if x == -15 else 1.4,
-                    known="D1: collapsing scaffolding drops its items with random motion: how many land within the counting radius varies run to run" if x == -15 else "")
+                    known="D1: collapsing scaffolding / falling dripstone drop their items with random motion: how many land within the counting radius varies run to run" if x in (-15, 7) else "")
     S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK)
 
 
