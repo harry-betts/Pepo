@@ -1004,8 +1004,32 @@ impl LightEngine {
     /// block that is not a full opaque cube.
     #[inline]
     #[must_use]
-    pub const fn uses_shape_for_light_occlusion(state: &BlockState) -> bool {
-        state.can_occlude() && !state.is_solid_render()
+    pub fn uses_shape_for_light_occlusion(state: &BlockState) -> bool {
+        if !state.can_occlude() || state.is_solid_render() {
+            return false;
+        }
+        // vanilla only overrides `useShapeForLightOcclusion` in a handful of block classes (checked per block name,
+        // only reached for partial occluding blocks)
+        let name = pumpkin_data::Block::from_state_id(state.id).name;
+        matches!(
+            name,
+            "farmland"
+                | "dirt_path"
+                | "daylight_detector"
+                | "enchanting_table"
+                | "end_portal_frame"
+                | "lectern"
+                | "sculk_sensor"
+                | "calibrated_sculk_sensor"
+                | "sculk_shrieker"
+                | "snow"
+                | "stonecutter"
+                | "piston"
+                | "sticky_piston"
+                | "piston_head"
+        ) || name.ends_with("_slab")
+            || name.ends_with("_stairs")
+            || name.ends_with("_shelf")
     }
 
     /// Returns the minimum light dampening for this block state, matching vanilla `LightEngine.getOpacity`.

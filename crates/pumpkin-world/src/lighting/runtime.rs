@@ -83,6 +83,16 @@ impl DynamicLightEngine {
             || crate::lighting::LightEngine::uses_shape_for_light_occlusion(old_state)
             || crate::lighting::LightEngine::uses_shape_for_light_occlusion(new_state);
         self.pending.push((pos, sky));
+        // A block that shows a partial face changes which sky light its neighbours receive without changing its own
+        // value (farmland over a lit cell: the cell below keeps the stale vertical 15), so the neighbours are rechecked.
+        if sky
+            && (crate::lighting::LightEngine::uses_shape_for_light_occlusion(old_state)
+                || crate::lighting::LightEngine::uses_shape_for_light_occlusion(new_state))
+        {
+            for dir in BlockDirection::all() {
+                self.pending.push((pos.offset(dir.to_offset()), true));
+            }
+        }
     }
 
     /// Recomputes the light of every deferred block change in one combined flood (block light, then sky light).
