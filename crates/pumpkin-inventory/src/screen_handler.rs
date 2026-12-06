@@ -135,6 +135,17 @@ impl ScreenProperty {
 /// Implementors are typically player entities that can open containers.
 pub trait InventoryPlayer: Send + Sync {
     fn as_any(&self) -> &dyn std::any::Any;
+
+    /// Vanilla `ServerPlayer.playSound` (`Level.playSound(this, x, y, z, ..)`, category players): every nearby player but this
+    /// one hears it. `pitch = pitch_base + random * pitch_random` (`0.8 + nextFloat() * 0.4` for the bundle sounds).
+    fn play_sound_to_others(
+        &self,
+        _sound: pumpkin_data::sound::Sound,
+        _volume: f32,
+        _pitch_base: f32,
+        _pitch_random: f32,
+    ) {
+    }
     /// Drops an item into the world.
     ///
     /// # Arguments
@@ -1381,6 +1392,15 @@ struct ScreenAccess {
     can_put: bool,
 }
 
+/// `BundleItem.playInsertSound` / `playRemoveOneSound` (volume 0.8, pitch 0.8 + 0.4 * random) and `playInsertFailSound` (1.0, 1.0).
+fn bundle_sound(player: &dyn InventoryPlayer, sound: pumpkin_data::sound::Sound) {
+    if matches!(sound, pumpkin_data::sound::Sound::ItemBundleInsertFail) {
+        player.play_sound_to_others(sound, 1.0, 1.0, 0.0);
+    } else {
+        player.play_sound_to_others(sound, 0.8, 0.8, 0.4);
+    }
+}
+
 /// `BundleItem.overrideStackedOnOther`: the bundle is on the cursor and the slot is clicked.
 fn bundle_stacked_on_other(
     bundle_stack: &mut ItemStack,
@@ -1394,7 +1414,12 @@ fn bundle_stacked_on_other(
     };
     let target = slot.get_stack();
     if !secondary && !target.is_empty() {
-        bundle_try_transfer(&mut contents, slot, player, access);
+        // `BundleItem.overrideStackedOnOther`: insert sound when something moved, the fail sound otherwise
+        if bundle_try_transfer(&mut contents, slot, player, access) > 0 {
+            bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleInsert);
+        } else {
+            bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleInsertFail);
+        }
     } else if secondary && target.is_empty() {
         if let Some(removed) = contents.remove_one() {
             let count = removed.item_count;
@@ -1405,6 +1430,8 @@ fn bundle_stacked_on_other(
             };
             if leftover.item_count > 0 {
                 contents.try_insert(&mut leftover);
+            } else {
+                bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleRemoveOne);
             }
         }
     } else {
@@ -1456,14 +1483,17 @@ fn bundle_other_stacked_on_me(
         return false;
     }
     let handled = if !secondary && !carried.is_empty() {
-        if modifiable {
-            contents.try_insert(carried);
+        if modifiable && contents.try_insert(carried) > 0 {
+            bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleInsert);
+        } else {
+            bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleInsertFail);
         }
         true
     } else if secondary && carried.is_empty() {
         if modifiable
             && let Some(removed) = contents.remove_one()
         {
+            bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleRemoveOne);
             *carried = removed;
         }
         true

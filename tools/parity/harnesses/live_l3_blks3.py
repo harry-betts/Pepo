@@ -27,19 +27,19 @@ give, U, floor, use_on, stand, tp_to, cmd_at = M.give, M.U, M.floor, M.use_on, M
 _PROBES = {}
 
 
-def probe(S, k=None, path="AbsorptionAmount"):
+def probe(S, k=None, path="AbsorptionAmount", known=""):
     """A NoAI invulnerable zombie outside the floor whose AbsorptionAmount carries a number measured by a command."""
     n = getattr(S, "_probe_n", 0)
     S._probe_n = n + 1
     z = S.summon("zombie", -22.5 + (n % 46), 0, 14.5 + 1.5 * (n // 46), "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b")
-    S.record(z, path, mode="final")
+    S.record(z, path, mode="final", known=known)
     return z
 
 
-def count_items(S, tick, x, y, z, item, radius=3):
+def count_items(S, tick, x, y, z, item, radius=3, known=""):
     """Number of items (sum of the stack counts) `item` within `radius` of the cell at `tick`, stored into a probe (the stacks merge and
     scatter at random, D1)."""
-    pr = probe(S)
+    pr = probe(S, known=known)
     sb = f"l3p{S.idx}"
     holder = f"#n{S._probe_n}"
     S.cmd(f"scoreboard objectives add {sb} dummy", tick=0)
@@ -493,6 +493,24 @@ def blks18_catalyst(S):
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
 
 
+def blks18_end_gateway(S):
+    """BLKS-18 (end gateway): an end gateway block entity with `ExactTeleport` and an `ExitPortal` position, and a second one without
+    an exit portal in the overworld (no teleport target). A stick item dropped into the first teleports to the exit position
+    (Pos / Motion per tick, `PortalCooldown`), a NoAI cow summoned inside the second keeps its place. The gateway cell and the
+    block events (beam / cooldown) per tick and the sound / level event packets."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Bg", 0.5, 0, 0.5, yaw=0)
+    X, Y, Z = S.abs(14, 3, 8)
+    S.block(4, 0, 8, "end_gateway{Age:200L,ExactTeleport:1b,ExitPortal:{X:%d,Y:%d,Z:%d}}" % (X, Y, Z))
+    S.block(-4, 0, 8, "end_gateway{Age:200L}")
+    it = S.summon("item", 4.5, 3.0, 8.5, 'Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]', tick=6)
+    S.record(it, "Pos", "Motion", "PortalCooldown", tol=0.02)
+    cow = S.summon("cow", -3.5, 0, 8.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b", tick=6)
+    S.record(cow, "Pos", "Health", tol=0.02)
+    S.watch(bot, None, S.blk(4, 0, 8), S.blk(-4, 0, 8), events=("block_event", "sound", "level_event"), event_ignore=EV_IGN, event_known=EVK)
+
+
 def blks18_trial_spawner(S):
     """BLKS-18: a trial spawner with a one-zombie configuration (`spawn_mobs` true) and a survival bot in range: the block state each tick
     (inactive -> waiting_for_players -> active -> ...), the detect / open shutter sounds and level events, and the number of mobs
@@ -784,7 +802,8 @@ def blks10_break_ice_snow(S):
         pr = []
         for item in (block.split("[")[0], "snowball"):
             pr.append(count_items(S, t - 1, x + 0.5, 0.5, 5.5, item, radius=2))
-    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN, event_known=EVK)
+    S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN,
+            event_known=EVK + [('"sound": "entity.generic.splash"', "D1: a dropped item falls into water with a random drop velocity: the splash sound tick and volume are a random sample")])
     return t + 4
 
 
@@ -972,6 +991,11 @@ DISPENSE = [
     ("experience_bottle", None, "experience_bottle"), ("honeycomb", "copper_block", None), ("wind_charge", None, "wind_charge"),
     ("candle", None, None), ("carved_pumpkin", None, None), ("wither_skeleton_skull", None, None), ("skeleton_skull", None, None),
     ("glowstone", "respawn_anchor", None), ("armor_stand", None, "armor_stand"), ("stone", None, "item"),
+    ("brush", "suspicious_sand", None), ("chest_minecart", "rail", "chest_minecart"), ("tnt_minecart", "rail", "tnt_minecart"),
+    ("hopper_minecart", "rail", "hopper_minecart"), ("furnace_minecart", "rail", "furnace_minecart"),
+    ("oak_chest_boat", "water", "oak_chest_boat"), ("bamboo_raft", "water", "bamboo_raft"), ("salmon_bucket", None, "salmon"),
+    ("pufferfish_bucket", None, "pufferfish"), ("tropical_fish_bucket", None, "tropical_fish"), ("tadpole_bucket", None, "tadpole"),
+    ("brown_egg", None, "egg"), ("red_shulker_box", None, None), ("spruce_boat", "water", "spruce_boat"),
 ]
 
 
@@ -986,7 +1010,8 @@ def blks04_dispense_items(S):
     """BLKS-04: one dispenser per item, pulsed once: water / lava / powder snow / fish / axolotl buckets, an empty bucket and a
     glass bottle on water, flint and steel (fire, TNT, campfire), bone meal, shears on a hive, TNT, fire charge, boat, minecart,
     spawn egg, splash / lingering / water potions, shulker box, firework, the arrows, eggs, snowball, experience bottle,
-    honeycomb, wind charge, candle, carved pumpkin and skull placement, glowstone into an anchor, armor stand, a plain item.
+    honeycomb, wind charge, candle, carved pumpkin and skull placement, glowstone into an anchor, armor stand, a plain item,
+    a brush on suspicious sand, the other minecarts, chest boat, raft, the other mob buckets, a dyed shulker box.
     The front cell per tick, the number of entities of the produced type, the remaining dispenser slot 0 and the sounds /
     level events (projectile spread and item velocity are D1: only counts)."""
     S.rules(**dict(RULES, random_tick_speed=0))
@@ -1028,6 +1053,33 @@ def blks04_dispense_items(S):
         S.record(pc, "CustomName", mode="final")
     S.watch(bot, None, *wheat_cells, known="D1: bone meal growth age is a random draw (2 to 5 stages)")
     S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK + DISPENSE_EVK)
+
+
+EQUIP = [("leather_helmet", "zombie"), ("iron_chestplate", "zombie"), ("diamond_leggings", "zombie"), ("golden_boots", "zombie"),
+         ("elytra", "zombie"), ("carved_pumpkin", "zombie"), ("saddle", "pig"), ("iron_horse_armor", "horse"), ("chest", "donkey"),
+         ("leather_helmet", "armor_stand"), ("diamond_chestplate", "skeleton"), ("stick", "zombie"), ("leather_helmet", "cow")]
+
+
+def blks04_dispense_equip(S):
+    """BLKS-04 (armor equip): a dispenser pulsed once with an armor piece, elytra, carved pumpkin, saddle, horse armor or chest in
+    front of a NoAI mob: zombie head / chest / legs / feet slots, an armor stand, a pig saddle, horse body armor, a donkey chest, a
+    skeleton, a cow (not equippable), a zombie with a non-equippable stick (dropped as an item). The mob's equipment, saddle, chest
+    flag and Health, the dispenser slot and the sounds per tick."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qk", 0.5, 0, -6.5, yaw=0)
+    cells = []
+    for i, (item, mob) in enumerate(EQUIP):
+        x, z = -22 + 3 * i, 2
+        S.block(x, 0, z, 'dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:%s",count:1}]}' % item)
+        m = S.summon(mob, x + 0.5, 0, z + 1.5, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Invulnerable:1b" + (",Tame:1b" if mob in ("horse", "donkey") else ""))
+        S.record(m, "equipment", "Health", "ChestedHorse", "Items", mode="final")
+        cmd_at(S, 4, f"setblock ~{x} ~1 ~{z} redstone_block")
+        cells.append(S.blk(x, 0, z))
+        pc = probe(S)
+        cmd_at(S, 10, f"data modify entity {U(pc)} CustomName set from block ~{x} ~0 ~{z} Items[0].id")
+        S.record(pc, "CustomName", mode="final")
+    S.watch(bot, None, *cells, events=("level_event", "sound", "sound_entity"), event_ignore=EV_IGN, event_known=EVK)
 
 
 # ------------------------------------------------------------------------------------------------ BLKS-16
@@ -1081,7 +1133,8 @@ def blks16_gravity(S):
     cmd_at(S, 3, "setblock ~14 ~4 ~4 air")
     cells.extend([S.blk(14, 0, 4), S.blk(14, 5, 4)])
     for x, item in ((-15, "scaffolding"), (0, "suspicious_sand"), (3, "suspicious_gravel"), (7, "pointed_dripstone")):
-        count_items(S, 45, x + 0.5, 0.5, 4.5, item, radius=5 if x == -15 else 1.4)
+        count_items(S, 45, x + 0.5, 0.5, 4.5, item, radius=5 if x == -15 else 1.4,
+                    known="D1: collapsing scaffolding drops its items with random motion: how many land within the counting radius varies run to run" if x == -15 else "")
     S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=EV_IGN, event_known=EVK)
 
 
@@ -1892,6 +1945,7 @@ SCENARIOS = [
     ("blks02f_calibrated_and_strength", blks02f_calibrated_and_strength, 420),
     ("blks02c_tripwire", blks02c_tripwire, 300),
     ("blks04_dispense_items", blks04_dispense_items, 20),
+    ("blks04_dispense_equip", blks04_dispense_equip, 20),
     ("blks16_gravity", blks16_gravity, 50),
     ("blks19_carving_shears", blks19_carving_shears, 28),
     ("blks14_slabs_stairs", blks14_slabs_stairs, 200),
@@ -1904,6 +1958,7 @@ SCENARIOS = [
     ("blks18_beacon_level1", blks18_beacon_level1, 175),
     ("blks18_conduit_vault", blks18_conduit_vault, 160),
     ("blks18_catalyst", blks18_catalyst, 110),
+    ("blks18_end_gateway", blks18_end_gateway, 60),
     # registered again in round 27 wave 2 (B98): Rust port of the 20 tick detection cadence (`pos.asLong() + gameTime) % 20`), the line of
     # sight of the first detection, and the spawn data entity compound loaded onto the spawned mob (code only, not yet run)
     ("blks18_trial_spawner", blks18_trial_spawner, 150),

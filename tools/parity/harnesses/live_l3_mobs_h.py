@@ -44,6 +44,20 @@ def mob22h_fox_states(S):
     S.watch(bot, None, events=("sound", "damage_event", "hurt_animation"), event_known=("entity.fox.sleep", D1), **SND)
 
 
+def mob22h_fox_natural_sleep(S):
+    """MOB-22h: natural sleep. Three AI foxes in daylight on an open floor with the bot far away (the bot is 20+ blocks off, a
+    fox only stays awake near players): each fox falls asleep within the window (`Sleeping` ever set, `meta.DATA_FLAGS_ID` ever
+    changed); the moment is a random draw."""
+    S.rules(difficulty="normal", time=DAY)
+    floor(S)
+    bot = S.bot("Fs", 0.5, 0, 0.5, yaw=0)
+    tough(S, [bot])
+    for i, x in enumerate((26.5, 30.5, 34.5)):
+        f = S.summon("fox", x, 0, 3.5, f'{P},Type:"red"', label=f"fs{i}_{S.idx}")
+        S.record(f, "Sleeping", mode="ever")
+        S.watch(bot, f, "meta.DATA_FLAGS_ID", mode="ever")
+
+
 def mob22a_wolf_wet_anger(S):
     """MOB-22a: wolf anger timers and wet shaking. (0) a wild NoAI wolf with `AngerTime:60` angry at the bot: `AngerTime` counts down every
     tick and `@target` is the bot until it ends, (1) a NoAI wolf in a pool teleported out of the water at tick 20: the shake animation start
@@ -316,6 +330,7 @@ def mob18a_squid_swim(S):
 
 SCENARIOS = [
     ("mob22h_fox_states", mob22h_fox_states, 40),
+    ("mob22h_fox_natural_sleep", mob22h_fox_natural_sleep, 900),
     ("mob22a_wolf_wet_anger", mob22a_wolf_wet_anger, 90),
     ("mob19e_axolotl_states", mob19e_axolotl_states, 120),
     ("mob19e_axolotl_hunt", mob19e_axolotl_hunt, 300),

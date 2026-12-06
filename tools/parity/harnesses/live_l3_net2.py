@@ -264,6 +264,9 @@ def summary(r):
 def case_matrix(cfg, port):
     out = {}
     if cfg == "online":
+        # vanilla answers the very first status ping after boot too late (> 2.5 s: lazy status/JIT warm-up, measured: False, then True):
+        # a warm-up ping makes the later liveness check meaningful on both servers
+        nm.alive(port)
         r = session(port, "OnlineBot")
         out["online_login_request"] = summary(r)
         # a client that answers the encryption request with garbage: refused (no Mojang lookup is possible)

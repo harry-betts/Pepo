@@ -74,9 +74,21 @@ impl ItemBehaviour for BundleItem {
         if let Some(bundle_contents) = held.get_data_component_mut::<BundleContentsImpl>()
             && let Some(extracted_stack) = bundle_contents.try_extract()
         {
-            let position = player.position();
-            player.world().play_sound_fine(
-                Sound::ItemBundleDropContents,
+            // vanilla `removeOneItemFromBundle` plays the remove-one sound (`Player.playSound`: everyone but the user), and
+            // `playDropContentsSound` plays at the block centre of the player (`Level.playSound(player, blockPos, ..)`).
+            {
+                use pumpkin_inventory::screen_handler::InventoryPlayer;
+                player.play_sound_to_others(Sound::ItemBundleRemoveOne, 0.8, 0.8, 0.4);
+            }
+            let block_pos = pumpkin_util::math::position::BlockPos::floored_v(player.position());
+            let position = pumpkin_util::math::vector3::Vector3::new(
+                f64::from(block_pos.0.x) + 0.5,
+                f64::from(block_pos.0.y) + 0.5,
+                f64::from(block_pos.0.z) + 0.5,
+            );
+            player.world().play_sound_raw_expect(
+                &player,
+                Sound::ItemBundleDropContents as u16,
                 SoundCategory::Players,
                 &position,
                 0.8,

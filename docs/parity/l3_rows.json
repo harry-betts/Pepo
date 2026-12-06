@@ -386,6 +386,7 @@
   "MOB-19f": "verified 2026-11-26: scutes (live_l2_mobs_b), egg laying and homing (live_l3_mobs_h.mob19f_turtle_egg)",
   "MOB-21d": "verified 2026-11-26: spit (live_l2_mobs_b), caravans (live_l3_mobs_h.mob21d_llama_caravan)",
   "MOB-22a": "verified 2026-11-26: anger (anger_end_time, @target), wet shaking (event 8, sound, end), ambient sounds; vanilla 26.3 has no wolf howl server side",
+  "MOB-22h": "verified 2026-12-06: fox variants/trust (mob22h_fox_states), natural daytime sleep (mob22h_fox_natural_sleep), mouth item pick-up strict (mob22f_22g_22h_ocelot_parrot_fox, no marker on the fox lines)",
   "MOB-22g": "verified 2026-11-26: shoulder (live_l2_mobs_b + drop in water), dance (jukebox level event; the dance is a client animation), mimic (1 in 400 draw per tick: D1)",
   "MOB-23a": "verified 2026-11-26: pollination (live_mobs_a) and flower selection for every #bee_attractive block (live_l3_mobs_h.mob23a_bee_flower_zoo)",
   "MOB-17c": "verified 2026-11-26: curse timing (tickCount + id) % 1200, Mining Fatigue III effect packets and resync, apparition packet, second bot beyond 50 blocks, elder health (live_l3_mobs_b.mob17c_elder_curse, 2450 ticks)",

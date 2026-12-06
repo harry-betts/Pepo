@@ -10001,6 +10001,27 @@ impl InventoryPlayer for Player {
         self
     }
 
+    fn play_sound_to_others(
+        &self,
+        sound: pumpkin_data::sound::Sound,
+        volume: f32,
+        pitch_base: f32,
+        pitch_random: f32,
+    ) {
+        if self.living_entity.entity.silent.load(Ordering::Relaxed) {
+            return;
+        }
+        let pitch = pitch_base + rand::random::<f32>() * pitch_random;
+        self.world().play_sound_raw_expect(
+            self,
+            sound as u16,
+            pumpkin_data::sound::SoundCategory::Players,
+            &self.position(),
+            volume,
+            pitch,
+        );
+    }
+
     fn drop_item(&self, item: ItemStack, _retain_ownership: bool) {
         self.drop_item(item);
     }

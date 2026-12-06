@@ -1386,6 +1386,8 @@ impl DispenserBlock {
             ctx.world.emit_game_event(GameEvent::Equip.name(), pos);
             // Vanilla `LivingEntity.onEquipItem` plays the equip sound at the entity in its own sound source
             // (players: PLAYERS, mobs and armor stands: their entity type's source).
+            // A silent entity plays no equip sound (`!this.isSilent()` in `onEquipItem`).
+            let silent = entity.get_entity().is_silent();
             let category = entity.sound_source();
             if let Some(mob) = entity.get_mob() {
                 let mob_entity = mob.get_mob_entity();
@@ -1393,11 +1395,13 @@ impl DispenserBlock {
                 mob_entity
                     .persistence_required
                     .store(true, std::sync::atomic::Ordering::Relaxed);
-                match mob.get_equip_sound(slot) {
-                    Some(sound) => ctx.world.play_sound(sound, category, &pos),
-                    None => ctx.world.play_sound_event(&equip_sound, category, &pos),
+                if !silent {
+                    match mob.get_equip_sound(slot) {
+                        Some(sound) => ctx.world.play_sound(sound, category, &pos),
+                        None => ctx.world.play_sound_event(&equip_sound, category, &pos),
+                    }
                 }
-            } else {
+            } else if !silent {
                 ctx.world.play_sound_event(&equip_sound, category, &pos);
             }
 
