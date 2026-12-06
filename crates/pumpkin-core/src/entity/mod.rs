@@ -3461,6 +3461,13 @@ impl Entity {
         } else {
             // Vanilla `Entity.checkFallDamage` (boats only count a fall that has no water below the supporting block)
             if on_ground {
+                // Vanilla `Entity.checkFallDamage`: landing with a positive fall distance emits `HIT_GROUND`
+                // (items track their own distance and emit it in `ItemEntity`).
+                if self.fall_distance.load() > 0.0
+                    && self.entity_type.id != EntityType::ITEM.id
+                {
+                    self.emit_own_game_event(caller, GameEvent::HitGround);
+                }
                 self.fall_distance.store(0.0);
             } else if final_move.y < 0.0 {
                 let name = self.entity_type.resource_name;

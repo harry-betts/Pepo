@@ -176,8 +176,10 @@ impl BlockBehaviour for BubbleColumnBlock {
 
         let kind = kind_from_state(args.state.id);
         let at_surface = args.world.get_block(&args.position.up()) == &Block::AIR;
-        // vanilla `AbstractBoat` overrides the column hooks: it counts down in its own tick instead
-        if args
+        // vanilla `AbstractBoat` overrides `onAboveBubbleColumn` (it counts down in its own tick instead) but not
+        // `onInsideBubbleColumn`
+        if at_surface
+            && args
             .entity
             .cast_any()
             .is::<crate::entity::vehicle::boat::BoatEntity>()

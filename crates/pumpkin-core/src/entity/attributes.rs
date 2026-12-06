@@ -174,7 +174,10 @@ impl AttributeInstance {
     }
 
     fn apply(&mut self, packed: &NbtCompound) {
-        self.base_value = packed.get_double("base").unwrap_or(0.0);
+        self.base_value = packed
+            .get("base")
+            .and_then(NbtTag::as_numeric_double)
+            .unwrap_or(0.0);
         // a saved instance exists in vanilla's map and is saved again, whatever its value
         self.touched = true;
         for modifier in packed.get_list("modifiers").unwrap_or_default() {
@@ -183,7 +186,7 @@ impl AttributeInstance {
             };
             let (Some(id), Some(amount), Some(operation)) = (
                 modifier.get_string("id"),
-                modifier.get_double("amount"),
+                modifier.get("amount").and_then(NbtTag::as_numeric_double),
                 modifier
                     .get_string("operation")
                     .and_then(ModifierOperation::from_name),

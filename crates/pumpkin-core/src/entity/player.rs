@@ -2252,12 +2252,31 @@ impl Player {
         }
     }
 
+    /// Resends one changed inventory slot. Vanilla only runs `containerMenu.broadcastChanges()`, so while another menu
+    /// (a chest opened by the same click) is open the inventory menu is not resent until that menu closes.
+    fn send_inventory_slot_update(&self, slot_index: usize, stack: &ItemStack) {
+        let other_menu_open = self.current_screen_handler.try_lock().is_ok_and(|current| {
+            Arc::as_ptr(&*current).cast::<()>()
+                != Arc::as_ptr(&self.player_screen_handler).cast::<()>()
+        });
+        if other_menu_open {
+            let current = self.current_screen_handler.try_lock().map(|h| h.clone());
+            if let Ok(current) = current
+                && let Ok(mut handler) = current.try_lock()
+            {
+                handler.send_content_updates();
+            }
+        } else {
+            self.try_send_slot_set_packet(&CSetPlayerInventory::new(
+                (slot_index as i32).into(),
+                &ItemStackSerializer::from(stack.clone()),
+            ));
+            self.sync_inventory_to_client();
+        }
+    }
+
     pub fn sync_hand_slot(&self, slot_index: usize, stack: ItemStack) {
-        self.try_send_slot_set_packet(&CSetPlayerInventory::new(
-            (slot_index as i32).into(),
-            &ItemStackSerializer::from(stack.clone()),
-        ));
-        self.sync_inventory_to_client();
+        self.send_inventory_slot_update(slot_index, &stack);
 
         if slot_index == self.inventory.get_selected_slot() as usize {
             self.living_entity
@@ -2401,11 +2420,7 @@ impl Player {
             }
 
             if sync_now {
-                self.try_send_slot_set_packet(&CSetPlayerInventory::new(
-                    (slot_index as i32).into(),
-                    &ItemStackSerializer::from(updated_stack.clone()),
-                ));
-                self.sync_inventory_to_client();
+                self.send_inventory_slot_update(slot_index, &updated_stack);
             }
 
             self.living_entity
