@@ -119,6 +119,8 @@ pub struct MinecartEntity {
     stored: std::sync::Mutex<NbtCompound>,
     pub vehicle: VehicleEntity,
     kind: MinecartKind,
+    /// Vanilla `AbstractMinecart.onRails`, refreshed each tick.
+    on_rails: std::sync::atomic::AtomicBool,
 }
 
 enum MinecartKind {
@@ -470,6 +472,7 @@ impl MinecartEntity {
             stored: std::sync::Mutex::new(stored),
             vehicle: VehicleEntity::new(entity),
             kind,
+            on_rails: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -485,6 +488,10 @@ impl MinecartEntity {
 const LOWERED_PASSENGER_ATTACHMENT: Vector3<f64> = Vector3::new(0.0, 0.0, 0.0);
 
 impl EntityBase for MinecartEntity {
+    fn is_on_rails(&self) -> bool {
+        self.on_rails.load(Ordering::Relaxed)
+    }
+
     fn get_container_inventory(&self) -> Option<Arc<dyn Inventory>> {
         self.container().map(|inventory| {
             let inventory: Arc<dyn Inventory> = inventory.clone();
@@ -623,6 +630,7 @@ impl EntityBase for MinecartEntity {
         let is_powered_rail = block.id == Block::POWERED_RAIL.id;
         let is_activator_rail = block.id == Block::ACTIVATOR_RAIL.id;
         let is_on_rails = is_rail_block(block);
+        self.on_rails.store(is_on_rails, Ordering::Relaxed);
 
         if is_powered_rail || is_activator_rail {
             let props = PoweredRailLikeProperties::from_state_id(state_id);
