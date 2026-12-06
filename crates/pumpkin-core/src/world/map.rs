@@ -216,11 +216,9 @@ impl MapData {
     /// Vanilla `decorations.put(key, decoration)`: an existing key keeps its position, the holders are told to resend
     /// only when the decoration differs from the previous one.
     fn put_decoration(&mut self, decoration: MapDecoration) {
-        if let Some(existing) = self
-            .decorations
-            .iter_mut()
-            .find(|d| d.key == decoration.key)
-        {
+        let index = self.decorations.iter().position(|d| d.key == decoration.key);
+        if let Some(i) = index {
+            let existing = &mut self.decorations[i];
             let same = existing.icon_type == decoration.icon_type
                 && existing.x == decoration.x
                 && existing.z == decoration.z

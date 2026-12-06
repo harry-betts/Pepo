@@ -2282,10 +2282,12 @@ impl LivingEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let half = border.current_diameter(now) / 2.0;
             let bb = self.entity.bounding_box.load();
-            let within = bb.min.x > border.center_x - half
-                && bb.max.x < border.center_x + half
-                && bb.min.z > border.center_z - half
-                && bb.max.z < border.center_z + half;
+            // vanilla `WorldBorder.isWithinBounds(AABB)`: the min corner and the max corner minus 1e-5, each `min <= v < max`
+            const EPS: f64 = 9.999_999_747_378_752e-6;
+            let within = bb.min.x >= border.center_x - half
+                && bb.max.x - EPS < border.center_x + half
+                && bb.min.z >= border.center_z - half
+                && bb.max.z - EPS < border.center_z + half;
             let pos = self.entity.pos.load();
             let distance = (pos.x - (border.center_x - half))
                 .min(border.center_x + half - pos.x)
@@ -5223,9 +5225,7 @@ impl EntityBase for LivingEntity {
         }
         if (is_alive || in_death_animation) && !is_player {
             self.tick_movement(caller);
-            if is_alive {
-                self.apply_border_damage(caller);
-            }
+            // vanilla `LivingEntity.baseTick` hurts only players outside the world border (`instanceof Player`)
             // Vanilla-like order: freeze logic runs after movement/collisions.
             self.entity.tick_frozen(caller);
         } else if is_alive {
