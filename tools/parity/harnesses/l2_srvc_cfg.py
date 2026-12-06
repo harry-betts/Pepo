@@ -318,9 +318,14 @@ def boot_border(perf, kind, base):
         time.sleep(0.5)
         s.cmd("tp Zed 20.3 100 0.5")
         time.sleep(0.5)
-        s.cmd("tick step 5")
-        time.sleep(1.0)
-        r["damage_health_5_ticks"] = cons("data get entity Zed Health")
+        # B111: one tick at a time (the clock is frozen, so wall time between the steps does not matter): health, HurtTime and the
+        # invulnerable_time of each tick show on which tick the first border hit lands (vanilla 20.0 after 5 ticks, Pumpkin 18.0 before)
+        per_tick = []
+        for _ in range(5):
+            s.cmd("tick step 1")
+            time.sleep(0.4)
+            per_tick.append([cons("data get entity Zed " + path, 0.25).split("data: ")[-1] for path in ("Health", "HurtTime", "invulnerable_time")])
+        r["damage_per_tick"] = per_tick
         s.cmd("tick step 40")
         time.sleep(2.5)
         r["damage_health_45_ticks"] = cons("data get entity Zed Health")
@@ -364,8 +369,10 @@ def boot_border(perf, kind, base):
         r["item_at_border_pos"] = cons("data get entity @e[type=item,limit=1] Pos")
         # Resting item: vanilla moves it only on ticks where (tickCount + id) % 4 == 0 while gravity keeps adding to Motion.y, so the sampled y
         # (-0.04 .. -0.16) depends on the entity id and the tick phase: compare only x/z and the sign of y.
-        m = re.findall(r"(-?\d+(?:\.\d+)?)d", cons("data get entity @e[type=item,limit=1] Motion").split("data: ")[-1])
-        r["item_at_border_motion"] = [m[0], m[2], float(m[1]) <= 0] if len(m) == 3 else m
+        # The x/z motion of a resting item decays by friction only on the ticks it moves (entity id phase), so its size (1e-7 .. 1e-6) is not a
+        # property of the server: compare whether it is negligible (< 1e-3, the item stopped at the border), and the sign of y.
+        m = [float(v) for v in re.findall(r"(-?\d+(?:\.\d+)?(?:E-?\d+)?)d", cons("data get entity @e[type=item,limit=1] Motion").split("data: ")[-1])]
+        r["item_at_border_motion"] = [abs(m[0]) < 1e-3, abs(m[2]) < 1e-3, m[1] <= 0] if len(m) == 3 else m
         # a world border lerp and its save/load
         s.cmd("worldborder center 3 4")
         s.cmd("worldborder set 60")

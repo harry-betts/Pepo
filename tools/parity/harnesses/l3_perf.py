@@ -204,7 +204,24 @@ def phase_reload(perf, lab, kind, m):
 
 def phase_players(perf, lab, kind, m):
     for n in (20, 100):
-        ps.bots_run(perf, lab, kind, n, 20, f"p{n}", False, m, f"players{n}_")
+        # 100 bots on view distance 6 do not fit the default 1536m vanilla heap (an OOM would read as a vanilla failure): 3g for that run
+        # (RSS is measured, not the cap); PARITY_XMX of the caller wins when it is larger
+        old = os.environ.get("PARITY_XMX")
+        if n >= 100 and (old is None or old.lower().rstrip("mg").isdigit() and _heap_mb(old) < 3072):
+            os.environ["PARITY_XMX"] = "3072m"
+        try:
+            ps.bots_run(perf, lab, kind, n, 20, f"p{n}", False, m, f"players{n}_")
+        finally:
+            if old is None:
+                os.environ.pop("PARITY_XMX", None)
+            else:
+                os.environ["PARITY_XMX"] = old
+
+
+def _heap_mb(spec):
+    """`1536m` / `2g` -> megabytes."""
+    spec = spec.lower()
+    return int(spec[:-1]) * (1024 if spec.endswith("g") else 1)
 
 
 def phase_soak(perf, lab, kind, m):
