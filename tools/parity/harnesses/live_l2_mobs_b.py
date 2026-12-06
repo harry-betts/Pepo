@@ -795,12 +795,12 @@ def mob25e_goat_horns(S):
         g = S.summon("goat", -5.5 + 3 * i, 0, 3.5, f"{NOAI},{nbt}")
         S.record(g, "HasLeftHorn", "HasRightHorn", "IsScreamingGoat")
         S.watch(w, g, "meta.DATA_HAS_LEFT_HORN", "meta.DATA_HAS_RIGHT_HORN", "meta.DATA_IS_SCREAMING_GOAT")
-    bot = S.bot("Gr", 12.5, 0, 0.5, yaw=0)
+    # the bot arrives at tick 30: a freshly summoned goat is not on the ground yet at tick 2, so vanilla fails its first ram preparation and sets the 600 tick cooldown
+    bot = S.bot("Gr", -25.5, 0, 0.5, yaw=0)
     tough(S, [bot])
+    S.cmd("tp {bot:%s} %s %s %s" % ((bn(S, bot),) + S.abs(12.5, 0, 0.5)), tick=30)
     ram = S.summon("goat", 12.5, 0, 6.5, f"{P},{FACE}")
     S.record(ram, "@target", mode="shift", shift=40, known=KI_RANDOM)
-    S.record(ram, "Pos", mode="tick", known="D1: PROBE")
-    S.record(ram, "Brain.memories", mode="tick", known="D1: PROBE")
     S.watch(bot, None, "health", mode="ever")
 
 
