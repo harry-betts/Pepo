@@ -742,7 +742,7 @@ def mob26b_villager_home_door(S, door="oak_door", name="Vd", trace=False):
 
 
 def mob26b_villager_door_trace(S):
-    """MOB-26b/30c, B49 probe: `mob26b_villager_home_door` (oak) with the watcher's view of the villager every tick (`pos`, `motion`): where the
+    """B49 diagnostic probe (not a row scenario; MOB-26b is L3 through `mob26b_villager_home_door`): `mob26b_villager_home_door` (oak) with the watcher's view of the villager every tick (`pos`, `motion`): where the
     1-2 tick lag of the oak door comes from (path start, speed, node advance)."""
     mob26b_villager_home_door(S, "oak_door", "Vt", trace=True)
 

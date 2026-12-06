@@ -1,0 +1,22 @@
+diff --git a/crates/pumpkin-world/src/generation/proto_chunk.rs b/crates/pumpkin-world/src/generation/proto_chunk.rs
+index a753f62c8..6a68d9964 100644
+--- a/crates/pumpkin-world/src/generation/proto_chunk.rs
++++ b/crates/pumpkin-world/src/generation/proto_chunk.rs
+@@ -1864,6 +1864,8 @@ impl ProtoChunk {
+         let height = self.generation_height().min(self.height());
+         let position =
+             global_cache.get_or_compute_structure_start(entry.structure, chunk_x, chunk_z, || {
++                *height_sampler = None;
++                *multi_noise_sampler = None;
+                 let hs = height_sampler.get_or_insert_with(|| {
+                     crate::generation::structure::height_sampler::NoiseHeightSampler::new(generator)
+                 });
+@@ -2014,6 +2016,8 @@ impl ProtoChunk {
+                         candidate_chunk_x,
+                         candidate_chunk_z,
+                         || {
++                            height_sampler = None;
++                            multi_noise_sampler = None;
+                             let hs = height_sampler.get_or_insert_with(|| {
+                                 crate::generation::structure::height_sampler::NoiseHeightSampler::new(
+                                     generator,
