@@ -1312,7 +1312,7 @@ mod tests {
         let mut stack = ItemStack::new(1, &Item::FILLED_MAP);
         stack.patch.push((
             DataComponent::MapDecorations,
-            Some(MapDecorationsImpl.to_dyn()),
+            Some(MapDecorationsImpl::default().to_dyn()),
         ));
 
         let mut compound = NbtCompound::new();

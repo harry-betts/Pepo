@@ -187,34 +187,41 @@ impl MapData {
         }
     }
 
-    /// Vanilla `MapItemSavedData.addDecoration` for a non-player marker at world `(x, z)`.
-    fn add_banner_decoration(&mut self, marker: &MapBannerMarker, x: f64, z: f64, world_age: i64) {
+    /// Vanilla `MapItemSavedData.addDecoration` for a non-player marker at world `(x, z)` with a rotation in degrees.
+    /// A marker outside the map is not shown (vanilla `calculateDecorationLocationAndType` returns null for it).
+    fn add_decoration(
+        &mut self,
+        icon_type: i32,
+        key: String,
+        display_name: Option<String>,
+        x: f64,
+        z: f64,
+        rotation: f64,
+        world_age: i64,
+    ) -> bool {
         let scale = (1i32 << self.scale) as f32;
         let dx = (x - f64::from(self.center_x)) as f32 / scale;
         let dz = (z - f64::from(self.center_z)) as f32 / scale;
-        let clamp = |f: f32| -> i8 {
-            if f <= -63.0 {
-                -128
-            } else if f >= 63.0 {
-                127
-            } else {
-                (f64::from(f * 2.0) + 0.5) as i32 as i8
-            }
-        };
-        // vanilla `calculateRotation(level, 180.0)`; the nether spins the markers
+        if !(-63.0..=63.0).contains(&dx) || !(-63.0..=63.0).contains(&dz) {
+            // vanilla `removeDecoration(key)`, which marks the decorations dirty even when nothing was removed
+            self.remove_decoration(&key);
+            return false;
+        }
+        let clamp = |f: f32| -> i8 { (f64::from(f * 2.0) + 0.5) as i32 as i8 };
+        // vanilla `calculateRotation(level, rotation)`; the nether spins the markers
         let rot = if self.dimension == Dimension::THE_NETHER {
             let i = (world_age / 10) as i32;
             ((i.wrapping_mul(i).wrapping_mul(34_187_121).wrapping_add(i.wrapping_mul(121)) >> 15) & 15) as i8
         } else {
-            (((180.0f64 + 8.0) * 16.0 / 360.0) as i32 & 15) as i8
+            let d = if rotation < 0.0 { rotation - 8.0 } else { rotation + 8.0 };
+            ((d * 16.0 / 360.0) as i32 & 15) as i8
         };
-        let key = marker.key();
         let decoration = MapDecoration {
-            icon_type: marker.decoration_type_id(),
+            icon_type,
             x: clamp(dx),
             z: clamp(dz),
             direction: rot,
-            display_name: marker.name.clone(),
+            display_name,
             key: Some(key.clone()),
         };
         // `Map.put` keeps the position of an existing key
@@ -228,14 +235,52 @@ impl MapData {
             self.decorations.push(decoration);
         }
         self.decorations_dirty = true;
+        true
+    }
+
+    fn add_banner_decoration(&mut self, marker: &MapBannerMarker, x: f64, z: f64, world_age: i64) {
+        self.add_decoration(
+            marker.decoration_type_id(),
+            marker.key(),
+            marker.name.clone(),
+            x,
+            z,
+            180.0,
+            world_age,
+        );
+    }
+
+    /// Vanilla `MapItemSavedData.tickCarriedBy`: the markers of the held item's `map_decorations` component that the map
+    /// does not show yet are added.
+    pub fn add_component_decorations(
+        &mut self,
+        component: &pumpkin_data::data_component_impl::MapDecorationsImpl,
+        world_age: i64,
+    ) {
+        for (key, entry) in &component.decorations {
+            if self
+                .decorations
+                .iter()
+                .any(|d| d.key.as_deref() == Some(key.as_str()))
+            {
+                continue;
+            }
+            self.add_decoration(
+                entry.decoration_type as i32,
+                key.clone(),
+                None,
+                entry.x,
+                entry.z,
+                f64::from(entry.rotation),
+                world_age,
+            );
+        }
     }
 
     fn remove_decoration(&mut self, key: &str) {
-        let before = self.decorations.len();
         self.decorations.retain(|d| d.key.as_deref() != Some(key));
-        if self.decorations.len() != before {
-            self.decorations_dirty = true;
-        }
+        // vanilla `MapItemSavedData.removeDecoration` always calls `setDecorationsDirty`
+        self.decorations_dirty = true;
     }
 
     /// Vanilla `MapItemSavedData.toggleBanner`: a banner inside the map gets a marker, a banner that already has the

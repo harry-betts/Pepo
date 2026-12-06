@@ -405,18 +405,28 @@ impl CommandExecutor for LootExecutor {
                     format!("minecraft:{loot_table_str}")
                 };
 
-                let loot_table = context
-                    .server()
-                    .datapack_manager
-                    .get_loot_table(&key)
-                    .ok_or_else(|| {
-                        ERROR_INVALID_LOOT_TABLE
-                            .create_without_context(TextComponent::text(loot_table_str.to_string()))
-                    })?;
+                let loot_table = if loot_table_str.starts_with('{') {
+                    // vanilla `ResourceOrIdArgument` accepts an inline table written as SNBT
+                    let mut reader = crate::command::string_reader::StringReader::new(loot_table_str);
+                    crate::command::snbt::SnbtParser::parse_for_commands(&mut reader)
+                        .ok()
+                        .and_then(|tag| super::execute::inline_predicate_json(&tag))
+                        .and_then(|json| {
+                            crate::data::datapack::loot_table_loader::parse_loot_table(&json.to_string())
+                        })
+                        .map(|table| crate::world::loot::LootTableHandle::Dynamic(std::sync::Arc::new(table)))
+                } else {
+                    context.server().datapack_manager.get_loot_table(&key)
+                }
+                .ok_or_else(|| {
+                    ERROR_INVALID_LOOT_TABLE
+                        .create_without_context(TextComponent::text(loot_table_str.to_string()))
+                })?;
 
+                // vanilla: the loot origin is the position of the command source (the world spawn for the console)
                 let params = LootContextParameters {
                     world: Some(context.world()),
-                    position: context.source.as_player().map(|p| p.position()),
+                    position: Some(context.source.position),
                     ..Default::default()
                 };
                 let seed: i64 = 0;

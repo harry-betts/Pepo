@@ -133,7 +133,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -15372,7 +15372,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -15442,7 +15442,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -15512,7 +15512,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -15582,7 +15582,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -34998,7 +34998,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -35068,7 +35068,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -41736,7 +41736,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -55859,7 +55859,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -75209,7 +75209,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -83162,7 +83162,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -97180,7 +97180,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -101435,7 +101435,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -109212,7 +109212,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -109510,7 +109510,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -113194,7 +113194,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {
@@ -123445,7 +123445,7 @@ impl Item {
                 },
             ),
             (Lore, &LoreImpl { lines: Vec::new() }),
-            (MapDecorations, &MapDecorationsImpl),
+            (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }),
             (
                 Rarity,
                 &RarityImpl {

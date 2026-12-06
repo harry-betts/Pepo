@@ -20,11 +20,17 @@ def U(h):
     return L.hyphen(h.uuid)
 
 
-def _place(S, tag, command, blocks, ox, oz, box=24, tol=None):
-    """Place at the spot (ox, oz) and count `blocks` inside the box of +-`box` blocks around it, y 40..130."""
-    ps = [S.summon("zombie", -6.5 + i % 14, 0, 6.5 + i // 14, NOAI + ",Invulnerable:1b", label=f"{tag}{i}_{S.idx}") for i in range(len(blocks) + 1)]
+def _place(S, tag, command, blocks, ox, oz, box=24, tol=None, baseline=()):
+    """Place at the spot (ox, oz) and count `blocks` inside the box of +-`box` blocks around it, y 40..130. `baseline`: blocks counted
+    before the placement without changing anything (`clone ... filtered` into the same columns at y 200+; the count is the cloned number),
+    which tells natural terrain from the structure."""
+    ps = [S.summon("zombie", -6.5 + i % 14, 0, 6.5 + i // 14, NOAI + ",Invulnerable:1b", label=f"{tag}{i}_{S.idx}") for i in range(len(blocks) + 1 + len(baseline))]
     X, Y, Z = S.abs(ox, 0, oz)
     S.setup.append(f"forceload add {X - 32} {Z - 32} {X + 32} {Z + 32}")
+    for j, b in enumerate(baseline):
+        p = ps[len(blocks) + 1 + j]
+        S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run clone {X - box} 40 {Z - box} {X + box} 130 {Z + box} {X - box} 200 {Z - box} filtered minecraft:{b}", tick=4)
+        S.record(p, "AbsorptionAmount", mode="final")
     S.cmd(f"execute store result entity {U(ps[0])} AbsorptionAmount float 1 run {command.format(x=X, z=Z)}", tick=6)
     S.record(ps[0], "AbsorptionAmount", mode="final")
     for i, b in enumerate(blocks):
@@ -40,7 +46,7 @@ def cmd01_place_structure_desert_pyramid(S):
     S.bot("Pp", 0.5, 0, 0.5)
     _place(S, "dpp", "place structure minecraft:desert_pyramid {x} 70 {z}",
            ["sandstone", "cut_sandstone", "chiseled_sandstone", "sandstone_stairs", "sandstone_slab", "orange_terracotta", "blue_terracotta", "tnt",
-            "chest", "stone_pressure_plate", "sand"], 96, 96)
+            "chest", "stone_pressure_plate", "sand"], 96, 96, baseline=("sandstone", "sand"))
 
 
 def cmd01_place_structure_swamp_hut(S):

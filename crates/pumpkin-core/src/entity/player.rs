@@ -4212,10 +4212,12 @@ impl Player {
     }
 
     pub fn jump(&self) {
-        self.stats
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .increment_custom(statistics::CustomStatistic::Jump, 1);
+        // through `increment_stat`: objectives with the `minecraft.custom:minecraft.jump` criterion gain it too
+        self.increment_stat(
+            statistics::StatisticCategory::Custom,
+            statistics::CustomStatistic::Jump as i32,
+            1,
+        );
         if self.living_entity.entity.is_sprinting() {
             self.add_exhaustion(0.2);
         } else {
@@ -7334,8 +7336,13 @@ impl Player {
         use pumpkin_data::data_component_impl::MapIdImpl;
         use pumpkin_data::item::Item;
 
-        for hand in Hand::all() {
-            let stack = self.inventory().get_stack_in_hand(hand);
+        // vanilla `MapItem.inventoryTick` runs for every inventory stack: the markers are ticked and the update packet
+        // is sent for each map the player carries, the colours are rescanned only for the held ones
+        let inventory = self.inventory();
+        let selected = usize::from(inventory.get_selected_slot());
+        for slot in (0..PlayerInventory::MAIN_SIZE).chain([PlayerInventory::OFF_HAND_SLOT]) {
+            let stack = inventory.get_stack(slot);
+            let held = slot == selected || slot == PlayerInventory::OFF_HAND_SLOT;
 
             if stack.item.id == Item::FILLED_MAP.id
                 && let Some(map_id_comp) = stack.get_data_component::<MapIdImpl>()
@@ -7344,7 +7351,14 @@ impl Player {
                 if let Some(map_data_arc) = server.map_manager.get_map(map_id)
                     && let Ok(mut map_data) = map_data_arc.try_lock()
                 {
-                    map_data.update(self);
+                    if held {
+                        map_data.update(self);
+                    }
+                    if let Some(component) = stack
+                        .get_data_component::<pumpkin_data::data_component_impl::MapDecorationsImpl>()
+                    {
+                        map_data.add_component_decorations(component, self.world().get_world_age());
+                    }
 
                     // vanilla `MapItemSavedData.tickCarriedBy` / `HoldingPlayer.nextUpdatePacket`
                     let scale = f32::from(1u16 << map_data.scale.clamp(0, 4) as u16);

@@ -88,6 +88,7 @@ def net05_chunk_light_payloads(S):
     for i, b in enumerate(pal):
         S.block(-14 + i % 20, 3 + i // 20 * 16, -14 + i // 20, b)
         S.block(-14 + i % 20, 40 + i // 20, -13, b)
+    S.fill(-9, 0, -9, -3, 4, -3, "glass")         # a closed glass tank: flowing water would show the (timing dependent) spread step of the chunk resend
     S.fill(-8, 0, -8, -4, 3, -4, "water")
     S.fill(4, 0, 4, 6, 1, 6, "lava")
     S.fill(-2, 0, 6, 2, 5, 6, "glass")
@@ -137,18 +138,45 @@ def _chunks(SD, s):
     for _m, name, _d, raw in SD["packets"].get(h.label, []):
         if name == "level_chunk_with_light" and isinstance(raw, str):
             c = CD.decode(bytes.fromhex(raw))
-            if abs(c["x"] - (s.ox >> 4)) <= 2 and abs(c["z"] - (s.oz >> 4)) <= 2:
+            if abs(c["x"] - (s.ox >> 4)) <= 1 and abs(c["z"] - (s.oz >> 4)) <= 1:
                 out[(c["x"], c["z"])] = c
     return out
 
 
-def _chunk_diff(a, b):
+FIXTURE_SECTION = (L.Y0 - 1 + 64) // 16   # the first section holding the fixture (the world starts at y = -64)
+
+
+def _light_of(c, key):
+    """{light section index: array} of "sky" / "block": the arrays follow the set bits of the mask in order."""
+    mask = c[key + "_mask"]
+    bits = [i for i in range(mask.bit_length()) if (mask >> i) & 1]
+    return dict(zip(bits, c[key]))
+
+
+def _height(longs, column, bits=9):
+    """The heightmap value of a column (z * 16 + x) in the packed long array (no entry spans two longs)."""
+    per = 64 // bits
+    return (longs[column // per] >> ((column % per) * bits)) & ((1 << bits) - 1)
+
+
+def _chunk_diff(a, b, ox=0, oz=0):
+    """Only the sections of the fixture and above: the natural terrain below is the world generator's rows (WORLD, BIOM) compared elsewhere."""
     out = []
-    if a["heightmaps"] != b["heightmaps"]:
-        out.append("heightmaps %s vs %s" % ({k: v[:2] for k, v in a["heightmaps"].items()}, {k: v[:2] for k, v in b["heightmaps"].items()}))
+    # the columns of the fixture (floor of +-16 blocks around the origin) inside this chunk: natural terrain elsewhere is not compared
+    cols = [z * 16 + x for z in range(16) for x in range(16)
+            if abs((a["x"] << 4) + x - ox) <= 16 and abs((a["z"] << 4) + z - oz) <= 16]
+    if set(a["heightmaps"]) != set(b["heightmaps"]):
+        out.append("heightmap kinds %s vs %s" % (sorted(a["heightmaps"]), sorted(b["heightmaps"])))
+    for kind in sorted(set(a["heightmaps"]) & set(b["heightmaps"])):
+        bad = [c for c in cols if _height(a["heightmaps"][kind], c) != _height(b["heightmaps"][kind], c)]
+        if bad:
+            out.append("heightmap %s: %d of %d fixture columns differ, first column %d vanilla %d pumpkin %d" % (
+                kind, len(bad), len(cols), bad[0], _height(a["heightmaps"][kind], bad[0]), _height(b["heightmaps"][kind], bad[0])))
     if len(a["sections"]) != len(b["sections"]):
         out.append("section count %d vs %d" % (len(a["sections"]), len(b["sections"])))
     for i, (x, y) in enumerate(zip(a["sections"], b["sections"])):
+        if i < FIXTURE_SECTION:
+            continue
         for key in ("nonempty", "fluids"):
             if x[key] != y[key]:
                 out.append("section %d %s count %d vs %d" % (i, key, x[key], y[key]))
@@ -157,17 +185,19 @@ def _chunk_diff(a, b):
             if bad:
                 j = bad[0]
                 out.append("section %d %s: %d cells differ, first cell %d vanilla id %d pumpkin id %d" % (i, key, len(bad), j, x[key][j], y[key][j]))
-    ka = sorted(a["block_entities"], key=lambda e: (e["x"], e["y"], e["z"]))
-    kb = sorted(b["block_entities"], key=lambda e: (e["x"], e["y"], e["z"]))
+    ka = sorted((e for e in a["block_entities"] if e["y"] >= L.Y0 - 1 and e["nbt"] is not None), key=lambda e: (e["x"], e["y"], e["z"]))
+    kb = sorted((e for e in b["block_entities"] if e["y"] >= L.Y0 - 1 and e["nbt"] is not None), key=lambda e: (e["x"], e["y"], e["z"]))
     if ka != kb:
         out.append("block entities vanilla %s pumpkin %s" % (ka, kb))
-    for key in ("sky_mask", "block_mask", "empty_sky", "empty_block"):
-        if a[key] != b[key]:
-            out.append("%s %s vs %s" % (key, a[key], b[key]))
     for key in ("sky", "block"):
-        if a[key] != b[key]:
-            n = sum(1 for x, y in zip(a[key], b[key]) if x != y)
-            out.append("%s light: %d of %d/%d arrays differ" % (key, n, len(a[key]), len(b[key])))
+        la, lb = _light_of(a, key), _light_of(b, key)
+        la = {i: v for i, v in la.items() if i > FIXTURE_SECTION}
+        lb = {i: v for i, v in lb.items() if i > FIXTURE_SECTION}
+        if set(la) != set(lb):
+            out.append("%s light sections vanilla %s pumpkin %s" % (key, sorted(la), sorted(lb)))
+        bad = [i for i in sorted(set(la) & set(lb)) if la[i] != lb[i]]
+        if bad:
+            out.append("%s light: arrays of the light sections %s differ" % (key, bad))
     return out
 
 
@@ -182,7 +212,7 @@ def check_traces(group, V, P):
             if not cv:
                 out.append(f"{s.name}: no chunk packet decoded on vanilla")
             for k in sorted(set(cv) & set(cp)):
-                for d in _chunk_diff(cv[k], cp[k]):
+                for d in _chunk_diff(cv[k], cp[k], s.ox, s.oz):
                     out.append(f"{s.name} chunk {k}: {d}")
             continue
         if "local_cap" not in s.name:

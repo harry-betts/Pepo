@@ -454,6 +454,30 @@ pub async fn can_not_join(
     None
 }
 
+/// Vanilla `PlayerList.canPlayerLogin` last check: a full server refuses with `multiplayer.disconnect.server_full`
+/// unless the profile is an operator whose `ops.json` entry has `bypassesPlayerLimit`. It runs after the ban and
+/// whitelist checks, once the profile is known (online mode: after authentication).
+pub fn server_full_for(profile: &GameProfile, server: &Server) -> Option<TextComponent> {
+    let max_players = server.advanced_config.networking.java.max_players;
+    if max_players == 0 || server.get_player_count() < max_players as usize {
+        return None;
+    }
+    let bypass = server
+        .data
+        .operator_config
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get_entry(&profile.id)
+        .is_some_and(|op| op.bypasses_player_limit);
+    (!bypass).then(|| {
+        TextComponent::translate_cross(
+            translation::java::MULTIPLAYER_DISCONNECT_SERVER_FULL,
+            translation::bedrock::DISCONNECTIONSCREEN_SERVERFULL,
+            [],
+        )
+    })
+}
+
 #[derive(Error, Debug)]
 pub enum EncryptionError {
     #[error("failed to decrypt shared secret")]

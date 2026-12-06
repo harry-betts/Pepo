@@ -361,20 +361,85 @@ impl DataComponentImpl for MapIdImpl {
     default_impl!(MapId);
 }
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq)]
-pub struct MapDecorationsImpl;
+/// One `map_decorations` entry (vanilla `MapDecorations.Entry`): the decoration type, a world position and a rotation in degrees.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapDecorationEntry {
+    pub decoration_type: u32,
+    pub x: f64,
+    pub z: f64,
+    pub rotation: f32,
+}
+
+/// The `map_decorations` component: named markers (`target_x`, `target_point`, ...) that a held map shows.
+/// Entries are kept sorted by name (vanilla's codec map is a `HashMap`, whose order is not meaningful either).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MapDecorationsImpl {
+    pub decorations: Vec<(String, MapDecorationEntry)>,
+}
 impl MapDecorationsImpl {
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
-        Some(Self)
+    #[must_use]
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        let compound = data.extract_compound()?;
+        let mut decorations = Vec::with_capacity(compound.child_tags.len());
+        for (key, tag) in &compound.child_tags {
+            let entry = tag.extract_compound()?;
+            let name = entry.get_string("type")?;
+            let ty = crate::map_decoration::MapDecorationType::from_name(
+                name.strip_prefix("minecraft:").unwrap_or(name),
+            )?;
+            decorations.push((
+                key.to_string(),
+                MapDecorationEntry {
+                    decoration_type: ty.id,
+                    x: entry.get("x")?.as_numeric_double()?,
+                    z: entry.get("z")?.as_numeric_double()?,
+                    rotation: entry.get("rotation")?.as_numeric_float()?,
+                },
+            ));
+        }
+        decorations.sort_by(|a, b| a.0.cmp(&b.0));
+        Some(Self { decorations })
+    }
+
+    /// Vanilla `MapItemSavedData.addTargetDecoration`: adds or replaces the marker `key`.
+    pub fn put(&mut self, key: &str, entry: MapDecorationEntry) {
+        if let Some(existing) = self.decorations.iter_mut().find(|(k, _)| k == key) {
+            existing.1 = entry;
+        } else {
+            self.decorations.push((key.to_string(), entry));
+            self.decorations.sort_by(|a, b| a.0.cmp(&b.0));
+        }
     }
 }
 impl DataComponentImpl for MapDecorationsImpl {
-    // TAG_End would close the surrounding components compound and corrupt the chunk.
     fn write_data(&self) -> NbtTag {
-        NbtTag::Compound(NbtCompound::new())
+        let mut compound = NbtCompound::new();
+        for (key, entry) in &self.decorations {
+            let mut e = NbtCompound::new();
+            let name = crate::map_decoration::MapDecorationType::from_id(entry.decoration_type)
+                .map_or("target_x", |t| t.name);
+            e.put_string("type", format!("minecraft:{name}"));
+            e.put_double("x", entry.x);
+            e.put_double("z", entry.z);
+            e.put_float("rotation", entry.rotation);
+            compound.put(key, NbtTag::Compound(e));
+        }
+        NbtTag::Compound(compound)
     }
     default_impl!(MapDecorations);
 }
+impl std::hash::Hash for MapDecorationsImpl {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        for (key, entry) in &self.decorations {
+            key.hash(state);
+            entry.decoration_type.hash(state);
+            entry.x.to_bits().hash(state);
+            entry.z.to_bits().hash(state);
+            entry.rotation.to_bits().hash(state);
+        }
+    }
+}
+impl Eq for MapDecorationsImpl {}
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum MapPostProcessing {
