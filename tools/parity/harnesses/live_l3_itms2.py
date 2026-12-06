@@ -86,7 +86,7 @@ def itms01_cake_bowls_full(S):
     slice and the candle drops). Bot Fs is drained too and eats mushroom stew, rabbit stew and beetroot soup (each leaves a bowl), then starts a
     bread and releases early (not consumed). Bot Ff stays full: bread is refused, cake and candle cake clicks do nothing, a honey bottle and a
     suspicious stew can always be used (bottle / bowl returned). Creative bot Fk uses bread and stew: nothing is used up and no bowl appears.
-    Compared per tick: food, saturation, effects, hotbar slots, block states; final inventories and item entities of the candle."""
+    Compared per tick: food, saturation, effects, hotbar slots, block states; final inventories. The stray vanilla candle item entity at the candle cake (B112) is killed at ticks 1, 2 and 5."""
     S.rules(difficulty="easy", time=6000, natural_health_regeneration=False)
     S.extent = (-32, -32, 32, 32)
     S.fill(-12, -1, -3, 12, -1, 7, "stone")
@@ -107,6 +107,11 @@ def itms01_cake_bowls_full(S):
     B.give(S, fk, "hotbar.1", "mushroom_stew", tick=2)
     S.cmd("effect give {bot:Fc} hunger 3 255", tick=3)
     S.cmd("effect give {bot:Fs} hunger 3 255", tick=3)
+    # B112: vanilla leaves a stray `candle` item entity next to the candle-cake cell at tick 0 and the bot picks it up at tick 10
+    # (food/saturation shift 4 ticks). Remove item entities around the fixture before that (`execute` keeps the feedback empty).
+    ix, iy, iz = S.abs(-2, 0, 2)
+    for t in (1, 2, 5):
+        S.cmd("execute as @e[type=item,x=%d,y=%d,z=%d,distance=..20] run kill @s" % (ix, iy, iz), tick=t)
     use = lambda b: (lambda T: T.bot(b).use_item())
     release = lambda b: (lambda T: T.bot(b).release_use())
     # full bot
@@ -142,7 +147,6 @@ def itms01_cake_bowls_full(S):
     for b in (fc, fs):
         S.watch(b, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.38", "slot.39")
     S.watch(ff, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.39")
-    S.watch(fc, "item#1", "present", "pos", "meta.DATA_ITEM")   # diagnostic: the stray candle item that vanilla's Fc picks up at tick 10
     S.watch(ff, None, "slot.38", known="D60: Pumpkin resyncs the whole inventory after the refused use (multi-slot sync, same client state)")
     S.watch(fk, None, "slot.36", "slot.37", "slot.38")
     for p in ((-9, 0, 2), (-8, 0, 2), (4, 0, 2), (5, 0, 2)):

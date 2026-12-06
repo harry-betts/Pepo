@@ -1525,6 +1525,17 @@ impl DatapackManager {
             .contains(&name)
     }
 
+    /// Whether `dir/pack.mcmeta` is JSON with a `pack` object that has a `description` (vanilla `PackMetadataSection`).
+    fn has_valid_pack_meta(dir: &std::path::Path) -> bool {
+        let Ok(text) = fs::read_to_string(dir.join("pack.mcmeta")) else {
+            return false;
+        };
+        serde_json::from_str::<serde_json::Value>(&text)
+            .ok()
+            .and_then(|v| v.get("pack").cloned())
+            .is_some_and(|pack| pack.is_object() && pack.get("description").is_some())
+    }
+
     pub fn get_all_known_packs(server: &Server) -> Vec<String> {
         let mut packs: Vec<String> =
             pumpkin_world::generation::structure::template::all_embedded_datapack_names()
@@ -1555,7 +1566,9 @@ impl DatapackManager {
                     continue;
                 }
 
-                if path.is_dir()
+                // vanilla `FolderRepositorySource` only offers a folder with a readable `pack.mcmeta` (`pack` section with a
+                // description); a folder without it or with broken JSON is skipped with a warning
+                if (path.is_dir() && Self::has_valid_pack_meta(&path))
                     || path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))

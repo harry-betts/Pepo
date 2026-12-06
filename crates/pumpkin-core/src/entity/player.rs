@@ -7332,12 +7332,112 @@ impl Player {
         }
     }
 
+    /// Whether a stack of the filled map `map_id` is in the main inventory or the off hand (vanilla `mapMatcher`).
+    fn carries_map(&self, map_id: i32) -> bool {
+        use pumpkin_data::data_component_impl::MapIdImpl;
+        use pumpkin_data::item::Item;
+        let inventory = self.inventory();
+        (0..PlayerInventory::MAIN_SIZE)
+            .chain([PlayerInventory::OFF_HAND_SLOT])
+            .any(|slot| {
+                let stack = inventory.get_stack(slot);
+                stack.item.id == Item::FILLED_MAP.id
+                    && stack
+                        .get_data_component::<MapIdImpl>()
+                        .is_some_and(|c| c.id == map_id)
+            })
+    }
+
+    /// Vanilla `MapItemSavedData.tickCarriedBy(player, stack, null)`: holder bookkeeping, the player's own marker and
+    /// the markers of the stack's `map_decorations` component.
+    fn tick_map_carried(
+        &self,
+        server: &Server,
+        map_id: i32,
+        map_data: &mut crate::world::map::MapData,
+        component: Option<&pumpkin_data::data_component_impl::MapDecorationsImpl>,
+    ) {
+        let world = self.world();
+        let world_age = world.get_world_age();
+        let id = self.gameprofile.id;
+        map_data.holder_mut(id, &self.gameprofile.name);
+        // a holder whose player left or no longer carries the map is dropped together with its marker
+        map_data.retain_holders(|holder| {
+            if holder == id {
+                return false;
+            }
+            server
+                .get_player_by_uuid(holder)
+                .is_none_or(|other| !other.carries_map(map_id))
+        });
+        if world.dimension == map_data.dimension {
+            let pos = self.position();
+            let yaw = f64::from(self.living_entity.entity.yaw.load());
+            map_data.put_player_decoration(&self.gameprofile.name, pos.x, pos.z, yaw, world_age);
+        }
+        if let Some(component) = component {
+            map_data.add_component_decorations(component, world_age);
+        }
+    }
+
+    /// Vanilla `HoldingPlayer.nextUpdatePacket` sent through `MapItemSavedData.getUpdatePacket`: the dirty colour patch
+    /// and, on every 5th call while they are dirty, the decorations.
+    pub fn send_map_update(&self, map_id: i32, map_data: &mut crate::world::map::MapData) {
+        let holder = map_data.holder_mut(self.gameprofile.id, &self.gameprofile.name);
+        let patch_rect = holder.take_patch();
+        let send_decorations = holder.take_decorations();
+        if patch_rect.is_none() && !send_decorations {
+            return;
+        }
+        let icons = send_decorations.then(|| {
+            map_data
+                .decorations
+                .iter()
+                .map(|decoration| MapIcon {
+                    icon_type: VarInt(decoration.icon_type),
+                    x: decoration.x,
+                    z: decoration.z,
+                    direction: decoration.direction,
+                    display_name: decoration
+                        .display_name
+                        .as_ref()
+                        .map(|name| TextComponent::text(name.clone())),
+                })
+                .collect::<Vec<_>>()
+        });
+        let patch_data: Vec<u8> = patch_rect
+            .map(|(x0, z0, x1, z1)| {
+                let mut out = Vec::with_capacity((x1 - x0 + 1) * (z1 - z0 + 1));
+                for z in z0..=z1 {
+                    out.extend_from_slice(&map_data.colors[z * 128 + x0..z * 128 + x1 + 1]);
+                }
+                out
+            })
+            .unwrap_or_default();
+        let data = patch_rect.map(|(x0, z0, x1, z1)| MapPatch {
+            columns: (x1 - x0 + 1) as u8,
+            rows: (z1 - z0 + 1) as u8,
+            x: x0 as i8,
+            z: z0 as i8,
+            data: &patch_data,
+        });
+        self.try_send_client_packet(&CMapItemData {
+            map_id: VarInt(map_id),
+            scale: map_data.scale,
+            tracking_position: true,
+            locked: map_data.locked,
+            icons: icons.as_deref(),
+            data,
+        });
+    }
+
     pub fn tick_maps(&self, server: &Server) {
         use pumpkin_data::data_component_impl::MapIdImpl;
         use pumpkin_data::item::Item;
 
         // vanilla `MapItem.inventoryTick` runs for every inventory stack: the markers are ticked and the update packet
-        // is sent for each map the player carries, the colours are rescanned only for the held ones
+        // is sent for each map the player carries, the colours are rescanned only for the held ones (and never for a
+        // locked map)
         let inventory = self.inventory();
         let selected = usize::from(inventory.get_selected_slot());
         for slot in (0..PlayerInventory::MAIN_SIZE).chain([PlayerInventory::OFF_HAND_SLOT]) {
@@ -7351,108 +7451,17 @@ impl Player {
                 if let Some(map_data_arc) = server.map_manager.get_map(map_id)
                     && let Ok(mut map_data) = map_data_arc.try_lock()
                 {
-                    if held {
+                    self.tick_map_carried(
+                        server,
+                        map_id,
+                        &mut map_data,
+                        stack
+                            .get_data_component::<pumpkin_data::data_component_impl::MapDecorationsImpl>(),
+                    );
+                    if held && !map_data.locked {
                         map_data.update(self);
                     }
-                    if let Some(component) = stack
-                        .get_data_component::<pumpkin_data::data_component_impl::MapDecorationsImpl>()
-                    {
-                        map_data.add_component_decorations(component, self.world().get_world_age());
-                    }
-
-                    // vanilla `MapItemSavedData.tickCarriedBy` / `HoldingPlayer.nextUpdatePacket`
-                    let scale = f32::from(1u16 << map_data.scale.clamp(0, 4) as u16);
-                    let pos = self.position();
-                    let dx = (pos.x - f64::from(map_data.center_x)) as f32 / scale;
-                    let dz = (pos.z - f64::from(map_data.center_z)) as f32 / scale;
-                    let in_range = (-63.0..=63.0).contains(&dx) && (-63.0..=63.0).contains(&dz);
-                    let (icon_x, icon_z) = if in_range {
-                        (
-                            (f64::from(dx * 2.0) + 0.5) as i32 as i8,
-                            (f64::from(dz * 2.0) + 0.5) as i32 as i8,
-                        )
-                    } else {
-                        (
-                            if dx <= -63.0 { -128 } else if dx >= 63.0 { 127 } else { (f64::from(dx * 2.0) + 0.5) as i32 as i8 },
-                            if dz <= -63.0 { -128 } else if dz >= 63.0 { 127 } else { (f64::from(dz * 2.0) + 0.5) as i32 as i8 },
-                        )
-                    };
-                    let yaw = f64::from(self.living_entity.entity.yaw.load());
-                    let icon_direction = (((if yaw < 0.0 { yaw - 8.0 } else { yaw + 8.0 }) * 16.0 / 360.0) as i32 & 15) as i8;
-                    let decoration_type = if in_range {
-                        &pumpkin_data::map_decoration::MapDecorationType::PLAYER
-                    } else {
-                        &pumpkin_data::map_decoration::MapDecorationType::PLAYER_OFF_MAP
-                    };
-                    let icon = (decoration_type.id as i32, icon_x, icon_z, icon_direction);
-                    if map_data.last_player_icon != Some(icon) {
-                        map_data.last_player_icon = Some(icon);
-                        map_data.decorations_dirty = true;
-                    }
-
-                    let patch_rect = if map_data.dirty {
-                        map_data.dirty_rect.take()
-                    } else {
-                        None
-                    };
-                    let send_decorations = map_data.decorations_dirty && {
-                        let send = map_data.decorations_tick % 5 == 0;
-                        map_data.decorations_tick = map_data.decorations_tick.wrapping_add(1);
-                        send
-                    };
-                    if patch_rect.is_some() || send_decorations {
-                        let icons = send_decorations.then(|| {
-                            let mut icons = vec![MapIcon {
-                                icon_type: VarInt(icon.0),
-                                x: icon.1,
-                                z: icon.2,
-                                direction: icon.3,
-                                display_name: None,
-                            }];
-                            icons.extend(map_data.decorations.iter().map(|decoration| {
-                                MapIcon {
-                                    icon_type: VarInt(decoration.icon_type),
-                                    x: decoration.x,
-                                    z: decoration.z,
-                                    direction: decoration.direction,
-                                    display_name: decoration
-                                        .display_name
-                                        .as_ref()
-                                        .map(|name| TextComponent::text(name.clone())),
-                                }
-                            }));
-                            icons
-                        });
-                        let patch_data: Vec<u8> = patch_rect
-                            .map(|(x0, z0, x1, z1)| {
-                                let mut out = Vec::with_capacity((x1 - x0 + 1) * (z1 - z0 + 1));
-                                for z in z0..=z1 {
-                                    out.extend_from_slice(&map_data.colors[z * 128 + x0..z * 128 + x1 + 1]);
-                                }
-                                out
-                            })
-                            .unwrap_or_default();
-                        let data = patch_rect.map(|(x0, z0, x1, z1)| MapPatch {
-                            columns: (x1 - x0 + 1) as u8,
-                            rows: (z1 - z0 + 1) as u8,
-                            x: x0 as i8,
-                            z: z0 as i8,
-                            data: &patch_data,
-                        });
-
-                        self.try_send_client_packet(&CMapItemData {
-                            map_id: VarInt(map_id),
-                            scale: map_data.scale,
-                            tracking_position: true,
-                            locked: map_data.locked,
-                            icons: icons.as_deref(),
-                            data,
-                        });
-                        if send_decorations {
-                            map_data.decorations_dirty = false;
-                        }
-                        map_data.dirty = false;
-                    }
+                    self.send_map_update(map_id, &mut map_data);
                 }
             }
         }

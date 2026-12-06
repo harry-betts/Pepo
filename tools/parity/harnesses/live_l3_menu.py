@@ -539,6 +539,81 @@ def menu03_book_copy(S):
     inv_watch(S, bot, tuple(range(10, 18)) + (36, 37, 38, 39, 40))
 
 
+def _enchant_rings(S, tx, tz, power):
+    """Bookshelves for an enchanting table at relative (tx, 0, tz): the ring at distance 2 (vanilla `BOOKSHELF_OFFSETS`, the cell halfway to
+    the table stays air), `power` shelves on the ground level first (corner (2,2) skipped: 15 shelves), then the upper level."""
+    ring = [(dx, dz) for dx in range(-2, 3) for dz in range(-2, 3) if max(abs(dx), abs(dz)) == 2 and (dx, dz) != (2, 2)]
+    cells = [(dx, 0, dz) for dx, dz in ring] + [(dx, 1, dz) for dx, dz in ring]
+    for dx, dy, dz in cells[:power]:
+        S.block(tx + dx, dy, tz + dz, "bookshelf")
+
+
+def menu05_enchanting_seeded(S):
+    """MENU-05 (enchanting table, live): the bot's `XpSeed` is preset in the player file on both servers (non-random offers). Table A has no
+    bookshelves, table B 15. At each table the bot (30 levels, 20 lapis) puts a diamond sword and lapis in (shift-click: offers, clues and
+    seed in the `container_set_data` packets), clicks button 1 (second offer: needs 2 lapis and a level cost) and takes the enchanted
+    sword back; an unused book is put in, an invalid button id (5) and a button without enough levels (xp set 0, button 2) are ignored;
+    the menu closes with the book in the input slot (returned). Inventory, XpLevel/XpTotal, slot and data packets every tick. The enchantment
+    seed reroll after an enchant (Player.random) is compared by `menu05_enchanting_reroll`."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mt", -2.5, 0, 0.5, xp_seed=0x1234560)
+    S.block(-6, 0, 3, "enchanting_table")
+    S.block(4, 0, 3, "enchanting_table")
+    _enchant_rings(S, 4, 3, 15)
+    give(S, bot, "hotbar.0", "diamond_sword")
+    give(S, bot, "hotbar.1", "lapis_lazuli 20")
+    give(S, bot, "hotbar.2", "book")
+    S.cmd("xp set {bot:Mt} 30 levels", tick=1)
+    use_on(S, bot, 3, -6, 0, 3, 2)
+    click(S, bot, 6, 29, 0, 1)             # sword -> input slot 0
+    click(S, bot, 8, 30, 0, 1)             # lapis -> slot 1
+    button(S, bot, 11, 1)                  # second offer (bare table: cost may be 0 -> refused on both)
+    click(S, bot, 14, 0, 0, 1)             # take the sword back
+    close(S, bot, 17)
+    S.cmd("tp {bot:Mt} %d %d %d" % S.abs(2, 0, 1), tick=18)
+    use_on(S, bot, 21, 4, 0, 3, 2)
+    click(S, bot, 24, 29, 0, 1)
+    click(S, bot, 26, 30, 0, 1)
+    button(S, bot, 29, 1)
+    click(S, bot, 32, 0, 0, 1)             # enchanted sword out
+    click(S, bot, 35, 31, 0, 1)            # book in (slot 0)
+    button(S, bot, 38, 5)                  # invalid id
+    S.cmd("xp set {bot:Mt} 0 levels", tick=40)
+    button(S, bot, 42, 2)                  # not enough levels
+    close(S, bot, 45)
+    S.record(bot, "Inventory", "XpLevel", "XpTotal")
+    S.watch(bot, None, "held", "xp", *[f"slot.{n}" for n in range(36, 41)],
+            **{**EV, "events": EV["events"] + ("container_set_data",)})
+
+
+def menu05_enchanting_reroll(S):
+    """MENU-05 (enchanting table, seed reroll): two enchants in a row at a 15-shelf table (preset `XpSeed`): after the first the player's seed
+    is rerolled (`Player.random.nextInt()`), so the offers of the second item differ from the first; the second enchant uses the new seed.
+    A mismatch here with `menu05_enchanting_seeded` clean means the random stream of the player differs (not the menu rules)."""
+    S.rules(**RULES)
+    floor(S)
+    bot = S.bot("Mr", 0.5, 0, 0.5, xp_seed=0x7654320)
+    S.block(1, 0, 3, "enchanting_table")
+    _enchant_rings(S, 1, 3, 15)
+    give(S, bot, "hotbar.0", "iron_pickaxe")
+    give(S, bot, "hotbar.1", "lapis_lazuli 20")
+    give(S, bot, "hotbar.2", "iron_chestplate")
+    S.cmd("xp set {bot:Mr} 30 levels", tick=1)
+    use_on(S, bot, 3, 1, 0, 3, 2)
+    click(S, bot, 6, 29, 0, 1)
+    click(S, bot, 8, 30, 0, 1)
+    button(S, bot, 11, 0)
+    click(S, bot, 14, 0, 0, 1)
+    click(S, bot, 17, 31, 0, 1)
+    button(S, bot, 20, 2)
+    click(S, bot, 23, 0, 0, 1)
+    close(S, bot, 26)
+    S.record(bot, "Inventory", "XpLevel", "XpTotal")
+    S.watch(bot, None, "held", "xp", *[f"slot.{n}" for n in range(36, 41)],
+            **{**EV, "events": EV["events"] + ("container_set_data",)})
+
+
 SCENARIOS = [
     ("menu01_click_validation", menu01_click_validation, 26),
     ("menu01_cursor_drag_sync", menu01_cursor_drag_sync, 46),
@@ -552,6 +627,8 @@ SCENARIOS = [
     ("menu05_anvil_flow", menu05_anvil_flow, 32),
     ("menu05_grindstone_flow", menu05_grindstone_flow, 26),
     ("menu05_stonecutter_loom_buttons", menu05_stonecutter_loom_buttons, 45),
+    ("menu05_enchanting_seeded", menu05_enchanting_seeded, 48),
+    ("menu05_enchanting_reroll", menu05_enchanting_reroll, 30),
     ("menu06_loot_seed_chests", menu06_loot_seed_chests, 62),
     ("menu09_hand_swaps_attributes", menu09_hand_swaps_attributes, 38),
     ("menu04_recipe_book_furnace", menu04_recipe_book_furnace, 760),

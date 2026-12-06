@@ -408,6 +408,47 @@ def datapacks(s):
                      ("dp_list_enabled2", "datapack list enabled"), ("dp_schedule", "schedule function parity:hello 100000t")):
         out[tag] = dp_norm(q(s, cmd, 0.7))
     out.update(overlay_filter_packs(s, base))
+    out.update(content_reload_packs(s, base))
+    return out
+
+
+def content_reload_packs(s, base):
+    """PERS-08 (reload semantics): a pack with a block tag, a function tag, two functions, a predicate and an item modifier is enabled
+    (the enable itself reloads), used, disabled again and used again (the content is gone, same error text); a pack with a broken
+    `pack.mcmeta` and one with a missing `pack.mcmeta` are refused by `datapack enable`. Check names start with `dp_ct_`."""
+    pack = base / "f_content" / "data" / "parity"
+    for rel, text in (
+        ("tags/block/t.json", json.dumps({"values": ["minecraft:stone", "minecraft:dirt"]})),
+        ("tags/function/ft.json", json.dumps({"values": ["parity:f1", "parity:f2"]})),
+        ("function/f1.mcfunction", "scoreboard players add #ct l2p 1\n"),
+        ("function/f2.mcfunction", "scoreboard players add #ct l2p 10\n"),
+        ("predicate/p1.json", json.dumps({"condition": "minecraft:time_check", "value": {"min": 0, "max": 24000}, "period": 24000})),
+        ("item_modifier/m1.json", json.dumps({"function": "minecraft:set_count", "count": 3})),
+    ):
+        f = pack / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    (base / "f_content" / "pack.mcmeta").write_text(json.dumps({"pack": {"description": "content", "min_format": 121, "max_format": 121}}))
+    (base / "g_bad").mkdir(parents=True, exist_ok=True)
+    (base / "g_bad" / "pack.mcmeta").write_text("{ this is not json")
+    (base / "h_nometa" / "data" / "parity" / "function").mkdir(parents=True, exist_ok=True)
+    (base / "h_nometa" / "data" / "parity" / "function" / "x.mcfunction").write_text("say x\n")
+    out = {}
+    uses = (("block_tag", f"execute if block 5 {PLAT_Y} 5 #parity:t"), ("function_tag", "function #parity:ft"),
+            ("score", "scoreboard players get #ct l2p"), ("predicate", "execute if predicate parity:p1"),
+            ("function_f1", "function parity:f1"))
+    q(s, "scoreboard players set #ct l2p 0", 0.4)
+    out["dp_ct_reload"] = dp_norm(q(s, "reload", 1.5))
+    for tag, cmd in (("enable", 'datapack enable "file/f_content"'), ("bad_meta", 'datapack enable "file/g_bad"'),
+                     ("no_meta", 'datapack enable "file/h_nometa"')):
+        out[f"dp_ct_{tag}"] = dp_norm(q(s, cmd, 1.2))
+    for tag, cmd in uses:
+        out[f"dp_ct_on_{tag}"] = dp_norm(q(s, cmd, 0.5))
+    out["dp_ct_disable"] = dp_norm(q(s, 'datapack disable "file/f_content"', 1.2))
+    for tag, cmd in uses:
+        out[f"dp_ct_off_{tag}"] = dp_norm(q(s, cmd, 0.5))
+    for name in ("f_content", "g_bad", "h_nometa"):
+        shutil.rmtree(base / name, ignore_errors=True)
     return out
 
 
