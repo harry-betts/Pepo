@@ -82,7 +82,7 @@ def mob06g_vex(S):
     """A vex flies through walls at the bot; a vex at the end of its life takes damage and dies."""
     S.rules(difficulty="normal", time=NIGHT)
     bot = S.bot("Vx", 0.5, 0, 0.5, yaw=0)
-    S.summon("vex", 0.5, 1, 6.5, f"{P}")
+    v1 = S.summon("vex", 0.5, 1, 6.5, f"{P}")
     v2 = S.summon("vex", 6.5, 1, 6.5, f"{P},NoAI:1b,life_ticks:5")
     tough(S, "Vx")
     S.watch(bot, None, "health", mode="ever")

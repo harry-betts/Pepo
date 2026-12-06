@@ -419,5 +419,8 @@
   [
    "server_ops"
   ]
+ ],
+ "MOB-07c": [
+  "spawn_rules"
  ]
 }

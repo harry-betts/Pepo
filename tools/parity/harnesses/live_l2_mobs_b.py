@@ -653,8 +653,8 @@ def mob22f_22g_22h_ocelot_parrot_fox(S):
     w = watcher(S, 8.5, -3.5, "Fx")
     fx = S.summon("fox", 8.5, 0, 2.5, f"{P}")
     S.summon("item", 9.5, 0, 2.5, 'Item:{id:"minecraft:sweet_berries",count:1},PickupDelay:0', tick=2)
-    S.record(fx, "equipment.mainhand.id", mode="final", known=KI_RANDOM)
-    S.watch(w, "item#1", "present", mode="shift", shift=20, known=KI_RANDOM)
+    S.record(fx, "equipment.mainhand.id", mode="final")
+    S.watch(w, "item#1", "present", mode="shift", shift=20)
 
 
 # ================================================================================================ MOB-23 bees
@@ -797,9 +797,11 @@ def mob25e_goat_horns(S):
         S.watch(w, g, "meta.DATA_HAS_LEFT_HORN", "meta.DATA_HAS_RIGHT_HORN", "meta.DATA_IS_SCREAMING_GOAT")
     bot = S.bot("Gr", 12.5, 0, 0.5, yaw=0)
     tough(S, [bot])
-    ram = S.summon("goat", 12.5, 0, 8.5, f"{P},{FACE}")
+    ram = S.summon("goat", 12.5, 0, 6.5, f"{P},{FACE}")
     S.record(ram, "@target", mode="shift", shift=40, known=KI_RANDOM)
-    S.watch(bot, None, "health", mode="ever", known=KI_RANDOM)
+    S.record(ram, "Pos", mode="tick", known="D1: PROBE")
+    S.record(ram, "Brain.memories", mode="tick", known="D1: PROBE")
+    S.watch(bot, None, "health", mode="ever")
 
 
 def mob25f_killer_rabbit(S):

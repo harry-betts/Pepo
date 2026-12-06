@@ -362,7 +362,10 @@ def login_case(port, stub, name, mode):
         enc_secret = rsa_encrypt(pub, secret if mode != "bad_secret" else b"x" * 3)
         enc_tok = rsa_encrypt(pub, tok if mode != "bad_token" else bytes(x ^ 0xFF for x in tok))
         c.send(1, vi(len(enc_secret)) + enc_secret + vi(len(enc_tok)) + enc_tok)
-        c.enc, c.dec = Cfb8(secret, True), Cfb8(secret, False)
+        if mode not in ("bad_token", "bad_secret"):
+            # a refused key exchange leaves the server side in plaintext: decrypting its answer with a random secret would only
+            # produce per-run garbage (packet ids differed on every run), so the disconnect text is read as plain bytes
+            c.enc, c.dec = Cfb8(secret, True), Cfb8(secret, False)
         names = []
         while True:
             q = c.recv(8.0)

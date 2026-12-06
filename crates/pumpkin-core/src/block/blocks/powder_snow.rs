@@ -94,7 +94,13 @@ impl BlockBehaviour for PowderSnowBlock {
 
     fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
         let entity = args.entity.get_entity();
-        entity.slow_movement(args.entity, args.state, Vector3::new(0.9, 1.5, 0.9));
+        // Vanilla `PowderSnowBlock.entityInside`: a living entity is only stuck while the block at its feet
+        // (`getInBlockState`) is powder snow; non-living entities are always stuck.
+        let stuck = args.entity.get_living_entity().is_none()
+            || args.world.get_block(&entity.block_pos.load()) == &pumpkin_data::Block::POWDER_SNOW;
+        if stuck {
+            entity.slow_movement(args.entity, args.state, Vector3::new(0.9, 1.5, 0.9));
+        }
 
         if entity.fire_ticks.load(std::sync::atomic::Ordering::Relaxed) > 0 {
             let can_destroy = args.entity.get_player().is_some()

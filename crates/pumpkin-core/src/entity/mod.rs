@@ -3416,8 +3416,9 @@ impl Entity {
         }
 
         let movement_multiplier = self.movement_multiplier.swap(Vector3::default());
+        let stuck_in_block = movement_multiplier.length_squared() > 1.0e-7;
 
-        if movement_multiplier.length_squared() > 1.0e-7 {
+        if stuck_in_block {
             motion = motion.multiply(
                 movement_multiplier.x,
                 movement_multiplier.y,
@@ -3442,7 +3443,13 @@ impl Entity {
 
         if is_living {
             // Living entities keep the movement-as-velocity model their travel code is written around.
-            self.velocity.store(final_move * velocity_multiplier);
+            // Vanilla `Entity.move` zeroes the delta movement when a block slowed the move (`stuckSpeedMultiplier`:
+            // powder snow, cobweb, sweet berries): the next tick starts from rest, not from the multiplied move.
+            if stuck_in_block {
+                self.velocity.store(Vector3::default());
+            } else {
+                self.velocity.store(final_move * velocity_multiplier);
+            }
         } else {
             // Vanilla `Entity.move`: the delta keeps its value, collided axes are restituted, then the
             // block speed factor scales x/z (`restituteMovementAfterCollisions`, `getBlockSpeedFactor`).

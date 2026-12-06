@@ -180,12 +180,11 @@ def mob26h_active_raid(S):
         sel = "".join("" for _ in ())
         S.cmd("execute positioned {x0} {y0} {z0} store result entity %s Rotation[1] float 1 if entity @e[type=villager,distance=..60]" % U(pr), tick=t)
         S.record(pr, "Rotation[1]", mode="final", tol=0.0, reason="villagers alive")
-        for i in range(4):
-            bx = -12 + 8 * i
-            pr = probe(S, k, x=-30.5, z=-30.5)
-            k += 1
-            S.cmd("execute positioned {x0} {y0} {z0} positioned ~%.1f ~ ~%.1f run execute store result entity %s Rotation[1] float 1 if entity @e[type=villager,distance=..3]" % (bx + 0.5, 12.5, U(pr)), tick=t)
-            S.record(pr, "Rotation[1]", mode="final", tol=1.0, reason="D1: a villager mid-walk")
+        # villagers claim a random one of the four beds (D1), so count them over the whole bed row instead of per bed
+        pr = probe(S, k, x=-30.5, z=-30.5)
+        k += 1
+        S.cmd("execute positioned {x0} {y0} {z0} positioned ~-15 ~-1 ~10 run execute store result entity %s Rotation[1] float 1 if entity @e[type=villager,dx=30,dy=3,dz=5]" % U(pr), tick=t)
+        S.record(pr, "Rotation[1]", mode="final", tol=1.0, reason="D1: a villager mid-walk")
     pr = probe(S, k, x=-30.5, z=-30.5)
     S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s Rotation[1] float 1 if entity @e[type=#minecraft:raiders,distance=..80]" % U(pr), tick=1080)
     S.record(pr, "Rotation[1]", mode="final", tol=3.0, reason="D1: first wave composition and spawn spread")
