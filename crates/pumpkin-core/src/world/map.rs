@@ -7,7 +7,9 @@ use pumpkin_data::dimension::Dimension;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_util::math::{position::BlockPos, vector2::Vector2};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use uuid::Uuid;
 
 pub struct MapManager {
     pub maps: DashMap<i32, Arc<Mutex<MapData>>>,
@@ -85,23 +87,11 @@ pub fn process_map_post_processing(
             let _ = maps.create_map(new_id, dimension, center_x, center_z, scale);
         }
         MapPostProcessing::Lock => {
-            let locked_map = MapData {
-                scale: map_data.scale,
-                locked: true,
-                dimension,
-                center_x,
-                center_z,
-                colors: map_data.colors.clone(),
-                decorations: map_data.decorations.clone(),
-                dirty: true,
-                fully_updated: map_data.fully_updated,
-                step: 0,
-                dirty_rect: Some((0, 0, 127, 127)),
-                decorations_dirty: true,
-                decorations_tick: 0,
-                last_player_icon: None,
-                banner_markers: Vec::new(),
-            };
+            let mut locked_map = MapData::new(dimension, center_x, center_z, map_data.scale);
+            locked_map.locked = true;
+            locked_map.fully_updated = map_data.fully_updated;
+            locked_map.colors = map_data.colors.clone();
+            locked_map.decorations = map_data.decorations.clone();
             drop(map_data);
             maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
         }
@@ -117,18 +107,11 @@ pub struct MapData {
     pub center_z: i32,
     pub colors: Box<[u8; 128 * 128]>,
     pub decorations: Vec<MapDecoration>,
-    pub dirty: bool,
     pub fully_updated: bool,
-    /// Vanilla `HoldingPlayer.step`: selects the columns rescanned this tick.
-    pub step: u32,
-    /// Bounding box (x0, z0, x1, z1, inclusive) of the colours changed since the last patch (vanilla `minDirtyX`..).
-    pub dirty_rect: Option<(usize, usize, usize, usize)>,
-    /// The decorations changed and wait for the next send (vanilla `HoldingPlayer.dirtyDecorations`).
-    pub decorations_dirty: bool,
-    /// Vanilla `HoldingPlayer.tick`: counts the updates while decorations are dirty, a send every 5th.
-    pub decorations_tick: u32,
-    /// The holder's last decoration `(type, x, z, direction)`.
-    pub last_player_icon: Option<(i32, i8, i8, i8)>,
+    /// Vanilla `carriedByPlayers`: the per-player update state (dirty colours, dirty decorations, update counters).
+    pub holders: HashMap<Uuid, HoldingPlayer>,
+    /// Vanilla `frameMarkers`: frame id (`frame-x,y,z` of the cell) -> `(entity id, rotation in degrees)`.
+    pub frame_markers: HashMap<String, (i32, i32)>,
     /// Vanilla `bannerMarkers`: the banners a map was used on, in insertion order.
     pub banner_markers: Vec<MapBannerMarker>,
 }
@@ -144,14 +127,9 @@ impl MapData {
             center_z: z,
             colors: Box::new([0; 128 * 128]),
             decorations: Vec::new(),
-            dirty: true,
             fully_updated: false,
-            step: 0,
-            // a holder's first packet carries the whole map
-            dirty_rect: Some((0, 0, 127, 127)),
-            decorations_dirty: true,
-            decorations_tick: 0,
-            last_player_icon: None,
+            holders: HashMap::new(),
+            frame_markers: HashMap::new(),
             banner_markers: Vec::new(),
         }
     }
@@ -164,17 +142,31 @@ impl MapData {
         (snap(x), snap(z))
     }
 
+    /// Vanilla `MapItemSavedData.setColor` + `setColorsDirty`: every holder's patch rectangle grows.
     pub fn set_color(&mut self, x: usize, z: usize, color: u8) {
         if x < 128 && z < 128 {
             let idx = z * 128 + x;
             if self.colors[idx] != color {
                 self.colors[idx] = color;
-                self.dirty = true;
-                self.dirty_rect = Some(self.dirty_rect.map_or((x, z, x, z), |(x0, z0, x1, z1)| {
-                    (x0.min(x), z0.min(z), x1.max(x), z1.max(z))
-                }));
+                for holder in self.holders.values_mut() {
+                    holder.mark_colors_dirty(x, z);
+                }
             }
         }
+    }
+
+    /// Vanilla `MapItemSavedData.setDecorationsDirty`: every holder resends the decorations.
+    fn set_decorations_dirty(&mut self) {
+        for holder in self.holders.values_mut() {
+            holder.decorations_dirty = true;
+        }
+    }
+
+    /// Vanilla `MapItemSavedData.getHoldingPlayer`: the holder state of `player`, created (all dirty) on first use.
+    pub fn holder_mut(&mut self, player: Uuid, name: &str) -> &mut HoldingPlayer {
+        self.holders
+            .entry(player)
+            .or_insert_with(|| HoldingPlayer::new(name))
     }
 
     /// Vanilla `MapItemSavedData.updateColor`.
@@ -208,34 +200,121 @@ impl MapData {
             return false;
         }
         let clamp = |f: f32| -> i8 { (f64::from(f * 2.0) + 0.5) as i32 as i8 };
-        // vanilla `calculateRotation(level, rotation)`; the nether spins the markers
-        let rot = if self.dimension == Dimension::THE_NETHER {
-            let i = (world_age / 10) as i32;
-            ((i.wrapping_mul(i).wrapping_mul(34_187_121).wrapping_add(i.wrapping_mul(121)) >> 15) & 15) as i8
-        } else {
-            let d = if rotation < 0.0 { rotation - 8.0 } else { rotation + 8.0 };
-            ((d * 16.0 / 360.0) as i32 & 15) as i8
-        };
+        let rot = self.calculate_rotation(rotation, world_age);
         let decoration = MapDecoration {
             icon_type,
             x: clamp(dx),
             z: clamp(dz),
             direction: rot,
             display_name,
-            key: Some(key.clone()),
+            key: Some(key),
         };
-        // `Map.put` keeps the position of an existing key
+        self.put_decoration(decoration);
+        true
+    }
+
+    /// Vanilla `decorations.put(key, decoration)`: an existing key keeps its position, the holders are told to resend
+    /// only when the decoration differs from the previous one.
+    fn put_decoration(&mut self, decoration: MapDecoration) {
         if let Some(existing) = self
             .decorations
             .iter_mut()
-            .find(|d| d.key.as_deref() == Some(key.as_str()))
+            .find(|d| d.key == decoration.key)
         {
+            let same = existing.icon_type == decoration.icon_type
+                && existing.x == decoration.x
+                && existing.z == decoration.z
+                && existing.direction == decoration.direction
+                && existing.display_name == decoration.display_name;
             *existing = decoration;
+            if same {
+                return;
+            }
         } else {
             self.decorations.push(decoration);
         }
-        self.decorations_dirty = true;
-        true
+        self.set_decorations_dirty();
+    }
+
+    /// Vanilla `calculateRotation` for the nether spin (`rotation` is ignored there).
+    fn calculate_rotation(&self, rotation: f64, world_age: i64) -> i8 {
+        if self.dimension == Dimension::THE_NETHER {
+            let i = (world_age / 10) as i32;
+            ((i.wrapping_mul(i).wrapping_mul(34_187_121).wrapping_add(i.wrapping_mul(121)) >> 15) & 15) as i8
+        } else {
+            let d = if rotation < 0.0 { rotation - 8.0 } else { rotation + 8.0 };
+            ((d * 16.0 / 360.0) as i32 & 15) as i8
+        }
+    }
+
+    /// Vanilla `tickCarriedBy` for the player's own marker (key = player name, type `player` or `player_off_map`, none
+    /// when the player is more than 320 map pixels away).
+    pub fn put_player_decoration(&mut self, name: &str, x: f64, z: f64, yaw: f64, world_age: i64) {
+        let scale = (1i32 << self.scale) as f32;
+        let dx = (x - f64::from(self.center_x)) as f32 / scale;
+        let dz = (z - f64::from(self.center_z)) as f32 / scale;
+        let clamp = |f: f32| -> i8 {
+            if f <= -63.0 {
+                -128
+            } else if f >= 63.0 {
+                127
+            } else {
+                (f64::from(f * 2.0) + 0.5) as i32 as i8
+            }
+        };
+        let inside = (-63.0..=63.0).contains(&dx) && (-63.0..=63.0).contains(&dz);
+        let icon_type = if inside {
+            pumpkin_data::map_decoration::MapDecorationType::PLAYER.id as i32
+        } else if dx.abs() < 320.0 && dz.abs() < 320.0 {
+            pumpkin_data::map_decoration::MapDecorationType::PLAYER_OFF_MAP.id as i32
+        } else {
+            self.remove_decoration(name);
+            return;
+        };
+        let direction = self.calculate_rotation(yaw, world_age);
+        self.put_decoration(MapDecoration {
+            icon_type,
+            x: clamp(dx),
+            z: clamp(dz),
+            direction,
+            display_name: None,
+            key: Some(name.to_string()),
+        });
+    }
+
+    /// Vanilla `tickCarriedBy` item-frame branch: the frame marker (`frame-<entity id>`) at the frame's cell, rotated by the
+    /// frame's horizontal direction (`get2DDataValue() * 90`, -90 for up/down).
+    pub fn tick_frame_marker(&mut self, pos: &BlockPos, entity_id: i32, rotation_degrees: i32, world_age: i64) {
+        let frame_id = format!("frame-{},{},{}", pos.0.x, pos.0.y, pos.0.z);
+        if let Some(&(existing_entity, _)) = self.frame_markers.get(&frame_id)
+            && existing_entity != entity_id
+        {
+            self.remove_decoration(&format!("frame-{existing_entity}"));
+        }
+        self.add_decoration(
+            pumpkin_data::map_decoration::MapDecorationType::FRAME.id as i32,
+            format!("frame-{entity_id}"),
+            None,
+            f64::from(pos.0.x),
+            f64::from(pos.0.z),
+            f64::from(rotation_degrees),
+            world_age,
+        );
+        self.frame_markers
+            .insert(frame_id, (entity_id, rotation_degrees));
+    }
+
+    /// Vanilla `tickCarriedBy` holder bookkeeping: `gone(id)` is true for a holder that no longer carries the map (or
+    /// left); that holder and its marker (named like the player) are removed. Not applied for the item-frame case.
+    pub fn retain_holders(&mut self, mut gone: impl FnMut(Uuid) -> bool) {
+        let ids: Vec<Uuid> = self.holders.keys().copied().collect();
+        for id in ids {
+            if gone(id)
+                && let Some(holder) = self.holders.remove(&id)
+            {
+                self.remove_decoration(&holder.name);
+            }
+        }
     }
 
     fn add_banner_decoration(&mut self, marker: &MapBannerMarker, x: f64, z: f64, world_age: i64) {
@@ -280,7 +359,7 @@ impl MapData {
     fn remove_decoration(&mut self, key: &str) {
         self.decorations.retain(|d| d.key.as_deref() != Some(key));
         // vanilla `MapItemSavedData.removeDecoration` always calls `setDecorationsDirty`
-        self.decorations_dirty = true;
+        self.set_decorations_dirty();
     }
 
     /// Vanilla `MapItemSavedData.toggleBanner`: a banner inside the map gets a marker, a banner that already has the
@@ -333,6 +412,11 @@ impl MapData {
     /// column after one that changed), colouring by the dominant map colour and shading by the height slope
     /// (land) or the fluid depth (water).
     pub fn update(&mut self, player: &Player) {
+        let holder_step = {
+            let holder = self.holder_mut(player.gameprofile.id, &player.gameprofile.name);
+            holder.step = holder.step.wrapping_add(1);
+            holder.step
+        };
         const WATER: u8 = 12;
         let world = player.world();
         let scale = 1i32 << self.scale.clamp(0, 4);
@@ -341,8 +425,7 @@ impl MapData {
         let px = (player_pos.x - f64::from(center_x)).floor() as i32 / scale + 64;
         let pz = (player_pos.z - f64::from(center_z)).floor() as i32 / scale + 64;
         let radius = 128 / scale;
-        self.step = self.step.wrapping_add(1);
-        let step = self.step as i32;
+        let step = holder_step as i32;
         let min_y = world.dimension.min_y;
         let mut changed_previous = false;
 
@@ -456,10 +539,10 @@ impl MapData {
                     }
                 };
                 previous_height = height_sum;
-                if self.step <= 24 && z == 0 && crate::parity_trace() {
+                if holder_step <= 24 && z == 0 && crate::parity_trace() {
                     eprintln!(
                         "[PARITY_TRACE map] step={} x={x} z0 color={map_color} bright={brightness} h={height_sum} fluid={fluid_depth} block={} center=({center_x},{center_z}) p=({px},{pz}) y={min_y}",
-                        self.step,
+                        holder_step,
                         world.get_block(&BlockPos::new(world_x, height_sum as i32, world_z)).name
                     );
                 }
@@ -475,6 +558,70 @@ impl MapData {
                     changed_previous = true;
                 }
             }
+        }
+    }
+}
+
+/// Vanilla `MapItemSavedData.HoldingPlayer`: what one player still has to be sent about one map.
+pub struct HoldingPlayer {
+    /// The player's name (the key of the player's own marker).
+    pub name: String,
+    /// Vanilla `step`: selects the columns rescanned by the next `MapItem.update`.
+    pub step: u32,
+    dirty_data: bool,
+    /// (min x, min z, max x, max z), inclusive, valid while `dirty_data`.
+    dirty_rect: (usize, usize, usize, usize),
+    pub decorations_dirty: bool,
+    /// Vanilla `tick`: incremented on every update call while the decorations are dirty, they go out when it reaches a
+    /// multiple of 5.
+    tick: u32,
+}
+
+impl HoldingPlayer {
+    /// A new holder gets the whole map and the decorations.
+    #[must_use]
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            step: 0,
+            dirty_data: true,
+            dirty_rect: (0, 0, 127, 127),
+            decorations_dirty: true,
+            tick: 0,
+        }
+    }
+
+    fn mark_colors_dirty(&mut self, x: usize, z: usize) {
+        if self.dirty_data {
+            let (x0, z0, x1, z1) = self.dirty_rect;
+            self.dirty_rect = (x0.min(x), z0.min(z), x1.max(x), z1.max(z));
+        } else {
+            self.dirty_data = true;
+            self.dirty_rect = (x, z, x, z);
+        }
+    }
+
+    /// Vanilla `nextUpdatePacket`, colour part: the rectangle to send, once.
+    pub const fn take_patch(&mut self) -> Option<(usize, usize, usize, usize)> {
+        if self.dirty_data {
+            self.dirty_data = false;
+            Some(self.dirty_rect)
+        } else {
+            None
+        }
+    }
+
+    /// Vanilla `nextUpdatePacket`, decoration part (`dirtyDecorations && ++tick % 5 == 0`): whether the decorations go out now.
+    pub const fn take_decorations(&mut self) -> bool {
+        if !self.decorations_dirty {
+            return false;
+        }
+        self.tick = self.tick.wrapping_add(1);
+        if self.tick % 5 == 0 {
+            self.decorations_dirty = false;
+            true
+        } else {
+            false
         }
     }
 }

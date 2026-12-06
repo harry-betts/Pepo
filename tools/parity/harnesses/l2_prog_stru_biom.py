@@ -470,11 +470,11 @@ def biom01_lightning_effects(S):
     S.block(-12, -1, -6, "oak_planks")
     S.cmd(H + "summon lightning_bolt ~-12 ~ ~-6", tick=4)
     dia = S.summon("item", 18.5, 0, 5.5, 'Item:{id:"minecraft:diamond",count:1},PickupDelay:32767s,Motion:[0.0d,0.0d,0.0d]')
-    S.record(dia, "Health", "Fire", mode="seq", known="PROBE (round 26): does the lightning strike reach the diamond (Health 5 -> 0 / removal)?")
+    S.record(dia, "Health", "Fire", mode="seq", known="D182(b)+D1: the item survives or burns by the 1..3 flash draw of `LightningBolt` (each flash is a new 5 damage hit on the item); the strict result is the envelope probe ps[8] / ps[9] below")
     S.cmd(H + "summon lightning_bolt ~18 ~ ~5", tick=4)
     S.record(cow, "Health", "Fire", mode="final", tol=0.01,
-             known="a bolt has 1..3 flashes (`random.nextInt(3) + 1`) separated by random delays; each flash after the 10-tick hurt window deals 5 again, so the 10-health cow dies only when the bolt flashes at least twice early enough: a random draw on both servers (vanilla's cow was gone by tick 36, Pumpkin's bolt flashed once)")
-    ps = [probe(S, i, x=-6.5, z=-1.5) for i in range(8)]
+             known="D182(b)+D1 (approved 2026-11-30): a bolt has 1..3 flashes (`random.nextInt(3) + 1`) separated by random delays; each flash after the 10-tick hurt window deals 5 again, so the 10-health cow dies only when the bolt flashes at least twice early enough. The strict check is the envelope probe ps[8] (cow not at full health) below")
+    ps = [probe(S, i, x=-6.5, z=-1.5) for i in range(10)]
     store(S, ps[0], 30, "if entity @e[type=zombified_piglin,distance=..40]", how="success", prefix=H)
     store(S, ps[1], 30, "if entity @e[type=witch,distance=..40]", how="success", prefix=H)
     store(S, ps[2], 30, "if entity @e[type=creeper,nbt={powered:1b},distance=..40]", how="success", prefix=H)
@@ -484,7 +484,12 @@ def biom01_lightning_effects(S):
     store(S, ps[6], 30, "if block ~-12 ~ ~-6 minecraft:fire", how="success", prefix=H)
     # round 25 diagnostic: is it the diamond that survives (vs another item entity of the scenario)?
     store(S, ps[7], 30, 'if entity @e[type=item,nbt={Item:{id:"minecraft:diamond"}},distance=..40]', how="success", prefix=H,
-          known="PROBE (round 25): the diamond item alone")
+          known="D182(b)+D1: the diamond item alone: it survives or burns by the flash draws")
+    # strict envelope checks (written 2026-12-07, not yet run): every bolt hits for 5 on its first flash (`thunderHit` -> `hurt(lightning, 5)`),
+    # so on BOTH servers the 10-health cow is no longer at full health (hurt or dead), and the first flash alone sets the planks' cell on
+    # fire (`spawnFire` at the strike cell) whatever the later random flashes do. Both probes must read 1 on both servers.
+    store(S, ps[8], 30, "unless entity @e[type=cow,nbt={Health:10.0f},distance=..40]", how="success", prefix=H)
+    store(S, ps[9], 12, "if block ~-12 ~ ~-6 minecraft:fire", how="success", prefix=H)
 
 
 def biom02d_fire_rain(S):

@@ -143,6 +143,7 @@ class Scenario:
         self.actions = collections.defaultdict(list)
         self.bots = []                        # (handle, x, y, z, yaw, pitch, setup cmds)
         self.stats = {}                       # bot label -> preset statistics (written before the bot joins)
+        self.xp_seeds = {}                    # bot label -> preset `XpSeed` (enchantment seed, written to the player file before the bot joins)
         self.records = []                     # (handle, F)
         self.watches = []                     # (bot handle, target handle or None, [F]), events
         self.events = []                      # (bot handle, event names, shift)
@@ -180,13 +181,19 @@ class Scenario:
         """Console command; `{x0}`/`{y0}`/`{z0}` = scenario origin, `{bot:<label>}` = that bot's player name."""
         self.cmds[tick].append(command)
 
-    def bot(self, label="Bot", x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, gamemode="survival", stats=None):
+    def bot(self, label="Bot", x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, gamemode="survival", stats=None, xp_seed=None):
         """`stats={"minecraft:custom": {"minecraft:time_since_rest": 80000}}` presets the player's statistics on both
-        servers before the bot joins (vanilla `<world>/players/stats/<uuid>.json`, Pumpkin `players/data/<uuid>.dat`)."""
+        servers before the bot joins (vanilla `<world>/players/stats/<uuid>.json`, Pumpkin `players/data/<uuid>.dat`).
+        `xp_seed=<non-zero int>` presets the enchantment seed (`XpSeed` of `players/data/<uuid>.dat` on both servers;
+        not combinable with `stats` on Pumpkin, which keeps its statistics in the same file)."""
         name = f"{label[:12]}{self.idx}"
         h = Handle(name, offline_uuid(name), "bot", "player")
         if stats:
             self.stats[name] = stats
+        if xp_seed is not None:
+            if stats:
+                raise ValueError("xp_seed and stats cannot be combined")
+            self.xp_seeds[name] = int(xp_seed)
         self.bots.append((h, x, y, z, yaw, pitch, [f"gamemode {gamemode} {name}"]))
         return h
 
@@ -362,6 +369,14 @@ class VanillaDriver:
         (d / f"{hyphen(uuid)}.json").write_text(json.dumps(
             {"stats": stats, "DataVersion": _level_data_version(self.root / "world" / "level.dat")}, indent=2))
 
+    def preset_xp_seed(self, uuid, seed):
+        """Write `<world>/players/data/<uuid>.dat` (gzip NBT: DataVersion + XpSeed; the position defaults to 0,0,0, the bot is teleported
+        after the join) before the player joins."""
+        d = self.root / "world" / "players" / "data"
+        d.mkdir(parents=True, exist_ok=True)
+        nbt.write_gzip(d / f"{hyphen(uuid)}.dat",
+                       (10, {"DataVersion": (3, _level_data_version(self.root / "world" / "level.dat")), "XpSeed": (3, seed)}), "")
+
     def cmd(self, text):
         self.srv.cmd(text)
         return self._gametime()
@@ -505,6 +520,12 @@ class PumpkinDriver:
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{hyphen(uuid)}.dat").write_bytes(_nbt_gzip_stats(stats))
 
+    def preset_xp_seed(self, uuid, seed):
+        """Write `players/data/<uuid>.dat` (gzip NBT with only `XpSeed`) before the player joins."""
+        d = self.root / "players" / "data"
+        d.mkdir(parents=True, exist_ok=True)
+        nbt.write_gzip(d / f"{hyphen(uuid)}.dat", (10, {"XpSeed": (3, seed)}), "")
+
     def op(self, text):
         self.p.stdin.write(text + "\n")
         self.p.stdin.flush()
@@ -643,6 +664,8 @@ class Run:
                     d.op(f"ids {self.id_plan[h.label]}")
                 if s.stats.get(h.label):
                     d.preset_stats(h.uuid, s.stats[h.label])
+                if s.xp_seeds.get(h.label) is not None:
+                    d.preset_xp_seed(h.uuid, s.xp_seeds[h.label])
                 b = Bot(h.label)
                 th = threading.Thread(target=lambda b=b: b.connect("127.0.0.1", d.port, timeout=120), daemon=True)
                 th.start()

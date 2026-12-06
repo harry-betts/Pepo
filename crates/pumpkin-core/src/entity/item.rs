@@ -524,6 +524,22 @@ impl ItemEntity {
                 == 0
     }
 
+    /// Vanilla `Entity.applyEffectsFromBlocks` calls `Block.stepOn` while on the ground. It runs after every `move` and
+    /// also from `applyEffectsFromBlocksForLastMovements` on the ticks a resting item skips its move, so a resting item
+    /// triggers the block under it (redstone ore, sculk sensor) every tick.
+    fn step_on_supporting_block(&self, caller: &dyn EntityBase) {
+        let entity = &self.entity;
+        if entity.is_affected_by_blocks()
+            && let Some(supporting) = entity.get_supporting_block_pos()
+        {
+            let world = entity.world.load_full();
+            let (block, state) = world.get_block_and_state(&supporting);
+            world
+                .block_registry
+                .on_entity_step(block, &world, caller, &supporting, state, false);
+        }
+    }
+
     fn move_and_apply_friction(&self, caller: &dyn EntityBase, move_velo: Vector3<f64>) {
         let entity = &self.entity;
 
@@ -553,16 +569,7 @@ impl ItemEntity {
             self.fall_distance.store(0.0, Relaxed);
         }
 
-        // Vanilla `stepOn`: an item resting on a block triggers it too (redstone ore lights up).
-        if entity.is_affected_by_blocks()
-            && let Some(supporting) = entity.get_supporting_block_pos()
-        {
-            let world = entity.world.load_full();
-            let (block, state) = world.get_block_and_state(&supporting);
-            world
-                .block_registry
-                .on_entity_step(block, &world, caller, &supporting, state, false);
-        }
+        self.step_on_supporting_block(caller);
 
         // air drag
         // vanilla `getAirDrag()` is a float and the product with the block friction is a float multiply
@@ -739,6 +746,7 @@ impl EntityBase for ItemEntity {
             // vanilla `applyEffectsFromBlocksForLastMovements`: a resting item that skips its move still re-applies the effects of
             // the blocks it sits in (a downward bubble column keeps dragging it every tick)
             entity.tick_block_collisions(caller);
+            self.step_on_supporting_block(caller);
         }
 
         if self.process_age_and_merge() {

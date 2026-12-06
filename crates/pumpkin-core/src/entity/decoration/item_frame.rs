@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::entity::player::Player;
@@ -35,6 +35,8 @@ pub struct ItemFrameEntity {
     invisible: AtomicBool,
     fixed: AtomicBool,
     check: super::HangingCheck,
+    /// Vanilla `ServerEntity.tickCount`: the displayed map is ticked for every player when it is a multiple of 10.
+    map_tick: AtomicI32,
 }
 
 impl ItemFrameEntity {
@@ -55,6 +57,7 @@ impl ItemFrameEntity {
             invisible: AtomicBool::new(false),
             fixed: AtomicBool::new(false),
             check: super::HangingCheck::new(),
+            map_tick: AtomicI32::new(0),
         }
     }
 
@@ -99,6 +102,44 @@ impl ItemFrameEntity {
             Sound::EntityGlowItemFramePlace
         } else {
             Sound::EntityItemFramePlace
+        }
+    }
+
+    /// Vanilla `ServerEntity.sendChanges` for an item frame holding a map, every 10th tick: the map ticks its frame marker
+    /// (`tickCarriedBy` with the frame) and sends its update packet for every player of the level.
+    fn tick_map_markers(&self, server: &Server) {
+        use pumpkin_data::data_component_impl::{MapDecorationsImpl, MapIdImpl};
+        let item = self.get_item();
+        if item.item.id != Item::FILLED_MAP.id {
+            return;
+        }
+        let Some(map_id) = item.get_data_component::<MapIdImpl>().map(|c| c.id) else {
+            return;
+        };
+        let Some(map) = server.map_manager.get_map(map_id) else {
+            return;
+        };
+        let Ok(mut data) = map.try_lock() else {
+            return;
+        };
+        let world = self.entity.world.load();
+        let world_age = world.get_world_age();
+        let pos = self.entity.block_pos.load();
+        // `Direction.get2DDataValue() * 90`: south 0, west 90, north 180, east 270, -90 for up and down
+        let rotation = match self.get_facing() {
+            BlockDirection::South => 0,
+            BlockDirection::West => 90,
+            BlockDirection::North => 180,
+            BlockDirection::East => 270,
+            _ => -90,
+        };
+        for player in world.players.load().iter() {
+            data.holder_mut(player.gameprofile.id, &player.gameprofile.name);
+            data.tick_frame_marker(&pos, self.entity.entity_id, rotation, world_age);
+            if let Some(component) = item.get_data_component::<MapDecorationsImpl>() {
+                data.add_component_decorations(component, world_age);
+            }
+            player.send_map_update(map_id, &mut data);
         }
     }
 
@@ -554,6 +595,9 @@ impl EntityBase for ItemFrameEntity {
         if self.check.due() && self.entity.is_alive() && !self.survives() {
             self.drop_item(None, true);
             self.entity.remove();
+        }
+        if self.map_tick.fetch_add(1, Ordering::Relaxed) % 10 == 0 && self.entity.is_alive() {
+            self.tick_map_markers(server);
         }
     }
 

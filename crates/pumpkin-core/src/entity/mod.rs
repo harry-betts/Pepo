@@ -1652,6 +1652,9 @@ pub struct Entity {
     pub portal_cooldown: AtomicU32,
 
     pub portal_manager: std::sync::Mutex<Option<PortalProcessor>>,
+    /// End gateway this entity entered (vanilla `setAsInsidePortal` with a zero transition time): the transition runs in
+    /// the entity's next `handlePortal` (`tick_portal`), not in the tick that touched the gateway.
+    pub pending_end_gateway: std::sync::Mutex<Option<BlockPos>>,
     /// Custom name for the entity
     pub custom_name: ArcSwap<Option<TextComponent>>,
     /// Indicates whether the entity's custom name is visible
@@ -1963,6 +1966,7 @@ impl Entity {
             last_biome_update_pos: AtomicCell::new(BlockPos::new(floor_x, floor_y, floor_z)),
             portal_cooldown: AtomicU32::new(0),
             portal_manager: std::sync::Mutex::new(None),
+            pending_end_gateway: std::sync::Mutex::new(None),
             custom_name: ArcSwap::new(Arc::new(None)),
             custom_name_visible: AtomicBool::new(false),
             blocks_building: false,
@@ -3910,6 +3914,17 @@ impl Entity {
     fn tick_portal(&self, caller: &dyn EntityBase) {
         if self.portal_cooldown.load(Ordering::Relaxed) > 0 {
             self.portal_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
+        let pending_gateway = self
+            .pending_end_gateway
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(gateway_pos) = pending_gateway {
+            crate::block::blocks::end_gateway::EndGatewayBlock::transition_entity(
+                caller,
+                gateway_pos,
+            );
         }
         let Ok(mut manager_guard) = self.portal_manager.try_lock() else {
             return;
