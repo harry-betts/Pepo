@@ -37,7 +37,13 @@ fn face(state: &BlockState, axis: usize, hi: bool) -> Face {
     }
     let mut reach_min = f64::INFINITY;
     let mut reach_max = f64::NEG_INFINITY;
-    for &id in state.outline_shapes {
+    // vanilla `SculkShriekerBlock.getOcclusionShape` is its (half height) collision shape, not the full outline
+    let shapes = if pumpkin_data::Block::from_state_id(state.id).name == "sculk_shrieker" {
+        state.collision_shapes
+    } else {
+        state.outline_shapes
+    };
+    for &id in shapes {
         let (a, _, _) = extents(&COLLISION_SHAPES[id as usize], axis);
         reach_min = reach_min.min(a[0]);
         reach_max = reach_max.max(a[1]);
@@ -45,7 +51,7 @@ fn face(state: &BlockState, axis: usize, hi: bool) -> Face {
     if (hi && (reach_max - 1.0).abs() > EPS) || (!hi && reach_min.abs() > EPS) {
         return out;
     }
-    for &id in state.outline_shapes {
+    for &id in shapes {
         let (a, u, v) = extents(&COLLISION_SHAPES[id as usize], axis);
         let touches = if hi {
             (a[1] - 1.0).abs() <= EPS

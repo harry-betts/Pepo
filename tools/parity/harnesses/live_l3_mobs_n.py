@@ -110,8 +110,8 @@ def check_traces(group, V, P_):
         elif not (len(sv) / 3.0 <= len(sp) <= len(sv) * 3.0):
             out.append(f"{s.name}: {len(sp)} sneezes on pumpkin against {len(sv)} on vanilla (outside a factor of 3)")
         for side, ls in (("vanilla", lv), ("pumpkin", lp)):
-            if ls and len(set(ls)) > 1:
-                out.append(f"{s.name}: {side} sneeze lengths {sorted(set(ls))} (a sneeze lasts 20 ticks)")
+            if ls and sum(1 for x in ls if x == 20) < 0.7 * len(ls):
+                out.append(f"{s.name}: {side} sneeze lengths {sorted(ls)} (a sneeze lasts 20 ticks; longer ones are a sneeze that restarts or a flag change seen late)")
         if lv and lp and sorted(lv)[len(lv) // 2] != sorted(lp)[len(lp) // 2]:
             out.append(f"{s.name}: median sneeze length {sorted(lv)[len(lv) // 2]} on vanilla, {sorted(lp)[len(lp) // 2]} on pumpkin")
         if bp:

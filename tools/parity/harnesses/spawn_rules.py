@@ -77,11 +77,11 @@ class Script:
             self.add(f"cmd fill {OX - 24} {y} {OZ - 24} {OX + 24} {y} {OZ + 24} {blk}")
             self.roof = on
 
-    def settings(self, difficulty="hard", tod=18000, weather="clear"):
+    def settings(self, difficulty="hard", tod=18000, weather="clear", wait=2):
         self.add(f"cmd difficulty {difficulty}")
         self.add(f"cmd time set {tod}")
         self.add(f"cmd weather {weather}")
-        self.add("tick 2")
+        self.add(f"tick {wait}")
 
     def env(self, name, cells, reasons=("natural",), modes=("z", "m"), mob=False):
         """cells are relative to the origin."""
@@ -179,7 +179,7 @@ def stage_light(s):
     for diff in ("hard", "peaceful"):
         for tod, tname in ((6000, "noon"), (18000, "midnight"), (13000, "dusk")):
             for weather in ("clear", "thunder"):
-                s.settings(diff, tod, weather)
+                s.settings(diff, tod, weather, wait=120)   # rain / thunder levels settle 0.01 per tick (B109 c)
                 for roof in (False, True):
                     s.set_roof(roof)
                     for fl in floors:
@@ -224,10 +224,13 @@ def stage_ypos(s):
 
 
 def stage_time(s):
-    for diff in ("peaceful", "easy", "normal", "hard"):
-        for tod in range(0, 24000, 1000):
-            for weather in ("clear", "rain", "thunder"):
-                s.settings(diff, tod, weather)
+    # weather outermost: the rain / thunder level settles 0.01 per tick, so wait 120 ticks only when the weather changes (B109 c)
+    for weather in ("clear", "rain", "thunder"):
+        first = True
+        for diff in ("peaceful", "easy", "normal", "hard"):
+            for tod in range(0, 24000, 1000):
+                s.settings(diff, tod, weather, wait=120 if first else 2)
+                first = False
                 for roof in (False, True):
                     s.set_roof(roof)
                     s.env(f"time={diff}|{tod}|{weather}|roof={int(roof)}", {(0, -1, 0): "minecraft:grass_block"})
