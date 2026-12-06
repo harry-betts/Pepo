@@ -61,7 +61,7 @@ impl ItemBehaviour for AxeItem {
                 );
             }
             if let Some(particle) = result.entry.particle {
-                world.sync_world_event(particle, location, 0);
+                world.sync_world_event_except(player, particle, location, 0);
             }
 
             if block.has_tag(&tag::Block::MINECRAFT_DOORS) {
@@ -102,7 +102,7 @@ impl ItemBehaviour for AxeItem {
                             BlockFlags::NOTIFY_LISTENERS,
                         );
                         if let Some(particle) = result.entry.particle {
-                            world.sync_world_event(particle, neighbor_pos, 0);
+                            world.sync_world_event_except(player, particle, neighbor_pos, 0);
                         }
                     }
                 }

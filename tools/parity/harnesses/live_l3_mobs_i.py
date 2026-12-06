@@ -68,7 +68,8 @@ def mob09d_strider_steered(S):
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     S.fill(0, -1, 10, 12, -1, 24, "lava")
     _steer(S, "strider", 2.5, 12.0, 0.0, SADDLE, "warped_fungus_on_a_stick",
-           [(30, lambda T, b: b.look(90.0, 0.0)), (50, lambda T, b: b.forward_input(False))])
+           [(30, lambda T, b: b.look(90.0, 0.0)), (50, lambda T, b: b.forward_input(False))],
+           known="D251: a strider ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pumpkin (D240 class)")
 
 
 def mob10c_happy_ghast_steered(S):
@@ -79,7 +80,8 @@ def mob10c_happy_ghast_steered(S):
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     _steer(S, "happy_ghast", 14.0, -8.0, 3.0, 'equipment:{body:{id:"minecraft:blue_harness",count:1}}', None,
-           [(30, lambda T, b: b.look(90.0, 25.0)), (40, lambda T, b: b.jump_input(True)), (50, lambda T, b: (b.forward_input(False), b.jump_input(False)))])
+           [(30, lambda T, b: b.look(90.0, 25.0)), (40, lambda T, b: b.jump_input(True)), (50, lambda T, b: (b.forward_input(False), b.jump_input(False)))],
+           known="D251: a happy ghast ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pumpkin (D240 class)")
 
 
 def mob21e_camel_dash(S):

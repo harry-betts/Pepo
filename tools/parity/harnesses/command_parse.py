@@ -19,13 +19,15 @@ EXCLUDED_COMMANDS = {"jfr", "perf"}
 EXCLUDED_TEST_SUBCOMMANDS = {"create", "pos", "clearall", "clearthat", "clearthese", "resetclosest", "resetthat", "resetthese",
                              "runclosest", "runthat", "runthese", "runfailed", "runmultiple", "verify", "locate", "export",
                              "exportclosest", "exportthat", "exportthese", "stop-unregistered"}
-EXCLUSION_NOTE = "/jfr, /perf and the /test subcommands " + ", ".join(sorted(EXCLUDED_TEST_SUBCOMMANDS - {"stop-unregistered"})) + " (not registered)"
+EXCLUSION_NOTE = "/gamerule max_minecart_speed (D32), /jfr, /perf and the /test subcommands " + ", ".join(sorted(EXCLUDED_TEST_SUBCOMMANDS - {"stop-unregistered"})) + " (not registered)"
 
 
 def excluded(case):
     t = case.lstrip("/").split()
     if not t:
         return False
+    if t[0] == "gamerule" and len(t) > 1 and t[1].removeprefix("minecraft:") == "max_minecart_speed":
+        return True  # D32: feature flagged rule, the oracle enables every flag
     return t[0] in EXCLUDED_COMMANDS or (t[0] == "test" and len(t) > 1 and t[1] in EXCLUDED_TEST_SUBCOMMANDS)
 
 
