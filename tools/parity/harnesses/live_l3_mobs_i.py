@@ -220,7 +220,7 @@ def _events(packets, prefix, types, keys, scen=None):
             if n == "add_entity" and d["type"] in out:
                 if scen is not None and not _near(d, scen):
                     continue
-                out[d["type"]].setdefault(d["entity"], {"add": t, "meta": []})
+                out[d["type"]].setdefault(d["entity"], {"add": t, "meta": [], "adds": []})["adds"].append(t)
             elif n == "set_entity_data":
                 for tt in out.values():
                     if d["entity"] in tt:
@@ -281,6 +281,8 @@ def _ghast_structure(name, side, ents, fireballs, gaps=True):
             off = next((t for t in offs if t > on), None)
             if off is None:
                 continue          # the run ended while charging
+            if any(on < a <= off for a in info.get("adds", ())):
+                continue          # the ghast left the bot's tracking range and came back: the flag change in between was not seen (D1: random drift)
             if not 8 <= off - on <= 11:
                 out.append(f"{name}: {side} ghast#{eid} charging window {on}..{off} is {off - on} ticks (expected 9..10)")
     # a shot belongs to SOME ghast the bots track: its tick is the end of that ghast's charging window (the bots only see the ghasts in their tracking range,
