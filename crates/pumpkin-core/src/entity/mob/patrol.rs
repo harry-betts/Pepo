@@ -206,8 +206,9 @@ impl Goal for LongDistancePatrolGoal {
         let game_time = mob.get_entity().world.load().get_world_age();
         let is_on_cooldown = game_time < self.cooldown_until;
 
+        let target = mob.get_mob_entity().get_target();
         patrol.is_patrolling()
-            && mob.get_mob_entity().get_target().is_none()
+            && target.is_none()
             && patrol.has_patrol_target()
             && !is_on_cooldown
     }

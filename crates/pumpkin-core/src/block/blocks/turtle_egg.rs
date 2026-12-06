@@ -201,10 +201,8 @@ impl BlockBehaviour for TurtleEggBlock {
             args.world
                 .emit_game_event(GameEvent::BlockChange.name(), args.position.to_centered_f64());
         } else {
-            args.world
-                .break_block(args.position, None, BlockFlags::SKIP_DROPS);
-
-            // vanilla: volume 0.7, pitch `0.9 + random.nextFloat() * 0.2` (the draw advances the level random)
+            // vanilla order: the hatch sound (volume 0.7, pitch `0.9 + random.nextFloat() * 0.2`, the draw advances the
+            // level random), then `removeBlock`, `BLOCK_DESTROY`, and one destroy level event per egg (`levelEvent(2001)`)
             let pitch = 0.9 + args.world.random_float() * 0.2;
             args.world.play_sound_raw(
                 Sound::EntityTurtleEggHatch as u16,
@@ -213,11 +211,29 @@ impl BlockBehaviour for TurtleEggBlock {
                 0.7,
                 pitch,
             );
+            let replacement = if args
+                .world
+                .get_fluid(args.position)
+                .matches_type(&pumpkin_data::fluid::Fluid::WATER)
+            {
+                Block::WATER.default_state.id
+            } else {
+                Block::AIR.default_state.id
+            };
+            args.world
+                .set_block_state(args.position, replacement, BlockFlags::NOTIFY_ALL);
             // vanilla: `BLOCK_DESTROY` after the removal
             args.world
                 .emit_game_event(GameEvent::BlockDestroy.name(), args.position.to_centered_f64());
+            for _ in 0..props.eggs {
+                args.world.sync_world_event(
+                    WorldEvent::ParticlesAndSoundDestroyBlock,
+                    *args.position,
+                    i32::from(state_id.as_u16()),
+                );
+            }
 
-            if args.world.level_info.load().game_rules.spawn_mobs {
+            {
                 for i in 0..props.eggs {
                     let spawn_pos = Vector3::new(
                         args.position.0.x as f64 + 0.3 + f64::from(i) * 0.2,

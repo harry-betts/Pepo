@@ -114,6 +114,14 @@ impl BlockBehaviour for NetherPortalBlock {
                 args.world,
                 Uuid::new_v4(),
             );
+            // vanilla `EntityType.spawn(level, pos.above(), EntitySpawnReason.STRUCTURE)` runs `finalizeSpawn`
+            // (equipment, spawn bonuses) before the entity is added, then `setPortalCooldown`
+            crate::entity::mob::spawn::finalize_spawn(
+                &mob,
+                args.world,
+                crate::entity::mob::spawn::EntitySpawnReason::Structure,
+                None,
+            );
             mob.get_entity()
                 .portal_cooldown
                 .store(300, Ordering::Relaxed);
