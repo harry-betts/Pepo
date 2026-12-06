@@ -898,12 +898,17 @@ impl EntityPredicate {
             .map_or((None, None), |v| {
                 let vt = v
                     .get("minecraft:entity_type")
+                    .or_else(|| v.get("entity_type"))
                     .or_else(|| v.get("type"))
                     .and_then(TagOrIdMatcher::from_value);
                 let pt = v
                     .get("minecraft:passenger")
                     .or_else(|| v.get("passenger"))
-                    .and_then(|p| p.get("minecraft:entity_type").or_else(|| p.get("type")))
+                    .and_then(|p| {
+                        p.get("minecraft:entity_type")
+                            .or_else(|| p.get("entity_type"))
+                            .or_else(|| p.get("type"))
+                    })
                     .and_then(TagOrIdMatcher::from_value);
                 (vt, pt)
             });
@@ -2205,7 +2210,11 @@ impl CriterionConditions {
                         pred.get("minecraft:vehicle")
                             .or_else(|| pred.get("vehicle"))
                     })
-                    .and_then(|v| v.get("minecraft:entity_type").or_else(|| v.get("type")))
+                    .and_then(|v| {
+                        v.get("minecraft:entity_type")
+                            .or_else(|| v.get("entity_type"))
+                            .or_else(|| v.get("type"))
+                    })
                     .and_then(TagOrIdMatcher::from_value);
                 Self::ItemDurabilityChanged {
                     item: val.get("item").map_or_else(ItemPredicate::default, ItemPredicate::from_value),
@@ -2295,7 +2304,11 @@ impl CriterionConditions {
                         pred.get("minecraft:vehicle")
                             .or_else(|| pred.get("vehicle"))
                     })
-                    .and_then(|v| v.get("minecraft:entity_type").or_else(|| v.get("type")))
+                    .and_then(|v| {
+                        v.get("minecraft:entity_type")
+                            .or_else(|| v.get("entity_type"))
+                            .or_else(|| v.get("type"))
+                    })
                     .and_then(TagOrIdMatcher::from_value);
                 Self::RideEntityInLava {
                     distance_horizontal,

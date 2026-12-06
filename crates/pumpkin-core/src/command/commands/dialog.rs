@@ -81,6 +81,20 @@ fn tag_is(tag: &pumpkin_nbt::tag::NbtTag, value: f64) -> bool {
 /// (`columns` 2, input and message `width` 200, an item stack `count` of 1). Do the same so the bytes agree.
 fn drop_default_fields(compound: &mut pumpkin_nbt::compound::NbtCompound) {
     use pumpkin_nbt::tag::NbtTag;
+    // The codec writes every registry key (`type`, an item or action `id`) with its namespace, so a bare `run_command` becomes
+    // `minecraft:run_command` on the wire.
+    for key in ["type", "id"] {
+        if let Some(value) = compound.get_string(key)
+            && !value.is_empty()
+            && !value.contains(':')
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-' | b'.' | b'/'))
+        {
+            let namespaced = format!("minecraft:{value}");
+            compound.put_string(key, namespaced);
+        }
+    }
     let kind = compound.get_string("type").map(str::to_owned);
     match kind.as_deref() {
         Some("minecraft:multi_action" | "minecraft:server_links" | "minecraft:dialog_list") => {
