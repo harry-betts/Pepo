@@ -345,7 +345,8 @@ def blks17_bubble_column_entities(S):
     over soul sand (drag up) and one over magma (drag down), each column in its own closed stone shaft with a 6 deep water column, plus
     a control item in plain water. Pos and Motion of every entity per tick (tolerance 1e-6) and the column cells (the column keeps
     its `drag` state). A bot stands outside every shaft (no player is ever in water)."""
-    S.rules(**RULES)
+    # no random ticks: vanilla freezes the top water cell of a shaft at a random tick (tickPrecipitation, D1)
+    S.rules(**dict(RULES, random_tick_speed=0))
     floor(S, -24, -8, 24, 14)
     bot = S.bot("Bb", 0.5, 0, -4.5, yaw=0)
     cells = []

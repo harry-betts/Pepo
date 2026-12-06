@@ -55,7 +55,7 @@ impl crate::block::BlockBehaviour for PumpkinBlock {
         let pop_face = props.facing.to_block_direction();
         for drop_stack in drops {
             args.world
-                .drop_stack_from_face(args.position, pop_face, drop_stack);
+                .drop_carved_pumpkin_stack(args.position, pop_face, drop_stack);
         }
         args.player.damage_item_in_slot(args.equipment_slot, 1);
         args.world.emit_game_event(

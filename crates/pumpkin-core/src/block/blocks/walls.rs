@@ -16,7 +16,6 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::tick::TickPriority;
 
 type FenceGateProperties = pumpkin_data::block_properties::OakFenceGateLikeProperties;
-type FenceLikeProperties = pumpkin_data::block_properties::OakFenceLikeProperties;
 type WallProperties = pumpkin_data::block_properties::ResinBrickWallLikeProperties;
 
 #[pumpkin_block_from_tag("minecraft:walls")]
@@ -58,6 +57,9 @@ pub fn compute_wall_state(
     block_pos: &BlockPos,
 ) -> BlockStateId {
     let (block_above, block_above_state) = world.get_block_and_state(&block_pos.up());
+    // Vanilla `WallBlock.updateShape`: the footprint of the block above's collision shape at its lower face
+    // (`getFaceShape(DOWN)`) decides tall arms (`makeWallState`) and the raised post (`shouldRaisePost`).
+    let above_face = down_face_footprint(block_above_state);
 
     for direction in HorizontalFacing::all() {
         let other_block_pos = block_pos.offset(direction.to_offset());
@@ -66,38 +68,7 @@ pub fn compute_wall_state(
         let connected = is_connected(block, direction, other_block, other_block_state);
 
         let shape = if connected {
-            let raise = if block_above_state.is_full_cube() {
-                true
-            } else if block_above.has_tag(&tag::Block::MINECRAFT_WALLS) {
-                let other_props = WallProperties::from_state_id(block_above_state.id);
-                match direction {
-                    HorizontalFacing::North => other_props.north != NorthWall::None,
-                    HorizontalFacing::South => other_props.south != SouthWall::None,
-                    HorizontalFacing::East => other_props.east != EastWall::None,
-                    HorizontalFacing::West => other_props.west != WestWall::None,
-                }
-            } else if block_above.has_tag(&tag::Block::C_GLASS_PANES)
-                || block_above.has_tag(&tag::Block::MINECRAFT_FENCES)
-                || block_above.has_tag(&tag::Block::MINECRAFT_BARS)
-            {
-                let other_props = FenceLikeProperties::from_state_id(block_above_state.id);
-                match direction {
-                    HorizontalFacing::North => other_props.north,
-                    HorizontalFacing::South => other_props.south,
-                    HorizontalFacing::East => other_props.east,
-                    HorizontalFacing::West => other_props.west,
-                }
-            } else if block_above.has_tag(&tag::Block::MINECRAFT_FENCE_GATES) {
-                let other_props = FenceGateProperties::from_state_id(block_above_state.id);
-                // gate is perp to connected direction
-                let perpendicular_gate = direction == other_props.facing.rotate_clockwise()
-                    || direction == other_props.facing.rotate_counter_clockwise();
-
-                perpendicular_gate && !other_props.open
-            } else {
-                false
-            };
-            if raise {
+            if is_covered(&above_face, arm_test_box(direction)) {
                 WallShape::Tall
             } else {
                 WallShape::Low
@@ -114,44 +85,81 @@ pub fn compute_wall_state(
         }
     }
 
-    let connected_north_south = wall_props.north != NorthWall::None
-        && wall_props.south != SouthWall::None
-        && wall_props.east == EastWall::None
-        && wall_props.west == WestWall::None;
-    let connected_east_west = wall_props.north == NorthWall::None
-        && wall_props.south == SouthWall::None
-        && wall_props.east != EastWall::None
-        && wall_props.west != WestWall::None;
-    let cross = wall_props.north != NorthWall::None
-        && wall_props.south != SouthWall::None
-        && wall_props.east != EastWall::None
-        && wall_props.west != WestWall::None;
-    let has_high_wall = wall_props.north == NorthWall::Tall
-        || wall_props.south == SouthWall::Tall
-        || wall_props.east == EastWall::Tall
-        || wall_props.west == WestWall::Tall;
+    let n_none = wall_props.north == NorthWall::None;
+    let s_none = wall_props.south == SouthWall::None;
+    let e_none = wall_props.east == EastWall::None;
+    let w_none = wall_props.west == WestWall::None;
+    let above_is_raised_wall = block_above.has_tag(&tag::Block::MINECRAFT_WALLS)
+        && WallProperties::from_state_id(block_above_state.id).up;
+    let not_straight = (n_none && s_none && e_none && w_none) || n_none != s_none || e_none != w_none;
+    let straight_tall = (wall_props.north == NorthWall::Tall && wall_props.south == SouthWall::Tall)
+        || (wall_props.east == EastWall::Tall && wall_props.west == WestWall::Tall);
 
-    wall_props.up = if !(cross || connected_north_south || connected_east_west)
-        || (block_above.has_tag(&tag::Block::MINECRAFT_WALL_POST_OVERRIDE) && !has_high_wall)
-    {
+    wall_props.up = if above_is_raised_wall || not_straight {
         true
-    } else if block_above.has_tag(&tag::Block::MINECRAFT_WALLS) {
-        let other_props = WallProperties::from_state_id(block_above_state.id);
-        other_props.up
-    } else if block_above.has_tag(&tag::Block::MINECRAFT_FENCE_GATES) {
-        let other_props = FenceGateProperties::from_state_id(block_above_state.id);
-        if other_props.open {
-            false
-        } else {
-            match other_props.facing {
-                HorizontalFacing::East | HorizontalFacing::West => connected_east_west,
-                HorizontalFacing::South | HorizontalFacing::North => connected_north_south,
-            }
-        }
-    } else {
+    } else if straight_tall {
         false
+    } else {
+        block_above.has_tag(&tag::Block::MINECRAFT_WALL_POST_OVERRIDE)
+            || is_covered(&above_face, (7.0 / 16.0, 9.0 / 16.0, 7.0 / 16.0, 9.0 / 16.0))
     };
     wall_props.to_state_id(block)
+}
+
+/// Footprint rectangles `(min_x, max_x, min_z, max_z)` of the collision boxes touching the lower face of a block.
+pub(crate) fn down_face_footprint(state: &BlockState) -> Vec<(f64, f64, f64, f64)> {
+    state
+        .get_block_collision_shapes()
+        .filter(|b| b.min.y <= 1.0e-7 && b.max.y > 1.0e-7)
+        .map(|b| (b.min.x, b.max.x, b.min.z, b.max.z))
+        .collect()
+}
+
+/// Vanilla `TEST_SHAPES_WALL` (a 2 wide, 9 long box from the block edge to past the post).
+fn arm_test_box(direction: HorizontalFacing) -> (f64, f64, f64, f64) {
+    let (a, b, c) = (7.0 / 16.0, 9.0 / 16.0, 0.0);
+    match direction {
+        HorizontalFacing::North => (a, b, c, b),
+        HorizontalFacing::South => (a, b, a, 1.0),
+        HorizontalFacing::West => (c, b, a, b),
+        HorizontalFacing::East => (a, 1.0, a, b),
+    }
+}
+
+/// Vanilla `WallBlock.isCovered`: the test rectangle lies inside the union of the footprint rectangles.
+pub(crate) fn is_covered(face: &[(f64, f64, f64, f64)], test: (f64, f64, f64, f64)) -> bool {
+    const EPS: f64 = 1.0e-7;
+    let mut xs = vec![test.0, test.1];
+    let mut zs = vec![test.2, test.3];
+    for r in face {
+        for x in [r.0, r.1] {
+            if x > test.0 + EPS && x < test.1 - EPS {
+                xs.push(x);
+            }
+        }
+        for z in [r.2, r.3] {
+            if z > test.2 + EPS && z < test.3 - EPS {
+                zs.push(z);
+            }
+        }
+    }
+    xs.sort_by(f64::total_cmp);
+    zs.sort_by(f64::total_cmp);
+    for xw in xs.windows(2) {
+        for zw in zs.windows(2) {
+            if xw[1] - xw[0] < EPS || zw[1] - zw[0] < EPS {
+                continue;
+            }
+            let (cx, cz) = ((xw[0] + xw[1]) / 2.0, (zw[0] + zw[1]) / 2.0);
+            if !face
+                .iter()
+                .any(|r| cx >= r.0 && cx <= r.1 && cz >= r.2 && cz <= r.3)
+            {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 fn is_connected(
