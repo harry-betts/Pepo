@@ -172,12 +172,19 @@ impl Mob for GhastEntity {
         }
     }
 
-    fn modify_incoming_damage(&self, amount: f32, damage_type: DamageType) -> f32 {
-        if damage_type.id == DamageType::FIREBALL.id {
-            1000.0
-        } else {
-            amount
-        }
+    fn modify_incoming_damage_with_source(
+        &self,
+        amount: f32,
+        damage_type: DamageType,
+        source: Option<&dyn EntityBase>,
+        cause: Option<&dyn EntityBase>,
+    ) -> f32 {
+        // vanilla `Ghast.isReflectedFireball`: the direct entity is a LargeFireball AND the causing entity is a player
+        // (a ghast's own or another mob's fireball only does the normal 6)
+        let reflected = damage_type.id == DamageType::FIREBALL.id
+            && source.is_some_and(|s| s.get_entity().entity_type.id == EntityType::FIREBALL.id)
+            && cause.is_some_and(|c| c.get_player().is_some());
+        if reflected { 1000.0 } else { amount }
     }
 
     fn xp_reward(&self) -> u32 {

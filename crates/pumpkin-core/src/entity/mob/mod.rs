@@ -2315,6 +2315,17 @@ pub trait Mob: EntityBase + Send + Sync {
         amount
     }
 
+    /// Source-aware variant (vanilla `hurtServer` overrides that look at the damage source, e.g. the ghast's reflected fireball).
+    fn modify_incoming_damage_with_source(
+        &self,
+        amount: f32,
+        damage_type: DamageType,
+        _source: Option<&dyn EntityBase>,
+        _cause: Option<&dyn EntityBase>,
+    ) -> f32 {
+        self.modify_incoming_damage(amount, damage_type)
+    }
+
     /// Vanilla `actuallyHurt` overrides that put the hit on body armor instead of health (wolf armor).
     fn armor_absorbs_damage(&self, _damage: f32, _damage_type: DamageType) -> bool {
         false
@@ -3330,7 +3341,7 @@ impl<T: Mob + Send + 'static> EntityBase for T {
             return false;
         }
         // Mob-specific damage modifier (e.g. shulker armor when closed).
-        let amount = self.modify_incoming_damage(amount, damage_type);
+        let amount = self.modify_incoming_damage_with_source(amount, damage_type, source, cause);
         let damaged = self.get_mob_entity().living_entity.damage_with_context(
             caller,
             amount,
