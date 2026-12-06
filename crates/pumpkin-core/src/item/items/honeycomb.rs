@@ -43,7 +43,7 @@ impl ItemBehaviour for HoneyCombItem {
         _server: &Server,
     ) -> BlockActionResult {
         let world = player.world();
-        if try_wax_block(&world, location, block) {
+        if try_wax_block_by(&world, location, block, Some(player)) {
             item.decrement_unless_creative(player.gamemode.load(), 1);
             BlockActionResult::Success
         } else {
@@ -59,6 +59,26 @@ impl ItemBehaviour for HoneyCombItem {
 /// Waxes the block at `location` if it has a waxed equivalent, emitting the wax
 /// particles and sound on success.
 pub(crate) fn try_wax_block(world: &Arc<World>, location: BlockPos, block: &Block) -> bool {
+    try_wax_block_by(world, location, block, None)
+}
+
+/// Vanilla `HoneycombItem.useOn`: `levelEvent(player, ..)` and `playSound(player, ..)` skip the acting player.
+pub(crate) fn try_wax_block_by(
+    world: &Arc<World>,
+    location: BlockPos,
+    block: &Block,
+    actor: Option<&Player>,
+) -> bool {
+    let wax_effects = |pos: BlockPos, sound_pos: Vector3<f64>| match actor {
+        Some(p) => {
+            world.sync_world_event_except(p, WorldEvent::ParticlesWaxOn, pos, 0);
+            world.play_sound_expect(p, Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &sound_pos);
+        }
+        None => {
+            world.sync_world_event(WorldEvent::ParticlesWaxOn, pos, 0);
+            world.play_sound(Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &sound_pos);
+        }
+    };
     let Some(replacement) = get_waxed(block.id) else {
         return false;
     };
@@ -107,24 +127,14 @@ pub(crate) fn try_wax_block(world: &Arc<World>, location: BlockPos, block: &Bloc
                     BlockFlags::NOTIFY_LISTENERS,
                 );
                 world.emit_game_event(GameEvent::BlockChange.name(), neighbor_pos.to_centered_f64());
-                world.sync_world_event(WorldEvent::ParticlesWaxOn, neighbor_pos, 0);
-                world.play_sound(
-                    Sound::ItemHoneycombWaxOn,
-                    SoundCategory::Blocks,
-                    &location.to_f64(),
-                );
+                wax_effects(neighbor_pos, location.to_f64());
             }
         }
     }
 
     world.set_block_state(&location, new_state_id, BlockFlags::NOTIFY_ALL);
     world.emit_game_event(GameEvent::BlockChange.name(), location.to_centered_f64());
-    world.sync_world_event(WorldEvent::ParticlesWaxOn, location, 0);
-    world.play_sound(
-        Sound::ItemHoneycombWaxOn,
-        SoundCategory::Blocks,
-        &location.to_f64(),
-    );
+    wax_effects(location, location.to_f64());
     true
 }
 

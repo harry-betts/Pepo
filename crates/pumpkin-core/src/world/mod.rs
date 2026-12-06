@@ -8159,6 +8159,26 @@ impl World {
         );
     }
 
+    /// Vanilla `Level.levelEvent(player, ..)`: like [`Self::sync_world_event`] but the acting player (who predicts it) gets none.
+    pub fn sync_world_event_except(
+        &self,
+        except: &Player,
+        world_event: WorldEvent,
+        position: BlockPos,
+        data: i32,
+    ) {
+        let players = self.players.load();
+        let recipients = Self::level_event_recipients(
+            &players,
+            position,
+            Some(except.get_entity().entity_uuid),
+        );
+        Self::broadcast_java_grouped(
+            &CWorldEvent::new(world_event as i32, position, data, false),
+            Self::collect_java_recipients_by_version(recipients),
+        );
+    }
+
     /// Vanilla `ServerLevel.levelEvent`: `PlayerList.broadcast` to players within 64 blocks.
     fn level_event_recipients<'a>(
         players: &'a [Arc<Player>],
