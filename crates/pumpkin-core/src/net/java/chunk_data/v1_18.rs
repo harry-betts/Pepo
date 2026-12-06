@@ -294,10 +294,8 @@ pub fn write_chunk_data(
         sky_light_empty_mask |= 1 << 0;
         block_light_empty_mask |= 1 << 0;
 
-        // Bits 1..=num_sections represent the actual world sections; those above the section over the highest
-        // non-empty one are in neither mask (vanilla keeps no light layer there)
-        let light_sections = num_sections.min(super::light::highest_light_section(chunk) + 1);
-        for section_index in 0..light_sections {
+        // Bits 1..=num_sections represent the actual world sections
+        for section_index in 0..num_sections {
             let bit_index = section_index + 1; // Offset by 1 for the below-world section
 
             if light_engine.sky_light[section_index].to_array().is_some() {
@@ -312,6 +310,10 @@ pub fn write_chunk_data(
                 block_light_empty_mask |= 1 << bit_index;
             }
         }
+
+        // Bit num_sections+1 represents the section above the world (always empty)
+        sky_light_empty_mask |= 1 << (num_sections + 1);
+        block_light_empty_mask |= 1 << (num_sections + 1);
 
         // Trust edges (1.18 - 1.19.4; removed in 1.20)
         if version < &JavaMinecraftVersion::V_1_20 {
@@ -332,7 +334,7 @@ pub fn write_chunk_data(
 
         // Write Sky Light arrays
         write.write_var_int(&VarInt(sky_light_mask.count_ones() as i32))?;
-        for section_index in 0..light_sections {
+        for section_index in 0..num_sections {
             if let Some(data) = light_engine.sky_light[section_index].to_array() {
                 write.write_var_int(&light_data_size)?;
                 write.write_slice(&data)?;
@@ -341,7 +343,7 @@ pub fn write_chunk_data(
 
         // Write Block Light arrays
         write.write_var_int(&VarInt(block_light_mask.count_ones() as i32))?;
-        for section_index in 0..light_sections {
+        for section_index in 0..num_sections {
             if let Some(data) = light_engine.block_light[section_index].to_array() {
                 write.write_var_int(&light_data_size)?;
                 write.write_slice(&data)?;

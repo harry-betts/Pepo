@@ -146,7 +146,7 @@ def itms01_cake_bowls_full(S):
     S.watch(ff, None, "slot.38", known="D60: Pumpkin resyncs the whole inventory after the refused use (multi-slot sync, same client state)")
     S.watch(fk, None, "slot.36", "slot.37", "slot.38")
     for p in ((-9, 0, 2), (-8, 0, 2), (4, 0, 2), (5, 0, 2)):
-        S.watch(fc if p[0] < 0 else ff, None, S.blk(*p), window=(5, 205))   # D58: chunk send timing at join
+        S.watch(fc if p[0] < 0 else ff, None, S.blk(*p), window=(0, 205))   # diagnostic: from the join on (the stray candle item of vanilla)
     for b in (fc, fs, ff, fk):
         S.record(b, "Inventory", mode="final")
 

@@ -37,7 +37,10 @@ DOCUMENTED = {}
 
 
 def lines(s, cmd, settle=0.6):
-    return [so.clean(l) for l in so.console(s, cmd, settle)]
+    """Console answer of `cmd`; the log lines of connections that end meanwhile (a refused login's `lost connection` line, its reason,
+    vanilla's `handleDisconnection() called twice`) are not part of the answer."""
+    return [t for t in (so.clean(l) for l in so.console(s, cmd, settle))
+            if "lost connection" not in t and not t.startswith(("Reason:", "handleDisconnection", "Closing connection"))]
 
 
 def join(s, name, bots, intent=2):

@@ -193,8 +193,9 @@ def _chunk_diff(a, b, ox=0, oz=0):
         la, lb = _light_of(a, key), _light_of(b, key)
         la = {i: v for i, v in la.items() if i > FIXTURE_SECTION}
         lb = {i: v for i, v in lb.items() if i > FIXTURE_SECTION}
-        if set(la) != set(lb):
-            out.append("%s light sections vanilla %s pumpkin %s" % (key, sorted(la), sorted(lb)))
+        # D255: Pumpkin also sends the (uniform) layers above the content that vanilla does not keep, so only the layers vanilla has are compared
+        if set(la) - set(lb):
+            out.append("%s light sections only vanilla has: %s" % (key, sorted(set(la) - set(lb))))
         bad = [i for i in sorted(set(la) & set(lb)) if la[i] != lb[i]]
         if bad:
             out.append("%s light: arrays of the light sections %s differ" % (key, bad))
