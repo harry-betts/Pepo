@@ -443,6 +443,19 @@ impl World {
     ) -> Self {
         // TODO
         let generation_settings = NoiseSettings::from_dimension(&dimension);
+        // Vanilla `Level.getSeaLevel` is the dimension generator's: `FlatLevelSource.getSeaLevel` is -63 (a flat world's
+        // water mob rules, rain and `/locate`-style sea level checks use it), every noise generator keeps its settings value.
+        let sea_level = if level_info
+            .load()
+            .world_gen_settings
+            .dimensions
+            .get(dimension.minecraft_name)
+            .is_some_and(|d| d.generator.generator_type == "minecraft:flat")
+        {
+            -63
+        } else {
+            generation_settings.sea_level
+        };
 
         // Load portal POI from disk (PoiStorage::new automatically loads from disk if files exist)
         let portal_poi = portal::PortalPoiStorage::new(level.level_folder.poi_folder.clone());
@@ -498,7 +511,7 @@ impl World {
             weather: std::sync::Mutex::new(Weather::new()),
             sleep_status: std::sync::atomic::AtomicU32::new(0),
             block_registry,
-            sea_level: generation_settings.sea_level,
+            sea_level,
             min_y: i32::from(generation_settings.shape.min_y),
             synced_block_event_queue: std::sync::Mutex::new(std::collections::VecDeque::new()),
             unsent_block_changes: std::sync::Mutex::new(HashMap::new()),

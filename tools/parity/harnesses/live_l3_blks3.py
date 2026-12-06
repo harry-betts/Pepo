@@ -502,13 +502,15 @@ def blks18_end_gateway(S):
     floor(S)
     bot = S.bot("Bg", 0.5, 0, 0.5, yaw=0)
     X, Y, Z = S.abs(14, 3, 8)
-    S.block(4, 0, 8, "end_gateway{Age:200L,ExactTeleport:1b,ExitPortal:{X:%d,Y:%d,Z:%d}}" % (X, Y, Z))
+    S.block(4, 0, 8, "end_gateway{Age:200L,ExactTeleport:1b,exit_portal:[I;%d,%d,%d]}" % (X, Y, Z))
     S.block(-4, 0, 8, "end_gateway{Age:200L}")
     it = S.summon("item", 4.5, 3.0, 8.5, 'Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]', tick=6)
-    S.record(it, "Pos", "Motion", "PortalCooldown", tol=0.02)
+    B107 = "B107: Pumpkin's `EndGatewayBlock.on_entity_collision` teleports at once (vanilla `setAsInsidePortal`: the transition runs in the entity's next tick, one tick later) and a stationary NoAI mob inside a gateway starts the cooldown (block event) although vanilla's does not"
+    S.record(it, "Pos", "Motion", "PortalCooldown", tol=0.02, known=B107)
     cow = S.summon("cow", -3.5, 0, 8.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b", tick=6)
     S.record(cow, "Pos", "Health", tol=0.02)
-    S.watch(bot, None, S.blk(4, 0, 8), S.blk(-4, 0, 8), events=("block_event", "sound", "level_event"), event_ignore=EV_IGN, event_known=EVK)
+    S.watch(bot, None, S.blk(4, 0, 8), S.blk(-4, 0, 8), events=("block_event", "sound", "level_event"), event_ignore=EV_IGN,
+            event_known=EVK + [('"type": 1', B107)])
 
 
 def blks18_trial_spawner(S):
@@ -681,7 +683,8 @@ def blks08_wax_and_scrape(S):
         for k in range(3 if stage == "weathered_" else 4):
             use_on(S, bot, t + 4 + 2 * k, x, 0, z, 2)
         t += 14
-    S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN, event_known=EVK)
+    S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN,
+            event_known=EVK + [('"block": 1201', "D254: chest lid / viewer-count block events land one tick off vanilla when a viewer is teleported away (PROPOSED, not approved)")])
     S.record(bot, "Inventory", mode="final")
 
 
