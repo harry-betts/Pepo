@@ -11,6 +11,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import l2_common as C  # noqa: E402
 from l2_common import give  # noqa: E402
 
+import decode as _D  # noqa: E402
+
+
+def _show_dialog(b, ctx):
+    """`show_dialog`: Holder<Dialog> (varint + inline NBT) decoded to values: vanilla writes compound keys in Java HashMap order (D60), which no client can see."""
+    d = {"holder": b.varint(), "dialog": b.nbt()}
+    left = b.rest()
+    if left:
+        d["_left"] = left.hex()
+    return d
+
+
+_D.DECODERS["show_dialog"] = _show_dialog
+
 NAME = "live_l3_game2"
 AREA = "L3 dialog click actions and types, map decorations and exploration maps (live, bot)"
 SERVER_PROPS = {"broadcast-console-to-ops": "false"}
@@ -61,7 +75,7 @@ def game13_click_actions(S):
     for i, (name, data) in enumerate(sends):
         S.at(5 + i, lambda T, n=name, d=data: T.bot(bot).send(n, d))
     S.watch(bot, None, events=("system_chat", "show_dialog", "clear_dialog"),
-            event_known=("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+            event_known=("chat.type.admin", "D113: Pumpkin always relays console feedback (the `/op` of the bot and every other console command of the scenario) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
     S.ticks_override = 5 + len(sends) + 4
 
 

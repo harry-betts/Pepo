@@ -102,7 +102,8 @@ def game11d_rule_commands(S):
     for i, c in enumerate(seq):
         S.at(3 + i, lambda T, c=c: T.bot(bot).send("chat_command", C.W().string(c).bytes()))
     S.watch(bot, None, events=("system_chat", "game_event"),
-            event_known=("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+            event_known=[("chat.type.admin", "D113: Pumpkin always relays console feedback (the `/op` of the bot and every other console command of the scenario) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("chat.type.advancement", "D58: advancement announcement of another scenario's bot in the same shared server run (its timing is compared by game11h_advancement_messages)")])
     S.ticks_override = 3 + len(seq) + 4
 
 

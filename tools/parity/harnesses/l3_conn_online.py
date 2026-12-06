@@ -562,7 +562,8 @@ def run_side(lab, perf, kind, base):
     return r
 
 
-DOCUMENTED = {"plain_profile_name": "D245: a session profile named differently from the login name (not possible with Mojang's service)",
+DOCUMENTED = {"plain_bad_secret": "D252: wording of the disconnect after a refused encryption response", "plain_bad_token": "D252: wording of the disconnect after a refused encryption response",
+              "plain_profile_name": "D245: a session profile named differently from the login name (not possible with Mojang's service)",
               "plain_no_key_after_hello": "D245: wording of the disconnect for a repeated login start",
               "plain_profile_bad_textures": "D246: Pumpkin validates the textures profile property", **{f"{b}_{m}_order": "D186: Pumpkin sends login_compression before the encryption request" for b, m in [("plain", c[0]) for c in CASES] + [("proxy", "proxy_ip")]}}
 
