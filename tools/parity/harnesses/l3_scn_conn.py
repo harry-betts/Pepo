@@ -1,0 +1,242 @@
+"""CONN-12a/b/c/e/g row scenarios beyond `l2_mv`, with a small Python client speaking the old protocol (packet ids from
+`assets/multiversion/<version>.json.gz`):
+  conn12a_kick_*     login of unsupported protocols on vanilla 26.3 and Pumpkin: the `login_disconnect` reason must be equal;
+  conn12b_<v>_nocore a client that answers `select_known_packs` with nothing (it then needs full registry data), against the official
+                     server of that version: per registry the entry names with / without data, and per registry the tag names and sizes;
+  conn12<c|e|g>_<v>  play: the same console script (blocks with states, entities, items, effects, weather, titles) on both; the block
+                     state, entity type, item and metadata bytes the old client receives (semantic remaps) and the packet kinds seen.
+Written code-only (2026-12-07, never run): expect tuning on the first run (build target/parity/pumpkin first).
+Run: python3 tools/parity/parity.py l3_scn_conn"""
+import gzip
+import importlib.util
+import json
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[0]))
+sys.path.insert(0, str(HERE.parents[0] / "bot"))
+sys.path.insert(0, str(HERE.parents[1] / "multiversion"))
+import lab  # noqa: E402
+from proto import Buf, Framer, W, offline_uuid  # noqa: E402
+
+NAME = "l3_scn_conn"
+AREA = "older protocols: kick messages, configuration without the core pack, play remaps (vanilla vs Pumpkin)"
+VERSIONS = [("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
+KICK = [47, 340, 753, 754, 773, 777, 100000]
+CLIENT = "scncli"
+
+SCRIPT = ["gamemode creative " + CLIENT, f"tp {CLIENT} 0.5 200 0.5"] + [
+    f"setblock {i % 8} 199 {2 + i // 8} {b}" for i, b in enumerate((
+        "stone", "oak_stairs[facing=east,half=top]", "redstone_wire[power=7]", "water[level=3]", "note_block[note=5]", "chest[facing=west]",
+        "pale_oak_planks", "copper_bulb[lit=true]", "crafter", "vault", "deepslate_tile_wall", "oak_fence[east=true]",
+        "snow[layers=5]", "furnace[lit=true]", "cherry_leaves[distance=3]", "tuff_brick_slab[type=top]"))
+] + [f"summon {e} {2 + i} 200 6 {{NoAI:1b,Silent:1b}}" for i, e in enumerate(("pig", "zombie", "armor_stand", "villager", "wolf", "creeper"))] + [
+    f"give {CLIENT} diamond_sword[enchantments={{sharpness:2}}]", f"give {CLIENT} potion[potion_contents={{potion:\"swiftness\"}}]",
+    f"effect give {CLIENT} speed 30 1", "weather rain", f"title {CLIENT} title \"t\"", f"xp add {CLIENT} 3 levels", "time set 6000",
+    f"particle flame 0 201 2", f"playsound minecraft:block.anvil.land block {CLIENT}"]
+REMAPPED = ("block_update", "section_blocks_update", "add_entity", "set_entity_data", "container_set_slot", "set_player_inventory",
+            "update_mob_effect", "level_particles", "sound", "set_title_text", "set_experience")
+
+
+def mv_data(version):
+    return json.loads(gzip.open(lab.ROOT / "assets" / "multiversion" / f"{version}.json.gz").read())
+
+
+def mvbot():
+    spec = importlib.util.spec_from_file_location("mv_server", lab.ROOT / "tools" / "multiversion" / "bot.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def varint(b):
+    return Buf(b).varint()
+
+
+class Client:
+    """Offline login and configuration; in play only keep-alive, ping, teleport and chunk batch are answered."""
+
+    def __init__(self, port, data, core=True):
+        self.p, self.core = data["packets"], core
+        self.log = []
+        self.state = "login"
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=60)
+        self.f = Framer(self.sock)
+        self.f.write(0, W().varint(data["protocol"]).string("127.0.0.1").u16(port).varint(2).bytes())
+        self.send("hello", W().string(CLIENT).uuid(offline_uuid(CLIENT)).bytes())
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def send(self, name, payload=b""):
+        self.f.write(self.p["serverbound"][self.state].index(name), payload)
+
+    def loop(self):
+        try:
+            while True:
+                pid, payload = self.f.read()
+                state = self.state
+                name = self.p["clientbound"][state][pid]
+                self.log.append((state, name, payload))
+                if name == "login_compression":
+                    self.f.threshold = varint(payload)
+                elif name == "login_finished":
+                    self.send("login_acknowledged")
+                    self.state = "configuration"
+                    self.send("client_information", W().string("en_us").u8(2).varint(0).bool(True).u8(0x7F).varint(1)
+                              .bool(False).bool(True).varint(0).bytes())
+                elif name == "select_known_packs":
+                    self.send("select_known_packs", payload if self.core else W().varint(0).bytes())
+                elif name in ("keep_alive", "ping"):
+                    self.send("keep_alive" if name == "keep_alive" else "pong", payload)
+                elif name == "finish_configuration":
+                    self.send("finish_configuration")
+                    self.state = "play"
+                elif name == "player_position":
+                    self.send("accept_teleportation", W().varint(varint(payload)).bytes())
+                    if "player_loaded" in self.p["serverbound"]["play"]:
+                        self.send("player_loaded")
+                elif name == "chunk_batch_finished":
+                    self.send("chunk_batch_received", W().f32(25.0).bytes())
+        except Exception as e:  # noqa: BLE001
+            self.log.append((self.state, "_closed", repr(e).encode()))
+
+    def close(self):
+        self.sock.close()
+
+
+def kick_reason(port, protocol):
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as s:
+        f = Framer(s)
+        f.write(0, W().varint(protocol).string("127.0.0.1").u16(port).varint(2).bytes())
+        try:
+            pid, payload = f.read()
+        except ConnectionError:
+            return "<closed>"
+    b = Buf(payload)
+    text = b.string()
+    try:
+        return pid, json.loads(text)
+    except ValueError:
+        return pid, text
+
+
+def registries(log):
+    """-> ({registry: [(entry, has data)]}, {registry: {tag: size}})."""
+    regs, tags = {}, {}
+    for state, name, payload in log:
+        if state != "configuration":
+            continue
+        b = Buf(payload)
+        if name == "registry_data":
+            rid = b.string()
+            entries = []
+            for _ in range(b.varint()):
+                key, has = b.string(), b.bool()
+                if has:
+                    b.nbt()
+                entries.append((key, has))
+            regs[rid] = entries
+        elif name == "update_tags":
+            for _ in range(b.varint()):
+                rid = b.string()
+                out = tags.setdefault(rid, {})
+                for _ in range(b.varint()):
+                    tag, n = b.string(), b.varint()
+                    for _ in range(n):
+                        b.varint()
+                    out[tag] = n
+    return regs, tags
+
+
+def session(server, port, data, core, script):
+    c = Client(port, data, core)
+    try:
+        end = time.time() + 90
+        while time.time() < end and not any(n == "player_position" for _, n, _ in c.log):
+            time.sleep(0.2)
+        time.sleep(5)
+        start = len(c.log)
+        for cmd in script:
+            server.cmd(cmd)
+            time.sleep(0.25)
+        time.sleep(2)
+        return c.log, start
+    finally:
+        c.close()
+
+
+def remaps(log, start):
+    """Per packet kind the multiset of payloads after the script, with the leading entity id / uuid / sequence dropped."""
+    out = {}
+    for state, name, payload in log[start:]:
+        if state != "play" or name not in REMAPPED:
+            continue
+        b = Buf(payload)
+        if name in ("set_entity_data", "update_mob_effect"):
+            b.varint()
+        elif name == "add_entity":
+            b.varint()
+            b.uuid()
+        elif name == "container_set_slot":
+            b.varint()
+            b.varint()
+        body = b.rest()
+        if name == "sound":
+            body = body[:-8]          # random seed
+        out.setdefault(name, []).append(body.hex())
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def report(case, diffs, show):
+    print(f"  {case}: " + ("ok" if not diffs else f"{len(diffs)} mismatch(es)"))
+    for d in diffs[:show]:
+        print(f"      {d[:300]}")
+    return 1 if diffs else 0
+
+
+def run(lab_, fresh=False, show=8):
+    M = mvbot()
+    work = lab.LOCAL / NAME
+    cases = bad = 0
+    ports = {s: lab.free_port() for s in ("v", "p")}
+    servers = {"v": M.vanilla_server("26.3", work / "kick-v", ports["v"]), "p": M.pumpkin_server(work / "kick-p", ports["p"])}
+    try:
+        for proto in KICK:
+            a, b = (kick_reason(ports[s], proto) for s in ("v", "p"))
+            cases += 1
+            bad += report(f"conn12a_kick_{proto}", [] if a == b else [f"vanilla {a} pumpkin {b}"], show)
+    finally:
+        for s in servers.values():
+            s.stop()
+    for version, letter in VERSIONS:
+        data = mv_data(version)
+        got = {}
+        for side in ("v", "p"):
+            port = lab.free_port()
+            d = work / f"{version}-{side}"
+            srv = M.vanilla_server(version, d, port) if side == "v" else M.pumpkin_server(d, port)
+            try:
+                nocore, _ = session(srv, port, data, False, [])
+                log, start = session(srv, port, data, True, SCRIPT)
+                got[side] = (registries(nocore), remaps(log, start), {n for s, n, _ in log if s == "play"},
+                             [x for x in nocore + log if x[1] == "_closed"][:1])
+            finally:
+                srv.stop()
+        (va, vt), vr, vk, _ = got["v"]
+        (pa, pt), pr, pk, closed = got["p"]
+        tag = version.replace(".", "_")
+        diffs = [f"{r}: vanilla {va.get(r, [])[:5]} pumpkin {pa.get(r, [])[:5]}" for r in sorted(set(va) | set(pa)) if va.get(r) != pa.get(r)]
+        diffs += [f"tags {r}: {sorted(set(vt.get(r, {}).items()) ^ set(pt.get(r, {}).items()))[:6]}"
+                  for r in sorted(set(vt) | set(pt)) if vt.get(r) != pt.get(r)]
+        cases += 2
+        bad += report(f"conn12b_{tag}_nocore", diffs, show)
+        diffs = [f"{k}: only vanilla {sorted(set(vr.get(k, [])) - set(pr.get(k, [])))[:3]} only pumpkin {sorted(set(pr.get(k, [])) - set(vr.get(k, [])))[:3]}"
+                 for k in REMAPPED if vr.get(k) != pr.get(k)]
+        if vk - pk:
+            diffs.append(f"packet kinds never sent by pumpkin: {sorted(vk - pk)}")
+        diffs += [f"pumpkin closed the connection: {x[2]}" for x in closed]
+        bad += report(f"conn12{letter}_{tag}_remaps", diffs, show)
+    return {"cases": cases, "mismatches": bad}

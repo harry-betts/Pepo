@@ -1,0 +1,174 @@
+"""PROG-05, PERS-04 and OPS-04 row scenarios that need a restart or a boot configuration (vanilla 26.3 vs the real `pumpkin` binary, no
+player): custom boss bars and boss mobs across a restart; passengers, leashes, equipment, attributes and brain memories across a
+restart; a configuration matrix (difficulty, game mode, status text, player limit, status off). Written code-only (2026-12-07, never
+run): expect tuning on the first run. Run: python3 tools/parity/parity.py l3_scn_restart"""
+import json
+import os
+import socket
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[0]))
+sys.path.insert(0, str(HERE.parents[0] / "bot"))
+import l2_pers as P  # noqa: E402
+import server_ops as so  # noqa: E402
+from proto import PROTOCOL, SB, Framer, W  # noqa: E402
+
+NAME = "l3_scn_restart"
+AREA = "L3 PROG-05 / PERS-04 restart round trips and OPS-04 configuration matrix"
+
+BARS = ["bossbar add p:a \"A\"", "bossbar set p:a max 40", "bossbar set p:a value 17", "bossbar set p:a color red",
+        "bossbar set p:a style notched_10", "bossbar set p:a visible false", "bossbar add p:b {\"text\":\"B\",\"color\":\"gold\"}"]
+BAR_QUERIES = ["bossbar list", "bossbar get p:a value", "bossbar get p:a max", "bossbar get p:a visible", "bossbar get p:b value"]
+
+ENTITIES = [
+    "summon pig 2.5 250 2.5 {Tags:[\"e\",\"stack\"],NoAI:1b,PersistenceRequired:1b,Passengers:[{id:\"minecraft:zombie\",Tags:[\"e\",\"rider\"],"
+    "NoAI:1b,PersistenceRequired:1b,Passengers:[{id:\"minecraft:chicken\",Tags:[\"e\",\"top\"],NoAI:1b}]}]}",
+    "setblock 6 250 2 oak_fence",
+    "summon cow 5.5 250 2.5 {Tags:[\"e\",\"leashed\"],NoAI:1b,PersistenceRequired:1b,leash:[I;6,250,2]}",
+    "summon villager 2.5 250 6.5 {Tags:[\"e\",\"brain\"],NoAI:1b,PersistenceRequired:1b,VillagerData:{profession:\"minecraft:librarian\",level:3,"
+    "type:\"minecraft:desert\"},Brain:{memories:{\"minecraft:home\":{value:{pos:[1,250,1],dimension:\"minecraft:overworld\"}},"
+    "\"minecraft:job_site\":{value:{pos:[2,250,1],dimension:\"minecraft:overworld\"}},\"minecraft:last_slept\":{value:123L}}},"
+    "attributes:[{id:\"minecraft:max_health\",base:30.0d}],Gossips:[{Target:[I;1,2,3,4],Type:\"trading\",Value:5}]}",
+    "summon skeleton 6.5 250 6.5 {Tags:[\"e\",\"gear\"],NoAI:1b,PersistenceRequired:1b,equipment:{head:{id:\"minecraft:diamond_helmet\",count:1},"
+    "mainhand:{id:\"minecraft:bow\",count:1}},drop_chances:{head:1.0f},active_effects:[{id:\"minecraft:speed\",duration:-1}]}",
+]
+ENTITY_PATHS = {"stack": ["Passengers[0].id", "Passengers[0].Passengers[0].id"], "rider": ["id", "Tags"], "leashed": ["leash"],
+                "brain": ["Brain", "attributes", "VillagerData", "Gossips", "Health"], "gear": ["equipment", "drop_chances", "active_effects"]}
+
+
+def start(perf, kind, workdir, props=None, cfg=None):
+    if kind == "vanilla":
+        return perf.Server("vanilla", workdir, seed=P.SEED, jvm=["-Xmx1g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=3, sd=3,
+                           props=dict({"sync-chunk-writes": "true", "spawn-protection": "0", "online-mode": "false"}, **(props or {})))
+    return perf.Server("pumpkin", workdir, seed=P.SEED, vd=3, sd=3, extra_cfg=cfg)
+
+
+def ask(srv, cmd):
+    return [so.clean(line) for line in so.console(srv, cmd)]
+
+
+def persistence(perf, kind, base):
+    r = {}
+    srv = start(perf, kind, base)
+    try:
+        srv.ready(300)
+        ask(srv, "forceload add 0 0 15 15")
+        ask(srv, "fill 0 249 0 15 249 15 stone")
+        time.sleep(1)
+        for c in BARS + ENTITIES:
+            r[f"setup_{len(r)}"] = ask(srv, c)
+        r = {}
+        time.sleep(1)
+
+        def facts(prefix):
+            for c in BAR_QUERIES:
+                r[f"{prefix}prog05 {c}"] = ask(srv, c)
+            for tag, paths in ENTITY_PATHS.items():
+                for path in paths:
+                    r[f"{prefix}pers04 {tag} {path}"] = P.snbt_flat(ask(srv, f"data get entity @e[tag={tag},limit=1] {path}"))
+
+        facts("before ")
+        srv.cmd("save-all flush")
+        time.sleep(3)
+        srv.cmd("stop")
+        srv.p.wait(timeout=120)
+        srv = so._restart(perf, kind, srv)
+        srv.ready(300)
+        P.wait_loaded(srv, [(2, 250, 2)])
+        time.sleep(3)
+        facts("after ")
+    finally:
+        _stop(srv)
+    return r
+
+
+def _stop(srv):
+    try:
+        srv.stop()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def status(port):
+    """Server list ping: the status JSON reduced to description and player limit (version name and favicon are not compared)."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=15) as s:
+            f = Framer(s)
+            f.write(0, W().varint(PROTOCOL).string("127.0.0.1").u16(port).varint(1).bytes())
+            f.write(0)
+            _, payload = f.read()
+        i = 0
+        while payload[i] & 0x80:
+            i += 1
+        j = json.loads(payload[i + 1:].decode())
+        d = j.get("description")
+        return {"text": d if isinstance(d, str) else d.get("text"), "max": j.get("players", {}).get("max")}
+    except (OSError, ValueError, ConnectionError) as e:
+        return f"<no status: {type(e).__name__}>"
+
+
+# name -> (server.properties, pumpkin.toml)
+CONFIGS = {
+    "defaults": ({}, {}),
+    "hard_creative": ({"difficulty": "hard", "gamemode": "creative", "motd": "scn motd", "max-players": "7"},
+                      {("", "default_difficulty"): '"Hard"', ("", "default_gamemode"): '"Creative"',
+                       ("networking.java", "motd"): '"scn motd"', ("networking.java", "max_players"): "7"}),
+    "peaceful_nostatus": ({"difficulty": "peaceful", "enable-status": "false", "force-gamemode": "true", "white-list": "true"},
+                          {("", "default_difficulty"): '"Peaceful"', ("networking.java", "enable_status"): "false",
+                           ("", "force_gamemode"): "true", ("", "white_list"): "true"}),
+}
+CONFIG_QUERIES = ["difficulty", "defaultgamemode", "list", "whitelist list", "forceload query"]
+
+
+def configs(perf, kind, base):
+    r = {}
+    for name, (props, cfg) in CONFIGS.items():
+        if name == "defaults":   # perf.Server forces max-players on both sides: set the same explicit value
+            props, cfg = {"max-players": "20", "motd": "d"}, {("networking.java", "max_players"): "20", ("networking.java", "motd"): '"d"'}
+        srv = start(perf, kind, base / name, props, cfg)
+        try:
+            srv.ready(300)
+            time.sleep(2)
+            for c in CONFIG_QUERIES:
+                r[f"ops04 {name} {c}"] = ask(srv, c)
+            r[f"ops04 {name} status"] = status(srv.port)
+        except BaseException as e:  # noqa: BLE001
+            r[f"ops04 {name} _failure"] = f"{type(e).__name__}: {e}"
+        finally:
+            _stop(srv)
+    return r
+
+
+def side(perf, kind, base):
+    r = persistence(perf, kind, base / "pers")
+    r.update(configs(perf, kind, base))
+    return r
+
+
+def run(lab, fresh=False, show=8):
+    import perf
+    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    out = lab.LOCAL / NAME
+    out.mkdir(parents=True, exist_ok=True)
+    key = lab.sha(lab.jar_id(), Path(__file__).read_text())[:16]
+    cache = out / f"vanilla-{key}.json"
+    if cache.exists() and not fresh:
+        v = json.loads(cache.read_text())
+    else:
+        v = side(perf, "vanilla", out / "vanilla")
+        cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
+    p = json.loads(json.dumps(side(perf, "pumpkin", out / "pumpkin"), default=str))
+    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
+    keys = sorted(set(v) | set(p))
+    bad = [k for k in keys if v.get(k) != p.get(k) or k.endswith("_failure")]
+    for k in bad:
+        print(f"  != {k}\n      vanilla: {json.dumps(v.get(k))[:300]}\n      pumpkin: {json.dumps(p.get(k))[:300]}")
+    for row in ("prog05", "pers04", "ops04"):
+        n = sum(row in k for k in bad)
+        print(f"  {row}: " + ("ok" if not n else f"{n} mismatch(es)"))
+    print(f"[{NAME}] {len(keys)} checks, {len(bad)} mismatches")
+    return {"cases": len(keys), "mismatches": len(bad)}
