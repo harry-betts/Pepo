@@ -10,7 +10,7 @@ use rand::RngExt;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::control::move_control::MoveControl;
-use crate::entity::ai::control::{Control, LookControlTrait, MoveControlTrait};
+use crate::entity::ai::control::{Control, MoveControlTrait};
 use crate::entity::ai::goal::{Controls, Goal};
 use crate::entity::ai::pathfinder::{Navigator, node::PathType};
 use crate::entity::ai::target_match::TargetMatch;

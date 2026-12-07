@@ -8,7 +8,7 @@ use crate::item::{ItemBehaviour, ItemMetadata};
 use crate::server::Server;
 use crate::world::World;
 use pumpkin_data::block_properties::{
-    BlockProperties, HorizontalFacing, LadderLikeProperties, WaterLikeProperties,
+    HorizontalFacing, LadderLikeProperties, WaterLikeProperties,
 };
 use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::item::Item;

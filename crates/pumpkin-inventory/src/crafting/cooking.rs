@@ -3,7 +3,6 @@
 //!
 //! Without data pack cooking recipes or overrides a lookup is one atomic load plus the built-in scan.
 
-use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{PoisonError, RwLock};
 

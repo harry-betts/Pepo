@@ -37,9 +37,24 @@ impl FreezeTopLayerFeature {
 
                 let biome = chunk.get_biome_for_terrain_gen(x, y, z);
 
-                // Freeze check
-                if biome.weather.base_temperature() <= 0.15 && below_block == BlockId::WATER {
+                // Freeze check: vanilla `Biome.shouldFreeze(level, belowPos, false)`
+                // uses the height-adjusted temperature *with* the temperature
+                // modifier at belowPos (frozen oceans read 0.2 in warm patches and
+                // stay liquid there), requires block light < 10, and only freezes a
+                // water *source* in a `LiquidBlock` (biome is sampled at topPos).
+                let below_temp = biome.weather.compute_temperature(
+                    x as f64,
+                    below_y,
+                    z as f64,
+                    chunk.get_sea_level(),
+                );
+                if below_temp < 0.15
+                    && below == Block::WATER.default_state.id
+                    && block_light_at(chunk, x, below_y, z) < 10
+                {
                     chunk.set_block_state(&below_vec, Block::ICE.default_state);
+                    // Ice is in `cannot_support_snow_layer`, so vanilla's following
+                    // `shouldSnow` check cannot place snow on it.
                     continue;
                 }
 
@@ -54,7 +69,8 @@ impl FreezeTopLayerFeature {
                     // topPos must be air; belowPos must not be air (something to stand on)
                     // with a full top face (unless overridden), in darkness (vanilla
                     // only forms snow where block light is below 10).
-                    if top_raw.to_state().is_air()
+                    // `shouldSnow`: topPos must be air or an existing snow layer.
+                    if (top_raw.to_state().is_air() || top_raw.to_block_id() == BlockId::SNOW)
                         && !below.to_state().is_air()
                         && !below_block.has_tag(tag::Block::MINECRAFT_CANNOT_SUPPORT_SNOW_LAYER)
                         && (below_block.has_tag(tag::Block::MINECRAFT_SUPPORT_OVERRIDE_SNOW_LAYER)
