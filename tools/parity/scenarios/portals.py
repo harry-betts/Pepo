@@ -249,9 +249,8 @@ def register(add, ctx):
         reg(f"pile_{axis}", build)
 
     # ---------------------------------------------------------------- 4. extra blocks inside the frame before lighting
-    # EXCLUDED: tall_grass[half=lower] (Pumpkin's TallPlantBlock.placed places the upper half on every placement, vanilla only
-    # when an item places it; see KNOWN_ISSUES "tall plants")
-    inner = ["stone", "glass", "torch", "water", "lava", "snow", "fire", "soul_fire", "cobweb", "nether_portal[axis=x]",
+    # `tall_grass[half=lower]` by command leaves a lone lower half on both (`creates_partner_on_placed` in setblock.rs)
+    inner = ["tall_grass[half=lower]", "stone", "glass", "torch", "water", "lava", "snow", "fire", "soul_fire", "cobweb", "nether_portal[axis=x]",
              "nether_portal[axis=z]", "short_grass", "stone_button[face=floor,facing=north]", "oak_slab[type=bottom]", "obsidian",
              "crying_obsidian", "redstone_wire", "rail", "oak_sign[rotation=0]", "carpet" if False else "white_carpet", "ladder[facing=north]",
              "vine[south=true]", "light[level=7]", "structure_void", "barrier", "lever[face=floor,facing=north,powered=false]"]

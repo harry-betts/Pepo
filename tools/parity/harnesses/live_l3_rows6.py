@@ -1,0 +1,173 @@
+"""Live L3 traces for single row gaps, second set (vanilla 26.3 server vs Pumpkin, bots): undead burning (BIOM-04), light dependent
+plant survival (BIOM-05), decay (BIOM-07), trampling and bone meal (BIOM-08), command blocks (BLKS-05, PERS-05 `LastOutput`), totem of
+undying (ITMS-09), item stack identity (ITEM-01). Written code-only (2026-12-07, never run): expect harness tuning on the first run.
+Random outcomes are checked as envelopes (probes), as in `live_l3_blks4.py`; `LIVE_ONLY=<name,...>`."""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[0]))
+sys.path.insert(0, str(HERE))
+import live_lib as L  # noqa: E402
+import live_l3_blks4 as B4  # noqa: E402
+import live_l3_blks_more as M  # noqa: E402
+
+NAME = "live_l3_rows6"
+AREA = "L3 row gaps 2: burning, plant light, decay, trampling, command blocks, totem, item stacks (live)"
+
+RULES = M.RULES
+give, U, floor, use_on, cmd_at, store_probe = M.give, M.U, M.floor, M.use_on, M.cmd_at, B4.store_probe
+
+
+def biom04_undead_burn(S):
+    """BIOM-04: by day a zombie in the open and a skeleton in the open are hurt by fire; a zombie under a roof, one in water and one
+    wearing a helmet are not (envelope after 240 ticks: ignition is a per-tick draw)."""
+    S.rules(**dict(RULES, random_tick_speed=0, time=1000))
+    floor(S)
+    S.bot("Qu", 0.5, 0, -4.5)
+    still = "NoAI:1b,Silent:1b,PersistenceRequired:1b"
+    S.block(4, 3, 4, "stone")
+    S.block(8, 0, 4, "water")
+    mobs = [S.summon("zombie", 0.5, 0, 4.5, still), S.summon("skeleton", -4.5, 0, 4.5, still),
+            S.summon("zombie", 4.5, 0, 4.5, still), S.summon("zombie", 8.5, 0, 4.5, still),
+            S.summon("zombie", 12.5, 0, 4.5, still + ',equipment:{head:{id:"minecraft:iron_helmet",count:1}}')]
+    for m in mobs:
+        store_probe(S, 240, "success", f"unless data entity {U(m)} {{Health:20.0f}}")
+
+
+def biom05_plant_light(S):
+    """BIOM-05: wheat enclosed in the dark is removed at the next neighbour update (raw brightness below 8), wheat in the open stays;
+    a brown mushroom on stone in daylight is removed at the next neighbour update, one in the dark box stays."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    S.bot("Ql", 0.5, 0, -2.5)
+    for x in (0, 8):
+        S.block(x, -1, 4, "farmland[moisture=7]")
+        S.block(x, 0, 4, "wheat[age=3]")
+    S.block(4, 0, 4, "brown_mushroom")
+    S.fill(-1, 0, 3, 2, 2, 5, "stone")
+    S.block(0, 0, 4, "wheat[age=3]")
+    S.block(1, 0, 4, "air")
+    S.block(1, -1, 4, "stone")
+    cmd_at(S, 20, "setblock ~1 ~ ~4 minecraft:brown_mushroom")
+    cmd_at(S, 24, "setblock ~5 ~ ~4 minecraft:stone")
+    cmd_at(S, 24, "setblock ~9 ~ ~4 minecraft:stone")
+    for expr in ("~ ~ ~4 minecraft:wheat", "~1 ~ ~4 minecraft:brown_mushroom", "~4 ~ ~4 minecraft:brown_mushroom",
+                 "~8 ~ ~4 minecraft:wheat"):
+        store_probe(S, 30, "success", f"if block {expr}")
+
+
+def biom07_decay(S):
+    """BIOM-07: with a high random tick speed, grass and mycelium under a solid block turn to dirt, non-persistent leaves far from a
+    log vanish, persistent leaves and leaves next to a log stay."""
+    S.rules(**dict(RULES, random_tick_speed=1000))
+    floor(S)
+    S.bot("Qd", 0.5, 0, -2.5)
+    for x, base in ((0, "grass_block"), (2, "mycelium")):
+        S.block(x, -1, 4, base)
+        S.block(x, 0, 4, "stone")
+    S.block(5, 3, 4, "oak_leaves[persistent=false,distance=7]")
+    S.block(8, 3, 4, "oak_leaves[persistent=true,distance=7]")
+    S.block(11, 3, 4, "oak_log")
+    S.block(12, 3, 4, "oak_leaves[persistent=false,distance=1]")
+    for expr in ("~ ~-1 ~4 minecraft:dirt", "~2 ~-1 ~4 minecraft:dirt", "~5 ~3 ~4 minecraft:air",
+                 "~8 ~3 ~4 minecraft:oak_leaves", "~12 ~3 ~4 minecraft:oak_leaves"):
+        store_probe(S, 120, "success", f"if block {expr}")
+
+
+def biom08_trample_bonemeal(S):
+    """BIOM-08: a pig falling four blocks onto farmland turns it to dirt and the crop pops; bone meal advances wheat (random amount:
+    envelope) and is used up; bone meal on ripe wheat is not used."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qb", 0.5, 0, 0.5, yaw=0)
+    S.fill(7, -1, 3, 9, -1, 5, "farmland[moisture=7]")
+    S.fill(7, 0, 3, 9, 0, 5, "wheat[age=2]")
+    S.fill(7, 1, 3, 9, 3, 3, "air")
+    S.summon("pig", 8.5, 5, 4.5, "NoGravity:0b,PersistenceRequired:1b", tick=4)
+    store_probe(S, 40, "success", "if block ~8 ~-1 ~4 minecraft:dirt")
+    store_probe(S, 40, "success", "if block ~8 ~ ~4 minecraft:air")
+    for x, age in ((0, 0), (2, 7)):
+        S.block(x, -1, 3, "farmland[moisture=7]")
+        S.block(x, 0, 3, f"wheat[age={age}]")
+    give(S, bot, "hotbar.0", "bone_meal 4")
+    use_on(S, bot, 6, 0, 0, 3, 1)
+    use_on(S, bot, 10, 2, 0, 3, 1)
+    store_probe(S, 14, "success", "unless block ~ ~ ~3 minecraft:wheat[age=0]")
+    store_probe(S, 14, "success", "unless block ~ ~ ~3 minecraft:wheat[age=1]")
+    S.record(bot, "Inventory", mode="final")
+
+
+def blks05_command_blocks(S):
+    """BLKS-05 / PERS-05: an impulse block drives a chain and a conditional chain once; a conditional chain behind a failing command
+    is skipped; a repeating block counts every tick until removed; `LastOutput` is stored only while `TrackOutput` is on."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    S.bot("Qm", 0.5, 0, -2.5)
+    sb = f"r6{S.idx}"
+    S.cmd(f"scoreboard objectives add {sb} dummy", tick=0)
+
+    def put(tick, x, z, kind, command, extra="auto:1b", props="facing=east"):
+        cmd_at(S, tick, f'setblock ~{x} ~ ~{z} minecraft:{kind}[{props}]{{Command:"{command}",{extra}}}')
+
+    put(4, 1, 3, "chain_command_block", f"scoreboard players add #c {sb} 1")
+    put(4, 2, 3, "chain_command_block", f"scoreboard players add #cc {sb} 1", props="facing=east,conditional=true")
+    put(4, 1, 5, "chain_command_block", f"scoreboard players add #f {sb} 1", props="facing=east,conditional=true")
+    put(8, 0, 3, "command_block", f"scoreboard players add #i {sb} 1")
+    put(8, 0, 5, "command_block", f"scoreboard players remove #nobody nothing_{sb} 1")
+    put(12, 0, 7, "repeating_command_block", f"scoreboard players add #r {sb} 1")
+    cmd_at(S, 22, "setblock ~ ~ ~7 minecraft:air")
+    put(12, 4, 3, "command_block", "say quiet", extra="auto:1b,TrackOutput:0b")
+    for i, name in enumerate(("#i", "#c", "#cc", "#f", "#r")):
+        store_probe(S, 30 + i, "result", f"run scoreboard players get {name} {sb}")
+    store_probe(S, 36, "success", "if data block ~ ~ ~3 LastOutput")
+    store_probe(S, 36, "success", "if data block ~4 ~ ~3 LastOutput")
+    store_probe(S, 36, "success", "if data block ~ ~ ~3 {TrackOutput:1b}")
+
+
+def itms09_totem(S):
+    """ITMS-09: lethal damage with a totem of undying in the off hand leaves one health, uses the totem and grants its effects
+    (entity event 35); lethal `out_of_world` damage ignores it."""
+    S.rules(**dict(RULES, random_tick_speed=0, immediate_respawn=True))
+    floor(S)
+    a = S.bot("Qt", 0.5, 0, 0.5)
+    b = S.bot("Qv", 6.5, 0, 0.5)
+    give(S, a, "weapon.offhand", "totem_of_undying")
+    give(S, b, "weapon.offhand", "totem_of_undying")
+    S.cmd("damage {bot:Qt} 100 minecraft:generic", tick=6)
+    S.cmd("damage {bot:Qv} 100 minecraft:out_of_world", tick=6)
+    S.record(a, "Health", "active_effects", "AbsorptionAmount")
+    S.record(a, "Inventory", mode="final")
+    S.watch(a, None, events=("entity_event",))
+    S.record(b, "Inventory", mode="final")
+
+
+def item01_stack_identity(S):
+    """ITEM-01: which stacks merge and how they are counted: plain, custom name, max_stack_size override, damaged tools and a
+    component removed with `!`; `clear <item> 0` counts per predicate and `item replace ... from` copies all components."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qi", 0.5, 0, 0.5)
+    gives = ("stone 40", "stone 40", 'stone[custom_name="a"] 40', 'stone[custom_name="a"] 30', 'stone[custom_name="b"] 1',
+             "stick[max_stack_size=3] 7", "iron_pickaxe[damage=5] 2", "iron_pickaxe 1", "apple[!food] 3", "apple 3")
+    for i, item in enumerate(gives):
+        S.cmd("give {bot:Qi} " + item, tick=2 + i)
+    S.cmd("item replace entity {bot:Qi} weapon.offhand from entity {bot:Qi} hotbar.2", tick=16)
+    for i, pred in enumerate(("stone", 'stone[custom_name="a"]', "stick", "iron_pickaxe", "apple")):
+        store_probe(S, 20 + i, "result", "run clear {bot:Qi} " + pred + " 0")
+    S.record(bot, "Inventory", "equipment", mode="final")
+
+
+SCENARIOS = [
+    ("biom04_undead_burn", biom04_undead_burn, 244),
+    ("biom05_plant_light", biom05_plant_light, 34),
+    ("biom07_decay", biom07_decay, 124),
+    ("biom08_trample_bonemeal", biom08_trample_bonemeal, 44),
+    ("blks05_command_blocks", blks05_command_blocks, 40),
+    ("itms09_totem", itms09_totem, 16),
+    ("item01_stack_identity", item01_stack_identity, 28),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)
