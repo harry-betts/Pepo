@@ -32,11 +32,16 @@ def in_range(S, tick, score_expr, lo, hi, tag):
     """A probe holding 1 when the integer produced by `score_expr` (a command fragment ending in `run <command that returns a
     number>`) lies in lo..hi, else 0: the random outcome becomes an exact envelope compare."""
     sb = f"l4{S.idx}"
-    holder = f"#r{S._probe_n}{tag}"
+    holder = f"#r{getattr(S, '_probe_n', 0)}{tag}"
     S.cmd(f"scoreboard objectives add {sb} dummy", tick=0)
     S.cmd(f"scoreboard players set {holder} {sb} -1", tick=tick - 1)
     cmd_at(S, tick, f"execute store result score {holder} {sb} {score_expr}")
-    return store_probe(S, tick + 1, "success", f"run execute if score {holder} {sb} matches {lo}..{hi}"), holder, sb
+    return want(S, tick + 1, f"run execute if score {holder} {sb} matches {lo}..{hi}"), holder, sb
+
+
+def want(S, tick, expr, how="success"):
+    """`store_probe` whose condition must hold on vanilla too (a probe false on both servers is reported, `L.must_true`)."""
+    return L.must_true(S, store_probe(S, tick, how, expr))
 
 
 # ------------------------------------------------------------------------------------------------ BLKS-16 dragon egg
@@ -53,9 +58,9 @@ def blks16_dragon_egg_teleport(S):
     S.block(8, -1, 3, "obsidian")
     give(S, bot, "hotbar.0", "air")
     use_on(S, bot, 5, 0, 0, 3, 2)
-    store_probe(S, 12, "success", "unless block ~ ~ ~3 minecraft:dragon_egg")
-    store_probe(S, 12, "success", "if block ~8 ~ ~3 minecraft:dragon_egg")
-    store_probe(S, 13, "result", "run fill ~-15 ~-7 ~-12 ~15 ~7 ~18 minecraft:air replace minecraft:dragon_egg")
+    want(S, 12, "unless block ~ ~ ~3 minecraft:dragon_egg")
+    want(S, 12, "if block ~8 ~ ~3 minecraft:dragon_egg")
+    want(S, 13, how="result", expr="run fill ~-15 ~-7 ~-12 ~15 ~7 ~18 minecraft:air replace minecraft:dragon_egg")
     # the dragon egg particle level event is random-position only: not compared
     S.watch(bot, None, events=())
 
@@ -157,15 +162,15 @@ def _tnt_counts(S, tick, item, z0, z1, z2, decay):
     # removed = 324 - left ... the fill above removes the remaining ones, so removed = 324 - #left
     S.cmd(f"scoreboard players set #removed {sb} 324", tick=tick)
     S.cmd(f"scoreboard players operation #removed {sb} -= #left {sb}", tick=tick + 1)
-    big = store_probe(S, tick + 2, "success", f"run execute if score #removed {sb} matches 101..324")
+    big = want(S, tick + 2, f"run execute if score #removed {sb} matches 101..324")
     if decay:
         S.cmd(f"scoreboard players operation #items {sb} *= #100 {sb}", tick=tick + 1)
         S.cmd(f"scoreboard players set #100 {sb} 100", tick=tick)
         S.cmd(f"scoreboard players operation #items {sb} /= #removed {sb}", tick=tick + 2)
-        store_probe(S, tick + 3, "success", f"run execute if score #items {sb} matches 12..40")
+        want(S, tick + 3, f"run execute if score #items {sb} matches 12..40")
     else:
         S.cmd(f"scoreboard players operation #items {sb} -= #removed {sb}", tick=tick + 1)
-        store_probe(S, tick + 2, "success", f"run execute if score #items {sb} matches 0")
+        want(S, tick + 2, f"run execute if score #items {sb} matches 0")
 
 
 # ------------------------------------------------------------------------------------------------ BLKS-15 plates / detector rail

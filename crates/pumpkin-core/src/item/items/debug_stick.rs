@@ -61,12 +61,12 @@ impl DebugStickItem {
             .get_data_component::<DebugStickStateImpl>()
             .cloned()
             .unwrap_or_default();
-        let selected_prop = stick_state
+        let stored_prop = stick_state
             .properties
             .iter()
             .find(|(k, _)| k == &block_key || k == block.name)
-            .and_then(|(_, v)| prop_names.iter().find(|p| p.to_str() == v).copied())
-            .unwrap_or(prop_names[0]);
+            .and_then(|(_, v)| prop_names.iter().find(|p| p.to_str() == v).copied());
+        let selected_prop = stored_prop.unwrap_or(prop_names[0]);
 
         if cycle {
             let mut possible_values: Vec<pumpkin_data::Property> = Vec::new();
@@ -127,15 +127,14 @@ impl DebugStickItem {
                 true,
             );
         } else {
-            let cur_idx = prop_names
-                .iter()
-                .position(|name| *name == selected_prop)
-                .unwrap_or(0);
+            let cur_idx = stored_prop.and_then(|stored| prop_names.iter().position(|name| *name == stored));
             let is_backward = player.get_entity().is_sneaking();
-            let new_idx = if is_backward {
-                (cur_idx + prop_names.len() - 1) % prop_names.len()
-            } else {
-                (cur_idx + 1) % prop_names.len()
+            // 26.3 `Util.findNextInIterable` / `findPreviousInIterable`: nothing selected yet gives the first / last property
+            let new_idx = match (cur_idx, is_backward) {
+                (Some(i), false) => (i + 1) % prop_names.len(),
+                (Some(i), true) => (i + prop_names.len() - 1) % prop_names.len(),
+                (None, false) => 0,
+                (None, true) => prop_names.len() - 1,
             };
             let new_selected_prop = prop_names[new_idx];
             if let Some((_, val)) = stick_state

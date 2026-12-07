@@ -34,7 +34,7 @@ def entity06f_despawn_rules(S):
            "carry": ("zombie", 'Passengers:[{id:"minecraft:chicken"}]'), "fish": ("cod", "FromBucket:1b")}
     for i, (key, (kind, extra)) in enumerate(far.items()):
         h = S.summon(kind, -9.5 + 3 * i, 0, 140.5, "NoAI:1b,Silent:1b" + ("," + extra if extra else ""), tick=4)
-        has(S, 40, f"if entity {U(h)}")
+        has(S, 40, f"if entity {U(h)}", must=key != "plain")   # the plain far zombie despawns
     S.fill(-12, -1, 40, 12, -1, 48, "stone")
     S.fill(-12, 0, 43, 12, 2, 45, "glass")
     for i in range(12):

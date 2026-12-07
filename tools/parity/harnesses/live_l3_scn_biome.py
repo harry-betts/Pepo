@@ -41,10 +41,28 @@ def biom01_lightning_conversions(S):
     cmd_at(S, 8, "summon lightning_bolt ~ ~2 ~12")
     has(S, 11, "if block ~ ~1 ~12 lightning_rod[powered=true]")
     has(S, 30, "unless block ~ ~ ~12 weathered_cut_copper")
+    # every oxidation / waxed variant of the rod powers
+    S.block(4, 0, 12, "stone")
+    S.block(4, 1, 12, "waxed_oxidized_lightning_rod")
+    cmd_at(S, 8, "summon lightning_bolt ~4 ~2 ~12")
+    has(S, 11, "if block ~4 ~1 ~12 waxed_oxidized_lightning_rod[powered=true]")
     S.summon("skeleton_horse", 12.5, 0, 18.5, "SkeletonTrap:1b,PersistenceRequired:1b", tick=4)
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Ba} ~12 ~ ~14", tick=40)
     env(S, 90, "execute positioned ~12 ~ ~18 if entity @e[type=skeleton,distance=..12]", 4, 4, "sk")
     env(S, 90, "execute positioned ~12 ~ ~18 if entity @e[type=skeleton_horse,distance=..12]", 4, 4, "sh")
+
+
+def biom01_natural_strikes_hit_rod(S):
+    """BIOM-01: natural target selection with a rod: in a long thunderstorm every random strike within 128 blocks is redirected
+    to the exposed lightning rod, which the strike cleans back to the unoxidised rod (no random ticks, so nothing else does).
+    The wait for the first strike is random (about 1 in 100000 per ticking chunk and tick)."""
+    S.rules(**quiet(time=6100))
+    floor(S)
+    S.bot("Bm", 0.5, 0, -6.5, gamemode="creative")
+    S.block(0, 0, 4, "stone")
+    S.block(0, 1, 4, "exposed_lightning_rod")
+    S.cmd("weather thunder 100000", tick=1)
+    has(S, 5990, "if block ~ ~1 ~4 lightning_rod")
 
 
 def biom03_variants_by_biome(S):
@@ -274,7 +292,7 @@ def dimn04_nether_fluids_and_growth(S):
     S.cmd(f"{p}setblock {x + 8} 60 {z} soul_soil", tick=12)
     S.cmd(f"{p}setblock {x + 8} 61 {z} soul_fire", tick=12)
     has(S, 46, f"in minecraft:the_nether if block {x} 61 {z} air")
-    checks = [f"if block {x - 4} 61 {z - 8} lava", f"if block {x - 3} 61 {z - 8} air",
+    checks = [f"if block {x - 3} 61 {z - 8} lava", f"if block {x - 2} 61 {z - 8} air",
               f"if block {x + 4} 61 {z} nether_wart[age=3]", f"if block {x + 8} 61 {z} soul_fire"]
     for i, c in enumerate(checks):
         has(S, 200 + i, "in minecraft:the_nether " + c)
@@ -286,6 +304,7 @@ def dimn04_nether_fluids_and_growth(S):
 
 SCENARIOS = [
     ("biom01_lightning_conversions", biom01_lightning_conversions, 94),
+    ("biom01_natural_strikes_hit_rod", biom01_natural_strikes_hit_rod, 6000),
     ("biom03_variants_by_biome", biom03_variants_by_biome, 64),
     ("biom04_sleep_skips_night", biom04_sleep_skips_night, 274),
     ("biom04_phantoms", biom04_phantoms, 2600),

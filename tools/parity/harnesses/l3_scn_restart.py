@@ -5,6 +5,7 @@ run): expect tuning on the first run. Run: python3 tools/parity/parity.py l3_scn
 import json
 import os
 import socket
+import struct
 import sys
 import time
 from pathlib import Path
@@ -15,6 +16,7 @@ sys.path.insert(0, str(HERE.parents[0]))
 sys.path.insert(0, str(HERE.parents[0] / "bot"))
 import l2_pers as P  # noqa: E402
 import server_ops as so  # noqa: E402
+from client import Bot  # noqa: E402
 from proto import PROTOCOL, SB, Framer, W  # noqa: E402
 
 NAME = "l3_scn_restart"
@@ -86,6 +88,55 @@ def persistence(perf, kind, base):
     return r
 
 
+def _bars(bot):
+    """[progress, color, overlay, flags] hex of every boss bar `add` the bot received (progress rounded to one decimal)."""
+    out = []
+    for _, name, d, _raw in list(bot.log):
+        if name == "boss_event" and d.get("action") == 0:
+            style = d["style"]
+            out.append((round(struct.unpack(">f", bytes.fromhex(style[:8]))[0], 1), style[8:]))
+    return sorted(out)
+
+
+def dragon_bar(perf, kind, base):
+    """PROG-05: the dragon fight's boss bar (and the dragon's health on it) across a restart."""
+    r = {}
+    srv = start(perf, kind, base)
+    try:
+        srv.ready(300)
+        for phase in ("before", "after"):
+            bot = Bot("Pbar").connect("127.0.0.1", srv.port, timeout=120)
+            ask(srv, "gamemode creative Pbar")
+            if phase == "before":
+                ask(srv, "execute in minecraft:the_end run tp Pbar 0 100 40")
+                time.sleep(15)
+                ask(srv, "execute in minecraft:the_end run kill @e[type=end_crystal]")
+                time.sleep(3)
+                ask(srv, "execute in minecraft:the_end run data merge entity @e[type=ender_dragon,limit=1] {Health:140.0f}")
+                time.sleep(3)
+                bot.close()
+                time.sleep(2)
+                bot = Bot("Pbar").connect("127.0.0.1", srv.port, timeout=120)
+            time.sleep(8)
+            r[f"{phase} prog05 dragon bar"] = _bars(bot)
+            r[f"{phase} prog05 dragon bar present"] = bool(_bars(bot))
+            bot.close()
+            if phase == "before":
+                srv.cmd("save-all flush")
+                time.sleep(3)
+                srv.cmd("stop")
+                srv.p.wait(timeout=120)
+                srv = so._restart(perf, kind, srv)
+                srv.ready(300)
+        if kind == "vanilla" and not r["before prog05 dragon bar present"]:
+            r["prog05 vacuous_failure"] = "vanilla showed no dragon bar"
+    except BaseException as e:  # noqa: BLE001
+        r["prog05 dragon _failure"] = f"{type(e).__name__}: {e}"
+    finally:
+        _stop(srv)
+    return r
+
+
 def _stop(srv):
     try:
         srv.stop()
@@ -145,6 +196,7 @@ def configs(perf, kind, base):
 
 def side(perf, kind, base):
     r = persistence(perf, kind, base / "pers")
+    r.update(dragon_bar(perf, kind, base / "dragon"))
     r.update(configs(perf, kind, base))
     return r
 
@@ -164,7 +216,7 @@ def run(lab, fresh=False, show=8):
     p = json.loads(json.dumps(side(perf, "pumpkin", out / "pumpkin"), default=str))
     (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
     keys = sorted(set(v) | set(p))
-    bad = [k for k in keys if v.get(k) != p.get(k) or k.endswith("_failure")]
+    bad = [k for k in keys if v.get(k) != p.get(k) or k.endswith("_failure") or (k.endswith("bar present") and not v.get(k))]
     for k in bad:
         print(f"  != {k}\n      vanilla: {json.dumps(v.get(k))[:300]}\n      pumpkin: {json.dumps(p.get(k))[:300]}")
     for row in ("prog05", "pers04", "ops04"):

@@ -14,7 +14,7 @@ import live_l3_scn_blocks as B  # noqa: E402
 NAME = "live_l3_scn_stru"
 AREA = "L3 row scenarios: structure mobs and spawn overrides at located structures, structure chest loot with fixed seeds (live)"
 
-floor, use_on, quiet = B.floor, B.use_on, B.quiet
+floor, use_on, quiet, env, has, cmd_at = B.floor, B.use_on, B.quiet, B.env, B.has, B.cmd_at
 spawns = X._structure_spawn
 
 
@@ -115,6 +115,56 @@ def stru05_stronghold_portal_room(S):
         p = S.summon("zombie", i * 2, 0, 6, "NoAI:1b,PersistenceRequired:1b,Silent:1b,Invulnerable:1b")
         probes.append(p)
         S.record(p, "AbsorptionAmount", mode="final")
+        L.must_true(S, p)
+
+
+def stru01_zombie_village_pools(S):
+    """STRU-01 (abandoned villages): the zombie villager pools of all five village types place zombie villagers, and the normal
+    pool of one type places villagers."""
+    S.rules(**quiet())
+    floor(S, -32, -8, 32, 16)
+    S.bot("Sm", 0.5, 0, -6.5, gamemode="creative")
+    for i, kind in enumerate(("plains", "desert", "savanna", "snowy", "taiga")):
+        x = -24 + 8 * i
+        cmd_at(S, 4, f"place jigsaw minecraft:village/{kind}/zombie/villagers minecraft:bottom 1 ~{x} ~ ~6")
+        has(S, 20, f"positioned ~{x} ~ ~6 if entity @e[type=zombie_villager,distance=..3]")
+    cmd_at(S, 4, "place jigsaw minecraft:village/plains/villagers minecraft:bottom 1 ~24 ~ ~6")
+    has(S, 20, "positioned ~24 ~ ~6 if entity @e[type=villager,distance=..3]")
+
+
+def stru01_zombie_siege(S):
+    """STRU-01 (`VillageSiege`): with the clock held on the roll marker (18000) every tick rolls 1 in 10, so within 1200 ticks a
+    siege spawns zombies in a village. Natural spawning is blocked by 100 tagged NoAI zombies (mob cap); the siege ignores it."""
+    S.rules(**quiet(time=18000, spawn_mobs=True, spawn_monsters=True))
+    S.extent = (-64, -64, 64, 64)
+    S.fill(-48, -1, -48, 48, -1, 48, "stone")
+    S.bot("Sn", 0.5, 0, 0.5, gamemode="creative")
+    for i, (x, z) in enumerate(((3, 0), (32, 0), (-32, 0), (0, 32), (0, -32), (23, 23), (-23, 23), (23, -23), (-23, -23))):
+        S.fill(x - 2, 0, z - 2, x + 2, 2, z + 2, "glass")
+        S.fill(x - 1, 0, z - 1, x + 1, 2, z + 1, "air")
+        S.block(x, 0, z, "red_bed[facing=south,part=foot]")
+        S.block(x, 0, z + 1, "red_bed[facing=south,part=head]")
+        S.summon("villager", x - 0.5, 0, z + 0.5, "PersistenceRequired:1b,Silent:1b", tick=2)
+    for i in range(100):
+        S.summon("zombie", -5.5 + i % 10, 0, 4.5 + i // 10, 'NoAI:1b,Silent:1b,Invulnerable:1b,Tags:["cap"]', tick=3)
+    env(S, 1200, "execute if entity @e[type=zombie,tag=!cap,distance=..90]", 1, 60, "siege")
+
+
+def stru02_captain_rules(S):
+    """STRU-02: about 6 percent of summoned pillagers are patrol leaders and wear the ominous banner (envelope 1..18 of 100);
+    killing such a captain drops an ominous bottle; `patrol_target` survives the entity data round trip."""
+    S.rules(**quiet())
+    floor(S, -16, -8, 16, 24)
+    S.bot("So", 0.5, 0, -6.5, gamemode="creative")
+    for i in range(100):
+        cmd_at(S, 3, f"summon pillager ~{-4.5 + i % 10} ~ ~{4.5 + i // 10}")     # no NBT: `finalizeSpawn` runs
+    env(S, 10, "execute if entity @e[type=pillager,nbt={PatrolLeader:1b},distance=..40]", 1, 18, "lead")
+    env(S, 11, 'execute if entity @e[type=pillager,nbt={equipment:{head:{id:"minecraft:white_banner"}}},distance=..40]', 1, 18, "flag")
+    S.cmd("execute positioned {x0} {y0} {z0} run damage @e[type=pillager,nbt={PatrolLeader:1b},distance=..40,limit=1] 100 "
+          "minecraft:player_attack by {bot:So}", tick=16)
+    env(S, 20, 'execute if entity @e[type=item,distance=..40,nbt={Item:{id:"minecraft:ominous_bottle"}}]', 1, 1, "bottle")
+    p = S.summon("pillager", 12.5, 0, 4.5, "NoAI:1b,PersistenceRequired:1b,patrol_target:[I;5,64,7]", tick=3)
+    has(S, 12, f"if data entity {B.U(p)} {{patrol_target:[I;5,64,7]}}")
 
 
 V = "village/village_"
@@ -175,6 +225,9 @@ SCENARIOS = [
     ("stru11_end_city_shulkers", stru11_end_city_shulkers, 200),
     ("stru13_swamp_hut", stru13_swamp_hut, 600),
     ("stru05_stronghold_portal_room", stru05_stronghold_portal_room, 66),
+    ("stru01_zombie_village_pools", stru01_zombie_village_pools, 24),
+    ("stru01_zombie_siege", stru01_zombie_siege, 1204),
+    ("stru02_captain_rules", stru02_captain_rules, 24),
     ("stru14_village_chests", stru14_village_chests, 136),
     ("stru14_chests_b", stru14_chests_b, 136),
     ("stru14_chests_c", stru14_chests_c, 114),

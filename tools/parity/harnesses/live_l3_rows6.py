@@ -31,8 +31,8 @@ def biom04_undead_burn(S):
     mobs = [S.summon("zombie", 0.5, 0, 4.5, still), S.summon("skeleton", -4.5, 0, 4.5, still),
             S.summon("zombie", 4.5, 0, 4.5, still), S.summon("zombie", 8.5, 0, 4.5, still),
             S.summon("zombie", 12.5, 0, 4.5, still + ',equipment:{head:{id:"minecraft:iron_helmet",count:1}}')]
-    for m in mobs:
-        store_probe(S, 240, "success", f"unless data entity {U(m)} {{Health:20.0f}}")
+    for i, m in enumerate(mobs):                   # only the first two (in the open, no helmet) burn
+        B4.want(S, 240, f"{'unless' if i < 2 else 'if'} data entity {U(m)} {{Health:20.0f}}")
 
 
 def biom05_plant_light(S):
@@ -52,9 +52,9 @@ def biom05_plant_light(S):
     cmd_at(S, 20, "setblock ~1 ~ ~4 minecraft:brown_mushroom")
     cmd_at(S, 24, "setblock ~5 ~ ~4 minecraft:stone")
     cmd_at(S, 24, "setblock ~9 ~ ~4 minecraft:stone")
-    for expr in ("~ ~ ~4 minecraft:wheat", "~1 ~ ~4 minecraft:brown_mushroom", "~4 ~ ~4 minecraft:brown_mushroom",
-                 "~8 ~ ~4 minecraft:wheat"):
-        store_probe(S, 30, "success", f"if block {expr}")
+    for word, expr in (("unless", "~ ~ ~4 minecraft:wheat"), ("if", "~1 ~ ~4 minecraft:brown_mushroom"),
+                       ("unless", "~4 ~ ~4 minecraft:brown_mushroom"), ("if", "~8 ~ ~4 minecraft:wheat")):
+        B4.want(S, 30, f"{word} block {expr}")
 
 
 def biom07_decay(S):
@@ -72,7 +72,7 @@ def biom07_decay(S):
     S.block(12, 3, 4, "oak_leaves[persistent=false,distance=1]")
     for expr in ("~ ~-1 ~4 minecraft:dirt", "~2 ~-1 ~4 minecraft:dirt", "~5 ~3 ~4 minecraft:air",
                  "~8 ~3 ~4 minecraft:oak_leaves", "~12 ~3 ~4 minecraft:oak_leaves"):
-        store_probe(S, 120, "success", f"if block {expr}")
+        B4.want(S, 120, f"if block {expr}")
 
 
 def biom08_trample_bonemeal(S):
@@ -85,16 +85,16 @@ def biom08_trample_bonemeal(S):
     S.fill(7, 0, 3, 9, 0, 5, "wheat[age=2]")
     S.fill(7, 1, 3, 9, 3, 3, "air")
     S.summon("pig", 8.5, 5, 4.5, "NoGravity:0b,PersistenceRequired:1b", tick=4)
-    store_probe(S, 40, "success", "if block ~8 ~-1 ~4 minecraft:dirt")
-    store_probe(S, 40, "success", "if block ~8 ~ ~4 minecraft:air")
+    B4.want(S, 40, "if block ~8 ~-1 ~4 minecraft:dirt")
+    B4.want(S, 40, "if block ~8 ~ ~4 minecraft:air")
     for x, age in ((0, 0), (2, 7)):
         S.block(x, -1, 3, "farmland[moisture=7]")
         S.block(x, 0, 3, f"wheat[age={age}]")
     give(S, bot, "hotbar.0", "bone_meal 4")
     use_on(S, bot, 6, 0, 0, 3, 1)
     use_on(S, bot, 10, 2, 0, 3, 1)
-    store_probe(S, 14, "success", "unless block ~ ~ ~3 minecraft:wheat[age=0]")
-    store_probe(S, 14, "success", "unless block ~ ~ ~3 minecraft:wheat[age=1]")
+    B4.want(S, 14, "unless block ~ ~ ~3 minecraft:wheat[age=0]")
+    B4.want(S, 14, "unless block ~ ~ ~3 minecraft:wheat[age=1]")
     S.record(bot, "Inventory", mode="final")
 
 
@@ -119,10 +119,12 @@ def blks05_command_blocks(S):
     cmd_at(S, 22, "setblock ~ ~ ~7 minecraft:air")
     put(12, 4, 3, "command_block", "say quiet", extra="auto:1b,TrackOutput:0b")
     for i, name in enumerate(("#i", "#c", "#cc", "#f", "#r")):
-        store_probe(S, 30 + i, "result", f"run scoreboard players get {name} {sb}")
-    store_probe(S, 36, "success", "if data block ~ ~ ~3 LastOutput")
-    store_probe(S, 36, "success", "if data block ~4 ~ ~3 LastOutput")
-    store_probe(S, 36, "success", "if data block ~ ~ ~3 {TrackOutput:1b}")
+        q = store_probe(S, 30 + i, "result", f"run scoreboard players get {name} {sb}")
+        if name != "#f":                            # the chain behind the failing command never runs
+            L.must_true(S, q)
+    B4.want(S, 36, "if data block ~ ~ ~3 LastOutput")
+    B4.want(S, 36, "unless data block ~4 ~ ~3 LastOutput")
+    B4.want(S, 36, "if data block ~ ~ ~3 {TrackOutput:1b}")
 
 
 def itms09_totem(S):

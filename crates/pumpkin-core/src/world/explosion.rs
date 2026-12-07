@@ -663,6 +663,15 @@ impl Explosion {
                         self.from_wind_charge,
                         player.position(),
                     );
+                *player
+                    .explosion_impact
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((
+                    player.position(),
+                    self.direct_source
+                        .as_ref()
+                        .map_or("", |source| source.get_entity().entity_type.resource_name),
+                ));
                 if !creative_flyer {
                     if let Some(knockback) = sent_knockback {
                         hit_players.push((entity.entity_id, knockback));

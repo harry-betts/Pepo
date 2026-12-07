@@ -777,6 +777,10 @@ pub struct Player {
     /// `tick_count` of the last level-up sound (vanilla `lastLevelUpTime`).
     pub last_level_up_time: AtomicI32,
     pub spawn_extra_particles_on_fall: AtomicBool,
+    /// Vanilla `currentExplosionImpactPos` + the type of `currentExplosionCause`, for `fall_after_explosion`.
+    pub explosion_impact: Mutex<Option<(Vector3<f64>, &'static str)>>,
+    /// Vanilla `startingToFallPosition != null`.
+    falling_tracked: AtomicBool,
     pub post_effects: std::sync::Mutex<Vec<String>>,
     /// Inbound packets waiting to be processed during player tick.
     pub inbound_packets: SegQueue<RawPacket>,
@@ -1149,6 +1153,8 @@ impl Player {
             score: AtomicI32::new(0),
             last_level_up_time: AtomicI32::new(0),
             spawn_extra_particles_on_fall: AtomicBool::new(false),
+            explosion_impact: Mutex::new(None),
+            falling_tracked: AtomicBool::new(false),
             post_effects: std::sync::Mutex::new(Vec::new()),
             inbound_packets: SegQueue::new(),
         }
@@ -3946,7 +3952,36 @@ impl Player {
         }
     }
 
+    /// Vanilla `ServerPlayer.trackStartFallingPosition`: when a fall begins after an explosion launched the player, the
+    /// height gained since the impact counts for `fall_after_explosion`.
+    fn track_start_falling(&self) {
+        if self.living_entity.fall_distance.load() <= 0.0 {
+            self.falling_tracked.store(false, Ordering::Relaxed);
+            return;
+        }
+        if self.falling_tracked.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let impact = self
+            .explosion_impact
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        let current_y = self.get_entity().pos.load().y;
+        if let Some((impact, cause)) = impact
+            && impact.y <= current_y
+        {
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::FallAfterExplosion {
+                    distance_y: current_y - impact.y,
+                    cause: cause.to_string(),
+                },
+            );
+        }
+    }
+
     pub fn do_tick(&self, server: &Server) {
+        self.track_start_falling();
         self.tick_item_cooldowns();
         self.living_entity.tick(self, server);
         self.tick_auto_spin_attack();

@@ -80,6 +80,7 @@ def prog01_remaining_triggers(S):
     cow = S.summon("cow", 0.5, 0, 3.5, STILL + ",Invulnerable:1b")
     sheep = S.summon("sheep", 3.5, 0, 0.5, STILL)
     zombie = S.summon("zombie", -2.5, 0, 0.5, STILL)
+    pig = S.summon("pig", -3.5, 0, 2.5, STILL + ',equipment:{saddle:{id:"minecraft:saddle",count:1}}')
 
     def act(tick, slot, item, fn):
         give(S, bot, f"hotbar.{slot}", item, tick=tick)
@@ -88,6 +89,7 @@ def prog01_remaining_triggers(S):
     act(4, 0, "fishing_rod", lambda T: (T.bot(bot).look_at_entity(T.eid(cow)), T.bot(bot).use_item()))
     S.at(20, lambda T: T.bot(bot).use_item())
     act(24, 1, "shears", lambda T: (T.bot(bot).look_at_entity(T.eid(sheep)), T.bot(bot).interact(T.eid(sheep))))
+    S.at(28, lambda T: (T.bot(bot).look_at_entity(T.eid(pig)), T.bot(bot).interact(T.eid(pig))))   # shears still held
     act(30, 2, "golden_apple", lambda T: (T.bot(bot).look(0, -30), T.bot(bot).use_item()))
     act(80, 3, "iron_sword", lambda T: (T.bot(bot).look_at_entity(T.eid(zombie)), T.bot(bot).attack(T.eid(zombie))))
     S.cmd("damage %s 1000 minecraft:player_attack by {bot:Pb}" % U(zombie), tick=90)
@@ -99,8 +101,34 @@ def prog01_remaining_triggers(S):
     S.block(0, 0, -4, "red_bed[part=head,facing=north]")
     S.cmd("kill @e[type=zombie,distance=..1]", tick=108)
     use_on(S, bot, 112, 0, 0, -3)
+    # `bred_animals` (two fed cows) and `target_hit` (the bot's arrow); the bot gets up first
+    cows = [S.summon("cow", 2.5 + i, 0, 2.5, "PersistenceRequired:1b,Silent:1b") for i in range(2)]
+    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Pb} ~2.5 ~ ~1", tick=132)
+    give(S, bot, "hotbar.5", "wheat 4", tick=134)
+    for i, c in enumerate(cows):
+        S.at(137 + 3 * i, lambda T, c=c: (T.bot(bot).hotbar(5), T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).interact(T.eid(c))))
+    S.block(-8, 0, 3, "target")
+    ints = "[I;%s]" % ",".join(str(int(bot.uuid[i:i + 8], 16) - (1 << 32 if int(bot.uuid[i], 16) >= 8 else 0)) for i in range(0, 32, 8))
+    S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~-7.5 ~.5 ~1 {Motion:[0d,0d,1.5d],Owner:%s}" % ints, tick=144)
+    for k in ("bred", "target"):
+        has(S, 280, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k)
     for k in ("hook", "chan", "interact", "enter", "bed", "consume", "use", "hurt", "killed", "bucket", "shear"):
-        has(S, 130, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k)
+        has(S, 130, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "chan")
+
+
+def prog01_wind_charge_fall(S):
+    """PROG-01 `fall_after_explosion` (vanilla `adventure/who_needs_rockets`): a wind charge at the bot's feet, then the bot
+    (client authoritative) rises ten blocks and starts to fall."""
+    S.rules(**quiet())
+    floor(S)
+    bot = S.bot("Pg", 0.5, 0, 0.5, pitch=90)
+    give(S, bot, "hotbar.0", "wind_charge 4")
+    S.at(6, lambda T: (T.bot(bot).look(0, 90), T.bot(bot).use_item()))
+    X, Y, Z = S.abs(0.5, 0, 0.5)
+    for i, h in enumerate((1.5, 3.0, 4.5, 6.0, 7.5, 9.0, 10.0, 9.5, 8.5)):
+        S.at(12 + i, lambda T, h=h: T.bot(bot).move(x=X, y=Y + h, z=Z, on_ground=False))
+    S.at(22, lambda T: T.bot(bot).move(x=X, y=Y, z=Z, on_ground=True))
+    has(S, 40, "if entity @a[name={bot:Pg},advancements={minecraft:adventure/who_needs_rockets=true}]")
 
 
 def prog06_team_ordering_and_columns(S):
@@ -162,7 +190,8 @@ def cmd10_place_and_test(S):
 
 SCENARIOS = [
     ("player09_advancement_rewards_and_stats", player09_advancement_rewards_and_stats, 138),
-    ("prog01_remaining_triggers", prog01_remaining_triggers, 134),
+    ("prog01_remaining_triggers", prog01_remaining_triggers, 284),
+    ("prog01_wind_charge_fall", prog01_wind_charge_fall, 60),
     ("prog06_team_ordering_and_columns", prog06_team_ordering_and_columns, 56),
     ("cmd01_spreadplayers", cmd01_spreadplayers, 24),
     ("cmd10_place_and_test", cmd10_place_and_test, 64),

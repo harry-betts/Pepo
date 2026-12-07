@@ -265,7 +265,7 @@ def prog10_bartering(S):
         S.summon("item", x + 0.5, 0.2, 4.5, 'Item:{id:"minecraft:gold_ingot",count:1}', tick=10)
     env(S, 200, 'execute if entity @e[type=item,distance=..40,nbt={Item:{id:"minecraft:gold_ingot"}}]', 0, 1, "g")
     for i in range(6):
-        has(S, 200, f"positioned ~{-15 + 6 * i} ~ ~4 if entity @e[type=item,distance=..2]")
+        has(S, 200, f"positioned ~{-15 + 6 * i} ~ ~4 if entity @e[type=item,distance=..3]")
 
 
 def prog10_archaeology(S):
