@@ -30,6 +30,44 @@ pub(super) fn write_game_modes(
     }
 }
 
+/// The dimension TYPE name sent to 1.16 - 1.20.4 clients (login / respawn, and the 1.16.2 - 1.18.2 type compound).
+/// Their dimension type registry is built from Pumpkin's built-in data (`build_v1_20_registry_codec`), so a data-pack
+/// type is not in it: a built-in stand-in with the same sky / ceiling / fixed time is named instead.
+#[must_use]
+pub(super) fn legacy_dimension_type_name(dimension: &Dimension) -> &'static str {
+    let built_in = [
+        Dimension::OVERWORLD.dimension_type,
+        Dimension::OVERWORLD_CAVES.dimension_type,
+        Dimension::THE_END.dimension_type,
+        Dimension::THE_NETHER.dimension_type,
+    ];
+    if let Some(name) = built_in
+        .into_iter()
+        .find(|name| *name == dimension.dimension_type)
+    {
+        name
+    } else if !dimension.has_skylight {
+        Dimension::THE_NETHER.dimension_type
+    } else if dimension.has_ceiling {
+        Dimension::OVERWORLD_CAVES.dimension_type
+    } else if dimension.has_fixed_time {
+        Dimension::THE_END.dimension_type
+    } else {
+        Dimension::OVERWORLD.dimension_type
+    }
+}
+
+/// The pre-1.16 dimension id (-1 nether, 0 overworld, 1 end): those clients only know the three built-in
+/// environments, so it follows the dimension TYPE.
+#[must_use]
+pub(super) fn legacy_dimension_id(dimension: &Dimension) -> i32 {
+    match legacy_dimension_type_name(dimension) {
+        "minecraft:the_nether" => -1,
+        "minecraft:the_end" => 1,
+        _ => 0,
+    }
+}
+
 /// Reads the current and previous game mode written by [`write_game_modes`].
 pub(super) fn read_game_modes(
     read: &mut &[u8],
@@ -105,11 +143,11 @@ impl PlayerSpawnData {
         if version >= &JavaMinecraftVersion::V_1_20_5 {
             write.write_var_int(&VarInt(self.dimension.id as i32))?;
         } else if version >= &JavaMinecraftVersion::V_1_16 {
-            write.write_string(self.dimension.minecraft_name)?;
+            write.write_string(legacy_dimension_type_name(&self.dimension))?;
         } else if version >= &JavaMinecraftVersion::V_1_9 {
-            write.write_i32_be(self.dimension.id as i32)?;
+            write.write_i32_be(legacy_dimension_id(&self.dimension))?;
         } else {
-            write.write_i8(self.dimension.id as i8)?;
+            write.write_i8(legacy_dimension_id(&self.dimension) as i8)?;
         }
         write.write_string(self.dimension.minecraft_name)?;
         write.write_i64_be(self.hashed_seed)?;

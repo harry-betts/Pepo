@@ -2530,10 +2530,12 @@ impl Player {
         }
 
         // Bedrock's dimension id is the client environment: follow the dimension type
-        let bedrock_dimension = match dimension.id {
-            id if id == Dimension::THE_NETHER.id => 1,
-            id if id == Dimension::THE_END.id => 2,
-            _ => 0,
+        let bedrock_dimension = if dimension.same_type_as(&Dimension::THE_NETHER) {
+            1
+        } else if dimension.same_type_as(&Dimension::THE_END) {
+            2
+        } else {
+            0
         };
         // Vanilla `setRespawnPosition` sends nothing to a Java client (the level spawn packet is the world's); only
         // Bedrock needs the player respawn position pushed.
@@ -5725,7 +5727,7 @@ impl Player {
                     ClientPlatform::Java(java) => {
                         let packet = CRespawn::new(
                             PlayerSpawnData::new(
-                                new_world.dimension.clone(),
+                                new_world.network_dimension(),
                                 biome::hash_seed(new_world.level.seed.0), // seed
                                 self.gamemode.load() as u8,
                                 self.previous_gamemode.load().map_or(-1, |gamemode| gamemode as i8),
@@ -5743,10 +5745,12 @@ impl Player {
                     }
                     ClientPlatform::Bedrock(bedrock) => {
                         // the client environment follows the dimension type
-                        let bedrock_dimension = match new_world.dimension.id {
-                            id if id == Dimension::THE_NETHER.id => 1,
-                            id if id == Dimension::THE_END.id => 2,
-                            _ => 0,
+                        let bedrock_dimension = if new_world.dimension.same_type_as(&Dimension::THE_NETHER) {
+                            1
+                        } else if new_world.dimension.same_type_as(&Dimension::THE_END) {
+                            2
+                        } else {
+                            0
                         };
                         let pos_f32 = Vector3::new(position.x as f32, position.y as f32, position.z as f32);
                         let change_dim_packet = pumpkin_protocol::bedrock::client::CChangeDimension {

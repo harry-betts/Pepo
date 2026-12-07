@@ -29,7 +29,8 @@ use crate::world::{World, WorldPortal};
 const DIMENSION_REGISTRY: &str = "minecraft:dimension";
 const DIMENSION_TYPE_REGISTRY: &str = "minecraft:dimension_type";
 
-/// Built-in dimension types by key: their data is generated, their network id is the generated `id`.
+/// Built-in dimension types by key: their data is generated. Their network id is their index in the merged registry
+/// (data-pack types sort in front of them in vanilla's order), looked up again when a packet is sent.
 const BUILT_IN_TYPES: [&Dimension; 4] = [
     &Dimension::OVERWORLD,
     &Dimension::OVERWORLD_CAVES,
@@ -92,7 +93,12 @@ fn json_color(value: &Value) -> Option<i32> {
 }
 
 /// A data-pack `dimension_type` (the fields and environment attribute defaults of `tools/pumpkin-codegen/src/dimension.rs`).
-fn dimension_type_from_json(json: &Value, id: u8, level_key: &'static str) -> Option<Dimension> {
+fn dimension_type_from_json(
+    json: &Value,
+    id: u8,
+    level_key: &'static str,
+    type_key: &'static str,
+) -> Option<Dimension> {
     let attrs = json.get("attributes");
     let attr = |key: &str| attrs.and_then(|a| a.get(key));
     let attr_f32 = |key: &str| attr(key).and_then(Value::as_f64).map(|f| f as f32);
@@ -136,6 +142,9 @@ fn dimension_type_from_json(json: &Value, id: u8, level_key: &'static str) -> Op
     Some(Dimension {
         id,
         minecraft_name: level_key,
+        dimension_type: type_key,
+        // a required field of vanilla's `DimensionType` codec
+        has_ender_dragon_fight: json.get("has_ender_dragon_fight").and_then(json_bool)?,
         fixed_time,
         has_fixed_time: json
             .get("has_fixed_time")
@@ -199,7 +208,7 @@ fn resolve_dimension_type(
     let id = u8::try_from(index).ok()?;
     if let Some(built_in) = BUILT_IN_TYPES
         .iter()
-        .find(|d| d.minecraft_name == type_key)
+        .find(|d| d.dimension_type == type_key)
     {
         // a data pack may override a built-in type; the built-in data is used then (the generated table)
         let mut dimension = (*built_in).clone();
@@ -211,7 +220,7 @@ fn resolve_dimension_type(
     let json = pumpkin_world::world_info::data_files::nbt_tag_to_json(
         &pumpkin_nbt::tag::NbtTag::Compound(nbt),
     );
-    dimension_type_from_json(&json, id, level_key)
+    dimension_type_from_json(&json, id, level_key, leak(&type_key))
 }
 
 /// Whether Pumpkin has a generator for this `LevelStem` generator (see the module docs).

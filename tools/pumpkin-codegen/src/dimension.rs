@@ -25,6 +25,8 @@ pub struct Dimension {
     pub has_skylight: bool,
     /// Whether this dimension has a bedrock ceiling (e.g. the Nether).
     pub has_ceiling: bool,
+    /// Whether a level of this type runs an ender dragon fight (vanilla `DimensionType.hasEnderDragonFight`).
+    pub has_ender_dragon_fight: bool,
     /// Ambient light level added to all blocks, bypassing the normal sky/block-light calculation.
     pub ambient_light: f32,
     /// Coordinate scale factor mapping a position in this dimension to overworld coordinates.
@@ -212,6 +214,7 @@ pub fn build() -> TokenStream {
         let logical_height = dim.logical_height;
         let has_skylight = dim.has_skylight;
         let has_ceiling = dim.has_ceiling;
+        let has_ender_dragon_fight = dim.has_ender_dragon_fight;
 
         // normalize infiniburn to always have namespace
         let infiniburn = if dim.infiniburn.contains(':') {
@@ -293,6 +296,8 @@ pub fn build() -> TokenStream {
             pub const #format_name: Self = Self {
                 id: #id,
                 minecraft_name: #minecraft_name,
+                dimension_type: #minecraft_name,
+                has_ender_dragon_fight: #has_ender_dragon_fight,
                 fixed_time: #fixed_time,
                 has_fixed_time: #has_fixed_time,
                 has_skylight: #has_skylight,
@@ -381,8 +386,16 @@ pub fn build() -> TokenStream {
 
         #[derive(Debug, Clone)]
         pub struct Dimension {
+            /// Network id of the dimension TYPE: its index in the `minecraft:dimension_type` registry. The built-in
+            /// constants hold the vanilla-only index; data packs can add types before them (vanilla sorts the registry),
+            /// so the id sent to a client is looked up in the synced registry by `dimension_type`.
             pub id: u8,
+            /// The level key (vanilla `Level.dimension()`), e.g. `minecraft:overworld` or a data-pack `ns:path`.
             pub minecraft_name: &'static str,
+            /// The dimension TYPE key (vanilla `LevelStem.type()`): equals `minecraft_name` for the built-in constants.
+            pub dimension_type: &'static str,
+            /// Vanilla `DimensionType.hasEnderDragonFight`.
+            pub has_ender_dragon_fight: bool,
             pub fixed_time: Option<i64>,
             pub has_fixed_time: bool,
             pub has_skylight: bool,
@@ -424,6 +437,14 @@ pub fn build() -> TokenStream {
                     #name_to_type
                     _ => crate::dimension_registry::custom_dimension(name),
                 }
+            }
+
+            /// Whether both have the same dimension TYPE (vanilla `dimensionType()` identity), unlike `==`, which
+            /// compares the level key.
+            #[inline]
+            #[must_use]
+            pub fn same_type_as(&self, other: &Self) -> bool {
+                self.dimension_type == other.dimension_type
             }
 
             #[inline]

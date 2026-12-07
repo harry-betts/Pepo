@@ -4,7 +4,9 @@ use pumpkin_util::version::JavaMinecraftVersion;
 
 use crate::{
     ClientPacket, ServerPacket, VarInt,
-    java::client::play::player_spawn_data::PlayerSpawnData,
+    java::client::play::player_spawn_data::{
+        PlayerSpawnData, legacy_dimension_id, legacy_dimension_type_name,
+    },
     ser::{NetworkReadExt, NetworkWriteExt, ReadingError, WritingError},
 };
 
@@ -47,11 +49,7 @@ impl ClientPacket for CRespawn {
         let v1_20_2 = *version >= JavaMinecraftVersion::V_1_20_2;
 
         if !v1_16 {
-            let legacy_dim_id: i32 = match self.player_spawn_info.dimension.minecraft_name {
-                "minecraft:the_nether" => -1,
-                "minecraft:the_end" => 1,
-                _ => 0,
-            };
+            let legacy_dim_id: i32 = legacy_dimension_id(&self.player_spawn_info.dimension);
             write.write_i32_be(legacy_dim_id)?;
             if v1_15 {
                 write.write_i64_be(self.player_spawn_info.hashed_seed)?;
@@ -75,12 +73,13 @@ impl ClientPacket for CRespawn {
             if v1_16_2 && *version < JavaMinecraftVersion::V_1_19 {
                 let dim_type_compound = crate::java::client::play::login::get_dimension_type_nbt(
                     *version,
-                    self.player_spawn_info.dimension.minecraft_name,
+                    legacy_dimension_type_name(&self.player_spawn_info.dimension),
                 );
                 let dim_bytes = pumpkin_nbt::Nbt::new(String::new(), dim_type_compound).write();
                 write.write_all(&dim_bytes)?;
             } else {
-                write.write_string(self.player_spawn_info.dimension.minecraft_name)?;
+                // 1.16 - 1.16.1 and 1.19 - 1.20.1: the dimension TYPE identifier
+                write.write_string(legacy_dimension_type_name(&self.player_spawn_info.dimension))?;
             }
             write.write_string(self.player_spawn_info.dimension.minecraft_name)?;
             write.write_i64_be(self.player_spawn_info.hashed_seed)?;
