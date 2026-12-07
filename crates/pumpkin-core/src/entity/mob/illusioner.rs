@@ -10,7 +10,6 @@ use pumpkin_util::difficulty::Difficulty;
 
 use crate::entity::ai::behavior::fleeing::{self, Flee};
 use crate::entity::ai::behavior::hunting::{self, Hunt};
-use crate::entity::ai::control::LookControlTrait;
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::mob::equipment::RegionalDifficulty;
 use crate::entity::mob::evoker::IllagerSpell;

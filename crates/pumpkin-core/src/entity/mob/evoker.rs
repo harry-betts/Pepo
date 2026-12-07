@@ -11,7 +11,6 @@ use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::ai::behavior::fleeing::{self, Flee};
 use crate::entity::ai::behavior::hunting::{self, Hunt};
-use crate::entity::ai::control::LookControlTrait;
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::{
     Entity, EntityBase,

@@ -1,7 +1,6 @@
 use rand::RngExt;
 
 use super::{Controls, Goal};
-use crate::entity::EntityBase;
 use crate::entity::ai::goal::melee_attack::MeleeAttackGoal;
 use crate::entity::mob::Mob;
 use crate::plugin::api::events::entity::entity_target::TargetReason;

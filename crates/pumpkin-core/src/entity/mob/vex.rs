@@ -15,7 +15,7 @@ use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
-use crate::entity::ai::control::{Control, LookControlTrait, MoveControlTrait};
+use crate::entity::ai::control::{Control, MoveControlTrait};
 use crate::entity::ai::goal::to_goal_ticks;
 use crate::entity::ai::goal::track_target::TrackTargetGoal;
 use crate::entity::ai::goal::{Controls, Goal};

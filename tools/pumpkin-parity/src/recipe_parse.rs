@@ -58,7 +58,7 @@ fn cat(c: &RecipeCategoryTypes) -> &'static str {
 fn canon(type_name: &str, recipe: &DynamicRecipe) -> Value {
     let mut o = Map::new();
     o.insert("t".into(), json!(format!("minecraft:{type_name}")));
-    let mut common = |o: &mut Map<String, Value>, c: &RecipeCategoryTypes, g: &Option<String>| {
+    let common = |o: &mut Map<String, Value>, c: &RecipeCategoryTypes, g: &Option<String>| {
         o.insert("cat".into(), json!(cat(c)));
         o.insert("grp".into(), json!(g.clone().unwrap_or_default()));
     };
