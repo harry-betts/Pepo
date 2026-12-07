@@ -1,0 +1,173 @@
+"""Live L3 row scenarios, progression / command family (vanilla 26.3 server vs Pumpkin): PLAYER-09, PROG-01, PROG-06, CMD-01, CMD-10.
+Written code-only (2026-12-07, never run): expect harness tuning on the first run."""
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[0]))
+sys.path.insert(0, str(HERE))
+import live_lib as L  # noqa: E402
+import live_l3_scn_blocks as B  # noqa: E402
+
+NAME = "live_l3_scn_prog"
+AREA = "L3 row scenarios: advancement rewards and stats, remaining triggers, tab list, spreadplayers, place and test commands (live)"
+
+give, U, floor, use_on, cmd_at, env, has, quiet = B.give, B.U, B.floor, B.use_on, B.cmd_at, B.env, B.has, B.quiet
+STILL = "NoAI:1b,PersistenceRequired:1b,Silent:1b"
+
+
+def _adv(trigger, conditions=None, rewards=None, display=None):
+    d = {"criteria": {"c": {"trigger": "minecraft:" + trigger, **({"conditions": conditions} if conditions else {})}}}
+    if rewards:
+        d["rewards"] = rewards
+    if display:
+        d["display"] = {"icon": {"id": "minecraft:stone"}, "title": display, "description": "d", "announce_to_chat": True}
+    return json.dumps(d)
+
+
+PLAIN = {"hook": "fishing_rod_hooked", "chan": "channeled_lightning", "interact": "player_interacted_with_entity",
+         "potion": "brewed_potion", "enter": "enter_block", "bed": "slept_in_bed", "bred": "bred_animals", "use": "using_item",
+         "consume": "consume_item", "hero": "hero_of_the_village", "hurt": "player_hurt_entity", "killed": "player_killed_entity",
+         "bucket": "filled_bucket", "enchant": "enchanted_item", "ender": "used_ender_eye", "target": "target_hit",
+         "slide": "slide_down_block", "shear": "player_sheared_equipment", "trade": "villager_trade", "fall": "fall_after_explosion"}
+
+DATAPACKS = {"scn_prog": {
+    "pack.mcmeta": json.dumps({"pack": {"description": "scn_prog", "min_format": 121, "max_format": 121}}),
+    "data/scn/advancement/reward.json": _adv("impossible", rewards={"experience": 37, "recipes": ["minecraft:cake"],
+                                                                     "loot": ["scn:gift"], "function": "scn:done"}, display="Reward"),
+    "data/scn/advancement/auto.json": _adv("inventory_changed", {"items": [{"items": "minecraft:emerald"}]}, {"experience": 5}, "Auto"),
+    "data/scn/loot_table/gift.json": json.dumps({"type": "minecraft:advancement_reward", "pools": [{"rolls": 1, "entries": [
+        {"type": "minecraft:item", "name": "minecraft:diamond", "functions": [{"function": "minecraft:set_count", "count": 3}]}]}]}),
+    "data/scn/function/done.mcfunction": "give @s apple 2\n",
+    **{f"data/scn/advancement/{k}.json": _adv(t) for k, t in PLAIN.items()},
+}}
+
+
+def player09_advancement_rewards_and_stats(S):
+    """PLAYER-09: an advancement's rewards at runtime (experience, recipes, loot, function), a criterion met by play (picking up an
+    emerald), revoke and grant again, and statistics counted by mining, crafting, dropping and jumping."""
+    S.rules(**quiet(show_advancement_messages=True))
+    floor(S)
+    bot = S.bot("Pa", 0.5, 0, 0.5, yaw=0)
+    stats = ("minecraft.mined:minecraft.stone", "minecraft.broken:minecraft.wooden_pickaxe", "minecraft.dropped:minecraft.apple",
+             "minecraft.picked_up:minecraft.emerald", "minecraft.custom:minecraft.drop")
+    for i, c in enumerate(stats):
+        S.cmd(f"scoreboard objectives add p9_{S.idx}_{i} {c}", tick=1)
+    S.cmd("advancement grant {bot:Pa} only scn:reward", tick=4)
+    S.cmd("advancement grant {bot:Pa} only scn:reward", tick=8)
+    S.cmd("execute positioned {x0} {y0} {z0} run summon item ~.5 ~ ~.5 {Item:{id:\"minecraft:emerald\",count:2}}", tick=12)
+    S.at(70, lambda T: (T.bot(bot).hotbar(0), T.bot(bot).drop()))
+    S.block(0, 0, 2, "stone")
+    give(S, bot, "hotbar.1", "wooden_pickaxe[damage=58]", tick=72)
+    X, Y, Z = S.abs(0, 0, 2)
+    S.at(74, lambda T: (T.bot(bot).hotbar(1), T.bot(bot).look_at(X + .5, Y + .5, Z + .5), T.bot(bot).dig(X, Y, Z, 2, 0)))
+    S.at(120, lambda T: T.bot(bot).dig(X, Y, Z, 2, 3))
+    S.cmd("advancement revoke {bot:Pa} only scn:reward", tick=125)
+    for i in range(len(stats)):
+        B.store_probe(S, 130 + i, "result", f"run scoreboard players get {{bot:Pa}} p9_{S.idx}_{i}")
+    S.record(bot, "XpTotal", "recipeBook.recipes", "Inventory", mode="final")
+    S.watch(bot, None, events=("system_chat",))
+
+
+def prog01_remaining_triggers(S):
+    """PROG-01 (B62 leftovers): `fishing_rod_hooked`, `channeled_lightning`, `player_interacted_with_entity`, `enter_block`,
+    `slept_in_bed`, `consume_item`, `using_item`, `player_hurt_entity`, `player_killed_entity`, `filled_bucket`,
+    `player_sheared_equipment` (and `channeled_lightning` staying ungranted): granted or not after each action."""
+    S.rules(**quiet(time=13000))
+    floor(S)
+    bot = S.bot("Pb", 0.5, 0, 0.5, yaw=0, pitch=0)
+    cow = S.summon("cow", 0.5, 0, 3.5, STILL + ",Invulnerable:1b")
+    sheep = S.summon("sheep", 3.5, 0, 0.5, STILL)
+    zombie = S.summon("zombie", -2.5, 0, 0.5, STILL)
+
+    def act(tick, slot, item, fn):
+        give(S, bot, f"hotbar.{slot}", item, tick=tick)
+        S.at(tick + 2, lambda T: (T.bot(bot).hotbar(slot), fn(T)))
+
+    act(4, 0, "fishing_rod", lambda T: (T.bot(bot).look_at_entity(T.eid(cow)), T.bot(bot).use_item()))
+    S.at(20, lambda T: T.bot(bot).use_item())
+    act(24, 1, "shears", lambda T: (T.bot(bot).look_at_entity(T.eid(sheep)), T.bot(bot).interact(T.eid(sheep))))
+    act(30, 2, "golden_apple", lambda T: (T.bot(bot).look(0, -30), T.bot(bot).use_item()))
+    act(80, 3, "iron_sword", lambda T: (T.bot(bot).look_at_entity(T.eid(zombie)), T.bot(bot).attack(T.eid(zombie))))
+    S.cmd("damage %s 1000 minecraft:player_attack by {bot:Pb}" % U(zombie), tick=90)
+    S.block(5, -1, 2, "water")
+    act(94, 4, "bucket", lambda T: (T.bot(bot).look_at(S.ox + 5.5, L.Y0 - .1, S.oz + 2.5), T.bot(bot).use_item()))
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~ cobweb", tick=100)
+    S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~ air", tick=106)
+    S.block(0, 0, -3, "red_bed[part=foot,facing=north]")
+    S.block(0, 0, -4, "red_bed[part=head,facing=north]")
+    S.cmd("kill @e[type=zombie,distance=..1]", tick=108)
+    use_on(S, bot, 112, 0, 0, -3)
+    for k in ("hook", "chan", "interact", "enter", "bed", "consume", "use", "hurt", "killed", "bucket", "shear"):
+        has(S, 130, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k)
+
+
+def prog06_team_ordering_and_columns(S):
+    """PROG-06: what the tab list is told: team creation with colour, prefix and collision options, joining and leaving, list order
+    objective, display objective in the list slot, game mode column change, header via `/team modify displayName`, and the skin
+    properties of offline players (none)."""
+    S.rules(**quiet())
+    floor(S)
+    a = S.bot("Pc", 0.5, 0, 0.5)
+    S.bot("Pd", 3.5, 0, 0.5)
+    obj, team = f"p6_{S.idx}", f"t{S.idx}"
+    cmds = (f"team add z{team}", f"team add a{team}", f"team modify z{team} color red", f"team modify a{team} prefix \"[A] \"",
+            f"team join z{team} {{bot:Pc}}", f"team join a{team} {{bot:Pd}}", f"team join a{team} {{bot:Pc}}",
+            f"scoreboard objectives add {obj} dummy", f"scoreboard objectives setdisplay list {obj}",
+            f"scoreboard players set {{bot:Pc}} {obj} 5", f"scoreboard players display name {{bot:Pc}} {obj} \"X\"",
+            "gamemode spectator {bot:Pd}", "gamemode survival {bot:Pd}", f"team leave {{bot:Pc}}", f"team remove a{team}",
+            "scoreboard objectives setdisplay list")
+    for i, c in enumerate(cmds):
+        S.cmd(c, tick=4 + 3 * i)
+    S.watch(a, None, events=("set_player_team", "set_objective", "set_display_objective", "set_score", "reset_score", "player_info_update"))
+
+
+def cmd01_spreadplayers(S):
+    """CMD-01 (`/spreadplayers`): both modes (teams or not) and `under <maxHeight>`: success, number spread, every entity inside the
+    range, minimum distance kept, nobody above the height cap; impossible spreads fail."""
+    S.rules(**quiet())
+    floor(S, -24, -24, 24, 24)
+    S.bot("Pe", 0.5, 0, 22.5, gamemode="spectator")
+    S.fill(-12, 6, -12, 12, 6, 12, "glass")
+    hs = [S.summon("armor_stand", i, 0, -20, 'Tags:["sp%d"]' % S.idx) for i in range(8)]
+    sel = "@e[tag=sp%d]" % S.idx
+    B.store_probe(S, 4, "result", f"run spreadplayers ~ ~ 3 10 false {sel}")
+    env(S, 6, f"execute positioned ~ ~7 ~ if entity @e[tag=sp{S.idx},distance=..16]", 1, 8, "top")
+    B.store_probe(S, 10, "result", f"run spreadplayers ~ ~ 3 10 under {L.Y0 + 5} true {sel}")
+    env(S, 12, f"execute if entity @e[tag=sp{S.idx},x={S.ox - 11},y={L.Y0},z={S.oz - 11},dx=22,dy=3,dz=22]", 8, 8, "in")
+    for h in hs:
+        B.store_probe(S, 14, "success", f"as {U(h)} at @s unless entity @e[tag=sp{S.idx},distance=0.01..2.9]")
+    B.store_probe(S, 18, "success", f"run spreadplayers ~ ~ 50 5 false {sel}")
+    B.store_probe(S, 20, "success", f"run spreadplayers ~ ~ 3 10 under -64 false {sel}")
+
+
+def cmd10_place_and_test(S):
+    """CMD-10: success of `/place jigsaw`, `/place structure`, `/place feature` (and failures for unknown ids and unloaded positions),
+    the blocks a placed igloo leaves, and the `/test` sub commands (create, locate, clearall, run of a missing test, stop)."""
+    S.rules(**quiet())
+    floor(S, -24, -8, 24, 24)
+    S.extent = (-32, -32, 48, 48)
+    S.bot("Pf", 0.5, 0, -6.5, gamemode="creative")
+    cmds = ("place jigsaw minecraft:village/common/animals minecraft:bottom 1 ~-16 ~ ~12",
+            "place jigsaw minecraft:bastion/starts minecraft:bottom 2 ~-16 ~20 ~12",
+            "place structure minecraft:igloo ~8 ~ ~12", "place structure minecraft:nothing ~ ~ ~",
+            "place structure minecraft:igloo 1000000 100 1000000", "place feature minecraft:oak ~ ~ ~16",
+            "place feature minecraft:nothing ~ ~ ~", "place jigsaw minecraft:empty minecraft:bottom 1 ~ ~ ~",
+            f"test create parity:scn{S.idx} 3", "test clearthat 5", "test locate parity:none", "test run parity:none", "test stop",
+            "test clearall 8")
+    for i, c in enumerate(cmds):
+        B.store_probe(S, 6 + 4 * i, "success", "run " + c)
+
+
+SCENARIOS = [
+    ("player09_advancement_rewards_and_stats", player09_advancement_rewards_and_stats, 138),
+    ("prog01_remaining_triggers", prog01_remaining_triggers, 134),
+    ("prog06_team_ordering_and_columns", prog06_team_ordering_and_columns, 56),
+    ("cmd01_spreadplayers", cmd01_spreadplayers, 24),
+    ("cmd10_place_and_test", cmd10_place_and_test, 64),
+]
+
+
+def run(lab, fresh=False, show=8):
+    return L.run_corpus(lab, sys.modules[__name__], fresh, show)

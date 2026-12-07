@@ -1,4 +1,4 @@
-"""L2 structure evidence per structure family (STRU-03, 04, 06, 07, 09, 10, 11, 12): the structure start corpus of
+"""L2 structure evidence per structure family (STRU-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 12): the structure start corpus of
 `structure_starts` (vanilla `StructuresOracle` vs the Pumpkin `structures` probe: id, bounding box and piece count of every
 start of every chunk in five seed/dimension windows) split by family, plus an isolated block comparison of the start chunk of up to
 three starts of each family (`worldgen_features` machinery: vanilla `FeaturesOracle` decorates only that chunk, Pumpkin the
@@ -29,6 +29,9 @@ NAME = "l2_stru"
 AREA = "L2 structure starts, boxes, piece counts and start-chunk blocks per structure family (vanilla vs Pumpkin)"
 
 FAMILIES = [
+    ("STRU-01", "village", ("village",)),
+    ("STRU-02", "outpost", ("pillager_outpost",)),
+    ("STRU-08", "fortress_bastion", ("fortress", "bastion_remnant")),
     ("STRU-03", "mansion", ("mansion",)),
     ("STRU-04", "ocean", ("monument", "ocean_ruin", "shipwreck", "buried_treasure")),
     ("STRU-06", "mineshaft", ("mineshaft",)),

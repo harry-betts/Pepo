@@ -567,6 +567,16 @@ for _name in ("respawn", "set_default_spawn_position", "change_difficulty", "ini
 DECODERS["set_time"] = set_time
 
 
+def light_update(b, ctx):
+    """Only the chunk is compared (masks and nibble arrays depend on what each side already sent)."""
+    d = {"chunk": (b.varint(), b.varint())}
+    b.rest()
+    return d
+
+
+DECODERS.setdefault("light_update", light_update)
+
+
 def decode(name, payload, ctx):
     f = DECODERS.get(name)
     if f is None:
