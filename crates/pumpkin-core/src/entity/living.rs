@@ -3644,7 +3644,7 @@ impl LivingEntity {
                 killer_player.trigger_advancement(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilledEntity {
                         entity_type_resource: criterion_key,
-                        head_item: Some(head_item),
+                        head_item: Some(crate::entity::player::advancement::trigger::HeadItem(head_item)),
                     },
                 );
 
