@@ -295,7 +295,8 @@ pub enum AdvancementCondition {
         num_bees_inside: Option<i32>,
     },
     ChanneledLightning {
-        victim_type: Option<&'static str>,
+        /// One entry per victim predicate; `None` is a predicate without an entity type.
+        victims: &'static [Option<&'static str>],
     },
     LightningStrike {
         bystander_type: Option<&'static str>,

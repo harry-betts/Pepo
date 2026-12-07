@@ -1487,7 +1487,7 @@ pub enum CriterionConditions {
         num_bees_inside: Option<i32>,
     },
     ChanneledLightning {
-        victim_type: Option<String>,
+        victims: Vec<Option<String>>,
     },
     LightningStrike {
         bystander_type: Option<String>,
@@ -1898,8 +1898,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 block: block.map(ToString::to_string),
                 num_bees_inside,
             },
-            AC::ChanneledLightning { victim_type } => Self::ChanneledLightning {
-                victim_type: victim_type.map(ToString::to_string),
+            AC::ChanneledLightning { victims } => Self::ChanneledLightning {
+                victims: victims.iter().map(|v| v.map(ToString::to_string)).collect(),
             },
             AC::LightningStrike {
                 bystander_type,
@@ -2330,17 +2330,23 @@ impl CriterionConditions {
                     .map(|v| v as i32),
             },
             "minecraft:channeled_lightning" => Self::ChanneledLightning {
-                victim_type: val
+                victims: val
                     .get("victims")
                     .and_then(|v| v.as_array())
-                    .and_then(|a| a.first())
-                    .and_then(|e| e.get("predicate"))
-                    .and_then(|p| {
-                        p.get("minecraft:entity_type")
-                            .or_else(|| p.get("entity_type"))
+                    .map(|a| {
+                        a.iter()
+                            .map(|e| {
+                                e.get("predicate")
+                                    .and_then(|p| {
+                                        p.get("minecraft:entity_type")
+                                            .or_else(|| p.get("entity_type"))
+                                    })
+                                    .and_then(|v| v.as_str())
+                                    .map(ToString::to_string)
+                            })
+                            .collect()
                     })
-                    .and_then(|v| v.as_str())
-                    .map(ToString::to_string),
+                    .unwrap_or_default(),
             },
             "minecraft:lightning_strike" => {
                 let bystander_type = val

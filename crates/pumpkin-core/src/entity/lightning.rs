@@ -270,38 +270,35 @@ impl EntityBase for LightningBoltEntity {
                 Vector3::new(pos.x + 3.0, pos.y + 9.0, pos.z + 3.0),
             );
 
-            let entities = world.get_all_at_box(&damage_box);
+            // vanilla `LightningBolt.tick`: `getEntities(this, box, Entity::isAlive)`; every one of them is struck on every
+            // tick with `life >= 0` (the hurt cooldown limits the damage). `lambda$tick$0` (not yet hit) only selects the
+            // `lightning_strike` bystanders.
+            let victims: Vec<_> = world
+                .get_all_at_box(&damage_box)
+                .into_iter()
+                .filter(|e| {
+                    let en = e.get_entity();
+                    en.entity_id != entity.entity_id
+                        && !en.is_removed()
+                        && e.get_living_entity().is_none_or(|l| l.health.load() > 0.0)
+                })
+                .collect();
+            for victim in &victims {
+                victim.on_lightning_strike(victim.as_ref(), self);
+            }
             if let Ok(mut hit_guard) = self.hit_entities.lock() {
-                for hit_entity in entities {
-                    if hit_entity.get_entity().entity_id == entity.entity_id {
-                        continue;
-                    }
-                    if hit_entity.get_entity().is_removed() {
-                        continue;
-                    }
-                    let hit_id = hit_entity.get_entity().entity_id;
-                    // vanilla `LightningBolt.tick` selects `isAlive() && !hitEntities.contains(e)` (bytecode
-                    // `lambda$tick$0`): an entity is struck once per bolt, not on every flash tick
-                    let first_hit = hit_guard.insert(hit_id);
-                    if !first_hit {
-                        continue;
-                    }
-                    hit_entity.on_lightning_strike(hit_entity.as_ref(), self);
-                    if let Some(player) = self.get_cause()
-                    {
-                        {
-                            let type_name = format!(
-                                "minecraft:{}",
-                                hit_entity.get_entity().entity_type.resource_name
-                            );
-                            player.trigger_advancement(
-                                crate::entity::player::advancement::trigger::AdvancementTrigger::ChanneledLightning {
-                                    victim_type: type_name.clone(),
-                                },
-                            );
-                        }
-                    }
-                }
+                hit_guard.extend(victims.iter().map(|v| v.get_entity().entity_id));
+            }
+            // `channeled_lightning` fires once per tick with the whole list
+            if let Some(player) = self.get_cause() {
+                player.trigger_advancement(
+                    crate::entity::player::advancement::trigger::AdvancementTrigger::ChanneledLightning {
+                        victim_types: victims
+                            .iter()
+                            .map(|v| format!("minecraft:{}", v.get_entity().entity_type.resource_name))
+                            .collect(),
+                    },
+                );
             }
         }
     }

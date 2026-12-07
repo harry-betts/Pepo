@@ -193,10 +193,15 @@ impl CrafterBlock {
             Self::dispense_item(world, pos, crafter, &mut result_stack, props.orientation);
 
             let recipe_id = format!("minecraft:{}", result_stack.item.registry_key);
-            let check_pos = pos.to_f64();
+            // vanilla: every player whose box intersects `AABB.ofSize(centre, 17, 17, 17)`
+            let center = pos.to_f64().add_raw(0.0, 0.5, 0.0);
+            let range = pumpkin_util::math::boundingbox::BoundingBox::new(
+                center.add_raw(-8.5, -8.5, -8.5),
+                center.add_raw(8.5, 8.5, 8.5),
+            );
             let players = world.players.load();
             for player in players.iter() {
-                if player.position().squared_distance_to_vec(&check_pos) <= 25.0 {
+                if player.living_entity.entity.bounding_box.load().intersects(&range) {
                     player.trigger_advancement(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::CrafterRecipeCrafted {
                             recipe_id: recipe_id.clone(),

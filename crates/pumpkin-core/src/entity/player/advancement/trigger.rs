@@ -148,7 +148,7 @@ pub enum AdvancementTrigger {
         num_bees_inside: i32,
     },
     ChanneledLightning {
-        victim_type: String,
+        victim_types: Vec<String>,
     },
     LightningStrike {
         bystander_type: Option<String>,
@@ -979,11 +979,16 @@ impl Player {
                 });
             }
 
-            AdvancementTrigger::ChanneledLightning { victim_type } => {
+            AdvancementTrigger::ChanneledLightning { victim_types } => {
                 self.trigger_criterion_event("minecraft:channeled_lightning", |cond| match cond {
-                    CriterionConditions::ChanneledLightning { victim_type: req } => req
-                        .as_ref()
-                        .is_none_or(|r| predicate::matches_id(r, &victim_type)),
+                    // vanilla `ChanneledLightningTrigger.matches`: every predicate needs some victim that passes it
+                    CriterionConditions::ChanneledLightning { victims: req } => {
+                        req.iter().all(|r| {
+                            victim_types
+                                .iter()
+                                .any(|v| r.as_ref().is_none_or(|r| predicate::matches_id(r, v)))
+                        })
+                    }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });

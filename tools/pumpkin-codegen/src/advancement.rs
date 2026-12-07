@@ -1683,18 +1683,25 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
             }
         }
         "minecraft:channeled_lightning" => {
-            let victim = val
+            let victims: Vec<TokenStream> = val
                 .get("victims")
                 .and_then(|v| v.as_array())
-                .and_then(|a| a.first())
-                .and_then(|e| e.get("predicate"))
-                .and_then(|p| {
-                    p.get("minecraft:entity_type")
-                        .or_else(|| p.get("entity_type"))
+                .map(|a| {
+                    a.iter()
+                        .map(|e| {
+                            opt_str_tokens(
+                                e.get("predicate")
+                                    .and_then(|p| {
+                                        p.get("minecraft:entity_type")
+                                            .or_else(|| p.get("entity_type"))
+                                    })
+                                    .and_then(|v| v.as_str()),
+                            )
+                        })
+                        .collect()
                 })
-                .and_then(|v| v.as_str());
-            let v_tok = opt_str_tokens(victim);
-            quote! { AdvancementCondition::ChanneledLightning { victim_type: #v_tok } }
+                .unwrap_or_default();
+            quote! { AdvancementCondition::ChanneledLightning { victims: &[#(#victims),*] } }
         }
         "minecraft:lightning_strike" => {
             let bystander = val
