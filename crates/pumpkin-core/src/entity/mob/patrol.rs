@@ -116,9 +116,11 @@ pub trait PatrollingMonster: Mob {
     fn write_patrol_nbt(&self, nbt: &mut NbtCompound) {
         let data = self.get_patrol_data();
         if let Some(target) = data.patrol_target.load() {
-            nbt.put_int("PatrolTargetX", target.0.x);
-            nbt.put_int("PatrolTargetY", target.0.y);
-            nbt.put_int("PatrolTargetZ", target.0.z);
+            // vanilla `storeNullable("patrol_target", BlockPos.CODEC)`
+            nbt.put(
+                "patrol_target",
+                pumpkin_nbt::tag::NbtTag::IntArray(vec![target.0.x, target.0.y, target.0.z]),
+            );
         }
         nbt.put_bool("PatrolLeader", data.patrol_leader.load(Ordering::Relaxed));
         nbt.put_bool("Patrolling", data.patrolling.load(Ordering::Relaxed));
@@ -126,11 +128,7 @@ pub trait PatrollingMonster: Mob {
 
     fn read_patrol_nbt(&self, nbt: &NbtCompound) {
         let data = self.get_patrol_data();
-        if let (Some(x), Some(y), Some(z)) = (
-            nbt.get_int("PatrolTargetX"),
-            nbt.get_int("PatrolTargetY"),
-            nbt.get_int("PatrolTargetZ"),
-        ) {
+        if let Some(&[x, y, z]) = nbt.get_int_array("patrol_target") {
             data.patrol_target
                 .store(Some(BlockPos(Vector3::new(x, y, z))));
         }

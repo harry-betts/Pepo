@@ -24,9 +24,11 @@ def env(S, tick, number_cmd, lo, hi, tag):
     return B4.in_range(S, tick, "run " + number_cmd, lo, hi, tag)
 
 
-def has(S, tick, expr):
-    """Probe = success of `execute ... <expr>` (scenario-relative `~`)."""
-    return store_probe(S, tick, "success", expr)
+def has(S, tick, expr, must=True):
+    """Probe = success of `execute ... <expr>` (scenario-relative `~`). The condition must hold on vanilla (else the pass is
+    vacuous and reported); `must=False` for the checks that are expected to fail."""
+    p = store_probe(S, tick, "success", expr)
+    return L.must_true(S, p) if must else p
 
 
 def watch_cells(S, bot, cells, **kw):
@@ -209,6 +211,39 @@ def blks05_structure_blocks(S):
     has(S, 32, "if block ~6 ~ ~5 barrier")
 
 
+def blks05_debug_stick_and_jigsaw(S):
+    """BLKS-05: the debug stick (left click selects the next property, right click cycles its value, both with an action bar
+    message) and the jigsaw screen's Generate button; both need game master rights: a creative player without them changes
+    nothing."""
+    S.rules(**quiet())
+    floor(S)
+    op = S.bot("Wj", 0.5, 0, 0.5, gamemode="creative")
+    other = S.bot("Wk", 8.5, 0, 0.5, gamemode="creative")
+    S.cmd("op {bot:Wj}", tick=1)
+    for x, bot in ((0, op), (8, other)):
+        S.block(x, 0, 3, "oak_stairs[facing=north]")
+        give(S, bot, "hotbar.0", "debug_stick")
+        X, Y, Z = S.abs(x, 0, 3)
+        aim = lambda T, bot=bot, X=X, Y=Y, Z=Z: T.bot(bot).look_at(X + .5, Y + .25, Z + .5)
+        for t, click in ((8, "left"), (14, "right"), (20, "left"), (26, "right")):
+            if click == "left":
+                S.at(t, lambda T, bot=bot, aim=aim, X=X, Y=Y, Z=Z: (aim(T), T.bot(bot).dig(X, Y, Z, 2, 0)))
+            else:
+                S.at(t, lambda T, bot=bot, aim=aim, X=X, Y=Y, Z=Z: (aim(T), T.bot(bot).use_item_on(X, Y, Z, 2)))
+    has(S, 30, "if block ~ ~ ~3 oak_stairs[facing=south,half=top]")
+    has(S, 30, "if block ~8 ~ ~3 oak_stairs[facing=north,half=bottom]")
+    jig = ('jigsaw[orientation=up_north]{name:"minecraft:empty",target:"minecraft:bottom",pool:"minecraft:village/common/iron_golem",'
+           'final_state:"minecraft:air",joint:"rollable"}')
+    for x, bot, t in ((-8, other, 34), (16, op, 40)):
+        S.block(x, 0, 8, jig)
+        X, Y, Z = S.abs(x, 0, 8)
+        S.at(t, lambda T, bot=bot, X=X, Y=Y, Z=Z: T.bot(bot).jigsaw_generate(X, Y, Z, 1, False))
+    has(S, 46, "positioned ~-8 ~ ~8 unless entity @e[type=iron_golem,distance=..4]")
+    has(S, 46, "positioned ~16 ~ ~8 if entity @e[type=iron_golem,distance=..4]")
+    watch_cells(S, op, [(0, 0, 3), (8, 0, 3)], events=("system_chat",))
+    S.record(op, "Inventory", mode="final")
+
+
 def conn08_world_events(S):
     """CONN-08: block events (piston, note block), level events (door, composter), sounds, particles of a command and the removal of
     a block entity, as the client receives them and which chunks get a light update when a light source is placed and removed."""
@@ -241,6 +276,7 @@ SCENARIOS = [
     ("blks03_jukebox_bell", blks03_jukebox_bell, 52),
     ("blks05_structure_blocks", blks05_structure_blocks, 36),
     ("conn08_world_events", conn08_world_events, 42),
+    ("blks05_debug_stick_and_jigsaw", blks05_debug_stick_and_jigsaw, 50),
 ]
 
 

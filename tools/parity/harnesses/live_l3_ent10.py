@@ -40,7 +40,8 @@ def entity05_tempt(S):
         S.record(h, "Pos", tol=0.05)
     ch = S.summon("chicken", 6.5, 0, 6.5, HOLD, label=f"tm_chicken_{S.idx}")
     p = probe(S, 0, x=-6.5, z=-8.5)
-    store(S, p, 80, "run execute if entity @e[type=chicken,distance=..5]", how="success", prefix=H + "positioned ~0.5 ~ ~0.5 run ")
+    store(S, p, 80, "run execute unless entity @e[type=chicken,distance=..5]", how="success", prefix=H + "positioned ~0.5 ~ ~0.5 run ")
+    L.must_true(S, p)
     S.record(ch, "Health", mode="final")
 
 
@@ -59,6 +60,8 @@ def entity05_avoid_zombie(S):
     S.cmd(H + f"execute as {U(z)} at @s store success entity {U(p1)} AbsorptionAmount float 1 if entity @e[type=villager,distance=12..]", tick=40)
     S.record(p0, "AbsorptionAmount", mode="final")
     S.record(p1, "AbsorptionAmount", mode="final")
+    L.must_true(S, p0)
+    L.must_true(S, p1)
     S.record(far, "Health", mode="final")
     S.record(v, "Health", mode="final")
 
@@ -92,13 +95,15 @@ def entity08_creeper_fuse(S):
     c = S.summon("creeper", 0.5, 1.0, 11.5, NOAI + ",ignited:1b,Fuse:30s,ExplosionRadius:3b", label=f"ce_c_{S.idx}")
     p = [probe(S, i, x=-6.5, z=-6.5) for i in range(4)]
     store(S, p[0], 29, "if entity " + U(c), how="success")
-    store(S, p[1], 32, "if entity " + U(c), how="success")
+    store(S, p[1], 32, "unless entity " + U(c), how="success")
     left = f"l{S.idx}"
     S.cmd(f"scoreboard objectives add {left} dummy", tick=0)
     S.cmd(H + f"execute store result score #removed {left} run fill ~-3 ~ ~8 ~3 ~3 ~14 minecraft:air replace minecraft:dirt", tick=40)
     S.cmd(f"scoreboard players set #all {left} 147", tick=40)
     S.cmd(f"scoreboard players operation #all {left} -= #removed {left}", tick=41)
     store(S, p[2], 42, f"run execute if score #all {left} matches 21..147", how="success")
+    for q in p[:3]:
+        L.must_true(S, q)
 
 
 def entity09_job_site_claim(S):
@@ -118,6 +123,8 @@ def entity09_job_site_claim(S):
     store(S, p[0], 290, 'if entity @e[type=villager,nbt={VillagerData:{profession:"minecraft:librarian"}},distance=..60]', how="result", prefix=H)
     store(S, p[1], 290, 'if entity @e[type=villager,nbt={VillagerData:{profession:"minecraft:none"}},distance=..60]', how="result", prefix=H)
     store(S, p[2], 690, 'if entity @e[type=villager,nbt={VillagerData:{profession:"minecraft:librarian"}},distance=..60]', how="result", prefix=H)
+    for q in p:
+        L.must_true(S, q)
 
 
 def entity10_warden_shrieker_summon(S):
@@ -137,9 +144,11 @@ def entity10_warden_shrieker_summon(S):
         S.at(t + 3, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).move(x=X, y=Y + 0.0625, z=Z, on_ground=True))
         S.cmd(H + "tp {bot:%s} ~0.5 ~ ~0.5" % bn(S, bot), tick=t + 40)
     p = [probe(S, i, x=-6.5, z=-6.5) for i in range(3)]
-    store(S, p[0], 600, "if entity @e[type=warden,distance=..40]", how="success", prefix=H)
+    store(S, p[0], 600, "unless entity @e[type=warden,distance=..40]", how="success", prefix=H)
     store(S, p[1], 1000, "if entity @e[type=warden,distance=..40]", how="success", prefix=H)
     store(S, p[2], 1000, "if entity @e[type=warden,distance=..40]", how="result", prefix=H)
+    for q in p:
+        L.must_true(S, q)
     S.watch(bot, None, S.blk(4, 0, 2), S.blk(6, 0, 2), events=("sound",), event_ignore=("pitch", "seed", "pos"))
 
 
@@ -148,7 +157,7 @@ def _count_probe(S, idx, tick, selector, lo, hi, obj, prefix=H):
     p = probe(S, idx, x=-6.5, z=-8.5)
     S.cmd(prefix + f"execute store result score #n{idx} {obj} if entity {selector}", tick=tick)
     store(S, p, tick + 1, f"run execute if score #n{idx} {obj} matches {lo}..{hi}", how="success")
-    return p
+    return L.must_true(S, p)
 
 
 _VILLAGE_JOBS = [("composter", "farmer", 3), ("lectern[facing=south]", "librarian", -3), ("loom[facing=south]", "shepherd", 6), ("blast_furnace[facing=south]", "armorer", -6)]
@@ -211,13 +220,15 @@ def entity10_raid_victory_by_commands(S):
         S.cmd("execute positioned {x0} {y0} {z0} run kill @e[type=#minecraft:raiders,distance=..100]", tick=t)
     p0 = probe(S, 0, x=-6.5, z=-8.5)
     p1 = probe(S, 1, x=-6.5, z=-8.5)
-    store(S, p0, 3590, "run execute if entity @e[type=#minecraft:raiders,distance=..120]", how="success", prefix="execute positioned {x0} {y0} {z0} run ")
-    store(S, p1, 3590, "run execute if entity @a[nbt={active_effects:[{id:\"minecraft:hero_of_the_village\"}]}]", how="success")
+    store(S, p0, 3590, "run execute unless entity @e[type=#minecraft:raiders,distance=..120]", how="success", prefix="execute positioned {x0} {y0} {z0} run ")
+    store(S, p1, 3590, "run execute unless entity @a[nbt={active_effects:[{id:\"minecraft:hero_of_the_village\"}]}]", how="success")
+    L.must_true(S, p0)
+    L.must_true(S, p1)
 
 
 def entity10_patrol_follow_leader(S):
     """ENTITY-10 (patrols): `PatrollingMonster` + `LongDistancePatrolGoal`. Four pillagers with `Patrolling:1b`, the first one the patrol leader with a
-    `PatrolTarget` 300 blocks south, the other three without a target: the leader walks in 10 block steps towards it and hands each waypoint to the
+    `patrol_target` 300 blocks south, the other three without a target: the leader walks in 10 block steps towards it and hands each waypoint to the
     companions within 16 blocks (`findPatrolCompanions`: `canJoinPatrol`), so at tick 100 at least three of the four are more than 8 blocks from
     the start (probe), the leader is one of them, all are still within 30 blocks of each other (cohesion), and a lone patrolling pillager 60 blocks
     away (no companion within 16 blocks) switches `Patrolling` off at once (`setPatrolling(false)` in `tick` when the navigation is done)."""
@@ -226,10 +237,10 @@ def entity10_patrol_follow_leader(S):
     S.bot("Pt", 0.5, 0, -28.5, yaw=0, gamemode="spectator")
     tx, ty, tz = S.abs(0, 0, 300)
     base = "PersistenceRequired:1b,Silent:1b,Patrolling:1b"
-    S.summon("pillager", 0.5, 0, -20.5, base + f",PatrolLeader:1b,PatrolTarget:[I;{tx},{ty},{tz}]", label=f"pt_l_{S.idx}")
+    S.summon("pillager", 0.5, 0, -20.5, base + f",PatrolLeader:1b,patrol_target:[I;{tx},{ty},{tz}]", label=f"pt_l_{S.idx}")
     for k, x in enumerate((-1.5, 2.5, 4.5)):
         S.summon("pillager", x, 0, -21.5, base, label=f"pt_f{k}_{S.idx}")
-    S.summon("pillager", 20.5, 0, 20.5, base + f",PatrolTarget:[I;{tx},{ty},{tz}]", label=f"pt_lone_{S.idx}")
+    S.summon("pillager", 20.5, 0, 20.5, base + f",patrol_target:[I;{tx},{ty},{tz}]", label=f"pt_lone_{S.idx}")
     obj = f"pf{S.idx}"
     S.cmd(f"scoreboard objectives add {obj} dummy", tick=0)
     at = "execute positioned {x0} {y0} {z0} run "

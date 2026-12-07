@@ -85,7 +85,9 @@ def biom06_fire_support(S):
     cmd_at(S, 6, "setblock ~6 ~ ~3 minecraft:stone")
     for dx in (0, 3, 6):
         for tick in (8, 30):
-            store_probe(S, tick, "success", f"if block ~{dx} ~1 ~3 #minecraft:fire")
+            # only the netherrack fire next to the water is still there before the water arrives (tick 8)
+            word = "if" if (dx, tick) == (3, 8) else "unless"
+            B4.want(S, tick, f"{word} block ~{dx} ~1 ~3 #minecraft:fire")
 
 
 def blks03_redstone_inputs(S):
@@ -98,15 +100,16 @@ def blks03_redstone_inputs(S):
     S.block(1, 0, 3, "comparator[facing=west]")
     S.block(4, -1, 3, "gold_block")
     S.block(4, 0, 3, "note_block")
-    for t in (6, 14, 22, 30):
+    for n, t in enumerate((6, 14, 22, 30)):
         cmd_at(S, t, "setblock ~ ~ ~4 minecraft:redstone_block")
         cmd_at(S, t + 4, "setblock ~ ~ ~4 minecraft:air")
-        store_probe(S, t + 3, "success", "if block ~ ~ ~3 minecraft:copper_bulb[lit=true]")
-        store_probe(S, t + 3, "success", "if block ~1 ~ ~3 minecraft:comparator[powered=true]")
+        word = "unless" if n % 2 else "if"          # the bulb toggles on every rising edge
+        B4.want(S, t + 3, f"{word} block ~ ~ ~3 minecraft:copper_bulb[lit=true]")
+        B4.want(S, t + 3, f"{word} block ~1 ~ ~3 minecraft:comparator[powered=true]")
     use_on(S, bot, 40, 4, 0, 3, 1)
-    store_probe(S, 44, "success", "if block ~4 ~ ~3 minecraft:note_block[note=1,instrument=bell]")
+    B4.want(S, 44, "if block ~4 ~ ~3 minecraft:note_block[note=1,instrument=bell]")
     cmd_at(S, 46, "setblock ~5 ~ ~3 minecraft:redstone_block")
-    store_probe(S, 48, "success", "if block ~4 ~ ~3 minecraft:note_block[powered=true]")
+    B4.want(S, 48, "if block ~4 ~ ~3 minecraft:note_block[powered=true]")
     S.watch(bot, None, events=("block_event",))
 
 

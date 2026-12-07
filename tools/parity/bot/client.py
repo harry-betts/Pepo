@@ -356,6 +356,10 @@ class Bot:
     def pick_block(self, x, y, z, include_data=False):
         self.send("pick_item_from_block", W().blockpos(x, y, z).bool(include_data).bytes())
 
+    def jigsaw_generate(self, x, y, z, levels=1, keep_jigsaws=False):
+        """The "Generate" button of the jigsaw block screen (ServerboundJigsawGeneratePacket)."""
+        self.send("jigsaw_generate", W().blockpos(x, y, z).varint(levels).bool(keep_jigsaws).bytes())
+
     def rename_item(self, name):
         self.send("rename_item", W().string(name).bytes())
 

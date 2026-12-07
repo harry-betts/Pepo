@@ -108,11 +108,12 @@ EVENT_WIDTH = int(os.environ.get("PARITY_EVENT_WIDTH", "240"))  # raise it to se
 class F:
     """A compared field. mode: "tick" (every tick, |a-b| <= tol), "final" (last tick only), "seq" (sequence of distinct
     values, timing ignored), "shift" (same sequence, each change within `shift` ticks), "random" (recorded, never
-    compared: an explicit exclusion that is printed with `reason`). `window=(t0, t1)` limits the ticks compared."""
+    compared: an explicit exclusion that is printed with `reason`). `window=(t0, t1)` limits the ticks compared. `must=True` (probes, see `must_true`): the vanilla value must
+    be non-zero at some tick, else it is a mismatch (a probe that is false on BOTH servers would compare equal)."""
 
-    def __init__(self, path, tol=0.0, mode="tick", shift=0, reason="", known="", window=None):
+    def __init__(self, path, tol=0.0, mode="tick", shift=0, reason="", known="", window=None, must=False):
         self.path, self.tol, self.mode, self.shift, self.reason, self.known = path, tol, mode, shift, reason, known
-        self.window = window
+        self.window, self.must = window, must
 
     def __repr__(self):
         return f"F({self.path!r}, tol={self.tol}, mode={self.mode})"
@@ -128,6 +129,24 @@ class Handle:
 
     def __repr__(self):
         return self.label
+
+
+def must_true(S, handle):
+    """Flag the latest record of probe `handle` as "must be true on vanilla" (`F.must`)."""
+    for h, f in reversed(S.records):
+        if h is handle:
+            f.must = True
+            return handle
+    raise ValueError(f"{S.name}: no record for {handle.label}")
+
+
+def vacuous(series_v, where):
+    """-> mismatch list when a `must` probe never held a non-zero value on vanilla."""
+    vals = [v for row in series_v.values() for v in row.values()]
+    if any((_num(v) or 0) != 0 for v in vals):
+        return []
+    last = series_v[max(series_v)] if series_v else {}
+    return [f"{where} VACUOUS: the probe is false on vanilla (the scenario does not test what it says): vanilla={str(last)[:80]}"]
 
 
 # ------------------------------------------------------------------------------------------------ scenario builder
@@ -1115,6 +1134,8 @@ def compare(scens, V, P):
             sv = {t: _select(V["trace"].get(t, {}), h.label, f.path) for t in ticks}
             sp = {t: _select(P["trace"].get(t, {}), h.label, f.path) for t in ticks}
             r = compare_series(sv, sp, f, ticks, f"{h.label}.{f.path}")
+            if f.must:
+                bad.extend(vacuous(sv, f"{h.label}.{f.path}"))      # never "known": the scenario itself is broken
             (kn if f.known else bad).extend(f"[{f.known}] {x}" if f.known else x for x in r)
         folded = {}
         for side, D in (("v", V), ("p", P)):
