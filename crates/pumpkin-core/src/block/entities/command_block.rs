@@ -59,13 +59,13 @@ impl CommandBlockEntity {
         {
             nbt.put("CustomName", name);
         }
-        // Vanilla only stores `LastOutput` once the block produced output.
+        // Vanilla only stores `LastOutput` while output is tracked and once the block produced some.
         let last_output = self
             .last_output
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .to_string();
-        if !last_output.is_empty() {
+        if self.track_output.load(Ordering::SeqCst) && !last_output.is_empty() {
             nbt.put_string("LastOutput", last_output);
         }
         nbt.put_bool("powered", self.powered.load(Ordering::SeqCst));
@@ -95,7 +95,7 @@ impl BlockEntity for CommandBlockEntity {
         let powered = AtomicBool::new(nbt.get_bool("powered").unwrap_or(false));
         let command = StdMutex::new(nbt.get_string("Command").unwrap_or("").to_string());
         let last_output = StdMutex::new(nbt.get_string("LastOutput").unwrap_or("").to_string());
-        let track_output = AtomicBool::new(nbt.get_bool("TrackOutput").unwrap_or(false));
+        let track_output = AtomicBool::new(nbt.get_bool("TrackOutput").unwrap_or(true));
         let success_count =
             AtomicU32::new(nbt.get_int("SuccessCount").unwrap_or(0).cast_unsigned());
 
