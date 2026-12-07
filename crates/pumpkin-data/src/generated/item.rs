@@ -148,7 +148,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -228,7 +228,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -308,7 +308,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -388,7 +388,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -468,7 +468,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -548,7 +548,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -628,7 +628,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -710,7 +710,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -780,7 +780,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -860,7 +860,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -940,7 +940,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1020,7 +1020,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1101,7 +1101,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1182,7 +1182,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1264,7 +1264,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1344,7 +1344,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1424,7 +1424,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1504,7 +1504,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1584,7 +1584,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1653,7 +1653,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1722,7 +1722,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1792,7 +1792,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1862,7 +1862,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -1931,7 +1931,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2000,7 +2000,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2075,7 +2075,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2150,7 +2150,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2219,7 +2219,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2288,7 +2288,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2357,7 +2357,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2426,7 +2426,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2501,7 +2501,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2570,7 +2570,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2658,7 +2658,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2733,7 +2733,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2802,7 +2802,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2872,7 +2872,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -2941,7 +2941,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3016,7 +3016,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3085,7 +3085,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3155,7 +3155,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3225,7 +3225,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3306,7 +3306,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3376,7 +3376,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3446,7 +3446,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3534,7 +3534,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3614,7 +3614,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3694,7 +3694,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3774,7 +3774,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3854,7 +3854,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -3934,7 +3934,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4014,7 +4014,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4094,7 +4094,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4176,7 +4176,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4256,7 +4256,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4336,7 +4336,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4416,7 +4416,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4496,7 +4496,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4576,7 +4576,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4656,7 +4656,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4737,7 +4737,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4819,7 +4819,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4899,7 +4899,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -4979,7 +4979,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5059,7 +5059,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5140,7 +5140,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5209,7 +5209,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5278,7 +5278,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5348,7 +5348,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5417,7 +5417,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5486,7 +5486,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5565,7 +5565,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5635,7 +5635,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5722,7 +5722,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5801,7 +5801,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5889,7 +5889,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -5960,7 +5960,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6047,7 +6047,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6122,7 +6122,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6192,7 +6192,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6272,7 +6272,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6352,7 +6352,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6432,7 +6432,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6512,7 +6512,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6592,7 +6592,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6672,7 +6672,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6754,7 +6754,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6824,7 +6824,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6904,7 +6904,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -6984,7 +6984,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7064,7 +7064,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7145,7 +7145,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7226,7 +7226,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7308,7 +7308,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7388,7 +7388,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7468,7 +7468,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7548,7 +7548,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7628,7 +7628,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7709,7 +7709,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7778,7 +7778,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7848,7 +7848,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -7917,7 +7917,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8016,7 +8016,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8085,7 +8085,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8154,7 +8154,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8223,7 +8223,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8292,7 +8292,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8372,7 +8372,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8447,7 +8447,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8516,7 +8516,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8601,7 +8601,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8671,7 +8671,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8740,7 +8740,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8809,7 +8809,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8878,7 +8878,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -8958,7 +8958,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9038,7 +9038,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9118,7 +9118,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9187,7 +9187,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9256,7 +9256,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9325,7 +9325,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9394,7 +9394,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9469,7 +9469,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9539,7 +9539,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9609,7 +9609,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9689,7 +9689,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9759,7 +9759,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9840,7 +9840,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9909,7 +9909,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -9979,7 +9979,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10048,7 +10048,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10147,7 +10147,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10216,7 +10216,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10285,7 +10285,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10354,7 +10354,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10423,7 +10423,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10503,7 +10503,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10578,7 +10578,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10653,7 +10653,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10722,7 +10722,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10807,7 +10807,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10876,7 +10876,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -10946,7 +10946,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11016,7 +11016,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11085,7 +11085,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11154,7 +11154,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11223,7 +11223,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11303,7 +11303,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11383,7 +11383,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11463,7 +11463,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11533,7 +11533,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11604,7 +11604,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11673,7 +11673,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11742,7 +11742,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11811,7 +11811,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11881,7 +11881,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -11961,7 +11961,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12038,7 +12038,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12121,7 +12121,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12201,7 +12201,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12270,7 +12270,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12339,7 +12339,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12408,7 +12408,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12496,7 +12496,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12566,7 +12566,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12636,7 +12636,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12711,7 +12711,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12781,7 +12781,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12850,7 +12850,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12919,7 +12919,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -12988,7 +12988,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13057,7 +13057,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13126,7 +13126,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13207,7 +13207,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13276,7 +13276,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13346,7 +13346,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13415,7 +13415,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13514,7 +13514,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13583,7 +13583,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13652,7 +13652,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13721,7 +13721,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13790,7 +13790,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13870,7 +13870,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -13945,7 +13945,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14020,7 +14020,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14089,7 +14089,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14174,7 +14174,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14244,7 +14244,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14314,7 +14314,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14384,7 +14384,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14453,7 +14453,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14522,7 +14522,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14591,7 +14591,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14671,7 +14671,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14751,7 +14751,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14831,7 +14831,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14902,7 +14902,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -14971,7 +14971,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15040,7 +15040,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15109,7 +15109,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15178,7 +15178,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15247,7 +15247,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15317,7 +15317,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15387,7 +15387,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15457,7 +15457,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15527,7 +15527,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15597,7 +15597,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15672,7 +15672,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15742,7 +15742,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15812,7 +15812,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15882,7 +15882,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -15952,7 +15952,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16021,7 +16021,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16090,7 +16090,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16160,7 +16160,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16230,7 +16230,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16300,7 +16300,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16369,7 +16369,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16457,7 +16457,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16529,7 +16529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16609,7 +16609,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16701,7 +16701,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16771,7 +16771,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16840,7 +16840,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16910,7 +16910,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -16979,7 +16979,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17088,7 +17088,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17197,7 +17197,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17306,7 +17306,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17415,7 +17415,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17495,7 +17495,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17575,7 +17575,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17655,7 +17655,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17735,7 +17735,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17815,7 +17815,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17895,7 +17895,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -17975,7 +17975,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18057,7 +18057,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18127,7 +18127,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18207,7 +18207,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18287,7 +18287,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18367,7 +18367,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18448,7 +18448,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18529,7 +18529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18611,7 +18611,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18691,7 +18691,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18771,7 +18771,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18851,7 +18851,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -18931,7 +18931,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19012,7 +19012,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19081,7 +19081,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19178,7 +19178,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19248,7 +19248,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19317,7 +19317,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19398,7 +19398,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19467,7 +19467,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19536,7 +19536,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19605,7 +19605,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19674,7 +19674,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19745,7 +19745,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19814,7 +19814,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19883,7 +19883,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -19952,7 +19952,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20021,7 +20021,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20090,7 +20090,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20159,7 +20159,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20228,7 +20228,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20297,7 +20297,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20366,7 +20366,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20460,7 +20460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20529,7 +20529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20598,7 +20598,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20667,7 +20667,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20736,7 +20736,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20805,7 +20805,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20874,7 +20874,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -20943,7 +20943,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21012,7 +21012,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21081,7 +21081,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21150,7 +21150,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21219,7 +21219,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21288,7 +21288,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21358,7 +21358,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21438,7 +21438,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21518,7 +21518,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21587,7 +21587,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21656,7 +21656,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21727,7 +21727,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21796,7 +21796,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21865,7 +21865,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -21934,7 +21934,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22003,7 +22003,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22072,7 +22072,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22141,7 +22141,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22210,7 +22210,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22279,7 +22279,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22348,7 +22348,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22418,7 +22418,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22505,7 +22505,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22583,7 +22583,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22653,7 +22653,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22722,7 +22722,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22791,7 +22791,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22860,7 +22860,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -22929,7 +22929,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23009,7 +23009,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23078,7 +23078,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23165,7 +23165,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23252,7 +23252,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23339,7 +23339,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23426,7 +23426,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23513,7 +23513,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23600,7 +23600,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23687,7 +23687,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23775,7 +23775,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23901,7 +23901,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -23970,7 +23970,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24039,7 +24039,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24148,7 +24148,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24217,7 +24217,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24286,7 +24286,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24355,7 +24355,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24464,7 +24464,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24533,7 +24533,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24603,7 +24603,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24681,7 +24681,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24750,7 +24750,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24859,7 +24859,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -24985,7 +24985,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25085,7 +25085,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25160,7 +25160,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25229,7 +25229,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25338,7 +25338,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25438,7 +25438,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25507,7 +25507,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25576,7 +25576,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25696,7 +25696,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25822,7 +25822,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -25978,7 +25978,7 @@ impl Item {
                     duration: 17i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26103,7 +26103,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26172,7 +26172,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26241,7 +26241,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26311,7 +26311,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26381,7 +26381,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26450,7 +26450,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26519,7 +26519,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26588,7 +26588,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26659,7 +26659,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26728,7 +26728,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26798,7 +26798,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26878,7 +26878,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -26947,7 +26947,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27017,7 +27017,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27092,7 +27092,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27192,7 +27192,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27262,7 +27262,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27331,7 +27331,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27400,7 +27400,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27469,7 +27469,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27538,7 +27538,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27608,7 +27608,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27679,7 +27679,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27748,7 +27748,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27817,7 +27817,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27886,7 +27886,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -27955,7 +27955,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28025,7 +28025,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28095,7 +28095,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28166,7 +28166,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28235,7 +28235,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28304,7 +28304,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28373,7 +28373,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28442,7 +28442,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28531,7 +28531,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28600,7 +28600,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28669,7 +28669,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28738,7 +28738,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28807,7 +28807,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28876,7 +28876,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -28945,7 +28945,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29014,7 +29014,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29083,7 +29083,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29164,7 +29164,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29233,7 +29233,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29303,7 +29303,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29372,7 +29372,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29471,7 +29471,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29540,7 +29540,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29609,7 +29609,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29678,7 +29678,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29747,7 +29747,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29827,7 +29827,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29902,7 +29902,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -29971,7 +29971,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30056,7 +30056,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30126,7 +30126,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30195,7 +30195,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30264,7 +30264,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30333,7 +30333,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30413,7 +30413,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30493,7 +30493,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30573,7 +30573,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30642,7 +30642,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30712,7 +30712,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30787,7 +30787,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30867,7 +30867,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -30947,7 +30947,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31027,7 +31027,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31107,7 +31107,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31187,7 +31187,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31267,7 +31267,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31349,7 +31349,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31419,7 +31419,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31499,7 +31499,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31579,7 +31579,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31659,7 +31659,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31740,7 +31740,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31821,7 +31821,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31903,7 +31903,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -31983,7 +31983,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32063,7 +32063,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32143,7 +32143,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32223,7 +32223,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32292,7 +32292,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32361,7 +32361,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32430,7 +32430,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32510,7 +32510,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32579,7 +32579,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32648,7 +32648,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32717,7 +32717,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32786,7 +32786,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32855,7 +32855,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -32924,7 +32924,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33004,7 +33004,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33073,7 +33073,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33142,7 +33142,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33211,7 +33211,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33280,7 +33280,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33349,7 +33349,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33418,7 +33418,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33487,7 +33487,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33556,7 +33556,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33625,7 +33625,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33699,7 +33699,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33770,7 +33770,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33839,7 +33839,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33908,7 +33908,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -33977,7 +33977,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34046,7 +34046,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34115,7 +34115,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34184,7 +34184,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34253,7 +34253,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34322,7 +34322,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34391,7 +34391,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34460,7 +34460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34529,7 +34529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34598,7 +34598,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34667,7 +34667,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34736,7 +34736,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34805,7 +34805,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34874,7 +34874,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -34943,7 +34943,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35013,7 +35013,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35083,7 +35083,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35152,7 +35152,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35227,7 +35227,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35353,7 +35353,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35422,7 +35422,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35531,7 +35531,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35640,7 +35640,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35749,7 +35749,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35875,7 +35875,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -35975,7 +35975,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36084,7 +36084,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36184,7 +36184,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36253,7 +36253,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36373,7 +36373,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36499,7 +36499,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36655,7 +36655,7 @@ impl Item {
                     duration: 21i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36780,7 +36780,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36849,7 +36849,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36918,7 +36918,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -36987,7 +36987,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37056,7 +37056,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37125,7 +37125,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37194,7 +37194,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37263,7 +37263,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37333,7 +37333,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37403,7 +37403,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37473,7 +37473,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37542,7 +37542,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37611,7 +37611,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37702,7 +37702,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37771,7 +37771,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37859,7 +37859,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -37940,7 +37940,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38009,7 +38009,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38079,7 +38079,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38149,7 +38149,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38220,7 +38220,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38289,7 +38289,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38364,7 +38364,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38434,7 +38434,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38528,7 +38528,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38603,7 +38603,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38672,7 +38672,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38741,7 +38741,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38820,7 +38820,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -38947,7 +38947,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39016,7 +39016,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39089,7 +39089,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39158,7 +39158,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39227,7 +39227,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39296,7 +39296,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39365,7 +39365,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39434,7 +39434,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39503,7 +39503,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39572,7 +39572,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39641,7 +39641,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39711,7 +39711,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39780,7 +39780,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39856,7 +39856,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39926,7 +39926,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -39996,7 +39996,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40066,7 +40066,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40139,7 +40139,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40214,7 +40214,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40283,7 +40283,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40352,7 +40352,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40421,7 +40421,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40490,7 +40490,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40559,7 +40559,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40628,7 +40628,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40697,7 +40697,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40775,7 +40775,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40844,7 +40844,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40913,7 +40913,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -40982,7 +40982,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41051,7 +41051,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41120,7 +41120,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41189,7 +41189,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41258,7 +41258,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41329,7 +41329,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41398,7 +41398,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41467,7 +41467,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41536,7 +41536,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41606,7 +41606,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41681,7 +41681,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41751,7 +41751,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41820,7 +41820,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41889,7 +41889,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -41958,7 +41958,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42027,7 +42027,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42097,7 +42097,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42173,7 +42173,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42242,7 +42242,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42325,7 +42325,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42405,7 +42405,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42474,7 +42474,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42545,7 +42545,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42616,7 +42616,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42691,7 +42691,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42766,7 +42766,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42841,7 +42841,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42910,7 +42910,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -42991,7 +42991,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43061,7 +43061,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43131,7 +43131,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43206,7 +43206,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43276,7 +43276,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43345,7 +43345,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43415,7 +43415,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43484,7 +43484,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43554,7 +43554,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43623,7 +43623,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43692,7 +43692,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43761,7 +43761,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43830,7 +43830,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43899,7 +43899,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -43968,7 +43968,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44043,7 +44043,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44131,7 +44131,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44200,7 +44200,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44269,7 +44269,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44339,7 +44339,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44409,7 +44409,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44478,7 +44478,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44547,7 +44547,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44622,7 +44622,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44692,7 +44692,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44761,7 +44761,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44836,7 +44836,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44905,7 +44905,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -44974,7 +44974,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45081,7 +45081,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45207,7 +45207,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45316,7 +45316,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45403,7 +45403,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45512,7 +45512,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45581,7 +45581,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45690,7 +45690,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45816,7 +45816,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -45916,7 +45916,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46025,7 +46025,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46125,7 +46125,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46245,7 +46245,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46371,7 +46371,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46527,7 +46527,7 @@ impl Item {
                     duration: 19i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46652,7 +46652,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46721,7 +46721,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46790,7 +46790,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46859,7 +46859,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46928,7 +46928,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -46997,7 +46997,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47066,7 +47066,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47147,7 +47147,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47216,7 +47216,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47286,7 +47286,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47355,7 +47355,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47454,7 +47454,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47523,7 +47523,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47592,7 +47592,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47661,7 +47661,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47730,7 +47730,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47810,7 +47810,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47885,7 +47885,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -47954,7 +47954,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48039,7 +48039,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48109,7 +48109,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48178,7 +48178,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48247,7 +48247,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48316,7 +48316,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48396,7 +48396,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48476,7 +48476,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48556,7 +48556,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48637,7 +48637,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48706,7 +48706,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48776,7 +48776,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48845,7 +48845,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -48944,7 +48944,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49013,7 +49013,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49082,7 +49082,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49151,7 +49151,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49220,7 +49220,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49300,7 +49300,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49375,7 +49375,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49444,7 +49444,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49529,7 +49529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49599,7 +49599,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49668,7 +49668,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49737,7 +49737,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49806,7 +49806,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49886,7 +49886,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -49966,7 +49966,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50046,7 +50046,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50115,7 +50115,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50185,7 +50185,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50254,7 +50254,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50329,7 +50329,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50404,7 +50404,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50474,7 +50474,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50544,7 +50544,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50614,7 +50614,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50683,7 +50683,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50758,7 +50758,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50833,7 +50833,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50902,7 +50902,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -50973,7 +50973,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51043,7 +51043,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51112,7 +51112,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51201,7 +51201,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51276,7 +51276,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51345,7 +51345,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51415,7 +51415,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51484,7 +51484,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51553,7 +51553,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51622,7 +51622,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51691,7 +51691,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51761,7 +51761,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51832,7 +51832,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51907,7 +51907,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -51977,7 +51977,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52046,7 +52046,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52117,7 +52117,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52186,7 +52186,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52257,7 +52257,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52326,7 +52326,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52395,7 +52395,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52464,7 +52464,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52533,7 +52533,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52602,7 +52602,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52728,7 +52728,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52797,7 +52797,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52866,7 +52866,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -52975,7 +52975,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53044,7 +53044,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53153,7 +53153,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53222,7 +53222,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53292,7 +53292,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53401,7 +53401,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53527,7 +53527,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53627,7 +53627,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53702,7 +53702,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53811,7 +53811,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53911,7 +53911,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -53980,7 +53980,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54049,7 +54049,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54169,7 +54169,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54295,7 +54295,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54451,7 +54451,7 @@ impl Item {
                     duration: 19i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54576,7 +54576,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54645,7 +54645,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54714,7 +54714,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54783,7 +54783,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54852,7 +54852,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -54932,7 +54932,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55012,7 +55012,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55092,7 +55092,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55172,7 +55172,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55252,7 +55252,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55332,7 +55332,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55412,7 +55412,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55494,7 +55494,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55564,7 +55564,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55644,7 +55644,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55724,7 +55724,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55804,7 +55804,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55874,7 +55874,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -55955,7 +55955,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56036,7 +56036,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56118,7 +56118,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56198,7 +56198,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56278,7 +56278,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56358,7 +56358,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56438,7 +56438,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56508,7 +56508,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56578,7 +56578,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56658,7 +56658,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56727,7 +56727,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56796,7 +56796,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56871,7 +56871,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -56940,7 +56940,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57009,7 +57009,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57079,7 +57079,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57159,7 +57159,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57228,7 +57228,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57309,7 +57309,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57378,7 +57378,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57487,7 +57487,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57596,7 +57596,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57705,7 +57705,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57805,7 +57805,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57914,7 +57914,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -57994,7 +57994,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58063,7 +58063,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58138,7 +58138,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58219,7 +58219,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58288,7 +58288,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58358,7 +58358,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58427,7 +58427,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58526,7 +58526,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58595,7 +58595,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58664,7 +58664,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58733,7 +58733,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58802,7 +58802,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58882,7 +58882,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -58957,7 +58957,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59028,7 +59028,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59113,7 +59113,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59183,7 +59183,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59252,7 +59252,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59323,7 +59323,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59392,7 +59392,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59472,7 +59472,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59552,7 +59552,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59632,7 +59632,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59713,7 +59713,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59782,7 +59782,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59852,7 +59852,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -59921,7 +59921,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60020,7 +60020,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60089,7 +60089,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60158,7 +60158,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60227,7 +60227,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60296,7 +60296,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60376,7 +60376,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60451,7 +60451,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60522,7 +60522,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60607,7 +60607,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60677,7 +60677,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60746,7 +60746,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60817,7 +60817,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60886,7 +60886,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -60966,7 +60966,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61046,7 +61046,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61126,7 +61126,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61197,7 +61197,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61266,7 +61266,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61336,7 +61336,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61406,7 +61406,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61476,7 +61476,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61557,7 +61557,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61626,7 +61626,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61696,7 +61696,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61765,7 +61765,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61864,7 +61864,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -61933,7 +61933,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62002,7 +62002,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62071,7 +62071,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62140,7 +62140,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62220,7 +62220,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62295,7 +62295,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62364,7 +62364,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62449,7 +62449,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62519,7 +62519,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62588,7 +62588,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62657,7 +62657,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62726,7 +62726,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62806,7 +62806,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62886,7 +62886,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -62966,7 +62966,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63048,7 +63048,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63118,7 +63118,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63187,7 +63187,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63267,7 +63267,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63376,7 +63376,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63457,7 +63457,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63526,7 +63526,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63596,7 +63596,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63665,7 +63665,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63764,7 +63764,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63833,7 +63833,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63902,7 +63902,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -63971,7 +63971,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64040,7 +64040,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64120,7 +64120,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64195,7 +64195,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64264,7 +64264,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64349,7 +64349,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64419,7 +64419,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64488,7 +64488,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64557,7 +64557,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64626,7 +64626,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64706,7 +64706,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64786,7 +64786,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64866,7 +64866,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -64935,7 +64935,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65004,7 +65004,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65074,7 +65074,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65154,7 +65154,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65234,7 +65234,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65314,7 +65314,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65394,7 +65394,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65474,7 +65474,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65554,7 +65554,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65636,7 +65636,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65706,7 +65706,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65786,7 +65786,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65866,7 +65866,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -65946,7 +65946,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66027,7 +66027,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66108,7 +66108,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66189,7 +66189,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66271,7 +66271,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66351,7 +66351,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66431,7 +66431,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66511,7 +66511,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66591,7 +66591,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66660,7 +66660,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66729,7 +66729,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66799,7 +66799,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66869,7 +66869,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -66957,7 +66957,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67036,7 +67036,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67111,7 +67111,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67186,7 +67186,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67261,7 +67261,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67331,7 +67331,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67401,7 +67401,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67471,7 +67471,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67540,7 +67540,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67609,7 +67609,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67678,7 +67678,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67747,7 +67747,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67816,7 +67816,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67885,7 +67885,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -67954,7 +67954,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68023,7 +68023,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68098,7 +68098,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68167,7 +68167,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68236,7 +68236,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68305,7 +68305,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68374,7 +68374,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68443,7 +68443,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68512,7 +68512,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68582,7 +68582,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68652,7 +68652,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68739,7 +68739,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68820,7 +68820,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68895,7 +68895,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -68970,7 +68970,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69045,7 +69045,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69120,7 +69120,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69195,7 +69195,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69270,7 +69270,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69345,7 +69345,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69420,7 +69420,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69495,7 +69495,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69570,7 +69570,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69645,7 +69645,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69720,7 +69720,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69795,7 +69795,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69870,7 +69870,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -69945,7 +69945,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70020,7 +70020,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70095,7 +70095,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70170,7 +70170,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70245,7 +70245,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70320,7 +70320,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70395,7 +70395,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70482,7 +70482,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70551,7 +70551,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70620,7 +70620,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70689,7 +70689,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70759,7 +70759,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70828,7 +70828,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70897,7 +70897,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -70966,7 +70966,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71035,7 +71035,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71104,7 +71104,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71173,7 +71173,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71242,7 +71242,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71311,7 +71311,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71381,7 +71381,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71460,7 +71460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71530,7 +71530,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71600,7 +71600,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71732,7 +71732,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71807,7 +71807,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -71929,7 +71929,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72051,7 +72051,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72173,7 +72173,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72305,7 +72305,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72418,7 +72418,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72499,7 +72499,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72621,7 +72621,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72734,7 +72734,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72860,7 +72860,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -72935,7 +72935,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73067,7 +73067,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73229,7 +73229,7 @@ impl Item {
                     duration: 23i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73360,7 +73360,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73431,7 +73431,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73500,7 +73500,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73580,7 +73580,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73660,7 +73660,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73740,7 +73740,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73820,7 +73820,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73900,7 +73900,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -73980,7 +73980,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74060,7 +74060,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74142,7 +74142,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74212,7 +74212,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74292,7 +74292,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74372,7 +74372,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74452,7 +74452,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74533,7 +74533,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74614,7 +74614,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74696,7 +74696,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74776,7 +74776,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74856,7 +74856,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -74936,7 +74936,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75016,7 +75016,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75085,7 +75085,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75154,7 +75154,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75224,7 +75224,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75294,7 +75294,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75363,7 +75363,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75448,7 +75448,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75517,7 +75517,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75587,7 +75587,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75668,7 +75668,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75737,7 +75737,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75807,7 +75807,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75876,7 +75876,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -75975,7 +75975,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76044,7 +76044,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76113,7 +76113,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76182,7 +76182,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76251,7 +76251,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76331,7 +76331,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76406,7 +76406,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76475,7 +76475,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76560,7 +76560,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76630,7 +76630,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76700,7 +76700,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76769,7 +76769,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76838,7 +76838,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76907,7 +76907,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -76977,7 +76977,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77057,7 +77057,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77137,7 +77137,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77217,7 +77217,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77287,7 +77287,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77356,7 +77356,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77425,7 +77425,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77494,7 +77494,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77563,7 +77563,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77632,7 +77632,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77701,7 +77701,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77770,7 +77770,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77850,7 +77850,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77919,7 +77919,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -77988,7 +77988,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78057,7 +78057,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78126,7 +78126,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78195,7 +78195,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78264,7 +78264,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78333,7 +78333,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78402,7 +78402,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78471,7 +78471,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78540,7 +78540,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78610,7 +78610,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78680,7 +78680,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78750,7 +78750,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78830,7 +78830,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78910,7 +78910,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -78990,7 +78990,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79070,7 +79070,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79150,7 +79150,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79230,7 +79230,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79312,7 +79312,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79382,7 +79382,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79462,7 +79462,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79542,7 +79542,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79622,7 +79622,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79703,7 +79703,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79784,7 +79784,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79866,7 +79866,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -79946,7 +79946,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80026,7 +80026,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80106,7 +80106,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80186,7 +80186,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80256,7 +80256,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80325,7 +80325,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80395,7 +80395,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80465,7 +80465,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80534,7 +80534,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80604,7 +80604,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80673,7 +80673,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80742,7 +80742,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80812,7 +80812,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80882,7 +80882,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -80957,7 +80957,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81027,7 +81027,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81128,7 +81128,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81198,7 +81198,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81268,7 +81268,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81349,7 +81349,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81418,7 +81418,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81488,7 +81488,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81557,7 +81557,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81656,7 +81656,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81725,7 +81725,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81794,7 +81794,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81863,7 +81863,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -81932,7 +81932,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82012,7 +82012,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82087,7 +82087,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82156,7 +82156,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82241,7 +82241,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82311,7 +82311,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82381,7 +82381,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82450,7 +82450,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82519,7 +82519,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82588,7 +82588,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82658,7 +82658,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82738,7 +82738,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82818,7 +82818,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82898,7 +82898,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -82967,7 +82967,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83037,7 +83037,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83107,7 +83107,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83177,7 +83177,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83268,7 +83268,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83343,7 +83343,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83412,7 +83412,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83481,7 +83481,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83578,7 +83578,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83648,7 +83648,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83717,7 +83717,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83786,7 +83786,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83855,7 +83855,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83924,7 +83924,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -83993,7 +83993,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84064,7 +84064,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84135,7 +84135,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84206,7 +84206,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84275,7 +84275,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84344,7 +84344,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84415,7 +84415,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84484,7 +84484,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84553,7 +84553,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84622,7 +84622,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84691,7 +84691,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84760,7 +84760,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84829,7 +84829,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84898,7 +84898,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -84967,7 +84967,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85036,7 +85036,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85105,7 +85105,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85174,7 +85174,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85243,7 +85243,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85312,7 +85312,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85381,7 +85381,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85450,7 +85450,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85519,7 +85519,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85588,7 +85588,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85657,7 +85657,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85726,7 +85726,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85795,7 +85795,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85864,7 +85864,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -85933,7 +85933,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86002,7 +86002,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86071,7 +86071,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86140,7 +86140,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86220,7 +86220,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86300,7 +86300,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86380,7 +86380,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86460,7 +86460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86540,7 +86540,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86620,7 +86620,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86702,7 +86702,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86782,7 +86782,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86862,7 +86862,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -86942,7 +86942,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87023,7 +87023,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87104,7 +87104,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87186,7 +87186,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87266,7 +87266,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87346,7 +87346,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87426,7 +87426,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87506,7 +87506,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87575,7 +87575,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87645,7 +87645,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87732,7 +87732,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87820,7 +87820,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87890,7 +87890,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -87978,7 +87978,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88053,7 +88053,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88122,7 +88122,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88191,7 +88191,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88260,7 +88260,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88329,7 +88329,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88398,7 +88398,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88467,7 +88467,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88536,7 +88536,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88605,7 +88605,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88674,7 +88674,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88743,7 +88743,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88818,7 +88818,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -88933,7 +88933,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89011,7 +89011,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89081,7 +89081,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89151,7 +89151,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89239,7 +89239,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89309,7 +89309,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89390,7 +89390,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89459,7 +89459,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89529,7 +89529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89598,7 +89598,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89697,7 +89697,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89766,7 +89766,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89835,7 +89835,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89904,7 +89904,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -89973,7 +89973,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90053,7 +90053,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90128,7 +90128,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90197,7 +90197,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90282,7 +90282,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90352,7 +90352,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90421,7 +90421,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90490,7 +90490,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90559,7 +90559,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90639,7 +90639,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90719,7 +90719,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90799,7 +90799,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90868,7 +90868,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -90937,7 +90937,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91006,7 +91006,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91075,7 +91075,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91150,7 +91150,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91219,7 +91219,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91288,7 +91288,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91357,7 +91357,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91426,7 +91426,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91495,7 +91495,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91582,7 +91582,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91651,7 +91651,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91720,7 +91720,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91790,7 +91790,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91877,7 +91877,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -91952,7 +91952,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92023,7 +92023,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92093,7 +92093,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92162,7 +92162,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92231,7 +92231,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92300,7 +92300,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92369,7 +92369,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92438,7 +92438,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92507,7 +92507,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92576,7 +92576,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92657,7 +92657,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92726,7 +92726,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92796,7 +92796,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92865,7 +92865,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -92964,7 +92964,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93033,7 +93033,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93102,7 +93102,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93171,7 +93171,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93240,7 +93240,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93320,7 +93320,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93395,7 +93395,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93464,7 +93464,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93549,7 +93549,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93619,7 +93619,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93689,7 +93689,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93758,7 +93758,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93827,7 +93827,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93896,7 +93896,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -93965,7 +93965,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94035,7 +94035,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94104,7 +94104,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94173,7 +94173,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94242,7 +94242,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94311,7 +94311,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94380,7 +94380,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94450,7 +94450,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94520,7 +94520,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94589,7 +94589,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94658,7 +94658,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94727,7 +94727,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94797,7 +94797,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94877,7 +94877,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -94957,7 +94957,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95037,7 +95037,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95112,7 +95112,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95181,7 +95181,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95250,7 +95250,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95319,7 +95319,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95388,7 +95388,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95457,7 +95457,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95526,7 +95526,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95595,7 +95595,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95664,7 +95664,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95739,7 +95739,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95808,7 +95808,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95877,7 +95877,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -95946,7 +95946,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96015,7 +96015,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96084,7 +96084,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96153,7 +96153,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96224,7 +96224,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96293,7 +96293,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96363,7 +96363,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96460,7 +96460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96545,7 +96545,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96632,7 +96632,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96710,7 +96710,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96780,7 +96780,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96849,7 +96849,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96918,7 +96918,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -96987,7 +96987,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97056,7 +97056,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97125,7 +97125,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97195,7 +97195,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97275,7 +97275,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97350,7 +97350,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97419,7 +97419,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97488,7 +97488,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97557,7 +97557,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97626,7 +97626,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97695,7 +97695,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97764,7 +97764,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97834,7 +97834,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97904,7 +97904,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -97975,7 +97975,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98046,7 +98046,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98121,7 +98121,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98222,7 +98222,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98292,7 +98292,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98362,7 +98362,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98437,7 +98437,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98532,7 +98532,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98613,7 +98613,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98683,7 +98683,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98753,7 +98753,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98823,7 +98823,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98892,7 +98892,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -98962,7 +98962,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99033,7 +99033,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99103,7 +99103,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99173,7 +99173,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99273,7 +99273,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99343,7 +99343,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99418,7 +99418,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99493,7 +99493,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99562,7 +99562,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99631,7 +99631,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99701,7 +99701,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99770,7 +99770,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99840,7 +99840,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99920,7 +99920,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -99990,7 +99990,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100059,7 +100059,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100128,7 +100128,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100197,7 +100197,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100266,7 +100266,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100335,7 +100335,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100404,7 +100404,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100473,7 +100473,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100542,7 +100542,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100611,7 +100611,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100680,7 +100680,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100749,7 +100749,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100818,7 +100818,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100887,7 +100887,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -100957,7 +100957,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101032,7 +101032,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101103,7 +101103,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101172,7 +101172,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101241,7 +101241,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101311,7 +101311,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101380,7 +101380,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101450,7 +101450,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101520,7 +101520,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101589,7 +101589,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101658,7 +101658,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101727,7 +101727,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101796,7 +101796,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101865,7 +101865,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -101934,7 +101934,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102031,7 +102031,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102101,7 +102101,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102172,7 +102172,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102250,7 +102250,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102319,7 +102319,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102389,7 +102389,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102469,7 +102469,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102549,7 +102549,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102629,7 +102629,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102709,7 +102709,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102789,7 +102789,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102869,7 +102869,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -102951,7 +102951,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103021,7 +103021,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103101,7 +103101,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103181,7 +103181,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103261,7 +103261,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103342,7 +103342,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103423,7 +103423,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103505,7 +103505,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103585,7 +103585,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103665,7 +103665,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103745,7 +103745,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103825,7 +103825,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103894,7 +103894,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -103964,7 +103964,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104044,7 +104044,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104113,7 +104113,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104182,7 +104182,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104308,7 +104308,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104377,7 +104377,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104446,7 +104446,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104515,7 +104515,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104584,7 +104584,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104653,7 +104653,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104779,7 +104779,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104899,7 +104899,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -104968,7 +104968,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105094,7 +105094,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105163,7 +105163,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105319,7 +105319,7 @@ impl Item {
                     duration: 15i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105388,7 +105388,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105513,7 +105513,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105582,7 +105582,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105652,7 +105652,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105722,7 +105722,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105792,7 +105792,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105861,7 +105861,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -105941,7 +105941,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106021,7 +106021,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106101,7 +106101,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106181,7 +106181,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106261,7 +106261,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106341,7 +106341,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106421,7 +106421,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106490,7 +106490,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106559,7 +106559,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106639,7 +106639,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106719,7 +106719,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106799,7 +106799,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106879,7 +106879,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -106959,7 +106959,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107039,7 +107039,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107119,7 +107119,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107199,7 +107199,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107279,7 +107279,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107359,7 +107359,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107439,7 +107439,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107519,7 +107519,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107599,7 +107599,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107679,7 +107679,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107748,7 +107748,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107817,7 +107817,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107886,7 +107886,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -107955,7 +107955,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108024,7 +108024,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108094,7 +108094,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108163,7 +108163,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108232,7 +108232,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108301,7 +108301,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108370,7 +108370,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108439,7 +108439,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108509,7 +108509,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108579,7 +108579,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108648,7 +108648,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108717,7 +108717,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108786,7 +108786,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108855,7 +108855,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108925,7 +108925,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -108994,7 +108994,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109063,7 +109063,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109151,7 +109151,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109227,7 +109227,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109315,7 +109315,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109385,7 +109385,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109455,7 +109455,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109525,7 +109525,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109606,7 +109606,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109676,7 +109676,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109745,7 +109745,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109814,7 +109814,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109889,7 +109889,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -109958,7 +109958,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110029,7 +110029,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110098,7 +110098,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110180,7 +110180,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110249,7 +110249,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110318,7 +110318,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110387,7 +110387,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110457,7 +110457,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110527,7 +110527,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110597,7 +110597,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110667,7 +110667,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110748,7 +110748,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110817,7 +110817,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110886,7 +110886,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -110989,7 +110989,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111058,7 +111058,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111145,7 +111145,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111223,7 +111223,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111293,7 +111293,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111362,7 +111362,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111431,7 +111431,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111500,7 +111500,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111569,7 +111569,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111638,7 +111638,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111707,7 +111707,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111776,7 +111776,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111845,7 +111845,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111914,7 +111914,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -111983,7 +111983,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112052,7 +112052,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112121,7 +112121,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112230,7 +112230,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112299,7 +112299,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112369,7 +112369,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112439,7 +112439,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112508,7 +112508,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112577,7 +112577,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112648,7 +112648,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112718,7 +112718,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112788,7 +112788,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112858,7 +112858,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112928,7 +112928,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -112998,7 +112998,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113069,7 +113069,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113139,7 +113139,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113209,7 +113209,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113278,7 +113278,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113347,7 +113347,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113416,7 +113416,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113485,7 +113485,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113555,7 +113555,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113626,7 +113626,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113697,7 +113697,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113766,7 +113766,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113835,7 +113835,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113904,7 +113904,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -113973,7 +113973,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114043,7 +114043,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114113,7 +114113,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114184,7 +114184,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114253,7 +114253,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114322,7 +114322,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114391,7 +114391,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114460,7 +114460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114530,7 +114530,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114599,7 +114599,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114668,7 +114668,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114737,7 +114737,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114806,7 +114806,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114875,7 +114875,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -114944,7 +114944,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115013,7 +115013,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115082,7 +115082,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115160,7 +115160,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115229,7 +115229,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115298,7 +115298,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115367,7 +115367,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115436,7 +115436,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115505,7 +115505,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115574,7 +115574,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115645,7 +115645,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115714,7 +115714,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115783,7 +115783,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115852,7 +115852,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115921,7 +115921,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -115990,7 +115990,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116059,7 +116059,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116139,7 +116139,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116208,7 +116208,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116279,7 +116279,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116350,7 +116350,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116419,7 +116419,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116490,7 +116490,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116561,7 +116561,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116630,7 +116630,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116699,7 +116699,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116770,7 +116770,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116839,7 +116839,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116908,7 +116908,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -116977,7 +116977,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117046,7 +117046,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117115,7 +117115,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117184,7 +117184,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117264,7 +117264,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117333,7 +117333,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117404,7 +117404,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117475,7 +117475,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117544,7 +117544,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117615,7 +117615,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117686,7 +117686,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117757,7 +117757,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117828,7 +117828,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117897,7 +117897,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -117966,7 +117966,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118035,7 +118035,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118106,7 +118106,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118177,7 +118177,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118246,7 +118246,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118326,7 +118326,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118397,7 +118397,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118468,7 +118468,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118539,7 +118539,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118608,7 +118608,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118679,7 +118679,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118750,7 +118750,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118821,7 +118821,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118892,7 +118892,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -118961,7 +118961,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119030,7 +119030,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119099,7 +119099,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119168,7 +119168,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119237,7 +119237,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119306,7 +119306,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119375,7 +119375,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119455,7 +119455,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119524,7 +119524,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119593,7 +119593,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119662,7 +119662,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119731,7 +119731,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119800,7 +119800,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119869,7 +119869,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -119938,7 +119938,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120008,7 +120008,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120077,7 +120077,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120147,7 +120147,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120217,7 +120217,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120298,7 +120298,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120367,7 +120367,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120437,7 +120437,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120506,7 +120506,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120605,7 +120605,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120674,7 +120674,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120743,7 +120743,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120812,7 +120812,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120881,7 +120881,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -120961,7 +120961,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121036,7 +121036,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121105,7 +121105,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121190,7 +121190,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121260,7 +121260,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121329,7 +121329,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121398,7 +121398,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121467,7 +121467,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121537,7 +121537,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121617,7 +121617,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121697,7 +121697,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121777,7 +121777,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121848,7 +121848,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121918,7 +121918,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -121994,7 +121994,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122064,7 +122064,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122134,7 +122134,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122225,7 +122225,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122295,7 +122295,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122365,7 +122365,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122475,7 +122475,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122545,7 +122545,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122682,7 +122682,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122819,7 +122819,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -122950,7 +122950,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123087,7 +123087,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123254,7 +123254,7 @@ impl Item {
                     duration: 13i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123390,7 +123390,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123460,7 +123460,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123529,7 +123529,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123606,7 +123606,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123687,7 +123687,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123756,7 +123756,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123826,7 +123826,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123895,7 +123895,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -123994,7 +123994,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124063,7 +124063,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124132,7 +124132,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124201,7 +124201,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124270,7 +124270,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124350,7 +124350,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124425,7 +124425,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124494,7 +124494,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124579,7 +124579,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124649,7 +124649,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124719,7 +124719,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124788,7 +124788,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124857,7 +124857,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -124926,7 +124926,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125006,7 +125006,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125086,7 +125086,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125166,7 +125166,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125236,7 +125236,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125336,7 +125336,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125406,7 +125406,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125476,7 +125476,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125546,7 +125546,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125616,7 +125616,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {
@@ -125686,7 +125686,7 @@ impl Item {
                     duration: 6i32,
                 },
             ),
-            (TooltipDisplay, &TooltipDisplayImpl),
+            (TooltipDisplay, &TooltipDisplayImpl { hide_tooltip: false, hidden_components: Vec::new() }),
             (
                 UseEffects,
                 &UseEffectsImpl {

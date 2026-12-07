@@ -3434,9 +3434,9 @@ pub fn build() -> TokenStream {
 
             #[must_use]
             pub fn from_dimension(dimension: &crate::dimension::Dimension) -> &'static Self {
-                if dimension == &crate::dimension::Dimension::OVERWORLD {
+                if dimension.id == crate::dimension::Dimension::OVERWORLD.id {
                     &OVERWORLD_BASE_NOISE_ROUTER
-                } else if dimension == &crate::dimension::Dimension::THE_NETHER {
+                } else if dimension.id == crate::dimension::Dimension::THE_NETHER.id {
                     &NETHER_BASE_NOISE_ROUTER
                 } else {
                     &END_BASE_NOISE_ROUTER

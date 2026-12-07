@@ -57,7 +57,7 @@ impl Behavior for SleepInBed {
         let Some(target) = tick.state.get(types::HOME).copied() else {
             return false;
         };
-        if tick.world.dimension.id != target.dimension.id {
+        if tick.world.dimension.minecraft_name != target.dimension.minecraft_name {
             return false;
         }
         if let Some(last_woken) = tick.state.get(types::LAST_WOKEN).copied()

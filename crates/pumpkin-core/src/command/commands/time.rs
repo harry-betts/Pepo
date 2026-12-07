@@ -79,11 +79,11 @@ fn selected_clock(
     let clock_name = if has_clock {
         IdentifierArgumentType::get(context, "clock")
             .map_or_else(|_| DEFAULT_CLOCK.to_string(), |id| id.to_string())
-    } else if source_dimension == Dimension::THE_NETHER.minecraft_name {
+    } else if source_world.dimension.id == Dimension::THE_NETHER.id {
         return Err(
             ERROR_NO_DEFAULT_CLOCK.create_without_context(TextComponent::text(source_dimension))
         );
-    } else if source_dimension == Dimension::THE_END.minecraft_name {
+    } else if source_world.dimension.id == Dimension::THE_END.id {
         END_CLOCK.to_string()
     } else {
         DEFAULT_CLOCK.to_string()

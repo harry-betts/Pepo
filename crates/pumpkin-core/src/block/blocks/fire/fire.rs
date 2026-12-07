@@ -1,5 +1,4 @@
 use pumpkin_data::BlockStateId;
-use pumpkin_data::dimension::Dimension;
 use pumpkin_data::environment_attribute::EnvironmentAttribute;
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::tag::{self, Taggable};
@@ -304,15 +303,15 @@ impl BlockBehaviour for FireBlock {
         let block_state = world.get_block_state(pos);
         let block_below = world.get_block(&pos.down());
 
-        // Check for infiniburn blocks (depending on dimension)
-        let infiniburn = match world.dimension.id {
-            id if id == Dimension::OVERWORLD.id => {
+        // vanilla `FireBlock.tick`: the block below is in the dimension type's `infiniburn` tag
+        let infiniburn = match world.dimension.infiniburn {
+            "#minecraft:infiniburn_overworld" => {
                 block_below.has_tag(&tag::Block::MINECRAFT_INFINIBURN_OVERWORLD)
             }
-            id if id == Dimension::THE_NETHER.id => {
+            "#minecraft:infiniburn_nether" => {
                 block_below.has_tag(&tag::Block::MINECRAFT_INFINIBURN_NETHER)
             }
-            id if id == Dimension::THE_END.id => {
+            "#minecraft:infiniburn_end" => {
                 block_below.has_tag(&tag::Block::MINECRAFT_INFINIBURN_END)
             }
             _ => false,

@@ -18,7 +18,7 @@ impl GlobalPos {
 
     #[must_use]
     pub fn is_close_enough(&self, dimension: &Dimension, pos: BlockPos, max_distance: u32) -> bool {
-        self.dimension.id == dimension.id
+        self.dimension.minecraft_name == dimension.minecraft_name
             && self
                 .pos
                 .0
@@ -32,7 +32,7 @@ impl GlobalPos {
 
 impl PartialEq for GlobalPos {
     fn eq(&self, other: &Self) -> bool {
-        self.dimension.id == other.dimension.id && self.pos == other.pos
+        self.dimension.minecraft_name == other.dimension.minecraft_name && self.pos == other.pos
     }
 }
 
@@ -40,7 +40,7 @@ impl Eq for GlobalPos {}
 
 impl Hash for GlobalPos {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.dimension.id.hash(state);
+        self.dimension.minecraft_name.hash(state);
         self.pos.hash(state);
     }
 }

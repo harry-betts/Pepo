@@ -2529,9 +2529,10 @@ impl Player {
             }
         }
 
-        let bedrock_dimension = match dimension.minecraft_name {
-            "minecraft:the_nether" => 1,
-            "minecraft:the_end" => 2,
+        // Bedrock's dimension id is the client environment: follow the dimension type
+        let bedrock_dimension = match dimension.id {
+            id if id == Dimension::THE_NETHER.id => 1,
+            id if id == Dimension::THE_END.id => 2,
             _ => 0,
         };
         // Vanilla `setRespawnPosition` sends nothing to a Java client (the level spawn packet is the world's); only
@@ -5741,14 +5742,11 @@ impl Player {
                         }
                     }
                     ClientPlatform::Bedrock(bedrock) => {
-                        let bedrock_dimension = if new_world.dimension == Dimension::OVERWORLD {
-                            0
-                        } else if new_world.dimension == Dimension::THE_NETHER {
-                            1
-                        } else if new_world.dimension == Dimension::THE_END {
-                            2
-                        } else {
-                            0
+                        // the client environment follows the dimension type
+                        let bedrock_dimension = match new_world.dimension.id {
+                            id if id == Dimension::THE_NETHER.id => 1,
+                            id if id == Dimension::THE_END.id => 2,
+                            _ => 0,
                         };
                         let pos_f32 = Vector3::new(position.x as f32, position.y as f32, position.z as f32);
                         let change_dim_packet = pumpkin_protocol::bedrock::client::CChangeDimension {

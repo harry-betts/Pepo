@@ -334,6 +334,10 @@ impl Server {
             info!("Loaded data pack dimension {key} (type id {})", dimension.id);
             created.push(world);
         }
+        if !created.is_empty() {
+            // the maps of these levels were skipped by `load_saved_data` (their keys were not registered yet)
+            self.load_maps(world_path);
+        }
         created
     }
 }
