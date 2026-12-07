@@ -3,13 +3,23 @@ use crate::entity::player::advancement::PlayerAdvancement;
 use crate::entity::player::advancement::predicate::{self, CriterionConditions};
 use pumpkin_util::math::position::BlockPos;
 
+/// The killed entity's head stack; `ItemStack` has no `Debug`, so this wrapper prints only its item id.
+#[derive(Clone)]
+pub struct HeadItem(pub pumpkin_data::item_stack::ItemStack);
+
+impl std::fmt::Debug for HeadItem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("HeadItem").field(&self.0.item.id).finish()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum AdvancementTrigger {
     InventoryChanged,
     PlayerKilledEntity {
         entity_type_resource: String,
         /// The killed entity's head stack (`None` for a non-living entity), for `equipment.head`.
-        head_item: Option<pumpkin_data::item_stack::ItemStack>,
+        head_item: Option<HeadItem>,
     },
     SniperDuel,
     /// Vanilla `KilledByArrowTrigger`: the registry names of the victims (entity types) and the weapon item id.
@@ -492,7 +502,7 @@ impl Player {
                 self.trigger_criterion_event("minecraft:player_killed_entity", |cond| match cond {
                     CriterionConditions::PlayerKilledEntity(pred) => {
                         pred.matches(&entity_type_resource, None, None)
-                            && pred.matches_head_item(head_item.as_ref())
+                            && pred.matches_head_item(head_item.as_ref().map(|h| &h.0))
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
