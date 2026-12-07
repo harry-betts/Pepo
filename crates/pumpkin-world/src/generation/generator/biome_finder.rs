@@ -67,9 +67,9 @@ fn find_in_noise_world(
         return None;
     }
 
-    let supplier: &dyn BiomeSupplier = if generator.dimension == Dimension::THE_END {
+    let supplier: &dyn BiomeSupplier = if generator.dimension.id == Dimension::THE_END.id {
         &TheEndBiomeSupplier
-    } else if generator.dimension == Dimension::THE_NETHER {
+    } else if generator.dimension.id == Dimension::THE_NETHER.id {
         &MultiNoiseBiomeSupplier::NETHER
     } else {
         &MultiNoiseBiomeSupplier::OVERWORLD
@@ -132,7 +132,7 @@ fn find_in_noise_world(
 #[must_use]
 pub fn possible_biomes(dimension: &Dimension) -> FxHashSet<u8> {
     let mut out = FxHashSet::default();
-    if *dimension == Dimension::THE_END {
+    if dimension.id == Dimension::THE_END.id {
         // Matches the fixed set in `TheEndBiomeSupplier`.
         for biome in [
             &Biome::THE_END,
@@ -143,7 +143,7 @@ pub fn possible_biomes(dimension: &Dimension) -> FxHashSet<u8> {
         ] {
             out.insert(biome.id);
         }
-    } else if *dimension == Dimension::THE_NETHER {
+    } else if dimension.id == Dimension::THE_NETHER.id {
         collect_tree_biomes(&NETHER_BIOME_SOURCE, &mut out);
     } else {
         collect_tree_biomes(&OVERWORLD_BIOME_SOURCE, &mut out);

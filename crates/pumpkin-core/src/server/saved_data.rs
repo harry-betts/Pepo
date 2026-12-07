@@ -26,14 +26,14 @@ const MAPS_DIR: &str = "maps";
 const MAP_LAST_ID_FILE: &str = "last_id.dat";
 const DEFAULT_NAMESPACE: &str = "minecraft";
 
+/// A level key: the built-in levels and the registered data-pack dimensions (`minecraft:overworld_caves` is a
+/// dimension type, not a level).
 fn dimension_by_name(name: &str) -> Option<pumpkin_data::dimension::Dimension> {
     use pumpkin_data::dimension::Dimension;
-    match name {
-        "minecraft:overworld" => Some(Dimension::OVERWORLD),
-        "minecraft:the_nether" => Some(Dimension::THE_NETHER),
-        "minecraft:the_end" => Some(Dimension::THE_END),
-        _ => None,
+    if name == Dimension::OVERWORLD_CAVES.minecraft_name {
+        return None;
     }
+    Dimension::from_name(name).cloned()
 }
 
 /// The `data` compound of a `SavedData` file (`{DataVersion, data: {...}}`).
@@ -281,7 +281,9 @@ impl Server {
     }
 
     /// Vanilla `MapIndex` (`last_id.dat`) and `MapItemSavedData` (`maps/<id>.dat`).
-    fn load_maps(&self, world_path: &Path) {
+    /// Loads the map files not loaded yet; called again after the data-pack dimensions are created, so the maps of
+    /// those levels (skipped the first time: their key is not registered yet) are loaded too.
+    pub(super) fn load_maps(&self, world_path: &Path) {
         use crate::world::map::{MapBannerMarker, MapData, MapFrameMarker};
         use std::sync::atomic::Ordering;
         let root = minecraft_data(world_path);
@@ -302,6 +304,9 @@ impl Server {
             else {
                 continue;
             };
+            if self.map_manager.maps.contains_key(&id) {
+                continue;
+            }
             let Some(data) = read_saved_data(&path) else {
                 continue;
             };

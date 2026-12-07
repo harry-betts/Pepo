@@ -26,7 +26,7 @@ pub fn create(
             let Some(pos) = tick.state.get(memory_type).copied() else {
                 return false;
             };
-            if pos.dimension.id != tick.world.dimension.id
+            if pos.dimension.minecraft_name != tick.world.dimension.minecraft_name
                 || !closer_to_center_than(
                     pos.pos,
                     tick.mob.get_entity().pos.load(),

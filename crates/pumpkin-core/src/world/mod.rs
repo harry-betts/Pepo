@@ -461,7 +461,9 @@ impl World {
         // Load portal POI from disk (PoiStorage::new automatically loads from disk if files exist)
         let portal_poi = portal::PortalPoiStorage::new(level.level_folder.poi_folder.clone());
         let poi_chunk_receiver = level.chunk_listener.add_global_chunk_listener();
-        let dragon_fight = (dimension.minecraft_name == Dimension::THE_END.minecraft_name)
+        // vanilla `ServerLevel` creates the fight when the dimension TYPE has `has_ender_dragon_fight` (only the
+        // built-in `the_end` type; a data-pack type with the flag is not covered: `Dimension` has no such field)
+        let dragon_fight = (dimension.id == Dimension::THE_END.id)
             .then(|| std::sync::Mutex::new(dragon_fight::DragonFight::new_with_seed(
                 level.seed.0,
                 pumpkin_util::math::position::BlockPos::new(0, 0, 0),
@@ -4508,10 +4510,12 @@ impl World {
         player: &Arc<Player>,
         server: &Arc<Server>,
     ) {
+        // vanilla `MinecraftServer.levelKeys()`: every loaded level, data-pack dimensions included
         let dimensions: Vec<ResourceLocation> = server
-            .dimensions
+            .worlds
+            .load()
             .iter()
-            .map(|d| ResourceLocation::from(d.minecraft_name))
+            .map(|w| ResourceLocation::from(w.dimension.minecraft_name))
             .collect();
 
         // This code follows the vanilla packet order
@@ -5784,9 +5788,10 @@ impl World {
             position.y.round() as i32,
             position.z.round() as i32,
         ));
-        let bedrock_dimension = match target_world.dimension.minecraft_name {
-            "minecraft:the_nether" => 1,
-            "minecraft:the_end" => 2,
+        // Bedrock's dimension id is the client environment: follow the dimension type
+        let bedrock_dimension = match target_world.dimension.id {
+            id if id == Dimension::THE_NETHER.id => 1,
+            id if id == Dimension::THE_END.id => 2,
             _ => 0,
         };
         // Vanilla sends the level spawn (`RespawnData`, always the overworld's) here, twice: once from

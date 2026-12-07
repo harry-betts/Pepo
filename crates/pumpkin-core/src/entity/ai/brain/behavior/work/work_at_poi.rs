@@ -63,7 +63,7 @@ impl Behavior for WorkAtPoi {
         let Some(job_site) = tick.state.get(types::JOB_SITE).copied() else {
             return false;
         };
-        job_site.dimension.id == tick.world.dimension.id
+        job_site.dimension.minecraft_name == tick.world.dimension.minecraft_name
             && Self::is_job_site_close(&job_site.pos, tick)
     }
 
@@ -97,7 +97,7 @@ impl Behavior for WorkAtPoi {
         let Some(job_site) = tick.state.get(types::JOB_SITE).copied() else {
             return false;
         };
-        job_site.dimension.id == tick.world.dimension.id
+        job_site.dimension.minecraft_name == tick.world.dimension.minecraft_name
             && Self::is_job_site_close(&job_site.pos, tick)
     }
 

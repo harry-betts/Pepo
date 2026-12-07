@@ -31,7 +31,7 @@ pub fn create() -> OneShot {
             let Some(meeting_point) = tick.state.get(types::MEETING_POINT).copied() else {
                 return false;
             };
-            if tick.world.dimension.id != meeting_point.dimension.id {
+            if tick.world.dimension.minecraft_name != meeting_point.dimension.minecraft_name {
                 return false;
             }
             let body_pos = tick.mob.get_entity().pos.load();

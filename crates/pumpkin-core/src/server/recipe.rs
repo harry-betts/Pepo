@@ -110,7 +110,7 @@ impl RecipeProvider for WorldRecipeProvider {
             .get_map(map_id)?
             .lock()
             .ok()
-            .filter(|map| map.dimension.id == self.dimension.id)
+            .filter(|map| map.dimension.minecraft_name == self.dimension.minecraft_name)
             .map(|map| map.scale)
     }
 }

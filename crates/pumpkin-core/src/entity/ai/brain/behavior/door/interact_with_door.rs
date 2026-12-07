@@ -204,7 +204,7 @@ fn is_door_too_far_away(
     body_pos: Vector3<f64>,
     door_global_pos: &GlobalPos,
 ) -> bool {
-    door_global_pos.dimension.id != world.dimension.id
+    door_global_pos.dimension.minecraft_name != world.dimension.minecraft_name
         || !closer_to_center_than(
             door_global_pos.pos,
             body_pos,
