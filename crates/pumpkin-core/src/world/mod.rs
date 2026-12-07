@@ -352,6 +352,17 @@ impl World {
         | PlayerInfoFlags::UPDATE_LIST_PRIORITY.bits()
         | PlayerInfoFlags::UPDATE_HAT.bits();
 
+    /// This world's dimension as sent in the login / respawn packets: `id` is the network id of its dimension TYPE in
+    /// the `minecraft:dimension_type` registry the clients receive (data-pack types can shift the built-in ones).
+    #[must_use]
+    pub fn network_dimension(&self) -> Dimension {
+        let mut dimension = self.dimension.clone();
+        if let Some(server) = self.server.upgrade() {
+            dimension.id = server.dimension_type_network_id(&self.dimension);
+        }
+        dimension
+    }
+
     /// Vanilla `ServerLevel.isDebug` (debug generator in the overworld entry), sent as the `debug` spawn flag.
     #[must_use]
     pub fn is_debug(&self) -> bool {
@@ -461,9 +472,9 @@ impl World {
         // Load portal POI from disk (PoiStorage::new automatically loads from disk if files exist)
         let portal_poi = portal::PortalPoiStorage::new(level.level_folder.poi_folder.clone());
         let poi_chunk_receiver = level.chunk_listener.add_global_chunk_listener();
-        // vanilla `ServerLevel` creates the fight when the dimension TYPE has `has_ender_dragon_fight` (only the
-        // built-in `the_end` type; a data-pack type with the flag is not covered: `Dimension` has no such field)
-        let dragon_fight = (dimension.id == Dimension::THE_END.id)
+        // vanilla `ServerLevel` creates the fight when the dimension TYPE has `has_ender_dragon_fight` (the built-in
+        // `the_end` type, or a data-pack type with the flag)
+        let dragon_fight = dimension.has_ender_dragon_fight
             .then(|| std::sync::Mutex::new(dragon_fight::DragonFight::new_with_seed(
                 level.seed.0,
                 pumpkin_util::math::position::BlockPos::new(0, 0, 0),
@@ -4573,7 +4584,7 @@ impl World {
                 !immediate_respawn,
                 limited_crafting,
                 PlayerSpawnData::new(
-                    self.dimension.clone(),
+                    self.network_dimension(),
                     biome::hash_seed(self.level.seed.0), // seed
                     gamemode as u8,
                     player
@@ -5763,7 +5774,7 @@ impl World {
         player
             .send_client_packet(&CRespawn::new(
                 PlayerSpawnData::new(
-                    target_world.dimension.clone(),
+                    target_world.network_dimension(),
                     biome::hash_seed(target_world.level.seed.0),
                     player.gamemode.load() as u8,
                     player
@@ -5789,10 +5800,12 @@ impl World {
             position.z.round() as i32,
         ));
         // Bedrock's dimension id is the client environment: follow the dimension type
-        let bedrock_dimension = match target_world.dimension.id {
-            id if id == Dimension::THE_NETHER.id => 1,
-            id if id == Dimension::THE_END.id => 2,
-            _ => 0,
+        let bedrock_dimension = if target_world.dimension.same_type_as(&Dimension::THE_NETHER) {
+            1
+        } else if target_world.dimension.same_type_as(&Dimension::THE_END) {
+            2
+        } else {
+            0
         };
         // Vanilla sends the level spawn (`RespawnData`, always the overworld's) here, twice: once from
         // `PlayerList.respawn` and once from `sendLevelInfo`.

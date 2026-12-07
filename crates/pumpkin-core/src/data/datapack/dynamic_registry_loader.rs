@@ -408,6 +408,40 @@ pub fn load_dynamic_registries_from_ns<
     total_loaded
 }
 
+/// Synced registries whose data-pack entries are placed in vanilla's registry order instead of after the vanilla
+/// entries. `minecraft:dimension_type` ids are sent in the login / respawn packets and looked up by key
+/// (`Server::dimension_type_network_id`). The other registries keep appending: Pumpkin uses generated vanilla ids for
+/// them (biomes in chunk data, ...), which a data-pack entry sorted in front would shift.
+pub const VANILLA_ORDERED_REGISTRIES: [&str; 1] = ["minecraft:dimension_type"];
+
+/// Vanilla `ResourceManagerRegistryLoadTask` registers a registry's elements sorted by their file `Identifier`, whose
+/// `compareTo` compares the path first, then the namespace; the file path ends in `.json`.
+fn vanilla_order_key(entry_id: &str) -> (String, &str) {
+    let (namespace, path) = entry_id.split_once(':').unwrap_or(("minecraft", entry_id));
+    (format!("{path}.json"), namespace)
+}
+
+/// Inserts `added` (entries that are not in `entries`) where vanilla's sorted registry order puts them. `entries`
+/// (the vanilla entries, already in vanilla order) keep their relative order.
+#[must_use]
+pub fn insert_in_vanilla_order(
+    entries: Vec<RegistryEntryData>,
+    mut added: Vec<RegistryEntryData>,
+) -> Vec<RegistryEntryData> {
+    added.sort_by(|a, b| vanilla_order_key(&a.entry_id).cmp(&vanilla_order_key(&b.entry_id)));
+    let mut merged = Vec::with_capacity(entries.len() + added.len());
+    let mut added = added.into_iter().peekable();
+    for entry in entries {
+        let key = vanilla_order_key(&entry.entry_id);
+        while let Some(next) = added.next_if(|a| vanilla_order_key(&a.entry_id) < key) {
+            merged.push(next);
+        }
+        merged.push(entry);
+    }
+    merged.extend(added);
+    merged
+}
+
 /// Merges vanilla registry entries with custom datapack entries for a registry.
 ///
 /// Vanilla entries are preserved in their original order, unless overridden by a custom entry
@@ -541,5 +575,40 @@ mod tests {
         assert_eq!(merged[1].data.as_deref(), Some(&[99][..]));
         assert_eq!(merged[2].entry_id, "custom:fluffy");
         assert_eq!(merged[2].data.as_deref(), Some(&[7, 8, 9][..]));
+    }
+
+    #[test]
+    fn insert_in_vanilla_order_sorts_by_path_then_namespace() {
+        let entry = |id: &str| RegistryEntryData {
+            entry_id: id.to_string(),
+            data: None,
+        };
+        let vanilla = vec![
+            entry("overworld"),
+            entry("overworld_caves"),
+            entry("the_end"),
+            entry("the_nether"),
+        ];
+        let added = vec![
+            entry("parity:the_zone"),
+            entry("parity:dark_type"),
+            entry("a:overworld"),
+            entry("z:zzz"),
+        ];
+        let merged = insert_in_vanilla_order(vanilla, added);
+        let ids: Vec<&str> = merged.iter().map(|e| e.entry_id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "parity:dark_type",
+                "a:overworld",
+                "overworld",
+                "overworld_caves",
+                "the_end",
+                "the_nether",
+                "parity:the_zone",
+                "z:zzz",
+            ]
+        );
     }
 }

@@ -382,9 +382,9 @@ impl ActiveBiomeSupplier {
 
     #[must_use]
     pub fn from_dimension(dimension: &pumpkin_data::dimension::Dimension) -> Self {
-        if dimension.id == pumpkin_data::dimension::Dimension::THE_END.id {
+        if dimension.same_type_as(&pumpkin_data::dimension::Dimension::THE_END) {
             Self::End(end::TheEndBiomeSupplier)
-        } else if dimension.id == pumpkin_data::dimension::Dimension::THE_NETHER.id {
+        } else if dimension.same_type_as(&pumpkin_data::dimension::Dimension::THE_NETHER) {
             Self::MultiNoise(MultiNoiseBiomeSupplier::NETHER)
         } else {
             Self::MultiNoise(MultiNoiseBiomeSupplier::OVERWORLD)

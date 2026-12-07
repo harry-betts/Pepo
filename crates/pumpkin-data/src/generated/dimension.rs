@@ -38,8 +38,16 @@ impl BedRule {
 }
 #[derive(Debug, Clone)]
 pub struct Dimension {
+    /// Network id of the dimension TYPE: its index in the `minecraft:dimension_type` registry. The built-in
+    /// constants hold the vanilla-only index; data packs can add types before them (vanilla sorts the registry),
+    /// so the id sent to a client is looked up in the synced registry by `dimension_type`.
     pub id: u8,
+    /// The level key (vanilla `Level.dimension()`), e.g. `minecraft:overworld` or a data-pack `ns:path`.
     pub minecraft_name: &'static str,
+    /// The dimension TYPE key (vanilla `LevelStem.type()`): equals `minecraft_name` for the built-in constants.
+    pub dimension_type: &'static str,
+    /// Vanilla `DimensionType.hasEnderDragonFight`.
+    pub has_ender_dragon_fight: bool,
     pub fixed_time: Option<i64>,
     pub has_fixed_time: bool,
     pub has_skylight: bool,
@@ -76,6 +84,8 @@ impl Dimension {
     pub const OVERWORLD: Self = Self {
         id: 0u8,
         minecraft_name: "minecraft:overworld",
+        dimension_type: "minecraft:overworld",
+        has_ender_dragon_fight: false,
         fixed_time: None,
         has_fixed_time: false,
         has_skylight: true,
@@ -120,6 +130,8 @@ impl Dimension {
     pub const OVERWORLD_CAVES: Self = Self {
         id: 1u8,
         minecraft_name: "minecraft:overworld_caves",
+        dimension_type: "minecraft:overworld_caves",
+        has_ender_dragon_fight: false,
         fixed_time: None,
         has_fixed_time: false,
         has_skylight: true,
@@ -164,6 +176,8 @@ impl Dimension {
     pub const THE_END: Self = Self {
         id: 2u8,
         minecraft_name: "minecraft:the_end",
+        dimension_type: "minecraft:the_end",
+        has_ender_dragon_fight: true,
         fixed_time: None,
         has_fixed_time: true,
         has_skylight: true,
@@ -203,6 +217,8 @@ impl Dimension {
     pub const THE_NETHER: Self = Self {
         id: 3u8,
         minecraft_name: "minecraft:the_nether",
+        dimension_type: "minecraft:the_nether",
+        has_ender_dragon_fight: false,
         fixed_time: None,
         has_fixed_time: true,
         has_skylight: false,
@@ -247,6 +263,13 @@ impl Dimension {
             "minecraft:the_nether" => Some(&Self::THE_NETHER),
             _ => crate::dimension_registry::custom_dimension(name),
         }
+    }
+    /// Whether both have the same dimension TYPE (vanilla `dimensionType()` identity), unlike `==`, which
+    /// compares the level key.
+    #[inline]
+    #[must_use]
+    pub fn same_type_as(&self, other: &Self) -> bool {
+        self.dimension_type == other.dimension_type
     }
     #[inline]
     #[must_use]

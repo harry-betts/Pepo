@@ -411,9 +411,9 @@ pub fn build() -> TokenStream {
 
             #[must_use]
             pub fn from_dimension(dimension: &Dimension) -> &'static Self {
-                if dimension.id == Dimension::OVERWORLD.id {
+                if dimension.same_type_as(&Dimension::OVERWORLD) {
                     &Self::OVERWORLD
-                } else if dimension.id == Dimension::THE_NETHER.id {
+                } else if dimension.same_type_as(&Dimension::THE_NETHER) {
                     &Self::NETHER
                 } else {
                     &Self::END

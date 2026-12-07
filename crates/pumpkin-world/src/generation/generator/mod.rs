@@ -304,7 +304,7 @@ impl VanillaGenerator {
             })
             .collect();
 
-        let global_structure_cache = if dimension.id == Dimension::OVERWORLD.id {
+        let global_structure_cache = if dimension.same_type_as(&Dimension::OVERWORLD) {
             let pumpkin_data::structures::StructurePlacementType::ConcentricRings(rings) =
                 &StructureSet::STRONGHOLDS.placement.placement_type
             else {

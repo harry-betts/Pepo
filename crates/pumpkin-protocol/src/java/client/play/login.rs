@@ -5,7 +5,9 @@ use pumpkin_macros::java_packet;
 
 use crate::{
     ClientPacket, VarInt,
-    java::client::play::player_spawn_data::{PlayerSpawnData, write_game_modes},
+    java::client::play::player_spawn_data::{
+        PlayerSpawnData, legacy_dimension_id, legacy_dimension_type_name, write_game_modes,
+    },
     ser::{NetworkWriteExt, WritingError},
 };
 
@@ -262,22 +264,20 @@ impl ClientPacket for CLogin<'_> {
                 write.write_all(&nbt_bytes)?;
                 if v1_16_2 && *version < JavaMinecraftVersion::V_1_19 {
                     // In 1.16.2 - 1.18.2, this field is the dimension type NBT Compound!
-                    let dim_type_compound =
-                        get_dimension_type_nbt(*version, self.spawn_data.dimension.minecraft_name);
+                    let dim_type_compound = get_dimension_type_nbt(
+                        *version,
+                        legacy_dimension_type_name(&self.spawn_data.dimension),
+                    );
                     let dim_bytes = pumpkin_nbt::Nbt::new(String::new(), dim_type_compound).write();
                     write.write_all(&dim_bytes)?;
                 } else {
-                    // In 1.16 - 1.16.1 and 1.19 - 1.20.1, this field is the dimension Identifier string
-                    write.write_string(self.spawn_data.dimension.minecraft_name)?;
+                    // In 1.16 - 1.16.1 and 1.19 - 1.20.1, this field is the dimension TYPE identifier
+                    write.write_string(legacy_dimension_type_name(&self.spawn_data.dimension))?;
                 }
                 write.write_string(self.spawn_data.dimension.minecraft_name)?;
             }
         } else {
-            let legacy_dim_id: i32 = match self.spawn_data.dimension.minecraft_name {
-                "minecraft:the_nether" => -1,
-                "minecraft:the_end" => 1,
-                _ => 0,
-            };
+            let legacy_dim_id: i32 = legacy_dimension_id(&self.spawn_data.dimension);
             if *version >= JavaMinecraftVersion::V_1_9_1 {
                 write.write_i32_be(legacy_dim_id)?;
             } else {
@@ -312,7 +312,8 @@ impl ClientPacket for CLogin<'_> {
                 if v1_20_5 {
                     write.write_var_int(&VarInt(self.spawn_data.dimension.id as i32))?;
                 } else {
-                    write.write_string(self.spawn_data.dimension.minecraft_name)?;
+                    // 1.20.2 - 1.20.4: the dimension TYPE identifier
+                    write.write_string(legacy_dimension_type_name(&self.spawn_data.dimension))?;
                 }
                 write.write_string(self.spawn_data.dimension.minecraft_name)?;
                 write.write_i64_be(self.spawn_data.hashed_seed)?;

@@ -59,15 +59,26 @@ impl PendingConnection {
                     .collect();
                 // Server-added entries (not in vanilla) follow with their data, in server order.
                 let vanilla_now = pumpkin_data::multiversion::current_data_registry(name);
-                entries.extend(
-                    reg.registry_entries
-                        .iter()
-                        .filter(|e| {
-                            let id = e.entry_id.strip_prefix("minecraft:").unwrap_or(&e.entry_id);
-                            !vanilla_now.is_some_and(|v| v.contains(&id))
-                        })
-                        .cloned(),
-                );
+                let added: Vec<RegistryEntryData> = reg
+                    .registry_entries
+                    .iter()
+                    .filter(|e| {
+                        let id = e.entry_id.strip_prefix("minecraft:").unwrap_or(&e.entry_id);
+                        !vanilla_now.is_some_and(|v| v.contains(&id))
+                    })
+                    .cloned()
+                    .collect();
+                if crate::data::datapack::dynamic_registry_loader::VANILLA_ORDERED_REGISTRIES
+                    .contains(&reg.registry_id.as_str())
+                {
+                    // same positions as in the server registry (`Server::dimension_type_network_id`) as long as this
+                    // version's vanilla entries are the current ones
+                    entries = crate::data::datapack::dynamic_registry_loader::insert_in_vanilla_order(
+                        entries, added,
+                    );
+                } else {
+                    entries.extend(added);
+                }
                 self.send_packet_now(&CRegistryData::new(&reg.registry_id, &entries))
                     .await;
             }

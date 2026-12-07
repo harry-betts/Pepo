@@ -1365,6 +1365,16 @@ impl Server {
         crate::update_checker::notify_update_if_op(self, player);
     }
 
+    /// The network id of `dimension`'s TYPE: its index in the synced `minecraft:dimension_type` registry (vanilla
+    /// entries and data-pack types in vanilla's registry order). Falls back to the dimension's own `id`.
+    #[must_use]
+    pub fn dimension_type_network_id(&self, dimension: &Dimension) -> u8 {
+        self.datapack_manager
+            .get_dynamic_registry_raw_id("minecraft:dimension_type", dimension.dimension_type)
+            .and_then(|id| u8::try_from(id).ok())
+            .unwrap_or(dimension.id)
+    }
+
     /// Generates a new container id.
     pub fn new_container_id(&self) -> u32 {
         self.container_id.fetch_add(1, Ordering::SeqCst)

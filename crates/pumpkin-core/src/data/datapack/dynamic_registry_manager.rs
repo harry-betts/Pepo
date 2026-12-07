@@ -136,7 +136,8 @@ impl DynamicRegistryManager {
 
     /// Merges custom datapack entries into the dynamic registries.
     /// Existing entries update in-place preserving their network ID;
-    /// new entries are appended sequentially; new registries are registered.
+    /// new entries are appended sequentially (in vanilla's sorted order for `VANILLA_ORDERED_REGISTRIES`);
+    /// new registries are registered.
     pub fn apply_custom_registries<S1: std::hash::BuildHasher, S2: std::hash::BuildHasher>(
         &self,
         custom_registries: &HashMap<String, HashMap<String, RegistryEntryData, S1>, S2>,
@@ -161,10 +162,18 @@ impl DynamicRegistryManager {
             };
 
             if let Some(existing) = reg_guard.get_mut(&reg_id) {
-                let merged = super::dynamic_registry_loader::merge_dynamic_registry_entries(
+                let mut merged = super::dynamic_registry_loader::merge_dynamic_registry_entries(
                     &existing.entries,
                     custom_entries,
                 );
+                if super::dynamic_registry_loader::VANILLA_ORDERED_REGISTRIES
+                    .contains(&reg_id.as_str())
+                {
+                    // the merge keeps the vanilla entries first, then appends the new ones
+                    let added = merged.split_off(existing.entries.len());
+                    merged =
+                        super::dynamic_registry_loader::insert_in_vanilla_order(merged, added);
+                }
                 *existing = DynamicRegistry::new(reg_id.clone(), merged);
             } else {
                 let mut entries: Vec<RegistryEntryData> = custom_entries
