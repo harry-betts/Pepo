@@ -1581,7 +1581,8 @@ impl ProtoChunk {
 
                 // references first: they are in vanilla set order and include an own start
                 for (id, collector_arc) in &center_chunk.structure_references {
-                    if *id == structure_key && !tasks.iter().any(|t| Arc::ptr_eq(t, collector_arc))
+                    if *id == structure_key
+                        && !tasks.iter().any(|t| Self::same_structure_start(t, collector_arc))
                     {
                         tasks.push(collector_arc.clone());
                     }
@@ -1593,7 +1594,7 @@ impl ProtoChunk {
                             StructureInstance::Start(pos) => &pos.collector,
                             StructureInstance::Reference(collector) => collector,
                         };
-                        if !tasks.iter().any(|t| Arc::ptr_eq(t, collector_arc)) {
+                        if !tasks.iter().any(|t| Self::same_structure_start(t, collector_arc)) {
                             tasks.push(collector_arc.clone());
                         }
                     }
@@ -1623,7 +1624,10 @@ impl ProtoChunk {
                                         .intersects_raw_xz(start_x, start_z, end_x, end_z)
                                 {
                                     let collector_arc = pos.collector.clone();
-                                    if !tasks.iter().any(|t| Arc::ptr_eq(t, &collector_arc)) {
+                                    if !tasks
+                                        .iter()
+                                        .any(|t| Self::same_structure_start(t, &collector_arc))
+                                    {
                                         tasks.push(collector_arc);
                                     }
                                 }
@@ -2114,6 +2118,8 @@ impl ProtoChunk {
         if Arc::ptr_eq(a, b) {
             return true;
         }
+        // Lock in address order so two threads comparing the same pair cannot deadlock.
+        let (a, b) = if Arc::as_ptr(a) < Arc::as_ptr(b) { (a, b) } else { (b, a) };
         let a = a.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let b = b.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         a.pieces.len() == b.pieces.len()
@@ -2144,9 +2150,13 @@ impl ProtoChunk {
             // B108: the memo (`GlobalStructureCache`) drops placed starts past `STRUCTURE_START_MEMO_LIMIT`, so the
             // reference to this chunk's own start can be a recomputed copy with a different `Arc`. Beardifier dedup
             // is by `Arc::ptr_eq`, so the copy counted the same fossil twice. Vanilla holds each start once.
+            // The own start still goes into the references (vanilla `createReferences` adds it too), with the own `Arc`,
+            // so the placement order of `generate_structure_step` stays the vanilla set order.
             if let Some(StructureInstance::Start(own)) = self.structure_starts.get(&key)
                 && Self::same_structure_start(&own.collector, &pos)
             {
+                let own = own.collector.clone();
+                self.structure_references.push((key, own));
                 continue;
             }
             self.structure_starts

@@ -81,11 +81,13 @@ impl StructureGenerator for ShipwreckGenerator {
         let center_x = get_center_x(context.chunk_x);
         let center_z = get_center_z(context.chunk_z);
 
+        // vanilla `onTopOfChunkCenter` = `getFirstOccupiedHeight` = the heightmap height - 1 (`estimate_height` is the
+        // heightmap height); the y picks the biome cell of the biome check
         let center_y = if self.is_beached {
             context
                 .height_sampler
                 .as_deref_mut()
-                .map_or(64, |s| s.estimate_height(center_x, center_z))
+                .map_or(64, |s| s.estimate_height(center_x, center_z) - 1)
         } else {
             context
                 .height_sampler
@@ -115,23 +117,29 @@ impl StructureGenerator for ShipwreckGenerator {
 
         if piece.is_too_big_to_fit_in_world_gen_region() {
             let bb = piece.piece.bounding_box;
+            let (x_span, z_span) = (bb.max.x - bb.min.x + 1, bb.max.z - bb.min.z + 1);
+            // vanilla `Structure.getCornerHeights(x, width, z, depth)`: `getFirstOccupiedHeight` (WORLD_SURFACE_WG
+            // height - 1) at (x, z), (x, z + depth), (x + width, z), (x + width, z + depth)
+            let mut corners = |x: i32, width: i32, z: i32, depth: i32| {
+                context.height_sampler.as_deref_mut().map(|sampler| {
+                    [
+                        sampler.estimate_height(x, z) - 1,
+                        sampler.estimate_height(x, z + depth) - 1,
+                        sampler.estimate_height(x + width, z) - 1,
+                        sampler.estimate_height(x + width, z + depth) - 1,
+                    ]
+                })
+            };
             let height = if self.is_beached {
-                let min_y = context.height_sampler.as_deref_mut().map_or(64, |sampler| {
-                    let c0 = sampler.estimate_height(bb.min.x, bb.min.z);
-                    let c1 = sampler.estimate_height(bb.min.x, bb.max.z);
-                    let c2 = sampler.estimate_height(bb.max.x, bb.min.z);
-                    let c3 = sampler.estimate_height(bb.max.x, bb.max.z);
-                    c0.min(c1).min(c2).min(c3)
-                });
+                // vanilla calls `getLowestY(context, minX, xSpan, minZ, zSpan)`, whose parameters are
+                // (x, z, width, depth): the corners are taken at x = minX, z = xSpan, width = minZ, depth = zSpan
+                let min_y = corners(bb.min.x, bb.min.z, x_span, z_span)
+                    .map_or(64, |c| c[0].min(c[1]).min(c[2].min(c[3])));
                 piece.calculate_beached_position(min_y, &mut context.random)
-            } else if let Some(sampler) = context.height_sampler.as_deref_mut() {
-                let c0 = sampler.estimate_height(bb.min.x, bb.min.z);
-                let c1 = sampler.estimate_height(bb.min.x, bb.max.z);
-                let c2 = sampler.estimate_height(bb.max.x, bb.min.z);
-                let c3 = sampler.estimate_height(bb.max.x, bb.max.z);
-                (c0 + c1 + c2 + c3) / 4
             } else {
-                context.sea_level
+                // `getMeanFirstOccupiedHeight(context, minX, xSpan, minZ, zSpan)`
+                corners(bb.min.x, x_span, bb.min.z, z_span)
+                    .map_or(context.sea_level, |c| (c[0] + c[1] + c[2] + c[3]) / 4)
             };
 
             piece.adjust_position_height(height);
@@ -266,6 +274,7 @@ impl StructurePieceBase for ShipwreckPiece {
         _seed: i64,
         chunk_box: &BlockBox,
     ) {
+        self.adjust_height_once(random, |heightmap, x, z| chunk.get_top_y(heightmap, x, z));
         let (placed, mut flowing, sources) = self.place_blocks(chunk, random, chunk_box);
         Self::flowing_water_pass(&mut flowing, &sources, |pos, write| match write {
             Some(state) => {
@@ -289,6 +298,9 @@ impl StructurePieceBase for ShipwreckPiece {
         _seed: i64,
         chunk_box: &BlockBox,
     ) -> bool {
+        self.adjust_height_once(random, |heightmap, x, z| {
+            crate::generation::proto_chunk::GenerationCache::get_top_y(&*cache, heightmap, x, z)
+        });
         let (placed, mut flowing, sources) =
             self.place_blocks(cache.get_center_chunk_mut(), random, chunk_box);
         // vanilla reads the neighbours of the flowing-water second pass through the region, across chunk borders
@@ -309,6 +321,56 @@ impl StructurePieceBase for ShipwreckPiece {
 }
 
 impl ShipwreckPiece {
+    /// Vanilla `ShipwreckPiece.postProcess` height pass, run by the first chunk that places the piece: the mean (ocean) or
+    /// lowest (beached) `getHeight` over the UNROTATED template footprint from `templatePosition`. B108: the footprint
+    /// reaches into the next chunk (templates are up to 28 long), and vanilla reads it through the `WorldGenRegion`;
+    /// reading the centre chunk's heightmap with wrapped coordinates gave another y, so another palette (wood type).
+    fn adjust_height_once(
+        &mut self,
+        random: &mut RandomGenerator,
+        height: impl Fn(&HeightMap, i32, i32) -> i32,
+    ) {
+        if self.height_adjusted || self.is_too_big_to_fit_in_world_gen_region() {
+            return;
+        }
+        let heightmap_type = if self.is_beached {
+            HeightMap::WorldSurfaceWg
+        } else {
+            HeightMap::OceanFloorWg
+        };
+
+        let template_size = self.template.size;
+        let base_size = template_size.x * template_size.z;
+
+        let (mean, min_y) = if base_size == 0 {
+            let h = height(
+                &heightmap_type,
+                self.template_position.x,
+                self.template_position.z,
+            );
+            (h, h)
+        } else {
+            let mut min_y = i32::MAX;
+            let mut total = 0;
+            for x in self.template_position.x..self.template_position.x + template_size.x {
+                for z in self.template_position.z..self.template_position.z + template_size.z {
+                    let h = height(&heightmap_type, x, z);
+                    total += h;
+                    min_y = min_y.min(h);
+                }
+            }
+            (total / base_size, min_y)
+        };
+
+        let target_y = if self.is_beached {
+            self.calculate_beached_position(min_y, random)
+        } else {
+            mean
+        };
+
+        self.adjust_position_height(target_y);
+    }
+
     #[expect(clippy::too_many_lines)]
     fn place_blocks(
         &mut self,
@@ -320,45 +382,6 @@ impl ShipwreckPiece {
         Vec<Vector3<i32>>,
         std::collections::HashSet<(i32, i32, i32)>,
     ) {
-        if !self.height_adjusted && !self.is_too_big_to_fit_in_world_gen_region() {
-            let heightmap_type = if self.is_beached {
-                HeightMap::WorldSurfaceWg
-            } else {
-                HeightMap::OceanFloorWg
-            };
-
-            let template_size = self.template.size;
-            let base_size = template_size.x * template_size.z;
-
-            let (mean, min_y) = if base_size == 0 {
-                let h = chunk.get_top_y(
-                    &heightmap_type,
-                    self.template_position.x,
-                    self.template_position.z,
-                );
-                (h, h)
-            } else {
-                let mut min_y = i32::MAX;
-                let mut total = 0;
-                for x in self.template_position.x..self.template_position.x + template_size.x {
-                    for z in self.template_position.z..self.template_position.z + template_size.z {
-                        let h = chunk.get_top_y(&heightmap_type, x, z);
-                        total += h;
-                        min_y = min_y.min(h);
-                    }
-                }
-                (total / base_size, min_y)
-            };
-
-            let target_y = if self.is_beached {
-                self.calculate_beached_position(min_y, random)
-            } else {
-                mean
-            };
-
-            self.adjust_position_height(target_y);
-        }
-
         // Place non-marker blocks
         let box_limit = self.piece.bounding_box;
         let mut placed = std::collections::HashSet::new();
