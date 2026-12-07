@@ -422,7 +422,7 @@ pub fn build() -> TokenStream {
             pub fn from_name(name: &str) -> Option<&'static Self> {
                 match name {
                     #name_to_type
-                    _ => None
+                    _ => crate::dimension_registry::custom_dimension(name),
                 }
             }
 
@@ -438,9 +438,11 @@ pub fn build() -> TokenStream {
                 }
             }
         }
+        // a world's identity is its dimension key (vanilla `Level.dimension()`); `id` is the dimension type's network id,
+        // which data-pack dimensions can share with a built-in one
         impl PartialEq for Dimension {
             fn eq(&self, other: &Self) -> bool {
-                 self.id == other.id
+                 self.minecraft_name == other.minecraft_name
             }
        }
         impl Eq for Dimension {}

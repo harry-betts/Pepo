@@ -301,8 +301,9 @@ pub trait InventoryPlayer: Send + Sync {
     /// Called when the player successfully enchants an item in an enchanting table.
     fn on_enchanted_item(&self, _levels: i32) {}
 
-    /// Called when the player takes a crafted item from a crafting result slot.
-    fn on_recipe_crafted(&self, _item: &ItemStack) {}
+    /// Called when the player takes a crafted item from a crafting result slot; `recipe_id` is the
+    /// matched recipe (vanilla `RecipeCraftingHolder.getRecipeUsed`), `None` if nothing matched.
+    fn on_recipe_crafted(&self, _item: &ItemStack, _recipe_id: Option<&str>) {}
 
     /// Applies vanilla's one-shot post-processing marker before a crafted item is transferred.
     fn on_crafted_item(&self, _item: &mut ItemStack) {}

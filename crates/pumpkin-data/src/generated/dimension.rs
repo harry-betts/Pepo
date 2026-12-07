@@ -245,7 +245,7 @@ impl Dimension {
             "minecraft:overworld_caves" => Some(&Self::OVERWORLD_CAVES),
             "minecraft:the_end" => Some(&Self::THE_END),
             "minecraft:the_nether" => Some(&Self::THE_NETHER),
-            _ => None,
+            _ => crate::dimension_registry::custom_dimension(name),
         }
     }
     #[inline]
@@ -262,7 +262,7 @@ impl Dimension {
 }
 impl PartialEq for Dimension {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
+        self.minecraft_name == other.minecraft_name
     }
 }
 impl Eq for Dimension {}

@@ -3632,9 +3632,19 @@ impl LivingEntity {
 
                 let resource_name = self.entity.entity_type.resource_name;
                 let criterion_key = format!("minecraft:{resource_name}");
+                // `equipment.head` of the victim (voluntary_exile: the exact ominous banner)
+                let head_item = self
+                    .entity_equipment
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .equipment
+                    .get(&EquipmentSlot::HEAD)
+                    .cloned()
+                    .unwrap_or_else(|| ItemStack::EMPTY.clone());
                 killer_player.trigger_advancement(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilledEntity {
                         entity_type_resource: criterion_key,
+                        head_item: Some(head_item),
                     },
                 );
 

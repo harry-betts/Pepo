@@ -559,6 +559,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: Some("{\"components\":{\"minecraft:banner_patterns\":[{\"color\":\"cyan\",\"pattern\":\"minecraft:rhombus\"},{\"color\":\"light_gray\",\"pattern\":\"minecraft:stripe_bottom\"},{\"color\":\"gray\",\"pattern\":\"minecraft:stripe_center\"},{\"color\":\"light_gray\",\"pattern\":\"minecraft:border\"},{\"color\":\"black\",\"pattern\":\"minecraft:stripe_middle\"},{\"color\":\"light_gray\",\"pattern\":\"minecraft:half_horizontal\"},{\"color\":\"light_gray\",\"pattern\":\"minecraft:circle\"},{\"color\":\"black\",\"pattern\":\"minecraft:border\"}],\"minecraft:item_name\":{\"translate\":\"block.minecraft.ominous_banner\"}},\"items\":\"minecraft:white_banner\"}"),
             }),
         }],
     };
@@ -825,6 +826,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &[],
@@ -855,6 +857,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &[],
@@ -1033,6 +1036,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1051,6 +1055,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1069,6 +1074,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1087,6 +1093,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1105,6 +1112,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1123,6 +1131,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1141,6 +1150,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1159,6 +1169,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -1177,6 +1188,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
         ],
@@ -5288,6 +5300,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
                 item: Some(ItemCondition {
                     items: &["minecraft:brush"],
@@ -5630,6 +5643,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5648,6 +5662,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5666,6 +5681,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5684,6 +5700,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5702,6 +5719,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5720,6 +5738,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5738,6 +5757,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5756,6 +5776,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5774,6 +5795,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5792,6 +5814,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5810,6 +5833,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5828,6 +5852,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5846,6 +5871,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5864,6 +5890,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5882,6 +5909,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5900,6 +5928,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5918,6 +5947,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5936,6 +5966,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5954,6 +5985,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5972,6 +6004,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -5990,6 +6023,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6008,6 +6042,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6026,6 +6061,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6044,6 +6080,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6062,6 +6099,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6080,6 +6118,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6098,6 +6137,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6116,6 +6156,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6134,6 +6175,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6152,6 +6194,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6170,6 +6213,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6188,6 +6232,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6206,6 +6251,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6224,6 +6270,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6242,6 +6289,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6260,6 +6308,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6278,6 +6327,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6296,6 +6346,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6314,6 +6365,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6332,6 +6384,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6350,6 +6403,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
         ],
@@ -6477,6 +6531,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6495,6 +6550,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6513,6 +6569,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6531,6 +6588,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6549,6 +6607,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6567,6 +6626,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6585,6 +6645,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6603,6 +6664,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6621,6 +6683,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6639,6 +6702,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6657,6 +6721,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6675,6 +6740,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6693,6 +6759,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6711,6 +6778,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6729,6 +6797,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6747,6 +6816,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6765,6 +6835,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6783,6 +6854,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6801,6 +6873,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6819,6 +6892,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6837,6 +6911,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6855,6 +6930,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6873,6 +6949,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6891,6 +6968,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6909,6 +6987,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6927,6 +7006,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6945,6 +7025,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6963,6 +7044,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6981,6 +7063,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -6999,6 +7082,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7017,6 +7101,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7035,6 +7120,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7053,6 +7139,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7071,6 +7158,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7089,6 +7177,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7107,6 +7196,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7125,6 +7215,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7143,6 +7234,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7161,6 +7253,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7179,6 +7272,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -7197,6 +7291,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
         ],
@@ -7525,6 +7620,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -7636,6 +7732,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -8011,6 +8108,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -8052,6 +8150,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -8093,6 +8192,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -8190,6 +8290,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8208,6 +8309,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8226,6 +8328,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8244,6 +8347,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8262,6 +8366,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8280,6 +8385,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8298,6 +8404,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8316,6 +8423,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8334,6 +8442,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8352,6 +8461,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
             AdvancementCriterion {
@@ -8370,6 +8480,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
             },
         ],
@@ -8498,6 +8609,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &["minecraft:lead"],
@@ -8528,6 +8640,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &["minecraft:lead"],
@@ -8558,6 +8671,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &["minecraft:lead"],
@@ -8819,6 +8933,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
                 item: Some(ItemCondition {
                     items: &["minecraft:wolf_armor"],
@@ -8874,6 +8989,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
                 item: Some(ItemCondition {
                     items: &["minecraft:armadillo_scute"],
@@ -8926,6 +9042,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             })),
         }],
     };
@@ -9133,6 +9250,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &[],
@@ -9156,6 +9274,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: Some(true),
+                        head_item_json: None,
                     }),
                 },
             },
@@ -9176,6 +9295,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     item: Some(ItemCondition {
                         items: &["minecraft:gold_ingot"],
@@ -9199,6 +9319,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: Some(true),
+                        head_item_json: None,
                     }),
                 },
             },
@@ -9565,6 +9686,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -9680,6 +9802,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -9724,6 +9847,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -70678,6 +70802,7 @@ impl Advancement {
                 looking_at: None,
                 feet_item: None,
                 safe_armor_disallowed: None,
+                head_item_json: None,
             }),
         }],
     };
@@ -71825,6 +71950,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71847,6 +71973,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71869,6 +71996,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71891,6 +72019,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71913,6 +72042,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71935,6 +72065,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71957,6 +72088,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -71979,6 +72111,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72001,6 +72134,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72021,6 +72155,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     partner: Some(EntityCondition {
                         entity_type: Some("minecraft:frog"),
@@ -72035,6 +72170,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     child: None,
                 }),
@@ -72058,6 +72194,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72080,6 +72217,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72102,6 +72240,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72124,6 +72263,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72146,6 +72286,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72168,6 +72309,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72190,6 +72332,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72212,6 +72355,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72234,6 +72378,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72256,6 +72401,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72278,6 +72424,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72300,6 +72447,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72320,6 +72468,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     partner: Some(EntityCondition {
                         entity_type: Some("minecraft:sniffer"),
@@ -72334,6 +72483,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     child: None,
                 }),
@@ -72357,6 +72507,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72377,6 +72528,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     partner: Some(EntityCondition {
                         entity_type: Some("minecraft:turtle"),
@@ -72391,6 +72543,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                     child: None,
                 }),
@@ -72414,6 +72567,7 @@ impl Advancement {
                         looking_at: None,
                         feet_item: None,
                         safe_armor_disallowed: None,
+                        head_item_json: None,
                     }),
                 }),
             },
@@ -72461,6 +72615,7 @@ impl Advancement {
                     looking_at: None,
                     feet_item: None,
                     safe_armor_disallowed: None,
+                    head_item_json: None,
                 }),
                 item: Some(ItemCondition {
                     items: &[],

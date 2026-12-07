@@ -156,6 +156,13 @@ impl FloatBounds {
         self.min.is_none_or(|min| val >= min) && self.max.is_none_or(|max| val <= max)
     }
 
+    /// Vanilla `MinMaxBounds.Doubles.matchesSqr`: compares a squared value against the squared bounds.
+    #[must_use]
+    pub fn matches_sqr(&self, val_sqr: f64) -> bool {
+        self.min.is_none_or(|min| val_sqr >= min * min)
+            && self.max.is_none_or(|max| val_sqr <= max * max)
+    }
+
     #[must_use]
     pub fn from_value(val: &Value) -> Option<Self> {
         match val {
@@ -814,9 +821,20 @@ pub struct EntityPredicate {
     pub looking_at: Option<TagOrIdMatcher>,
     pub feet_item: Option<TagOrIdMatcher>,
     pub safe_armor_disallowed: Option<bool>,
+    /// `equipment.head` item predicate (raw JSON), tested on the entity's head slot.
+    pub head_item: Option<Value>,
 }
 
 impl EntityPredicate {
+    /// Vanilla `EntityEquipmentPredicate.head`: `head` is the entity's head stack, `None` for a non-living entity
+    /// (which never matches an equipment predicate).
+    #[must_use]
+    pub fn matches_head_item(&self, head: Option<&pumpkin_data::item_stack::ItemStack>) -> bool {
+        self.head_item.as_ref().is_none_or(|predicate| {
+            head.is_some_and(|stack| crate::world::loot::item_predicate_matches(stack, predicate))
+        })
+    }
+
     #[must_use]
     pub fn matches(&self, entity_type: &str, distance: Option<f64>, is_baby: Option<bool>) -> bool {
         if let Some(types) = &self.entity_type
@@ -934,6 +952,12 @@ impl EntityPredicate {
             .and_then(|f| f.get("items"))
             .and_then(TagOrIdMatcher::from_value);
 
+        let head_item = map
+            .get("minecraft:equipment")
+            .or_else(|| map.get("equipment"))
+            .and_then(|eq| eq.get("head"))
+            .cloned();
+
         let val_str = val.to_string();
         let safe_armor_disallowed = (val_str.contains("piglin_safe_armor")
             && (val_str.contains("inverted") || val_str.contains("minecraft:inverted")))
@@ -950,6 +974,7 @@ impl EntityPredicate {
             looking_at,
             feet_item,
             safe_armor_disallowed,
+            head_item,
         }
     }
 }
@@ -1433,13 +1458,18 @@ pub enum CriterionConditions {
     },
     PlayerHurtEntity(DamagePredicate),
     BredAnimals(BredAnimalsPredicate),
-    UsedEnderEye,
+    /// `used_ender_eye`: horizontal distance from the player to the eye's target.
+    UsedEnderEye {
+        distance: Option<FloatBounds>,
+    },
     ItemUsedOnBlock(ItemUsedOnBlockPredicate),
     TargetHit(TargetHitPredicate),
     CuredZombieVillager,
     VillagerTrade {
         player_min_y: Option<f64>,
         item: Option<ItemPredicate>,
+        /// `villager` context-aware predicate (raw JSON: an entity predicate or a list of loot conditions).
+        villager: Option<Value>,
     },
     AllayDropItemOnBlock(ItemUsedOnBlockPredicate),
     ThrownItemPickedUpByPlayer(EntityPredicate),
@@ -1797,11 +1827,12 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 entity: None,
                 killing_blow: DamagePredicate::default(),
             },
-            AC::UsedEnderEye => Self::UsedEnderEye,
+            AC::UsedEnderEye => Self::UsedEnderEye { distance: None },
             AC::CuredZombieVillager => Self::CuredZombieVillager,
             AC::VillagerTrade { player_min_y } => Self::VillagerTrade {
                 player_min_y,
                 item: None,
+                villager: None,
             },
             AC::EnchantedItem => Self::EnchantedItem,
             AC::BrewedPotion => Self::BrewedPotion,
@@ -2005,6 +2036,9 @@ fn from_entity_condition(e: &pumpkin_data::advancement_data::EntityCondition) ->
         looking_at,
         feet_item,
         safe_armor_disallowed: e.safe_armor_disallowed,
+        head_item: e
+            .head_item_json
+            .and_then(|json| serde_json::from_str(json).ok()),
     }
 }
 
@@ -2170,7 +2204,9 @@ impl CriterionConditions {
                 Self::PlayerHurtEntity(DamagePredicate::from_value(&val))
             }
             "minecraft:bred_animals" => Self::BredAnimals(BredAnimalsPredicate::from_value(&val)),
-            "minecraft:used_ender_eye" => Self::UsedEnderEye,
+            "minecraft:used_ender_eye" => Self::UsedEnderEye {
+                distance: val.get("distance").and_then(FloatBounds::from_value),
+            },
             "minecraft:item_used_on_block" => {
                 Self::ItemUsedOnBlock(ItemUsedOnBlockPredicate::from_value(&val))
             }
@@ -2181,6 +2217,7 @@ impl CriterionConditions {
                     .pointer("/player/predicate/minecraft:location/position/y/min")
                     .and_then(Value::as_f64),
                 item: val.get("item").map(ItemPredicate::from_value),
+                villager: val.get("villager").cloned(),
             },
             "minecraft:allay_drop_item_on_block" => {
                 Self::AllayDropItemOnBlock(ItemUsedOnBlockPredicate::from_value(&val))

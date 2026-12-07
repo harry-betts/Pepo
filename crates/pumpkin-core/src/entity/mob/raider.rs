@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::attributes::Attributes;
-use pumpkin_data::data_component_impl::{BannerPatternsImpl, EquipmentSlot};
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::dye_color::DyeColor;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
@@ -14,7 +14,6 @@ use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::Difficulty;
 use pumpkin_util::math::vector3::Vector3;
-use pumpkin_util::text::TextComponent;
 use rand::RngExt;
 
 use crate::entity::EntityBase;
@@ -55,21 +54,15 @@ pub const fn flee_creaking(priority: u8, walk_speed: f64, sprint_speed: f64) -> 
 }
 
 #[must_use]
+/// Vanilla `Raid.getOminousBannerInstance` (`getBannerComponentPatch`): banner patterns, a tooltip display that
+/// hides them, the `block.minecraft.ominous_banner` item name and uncommon rarity.
 pub fn create_ominous_banner() -> ItemStack {
     use pumpkin_data::data_component::DataComponent;
     use pumpkin_data::data_component_impl::{
-        BannerPatternLayer, BannerPatternsImpl, CustomNameImpl, DataComponentImpl,
+        BannerPatternLayer, BannerPatternsImpl, DataComponentImpl, ItemNameImpl, ItemNameValue,
+        Rarity, RarityImpl, TooltipDisplayImpl,
     };
     let mut stack = ItemStack::new(1, &Item::WHITE_BANNER);
-    stack.patch.push((
-        DataComponent::CustomName,
-        Some(
-            CustomNameImpl {
-                name: TextComponent::translate("block.minecraft.ominous_banner", []),
-            }
-            .to_dyn(),
-        ),
-    ));
     stack.patch.push((
         DataComponent::BannerPatterns,
         Some(
@@ -85,8 +78,39 @@ pub fn create_ominous_banner() -> ItemStack {
             .to_dyn(),
         ),
     ));
+    stack.patch.push((
+        DataComponent::TooltipDisplay,
+        Some(
+            TooltipDisplayImpl {
+                hide_tooltip: false,
+                hidden_components: vec![DataComponent::BannerPatterns],
+            }
+            .to_dyn(),
+        ),
+    ));
+    stack.patch.push((
+        DataComponent::ItemName,
+        Some(
+            ItemNameImpl {
+                name: ItemNameValue::translation(OMINOUS_BANNER_PATTERN_NAME),
+            }
+            .to_dyn(),
+        ),
+    ));
+    stack.patch.push((
+        DataComponent::Rarity,
+        Some(
+            RarityImpl {
+                rarity: Rarity::Uncommon,
+            }
+            .to_dyn(),
+        ),
+    ));
     stack
 }
+
+/// Vanilla `Raid.OMINOUS_BANNER_PATTERN_NAME` (translation key).
+const OMINOUS_BANNER_PATTERN_NAME: &str = "block.minecraft.ominous_banner";
 
 const OMINOUS_BANNER_LAYERS: [(&str, DyeColor); 8] = [
     ("minecraft:rhombus", DyeColor::Cyan),
@@ -99,27 +123,24 @@ const OMINOUS_BANNER_LAYERS: [(&str, DyeColor); 8] = [
     ("minecraft:border", DyeColor::Black),
 ];
 
-/// Vanilla compares the whole stack with `Raid.getOminousBannerInstance`; here the white banner must
-/// carry the ominous pattern layers.
+/// Vanilla `ItemStack.matches(stack, Raid.getOminousBannerInstance(..))`: same count, item and components.
+/// Pattern ids are compared namespaced (Pumpkin keeps the spelling it read: `rhombus` or `minecraft:rhombus`).
 #[must_use]
 pub fn is_ominous_banner(stack: &ItemStack) -> bool {
+    use pumpkin_data::data_component_impl::BannerPatternsImpl;
     if stack.item.id != Item::WHITE_BANNER.id {
         return false;
     }
-    stack
-        .get_data_component::<BannerPatternsImpl>()
-        .is_some_and(|patterns| {
-            patterns.layers.len() == OMINOUS_BANNER_LAYERS.len()
-                && patterns
-                    .layers
-                    .iter()
-                    .zip(OMINOUS_BANNER_LAYERS.iter())
-                    .all(|(layer, (pattern, color))| {
-                        layer.pattern.trim_start_matches("minecraft:")
-                            == pattern.trim_start_matches("minecraft:")
-                            && layer.color == *color
-                    })
-        })
+    let mut normalized = stack.clone();
+    if let Some(mut patterns) = stack.get_data_component::<BannerPatternsImpl>().cloned() {
+        for layer in &mut patterns.layers {
+            if !layer.pattern.contains(':') {
+                layer.pattern = format!("minecraft:{}", layer.pattern);
+            }
+        }
+        normalized.set_data_component(patterns);
+    }
+    normalized.are_equal(&create_ominous_banner())
 }
 
 pub struct RaiderData {

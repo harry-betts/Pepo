@@ -74,6 +74,17 @@ _PACK = {
                                                                        {"block": "minecraft:dirt", "height": 2},
                                                                        {"block": "minecraft:grass_block", "height": 1}]}}}),
     "data/parity/dimension/debug_test.json": json.dumps({"type": "minecraft:overworld", "generator": {"type": "minecraft:debug"}}),
+    # noise generator with built-in overworld noise settings and a fixed biome, typed by a data-pack type (same height as
+    # the settings, no skylight, ambient light 0.5, nether-like coordinate scale, no raids)
+    "data/parity/dimension_type/dark_type.json": json.dumps({
+        "ambient_light": 0.5, "coordinate_scale": 8.0, "has_ceiling": False, "has_skylight": False,
+        "height": 384, "infiniburn": "#minecraft:infiniburn_overworld", "logical_height": 384, "min_y": -64,
+        "monster_spawn_block_light_limit": 15, "monster_spawn_light_level": {"type": "minecraft:uniform", "min_inclusive": 0, "max_inclusive": 7},
+        "attributes": {"minecraft:gameplay/can_start_raid": False}, "timelines": "#minecraft:in_overworld"}),
+    "data/parity/dimension/noise_test.json": json.dumps({
+        "type": "parity:dark_type",
+        "generator": {"type": "minecraft:noise", "settings": "minecraft:overworld",
+                      "biome_source": {"type": "minecraft:fixed", "biome": "minecraft:desert"}}}),
 }
 DATAPACKS = {} if os.environ.get("L2WORLD_NO_PACK") else {"l2_world_pack": _PACK}
 
@@ -440,6 +451,34 @@ def world01_custom_dimensions_flat_debug(S):
             event_known=("event only", "D104: Pumpkin has no data-pack custom dimensions (DIMN-08): the teleport into `parity:flat_test` never happens, so no respawn / player_position / game_event follows"))
 
 
+def world01_custom_dimension_noise(S):
+    """WORLD-01/DIMN-08 (noise). The pack's `parity:noise_test` is a `minecraft:noise` level (overworld noise settings, fixed
+    desert biome) typed by the data-pack `parity:dark_type` (no skylight, ambient light 0.5). Read with commands at tick 14
+    after forceloading chunk 0 0 there: the biome, the bedrock floor at y=-64, the build limits (y=-64 and 319 ok, -65 and
+    320 fail), `if dimension` and air at the top; separately the sand count of chunk 0 0 between y=40 and 100 (a
+    `fill .. replace sand` result: the generated desert terrain). The bot is moved onto a glass block at y=200 there at
+    tick 18: `Dimension`, `Pos` and the `respawn` packet bytes (dimension type holder id of the custom type) are compared."""
+    S.rules(**{**RULES, "time": 6000})
+    S.near_any = True
+    bot = S.bot("Wn", 0.5, 0, 0.5)
+    N = "execute in parity:noise_test run "
+    S.setup.append(N + "forceload add 0 0 15 15")
+    mask_init(S)
+    checks = [(N, "if biome 0 64 0 minecraft:desert"), (N, "if block 0 -64 0 minecraft:bedrock"),
+              (N, "run setblock 0 -64 0 minecraft:stone"), (N, "run setblock 0 -65 0 minecraft:stone"),
+              (N, "run setblock 0 319 0 minecraft:stone"), (N, "run setblock 0 320 0 minecraft:stone"),
+              (N, "if dimension parity:noise_test"), (N, "if block 8 319 8 minecraft:air")]
+    mask_probe(S, probe(S, 0), 14, checks)
+    p = probe(S, 1)
+    S.cmd(f"{N}execute store result entity {U(p)} AbsorptionAmount float 1 run fill 0 40 0 15 100 15 minecraft:sand replace minecraft:sand", tick=15)
+    S.record(p, "AbsorptionAmount", mode="final")
+    S.cmd(f"{N}setblock 0 200 0 minecraft:glass", tick=17)
+    S.cmd(f"{N}tp {{bot:Wn}} 0.5 201 0.5", tick=18)
+    S.record(bot, "Dimension")
+    S.record(bot, "Pos", tol=1e-3, mode="final")
+    S.watch(bot, None, events=("respawn", "player_position", "game_event"))
+
+
 # ================================================================================================ sculk patch statistics
 SCULK_N = 5
 SCULK_TOL = {"sculk": float(os.environ.get("L2WORLD_SCULK_TOL_SCULK", 300)),
@@ -499,6 +538,7 @@ SCENARIOS = [
 ]
 if DATAPACKS:
     SCENARIOS.append(("world01_custom_dimensions_flat_debug", world01_custom_dimensions_flat_debug, 22))
+    SCENARIOS.append(("world01_custom_dimension_noise", world01_custom_dimension_noise, 26))
 
 
 # ================================================================================================ GEN part

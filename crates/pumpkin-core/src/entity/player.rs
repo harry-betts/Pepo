@@ -10723,15 +10723,23 @@ impl InventoryPlayer for Player {
         );
     }
 
-    fn on_recipe_crafted(&self, item: &pumpkin_data::item_stack::ItemStack) {
-        let key = item.item.registry_key.to_string();
-        self.trigger_advancement(
-            crate::entity::player::advancement::trigger::AdvancementTrigger::RecipeCrafted {
-                recipe_id: format!("minecraft:{key}"),
-            },
-        );
-        // Vanilla `RecipeCraftingHolder.setRecipeUsed`: crafting unlocks the recipe.
-        self.award_recipes([format!("minecraft:{key}").as_str()]);
+    fn on_recipe_crafted(
+        &self,
+        _item: &pumpkin_data::item_stack::ItemStack,
+        recipe_id: Option<&str>,
+    ) {
+        // Vanilla `RecipeCraftingHolder.awardUsedRecipes`: only with a used recipe; the recipe_crafted
+        // trigger first, then the unlock unless the recipe `isSpecial()`.
+        if let Some(recipe_id) = recipe_id {
+            self.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::RecipeCrafted {
+                    recipe_id: recipe_id.to_string(),
+                },
+            );
+            if !crate::command::commands::recipe::is_special_recipe(recipe_id) {
+                self.award_recipes([recipe_id]);
+            }
+        }
         self.trigger_advancement(
             crate::entity::player::advancement::trigger::AdvancementTrigger::InventoryChanged,
         );

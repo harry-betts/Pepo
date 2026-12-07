@@ -106,7 +106,7 @@ fn get_recipe_id(recipe: &DynamicRecipe) -> String {
 
 /// Vanilla `Recipe.isSpecial()` recipes: `ServerRecipeBook.addRecipes` never adds them to the book (banner duplication, book cloning,
 /// firework rocket/star/star fade, map extending, repair item, shield decoration and the decorated pot).
-fn is_special_recipe(id: &str) -> bool {
+pub(crate) fn is_special_recipe(id: &str) -> bool {
     use pumpkin_data::recipes::{RECIPES_SPECIAL, SpecialRecipeKind as K};
     let id = normalized_recipe_id(id);
     id == "minecraft:decorated_pot"

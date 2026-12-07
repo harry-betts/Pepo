@@ -190,25 +190,15 @@ impl CrafterBlock {
                 }
                 result_stack = event.result;
             }
-            Self::dispense_item(world, pos, crafter, &mut result_stack, props.orientation);
-
-            let recipe_id = format!("minecraft:{}", result_stack.item.registry_key);
-            // vanilla: every player whose box intersects `AABB.ofSize(centre, 17, 17, 17)`
-            let center = pos.to_f64().add_raw(0.0, 0.5, 0.0);
-            let range = pumpkin_util::math::boundingbox::BoundingBox::new(
-                center.add_raw(-8.5, -8.5, -8.5),
-                center.add_raw(8.5, 8.5, 8.5),
+            let recipe_id = recipe_result.recipe_id.as_deref();
+            Self::dispense_item(
+                world,
+                pos,
+                crafter,
+                &mut result_stack,
+                props.orientation,
+                recipe_id,
             );
-            let players = world.players.load();
-            for player in players.iter() {
-                if player.living_entity.entity.bounding_box.load().intersects(&range) {
-                    player.trigger_advancement(
-                        crate::entity::player::advancement::trigger::AdvancementTrigger::CrafterRecipeCrafted {
-                            recipe_id: recipe_id.clone(),
-                        },
-                    );
-                }
-            }
 
             for i in 0..CrafterBlockEntity::INVENTORY_SIZE {
                 let stack = crafter.get_stack(i);
@@ -226,6 +216,7 @@ impl CrafterBlock {
                         crafter,
                         &mut remainder_stack,
                         props.orientation,
+                        recipe_id,
                     );
                 }
             }
@@ -249,6 +240,7 @@ impl CrafterBlock {
         crafter: &CrafterBlockEntity,
         stack: &mut ItemStack,
         orientation: Orientation,
+        recipe_id: Option<&str>,
     ) {
         let direction = orientation_to_front(orientation);
         let target_pos = pos.offset(direction.to_offset());
@@ -286,6 +278,27 @@ impl CrafterBlock {
                 entity, drop_stack, velocity, 40,
             ));
             world.spawn_entity(item_entity);
+
+            // Vanilla `CrafterBlock.dispenseItem`: only a stack spawned into the world triggers, once per
+            // dispensed stack (result and each remainder), for every player whose box intersects
+            // `AABB.ofSize(atCenterOf(pos), 17, 17, 17)`.
+            if let Some(recipe_id) = recipe_id {
+                let center = pos.to_centered_f64();
+                let range = pumpkin_util::math::boundingbox::BoundingBox::new(
+                    center.add_raw(-8.5, -8.5, -8.5),
+                    center.add_raw(8.5, 8.5, 8.5),
+                );
+                let players = world.players.load();
+                for player in players.iter() {
+                    if player.living_entity.entity.bounding_box.load().intersects(&range) {
+                        player.trigger_advancement(
+                            crate::entity::player::advancement::trigger::AdvancementTrigger::CrafterRecipeCrafted {
+                                recipe_id: recipe_id.to_string(),
+                            },
+                        );
+                    }
+                }
+            }
 
             world.sync_world_event(WorldEvent::SoundCrafterCraft, *pos, 0);
             world.sync_world_event(

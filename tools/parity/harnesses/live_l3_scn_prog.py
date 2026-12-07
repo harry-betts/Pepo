@@ -44,7 +44,29 @@ DATAPACKS = {"scn_prog": {
     "data/scn/function/done.mcfunction": "give @s apple 2\n",
     **{f"data/scn/advancement/{k}.json": _adv(t) for k, t in PLAIN.items()},
     "data/scn/advancement/crafter.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick"}),
+    # exact trigger conditions (prog01_exact_conditions): the recipe id is the recipe's, not the result item's
+    "data/scn/advancement/rc_bamboo.json": _adv("recipe_crafted", {"recipe_id": "minecraft:stick_from_bamboo_item"}),
+    "data/scn/advancement/rc_stick.json": _adv("recipe_crafted", {"recipe_id": "minecraft:stick"}),
+    "data/scn/advancement/cr_bamboo.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick_from_bamboo_item"}),
+    "data/scn/advancement/cr_stick.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick"}),
+    **{f"data/scn/advancement/tr_{k}.json": _adv("villager_trade", {"villager": {
+        "type": "minecraft:entity_properties", "entity": "this", "predicate": pred}}) for k, pred in {
+        "villager": {"minecraft:entity_type": "minecraft:villager"},
+        "wandering": {"minecraft:entity_type": "minecraft:wandering_trader"},
+        "near": {"minecraft:distance": {"horizontal": {"max": 4.0}}},
+        "far": {"minecraft:distance": {"horizontal": {"min": 10.0}}}}.items()},
+    "data/scn/advancement/eye_any.json": _adv("used_ender_eye", {"distance": {"min": 0.0}}),
+    "data/scn/advancement/eye_near.json": _adv("used_ender_eye", {"distance": {"max": 1.0}}),
 }}
+
+# vanilla `Raid.getBannerComponentPatch` (26.3 javap): patterns, tooltip_display hiding them, item_name, rarity uncommon
+OMINOUS_PATTERNS = ('"minecraft:banner_patterns":[{pattern:"minecraft:rhombus",color:"cyan"},{pattern:"minecraft:stripe_bottom",'
+                    'color:"light_gray"},{pattern:"minecraft:stripe_center",color:"gray"},{pattern:"minecraft:border",color:"light_gray"},'
+                    '{pattern:"minecraft:stripe_middle",color:"black"},{pattern:"minecraft:half_horizontal",color:"light_gray"},'
+                    '{pattern:"minecraft:circle",color:"light_gray"},{pattern:"minecraft:border",color:"black"}]')
+OMINOUS_BANNER = ('{id:"minecraft:white_banner",count:1,components:{%s,"minecraft:tooltip_display":{hidden_components:'
+                  '["minecraft:banner_patterns"]},"minecraft:item_name":{translate:"block.minecraft.ominous_banner"},'
+                  '"minecraft:rarity":"uncommon"%%s}}' % OMINOUS_PATTERNS)
 
 
 def player09_advancement_rewards_and_stats(S):
@@ -239,7 +261,65 @@ def prog01_hero_of_the_village(S):
     has(S, 3594, "if entity @a[name={bot:%s},scores={%s=1}]" % (n, obj))
 
 
+def prog01_exact_conditions(S):
+    """PROG-01 exact trigger conditions: `recipe_crafted` / `crafter_recipe_crafted` carry the recipe id (two bamboo make a stick
+    by `minecraft:stick_from_bamboo_item`, so the `minecraft:stick` criteria stay ungranted), `villager_trade` evaluates its
+    `villager` predicate (type and the distance from the player, the context origin) and `used_ender_eye` its squared horizontal
+    `distance` (the eye is only thrown where a stronghold is located, so its grants are not required)."""
+    S.rules(**quiet())
+    floor(S)
+    bot = S.bot("Pr", 0.5, 0, 0.5, yaw=0)
+    # 2x2 grid of the inventory menu: slots 1 and 3 are the left column, 0 the result, 36.. the hotbar
+    give(S, bot, "hotbar.0", "bamboo 2", tick=2)
+    S.at(6, lambda T: T.bot(bot).container_click(36, 0, 0, container=0))
+    S.at(7, lambda T: T.bot(bot).container_click(1, 1, 0, container=0))
+    S.at(8, lambda T: T.bot(bot).container_click(3, 1, 0, container=0))
+    S.at(10, lambda T: T.bot(bot).container_click(0, 0, 0, container=0))
+    S.at(11, lambda T: T.bot(bot).container_click(37, 0, 0, container=0))
+    S.at(12, lambda T: T.bot(bot).close_container(container=0))
+    S.block(0, 0, -6, 'crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:bamboo",count:1},{Slot:3b,id:"minecraft:bamboo",count:1}]}')
+    cmd_at(S, 16, "setblock ~1 ~ ~-6 redstone_block")
+    v = S.summon("villager", -2.5, 0, 0.5, STILL + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:0,'
+                 'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:2},maxUses:3,uses:0,xp:3}]}')
+    give(S, bot, "hotbar.2", "emerald 2", tick=20)
+    S.at(22, lambda T: (T.bot(bot).hotbar(2), T.bot(bot).look_at_entity(T.eid(v)), T.bot(bot).interact(T.eid(v))))
+    S.at(26, lambda T: T.bot(bot).send("select_trade", b"\x00"))
+    S.at(28, lambda T: T.bot(bot).container_click(2, 0, 1))
+    S.at(30, lambda T: T.bot(bot).close_container())
+    give(S, bot, "hotbar.3", "ender_eye", tick=32)
+    S.at(34, lambda T: (T.bot(bot).hotbar(3), T.bot(bot).look(0, -30), T.bot(bot).use_item()))
+    for k, granted in (("rc_bamboo", True), ("rc_stick", False), ("cr_bamboo", True), ("cr_stick", False),
+                       ("tr_villager", True), ("tr_wandering", False), ("tr_near", True), ("tr_far", False),
+                       ("eye_any", None), ("eye_near", False)):
+        has(S, 80, "if entity @a[name={bot:Pr},advancements={scn:%s=true}]" % k, must=granted is True)
+    has(S, 82, "if entity @a[name={bot:Pr},nbt={Inventory:[{Slot:1b,id:\"minecraft:stick\"}]}]")
+
+
+def prog01_voluntary_exile_banner(S):
+    """PROG-01 `adventure/voluntary_exile` with the exact ominous banner (`Raid.getOminousBannerInstance`): the criterion is a
+    `#raiders` victim whose head item is a white banner with the listed `banner_patterns` and `item_name` (a partial component
+    match, extra components allowed). Va kills a pillager with the exact banner (granted), Vb one whose banner has the ominous name
+    as `custom_name` instead of `item_name` (not granted), Vc a vindicator with the exact banner plus a custom name (granted), Vd a
+    zombie with the exact banner (not a raider, not granted). The head stacks are recorded so the component sets compare too."""
+    S.rules(**quiet())
+    floor(S)
+    exact = OMINOUS_BANNER % ""
+    renamed = ('{id:"minecraft:white_banner",count:1,components:{%s,"minecraft:custom_name":{translate:'
+               '"block.minecraft.ominous_banner"}}}' % OMINOUS_PATTERNS)
+    extra = OMINOUS_BANNER % ',"minecraft:custom_name":"x"'
+    cases = (("Va", "pillager", exact, -9.0, True), ("Vb", "pillager", renamed, -3.0, False),
+             ("Vc", "vindicator", extra, 3.0, True), ("Vd", "zombie", exact, 9.0, False))
+    for name, kind, banner, x, granted in cases:
+        S.bot(name, x + 0.5, 0, 0.5, yaw=0)
+        m = S.summon(kind, x + 0.5, 0, 3.5, STILL + ",Health:1f,equipment:{head:%s},drop_chances:{head:0f}" % banner)
+        S.record(m, "equipment.head")
+        S.cmd("damage %s 1000 minecraft:player_attack by {bot:%s}" % (U(m), name), tick=8)
+        has(S, 30, "if entity @a[name={bot:%s},advancements={minecraft:adventure/voluntary_exile=true}]" % name, must=granted)
+
+
 SCENARIOS = [
+    ("prog01_exact_conditions", prog01_exact_conditions, 90),
+    ("prog01_voluntary_exile_banner", prog01_voluntary_exile_banner, 40),
     ("prog01_brew_trade_eye_crafter", prog01_brew_trade_eye_crafter, 204),
     ("prog01_hero_of_the_village", prog01_hero_of_the_village, 3600),
     ("player09_advancement_rewards_and_stats", player09_advancement_rewards_and_stats, 138),
