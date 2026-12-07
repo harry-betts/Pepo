@@ -301,6 +301,21 @@ impl FishingBobberEntity {
             hooked
                 .get_entity()
                 .add_velocity((player_pos - bobber_pos).multiply(0.1, 0.1, 0.1));
+            // vanilla `FishingHook.retrieve`: `fishing_rod_hooked` also fires for a hooked entity (no loot); an item
+            // condition is then tested against a hooked item entity
+            let item_id = hooked
+                .cast_any()
+                .downcast_ref::<ItemEntity>()
+                .map_or_else(String::new, |item| {
+                    let stack = item
+                        .get_item_stack()
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    format!("minecraft:{}", stack.item.registry_key)
+                });
+            player.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::FishedItem { item_id },
+            );
             world.send_entity_status(
                 &self.entity,
                 EntityStatus::FishingRodReelIn,

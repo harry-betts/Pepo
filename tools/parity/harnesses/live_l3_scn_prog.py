@@ -9,6 +9,7 @@ sys.path.insert(0, str(HERE.parents[0]))
 sys.path.insert(0, str(HERE))
 import live_lib as L  # noqa: E402
 import live_l3_scn_blocks as B  # noqa: E402
+import live_l3_ent10 as E  # noqa: E402
 
 NAME = "live_l3_scn_prog"
 AREA = "L3 row scenarios: advancement rewards and stats, remaining triggers, tab list, spreadplayers, place and test commands (live)"
@@ -30,7 +31,8 @@ PLAIN = {"hook": "fishing_rod_hooked", "chan": "channeled_lightning", "interact"
          "potion": "brewed_potion", "enter": "enter_block", "bed": "slept_in_bed", "bred": "bred_animals", "use": "using_item",
          "consume": "consume_item", "hero": "hero_of_the_village", "hurt": "player_hurt_entity", "killed": "player_killed_entity",
          "bucket": "filled_bucket", "enchant": "enchanted_item", "ender": "used_ender_eye", "target": "target_hit",
-         "slide": "slide_down_block", "shear": "player_sheared_equipment", "trade": "villager_trade", "fall": "fall_after_explosion"}
+         "slide": "slide_down_block", "shear": "player_sheared_equipment", "trade": "villager_trade", "fall": "fall_after_explosion",
+         "to_entity": "thrown_item_picked_up_by_entity", "to_player": "thrown_item_picked_up_by_player"}
 
 DATAPACKS = {"scn_prog": {
     "pack.mcmeta": json.dumps({"pack": {"description": "scn_prog", "min_format": 121, "max_format": 121}}),
@@ -41,6 +43,7 @@ DATAPACKS = {"scn_prog": {
         {"type": "minecraft:item", "name": "minecraft:diamond", "functions": [{"function": "minecraft:set_count", "count": 3}]}]}]}),
     "data/scn/function/done.mcfunction": "give @s apple 2\n",
     **{f"data/scn/advancement/{k}.json": _adv(t) for k, t in PLAIN.items()},
+    "data/scn/advancement/crafter.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick"}),
 }}
 
 
@@ -188,7 +191,57 @@ def cmd10_place_and_test(S):
         B.store_probe(S, 6 + 4 * i, "success", "run " + c)
 
 
+def prog01_brew_trade_eye_crafter(S):
+    """PROG-01 `brewed_potion` (a water bottle shift-clicked out of a brewing stand: the potion slot's `onTake`), `villager_trade`
+    (one trade bought), `used_ender_eye` (thrown only where a stronghold can be located, so not required), `crafter_recipe_crafted`
+    (a powered crafter with two planks, the bot 7 blocks away) and `thrown_item_picked_up_by_entity` / `_by_player` (an allay takes
+    the item the bot hands it, then the copy the bot drops, and throws it back)."""
+    S.rules(**quiet())
+    floor(S)
+    bot = S.bot("Ph", 0.5, 0, 0.5, yaw=0)
+    S.block(0, 0, 2, 'brewing_stand{Items:[{Slot:0b,id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:water"}}}]}')
+    use_on(S, bot, 4, 0, 0, 2)
+    S.at(8, lambda T: T.bot(bot).container_click(0, 0, 1))
+    S.at(10, lambda T: T.bot(bot).close_container())
+    v = S.summon("villager", -2.5, 0, 0.5, STILL + ',VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:plains"},Xp:0,'
+                 'Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:2},maxUses:3,uses:0,xp:3}]}')
+    give(S, bot, "hotbar.0", "emerald 2", tick=12)
+    S.at(14, lambda T: (T.bot(bot).hotbar(0), T.bot(bot).look_at_entity(T.eid(v)), T.bot(bot).interact(T.eid(v))))
+    S.at(18, lambda T: T.bot(bot).send("select_trade", b"\x00"))
+    S.at(20, lambda T: T.bot(bot).container_click(2, 0, 1))
+    S.at(22, lambda T: T.bot(bot).close_container())
+    give(S, bot, "hotbar.1", "ender_eye", tick=24)
+    S.at(26, lambda T: (T.bot(bot).hotbar(1), T.bot(bot).look(0, -30), T.bot(bot).use_item()))
+    S.block(0, 0, -7, 'crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:oak_planks",count:1},{Slot:3b,id:"minecraft:oak_planks",count:1}]}')
+    cmd_at(S, 30, "setblock ~1 ~ ~-7 redstone_block")
+    allay = S.summon("allay", 3.5, 0, 0.5, "PersistenceRequired:1b,Silent:1b")
+    give(S, bot, "hotbar.2", "apple", tick=36)
+    S.at(38, lambda T: (T.bot(bot).hotbar(2), T.bot(bot).look_at_entity(T.eid(allay)), T.bot(bot).interact(T.eid(allay))))
+    give(S, bot, "hotbar.3", "apple", tick=42)
+    S.at(44, lambda T: (T.bot(bot).hotbar(3), T.bot(bot).look_at_entity(T.eid(allay)), T.bot(bot).drop()))
+    for k in ("potion", "trade", "crafter", "to_entity", "to_player", "ender"):
+        has(S, 200, "if entity @a[name={bot:Ph},advancements={scn:%s=true}]" % k, must=k != "ender")
+
+
+def prog01_hero_of_the_village(S):
+    """PROG-01 / ENTITY-10 `hero_of_the_village`: the `entity10_raid_victory_by_commands` raid, every raider killed with player
+    attributed damage, so the bot is a hero when the raid is won (trigger, effect and `raid_win` statistic)."""
+    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+    bot = E._village_for_raid(S)
+    obj = f"hw{S.idx}"
+    S.cmd(f"scoreboard objectives add {obj} minecraft.custom:minecraft.raid_win", tick=1)
+    n = E.bn(S, bot)
+    for t in range(1100, 3600, 20):
+        S.cmd("execute positioned {x0} {y0} {z0} as @e[type=#minecraft:raiders,distance=..100] run damage @s 1000 "
+              "minecraft:player_attack by {bot:%s}" % n, tick=t)
+    has(S, 3590, "if entity @a[name={bot:%s},advancements={scn:hero=true}]" % n)
+    has(S, 3592, "if entity @a[name={bot:%s},nbt={active_effects:[{id:\"minecraft:hero_of_the_village\"}]}]" % n)
+    has(S, 3594, "if entity @a[name={bot:%s},scores={%s=1}]" % (n, obj))
+
+
 SCENARIOS = [
+    ("prog01_brew_trade_eye_crafter", prog01_brew_trade_eye_crafter, 204),
+    ("prog01_hero_of_the_village", prog01_hero_of_the_village, 3600),
     ("player09_advancement_rewards_and_stats", player09_advancement_rewards_and_stats, 138),
     ("prog01_remaining_triggers", prog01_remaining_triggers, 284),
     ("prog01_wind_charge_fall", prog01_wind_charge_fall, 60),

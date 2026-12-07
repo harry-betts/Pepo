@@ -137,6 +137,57 @@ def dragon_bar(perf, kind, base):
     return r
 
 
+RAID_SETUP = ["forceload add -48 -48 47 47", "fill -40 199 -40 40 199 40 stone", "time set 6000", "difficulty normal",
+              "setblock 0 200 3 bell[attachment=floor,facing=north]"]
+for _i, (_blk, _prof, _x) in enumerate((("composter", "farmer", 3), ("lectern", "librarian", -3), ("loom", "shepherd", 6),
+                                        ("blast_furnace", "armorer", -6))):
+    _bx = -12 + 8 * _i
+    RAID_SETUP += [f"setblock {_x} 200 3 {_blk}", f"setblock {_bx} 200 12 red_bed[facing=south,part=foot]",
+                   f"setblock {_bx} 200 13 red_bed[facing=south,part=head]",
+                   f"summon villager {_x}.5 200 1.5 {{PersistenceRequired:1b,VillagerData:{{profession:\"minecraft:{_prof}\","
+                   "level:1,type:\"minecraft:plains\"}}"]
+
+
+def raid_bar(perf, kind, base):
+    """PROG-05 / ENTITY-10: a running raid's boss bar across a restart (the raid is saved data; the bar comes back to the player
+    when he rejoins). Bad Omen turns into Raid Omen for 600 ticks before the raid starts."""
+    r = {}
+    srv = start(perf, kind, base)
+    try:
+        srv.ready(300)
+        for c in RAID_SETUP:
+            ask(srv, c)
+        for phase in ("before", "after"):
+            bot = Bot("Praid").connect("127.0.0.1", srv.port, timeout=120)
+            if phase == "before":
+                ask(srv, "gamemode creative Praid")
+                ask(srv, "tp Praid 0.5 200 -1.5")
+                time.sleep(10)
+                ask(srv, "effect give Praid minecraft:bad_omen 200 1 true")
+                time.sleep(50)
+                bot.close()
+                time.sleep(2)
+                bot = Bot("Praid").connect("127.0.0.1", srv.port, timeout=120)
+            time.sleep(8)
+            r[f"{phase} prog05 raid bar"] = _bars(bot)
+            r[f"{phase} prog05 raid bar present"] = bool(_bars(bot))
+            bot.close()
+            if phase == "before":
+                srv.cmd("save-all flush")
+                time.sleep(3)
+                srv.cmd("stop")
+                srv.p.wait(timeout=120)
+                srv = so._restart(perf, kind, srv)
+                srv.ready(300)
+        if kind == "vanilla" and not r["before prog05 raid bar present"]:
+            r["prog05 raid vacuous_failure"] = "vanilla showed no raid bar"
+    except BaseException as e:  # noqa: BLE001
+        r["prog05 raid _failure"] = f"{type(e).__name__}: {e}"
+    finally:
+        _stop(srv)
+    return r
+
+
 def _stop(srv):
     try:
         srv.stop()
@@ -197,6 +248,7 @@ def configs(perf, kind, base):
 def side(perf, kind, base):
     r = persistence(perf, kind, base / "pers")
     r.update(dragon_bar(perf, kind, base / "dragon"))
+    r.update(raid_bar(perf, kind, base / "raid"))
     r.update(configs(perf, kind, base))
     return r
 

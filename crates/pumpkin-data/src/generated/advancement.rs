@@ -7907,7 +7907,7 @@ impl Advancement {
             name: "struck_villager",
             trigger: "minecraft:channeled_lightning",
             conditions: AdvancementCondition::ChanneledLightning {
-                victim_type: Some("minecraft:villager"),
+                victims: &[Some("minecraft:villager")],
             },
         }],
     };
