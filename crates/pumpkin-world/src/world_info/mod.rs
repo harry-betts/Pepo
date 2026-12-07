@@ -512,6 +512,30 @@ impl WorldGenSettings {
         })
     }
 
+    /// Vanilla `DedicatedServerProperties.WorldDimensionData.create`: the dimensions of a new world from the
+    /// `level-type` and `generator-settings` properties.
+    #[must_use]
+    pub fn from_properties(level_type: &str, generator_settings: &str, seed: Seed) -> Self {
+        let lower = level_type.to_lowercase();
+        let name = match lower.as_str() {
+            "default" => "minecraft:normal",
+            "largebiomes" => "minecraft:large_biomes",
+            other => other,
+        };
+        let mut settings = Self::from_preset_name(name, seed).unwrap_or_else(|| {
+            warn!("Failed to parse level-type {level_type}, defaulting to minecraft:normal");
+            Self::new(seed)
+        });
+        // only the `flat` preset reads `generator-settings` (not `flat_all_dimensions`)
+        if name.strip_prefix("minecraft:").unwrap_or(name) == "flat"
+            && let Some(flat) = parse_flat_generator_settings(generator_settings)
+            && let Some(overworld) = settings.dimensions.get_mut("minecraft:overworld")
+        {
+            overworld.generator.settings = Some(GeneratorSettings::Compound(flat));
+        }
+        settings
+    }
+
     #[must_use]
     pub fn from_preset(preset: &WorldPreset, seed: Seed) -> Self {
         Self {
@@ -524,6 +548,32 @@ impl WorldGenSettings {
     pub fn from_preset_name(preset_name: &str, seed: Seed) -> Option<Self> {
         WorldPreset::from_name(preset_name).map(|preset| Self::from_preset(&preset, seed))
     }
+}
+
+/// The flat settings of `generator-settings`; `None` (the preset's own settings stay) when they do not describe a
+/// flat world. `layers` is required, the biome defaults to plains.
+fn parse_flat_generator_settings(text: &str) -> Option<serde_json::Value> {
+    let mut value: serde_json::Value = match serde_json::from_str(text) {
+        Ok(value) => value,
+        Err(error) => {
+            if !text.trim().is_empty() {
+                warn!("Failed to parse generator-settings: {error}");
+            }
+            return None;
+        }
+    };
+    let object = value.as_object_mut()?;
+    if !object.contains_key("layers") {
+        return None;
+    }
+    object
+        .entry("biome")
+        .or_insert_with(|| serde_json::Value::String("minecraft:plains".to_string()));
+    if let Err(error) = serde_json::from_value::<FlatPresetSettings>(value.clone()) {
+        warn!("Failed to parse generator-settings: {error}");
+        return None;
+    }
+    Some(value)
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
@@ -555,6 +605,46 @@ impl Default for WorldVersion {
 }
 
 impl LevelData {
+    /// Vanilla `MinecraftServer.setInitialSpawn` data of a new world with the given dimensions.
+    #[must_use]
+    pub fn new_world(world_gen_settings: WorldGenSettings, seed: Seed) -> Self {
+        let mut data = Self::default(seed);
+        if let Some(overworld) = world_gen_settings.dimensions.get("minecraft:overworld") {
+            let generator = &overworld.generator;
+            match generator.generator_type.as_str() {
+                "minecraft:debug" => data.spawn_y = 80,
+                "minecraft:flat" => {
+                    if let Some(flat) = generator
+                        .settings
+                        .as_ref()
+                        .and_then(GeneratorSettings::as_flat_settings)
+                    {
+                        let height: i32 = flat.layers.iter().map(|l| l.height).sum();
+                        data.spawn_y = pumpkin_data::dimension::Dimension::OVERWORLD.min_y + height;
+                    }
+                }
+                _ => {
+                    let settings_name = match &generator.settings {
+                        Some(GeneratorSettings::Reference(name)) => Some(name.as_str()),
+                        _ => None,
+                    };
+                    let spawn = crate::generation::generator::VanillaGenerator::new_with_all_settings(
+                        seed,
+                        pumpkin_data::dimension::Dimension::OVERWORLD,
+                        settings_name,
+                        generator.biome_source.as_ref(),
+                        None,
+                    )
+                    .find_spawn_position();
+                    data.spawn_x = spawn.0.x;
+                    data.spawn_z = spawn.0.z;
+                }
+            }
+        }
+        data.world_gen_settings = world_gen_settings;
+        data
+    }
+
     #[must_use]
     pub fn default(seed: Seed) -> Self {
         Self {

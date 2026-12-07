@@ -240,6 +240,19 @@ pub struct BasicConfiguration {
     /// (`pause-when-empty-seconds`). `0` or less never pauses.
     #[serde(alias = "pause-when-empty-seconds")]
     pub pause_when_empty_seconds: i32,
+    /// World preset used when a world is created (`level-type`): `normal`, `flat`, `large_biomes`, `amplified`,
+    /// `single_biome_surface`, `flat_all_dimensions` or `debug_all_block_states`. Ignored for existing worlds.
+    #[serde(alias = "level-type")]
+    pub level_type: String,
+    /// JSON flat generator settings used when a `flat` world is created (`generator-settings`).
+    #[serde(alias = "generator-settings")]
+    pub generator_settings: String,
+    /// Comma separated data packs enabled when a world is created (`initial-enabled-packs`).
+    #[serde(alias = "initial-enabled-packs")]
+    pub initial_enabled_packs: String,
+    /// Comma separated data packs disabled when a world is created (`initial-disabled-packs`).
+    #[serde(alias = "initial-disabled-packs")]
+    pub initial_disabled_packs: String,
 }
 
 impl Default for BasicConfiguration {
@@ -267,6 +280,10 @@ impl Default for BasicConfiguration {
             allow_flight: true,
             max_tick_time: 60_000,
             pause_when_empty_seconds: 60,
+            level_type: "minecraft:normal".to_string(),
+            generator_settings: "{}".to_string(),
+            initial_enabled_packs: "vanilla".to_string(),
+            initial_disabled_packs: String::new(),
         }
     }
 }

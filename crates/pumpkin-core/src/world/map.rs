@@ -92,6 +92,8 @@ pub fn process_map_post_processing(
             locked_map.fully_updated = map_data.fully_updated;
             locked_map.colors = map_data.colors.clone();
             locked_map.decorations = map_data.decorations.clone();
+            // vanilla `MapItemSavedData.locked` copies the banner markers (not the frame markers)
+            locked_map.banner_markers = map_data.banner_markers.clone();
             drop(map_data);
             maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
         }
@@ -110,8 +112,8 @@ pub struct MapData {
     pub fully_updated: bool,
     /// Vanilla `carriedByPlayers`: the per-player update state (dirty colours, dirty decorations, update counters).
     pub holders: HashMap<Uuid, HoldingPlayer>,
-    /// Vanilla `frameMarkers`: frame id (`frame-x,y,z` of the cell) -> `(entity id, rotation in degrees)`.
-    pub frame_markers: HashMap<String, (i32, i32)>,
+    /// Vanilla `frameMarkers`: frame id (`frame-x,y,z` of the cell) -> the frame there.
+    pub frame_markers: HashMap<String, MapFrameMarker>,
     /// Vanilla `bannerMarkers`: the banners a map was used on, in insertion order.
     pub banner_markers: Vec<MapBannerMarker>,
 }
@@ -236,7 +238,8 @@ impl MapData {
 
     /// Vanilla `calculateRotation` for the nether spin (`rotation` is ignored there).
     fn calculate_rotation(&self, rotation: f64, world_age: i64) -> i8 {
-        if self.dimension == Dimension::THE_NETHER {
+        // a negative world age stands for vanilla's null level (markers restored from disk): no nether spin
+        if self.dimension == Dimension::THE_NETHER && world_age >= 0 {
             let i = (world_age / 10) as i32;
             ((i.wrapping_mul(i).wrapping_mul(34_187_121).wrapping_add(i.wrapping_mul(121)) >> 15) & 15) as i8
         } else {
@@ -283,11 +286,11 @@ impl MapData {
     /// Vanilla `tickCarriedBy` item-frame branch: the frame marker (`frame-<entity id>`) at the frame's cell, rotated by the
     /// frame's horizontal direction (`get2DDataValue() * 90`, -90 for up/down).
     pub fn tick_frame_marker(&mut self, pos: &BlockPos, entity_id: i32, rotation_degrees: i32, world_age: i64) {
-        let frame_id = format!("frame-{},{},{}", pos.0.x, pos.0.y, pos.0.z);
-        if let Some(&(existing_entity, _)) = self.frame_markers.get(&frame_id)
-            && existing_entity != entity_id
+        let frame_id = MapFrameMarker::frame_id(pos);
+        if let Some(existing) = self.frame_markers.get(&frame_id).copied()
+            && existing.entity_id != entity_id
         {
-            self.remove_decoration(&format!("frame-{existing_entity}"));
+            self.remove_decoration(&format!("frame-{}", existing.entity_id));
         }
         self.add_decoration(
             pumpkin_data::map_decoration::MapDecorationType::FRAME.id as i32,
@@ -298,8 +301,43 @@ impl MapData {
             f64::from(rotation_degrees),
             world_age,
         );
+        self.frame_markers.insert(
+            frame_id,
+            MapFrameMarker {
+                pos: *pos,
+                rotation: rotation_degrees,
+                entity_id,
+            },
+        );
+    }
+
+    /// Vanilla `MapItemSavedData.removedFromFrame`.
+    pub fn removed_from_frame(&mut self, pos: &BlockPos, entity_id: i32) {
+        self.remove_decoration(&format!("frame-{entity_id}"));
+        self.frame_markers.remove(&MapFrameMarker::frame_id(pos));
+    }
+
+    /// Vanilla load constructor: a saved banner marker and its decoration.
+    pub fn restore_banner_marker(&mut self, marker: MapBannerMarker) {
+        let (x, z) = (f64::from(marker.pos.0.x), f64::from(marker.pos.0.z));
+        self.add_banner_decoration(&marker, x, z, -1);
+        self.banner_markers.retain(|m| m.key() != marker.key());
+        self.banner_markers.push(marker);
+    }
+
+    /// Vanilla load constructor: a saved frame marker and its decoration.
+    pub fn restore_frame_marker(&mut self, marker: MapFrameMarker) {
+        self.add_decoration(
+            pumpkin_data::map_decoration::MapDecorationType::FRAME.id as i32,
+            format!("frame-{}", marker.entity_id),
+            None,
+            f64::from(marker.pos.0.x),
+            f64::from(marker.pos.0.z),
+            f64::from(marker.rotation),
+            -1,
+        );
         self.frame_markers
-            .insert(frame_id, (entity_id, rotation_degrees));
+            .insert(MapFrameMarker::frame_id(&marker.pos), marker);
     }
 
     /// Vanilla `tickCarriedBy` holder bookkeeping: `gone(id)` is true for a holder that no longer carries the map (or
@@ -633,6 +671,22 @@ pub struct MapDecoration {
     pub display_name: Option<String>,
     /// Vanilla decoration id (`MapItemSavedData.decorations` key), set for banner markers (`banner-x,y,z`).
     pub key: Option<String>,
+}
+
+/// Vanilla `MapFrame`: an item frame that showed the map.
+#[derive(Clone, Copy)]
+pub struct MapFrameMarker {
+    pub pos: BlockPos,
+    /// Degrees.
+    pub rotation: i32,
+    pub entity_id: i32,
+}
+
+impl MapFrameMarker {
+    #[must_use]
+    pub fn frame_id(pos: &BlockPos) -> String {
+        format!("frame-{},{},{}", pos.0.x, pos.0.y, pos.0.z)
+    }
 }
 
 /// Vanilla `MapBanner`: a banner a map was used on (position, base colour as dye id, custom name).
