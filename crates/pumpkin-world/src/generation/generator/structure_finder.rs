@@ -153,7 +153,7 @@ fn search_structure_starts(
     generator: &WorldGenerator,
 ) -> Option<(BlockPos, pumpkin_data::structures::StructureKeys)> {
     use crate::{
-        biome::{BiomeSupplier, MultiNoiseBiomeSupplier},
+        biome::BiomeSupplier,
         generation::{
             noise::router::multi_noise_sampler::MultiNoiseSampler,
             structure::{
@@ -200,8 +200,9 @@ fn search_structure_starts(
                         let mut height_sampler = NoiseHeightSampler::new(noise_generator);
                         let mut biome_sampler =
                             MultiNoiseSampler::generate(&noise_generator.base_router.multi_noise);
-                        let biome_supplier: &dyn BiomeSupplier =
-                            &MultiNoiseBiomeSupplier::OVERWORLD;
+                        // B108: the dimension's own supplier (was always the overworld one); the start is memoized
+                        // and shared with chunk generation.
+                        let biome_supplier: &dyn BiomeSupplier = &noise_generator.biome_supplier;
                         let context = StructureGeneratorContext {
                             seed: world_seed,
                             chunk_x,
@@ -298,8 +299,10 @@ fn search_structure_starts(
                                 let mut biome_sampler = MultiNoiseSampler::generate(
                                     &noise_generator.base_router.multi_noise,
                                 );
+                                // B108: the dimension's own supplier (was always the overworld one); the start is memoized
+                                // and shared with chunk generation.
                                 let biome_supplier: &dyn BiomeSupplier =
-                                    &MultiNoiseBiomeSupplier::OVERWORLD;
+                                    &noise_generator.biome_supplier;
                                 let context = StructureGeneratorContext {
                                     seed: world_seed,
                                     chunk_x,

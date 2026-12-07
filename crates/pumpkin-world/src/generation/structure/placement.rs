@@ -12,6 +12,7 @@ use pumpkin_util::{
 };
 use rayon::prelude::*;
 use std::f64::consts::PI;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Once, OnceLock};
 
 use crate::biome::{BiomeSupplier, MultiNoiseBiomeSupplier};
@@ -56,6 +57,8 @@ pub struct GlobalStructureCache {
     /// world seed, so it is computed once here instead of being recomputed for every
     /// surrounding chunk whose structure references overlap it.
     structure_starts: OnceLock<DashMap<(StructureKeys, i32, i32), CachedStructureStart>>,
+    /// Memo size above which unheld placed starts are swept.
+    structure_start_sweep_at: AtomicUsize,
 }
 
 struct StrongholdJob {
@@ -90,6 +93,7 @@ impl GlobalStructureCache {
             stronghold_job_started: Once::new(),
             stronghold_bounds: OnceLock::new(),
             structure_starts: OnceLock::new(),
+            structure_start_sweep_at: AtomicUsize::new(STRUCTURE_START_MEMO_LIMIT),
         }
     }
 
@@ -212,11 +216,29 @@ impl GlobalStructureCache {
         let cache_key = (key, chunk_x, chunk_z);
         let start = cache.get(&cache_key).map_or_else(
             || {
-                // The memo only has to outlive the neighbouring chunks that are generating at the
-                // same time. Without a bound every structure ever placed (pieces, templates and all)
-                // stayed in memory for the life of the server; dropped starts are recomputed on demand.
-                if cache.len() > STRUCTURE_START_MEMO_LIMIT {
-                    cache.retain(|_, v| v.get().is_none_or(Option::is_none));
+                // The memo only has to outlive the chunks that hold the start. Without a bound every
+                // structure ever placed (pieces, templates and all) stayed in memory for the life of
+                // the server. B108: a placed start is only dropped once no chunk (and no in-flight
+                // lookup) holds it any more. Dropping a held one made the next lookup recompute a
+                // second copy with a different `Arc`; chunks dedup structure starts by `Arc`, so the
+                // copy was placed twice (extra random draws, nether fortress / fossil leftovers) and
+                // piece state changed while placing (e.g. chest flags) was no longer shared, which
+                // vanilla's single `StructureStart` per start chunk does share. A held start costs
+                // nothing extra: its pieces are in memory anyway.
+                if cache.len() > self.structure_start_sweep_at.load(Ordering::Relaxed) {
+                    cache.retain(|_, v| {
+                        Arc::strong_count(v) > 1
+                            || v.get().is_none_or(|start| {
+                                start
+                                    .as_ref()
+                                    .is_none_or(|start| Arc::strong_count(&start.collector) > 1)
+                            })
+                    });
+                    // Amortise the sweep when many held starts survive it.
+                    self.structure_start_sweep_at.store(
+                        STRUCTURE_START_MEMO_LIMIT.max(cache.len() * 2),
+                        Ordering::Relaxed,
+                    );
                 }
                 cache.entry(cache_key).or_default().value().clone()
             },
