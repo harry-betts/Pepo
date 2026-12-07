@@ -143,6 +143,23 @@ impl ItemFrameEntity {
         }
     }
 
+    /// Vanilla `ItemFrame.removeFramedMap`: the map forgets this frame's marker.
+    fn remove_framed_map(&self, item: &ItemStack) {
+        use pumpkin_data::data_component_impl::MapIdImpl;
+        let Some(map_id) = item.get_data_component::<MapIdImpl>().map(|c| c.id) else {
+            return;
+        };
+        let Some(server) = self.entity.world.load().server.upgrade() else {
+            return;
+        };
+        let Some(map) = server.map_manager.get_map(map_id) else {
+            return;
+        };
+        map.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .removed_from_frame(&self.entity.block_pos.load(), self.entity.entity_id);
+    }
+
     pub fn get_facing(&self) -> BlockDirection {
         BlockDirection::from_index(self.facing.load(Ordering::Relaxed))
             .unwrap_or(Self::DEFAULT_FACING)
@@ -320,6 +337,9 @@ impl ItemFrameEntity {
 
         // vanilla `ItemFrame.dropItem`: nothing is dropped without `entity_drops`
         if !self.entity.world.load().level_info.load().game_rules.entity_drops {
+            if caused_by.is_none() {
+                self.remove_framed_map(&item_stack);
+            }
             return;
         }
 
@@ -330,6 +350,7 @@ impl ItemFrameEntity {
         });
 
         if is_creative_player {
+            self.remove_framed_map(&item_stack);
             return;
         }
 
@@ -341,6 +362,7 @@ impl ItemFrameEntity {
         }
 
         if !item_stack.is_empty() {
+            self.remove_framed_map(&item_stack);
             let drop_chance = self.item_drop_chance.load();
             if rand::random::<f32>() < drop_chance {
                 world.drop_stack(&pos, item_stack);
@@ -373,10 +395,31 @@ impl EntityBase for ItemFrameEntity {
         );
     }
 
+    fn kill(&self, caller: &dyn EntityBase) {
+        // vanilla `BlockAttachedEntity.kill` -> `ItemFrame.onKilled`
+        self.remove_framed_map(&self.get_item());
+        self.entity.remove();
+        self.entity.world.load().emit_game_event_with_context(
+            pumpkin_data::game_event::GameEvent::EntityDie.name(),
+            self.entity.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(caller),
+            },
+        );
+    }
+
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
-        if let Some(item_compound) = nbt.get_compound("Item")
-            && let Some(mut stack) = ItemStack::read_item_stack(item_compound)
+        // vanilla `readAdditionalSaveData`: a different item replacing a framed map drops its marker
+        let old = self.get_item();
+        let new = nbt.get_compound("Item").and_then(ItemStack::read_item_stack);
+        if !old.is_empty()
+            && !new
+                .as_ref()
+                .is_some_and(|n| n.are_items_and_components_equal(&old))
         {
+            self.remove_framed_map(&old);
+        }
+        if let Some(mut stack) = new {
             // Vanilla `ItemFrame.setItem` keeps a single item whatever the saved count.
             if !stack.is_empty() {
                 stack.item_count = 1;
@@ -566,6 +609,8 @@ impl EntityBase for ItemFrameEntity {
             if !bypasses_invuln && !is_creative_player {
                 return false;
             }
+            // vanilla `kill` -> `onKilled` before the drops
+            self.remove_framed_map(&self.get_item());
             self.drop_item(source, true);
             self.block_change_event(source);
             self.entity.remove();
@@ -581,6 +626,7 @@ impl EntityBase for ItemFrameEntity {
             self.block_change_event(source);
             self.entity.play_sound(self.get_remove_item_sound());
         } else {
+            self.remove_framed_map(&self.get_item());
             self.drop_item(source, true);
             self.entity.play_sound(self.get_break_sound());
             self.block_change_event(source);

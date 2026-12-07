@@ -306,7 +306,7 @@ impl Server {
 
     /// Vanilla `MapIndex` (`last_id.dat`) and `MapItemSavedData` (`maps/<id>.dat`).
     fn load_maps(&self, world_path: &Path) {
-        use crate::world::map::MapData;
+        use crate::world::map::{MapBannerMarker, MapData, MapFrameMarker};
         use std::sync::atomic::Ordering;
         let root = minecraft_data(world_path);
         if let Some(data) = read_saved_data(&root.join(MAPS_DIR).join(MAP_LAST_ID_FILE))
@@ -343,6 +343,50 @@ impl Server {
                 for (dst, src) in map.colors.iter_mut().zip(colors) {
                     *dst = *src as u8;
                 }
+            }
+            for tag in data.get_list("banners").unwrap_or_default() {
+                let NbtTag::Compound(banner) = tag else {
+                    continue;
+                };
+                let Some(&[bx, by, bz]) = banner.get_int_array("pos") else {
+                    continue;
+                };
+                // `DyeColor.CODEC`, default white
+                let color = banner
+                    .get_string("color")
+                    .and_then(|name| {
+                        pumpkin_data::dye_color::DyeColor::ALL
+                            .iter()
+                            .find(|c| c.name() == name)
+                    })
+                    .map_or(0, pumpkin_data::dye_color::DyeColor::id);
+                // a component: a plain string or a compound with `text`
+                let name = banner
+                    .get_string("name")
+                    .or_else(|| banner.get_compound("name").and_then(|c| c.get_string("text")))
+                    .map(ToString::to_string);
+                map.restore_banner_marker(MapBannerMarker {
+                    pos: pumpkin_util::math::position::BlockPos::new(bx, by, bz),
+                    color,
+                    name,
+                });
+            }
+            for tag in data.get_list("frames").unwrap_or_default() {
+                let NbtTag::Compound(frame) = tag else {
+                    continue;
+                };
+                let (Some(&[fx, fy, fz]), Some(rotation), Some(entity_id)) = (
+                    frame.get_int_array("pos"),
+                    frame.get_int("rotation"),
+                    frame.get_int("entity_id"),
+                ) else {
+                    continue;
+                };
+                map.restore_frame_marker(MapFrameMarker {
+                    pos: pumpkin_util::math::position::BlockPos::new(fx, fy, fz),
+                    rotation,
+                    entity_id,
+                });
             }
             self.map_manager
                 .maps
@@ -382,6 +426,44 @@ impl Server {
             }
             if map.locked {
                 data.put_bool("locked", true);
+            }
+            if !map.banner_markers.is_empty() {
+                let banners = map
+                    .banner_markers
+                    .iter()
+                    .map(|marker| {
+                        let mut banner = NbtCompound::new();
+                        let p = marker.pos.0;
+                        banner.put("pos", NbtTag::IntArray(vec![p.x, p.y, p.z]));
+                        if let Some(color) = pumpkin_data::dye_color::DyeColor::ALL
+                            .iter()
+                            .find(|c| c.id() == marker.color)
+                            && marker.color != 0
+                        {
+                            banner.put_string("color", color.name().to_string());
+                        }
+                        if let Some(name) = &marker.name {
+                            banner.put_string("name", name.clone());
+                        }
+                        NbtTag::Compound(banner)
+                    })
+                    .collect();
+                data.put_list("banners", banners);
+            }
+            if !map.frame_markers.is_empty() {
+                let frames = map
+                    .frame_markers
+                    .values()
+                    .map(|marker| {
+                        let mut frame = NbtCompound::new();
+                        let p = marker.pos.0;
+                        frame.put("pos", NbtTag::IntArray(vec![p.x, p.y, p.z]));
+                        frame.put_int("rotation", marker.rotation);
+                        frame.put_int("entity_id", marker.entity_id);
+                        NbtTag::Compound(frame)
+                    })
+                    .collect();
+                data.put_list("frames", frames);
             }
             drop(map);
             write_saved_data(

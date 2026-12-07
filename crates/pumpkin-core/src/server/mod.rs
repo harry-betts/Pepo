@@ -240,12 +240,30 @@ impl Server {
                     world_path.display(),
                     basic_config.seed.0 as i64
                 );
-                let overworld_gen = pumpkin_world::generation::generator::VanillaGenerator::new(
+                // vanilla reads these properties only when it creates the world
+                let world_gen_settings = pumpkin_world::world_info::WorldGenSettings::from_properties(
+                    &basic_config.level_type,
+                    &basic_config.generator_settings,
                     basic_config.seed,
-                    Dimension::OVERWORLD,
                 );
-                let mut default_data =
-                    LevelData::from_world_generator(basic_config.seed, &overworld_gen);
+                let mut default_data = LevelData::new_world(world_gen_settings, basic_config.seed);
+                let split = |list: &str| -> Vec<String> {
+                    list.split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string)
+                        .collect()
+                };
+                default_data.data_packs.enabled = split(&basic_config.initial_enabled_packs);
+                default_data.data_packs.disabled = split(&basic_config.initial_disabled_packs);
+                // the vanilla pack is required
+                if !default_data.data_packs.enabled.iter().any(|p| p == "vanilla") {
+                    default_data
+                        .data_packs
+                        .enabled
+                        .insert(0, "vanilla".to_string());
+                    default_data.data_packs.disabled.retain(|p| p != "vanilla");
+                }
                 if basic_config.hardcore {
                     // vanilla creates a hardcore world on hard and does not lock the difficulty
                     default_data.difficulty = Difficulty::Hard;
@@ -528,6 +546,8 @@ impl Server {
 
         info!("All worlds loaded successfully.");
 
+        // vanilla `MinecraftServer.configurePackRepository`: new world packs are enabled on every start
+        server.discover_new_packs();
         let enabled_packs = server.level_info.load().data_packs.enabled.clone();
         server
             .datapack_manager
@@ -698,9 +718,9 @@ impl Server {
         }
     }
 
-    pub fn reload_datapacks(&self, server: &Arc<Self>) {
-        // Vanilla `ReloadCommand.discoverNewPacks`: world packs found on reload that are not in the disabled list
-        // are enabled (after the packs already selected).
+    /// Vanilla `ReloadCommand.discoverNewPacks`: world packs that are not in the disabled list are enabled (after
+    /// the packs already selected).
+    fn discover_new_packs(&self) {
         let mut discovered: Vec<String> =
             crate::data::datapack::DatapackManager::get_available_packs(self)
                 .into_iter()
@@ -720,6 +740,10 @@ impl Server {
                 new_info
             });
         }
+    }
+
+    pub fn reload_datapacks(&self, server: &Arc<Self>) {
+        self.discover_new_packs();
         let enabled_packs = self.level_info.load().data_packs.enabled.clone();
         let world_path = self.basic_config.get_world_path();
         self.datapack_manager
