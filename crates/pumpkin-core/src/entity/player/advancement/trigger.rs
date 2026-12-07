@@ -8,6 +8,8 @@ pub enum AdvancementTrigger {
     InventoryChanged,
     PlayerKilledEntity {
         entity_type_resource: String,
+        /// The killed entity's head stack (`None` for a non-living entity), for `equipment.head`.
+        head_item: Option<pumpkin_data::item_stack::ItemStack>,
     },
     SniperDuel,
     /// Vanilla `KilledByArrowTrigger`: the registry names of the victims (entity types) and the weapon item id.
@@ -55,7 +57,10 @@ pub enum AdvancementTrigger {
     BredAnimal {
         parent_type: String,
     },
-    LaunchedEyeOfEnder,
+    /// Vanilla `UsedEnderEyeTrigger.trigger(player, pos)`: `target` is the block the eye flies to.
+    LaunchedEyeOfEnder {
+        target: BlockPos,
+    },
     GlowedSign,
     DealtOverkillDamage,
     /// vanilla `PlayerHurtEntityTrigger`: the damage the player dealt (before armor) to an entity
@@ -63,10 +68,6 @@ pub enum AdvancementTrigger {
         dealt: f64,
     },
     CuredZombieVillager,
-    TradedWithVillager {
-        /// registry key of the traded result item
-        item_id: String,
-    },
     AllayDropItemOnBlock {
         block_id: String,
         item_id: String,
@@ -268,6 +269,39 @@ impl Player {
         true
     }
 
+    /// Vanilla `TradeTrigger.trigger(player, villager, result)`: the `villager` predicate is evaluated in
+    /// `EntityPredicate.createContext(player, villager)` (this = the trader, origin = the player's position).
+    pub fn trigger_villager_trade(
+        &self,
+        villager: &dyn crate::entity::EntityBase,
+        item_id: &str,
+    ) {
+        let pos = self.living_entity.entity.pos.load();
+        let world = self.world();
+        let params = crate::world::loot::LootContextParameters {
+            world: Some(&*world),
+            this_entity: Some(villager),
+            position: Some(pos),
+            world_time: world.get_time_of_day().max(0) as u64,
+            ..crate::world::loot::LootContextParameters::default()
+        };
+        self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
+            CriterionConditions::VillagerTrade {
+                player_min_y,
+                item,
+                villager: villager_predicate,
+            } => {
+                player_min_y.is_none_or(|min| pos.y >= min)
+                    && item.as_ref().is_none_or(|p| p.matches(item_id, 1, &[]))
+                    && villager_predicate.as_ref().is_none_or(|p| {
+                        crate::world::loot::evaluate_predicate_value(p, &params)
+                    })
+            }
+            CriterionConditions::Custom { .. } => true,
+            _ => false,
+        });
+    }
+
     /// Evaluates data-driven advancement triggers for the player.
     #[expect(
         clippy::too_many_lines,
@@ -453,10 +487,12 @@ impl Player {
 
             AdvancementTrigger::PlayerKilledEntity {
                 entity_type_resource,
+                head_item,
             } => {
                 self.trigger_criterion_event("minecraft:player_killed_entity", |cond| match cond {
                     CriterionConditions::PlayerKilledEntity(pred) => {
                         pred.matches(&entity_type_resource, None, None)
+                            && pred.matches_head_item(head_item.as_ref())
                     }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
@@ -604,8 +640,20 @@ impl Player {
                 });
             }
 
-            AdvancementTrigger::LaunchedEyeOfEnder => {
-                self.trigger_criterion_event("minecraft:used_ender_eye", |_cond| true);
+            AdvancementTrigger::LaunchedEyeOfEnder { target } => {
+                // Vanilla `UsedEnderEyeTrigger.trigger`: squared horizontal distance from the player to the
+                // target block, `distance.matchesSqr`.
+                let pos = self.living_entity.entity.pos.load();
+                let dx = pos.x - f64::from(target.0.x);
+                let dz = pos.z - f64::from(target.0.z);
+                let dist_sqr = dx * dx + dz * dz;
+                self.trigger_criterion_event("minecraft:used_ender_eye", |cond| match cond {
+                    CriterionConditions::UsedEnderEye { distance } => {
+                        distance.as_ref().is_none_or(|b| b.matches_sqr(dist_sqr))
+                    }
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
             }
 
             AdvancementTrigger::GlowedSign => {
@@ -645,18 +693,6 @@ impl Player {
 
             AdvancementTrigger::CuredZombieVillager => {
                 self.trigger_criterion_event("minecraft:cured_zombie_villager", |_cond| true);
-            }
-
-            AdvancementTrigger::TradedWithVillager { item_id } => {
-                let y = self.living_entity.entity.pos.load().y;
-                self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
-                    CriterionConditions::VillagerTrade { player_min_y, item } => {
-                        player_min_y.is_none_or(|min| y >= min)
-                            && item.as_ref().is_none_or(|p| p.matches(&item_id, 1, &[]))
-                    }
-                    CriterionConditions::Custom { .. } => true,
-                    _ => false,
-                });
             }
 
             AdvancementTrigger::AllayDropItemOnBlock { block_id, item_id } => {

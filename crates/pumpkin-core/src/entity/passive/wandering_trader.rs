@@ -547,7 +547,7 @@ impl WanderingTraderEntity {
         }
 
         if let Some(player) = world.get_player_by_uuid(player_uuid) {
-            trigger_trade_advancement(&player, result_key);
+            trigger_trade_advancement(&player, self, &result_key);
         }
     }
 }

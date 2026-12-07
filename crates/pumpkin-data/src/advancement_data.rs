@@ -406,6 +406,8 @@ pub struct EntityCondition {
     pub looking_at: Option<&'static str>,
     pub feet_item: Option<&'static str>,
     pub safe_armor_disallowed: Option<bool>,
+    /// `equipment.head` item predicate as JSON (vanilla `EntityEquipmentPredicate.head`), tested on the entity.
+    pub head_item_json: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]

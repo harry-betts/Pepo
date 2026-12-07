@@ -161,7 +161,9 @@ impl ItemBehaviour for EnderEyeItem {
         );
 
         player.trigger_advancement(
-            crate::entity::player::advancement::trigger::AdvancementTrigger::LaunchedEyeOfEnder,
+            crate::entity::player::advancement::trigger::AdvancementTrigger::LaunchedEyeOfEnder {
+                target,
+            },
         );
         let mut stack = player.inventory.get_stack_in_hand(hand);
         stack.decrement_unless_creative(player.gamemode.load(), 1);

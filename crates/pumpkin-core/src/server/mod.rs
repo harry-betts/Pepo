@@ -54,6 +54,7 @@ use tokio_util::task::TaskTracker;
 
 pub mod builtin_game_tests;
 mod connection_cache;
+mod custom_dimensions;
 pub(crate) mod debug_profiler;
 pub mod enchantment;
 mod key_store;
@@ -552,6 +553,22 @@ impl Server {
         server
             .datapack_manager
             .load_all(&world_path, &enabled_packs, &server.recipe_manager);
+
+        // vanilla `createLevels`: a level per `LevelStem` of the data packs' `minecraft:dimension` registry
+        for world in server.load_datapack_dimensions(&world_path) {
+            let mut world_init_event =
+                crate::plugin::api::events::world::world_init::WorldInitEvent::new(world.clone());
+            server
+                .plugin_manager
+                .fire(&server, &mut world_init_event)
+                .await;
+            let mut world_load_event =
+                crate::plugin::api::events::world::world_load::WorldLoadEvent::new(world);
+            server
+                .plugin_manager
+                .fire(&server, &mut world_load_event)
+                .await;
+        }
 
         let source = crate::command::CommandSender::Console.into_source(&server);
         let _ = server

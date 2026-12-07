@@ -78,6 +78,8 @@ pub struct RecipeResult {
     pub components: &'static [(DataComponent, &'static dyn DataComponentImpl)],
     /// Items returned to the crafting grid when the result is taken.
     pub remaining_items: Vec<(usize, ItemStack)>,
+    /// Identifier of the matched recipe (vanilla `RecipeHolder.id`), set by `match_crafting_recipe`.
+    pub recipe_id: Option<String>,
 }
 
 impl RecipeResult {
@@ -178,6 +180,7 @@ fn transmute_result(
     let count =
         i32::from(result.map_or(1, |r| r.count)) + if add_material_count { materials } else { 0 };
     let output = RecipeResult {
+        recipe_id: None,
         item_id: result
             .filter(|r| !r.id.is_empty())
             .map_or_else(|| source.item.registry_key.to_owned(), |r| r.id.to_owned()),
@@ -213,6 +216,7 @@ fn dynamic_pot_result(
         sherds[idx] = slot.item.id;
     }
     Some(RecipeResult {
+        recipe_id: None,
         item_id: pot.result.item_id.clone(),
         count: pot.result.count,
         pot_decorations: Some(sherds),
@@ -338,6 +342,7 @@ fn recipe_matches(
             }
 
             matched.then_some(RecipeResult {
+                recipe_id: None,
                 item_id: result.id.to_string(),
                 count: result.count,
                 pot_decorations: None,
@@ -367,6 +372,7 @@ fn recipe_matches(
                 return None;
             }
             Some(RecipeResult {
+                recipe_id: None,
                 item_id: result.id.to_string(),
                 count: result.count,
                 pot_decorations: None,
@@ -401,6 +407,7 @@ fn recipe_matches(
                 sherds[idx] = slot.item.id;
             }
             Some(RecipeResult {
+                recipe_id: None,
                 item_id: "minecraft:decorated_pot".to_string(),
                 count: 1,
                 pot_decorations: Some(sherds),
@@ -456,6 +463,7 @@ fn recipe_matches(
                 }
             }
             matched.then_some(RecipeResult {
+                recipe_id: None,
                 item_id: result.item_id.clone(),
                 count: result.count,
                 pot_decorations: None,
@@ -485,6 +493,7 @@ fn recipe_matches(
                 return None;
             }
             Some(RecipeResult {
+                recipe_id: None,
                 item_id: result.item_id.clone(),
                 count: result.count,
                 pot_decorations: None,
@@ -537,7 +546,7 @@ pub fn match_crafting_recipe(
         {
             continue;
         }
-        if let Some(result) = recipe_matches(
+        if let Some(mut result) = recipe_matches(
             GenericRecipe::Vanilla(recipe),
             input_height,
             input_width,
@@ -546,6 +555,9 @@ pub fn match_crafting_recipe(
             count,
             inventory,
         ) {
+            result.recipe_id = CRAFTING_RECIPE_IDS
+                .get(recipe_index)
+                .map(|id| (*id).to_owned());
             return Some(result);
         }
     }
@@ -629,6 +641,7 @@ pub fn match_crafting_recipe(
                 ..content
             });
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: "minecraft:written_book".to_string(),
                 count,
                 pot_decorations: None,
@@ -695,6 +708,7 @@ pub fn match_crafting_recipe(
             }
             crate::grindstone_screen_handler::set_enchantments(&mut result, curses);
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: format!("minecraft:{}", first.item.registry_key),
                 count: 1,
                 pot_decorations: None,
@@ -761,6 +775,7 @@ pub fn match_crafting_recipe(
             target.set_count(result_template.count);
             target.set_data_component(DyedColorImpl { rgb: blended });
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -813,6 +828,7 @@ pub fn match_crafting_recipe(
             let mut remaining = source.clone();
             remaining.set_count(1);
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -874,6 +890,7 @@ pub fn match_crafting_recipe(
             let mut result_source = ItemStack::new(result_template.count, result_item);
             result_source.set_data_component(FireworksImpl::new(fuel_count, explosions));
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -975,6 +992,7 @@ pub fn match_crafting_recipe(
                 has_twinkle,
             ));
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -1047,6 +1065,7 @@ pub fn match_crafting_recipe(
             explosion.fade_colors = fade_colors;
             source.set_data_component(explosion);
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -1128,6 +1147,7 @@ pub fn match_crafting_recipe(
                 color: color.name().to_string(),
             });
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -1186,6 +1206,7 @@ pub fn match_crafting_recipe(
             let mut result_source = ItemStack::new(result_template.count, result_item);
             result_source.set_data_component(contents);
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: result_template.id.to_string(),
                 count: result_template.count,
                 pot_decorations: None,
@@ -1246,6 +1267,7 @@ pub fn match_crafting_recipe(
             map.set_count(1);
             map.set_data_component(MapPostProcessingImpl::SCALE);
             return Some(RecipeResult {
+                recipe_id: Some(recipe.recipe_id.to_owned()),
                 item_id: format!("minecraft:{}", map.item.registry_key),
                 count: 1,
                 pot_decorations: None,
@@ -1268,7 +1290,7 @@ pub fn match_crafting_recipe(
             .iter()
             .find(|(role, _)| *role == "material")
             .map(|(_, ingredient)| ingredient)?;
-        if let Some(result) = transmute_result(
+        if let Some(mut result) = transmute_result(
             inventory,
             input,
             material,
@@ -1276,6 +1298,7 @@ pub fn match_crafting_recipe(
             recipe.result.as_ref(),
             recipe.add_material_count_to_result,
         ) {
+            result.recipe_id = Some(recipe.recipe_id.to_owned());
             return Some(result);
         }
     }
@@ -1283,12 +1306,13 @@ pub fn match_crafting_recipe(
     {
         for recipe in &dyn_recipes {
             if let DynamicRecipe::DecoratedPot(pot) = recipe
-                && let Some(result) = dynamic_pot_result(inventory, count, pot)
+                && let Some(mut result) = dynamic_pot_result(inventory, count, pot)
             {
+                result.recipe_id = recipe.recipe_id().map(str::to_owned);
                 return Some(result);
             }
             if let DynamicRecipe::Crafting(crafting) = recipe
-                && let Some(result) = recipe_matches(
+                && let Some(mut result) = recipe_matches(
                     GenericRecipe::Dynamic(crafting),
                     input_height,
                     input_width,
@@ -1298,6 +1322,7 @@ pub fn match_crafting_recipe(
                     inventory,
                 )
             {
+                result.recipe_id = recipe.recipe_id().map(str::to_owned);
                 return Some(result);
             }
         }
@@ -1412,9 +1437,12 @@ impl Slot for ResultSlot {
         self.refill_output();
     }
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
-        let recipe_remaining = self
+        let (recipe_remaining, recipe_id) = self
             .match_recipe()
-            .map_or_else(Vec::new, |recipe| recipe.remaining_items);
+            .map_or_else(
+                || (Vec::new(), None),
+                |recipe| (recipe.remaining_items, recipe.recipe_id),
+            );
         // `CraftingRecipe.defaultCraftingReminder`: every ingredient's own crafting remainder (bucket, bottle ...);
         // recipes with their own remainder (banner duplication) replace the entry of that slot
         let mut remaining_items: Vec<(usize, ItemStack)> = Vec::new();
@@ -1440,7 +1468,7 @@ impl Slot for ResultSlot {
             stack.item.id as i32,
             if requested > 0 { requested } else { stack.item_count as i32 },
         );
-        player.on_recipe_crafted(stack);
+        player.on_recipe_crafted(stack, recipe_id.as_deref());
         for i in 0..self.inventory.size() {
             if self.inventory.get_stack(i).is_empty() {
                 continue;

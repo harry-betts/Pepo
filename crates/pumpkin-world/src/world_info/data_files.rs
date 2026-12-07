@@ -260,6 +260,54 @@ pub fn read_world_gen_settings(level_folder: &Path) -> Option<WorldGenSettings> 
     None
 }
 
+/// One `WorldGenSettings.dimensions` entry (vanilla `LevelStem`: `type` and `generator`); also the shape of a
+/// data-pack `dimension/*.json` file converted to NBT. `None` without a `generator` compound.
+#[must_use]
+pub fn dimension_from_nbt(dim_name: &str, dim_c: &NbtCompound) -> Option<crate::world_info::Dimension> {
+    let dim_type = dim_c.get_string("type").unwrap_or(dim_name).to_string();
+    let gen_c = dim_c.get_compound("generator")?;
+    let generator_type = gen_c
+        .get_string("type")
+        .unwrap_or("minecraft:noise")
+        .to_string();
+    let settings = gen_c
+        .get_string("settings")
+        .map(|s| crate::world_info::GeneratorSettings::Reference(s.to_string()))
+        .or_else(|| {
+            gen_c.get_compound("settings").map(|settings_c| {
+                let json_val = nbt_tag_to_json(&NbtTag::Compound(settings_c.clone()));
+                crate::world_info::GeneratorSettings::Compound(json_val)
+            })
+        });
+    let biome_source = gen_c.get_compound("biome_source").map(|bs_c| {
+        let biome_type = bs_c
+            .get_string("type")
+            .unwrap_or("minecraft:multi_noise")
+            .to_string();
+        if let Some(preset) = bs_c.get_string("preset") {
+            crate::world_info::BiomeSource::WithPreset {
+                preset: preset.to_string(),
+                biome_type,
+            }
+        } else if let Some(biome) = bs_c.get_string("biome") {
+            crate::world_info::BiomeSource::Fixed {
+                biome: biome.to_string(),
+                biome_type,
+            }
+        } else {
+            crate::world_info::BiomeSource::Simple { biome_type }
+        }
+    });
+    Some(crate::world_info::Dimension {
+        generator: crate::world_info::Generator {
+            settings,
+            biome_source,
+            generator_type,
+        },
+        dimension_type: dim_type,
+    })
+}
+
 fn read_world_gen_settings_file(path: &Path) -> Option<WorldGenSettings> {
     match File::open(path) {
         Ok(f) => match read_gzip_compound_tag(f) {
@@ -272,59 +320,10 @@ fn read_world_gen_settings_file(path: &Path) -> Option<WorldGenSettings> {
                 let mut dimensions = std::collections::HashMap::new();
                 if let Some(dims_comp) = c.get_compound("dimensions") {
                     for (dim_name, dim_tag) in &dims_comp.child_tags {
-                        if let NbtTag::Compound(dim_c) = dim_tag {
-                            let dim_type = dim_c.get_string("type").unwrap_or(dim_name).to_string();
-                            if let Some(gen_c) = dim_c.get_compound("generator") {
-                                let generator_type = gen_c
-                                    .get_string("type")
-                                    .unwrap_or("minecraft:noise")
-                                    .to_string();
-                                let settings = gen_c
-                                    .get_string("settings")
-                                    .map(|s| {
-                                        crate::world_info::GeneratorSettings::Reference(
-                                            s.to_string(),
-                                        )
-                                    })
-                                    .or_else(|| {
-                                        gen_c.get_compound("settings").map(|settings_c| {
-                                            let json_val = nbt_tag_to_json(&NbtTag::Compound(
-                                                settings_c.clone(),
-                                            ));
-                                            crate::world_info::GeneratorSettings::Compound(json_val)
-                                        })
-                                    });
-                                let biome_source = gen_c.get_compound("biome_source").map(|bs_c| {
-                                    let biome_type = bs_c
-                                        .get_string("type")
-                                        .unwrap_or("minecraft:multi_noise")
-                                        .to_string();
-                                    if let Some(preset) = bs_c.get_string("preset") {
-                                        crate::world_info::BiomeSource::WithPreset {
-                                            preset: preset.to_string(),
-                                            biome_type,
-                                        }
-                                    } else if let Some(biome) = bs_c.get_string("biome") {
-                                        crate::world_info::BiomeSource::Fixed {
-                                            biome: biome.to_string(),
-                                            biome_type,
-                                        }
-                                    } else {
-                                        crate::world_info::BiomeSource::Simple { biome_type }
-                                    }
-                                });
-                                dimensions.insert(
-                                    dim_name.to_string(),
-                                    crate::world_info::Dimension {
-                                        generator: crate::world_info::Generator {
-                                            settings,
-                                            biome_source,
-                                            generator_type,
-                                        },
-                                        dimension_type: dim_type,
-                                    },
-                                );
-                            }
+                        if let NbtTag::Compound(dim_c) = dim_tag
+                            && let Some(dimension) = dimension_from_nbt(dim_name, dim_c)
+                        {
+                            dimensions.insert(dim_name.to_string(), dimension);
                         }
                     }
                 }

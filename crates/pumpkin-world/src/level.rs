@@ -221,6 +221,31 @@ impl Level {
         seed: i64,
         dimension: Dimension,
     ) -> Arc<Self> {
+        // the built-in dimensions' generators live in `level.dat` (`WorldGenSettings.dimensions`)
+        let generator = crate::world_info::data_files::read_world_gen_settings(&root_folder)
+            .and_then(|wgs| {
+                wgs.dimensions
+                    .get(dimension.minecraft_name)
+                    .map(|d| d.generator.clone())
+            });
+        Self::from_root_folder_with_generator(
+            level_config,
+            root_folder,
+            seed,
+            dimension,
+            generator.as_ref(),
+        )
+    }
+
+    /// Like [`Self::from_root_folder`] with an explicit generator: a data-pack dimension (vanilla `LevelStem`) brings
+    /// its own, `None` is the dimension's default noise generator.
+    pub fn from_root_folder_with_generator(
+        level_config: &LevelConfig,
+        root_folder: PathBuf,
+        seed: i64,
+        dimension: Dimension,
+        generator: Option<&crate::world_info::Generator>,
+    ) -> Arc<Self> {
         let (namespace, name) = match dimension.minecraft_name.split_once(':') {
             Some((ns, n)) => (ns, n),
             None => ("minecraft", dimension.minecraft_name),
@@ -264,8 +289,6 @@ impl Level {
             poi_folder,
         });
 
-        let main_folder = &level_folder.root_folder;
-
         let mut is_flat = false;
         let mut flat_layers = Vec::new();
         let mut flat_biome = "minecraft:plains".to_string();
@@ -274,17 +297,14 @@ impl Level {
         let mut structure_overrides: Option<Vec<String>> = None;
         let mut is_debug = false;
 
-        if let Some(wgs) = crate::world_info::data_files::read_world_gen_settings(main_folder)
-            && let Some(dim_settings) = wgs.dimensions.get(dimension.minecraft_name)
-        {
-            biome_source.clone_from(&dim_settings.generator.biome_source);
+        if let Some(generator) = generator {
+            biome_source.clone_from(&generator.biome_source);
 
-            if dim_settings.generator.generator_type == "minecraft:debug" {
+            if generator.generator_type == "minecraft:debug" {
                 is_debug = true;
-            } else if dim_settings.generator.generator_type == "minecraft:flat" {
+            } else if generator.generator_type == "minecraft:flat" {
                 is_flat = true;
-                let flat_settings = dim_settings
-                    .generator
+                let flat_settings = generator
                     .settings
                     .as_ref()
                     .and_then(crate::world_info::GeneratorSettings::as_flat_settings)
@@ -298,7 +318,7 @@ impl Level {
                     flat_biome = flat_settings.biome;
                 }
             } else if let Some(crate::world_info::GeneratorSettings::Reference(s)) =
-                &dim_settings.generator.settings
+                &generator.settings
             {
                 generator_settings_name = Some(s.clone());
             }

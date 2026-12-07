@@ -1037,6 +1037,12 @@ fn generate_entity_condition_tokens(val: &serde_json::Value) -> TokenStream {
         .and_then(|f| f.get("items"))
         .and_then(|i| i.as_str());
 
+    let head_item_json = entity_pred
+        .get("minecraft:equipment")
+        .or_else(|| entity_pred.get("equipment"))
+        .and_then(|eq| eq.get("head"))
+        .map(|h| h.to_string());
+
     let val_str = val.to_string();
     let safe_armor_disallowed = (val_str.contains("piglin_safe_armor")
         && (val_str.contains("inverted") || val_str.contains("minecraft:inverted")))
@@ -1054,6 +1060,7 @@ fn generate_entity_condition_tokens(val: &serde_json::Value) -> TokenStream {
     let look_tok = opt_str_tokens(looking_at);
     let feet_tok = opt_str_tokens(feet_item);
     let safe_arm_tok = opt_bool_tokens(safe_armor_disallowed);
+    let head_tok = opt_str_tokens(head_item_json.as_deref());
 
     quote! {
         EntityCondition {
@@ -1069,6 +1076,7 @@ fn generate_entity_condition_tokens(val: &serde_json::Value) -> TokenStream {
             looking_at: #look_tok,
             feet_item: #feet_tok,
             safe_armor_disallowed: #safe_arm_tok,
+            head_item_json: #head_tok,
         }
     }
 }

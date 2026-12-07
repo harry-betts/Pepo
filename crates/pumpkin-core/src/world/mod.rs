@@ -445,17 +445,18 @@ impl World {
         let generation_settings = NoiseSettings::from_dimension(&dimension);
         // Vanilla `Level.getSeaLevel` is the dimension generator's: `FlatLevelSource.getSeaLevel` is -63 (a flat world's
         // water mob rules, rain and `/locate`-style sea level checks use it), every noise generator keeps its settings value.
-        let sea_level = if level_info
-            .load()
-            .world_gen_settings
-            .dimensions
-            .get(dimension.minecraft_name)
-            .is_some_and(|d| d.generator.generator_type == "minecraft:flat")
-        {
-            -63
-        } else {
-            generation_settings.sea_level
+        // The generator decides (data-pack dimensions have no `level.dat` entry): flat -63, noise its settings' value.
+        let sea_level = match &*level.world_gen() {
+            pumpkin_world::generation::generator::WorldGenerator::Flat(_) => -63,
+            pumpkin_world::generation::generator::WorldGenerator::Noise(noise) => {
+                noise.settings.sea_level
+            }
+            pumpkin_world::generation::generator::WorldGenerator::Custom(_) => {
+                generation_settings.sea_level
+            }
         };
+        // vanilla `Level.getMinY` is the dimension type's `min_y`
+        let dimension_min_y = dimension.min_y;
 
         // Load portal POI from disk (PoiStorage::new automatically loads from disk if files exist)
         let portal_poi = portal::PortalPoiStorage::new(level.level_folder.poi_folder.clone());
@@ -512,7 +513,7 @@ impl World {
             sleep_status: std::sync::atomic::AtomicU32::new(0),
             block_registry,
             sea_level,
-            min_y: i32::from(generation_settings.shape.min_y),
+            min_y: dimension_min_y,
             synced_block_event_queue: std::sync::Mutex::new(std::collections::VecDeque::new()),
             unsent_block_changes: std::sync::Mutex::new(HashMap::new()),
             portal_poi: std::sync::Mutex::new(portal_poi),

@@ -275,31 +275,7 @@ impl Server {
             }
         }
         for world in worlds.iter() {
-            let path = world
-                .level
-                .level_folder
-                .dim_folder
-                .join("data")
-                .join(DEFAULT_NAMESPACE)
-                .join(WORLD_BORDER_FILE);
-            if let Some(data) = read_saved_data(&path) {
-                border_from_nbt(world, &data);
-            }
-            if let Some(data) = read_saved_data(&path.with_file_name(RAIDS_FILE)) {
-                *world
-                    .raids
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                    crate::world::raid::Raids::from_nbt(&data);
-            }
-            if let Some(fight) = &world.dragon_fight
-                && let Some(data) = read_saved_data(&path.with_file_name(DRAGON_FIGHT_FILE))
-            {
-                fight
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .read_nbt(&data);
-            }
+            load_world_saved_data(world);
         }
         self.load_maps(world_path);
     }
@@ -560,5 +536,35 @@ impl Server {
             }
         }
         self.save_maps(world_path, data_version);
+    }
+}
+
+/// The per-level saved data of `dimensions/<ns>/<path>/data/minecraft/` (world border, raids, dragon fight); also used
+/// for data-pack dimensions, which are created after `load_saved_data`.
+pub(crate) fn load_world_saved_data(world: &World) {
+    let path = world
+        .level
+        .level_folder
+        .dim_folder
+        .join("data")
+        .join(DEFAULT_NAMESPACE)
+        .join(WORLD_BORDER_FILE);
+    if let Some(data) = read_saved_data(&path) {
+        border_from_nbt(world, &data);
+    }
+    if let Some(data) = read_saved_data(&path.with_file_name(RAIDS_FILE)) {
+        *world
+            .raids
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            crate::world::raid::Raids::from_nbt(&data);
+    }
+    if let Some(fight) = &world.dragon_fight
+        && let Some(data) = read_saved_data(&path.with_file_name(DRAGON_FIGHT_FILE))
+    {
+        fight
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .read_nbt(&data);
     }
 }

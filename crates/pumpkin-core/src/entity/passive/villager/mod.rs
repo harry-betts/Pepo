@@ -54,12 +54,12 @@ pub use data::{
 pub use gossip::GossipContainer;
 pub use reputation::ReputationEventType;
 
-pub(crate) fn trigger_trade_advancement(player: &Player, item_id: String) {
-    player.trigger_advancement(
-        crate::entity::player::advancement::trigger::AdvancementTrigger::TradedWithVillager {
-            item_id,
-        },
-    );
+pub(crate) fn trigger_trade_advancement(
+    player: &Player,
+    villager: &dyn crate::entity::EntityBase,
+    item_id: &str,
+) {
+    player.trigger_villager_trade(villager, item_id);
 }
 
 fn enchanted_book_offer_items(
@@ -872,7 +872,7 @@ impl VillagerEntity {
 
         if let Some(player) = world.get_player_by_uuid(player_uuid) {
             // Vanilla `Villager.notifyTrade`: `CriteriaTriggers.TRADE` for the trading player.
-            trigger_trade_advancement(&player, result_key);
+            trigger_trade_advancement(&player, self, &result_key);
             self.resend_offers_to_player(&player);
         }
     }
