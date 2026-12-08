@@ -12,14 +12,17 @@ use crate::{
     ProtoChunk,
     generation::{
         positions::chunk_pos::{start_block_x, start_block_z},
+        proto_chunk::GenerationCache,
         structure::{
             piece::StructurePieceType,
             structures::{
                 StructureGenerator, StructureGeneratorContext, StructurePiece, StructurePieceBase,
                 StructurePiecesCollector, StructurePosition, WorldPortalExt,
+                ruined_portal::RegionPlacer,
             },
             template::{
-                BlockStateResolver, StructurePlaceSettings, StructureTemplate, get_template,
+                BlockPlacer, BlockStateResolver, StructurePlaceSettings, StructureTemplate,
+                get_template,
                 processor::{IgnoredBlock, ProcessorContext, StructureProcessor},
             },
         },
@@ -159,7 +162,7 @@ impl NetherFossilPiece {
         }
     }
 
-    fn place_blocks(&self, chunk: &mut ProtoChunk, chunk_box: &BlockBox) {
+    fn place_blocks(&self, chunk: &mut impl BlockPlacer, chunk_box: &BlockBox) {
         let rotation = self.place_settings.get_rotation();
         let mirror = self.place_settings.get_mirror();
         let pivot = self.place_settings.get_rotation_pivot();
@@ -200,9 +203,10 @@ impl NetherFossilPiece {
                     break;
                 };
                 // vanilla seeds every processor call with `Mth.getSeed(pos)` (`RuleProcessor`, `settings.getRandom(pos)`)
-                let mut block_rng = LegacyRand::from_seed(
-                    hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
-                );
+                let mut block_rng =
+                    LegacyRand::from_seed(
+                        hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64
+                    );
                 processed_state = processor.process_with_context(
                     chunk,
                     world_pos,
@@ -218,40 +222,44 @@ impl NetherFossilPiece {
                 continue;
             };
 
-            chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, final_state);
+            chunk.set_block_state(&world_pos, final_state);
         }
     }
 
+    /// vanilla `NetherFossilPiece.placeDriedGhast`: the random is
+    /// `RandomSource.createThreadLocalInstance(level.getSeed())` (a legacy LCG, not xoroshiro),
+    /// forked positionally at `fossilBB.getCenter()` (`min + (max - min + 1) / 2` per axis).
+    /// `bounds` is vanilla's `chunkBB` after `encapsulate(fossilBB)`.
     fn place_dried_ghast(
-        chunk: &mut ProtoChunk,
+        chunk: &mut impl BlockPlacer,
         seed: i64,
         fossil_bb: &BlockBox,
-        chunk_bb: &BlockBox,
+        bounds: &BlockBox,
     ) {
-        use pumpkin_util::random::xoroshiro128::Xoroshiro;
+        let center_x = fossil_bb.min.x + (fossil_bb.max.x - fossil_bb.min.x + 1) / 2;
+        let center_y = fossil_bb.min.y + (fossil_bb.max.y - fossil_bb.min.y + 1) / 2;
+        let center_z = fossil_bb.min.z + (fossil_bb.max.z - fossil_bb.min.z + 1) / 2;
 
-        let center_x = i32::midpoint(fossil_bb.min.x, fossil_bb.max.x);
-        let center_y = i32::midpoint(fossil_bb.min.y, fossil_bb.max.y);
-        let center_z = i32::midpoint(fossil_bb.min.z, fossil_bb.max.z);
-
-        let mut rng = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(seed as u64));
+        let mut rng = LegacyRand::from_seed(seed as u64);
         let splitter = rng.next_splitter();
         let mut positional_random = splitter.split_pos(center_x, center_y, center_z);
 
         if positional_random.next_f32() < 0.5 {
-            let x_span = (fossil_bb.max.x - fossil_bb.min.x + 1).max(1);
-            let z_span = (fossil_bb.max.z - fossil_bb.min.z + 1).max(1);
+            let x_span = fossil_bb.max.x - fossil_bb.min.x + 1;
+            let z_span = fossil_bb.max.z - fossil_bb.min.z + 1;
             let x = fossil_bb.min.x + positional_random.next_bounded_i32(x_span);
             let y = fossil_bb.min.y;
             let z = fossil_bb.min.z + positional_random.next_bounded_i32(z_span);
             let random_pos = Vector3::new(x, y, z);
 
-            let block_at = chunk.get_block_state(&random_pos);
-            if BlockState::from_id(block_at).is_air() && chunk_bb.contains_pos(&random_pos) {
+            // bounds first: a `ProtoChunk` read outside the chunk wraps x/z
+            if bounds.contains_pos(&random_pos)
+                && BlockState::from_id(chunk.get_block_state(&random_pos)).is_air()
+            {
                 let rot_idx = positional_random.next_bounded_i32(4) as u8;
                 let rot = Rotation::from_index(rot_idx);
                 let state = Block::DRIED_GHAST.default_state.rotate(rot);
-                chunk.set_block_state(random_pos.x, random_pos.y, random_pos.z, state);
+                chunk.set_block_state(&random_pos, state);
             }
         }
     }
@@ -275,12 +283,31 @@ impl StructurePieceBase for NetherFossilPiece {
         seed: i64,
         chunk_box: &BlockBox,
     ) {
+        // `ProtoChunk` writes wrap x/z into the chunk, so without the region only the chunk's own
+        // part of the fossil can be placed (vanilla's enlarged box writes the rest to the neighbours)
+        let fossil_bb = self.piece.bounding_box;
+        self.place_blocks(chunk, chunk_box);
+        Self::place_dried_ghast(chunk, seed, &fossil_bb, chunk_box);
+    }
+
+    fn place_in_region(
+        &mut self,
+        cache: &mut dyn GenerationCache,
+        _block_registry: &dyn WorldPortalExt,
+        _random: &mut RandomGenerator,
+        seed: i64,
+        chunk_box: &BlockBox,
+    ) -> bool {
+        // vanilla `postProcess`: `chunkBB.encapsulate(fossilBB)`, then the whole template and the
+        // dried ghast go through the `WorldGenRegion`, so blocks outside the chunk reach the neighbours
         let fossil_bb = self.piece.bounding_box;
         let mut enlarged_box = *chunk_box;
         enlarged_box.encompass(&fossil_bb);
 
-        self.place_blocks(chunk, &enlarged_box);
-        Self::place_dried_ghast(chunk, seed, &fossil_bb, chunk_box);
+        let mut placer = RegionPlacer(cache);
+        self.place_blocks(&mut placer, &enlarged_box);
+        Self::place_dried_ghast(&mut placer, seed, &fossil_bb, &enlarged_box);
+        true
     }
 }
 

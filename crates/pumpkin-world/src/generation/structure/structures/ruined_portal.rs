@@ -20,8 +20,8 @@ use crate::{
             StructurePieceBase, StructurePiecesCollector, StructurePosition, WorldPortalExt,
         },
         template::{
-            BlockPlacer, BlockStateResolver, PaletteEntry, StructurePlaceSettings, StructureTemplate,
-            get_template,
+            BlockPlacer, BlockStateResolver, PaletteEntry, StructurePlaceSettings,
+            StructureTemplate, get_template,
             processor::{
                 IgnoredBlock, PosRuleTest, ProcessorContext, ProcessorRule, RuleTest,
                 StructureProcessor,
@@ -514,7 +514,8 @@ impl RuinedPortalPiece {
             }
 
             // vanilla feeds the processors the UNROTATED template state and applies `mirror().rotate()` to the result
-            let unrotated = BlockStateResolver::resolve(&placed_entry, Rotation::None, Mirror::None);
+            let unrotated =
+                BlockStateResolver::resolve(&placed_entry, Rotation::None, Mirror::None);
             let mut processed_state = Some(unrotated.unwrap_or(state));
             let mut capped_idx = 0;
             for processor in self.place_settings.get_processors() {
@@ -522,9 +523,10 @@ impl RuinedPortalPiece {
                     break;
                 };
                 // vanilla seeds every processor call with `Mth.getSeed(pos)` (`RuleProcessor`, `settings.getRandom(pos)`)
-                let mut block_rng = LegacyRand::from_seed(
-                    hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
-                );
+                let mut block_rng =
+                    LegacyRand::from_seed(
+                        hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64
+                    );
                 processed_state = processor.process_with_context(
                     &*chunk,
                     world_pos,
@@ -549,7 +551,9 @@ impl RuinedPortalPiece {
 
             // vanilla default `LiquidSettings.APPLY_WATERLOGGING`: a waterloggable block placed in source water is waterlogged
             state = final_state;
-            if crate::generation::structure::template::water_kind(BlockPlacer::get_block_state(&*chunk, &world_pos)) == 2
+            if crate::generation::structure::template::water_kind(BlockPlacer::get_block_state(
+                &*chunk, &world_pos,
+            )) == 2
                 && let Some(waterlogged_state) = state.set_waterlogged(true)
             {
                 state = waterlogged_state;
@@ -585,7 +589,11 @@ impl RuinedPortalPiece {
                 // vanilla `StructureTemplate.placeInWorld`: every placed block with template NBT whose block entity is a
                 // `RandomizableContainer` gets `LootTableSeed = random.nextLong()` from the piece's shared random (the draw
                 // happens in placement order, before `spreadNetherrack`, so skipping it desynchronises the netherrack rolls)
-                if block_entity_nbt.is_some() && crate::generation::structure::template::is_randomizable_container(final_block.name) {
+                if block_entity_nbt.is_some()
+                    && crate::generation::structure::template::is_randomizable_container(
+                        final_block.name,
+                    )
+                {
                     placed_nbt.put_long("LootTableSeed", random.next_i64());
                 } else if placed_nbt.get_string("LootTable").is_some()
                     && placed_nbt.get_long("LootTableSeed").is_none()
@@ -690,7 +698,8 @@ impl RuinedPortalPiece {
         for x in (bb.min.x + 1)..bb.max.x {
             for z in (bb.min.z + 1)..bb.max.z {
                 let pos = Vector3::new(x, bb.min.y, z);
-                if GenerationCache::get_block_state(cache, &pos).to_block_id() == Block::NETHERRACK.id
+                if GenerationCache::get_block_state(cache, &pos).to_block_id()
+                    == Block::NETHERRACK.id
                 {
                     self.add_netherrack_drip_column(
                         random,
@@ -718,7 +727,11 @@ impl RuinedPortalPiece {
         }
     }
 
-    fn maybe_add_vines(random: &mut RandomGenerator, cache: &mut dyn GenerationCache, pos: Vector3<i32>) {
+    fn maybe_add_vines(
+        random: &mut RandomGenerator,
+        cache: &mut dyn GenerationCache,
+        pos: Vector3<i32>,
+    ) {
         use pumpkin_data::{BlockDirection, Property};
         let state = GenerationCache::get_block_state(cache, &pos);
         let block_id = state.to_block_id();
@@ -727,10 +740,26 @@ impl RuinedPortalPiece {
         }
         // Direction.Plane.HORIZONTAL order: NORTH, EAST, SOUTH, WEST.
         let (dir, dir_offset, vine_face) = match random.next_bounded_i32(4) {
-            0 => (BlockDirection::North, Vector3::new(0, 0, -1), Property::South(true)),
-            1 => (BlockDirection::East, Vector3::new(1, 0, 0), Property::West(true)),
-            2 => (BlockDirection::South, Vector3::new(0, 0, 1), Property::North(true)),
-            _ => (BlockDirection::West, Vector3::new(-1, 0, 0), Property::East(true)),
+            0 => (
+                BlockDirection::North,
+                Vector3::new(0, 0, -1),
+                Property::South(true),
+            ),
+            1 => (
+                BlockDirection::East,
+                Vector3::new(1, 0, 0),
+                Property::West(true),
+            ),
+            2 => (
+                BlockDirection::South,
+                Vector3::new(0, 0, 1),
+                Property::North(true),
+            ),
+            _ => (
+                BlockDirection::West,
+                Vector3::new(-1, 0, 0),
+                Property::East(true),
+            ),
         };
         let neighbor_pos = pos + dir_offset;
         if GenerationCache::get_block_state(cache, &neighbor_pos).to_block_id() != Block::AIR.id {
@@ -781,7 +810,7 @@ fn bounding_box_center(bb: &BlockBox) -> (i32, i32, i32) {
 }
 
 /// Adapts a generation region to the template [`BlockPlacer`] interface.
-struct RegionPlacer<'a>(&'a mut dyn GenerationCache);
+pub(crate) struct RegionPlacer<'a>(pub(crate) &'a mut dyn GenerationCache);
 
 impl BlockPlacer for RegionPlacer<'_> {
     fn get_block_state(&self, pos: &Vector3<i32>) -> pumpkin_data::BlockStateId {
