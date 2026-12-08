@@ -879,8 +879,14 @@ impl StructurePieceBase for OceanRuinPiece {
     ) -> bool {
         // the height walk reads real blocks, also of the neighbouring chunks: resolve it against the region first
         let height = {
-            let c = cache.get_center_chunk();
-            let h = c.get_top_y(&HeightMap::OceanFloorWg, self.template_position.x, self.template_position.z);
+            // vanilla reads `OCEAN_FLOOR_WG` through the region: the chunk that holds the template position,
+            // which need not be the chunk being decorated
+            let h = crate::generation::proto_chunk::GenerationCache::get_top_y(
+                &*cache,
+                &HeightMap::OceanFloorWg,
+                self.template_position.x,
+                self.template_position.z,
+            );
             let pos = Vector3::new(self.template_position.x, h, self.template_position.z);
             let size = self.template.size;
             let corner = StructureTemplate::transform_block_pos(
