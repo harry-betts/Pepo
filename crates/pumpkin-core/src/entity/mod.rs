@@ -2422,15 +2422,16 @@ impl Entity {
         }
     }
 
-    /// Returns entity rotation as vector
+    /// Returns entity rotation as vector (vanilla `Entity.getLookAngle` / `calculateViewVector`: the float
+    /// `0.017453292` degree factor and the `Mth.sin`/`Mth.cos` lookup table, products in float)
     pub fn rotation(&self) -> Vector3<f32> {
-        let pitch_rad = self.pitch.load().to_radians();
-        let yaw_rad = -self.yaw.load().to_radians();
+        let pitch_rad = self.pitch.load() * 0.017_453_292;
+        let yaw_rad = -self.yaw.load() * 0.017_453_292;
 
-        let cos_yaw = yaw_rad.cos();
-        let sin_yaw = yaw_rad.sin();
-        let cos_pitch = pitch_rad.cos();
-        let sin_pitch = pitch_rad.sin();
+        let cos_yaw = pumpkin_util::math::cos(yaw_rad);
+        let sin_yaw = pumpkin_util::math::sin(yaw_rad);
+        let cos_pitch = pumpkin_util::math::cos(pitch_rad);
+        let sin_pitch = pumpkin_util::math::sin(pitch_rad);
 
         Vector3::new(sin_yaw * cos_pitch, -sin_pitch, cos_yaw * cos_pitch)
     }

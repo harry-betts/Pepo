@@ -4501,7 +4501,17 @@ impl LivingEntity {
         let mut amount = amount;
 
         // Check invulnerability before applying damage
-        if self.entity.is_invulnerable_to(&damage_type, cause) {
+        let invulnerable = if self.entity.entity_type.id == EntityType::GHAST.id
+            && super::mob::ghast::is_reflected_fireball(source, cause)
+        {
+            // vanilla `Ghast.isInvulnerableTo`: a reflected fireball skips the fire immunity, only the `Invulnerable` tag counts
+            self.entity.is_removed()
+                || (self.entity.invulnerable.load(Relaxed)
+                    && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY))
+        } else {
+            self.entity.is_invulnerable_to(&damage_type, cause)
+        };
+        if invulnerable {
             return false;
         }
 
