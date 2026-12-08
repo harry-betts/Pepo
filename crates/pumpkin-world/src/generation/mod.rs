@@ -23,7 +23,11 @@ mod surface;
 use generator::VanillaGenerator;
 use pumpkin_data::dimension::Dimension;
 use pumpkin_util::{
-    random::xoroshiro128::{Xoroshiro, XoroshiroSplitter},
+    random::{
+        RandomDeriverImpl, RandomGenerator, RandomImpl,
+        legacy_rand::LegacyRand,
+        xoroshiro128::{Xoroshiro, XoroshiroSplitter},
+    },
     world_seed::Seed,
 };
 
@@ -117,6 +121,24 @@ impl GlobalRandomConfig {
     #[must_use]
     pub const fn seed(&self) -> u64 {
         self.seed
+    }
+
+    /// Vanilla `WorldGenRegion.random`: `randomState.getOrCreateRandomFactory("worldgen_region_random")` at the
+    /// centre chunk's world position (y 0).
+    #[must_use]
+    pub fn worldgen_region_random(&self, chunk_x: i32, chunk_z: i32) -> RandomGenerator {
+        const WORLDGEN_REGION_RANDOM: &str = "minecraft:worldgen_region_random";
+        let (x, z) = (chunk_x << 4, chunk_z << 4);
+        if self.legacy_random_source {
+            let root = LegacyRand::from_seed(self.seed).next_splitter();
+            let mut named = root.split_string(WORLDGEN_REGION_RANDOM);
+            named.next_splitter().split_pos(x, 0, z)
+        } else {
+            let mut named = self
+                .base_random_deriver
+                .split_string(WORLDGEN_REGION_RANDOM);
+            RandomGenerator::Xoroshiro(named.next_splitter().split_pos(x, 0, z))
+        }
     }
 }
 

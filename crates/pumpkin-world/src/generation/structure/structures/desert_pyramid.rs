@@ -147,12 +147,12 @@ impl DesertPyramidPiece {
         &self,
         chunk: &mut ProtoChunk,
         bb: &BlockBox,
-        random: &mut RandomGenerator,
+        region_random: &mut RandomGenerator,
         x: i32,
         y: i32,
         z: i32,
     ) {
-        let state = if random.next_f32() < 0.33 {
+        let state = if region_random.next_f32() < 0.33 {
             Block::SANDSTONE.default_state
         } else {
             Block::SAND.default_state
@@ -166,6 +166,7 @@ impl DesertPyramidPiece {
         &self,
         chunk: &mut ProtoChunk,
         bb: &BlockBox,
+        region_random: &mut RandomGenerator,
         random: &mut RandomGenerator,
         x0: i32,
         y0: i32,
@@ -176,7 +177,7 @@ impl DesertPyramidPiece {
     ) {
         for x in x0..=x1 {
             for z in z0..=z1 {
-                self.place_collapsed_roof_piece(chunk, bb, random, x, y0, z);
+                self.place_collapsed_roof_piece(chunk, bb, region_random, x, y0, z);
             }
         }
         let rx = x0 + random.next_bounded_i32(x1 - x0 + 1);
@@ -218,10 +219,17 @@ impl DesertPyramidPiece {
         }
     }
 
-    fn add_cellar(&self, chunk: &mut ProtoChunk, bb: &BlockBox, random: &mut RandomGenerator) {
+    /// `region_random` is vanilla `level.getRandom()` (cellar stair variant, collapsed roof blocks).
+    fn add_cellar(
+        &self,
+        chunk: &mut ProtoChunk,
+        bb: &BlockBox,
+        region_random: &mut RandomGenerator,
+        random: &mut RandomGenerator,
+    ) {
         let mut potential_positions = Vec::new();
-        self.add_cellar_stairs(chunk, bb, random, &mut potential_positions);
-        self.add_cellar_room(chunk, bb, random, &mut potential_positions);
+        self.add_cellar_stairs(chunk, bb, region_random, &mut potential_positions);
+        self.add_cellar_room(chunk, bb, region_random, random, &mut potential_positions);
 
         for i in (1..potential_positions.len()).rev() {
             let j = random.next_bounded_i32(i as i32 + 1) as usize;
@@ -255,7 +263,7 @@ impl DesertPyramidPiece {
         &self,
         chunk: &mut ProtoChunk,
         bb: &BlockBox,
-        random: &mut RandomGenerator,
+        region_random: &mut RandomGenerator,
         potential_positions: &mut Vec<pumpkin_util::math::vector3::Vector3<i32>>,
     ) {
         let west_stairs = Self::sandstone_stairs(HorizontalFacing::West);
@@ -266,7 +274,7 @@ impl DesertPyramidPiece {
         let sand = Block::SAND.default_state;
         let sandstone = Block::SANDSTONE.default_state;
         let (x, y, z) = (16, -4, 13);
-        let variant = random.next_bool();
+        let variant = region_random.next_bool();
 
         self.place_sand(chunk, bb, x - 4, y + 4, z + 4, potential_positions);
         self.place_sand(chunk, bb, x - 3, y + 4, z + 4, potential_positions);
@@ -300,6 +308,7 @@ impl DesertPyramidPiece {
         &self,
         chunk: &mut ProtoChunk,
         bb: &BlockBox,
+        region_random: &mut RandomGenerator,
         random: &mut RandomGenerator,
         potential_positions: &mut Vec<pumpkin_util::math::vector3::Vector3<i32>>,
     ) {
@@ -479,6 +488,7 @@ impl DesertPyramidPiece {
         self.place_collapsed_roof(
             chunk,
             bb,
+            region_random,
             random,
             x - 2,
             y + 4,
@@ -867,6 +877,14 @@ impl StructurePieceBase for DesertPyramidPiece {
             self.try_place_chest(chunk, bb, index, x, -11, z);
         }
 
-        self.add_cellar(chunk, bb, &mut level_random);
+        // vanilla `level.getRandom()`; outside decoration (`/place structure`) the piece random stands in
+        let mut region_random = chunk.region_random.take();
+        self.add_cellar(
+            chunk,
+            bb,
+            region_random.as_mut().unwrap_or(random),
+            &mut level_random,
+        );
+        chunk.region_random = region_random;
     }
 }
