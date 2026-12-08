@@ -32,9 +32,17 @@ impl DragonEggBlock {
                     - rng().random_range(0..Self::TELEPORT_RADIUS_XZ),
             );
 
-            let state = world.get_block_state(&test_pos);
-
-            if state.is_air() && world.is_in_build_limit(test_pos) {
+            // vanilla 26.3 `DragonEggBlock.teleport`: the destination is air standing on a non-air block, inside the world
+            // border and the build height
+            if world.get_block_state(&test_pos).is_air()
+                && !world.get_block_state(&test_pos.down()).is_air()
+                && world
+                    .worldborder
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .contains_block(test_pos.0.x, test_pos.0.z)
+                && world.is_in_build_limit(test_pos)
+            {
                 let packed_diff = pos.pack_difference_in_position(
                     &test_pos,
                     Self::TELEPORT_RADIUS_XZ,
@@ -43,10 +51,11 @@ impl DragonEggBlock {
                 );
                 world.sync_world_event(WorldEvent::ParticlesDragonEggTeleport, *pos, packed_diff);
                 let current_state = world.get_block_state(pos);
+                // vanilla `setBlock(.., 2)`: no neighbour updates for the new egg (its shape updates still run)
                 world.set_block_state(
                     &test_pos,
                     current_state.id,
-                    pumpkin_world::world::BlockFlags::NOTIFY_ALL,
+                    pumpkin_world::world::BlockFlags::NOTIFY_LISTENERS,
                 );
                 world.set_block_state(
                     pos,
