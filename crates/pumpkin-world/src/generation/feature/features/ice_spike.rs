@@ -49,22 +49,24 @@ impl IceSpikeFeature {
                 for zo in -new_width..=new_width {
                     let dz = zo.abs() as f32 - 0.25f32;
 
+                    // Vanilla `SpikeFeature`: the edge roll is drawn only inside the circle.
                     let in_sphere = (xo == 0 && zo == 0) || (dx * dx + dz * dz <= scale * scale);
-                    let edge_ok = (xo != -new_width
-                        && xo != new_width
-                        && zo != -new_width
-                        && zo != new_width)
-                        || (random.next_f32() <= 0.75f32);
+                    if !in_sphere {
+                        continue;
+                    }
+                    let on_edge =
+                        xo == -new_width || xo == new_width || zo == -new_width || zo == new_width;
+                    if on_edge && random.next_f32() > 0.75f32 {
+                        continue;
+                    }
 
-                    if in_sphere && edge_ok {
+                    {
                         // Place packed ice upward
                         let place_pos = origin.add(&Vector3::new(xo, y_off, zo));
                         let state_id = GenerationCache::get_block_state(chunk, &place_pos);
                         let bid = state_id.to_block_id();
                         if is_air(state_id)
-                            || bid.has_tag(tag::Block::MINECRAFT_DIRT)
-                            || bid == BlockId::SNOW_BLOCK
-                            || bid == BlockId::ICE
+                            || bid.has_tag(tag::Block::MINECRAFT_ICE_SPIKE_REPLACEABLE)
                         {
                             chunk.set_block_state(&place_pos, Block::PACKED_ICE.default_state);
                         }
@@ -75,9 +77,7 @@ impl IceSpikeFeature {
                             let state_id2 = GenerationCache::get_block_state(chunk, &neg_pos);
                             let bid2 = state_id2.to_block_id();
                             if is_air(state_id2)
-                                || bid2.has_tag(tag::Block::MINECRAFT_DIRT)
-                                || bid2 == BlockId::SNOW_BLOCK
-                                || bid2 == BlockId::ICE
+                                || bid2.has_tag(tag::Block::MINECRAFT_ICE_SPIKE_REPLACEABLE)
                             {
                                 chunk.set_block_state(&neg_pos, Block::PACKED_ICE.default_state);
                             }
@@ -104,9 +104,7 @@ impl IceSpikeFeature {
                     let state_id = GenerationCache::get_block_state(chunk, &ice_block);
                     let bid = state_id.to_block_id();
                     if !is_air(state_id)
-                        && !bid.has_tag(tag::Block::MINECRAFT_DIRT)
-                        && bid != BlockId::SNOW_BLOCK
-                        && bid != BlockId::ICE
+                        && !bid.has_tag(tag::Block::MINECRAFT_ICE_SPIKE_REPLACEABLE)
                         && bid != BlockId::PACKED_ICE
                     {
                         break;
