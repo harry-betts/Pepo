@@ -350,6 +350,24 @@ impl TreeFeature {
             // Not modelled: the lower half's `canSurvive` re-check against a replaced block below.
             return None;
         }
+        if BlockId::from_state_id(state_id) == BlockId::MANGROVE_PROPAGULE {
+            // vanilla `MangrovePropaguleBlock.updateShape` -> `VegetationBlock.updateShape`: for any direction a
+            // propagule that can no longer survive turns into air. A hanging one needs
+            // `#supports_hanging_mangrove_propagule` (mangrove leaves) above: a later mangrove whose log grows
+            // through the leaf above an earlier tree's hanging propagule removes it in its edge pass.
+            let props =
+                pumpkin_data::block_properties::MangrovePropaguleLikeProperties::from_state_id(
+                    state_id,
+                );
+            let survives = if props.hanging {
+                BlockId::from_state_id(GenerationCache::get_block_state(chunk, &pos.up().0))
+                    .has_tag(tag::Block::MINECRAFT_SUPPORTS_HANGING_MANGROVE_PROPAGULE)
+            } else {
+                BlockId::from_state_id(GenerationCache::get_block_state(chunk, &pos.down().0))
+                    .has_tag(tag::Block::MINECRAFT_SUPPORTS_MANGROVE_PROPAGULE)
+            };
+            return (!survives).then_some(Block::AIR.default_state);
+        }
         if BlockId::from_state_id(state_id) != BlockId::VINE
             || dir_to_neighbor == BlockDirection::Down
         {
