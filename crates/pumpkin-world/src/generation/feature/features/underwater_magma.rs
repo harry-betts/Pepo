@@ -1,5 +1,5 @@
 use crate::generation::proto_chunk::GenerationCache;
-use pumpkin_data::{Block, BlockDirection, BlockState};
+use pumpkin_data::{Block, BlockDirection, BlockState, HorizontalFacingExt};
 use pumpkin_util::{
     math::position::BlockPos,
     random::{RandomGenerator, RandomImpl},
@@ -56,7 +56,7 @@ impl UnderwaterMagmaFeature {
 
         for dir in &BlockDirection::horizontal() {
             let neighbour = target.offset(dir.to_offset());
-            if Self::is_visible_from_outside(chunk, &neighbour, dir.opposite()) {
+            if Self::is_visible_from_outside(chunk, &neighbour, dir.opposite().to_block_direction()) {
                 return false;
             }
         }
