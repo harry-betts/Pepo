@@ -10,8 +10,8 @@ use creaking_heart::CreakingHeartTreeDecorator;
 use leave_vine::LeavesVineTreeDecorator;
 use pale_moss::PaleMossTreeDecorator;
 use place_on_ground::PlaceOnGroundTreeDecorator;
-use shelf_mushroom::ShelfMushroomTreeDecorator;
 use pumpkin_util::{math::position::BlockPos, random::RandomGenerator};
+use shelf_mushroom::ShelfMushroomTreeDecorator;
 
 use trunk_vine::TrunkVineTreeDecorator;
 

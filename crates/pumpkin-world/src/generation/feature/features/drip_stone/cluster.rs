@@ -100,11 +100,7 @@ impl DripstoneClusterFeature {
                 deviation,
                 min,
                 max,
-            } => clamp_f32(
-                mean + (random.next_gaussian() as f32) * deviation,
-                min,
-                max,
-            ),
+            } => clamp_f32(mean + (random.next_gaussian() as f32) * deviation, min, max),
         };
         // density: UniformFloat[0.3, 0.7)
         let density = random_between_f32(random, 0.3, 0.7);
@@ -303,10 +299,8 @@ impl DripstoneClusterFeature {
             (stalactite_len, stalagmite_len)
         };
 
-        let merge = random.next_bool()
-            && u > 0
-            && v > 0
-            && column2.height().is_some_and(|h| u + v == h);
+        let merge =
+            random.next_bool() && u > 0 && v > 0 && column2.height().is_some_and(|h| u + v == h);
 
         if let Some(c) = ceiling {
             super::grow_speleothem(

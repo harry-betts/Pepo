@@ -104,11 +104,10 @@ impl GeodeFeature {
         let num_points = self.distribution_points.get(random);
         // Vanilla builds the geode noise from a fresh legacy random seeded with the world
         // seed (not from the feature random), so it consumes no feature-random draws.
-        let mut noise_random = RandomGenerator::Legacy(
-            pumpkin_util::random::legacy_rand::LegacyRand::from_seed(
+        let mut noise_random =
+            RandomGenerator::Legacy(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(
                 chunk.get_center_chunk().world_seed as u64,
-            ),
-        );
+            ));
         let noise = NormalNoise::create(&mut noise_random, -4, &[1.0]);
 
         // Precompute sets of raw block ids (entries may be "#tag" references).
@@ -275,7 +274,8 @@ impl GeodeFeature {
                             .get(random, point_inside, chunk, block_registry);
                     Self::safe_set_block(chunk, point_inside, state, &can_replace_pred);
                 } else if dist_sum_shell >= innermost_block_layer {
-                    let use_alternate = f64::from(random.next_f32()) < self.use_alternate_layer0_chance;
+                    let use_alternate =
+                        f64::from(random.next_f32()) < self.use_alternate_layer0_chance;
                     if use_alternate {
                         let state = self.alternate_inner_layer_provider.get(
                             random,

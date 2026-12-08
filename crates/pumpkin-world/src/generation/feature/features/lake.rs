@@ -105,10 +105,11 @@ impl LakeFeature {
                 for yyx in 0..8 {
                     if grid[(xx * 16 + zz) * 8 + yyx] {
                         let place_pos = origin.add(xx as i32, yyx as i32, zz as i32);
-                        if self
-                            .can_replace_with_air_or_fluid
-                            .test(block_registry, chunk, &place_pos)
-                        {
+                        if self.can_replace_with_air_or_fluid.test(
+                            block_registry,
+                            chunk,
+                            &place_pos,
+                        ) {
                             let place_air = yyx >= 4;
                             chunk.set_block_state(
                                 &place_pos.0,
@@ -140,9 +141,11 @@ impl LakeFeature {
                             let block_state =
                                 GenerationCache::get_block_state(chunk, &barrier_pos.0).to_state();
                             if block_state.is_solid()
-                                && self
-                                    .can_replace_with_barrier
-                                    .test(block_registry, chunk, &barrier_pos)
+                                && self.can_replace_with_barrier.test(
+                                    block_registry,
+                                    chunk,
+                                    &barrier_pos,
+                                )
                             {
                                 chunk.set_block_state(&barrier_pos.0, barrier_state);
                             }
@@ -174,9 +177,11 @@ impl LakeFeature {
                         let current_state =
                             GenerationCache::get_block_state(chunk, &freeze_pos.0).to_state();
                         if current_state.id == Block::WATER.default_state.id
-                            && self
-                                .can_replace_with_air_or_fluid
-                                .test(block_registry, chunk, &freeze_pos)
+                            && self.can_replace_with_air_or_fluid.test(
+                                block_registry,
+                                chunk,
+                                &freeze_pos,
+                            )
                         {
                             chunk.set_block_state(&freeze_pos.0, Block::ICE.default_state);
                         }
