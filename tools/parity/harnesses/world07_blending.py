@@ -26,7 +26,8 @@ Terrain height = topmost block that is not air / liquid / leaves / log / plant-l
 full chunks do not save).
 
 Run: python3 tools/parity/parity.py world07_blending     (several minutes; base world cached, --fresh regenerates)
-Env: PUMPKIN_BIN, PARITY_XMX, BLEND_SEED (12345), BLEND_KEEP=1 keep scratch dirs, BLEND_STEP_TOL, BLEND_EXCESS_TOL.
+Env: PUMPKIN_BIN, PARITY_XMX, BLEND_SEED (12345), BLEND_KEEP=1 keep scratch dirs, BLEND_STEP_TOL, BLEND_EXCESS_TOL,
+BLEND_ONLY_FEATURES (trace aid, see the constant; the verdicts are meaningless with it).
 Scratch: .local/parity/worlds/blend-*; result .local/parity/world07_blending/last.json
 """
 import json
@@ -58,6 +59,10 @@ STEP_TOL = float(os.environ.get("BLEND_STEP_TOL", "1.5"))
 # overlap order of the new chunks non-deterministic. One pool feature that exists on one side only is ~70-80 water/air
 # shape blocks (chunks (6,5)/(6,7): moss/clay/deepslate pool floor + water vs air, no terrain, aquifer or carver difference).
 EXCESS_TOL = int(os.environ.get("BLEND_EXCESS_TOL", "128"))
+# Trace aid: only these placed features (comma list) run in the NEW chunks, on both servers (vanilla: no-op datapack in
+# the world copy, Pumpkin: PUMPKIN_PARITY_ONLY_FEATURES); a name that matches nothing (e.g. "none") gives terrain only.
+# The cached base world (the old chunks) is never affected.
+ONLY_FEATURES = os.environ.get("BLEND_ONLY_FEATURES", "")
 DETAIL_CHUNKS = int(os.environ.get("BLEND_DETAIL_CHUNKS", "6"))   # worst chunks that get a per-block-kind / y / x breakdown
 MIN_SECTION, MAX_SECTION = -4, 20          # what vanilla BlendingData.pack() writes for the overworld
 
@@ -200,8 +205,8 @@ def build_world(src_world, dst_world, mark):
 
 
 # ------------------------------------------------------------------------------------------------ servers
-def vanilla(lab, root):
-    s = vanilla_world.Server(root, SEED, jvm_args=E.jvm(), extra_props={
+def vanilla(lab, root, only_features=""):
+    s = vanilla_world.Server(root, SEED, jvm_args=E.jvm(), only_features=only_features, extra_props={
         "pause-when-empty-seconds": "-1", "view-distance": "6", "simulation-distance": "4", "server-port": str(lab.free_port()),
         "max-players": "20", "white-list": "false", "enforce-whitelist": "false", "gamemode": "survival",
         "network-compression-threshold": "256", "enforce-secure-profile": "false", "sync-chunk-writes": "true"})
@@ -272,9 +277,11 @@ def run_server(lab, perf, anvil, kind, name, world_copy, wroot):
         shutil.rmtree(root, ignore_errors=True)
         root.mkdir(parents=True)
         shutil.copytree(world_copy, root / "world", ignore=shutil.ignore_patterns("session.lock"))
-        s = vanilla(lab, root)
+        s = vanilla(lab, root, ONLY_FEATURES)
         flush = "save-all flush"
     else:
+        if ONLY_FEATURES:
+            os.environ["PUMPKIN_PARITY_ONLY_FEATURES"] = ONLY_FEATURES
         s = E.launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=world_copy, seed=SEED)
         s.ready(timeout=240)
         flush = "save-all"

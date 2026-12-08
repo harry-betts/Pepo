@@ -104,9 +104,13 @@ impl CarvingContext<'_> {
         context.init_horizontal(x, z);
         context.set_steep_material_condition(steep);
         context.init_vertical(1, 1, y, if under_fluid { y + 1 } else { i32::MIN });
-        // The proto chunk only holds its own biomes: without this a lookup that crosses the border wraps around.
+        // Vanilla `generateCarvers` passes `BiomeManager.withDifferentSource(biomeSource.createUncachedResolver(..))`
+        // to `applyCarvingMask`: the top material always sees the raw noise biome, never the chunk's stored one.
+        // The stored biomes equal the noise biomes except in a chunk blended towards old terrain
+        // (`Blender.getBiomeResolver`), so the chunk's own biomes are only used when it has no blender. Lookups
+        // that cross the border also need the source (the proto chunk only holds its own biomes).
         let biome_pos = chunk.get_terrain_gen_biome_pos(x, y, z);
-        if (biome_pos.x >> 2 != chunk.x || biome_pos.z >> 2 != chunk.z)
+        if (chunk.blender.is_some() || biome_pos.x >> 2 != chunk.x || biome_pos.z >> 2 != chunk.z)
             && let Some(generator) = self.biome_source
         {
             let sampler = self.outside_biome_sampler.get_or_insert_with(|| {
