@@ -1,9 +1,9 @@
-use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
 use crate::generation::feature::configured_features::CONFIGURED_FEATURES;
+use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockState,
-    configured_feature::ConfiguredFeature,
     block_properties::{LadderLikeProperties, SeaPickleLikeProperties},
+    configured_feature::ConfiguredFeature,
     tag,
 };
 use pumpkin_util::{

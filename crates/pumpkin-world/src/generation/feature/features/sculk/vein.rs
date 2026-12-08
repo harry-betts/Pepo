@@ -198,7 +198,11 @@ impl VeinRules {
     /// the cursor update captured before `attemptUseCharge` ran, and that state is written back unconditionally.
     /// Faces that `attemptPlaceSculk` (its `spreadAll` around the new sculk block) added to this very position in the
     /// meantime are therefore lost, exactly as in vanilla.
-    pub fn on_discharged_with_state(level: &mut dyn SculkLevel, pos: BlockPos, state: BlockStateId) {
+    pub fn on_discharged_with_state(
+        level: &mut dyn SculkLevel,
+        pos: BlockPos,
+        state: BlockStateId,
+    ) {
         if state.to_block_id() != BlockId::SCULK_VEIN {
             return;
         }
@@ -403,7 +407,8 @@ impl VeinRules {
         let support_pos = pos.offset(face.to_offset());
         // `MultifaceBlock.canAttachTo`: the block SUPPORT shape OR the COLLISION shape has a full face. A full-cube
         // collision (leaves: empty support shape) therefore also carries a vein.
-        level.sculk_is_face_sturdy(support_pos, face.opposite()) || level.sculk_is_full_cube(support_pos)
+        level.sculk_is_face_sturdy(support_pos, face.opposite())
+            || level.sculk_is_full_cube(support_pos)
     }
 
     /// Checks whether the given state holds water fluid.

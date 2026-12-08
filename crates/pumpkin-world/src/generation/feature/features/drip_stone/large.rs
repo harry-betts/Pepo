@@ -208,24 +208,10 @@ impl LargeDripstoneFeature {
 
         // ClampedInt(uniform[3,19], 3, 16) is the vanilla `column_radius`; it is only consulted
         // through its bounds above (the radius itself is drawn uniformly in [min, clamped]).
-        let stalactite = Self::make_dripstone(
-            pos.0.x,
-            ceiling - 1,
-            pos.0.z,
-            false,
-            random,
-            k,
-            (0.3, 0.9),
-        );
-        let stalagmite = Self::make_dripstone(
-            pos.0.x,
-            floor + 1,
-            pos.0.z,
-            true,
-            random,
-            k,
-            (0.4, 1.0),
-        );
+        let stalactite =
+            Self::make_dripstone(pos.0.x, ceiling - 1, pos.0.z, false, random, k, (0.3, 0.9));
+        let stalagmite =
+            Self::make_dripstone(pos.0.x, floor + 1, pos.0.z, true, random, k, (0.4, 1.0));
         let (mut stalactite, mut stalagmite) = (stalactite, stalagmite);
         let wind = if stalactite.is_suitable_for_wind() && stalagmite.is_suitable_for_wind() {
             WindOffsetter::new(pos.0.y, random, 16 - k)
@@ -282,7 +268,8 @@ impl LargeDripstoneFeature {
     fn scan_direction<T: GenerationCache>(chunk: &T, pos: BlockPos, dy: i32) -> Option<i32> {
         let mut y = pos.0.y;
         let mut i = 1;
-        while i < SEARCH_RANGE && super::is_empty_or_water(chunk, BlockPos::new(pos.0.x, y, pos.0.z))
+        while i < SEARCH_RANGE
+            && super::is_empty_or_water(chunk, BlockPos::new(pos.0.x, y, pos.0.z))
         {
             y += dy;
             i += 1;
