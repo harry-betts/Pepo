@@ -41,31 +41,43 @@ impl UnderwaterMagmaFeature {
         (floor_id != Block::WATER).then_some(y)
     }
 
-    /// Check if a block can host magma
+    /// Vanilla `UnderwaterMagmaFeature.isValidPlacement`: the target is neither water nor air, and neither the block
+    /// below nor any horizontal neighbour shows an open face towards it (`isVisibleFromOutside`).
     fn is_valid_placement<T: GenerationCache>(chunk: &T, target: &BlockPos) -> bool {
-        // Reject water/air or unsupported blocks
-        let target_id = GenerationCache::get_block_state(chunk, &target.0).to_block_id();
-        if target_id == Block::WATER || target_id == Block::AIR {
+        let target_state = GenerationCache::get_block_state(chunk, &target.0);
+        if target_state.to_block_id() == Block::WATER || target_state.to_state().is_air() {
             return false;
         }
 
-        // Below must be solid
         let below = target.offset(BlockDirection::Down.to_offset());
-        let below_id = GenerationCache::get_block_state(chunk, &below.0).to_block_id();
-        if below_id == Block::WATER || below_id == Block::AIR {
+        if Self::is_visible_from_outside(chunk, &below, BlockDirection::Up) {
             return false;
         }
 
-        // No open horizontal faces
         for dir in &BlockDirection::horizontal() {
             let neighbour = target.offset(dir.to_offset());
-            let n_id = GenerationCache::get_block_state(chunk, &neighbour.0).to_block_id();
-            if n_id == Block::WATER || n_id == Block::AIR {
+            if Self::is_visible_from_outside(chunk, &neighbour, dir.opposite()) {
                 return false;
             }
         }
 
         true
+    }
+
+    /// Vanilla `isVisibleFromOutside`: the face occlusion shape of the block at `pos` on side `face` is empty or not a
+    /// full square. Blocks that cannot occlude (air, fluids, plants, lichen, ...) have an empty occlusion shape; full
+    /// opaque cubes cover every face. For the remaining occluding partial blocks (slabs, stairs, ...) the full
+    /// support face stands in for the occlusion face.
+    fn is_visible_from_outside<T: GenerationCache>(
+        chunk: &T,
+        pos: &BlockPos,
+        face: BlockDirection,
+    ) -> bool {
+        let state = GenerationCache::get_block_state(chunk, &pos.0).to_state();
+        if !state.can_occlude() {
+            return true;
+        }
+        !(state.is_solid_render() || state.is_side_solid(face))
     }
 
     #[allow(clippy::too_many_arguments)]

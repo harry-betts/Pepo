@@ -1,7 +1,10 @@
 use decorator::TreeDecorator;
 use foliage::FoliagePlacer;
 use pumpkin_data::BlockState;
-use pumpkin_data::block_properties::{BlockProperties, OakLeavesLikeProperties};
+use pumpkin_data::block_properties::{
+    BlockProperties, DoubleBlockHalf, OakLeavesLikeProperties, SmallDripleafLikeProperties,
+    TallSeagrassLikeProperties,
+};
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{BlockId, tag};
 use pumpkin_util::{math::position::BlockPos, random::RandomGenerator};
@@ -329,6 +332,24 @@ impl TreeFeature {
         use pumpkin_data::{Block, BlockDirection};
 
         let state_id = GenerationCache::get_block_state(chunk, &pos.0);
+        if let Some(half) = Self::double_plant_half(state_id) {
+            // vanilla `DoublePlantBlock.updateShape`: a half whose partner side (up for the lower half, down for the
+            // upper half) no longer holds the other half of the same plant turns into air. This removes the upper half
+            // of a tall grass / large fern whose lower half the tree's leaves or logs replaced (and vice versa).
+            if (half == DoubleBlockHalf::Lower) == (dir_to_neighbor == BlockDirection::Up)
+                && matches!(dir_to_neighbor, BlockDirection::Up | BlockDirection::Down)
+            {
+                let neighbor_pos = pos.offset(dir_to_neighbor.to_offset());
+                let neighbor_id = GenerationCache::get_block_state(chunk, &neighbor_pos.0);
+                if BlockId::from_state_id(neighbor_id) != BlockId::from_state_id(state_id)
+                    || Self::double_plant_half(neighbor_id) == Some(half)
+                {
+                    return Some(Block::AIR.default_state);
+                }
+            }
+            // Not modelled: the lower half's `canSurvive` re-check against a replaced block below.
+            return None;
+        }
         if BlockId::from_state_id(state_id) != BlockId::VINE
             || dir_to_neighbor == BlockDirection::Down
         {
@@ -380,6 +401,19 @@ impl TreeFeature {
             Some(Block::AIR.default_state)
         } else if props != orig {
             Some(BlockState::from_id(props.to_state_id(&Block::VINE)))
+        } else {
+            None
+        }
+    }
+
+    /// The `half` of a vanilla `DoublePlantBlock` (tall flowers, tall grass, large fern, tall seagrass, pitcher plant,
+    /// small dripleaf); `None` for any other block. `PitcherCropBlock` overrides `updateShape` and is left out.
+    fn double_plant_half(state_id: pumpkin_data::BlockStateId) -> Option<DoubleBlockHalf> {
+        let id = BlockId::from_state_id(state_id);
+        if TallSeagrassLikeProperties::handles_block_id(id) {
+            Some(TallSeagrassLikeProperties::from_state_id(state_id).half)
+        } else if SmallDripleafLikeProperties::handles_block_id(id) {
+            Some(SmallDripleafLikeProperties::from_state_id(state_id).half)
         } else {
             None
         }
