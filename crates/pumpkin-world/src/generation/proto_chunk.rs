@@ -201,6 +201,9 @@ pub struct ProtoChunk {
     /// Heights of columns outside this chunk for [`Self::get_top_y`] (a scratch chunk of `/place structure` stands
     /// in for the real level, where pieces read the heightmaps of the neighbouring chunks too).
     pub neighbour_heights: Option<NeighbourHeights>,
+    /// Vanilla `WorldGenRegion.getRandom()` while this chunk's features and structures are placed: one random per
+    /// decoration region, shared by every feature and structure piece that asks the level for its random.
+    pub(crate) region_random: Option<RandomGenerator>,
 }
 
 /// Height lookup for columns that lie outside a [`ProtoChunk`] (exclusive heights, like [`ProtoChunk::get_top_y`]).
@@ -352,6 +355,7 @@ impl ProtoChunk {
             surface_height_cache: FxHashMap::default(),
             aquifer_sampler: None,
             neighbour_heights: None,
+            region_random: None,
         }
     }
 
@@ -1505,6 +1509,9 @@ impl ProtoChunk {
             }
         }
 
+        cache.get_center_chunk_mut().region_random =
+            Some(random_config.worldgen_region_random(center_x, center_z));
+
         // vanilla reuses one `WorldgenRandom` per chunk decoration: a cached gaussian leaks into the next feature
         let mut pending_gaussian = None;
         for step in 0..11 {
@@ -1547,7 +1554,9 @@ impl ProtoChunk {
             }
         }
 
-        cache.get_center_chunk_mut().stage = StagedChunkEnum::Features;
+        let center = cache.get_center_chunk_mut();
+        center.region_random = None;
+        center.stage = StagedChunkEnum::Features;
     }
 
     fn generate_structure_step<T: GenerationCache>(

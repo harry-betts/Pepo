@@ -1,8 +1,9 @@
 use pumpkin_data::{
-    Block, BlockDirection, BlockId,
+    Block, BlockDirection, BlockId, BlockStateId,
     block_properties::{
         BlockProperties, DoubleBlockHalf, EastWall, NorthWall, PaleMossCarpetLikeProperties,
-        SmallDripleafLikeProperties, SouthWall, TallSeagrassLikeProperties, WestWall,
+        SmallDripleafLikeProperties, SouthWall, TallSeagrassLikeProperties, WaterLikeProperties,
+        WestWall,
     },
     fluid::Fluid,
 };
@@ -48,17 +49,11 @@ impl SimpleBlockFeature {
             let above_pos = pos.up();
             let above_raw = GenerationCache::get_block_state(chunk, &above_pos.0);
             let above_state = above_raw.to_state();
-            if !above_state.is_air() {
-                let state_is_water = block.id == BlockId::TALL_SEAGRASS
-                    || state.is_waterlogged()
-                    || matches!(
-                        Fluid::from_state_id(state.id),
-                        Some(f) if *f == Fluid::WATER || *f == Fluid::FLOWING_WATER
-                    );
-                let above_is_water = Self::is_water_at(chunk, &above_pos);
-                if state_is_water != above_is_water || !above_state.replaceable() {
-                    return false;
-                }
+            if !above_state.is_air()
+                && (Self::fluid_state_key(above_raw) != Self::fluid_state_key(state.id)
+                    || !above_state.replaceable())
+            {
+                return false;
             }
             if block.id == BlockId::SMALL_DRIPLEAF {
                 let mut lower_props = SmallDripleafLikeProperties::from_state_id(state.id);
@@ -80,11 +75,36 @@ impl SimpleBlockFeature {
                 chunk.set_block_state(&above_pos.0, upper_props.to_state_id(block).to_state());
             }
         } else if block.id == BlockId::PALE_MOSS_CARPET {
-            Self::place_pale_moss_carpet(chunk, pos, random);
+            // vanilla passes `level.getRandom()` (the decoration region's random), not the feature random
+            let mut region_random = chunk.get_center_chunk_mut().region_random.take();
+            Self::place_pale_moss_carpet(chunk, pos, region_random.as_mut().unwrap_or(random));
+            chunk.get_center_chunk_mut().region_random = region_random;
         } else {
             chunk.set_block_state(&pos.0, state);
         }
         true
+    }
+
+    /// Identity of vanilla `BlockState.getFluidState()`: the fluid block and its level, with every falling level
+    /// folded into 8 (`LiquidBlock` maps levels 8..15 to the same falling state); `None` for no fluid.
+    fn fluid_state_key(id: BlockStateId) -> Option<(BlockId, u8)> {
+        let block_id = id.to_block_id();
+        if block_id == BlockId::WATER || block_id == BlockId::LAVA {
+            return Some((
+                block_id,
+                WaterLikeProperties::from_state_id(id).level.min(8),
+            ));
+        }
+        let water_source = id.is_waterlogged()
+            || matches!(
+                block_id,
+                BlockId::KELP
+                    | BlockId::KELP_PLANT
+                    | BlockId::SEAGRASS
+                    | BlockId::TALL_SEAGRASS
+                    | BlockId::BUBBLE_COLUMN
+            );
+        water_source.then_some((BlockId::WATER, 0))
     }
 
     fn is_water_at<T: GenerationCache>(chunk: &T, pos: &BlockPos) -> bool {
