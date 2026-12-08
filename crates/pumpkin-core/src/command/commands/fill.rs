@@ -120,6 +120,70 @@ fn fill_blocks(
         }
     }
 
+    // Vanilla places position by position (`BlockPos.betweenClosed`: x fastest, then y, then z) and every `setBlock` (flags 2|256,
+    // no UPDATE_KNOWN_SHAPE) runs the shape updates of its neighbours at once. A neighbour inside the box that the loop has not
+    // reached yet (east, up, south) still holds its old block then, so a block losing its support (a pressure plate, torch or
+    // flower on a floor being removed) pops with its drops before the loop overwrites it. The batch below writes every position
+    // before any shape update runs, so the positions with such a neighbour are placed one by one here, in vanilla order.
+    let planned_state = |pos: &BlockPos, current: BlockStateId| -> Option<BlockStateId> {
+        let is_edge = pos.0.x == min_x
+            || pos.0.x == max_x
+            || pos.0.y == min_y
+            || pos.0.y == max_y
+            || pos.0.z == min_z
+            || pos.0.z == max_z;
+        let state_id = match mode {
+            FillMode::Keep => Block::from_state_id(current)
+                .is_air()
+                .then_some(target_state_id)?,
+            FillMode::Outline => is_edge.then_some(target_state_id)?,
+            FillMode::Hollow if !is_edge => BlockStateId::AIR,
+            _ => target_state_id,
+        };
+        if mode != FillMode::Keep
+            && let Some(f) = filter
+            && !f.test(current, || world.get_block_entity_nbt(pos))
+        {
+            return None;
+        }
+        (state_id != current).then_some(state_id)
+    };
+    let mut placed_in_order: Vec<(BlockPos, BlockStateId)> = Vec::new();
+    if !strict && mode != FillMode::Destroy {
+        for z in min_z..=max_z {
+            for y in min_y..=max_y {
+                for x in min_x..=max_x {
+                    let pos = BlockPos(Vector3::new(x, y, z));
+                    let loses_neighbour =
+                        [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+                            .iter()
+                            .any(|&(dx, dy, dz)| {
+                                let n = BlockPos(Vector3::new(x + dx, y + dy, z + dz));
+                                if n.0.x > max_x || n.0.y > max_y || n.0.z > max_z {
+                                    return false;
+                                }
+                                let n_state = world.get_block_state(&n);
+                                !n_state.is_air()
+                                    && !n_state.is_full_cube()
+                                    && planned_state(&n, n_state.id).is_some()
+                            });
+                    if !loses_neighbour {
+                        continue;
+                    }
+                    let current = world.get_block_state_id(&pos);
+                    if Block::from_state_id(current).id == Block::NETHER_PORTAL.id {
+                        continue;
+                    }
+                    let Some(state_id) = planned_state(&pos, current) else {
+                        continue;
+                    };
+                    world.set_block_state(&pos, state_id, BlockFlags::NOTIFY_LISTENERS);
+                    placed_in_order.push((pos, current));
+                }
+            }
+        }
+    }
+
     let min_chunk_x = min_x >> 4;
     let max_chunk_x = max_x >> 4;
     let min_chunk_z = min_z >> 4;
@@ -210,7 +274,8 @@ fn fill_blocks(
                                     // a nether portal block that is replaced makes its neighbours remove themselves (shape update)
                                     // before the loop reaches them, so these cells are placed one by one after the batch
                                     if current_block.id == Block::NETHER_PORTAL.id
-                                        && Block::from_state_id(state_id).id != Block::NETHER_PORTAL.id
+                                        && Block::from_state_id(state_id).id
+                                            != Block::NETHER_PORTAL.id
                                     {
                                         portal_cells.push((pos, state_id));
                                         continue;
@@ -283,7 +348,10 @@ fn fill_blocks(
         world.set_block_state(&pos, state_id, BlockFlags::NOTIFY_ALL);
         portal_placed += 1;
     }
-    let count = changed_positions.len() as i32 + destroyed_unplaced + portal_placed;
+    let count = changed_positions.len() as i32
+        + placed_in_order.len() as i32
+        + destroyed_unplaced
+        + portal_placed;
     if count == 0 {
         return Err(ERROR_FAILED.create_without_context());
     }
@@ -332,10 +400,14 @@ fn fill_blocks(
 
     // Vanilla runs onPlace for every placed block unless strict sets UPDATE_SKIP_ON_PLACE.
     if !strict {
-        let neighbour_updates = changed_positions
-            .iter()
-            .map(|&(pos, old_id, _)| (pos, old_id))
-            .collect::<Vec<_>>();
+        // the positions placed one by one (in vanilla order) are part of the final neighbour update pass as well
+        let mut neighbour_updates = placed_in_order;
+        neighbour_updates.extend(
+            changed_positions
+                .iter()
+                .map(|&(pos, old_id, _)| (pos, old_id)),
+        );
+        neighbour_updates.sort_by_key(|(pos, _)| (pos.0.z, pos.0.y, pos.0.x));
         for (pos, old_id, new_id) in changed_positions {
             let new_block = Block::from_state_id(new_id);
             if Block::from_state_id(old_id) != new_block
