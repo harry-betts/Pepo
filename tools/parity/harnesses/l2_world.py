@@ -77,7 +77,7 @@ _PACK = {
     # noise generator with built-in overworld noise settings and a fixed biome, typed by a data-pack type (same height as
     # the settings, no skylight, ambient light 0.5, nether-like coordinate scale, no raids)
     "data/parity/dimension_type/dark_type.json": json.dumps({
-        "ambient_light": 0.5, "coordinate_scale": 8.0, "has_ceiling": False, "has_skylight": False,
+        "ambient_light": 0.5, "coordinate_scale": 8.0, "has_ceiling": False, "has_ender_dragon_fight": False, "has_skylight": False,
         "height": 384, "infiniburn": "#minecraft:infiniburn_overworld", "logical_height": 384, "min_y": -64,
         "monster_spawn_block_light_limit": 15, "monster_spawn_light_level": {"type": "minecraft:uniform", "min_inclusive": 0, "max_inclusive": 7},
         "attributes": {"minecraft:gameplay/can_start_raid": False}, "timelines": "#minecraft:in_overworld"}),
