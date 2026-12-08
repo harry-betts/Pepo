@@ -135,8 +135,11 @@ def mob17d_monument_composition(S):
     """MOB-17d (composition): as `live_l3_mobs_i.mob17d_monument_spawn_rate` (creative bot in the monument that `/locate` finds on seed 12345, 3000 night
     ticks, monsters on) but the NATURAL spawns are checked for kind and place: `Guardian.checkGuardianSpawnRules` + the monument's `StructureSpawnOverride`
     (monster category, guardians only) mean that every guardian added after tick 300 stays within the monument's 58 x 58 box (all within 70 blocks of
-    their common median on BOTH servers, medians within 40 blocks of each other) and NO elder guardian is added naturally (elders are generated with the
-    structure, before tick 300). `check_traces` also prints both sides' adds."""
+    their common median on BOTH servers, medians within 40 blocks of each other) and NO elder guardian is added naturally: elders only come from the
+    structure (`OceanMonumentPieces$OceanMonumentPiece.spawnElder`: the two wing rooms and the penthouse, 3 per monument), so each side may see at most 3
+    distinct elders. The add TIME of a structure elder is not a natural-spawn signal: vanilla (2026-12-08 run) first sent the wing-room elder at
+    tick 451, already moved off its generated spot (624.5, 42, -1828.5) (late chunk send / tracking on the cold-generated monument), the same elder
+    Pumpkin sent at tick 4. `check_traces` also prints both sides' adds."""
     S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
     S.near_any = True
     bot = S.bot("Mc", 0.5, 0, 0.5, gamemode="creative")
@@ -164,10 +167,12 @@ def check_traces(group, V, P_):
         med = {}
         for side, SD in (("vanilla", V), ("pumpkin", P_)):
             g = [(t, p) for t, p in _adds(SD["packets"], "Mc", "guardian") if t >= 300]
-            e = [(t, p) for t, p in _adds(SD["packets"], "Mc", "elder_guardian") if t >= 300]
-            print(f"    {side}: natural guardians after tick 300: {len(g)}, elder guardians: {len(e)}")
-            if e:
-                out.append(f"{s.name}: {side} added {len(e)} elder guardian(s) after tick 300 {e[:3]} (not in the monument's spawn override)")
+            e = _adds(SD["packets"], "Mc", "elder_guardian")
+            late = [(t, p) for t, p in e if t >= 300]
+            print(f"    {side}: natural guardians after tick 300: {len(g)}, elder guardians: {len(e)} ({len(late)} first sent after tick 300)")
+            if len(e) > 3:
+                out.append(f"{s.name}: {side} saw {len(e)} distinct elder guardians (a monument places 3; the rest are not in the monument's spawn "
+                           f"override) {e[:5]}")
             if not g:
                 out.append(f"{s.name}: {side} saw no natural guardian after tick 300 (monument not located or no spawns)")
                 continue

@@ -179,17 +179,28 @@ impl Mob for GhastEntity {
         source: Option<&dyn EntityBase>,
         cause: Option<&dyn EntityBase>,
     ) -> f32 {
-        // vanilla `Ghast.isReflectedFireball`: the direct entity is a LargeFireball AND the causing entity is a player
-        // (a ghast's own or another mob's fireball only does the normal 6)
-        let reflected = damage_type.id == DamageType::FIREBALL.id
-            && source.is_some_and(|s| s.get_entity().entity_type.id == EntityType::FIREBALL.id)
-            && cause.is_some_and(|c| c.get_player().is_some());
-        if reflected { 1000.0 } else { amount }
+        // vanilla `Ghast.hurtServer`: a reflected fireball does 1000 (a ghast's own or another mob's fireball only the normal 6)
+        if is_reflected_fireball(source, cause) {
+            1000.0
+        } else {
+            self.modify_incoming_damage(amount, damage_type)
+        }
     }
 
     fn xp_reward(&self) -> u32 {
         Self::XP_REWARD
     }
+}
+
+/// Vanilla `Ghast.isReflectedFireball`: the direct entity is a `LargeFireball` AND the causing entity is a player.
+/// Such a hit also skips the ghast's fire immunity (`Ghast.isInvulnerableTo` only keeps the `Invulnerable` tag check).
+#[must_use]
+pub fn is_reflected_fireball(
+    source: Option<&dyn EntityBase>,
+    cause: Option<&dyn EntityBase>,
+) -> bool {
+    source.is_some_and(|s| s.get_entity().entity_type.id == EntityType::FIREBALL.id)
+        && cause.is_some_and(|c| c.get_player().is_some())
 }
 
 pub struct GhastLookGoal {
