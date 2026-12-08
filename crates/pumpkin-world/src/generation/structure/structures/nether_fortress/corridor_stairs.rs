@@ -87,7 +87,8 @@ impl StructurePieceBase for CorridorStairsPiece {
 
         for i in 0..=9i32 {
             let j = 1.max(7 - i);
-            let k = (j + 5).min(14 - i).min(13);
+            // vanilla: `min(max(j + 5, 14 - i), 13)`
+            let k = (j + 5).max(14 - i).min(13);
             let l = i;
 
             // Solid base

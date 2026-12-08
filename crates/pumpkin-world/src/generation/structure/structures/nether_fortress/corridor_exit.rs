@@ -140,7 +140,7 @@ impl StructurePieceBase for CorridorExitPiece {
         p.add_block(chunk, fence(true, false, false, true), 12, 13, 12, &bb);
         p.add_block(chunk, fence(true, false, true, false), 12, 13, 0, &bb);
 
-        // Interior buttress fences
+        // Interior buttress fences (vanilla: north/south fence plus west at x = 1, east at x = 11)
         let mut i = 3i32;
         while i <= 9 {
             p.fill_with_outline(
@@ -153,8 +153,8 @@ impl StructurePieceBase for CorridorExitPiece {
                 1,
                 8,
                 i,
-                fence(false, false, true, true), // + west connection
-                fence(false, false, true, true),
+                fence(true, false, true, true),
+                fence(true, false, true, true),
             );
             p.fill_with_outline(
                 chunk,
@@ -166,8 +166,8 @@ impl StructurePieceBase for CorridorExitPiece {
                 11,
                 8,
                 i,
-                fence(false, false, true, true), // + east connection
-                fence(false, false, true, true),
+                fence(false, true, true, true),
+                fence(false, true, true, true),
             );
             i += 2;
         }
