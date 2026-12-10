@@ -19,7 +19,7 @@ floor, use_on, quiet, env, has, cmd_at = B.floor, B.use_on, B.quiet, B.env, B.ha
 spawns = X._structure_spawn
 
 
-def _near(S, cache, dim, tick, mob, radius, y=70):
+def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=True):
     """A must-be-true probe: at `tick`, is there a `mob` within `radius` of the located structure (the vanilla `/locate` answer
     cached in `worlds/<cache>.json`)? Used where `present ever` depends on how fast each server generates and sends the far
     chunks (vanilla sent a village's golem and cats only after tick 300, though they exist from generation on)."""
@@ -31,10 +31,12 @@ def _near(S, cache, dim, tick, mob, radius, y=70):
         if not f.exists():
             return
         j = json.loads(f.read_text())
-        T.cmd(f"execute store success entity {B.U(pr)} AbsorptionAmount float 1 run execute in minecraft:{dim} positioned "
-              f"{j['x']} {y} {j['z']} if entity @e[type={mob},distance=..{radius}]")
+        x, z = j["x"], j["z"]
+        what = (cmd.format(x0=x - 15, z0=z - 15, x1=x + 15, z1=z + 15) if cmd
+                else f"execute positioned {x} {y} {z} if entity @e[type={mob},distance=..{radius}]")
+        T.cmd(f"execute store {how} entity {B.U(pr)} AbsorptionAmount float 1 run execute in minecraft:{dim} run {what}")
     S.at(tick, go)
-    return L.must_true(S, pr)
+    return L.must_true(S, pr) if must else pr
 
 
 def _also(S, *mobs):
@@ -47,15 +49,18 @@ def stru01_village_mobs(S):
     """STRU-01: a plains village found by `/locate` holds villagers, and its iron golem and cats (pool template entities) exist
     near the meeting point at tick 590 (vanilla may load the far village chunks late: its cat was missing at tick 290 once)."""
     spawns(S, "Sa", "village_plains", "overworld", 100, "villager", "scn_village")
+    S.watches.pop()           # `villager#1 present ever`: vanilla sent no villager at all within 600 ticks in one run
     for mob in ("iron_golem", "cat", "villager"):
         _near(S, "scn_village", "overworld", 590, mob, 64)
 
 
 def stru02_outpost_garrison(S):
     """STRU-02: a pillager outpost has pillagers (one the captain with the banner) and its cage pieces (allay or iron golem, depending
-    on the pieces drawn)."""
+    on the pieces drawn): both are probed near the located outpost at tick 590 (vanilla may send far structure entities late, a
+    `present ever` within 300 ticks differed between vanilla runs)."""
     spawns(S, "Sb", "pillager_outpost", "overworld", 100, "pillager", "scn_outpost")
-    _also(S, "allay", "iron_golem")
+    for mob in ("allay", "iron_golem"):
+        _near(S, "scn_outpost", "overworld", 590, mob, 64, must=False)
 
 
 def stru03_mansion_illagers(S):
@@ -84,11 +89,14 @@ def stru11_end_city_shulkers(S):
 
 
 def stru13_swamp_hut(S):
-    """STRU-13: the swamp hut: its black cat (spawned with the piece) is at the located hut. The hut's witch is not compared: on
-    vanilla it is lost at chunk load in some runs (`UUID of added entity already exists: Witch` in the log, no witch at the hut
-    at tick 590; another run saw it)."""
+    """STRU-13: the swamp hut generates at the chunk vanilla's `/locate` names, on the water surface: its spruce planks are counted
+    (y 60..75 around the located position, exact). The hut's witch and black cat are not compared: vanilla loses them at chunk
+    load in some runs (`UUID of added entity already exists: Witch` / `Cat` in the log, neither at the hut afterwards; other runs
+    kept the cat, or both)."""
     spawns(S, "Sg", "swamp_hut", "overworld", 90, "cat", "scn_hut")
-    _near(S, "scn_hut", "overworld", 590, "cat", 12, y=64)
+    S.watches.pop()           # the `cat#1 present ever` watch of `spawns`: random on vanilla, see above
+    _near(S, "scn_hut", "overworld", 590, "", 0,
+          cmd="fill {x0} 60 {z0} {x1} 75 {z1} oak_planks replace spruce_planks", how="result")
 
 
 def stru05_stronghold_portal_room(S):
@@ -244,7 +252,7 @@ def stru14_trial_chests(S):
 
 SCENARIOS = [
     ("stru01_village_mobs", stru01_village_mobs, 600),
-    ("stru02_outpost_garrison", stru02_outpost_garrison, 300),
+    ("stru02_outpost_garrison", stru02_outpost_garrison, 600),
     ("stru03_mansion_illagers", stru03_mansion_illagers, 200),
     ("stru08_bastion_brutes", stru08_bastion_brutes, 200),
     ("stru08_fortress_overrides", stru08_fortress_overrides, 1200),
