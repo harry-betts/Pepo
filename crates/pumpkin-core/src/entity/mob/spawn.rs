@@ -44,6 +44,11 @@ pub enum SpawnGroupData {
         variant: FoxVariant,
         size: u32,
     },
+    /// Vanilla `Wolf.WolfPackData`: the pack's variant (an `AgeableMobGroupData` that spawns no babies).
+    WolfPack {
+        variant: pumpkin_data::wolf_variant::WolfVariant,
+        group_size: u32,
+    },
     Rabbit {
         variant: RabbitVariant,
         group_size: u32,

@@ -78,6 +78,29 @@ fn wolf_armor_cracks(armor: &ItemStack) -> CrackinessLevel {
     Crackiness::WOLF_ARMOR.by_fraction((max - armor.get_damage()) as f32 / max as f32)
 }
 
+/// The `spawn_conditions` of the vanilla `wolf_variant` registry (26.3): each non-default variant has one biome condition of priority 1,
+/// `pale` is the priority 0 fallback. No biome matches two variants, so the pick is deterministic.
+fn wolf_variant_for_biome(biome_name: &str) -> WolfVariant {
+    let bare = biome_name.strip_prefix("minecraft:").unwrap_or(biome_name);
+    if tag::WorldgenBiome::MINECRAFT_IS_JUNGLE.0.contains(&bare) {
+        return WolfVariant::Rusty;
+    }
+    if tag::WorldgenBiome::MINECRAFT_IS_SAVANNA.0.contains(&bare) {
+        return WolfVariant::Spotted;
+    }
+    if tag::WorldgenBiome::MINECRAFT_IS_BADLANDS.0.contains(&bare) {
+        return WolfVariant::Striped;
+    }
+    match bare {
+        "snowy_taiga" => WolfVariant::Ashen,
+        "old_growth_pine_taiga" => WolfVariant::Black,
+        "old_growth_spruce_taiga" => WolfVariant::Chestnut,
+        "grove" => WolfVariant::Snowy,
+        "forest" => WolfVariant::Woods,
+        _ => WolfVariant::Pale,
+    }
+}
+
 /// `WolfSoundSet.whineSound` of every sound variant (the generated sound variant table has no whine accessor).
 const fn wolf_whine_sound(variant: WolfSoundVariant, is_baby: bool) -> Sound {
     if is_baby {
@@ -589,6 +612,45 @@ impl Mob for WolfEntity {
         }) {
             self.set_sound_variant_id(id as u8);
         }
+    }
+
+    /// Vanilla `Wolf.finalizeSpawn`: a pack shares the first wolf's variant (`WolfPackData`, an `AgeableMobGroupData` without
+    /// babies); otherwise the variant comes from the `spawn_conditions` of the wolf variants at the wolf's biome
+    /// (`VariantUtils.selectVariantToSpawn`). The sound variant is random.
+    fn finalize_spawn(
+        &self,
+        world: &Arc<crate::world::World>,
+        _reason: crate::entity::mob::spawn::EntitySpawnReason,
+        group_data: Option<crate::entity::mob::spawn::SpawnGroupData>,
+    ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
+        use crate::entity::mob::spawn::SpawnGroupData;
+        let (variant, group_size) = match group_data {
+            Some(SpawnGroupData::WolfPack {
+                variant,
+                group_size,
+            }) => (variant, group_size),
+            _ => {
+                let biome = world.get_biome(&self.get_entity().block_pos.load());
+                (wolf_variant_for_biome(biome.registry_id), 0)
+            }
+        };
+        self.set_variant(variant);
+        let sound_variants = WolfSoundVariant::ALL;
+        self.set_sound_variant(
+            sound_variants[self.get_random().random_range(0..sound_variants.len())],
+        );
+        let group_size = match self.finalize_spawn_super(Some(SpawnGroupData::Ageable {
+            group_size,
+            should_spawn_baby: false,
+            baby_spawn_chance: 0.05,
+        })) {
+            Some(SpawnGroupData::Ageable { group_size, .. }) => group_size,
+            _ => group_size + 1,
+        };
+        Some(SpawnGroupData::WolfPack {
+            variant,
+            group_size,
+        })
     }
 
     fn mob_init_data_tracker(&self) {
