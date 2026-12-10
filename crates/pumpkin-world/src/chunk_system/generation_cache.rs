@@ -382,8 +382,9 @@ impl GenerationCache for Cache {
             // (`ChunkStatusTasks`), whose `setBlockState` returns null without writing: features that reach into
             // a finished (e.g. old-terrain) chunk are cut off at its border and never change it.
             Chunk::Level(_) => {}
+            // vanilla `WorldGenRegion.setBlock`: also marks the post-processing position of the state
             Chunk::Proto(data) => {
-                data.set_block_state(pos.x, pos.y, pos.z, block_state);
+                data.set_block_state_marked(pos.x, pos.y, pos.z, block_state);
             }
         }
     }

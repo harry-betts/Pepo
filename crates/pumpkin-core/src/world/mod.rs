@@ -39,6 +39,7 @@ mod neighbor_updater;
 pub mod phantom_spawner;
 pub mod poi_scan;
 pub mod portal;
+mod post_processing;
 mod precipitation;
 pub mod raid;
 pub mod random_sequences;
@@ -318,6 +319,8 @@ pub struct World {
     packet_phase: std::sync::atomic::AtomicBool,
     block_entity_seq: std::sync::atomic::AtomicU64,
     pending_block_entity_migrations: crossbeam::queue::SegQueue<Vector2<i32>>,
+    /// Chunks that started ticking with generation post-processing marks (see `post_processing`).
+    pending_post_processing: crossbeam::queue::SegQueue<Vector2<i32>>,
     /// Persistent custom data for the world (matching Bukkit's `PersistentDataHolder`)
     pub custom_data: std::sync::Mutex<NbtCompound>,
     /// Persistent custom data for block entities at specific positions
@@ -557,6 +560,7 @@ impl World {
             packet_phase: std::sync::atomic::AtomicBool::new(false),
             block_entity_seq: std::sync::atomic::AtomicU64::new(0),
             pending_block_entity_migrations: crossbeam::queue::SegQueue::new(),
+            pending_post_processing: crossbeam::queue::SegQueue::new(),
             custom_data: std::sync::Mutex::new(custom_data),
             custom_block_entity_data: DashMap::new(),
             entity_tracker: entity_tracker::EntityTracker::new(),
@@ -849,6 +853,7 @@ impl World {
         for change in self.level.loaded_chunk_changes() {
             match change {
                 pumpkin_world::level::LoadedChunkChange::Loaded(pos) => {
+                    self.retry_post_processing_near(pos);
                     // A chunk that was unloaded with pending scheduled ticks gets them back from its
                     // saved data (vanilla `block_ticks`/`fluid_ticks`); re-register it, otherwise the
                     // ticks would never run again (e.g. a repeater stays unpowered forever).
@@ -893,6 +898,7 @@ impl World {
                 .map(|player| player.get_entity().chunk_pos.load()),
         );
         for pos in migrations {
+            self.queue_post_processing(pos);
             self.migrate_pending_block_entities(pos);
         }
 
@@ -2297,6 +2303,7 @@ impl World {
         self.level.light_engine.flush_pending(&self.level);
         self.flush_block_updates();
         self.update_active_chunks();
+        self.run_pending_post_processing();
         self.process_poi_chunks();
         self.tick_environment();
         let mut raids = {

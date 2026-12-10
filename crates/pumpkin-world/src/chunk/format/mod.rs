@@ -10,6 +10,7 @@ use std::{
 use bytes::{Buf, BufMut, Bytes};
 use pumpkin_data::{Block, BlockId, BlockStateId, chunk::ChunkStatus, fluid::Fluid};
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::resource_location::{FromResourceLocation, ResourceLocation, ToResourceLocation};
 use rustc_hash::FxHashMap;
 
@@ -470,11 +471,33 @@ impl ChunkData {
             _ => ChunkStatus::Empty,
         };
 
-        let custom_data = root_tag
+        let mut custom_data = root_tag
             .get_compound("PumpkinCustomData")
             .or_else(|| root_tag.get_compound("BukkitValues"))
             .cloned()
             .unwrap_or_default();
+        // vanilla `PostProcessing` (marks of a chunk that has not ticked yet) -> custom data, see `post_processing`
+        if let Some(tag) = root_tag.get(crate::chunk::post_processing::VANILLA_KEY) {
+            let entries = crate::chunk::post_processing::from_vanilla_nbt(tag);
+            if !entries.is_empty() {
+                let mut namespace = custom_data
+                    .child_tags
+                    .remove(crate::chunk::post_processing::NAMESPACE)
+                    .and_then(|tag| match tag {
+                        NbtTag::Compound(compound) => Some(compound),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                namespace.child_tags.insert(
+                    crate::chunk::post_processing::KEY.into(),
+                    NbtTag::IntArray(entries),
+                );
+                custom_data.child_tags.insert(
+                    crate::chunk::post_processing::NAMESPACE.into(),
+                    NbtTag::Compound(namespace),
+                );
+            }
+        }
 
         Ok(Self {
             section,
@@ -724,7 +747,34 @@ impl ChunkData {
             .custom_data
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !custom_data.is_empty() {
+        let pending_post_processing = custom_data
+            .get(crate::chunk::post_processing::NAMESPACE)
+            .and_then(NbtTag::extract_compound)
+            .and_then(|namespace| namespace.get(crate::chunk::post_processing::KEY));
+        if let Some(NbtTag::IntArray(entries)) = pending_post_processing {
+            // written as vanilla's `PostProcessing` list instead of Pumpkin custom data
+            root_compound.put(
+                crate::chunk::post_processing::VANILLA_KEY,
+                crate::chunk::post_processing::to_vanilla_nbt(entries, self.section.count),
+            );
+            let mut custom_data = custom_data.clone();
+            if let Some(NbtTag::Compound(namespace)) = custom_data
+                .child_tags
+                .get_mut(crate::chunk::post_processing::NAMESPACE)
+            {
+                namespace
+                    .child_tags
+                    .remove(crate::chunk::post_processing::KEY);
+                if namespace.is_empty() {
+                    custom_data
+                        .child_tags
+                        .remove(crate::chunk::post_processing::NAMESPACE);
+                }
+            }
+            if !custom_data.is_empty() {
+                root_compound.put_compound("PumpkinCustomData", custom_data);
+            }
+        } else if !custom_data.is_empty() {
             root_compound.put_compound("PumpkinCustomData", custom_data.clone());
         }
 

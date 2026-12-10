@@ -462,17 +462,20 @@ impl StructurePiece {
             block = block.rotate(self.rotation);
         }
 
-        // World interaction
-        world.set_block_state(block_pos.x, block_pos.y, block_pos.z, block);
+        // World interaction (vanilla `StructurePiece.placeBlock`: `setBlock(pos, state, 2)`, which marks the
+        // post-processing position of magma / soul sand / mushrooms)
+        world.set_block_state_marked(block_pos.x, block_pos.y, block_pos.z, block);
 
-        // let fluid_state = world.get_fluid_state(&block_pos);
-        // if !fluid_state.is_empty() {
-        //     world.schedule_fluid_tick(&block_pos, fluid_state.fluid(), 0);
-        // }
+        // a placed fluid (water, lava, a waterlogged block) gets a fluid tick at once
+        if let Some(fluid) = placed_fluid(block.id) {
+            world.schedule_fluid_tick(block_pos.x, block_pos.y, block_pos.z, fluid);
+        }
 
-        // if block.needs_post_processing() {
-        //     world.mark_block_for_post_processing(&block_pos);
-        // }
+        // `SHAPE_CHECK_BLOCKS`: fences, torches, ladders and bars recompute their shape (connections, support) in
+        // the post-processing pass, when the neighbouring chunks exist
+        if is_shape_check_block(block.id) {
+            world.mark_pos_for_post_processing(block_pos.x, block_pos.y, block_pos.z);
+        }
     }
 
     #[inline]
@@ -1029,5 +1032,40 @@ mod structure_random_tests {
                 372_718_864
             ]
         );
+    }
+}
+
+/// Vanilla `StructurePiece.SHAPE_CHECK_BLOCKS`.
+fn is_shape_check_block(state: pumpkin_data::BlockStateId) -> bool {
+    use pumpkin_data::BlockId;
+    matches!(
+        state.to_block_id(),
+        BlockId::NETHER_BRICK_FENCE
+            | BlockId::TORCH
+            | BlockId::WALL_TORCH
+            | BlockId::OAK_FENCE
+            | BlockId::SPRUCE_FENCE
+            | BlockId::DARK_OAK_FENCE
+            | BlockId::PALE_OAK_FENCE
+            | BlockId::ACACIA_FENCE
+            | BlockId::BIRCH_FENCE
+            | BlockId::JUNGLE_FENCE
+            | BlockId::LADDER
+            | BlockId::IRON_BARS
+    )
+}
+
+/// The fluid of a placed state (vanilla `level.getFluidState(pos)` right after `setBlock`): water and lava blocks and
+/// waterlogged blocks (kelp, seagrass and bubble columns are not placed by structure pieces).
+fn placed_fluid(state: pumpkin_data::BlockStateId) -> Option<&'static pumpkin_data::fluid::Fluid> {
+    use pumpkin_data::BlockId;
+    use pumpkin_data::fluid::Fluid;
+    if state.is_waterlogged() {
+        return Some(&Fluid::WATER);
+    }
+    match state.to_block_id() {
+        BlockId::WATER => Some(&Fluid::WATER),
+        BlockId::LAVA => Some(&Fluid::LAVA),
+        _ => None,
     }
 }
