@@ -54,6 +54,9 @@ pub enum DragonRespawnStage {
 
 // ── DragonFight ───────────────────────────────────────────────────────────────
 
+/// Radius of vanilla's `DRAGON` ticket (`addTicketWithRadius(TicketType.DRAGON, ChunkPos(0, 0), 9)`).
+const ARENA_TICKET_RADIUS: u8 = 9;
+
 pub struct DragonFight {
     // ── Persistent state (SavedData in vanilla) ───────────────────────────────
     pub needs_state_scanning: bool,
@@ -83,6 +86,9 @@ pub struct DragonFight {
     // ── Boss bar ──────────────────────────────────────────────────────────────
     bossbar_uuid: Uuid,
     bossbar_players: Vec<Uuid>,
+    /// The entity id each bar viewer had when it got the bar: vanilla's `ServerBossEvent` holds `ServerPlayer` objects,
+    /// so a player who logged out and back in is a new viewer and gets the bar again.
+    bossbar_viewer_ids: Vec<(Uuid, i32)>,
     /// Last progress sent to the players (vanilla `ServerBossEvent.setProgress` only broadcasts a changed value; starts at 1.0).
     bossbar_progress: f32,
 }
@@ -146,6 +152,7 @@ impl DragonFight {
             gateway_tickets: Vec::new(),
             bossbar_uuid: Uuid::new_v4(),
             bossbar_players: Vec::new(),
+            bossbar_viewer_ids: Vec::new(),
             bossbar_progress: 1.0,
         }
     }
@@ -340,29 +347,36 @@ impl DragonFight {
     }
 
     /// Holds (or releases) full-load tickets for the 7x7 chunks `is_arena_loaded` waits for.
+    /// Vanilla `addTicketWithRadius(TicketType.DRAGON, ChunkPos(0, 0), 9)` (a loading and simulation ticket): the arena
+    /// loads nine chunks out and its entities (the dragon on its outer circling nodes) tick seven chunks out, whatever
+    /// the players' simulation distance.
     fn set_arena_ticket(&mut self, world: &Arc<World>, wanted: bool) {
         if self.arena_ticketed == wanted {
             return;
         }
         self.arena_ticketed = wanted;
-        let center_x = self.origin.0.x >> 4;
-        let center_z = self.origin.0.z >> 4;
-        let mut loading = world
-            .level
-            .chunk_loading
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for dx in -3..=3 {
-            for dz in -3..=3 {
-                let pos = Vector2::new(center_x + dx, center_z + dz);
-                if wanted {
-                    loading.add_ticket(pos, pumpkin_world::chunk_system::ChunkLoading::FULL_CHUNK_LEVEL);
-                } else {
-                    loading.remove_ticket(pos, pumpkin_world::chunk_system::ChunkLoading::FULL_CHUNK_LEVEL);
-                }
+        let center = Vector2::new(self.origin.0.x >> 4, self.origin.0.z >> 4);
+        let level = pumpkin_world::chunk_system::ChunkLoading::get_level_from_view_distance(ARENA_TICKET_RADIUS);
+        {
+            let mut loading = world
+                .level
+                .chunk_loading
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if wanted {
+                loading.add_ticket(center, level);
+            } else {
+                loading.remove_ticket(center, level);
             }
+            loading.send_change();
         }
-        loading.send_change();
+        // ticket level 33 - 9 = 24: entity ticking (level <= 31) reaches seven chunks
+        let ticking_radius = i32::from(ARENA_TICKET_RADIUS) - 2;
+        if wanted {
+            world.add_entity_ticket_area(center, ticking_radius);
+        } else {
+            world.remove_entity_ticket_area(center, ticking_radius);
+        }
     }
 
     // ── State scanning ────────────────────────────────────────────────────────
@@ -548,8 +562,9 @@ impl DragonFight {
         }
         let center_chunk_x = self.origin.0.x >> 4;
         let center_chunk_z = self.origin.0.z >> 4;
-        for dx in -3..=3 {
-            for dz in -3..=3 {
+        // vanilla `isArenaLoaded`: the 17x17 chunks around the origin (the ticket loads nine out)
+        for dx in -8..=8 {
+            for dz in -8..=8 {
                 let cp = Vector2::new(center_chunk_x + dx, center_chunk_z + dz);
                 if !world.level.is_chunk_loaded(&cp) {
                     return false;
@@ -1264,7 +1279,7 @@ impl DragonFight {
             health: self.bossbar_progress,
             color: BossbarColor::Pink,
             division: BossbarDivisions::NoDivision,
-            flags: BossbarFlags::DRAGON_BAR | BossbarFlags::CREATE_FOG | BossbarFlags::DARKEN_SKY,
+            flags: BossbarFlags::DRAGON_BAR | BossbarFlags::CREATE_FOG,
         }
     }
 
@@ -1311,13 +1326,28 @@ impl DragonFight {
             .map(|p| p.gameprofile.id)
             .collect();
 
+        // A viewer that relogged is a new player object in vanilla: forget the stale one so the bar is sent again
+        let viewers = &self.bossbar_viewer_ids;
+        self.bossbar_players.retain(|uid| {
+            players.iter().any(|p| {
+                p.gameprofile.id == *uid
+                    && viewers
+                        .iter()
+                        .find(|(id, _)| id == uid)
+                        .is_none_or(|(_, eid)| *eid == p.entity_id())
+            })
+        });
+        let kept = &self.bossbar_players;
+        self.bossbar_viewer_ids.retain(|(id, _)| kept.contains(id));
+
         // Add newly-in-range players
         for &uid in &current {
             if !self.bossbar_players.contains(&uid) {
-                if !self.dragon_killed
-                    && let Some(p) = players.iter().find(|p| p.gameprofile.id == uid)
-                {
-                    p.send_bossbar(&self.make_bossbar());
+                if let Some(p) = players.iter().find(|p| p.gameprofile.id == uid) {
+                    if !self.dragon_killed {
+                        p.send_bossbar(&self.make_bossbar());
+                    }
+                    self.bossbar_viewer_ids.push((uid, p.entity_id()));
                 }
                 self.bossbar_players.push(uid);
             }
