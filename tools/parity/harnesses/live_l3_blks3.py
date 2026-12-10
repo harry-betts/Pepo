@@ -496,7 +496,8 @@ def blks18_catalyst(S):
 def blks18_end_gateway(S):
     """BLKS-18 (end gateway): an end gateway block entity with `ExactTeleport` and an `ExitPortal` position, and a second one without
     an exit portal in the overworld (no teleport target). A stick item dropped into the first teleports to the exit position
-    (Pos / Motion per tick, `PortalCooldown`), a NoAI cow summoned inside the second keeps its place. The gateway cell and the
+    (Pos / Motion per tick, `PortalCooldown`), a NoAI cow summoned inside the second keeps its place and starts the cooldown
+    without a block event, an armor stand falls into a third (one event, at entry). The gateway cell and the
     block events (beam / cooldown) per tick and the sound / level event packets."""
     S.rules(**RULES)
     floor(S)
@@ -505,12 +506,18 @@ def blks18_end_gateway(S):
     S.block(4, 0, 8, "end_gateway{Age:200L,ExactTeleport:1b,exit_portal:[I;%d,%d,%d]}" % (X, Y, Z))
     S.block(-4, 0, 8, "end_gateway{Age:200L}")
     it = S.summon("item", 4.5, 3.0, 8.5, 'Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]', tick=6)
-    B107 = "B107: Pumpkin's `EndGatewayBlock.on_entity_collision` teleports at once (vanilla `setAsInsidePortal`: the transition runs in the entity's next tick, one tick later) and a stationary NoAI mob inside a gateway starts the cooldown (block event) although vanilla's does not"
-    S.record(it, "Pos", "Motion", "PortalCooldown", tol=0.02, known=B107)
+    S.record(it, "Pos", "Motion", "PortalCooldown", tol=0.02)
+    # the cow starts the second gateway's cooldown without a block event: vanilla queues the event with the mutable cursor of
+    # the entity's block walk, which ends in the air cell above the gateway for anything taller than one block
     cow = S.summon("cow", -3.5, 0, 8.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b", tick=6)
     S.record(cow, "Pos", "Health", tol=0.02)
+    # an armor stand falling into a third gateway sends the event when it enters (the walk of a falling entity ends in its
+    # lowest cell) and none when the cooldown restarts 41 ticks later under the resting stand
+    S.block(0, 0, 8, "end_gateway{Age:200L}")
+    stand_e = S.summon("armor_stand", 0.5, 2.0, 8.5, "", tick=20)
+    S.record(stand_e, "Pos", tol=0.02)
     S.watch(bot, None, S.blk(4, 0, 8), S.blk(-4, 0, 8), events=("block_event", "sound", "level_event"), event_ignore=EV_IGN,
-            event_known=EVK + [('"type": 1', B107)])
+            event_known=EVK)
 
 
 def blks18_trial_spawner(S):
@@ -806,7 +813,7 @@ def blks10_break_ice_snow(S):
         for item in (block.split("[")[0], "snowball"):
             pr.append(count_items(S, t - 1, x + 0.5, 0.5, 5.5, item, radius=2))
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN,
-            event_known=EVK + [('"sound": "entity.generic.splash"', "D1: a dropped item falls into water with a random drop velocity: the splash sound tick and volume are a random sample")])
+            event_known=EVK + [('"entity.generic.splash"', "D1: a dropped item falls into water with a random drop velocity: the splash sound tick and volume are a random sample")])
     return t + 4
 
 
@@ -1961,7 +1968,7 @@ SCENARIOS = [
     ("blks18_beacon_level1", blks18_beacon_level1, 175),
     ("blks18_conduit_vault", blks18_conduit_vault, 160),
     ("blks18_catalyst", blks18_catalyst, 110),
-    ("blks18_end_gateway", blks18_end_gateway, 60),
+    ("blks18_end_gateway", blks18_end_gateway, 80),
     # registered again in round 27 wave 2 (B98): Rust port of the 20 tick detection cadence (`pos.asLong() + gameTime) % 20`), the line of
     # sight of the first detection, and the spawn data entity compound loaded onto the spawned mob (code only, not yet run)
     ("blks18_trial_spawner", blks18_trial_spawner, 150),
