@@ -79,10 +79,11 @@ def run_side(lab, perf, kind, base):
 
 
 def region_compression(lab, perf, kind, base):
-    """`region-file-compression=lz4` (vanilla) / anvil chunk storage with `algorithm = "LZ4"` (Pumpkin): the compression byte of the first chunk
-    stored in a region file after `save-all flush`, plus the same for deflate (vanilla default / Pumpkin ZLib)."""
+    """`region-file-compression=lz4` (vanilla) / anvil chunk storage with `algorithm = "LZ4"` (Pumpkin): the compression byte of chunk (0, 0)
+    in the overworld's `dimensions/minecraft/overworld/region/r.0.0.mca` after `forceload add 0 0` (both servers load and generate it, with no player online and whatever
+    spawn chunks the server keeps or not) and `save-all flush`, plus the same for deflate (vanilla default / Pumpkin ZLib) and none."""
     out = {}
-    for name, vname, palgo in (("lz4", "lz4", '"LZ4"'), ("deflate", "deflate", '"ZLib"')):
+    for name, vname, palgo in (("lz4", "lz4", '"LZ4"'), ("deflate", "deflate", '"ZLib"'), ("none", "none", '"None"')):
         if kind == "vanilla":
             s = perf.Server("vanilla", base / f"w_{name}", seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2,
                             props={"region-file-compression": vname})
@@ -106,18 +107,16 @@ def region_compression(lab, perf, kind, base):
         try:
             s.ready(300)
             time.sleep(2)
+            s.cmd("forceload add 0 0")
+            time.sleep(4)
             s.cmd("save-all flush")
             time.sleep(4)
+            mca = s.dir / "world" / "dimensions" / "minecraft" / "overworld" / "region" / "r.0.0.mca"
             byte = "<no region file>"
-            for mca in sorted((s.dir / "world").rglob("r.*.mca")):
+            if mca.exists():
                 data = mca.read_bytes()
-                for i in range(1024):
-                    entry = int.from_bytes(data[i * 4:i * 4 + 4], "big")
-                    if entry:
-                        byte = data[(entry >> 8) * 4096 + 4]
-                        break
-                if byte != "<no region file>":
-                    break
+                entry = int.from_bytes(data[0:4], "big") if len(data) >= 4 else 0
+                byte = data[(entry >> 8) * 4096 + 4] if entry and len(data) > (entry >> 8) * 4096 + 4 else "<chunk 0,0 not stored>"
             out[f"region_compression_{name}"] = byte
         except BaseException as e:  # noqa: BLE001
             out[f"region_compression_{name}"] = f"<{type(e).__name__}: {e}>"
