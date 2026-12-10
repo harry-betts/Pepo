@@ -611,8 +611,11 @@ impl OceanRuinPiece {
                     if mode == "DATA" {
                         let metadata = nbt.get_string("metadata").unwrap_or("");
                         if metadata == "chest" {
-                            let is_water =
-                                chunk.get_block_state(&world_pos).to_block_id() == Block::WATER.id;
+                            // vanilla `level.getFluidState(pos).is(FluidTags.WATER)`: any water (flowing, waterlogged,
+                            // kelp, seagrass), not only a water block
+                            let is_water = crate::generation::structure::template::water_kind(
+                                chunk.get_block_state(&world_pos),
+                            ) != 0;
                             let mut props = ChestLikeProperties::default(&Block::CHEST);
                             props.facing = HorizontalFacing::North;
                             props.waterlogged = is_water;
@@ -685,6 +688,7 @@ impl OceanRuinPiece {
                     world_pos.z,
                     Block::SUSPICIOUS_SAND.default_state,
                 );
+                schedule_falling_tick(chunk, world_pos, Block::SUSPICIOUS_SAND.default_state.id);
 
                 let mut nbt = NbtCompound::new();
                 nbt.put_string("id", "minecraft:brushable_block".to_string());
@@ -709,6 +713,7 @@ impl OceanRuinPiece {
                     world_pos.z,
                     Block::SUSPICIOUS_GRAVEL.default_state,
                 );
+                schedule_falling_tick(chunk, world_pos, Block::SUSPICIOUS_GRAVEL.default_state.id);
 
                 let mut nbt = NbtCompound::new();
                 nbt.put_string("id", "minecraft:brushable_block".to_string());
@@ -760,7 +765,8 @@ impl OceanRuinPiece {
                 source_positions.insert((world_pos.x, world_pos.y, world_pos.z));
             }
 
-            chunk.set_block_state(world_pos.x, world_pos.y, world_pos.z, state);
+            chunk.set_block_state_marked(world_pos.x, world_pos.y, world_pos.z, state);
+            schedule_falling_tick(chunk, world_pos, state.id);
 
             let final_block = Block::from_id(state.id.to_block_id());
             let block_entity_id =
@@ -903,4 +909,21 @@ impl StructurePieceBase for OceanRuinPiece {
         crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
         true
     }
+}
+
+/// Vanilla `StructureTemplate.placeInWorld` (ocean ruins keep `knownShape == false`) runs
+/// `Block.updateFromNeighbourShapes` on every placed block; a falling block's `updateShape` schedules its block tick
+/// (`getDelayAfterPlace` = 2) into the proto chunk, so ruin gravel / sand left above water (integrity) falls once the
+/// chunk ticks.
+fn schedule_falling_tick(chunk: &mut ProtoChunk, pos: Vector3<i32>, state: pumpkin_data::BlockStateId) {
+    use pumpkin_data::BlockId;
+    let block = match state.to_block_id() {
+        BlockId::GRAVEL => &Block::GRAVEL,
+        BlockId::SAND => &Block::SAND,
+        BlockId::RED_SAND => &Block::RED_SAND,
+        BlockId::SUSPICIOUS_SAND => &Block::SUSPICIOUS_SAND,
+        BlockId::SUSPICIOUS_GRAVEL => &Block::SUSPICIOUS_GRAVEL,
+        _ => return,
+    };
+    chunk.schedule_block_tick(pos.x, pos.y, pos.z, block, 2);
 }

@@ -202,6 +202,11 @@ pub struct ProtoChunk {
     /// Set by the `Spawn` stage when the level still has to run chunk generation mob spawning for this chunk.
     pub pending_mob_spawn: bool,
     pub fluid_ticks: Vec<ScheduledTick<&'static Fluid>>,
+    /// Block ticks scheduled during generation (vanilla `ProtoChunk.getBlockTicks()`), handed to the level chunk.
+    pub block_ticks: Vec<ScheduledTick<&'static Block>>,
+    /// Positions to post-process when the chunk starts ticking (vanilla `ChunkAccess.postProcessing`, one `ShortList`
+    /// per section): `section_index << 16 | ProtoChunk.packOffsetCoordinates` per entry, in marking order.
+    pub post_processing: Vec<u32>,
     pub(crate) surface_height_cache: FxHashMap<u64, i32>,
     pub(crate) aquifer_sampler:
         Option<Box<crate::generation::noise::aquifer_sampler::WorldAquiferSampler>>,
@@ -255,6 +260,8 @@ impl ProtoChunk {
         self.flat_block_map.compact();
         self.pending_block_entities.shrink_to_fit();
         self.fluid_ticks.shrink_to_fit();
+        self.block_ticks.shrink_to_fit();
+        self.post_processing.shrink_to_fit();
         if self.stage >= StagedChunkEnum::Lighting {
             self.light.compact();
         }
@@ -359,6 +366,8 @@ impl ProtoChunk {
             pending_structure_entities: Vec::new(),
             pending_mob_spawn: false,
             fluid_ticks: Vec::new(),
+            block_ticks: Vec::new(),
+            post_processing: Vec::new(),
             surface_height_cache: FxHashMap::default(),
             aquifer_sampler: None,
             neighbour_heights: None,
@@ -553,6 +562,57 @@ impl ProtoChunk {
             position: BlockPos::new(x, y, z),
             value: fluid,
         });
+    }
+
+    pub fn schedule_block_tick(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+        block: &'static Block,
+        delay: u8,
+    ) {
+        self.block_ticks.push(ScheduledTick {
+            delay,
+            priority: TickPriority::Normal,
+            position: BlockPos::new(x, y, z),
+            value: block,
+        });
+    }
+
+    /// Vanilla `ChunkAccess.markPosForPostprocessing`: the position is revisited by `postProcessGeneration` when the
+    /// chunk starts ticking. Positions outside the chunk's height are ignored.
+    pub fn mark_pos_for_post_processing(&mut self, x: i32, y: i32, z: i32) {
+        let local_y = y - i32::from(self.bottom_y());
+        if local_y < 0 || local_y >= i32::from(self.height()) {
+            return;
+        }
+        let packed = crate::chunk::post_processing::pack(local_y >> 4, x, y, z);
+        // vanilla keeps duplicates; one entry per position is enough (the pass is idempotent)
+        if !self.post_processing.contains(&packed) {
+            self.post_processing.push(packed);
+        }
+    }
+
+    /// Vanilla `WorldGenRegion.setBlock` without `UPDATE_KNOWN_SHAPE`: sets the state and marks the position that
+    /// `BlockState.getPostProcessPos` names (magma blocks and soul sand: the block above, for the bubble column;
+    /// brown and red mushrooms: themselves, for the survival check).
+    pub fn set_block_state_marked(&mut self, x: i32, y: i32, z: i32, block_state: &BlockState) {
+        self.set_block_state(x, y, z, block_state);
+        self.mark_post_process_of(x, y, z, block_state.id);
+    }
+
+    /// The marking half of [`Self::set_block_state_marked`].
+    pub fn mark_post_process_of(&mut self, x: i32, y: i32, z: i32, state: BlockStateId) {
+        match state.to_block_id() {
+            BlockId::MAGMA_BLOCK | BlockId::SOUL_SAND => {
+                self.mark_pos_for_post_processing(x, y + 1, z);
+            }
+            BlockId::BROWN_MUSHROOM | BlockId::RED_MUSHROOM => {
+                self.mark_pos_for_post_processing(x, y, z);
+            }
+            _ => {}
+        }
     }
 
     fn update_height_map_column(
@@ -2231,7 +2291,8 @@ impl BlockPlacer for ProtoChunk {
     }
 
     fn set_block_state(&mut self, pos: &Vector3<i32>, state: &BlockState) {
-        Self::set_block_state(self, pos.x, pos.y, pos.z, state);
+        // structure templates place through `WorldGenRegion.setBlock` (marks the post-processing position)
+        Self::set_block_state_marked(self, pos.x, pos.y, pos.z, state);
     }
 
     fn add_block_entity(&mut self, nbt: NbtCompound) {
@@ -2300,7 +2361,7 @@ impl GenerationCache for ProtoChunk {
         (fluid.clone(), state)
     }
     fn set_block_state(&mut self, pos: &Vector3<i32>, block_state: &BlockState) {
-        Self::set_block_state(self, pos.x, pos.y, pos.z, block_state);
+        Self::set_block_state_marked(self, pos.x, pos.y, pos.z, block_state);
     }
     fn add_block_entity(&mut self, _pos: &Vector3<i32>, nbt: NbtCompound) {
         self.add_block_entity(nbt);
