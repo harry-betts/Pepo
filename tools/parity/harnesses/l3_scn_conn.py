@@ -168,26 +168,68 @@ def session(server, port, data, core, script):
         c.close()
 
 
+SCRIPT_BLOCKS = {(i % 8, 199, 2 + i // 8) for i in range(16)}
+SCRIPT_ENTITY_X = {2 + i for i in range(6)}
+
+
 def remaps(log, start):
-    """Per packet kind the multiset of payloads after the script, with the leading entity id / uuid / sequence dropped."""
+    """What the script produced, as the old client reads it. Everything else on the wire is world noise that differs between
+    the two servers (terrain updates near spawn, ambient mobs), so only the scripted cells and mobs are compared:
+      blocks: final block state per scripted cell (block_update and section_blocks_update);
+      entities: per scripted mob, its type and position from add_entity and its synched data packets (entity ids and uuids
+      are server-assigned, rotations random);
+      the other kinds: multiset of payloads (slot ids and leading entity ids dropped, random sound pitch and seed dropped)."""
     out = {}
+    blocks = {}
+    ents = {}       # entity id -> (type, x, y, z)
+    meta = {}       # entity id -> [payload after the id]
     for state, name, payload in log[start:]:
         if state != "play" or name not in REMAPPED:
             continue
         b = Buf(payload)
-        if name in ("set_entity_data", "update_mob_effect"):
-            b.varint()
-        elif name == "add_entity":
-            b.varint()
+        if name == "block_update":
+            pos = b.blockpos()
+            if pos in SCRIPT_BLOCKS:
+                blocks[pos] = b.varint()
+            continue
+        if name == "section_blocks_update":
+            v = b.i64()
+            sx, sz, sy = v >> 42, (v >> 20) & 0x3FFFFF, v & 0xFFFFF
+            sz = sz - (1 << 22) if sz & (1 << 21) else sz
+            sy = sy - (1 << 20) if sy & (1 << 19) else sy
+            for _ in range(b.varint()):
+                e = b.varlong()
+                st, lp = e >> 12, e & 0xFFF
+                pos = (sx * 16 + (lp >> 8), sy * 16 + (lp & 15), sz * 16 + ((lp >> 4) & 15))
+                if pos in SCRIPT_BLOCKS:
+                    blocks[pos] = st
+            continue
+        if name == "add_entity":
+            eid = b.varint()
             b.uuid()
+            typ = b.varint()
+            x, y, z = b.f64(), b.f64(), b.f64()
+            if int(x // 1) in SCRIPT_ENTITY_X and int(z // 1) == 6 and 195 <= y <= 205:
+                ents[eid] = (typ, round(x, 3), round(y, 3), round(z, 3))
+            continue
+        if name == "set_entity_data":
+            eid = b.varint()
+            meta.setdefault(eid, []).append(b.rest().hex())
+            continue
+        if name == "update_mob_effect":
+            b.varint()
         elif name == "container_set_slot":
             b.varint()
             b.varint()
         body = b.rest()
         if name == "sound":
-            body = body[:-8]          # random seed
+            body = body[:-12]         # random pitch and seed
         out.setdefault(name, []).append(body.hex())
-    return {k: sorted(v) for k, v in out.items()}
+    out = {k: sorted(v) for k, v in out.items()}
+    out["blocks"] = sorted(blocks.items())
+    out["entities"] = sorted(ents.values())
+    out["entity_data"] = sorted((ents[e], tuple(m)) for e, m in meta.items() if e in ents)
+    return out
 
 
 def report(case, diffs, show):
@@ -225,6 +267,7 @@ def run(lab_, fresh=False, show=8):
                              [x for x in nocore + log if x[1] == "_closed"][:1])
             finally:
                 srv.stop()
+                (d / "harness-server.log").write_text("".join(getattr(srv, "log", [])))
         (va, vt), vr, vk, _ = got["v"]
         (pa, pt), pr, pk, closed = got["p"]
         tag = version.replace(".", "_")
@@ -233,8 +276,10 @@ def run(lab_, fresh=False, show=8):
                   for r in sorted(set(vt) | set(pt)) if vt.get(r) != pt.get(r)]
         cases += 2
         bad += report(f"conn12b_{tag}_nocore", diffs, show)
-        diffs = [f"{k}: only vanilla {sorted(set(vr.get(k, [])) - set(pr.get(k, [])))[:3]} only pumpkin {sorted(set(pr.get(k, [])) - set(vr.get(k, [])))[:3]}"
-                 for k in REMAPPED if vr.get(k) != pr.get(k)]
+        kinds = [k for k in REMAPPED if k not in ("block_update", "section_blocks_update", "add_entity", "set_entity_data")]
+        diffs = [f"{k}: only vanilla {sorted(set(map(str, vr.get(k, []))) - set(map(str, pr.get(k, []))))[:3]} "
+                 f"only pumpkin {sorted(set(map(str, pr.get(k, []))) - set(map(str, vr.get(k, []))))[:3]}"
+                 for k in kinds + ["blocks", "entities", "entity_data"] if vr.get(k) != pr.get(k)]
         if vk - pk:
             diffs.append(f"packet kinds never sent by pumpkin: {sorted(vk - pk)}")
         diffs += [f"pumpkin closed the connection: {x[2]}" for x in closed]

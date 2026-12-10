@@ -24,6 +24,35 @@ static VANILLA_REGISTRIES: LazyLock<HashMap<&'static str, VanillaEntries>> = Laz
         .collect()
 });
 
+/// (version, gzipped capture) per older version; an asset file is added together with its line here.
+const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[];
+
+/// Registry id -> entries in order with their network NBT.
+type CapturedRegistries = Vec<(String, Vec<(String, Box<[u8]>)>)>;
+
+/// The full registry data the official server of an older version sends to a client without its core pack, captured
+/// by `tools/multiversion/registry_capture.py` (gzipped JSON `[[registry, [[entry, nbt hex], ...]], ...]`). Decoded per
+/// connection: such clients are rare (vanilla clients always have the core pack), so nothing is kept in memory.
+fn captured_registry_data(version: &str) -> Option<CapturedRegistries> {
+    use std::io::Read;
+    let gz: &[u8] = CAPTURED_REGISTRY_DATA
+        .iter()
+        .find(|(v, _)| *v == version)?
+        .1;
+    let mut json = String::new();
+    flate2::read::GzDecoder::new(gz).read_to_string(&mut json).ok()?;
+    let raw: Vec<(String, Vec<(String, String)>)> = serde_json::from_str(&json).ok()?;
+    raw.into_iter()
+        .map(|(registry, entries)| {
+            let entries = entries
+                .into_iter()
+                .map(|(entry, nbt)| Some((entry, hex::decode(nbt).ok()?.into_boxed_slice())))
+                .collect::<Option<Vec<_>>>()?;
+            Some((registry, entries))
+        })
+        .collect()
+}
+
 impl PendingConnection {
     /// Registries and tags are sent in the 26.3 format; for older clients the multiversion
     /// plugin rewrites them in `JavaConnectionPacketSentEvent`.
@@ -31,32 +60,52 @@ impl PendingConnection {
         let version = CURRENT_MC_VERSION;
         let synced = server.datapack_manager.get_all_synced_registries();
         if let Some(tables) = pumpkin_data::multiversion::tables(self.wire_version()) {
-            if !client_packs
+            // A client without its version's core pack gets every vanilla entry with data, as the official server of
+            // that version sends it (`RegistrySynchronization.packRegistry`); a client with it gets ids only.
+            let captured = if client_packs
                 .iter()
                 .any(|p| p.namespace == "minecraft" && p.id == "core" && p.version == tables.name)
             {
+                None
+            } else if let Some(captured) = captured_registry_data(tables.name) {
+                Some(captured)
+            } else {
                 self.kick(TextComponent::text(format!(
                     "Client does not have the vanilla {} data pack",
                     tables.name
                 )))
                 .await;
                 return;
-            }
+            };
             for reg in &synced {
                 let name = reg
                     .registry_id
                     .strip_prefix("minecraft:")
                     .unwrap_or(&reg.registry_id);
-                let Some(entries) = tables.data_registry(name) else {
-                    continue;
+                let mut entries: Vec<RegistryEntryData> = if let Some(captured) = &captured {
+                    let Some((_, entries)) = captured.iter().find(|(id, _)| *id == reg.registry_id)
+                    else {
+                        continue;
+                    };
+                    entries
+                        .iter()
+                        .map(|(entry, nbt)| RegistryEntryData {
+                            entry_id: entry.clone(),
+                            data: Some(nbt.clone()),
+                        })
+                        .collect()
+                } else {
+                    let Some(entries) = tables.data_registry(name) else {
+                        continue;
+                    };
+                    entries
+                        .iter()
+                        .map(|entry| RegistryEntryData {
+                            entry_id: format!("minecraft:{entry}"),
+                            data: None,
+                        })
+                        .collect()
                 };
-                let mut entries: Vec<RegistryEntryData> = entries
-                    .iter()
-                    .map(|entry| RegistryEntryData {
-                        entry_id: format!("minecraft:{entry}"),
-                        data: None,
-                    })
-                    .collect();
                 // Server-added entries (not in vanilla) follow with their data, in server order.
                 let vanilla_now = pumpkin_data::multiversion::current_data_registry(name);
                 let added: Vec<RegistryEntryData> = reg
