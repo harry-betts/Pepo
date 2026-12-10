@@ -84,13 +84,21 @@ impl CustomBossbars {
         self.custom_bossbars.insert(resource_location, bossbar_data);
     }
 
+    /// In vanilla `CustomBossEvents.getEvents` order: the values of a `java.util.HashMap` keyed by `Identifier`, so by
+    /// hash bucket (ties, which need colliding buckets, fall back to the id).
     #[must_use]
     pub fn get_all_bossbars(&self) -> Vec<CustomBossbar> {
-        let mut bossbars: Vec<CustomBossbar> = Vec::new();
-        for bossbar in self.custom_bossbars.clone() {
-            bossbars.push(bossbar.1);
+        let mut capacity = 16usize;
+        while self.custom_bossbars.len() * 4 > capacity * 3 {
+            capacity *= 2;
         }
-        bossbars
+        let mut bossbars: Vec<(usize, &String, &CustomBossbar)> = self
+            .custom_bossbars
+            .iter()
+            .map(|(id, bar)| (java_hash_map_bucket(id, capacity), id, bar))
+            .collect();
+        bossbars.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
+        bossbars.into_iter().map(|(_, _, bar)| bar.clone()).collect()
     }
 
     #[must_use]
@@ -468,5 +476,34 @@ impl CustomBossbars {
         Err(BossbarUpdateError::InvalidResourceLocation(
             resource_location,
         ))
+    }
+}
+
+/// `java.lang.String.hashCode` over UTF-16 code units.
+fn java_string_hash(s: &str) -> i32 {
+    s.encode_utf16()
+        .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)))
+}
+
+/// The bucket a `java.util.HashMap` of the given capacity puts an `Identifier` key in (`Identifier.hashCode` is
+/// `31 * namespace.hashCode() + path.hashCode()`, then `HashMap.hash` spreads the high bits).
+fn java_hash_map_bucket(id: &str, capacity: usize) -> usize {
+    let (namespace, path) = id.split_once(':').unwrap_or(("minecraft", id));
+    let h = java_string_hash(namespace)
+        .wrapping_mul(31)
+        .wrapping_add(java_string_hash(path));
+    let spread = h ^ ((h as u32) >> 16) as i32;
+    (spread as u32 as usize) & (capacity - 1)
+}
+
+#[cfg(test)]
+mod java_order_tests {
+    use super::*;
+
+    #[test]
+    fn java_string_hash_matches_java() {
+        assert_eq!(java_string_hash("ab"), 3105);
+        assert_eq!(java_string_hash("polygenelubricants"), i32::MIN);
+        assert!(java_hash_map_bucket("p:a", 16) < java_hash_map_bucket("p:b", 16));
     }
 }
