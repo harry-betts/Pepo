@@ -1238,15 +1238,15 @@ def _near_filter(ev, s):
                     if not keep:
                         continue
                     e = json.dumps({**j, "blocks": keep}, sort_keys=True)
+            elif n == "light_update":    # light of far terrain (fluids flowing in caves) reaching the bot's view border: noise too
+                cx, cz = json.loads(e)["chunk"]
+                if cx * 16 + 15 < s.ox - r or cx * 16 > s.ox + r or cz * 16 + 15 < s.oz - r or cz * 16 > s.oz + r:
+                    continue
             elif n == "level_event":     # far terrain events (natural block breaks 130 blocks below the arena) are noise too
                 j = json.loads(e)
                 if "pos" in j and not inside(j["pos"]):
                     continue
             nd[(n, e)] = nd.get((n, e), 0) + c
-            elif n == "light_update":    # light of far terrain (fluids flowing in caves) reaching the bot's view border: noise too
-                cx, cz = json.loads(e)["chunk"]
-                if cx * 16 + 15 < s.ox - r or cx * 16 > s.ox + r or cz * 16 + 15 < s.oz - r or cz * 16 > s.oz + r:
-                    continue
         out[t] = nd
     return out
 
