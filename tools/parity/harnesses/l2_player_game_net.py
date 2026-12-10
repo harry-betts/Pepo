@@ -820,15 +820,14 @@ def net07_player_list_chat_sync(S):
     S.cmd("gamemode survival {bot:Tb}", tick=20)
     S.cmd('tellraw {bot:Tc} {"text":"for c only"}', tick=22)
     S.cmd("say console to all", tick=23)
-    # probes: the command results (stored into zombies) tell whether `team add` / `modify` run at all on both servers
-    ps = [M.probe(S, n) for n in range(3)]
-    S.cmd(f"execute store result entity {M.U(ps[0])} AbsorptionAmount float 1 run team add tv", tick=24)
-    S.record(ps[0], "AbsorptionAmount", mode="final", known="the stored result lives in AbsorptionAmount, which vanilla clamps to the max_absorption attribute (0) when an attribute update reaches the probe zombie (tick 28 here); the per-tick series below shows the stored 1.0 at tick 24 on both servers")
+    # probes: the command results (stored into zombies) tell whether `team add` / `modify` run at all on both servers.
+    # Invulnerable: a plain zombie probe catches fire in daylight on a random tick (D1) and the fire damage eats the stored
+    # AbsorptionAmount (rounds 13-16: 1.0 lost at tick 28 on vanilla in one run, at tick 34 on Pumpkin in another)
+    ps = [S.summon("zombie", -6.5 + n, 0, 6.5, M.NOAI + ",Invulnerable:1b", label=f"dp{n}_{S.idx}") for n in range(3)]
+    M.store(S, ps[0], 24, "run team add tv")
     S.cmd("team join tv {bot:Ta} {bot:Tb}", tick=25)
     M.store(S, ps[1], 26, "run team modify tv deathMessageVisibility hideForOtherTeams")
     M.store(S, ps[2], 27, "run team list tv")
-    for q in ps:   # round 16 probe: the whole series shows when each result is stored (r13: ps[0] final 0 on vanilla, 1 on Pumpkin)
-        S.record(q, "AbsorptionAmount", mode="tick", known="D58: PROBE (round 16): command result series")
     S.cmd("kill {bot:Ta}", tick=28)
     S.at(32, lambda T: T.bot(a).respawn())
     for h in (b, c):
