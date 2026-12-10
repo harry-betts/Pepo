@@ -1368,6 +1368,8 @@ impl EntityTracker {
                     | "splash_potion"
                     | "lingering_potion"
                     | "experience_bottle"
+                    // a thrown eye of ender: motion + position every tick (ITMS-09 `itms09_eye_of_ender`)
+                    | "eye_of_ender"
                     // the hurting projectiles: the vanilla bot sees a position every tick (cmb10a)
                     | "fireball"
                     | "small_fireball"
