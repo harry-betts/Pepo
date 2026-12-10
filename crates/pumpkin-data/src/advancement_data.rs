@@ -423,6 +423,8 @@ pub struct DamageCondition {
     pub is_projectile: Option<bool>,
     pub dealt_min: Option<f64>,
     pub taken_min: Option<f64>,
+    /// `type.direct_entity` entity type (`minecraft:trident`, `#minecraft:arrows`).
+    pub direct_entity: Option<&'static str>,
 }
 
 /// `minecraft:killed_by_arrow`: the entity types (registry ids) every victim list must contain (one distinct victim each),

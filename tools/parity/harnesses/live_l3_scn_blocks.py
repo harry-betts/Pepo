@@ -124,17 +124,23 @@ def block05_observer_torch_piston(S):
 
 
 def block12x_turtle_hatching(S):
-    """BLOCK-12x: turtle eggs on sand hatch in the guaranteed hatch window of the night (time 22000): every cluster size (1..4) becomes
-    that many babies with a home position at the nest and a negative age; eggs on stone do not progress."""
-    S.rules(**dict(RULES, random_tick_speed=1500, time=22000))
+    """BLOCK-12x: turtle eggs on sand hatch in the guaranteed hatch window of the night (time 21100): every cluster size (1..4) becomes
+    that many babies with a home position at the nest and a negative age; eggs on stone do not progress.
+    The window is `timeline/day.json` `gameplay/turtle_egg_hatch_chance` = 1.0 for day ticks 21062..21905 (0.002 outside: at 22000
+    nothing hatched within the scenario, all probes were vacuous on vanilla). The sand stands on stone: the floor is one block thick."""
+    S.rules(**dict(RULES, random_tick_speed=1500, time=21100))
     floor(S)
     S.bot("Wt", 0.5, 0, -6.5, gamemode="spectator")
     for i, n in enumerate((1, 2, 3, 4)):
         x = -9 + 6 * i
+        S.block(x, -2, 4, "stone")      # the floor is one layer thick: sand on air falls away and the eggs never hatch
         S.block(x, -1, 4, "sand")
         S.fill(x - 1, 0, 3, x + 1, 1, 5, "glass")
-        S.block(x, 0, 4, f"turtle_egg[eggs={n}]")
-        env(S, 200, f"execute positioned ~{x} ~ ~4 if entity @e[type=turtle,distance=..2]", n, n, f"n{i}")
+        # placed at tick 1, not in the setup: the setup also runs before the bots' warm-up ticks, whose random ticks hatch the eggs
+        # once already (those turtles survive the re-setup and doubled every count)
+        cmd_at(S, 1, f"setblock ~{x} ~ ~4 turtle_egg[eggs={n}]")
+        # ..4: four babies in one cell push each other, one can squeeze out of the glass ring (both servers; nests are 6 apart)
+        env(S, 200, f"execute positioned ~{x} ~ ~4 if entity @e[type=turtle,distance=..4]", n, n, f"n{i}")
         has(S, 202, f"positioned ~{x} ~ ~4 as @e[type=turtle,distance=..2,limit=1] if data entity @s home_pos")
         env(S, 202, f"data get entity @e[type=turtle,x={S.ox + x},y={L.Y0},z={S.oz + 4},distance=..2,limit=1] Age", -24000, -23000, f"a{i}")
         env(S, 202, f"data get entity @e[type=turtle,x={S.ox + x},y={L.Y0},z={S.oz + 4},distance=..2,limit=1] home_pos[0]", S.ox + x, S.ox + x, f"h{i}")
@@ -150,16 +156,26 @@ def block17p_damage_attribution(S):
     floor(S)
     a = S.bot("Wc", 0.5, 0, 0.5, yaw=0)
     b = S.bot("Wd", 6.5, 0, 0.5)
-    z = S.summon("zombie", -6.5, 0, 6.5, "NoAI:1b,PersistenceRequired:1b")
+    # the zombie only names a cause; a non-damageable head item keeps it from burning in the sun (random ignition, D1)
+    z = S.summon("zombie", -6.5, 0, 6.5, 'NoAI:1b,PersistenceRequired:1b,equipment:{head:{id:"minecraft:stone_button",count:1}}')
+    # vanilla starts tracking a player for another one only when it changes section (`ChunkMap.tick`) or the viewer's chunk is
+    # already sent at join; bots joining in a row miss each other until then (vanilla quirk, Pumpkin tracks at once). Wc steps
+    # into the next chunk and back so both servers show Wc to Wd before anything is attributed to it
+    stand(S, a, 1, -8.5, 0.5)
+    stand(S, a, 2, 0.5, 0.5)
     ints = "[I;%s]" % ",".join(str(int(a.uuid[i:i + 8], 16) - (1 << 32 if int(a.uuid[i], 16) >= 8 else 0)) for i in range(0, 32, 8))
-    S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~4 ~1.4 ~.5 {Motion:[1.5d,0d,0d],damage:50.0d,Owner:%s}" % ints, tick=4)
+    # `{x0} {z0}` are block centres: the arrow flies along z = .5 through Wd; damage 1 x speed 1.5 -> 2 hearts' worth, not lethal
+    S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~4 ~1.4 ~ {Motion:[1.5d,0d,0d],damage:1.0d,Owner:%s}" % ints, tick=4)
     S.cmd("damage {bot:Wd} 3 minecraft:mob_attack by " + U(z), tick=20)
     S.cmd("damage {bot:Wd} 3 minecraft:arrow by {bot:Wc} from " + U(z), tick=34)
-    S.cmd("execute positioned {x0} {y0} {z0} run summon tnt ~7 ~ ~1 {fuse:2s,Owner:%s}" % ints, tick=48)
+    # PrimedTnt keeps its igniter under `owner` (lower case, `EntityReference`); a fixed UUID keeps the death message comparable
+    S.summon("tnt", 7.5, 0, 1.5, "fuse:2s,owner:%s" % ints, tick=48)
     ball = S.summon("fireball", 0.5, 1.5, 3.5, "Motion:[0d,0d,-0.05d]", tick=60)
     S.at(63, lambda T: (T.bot(a).look_at_entity(T.eid(ball), 0.3), T.bot(a).attack(T.eid(ball))))
     S.record(ball, "Owner", window=(64, 68))
-    S.record(b, "Health", mode="seq")
+    S.record(b, "Health", mode="seq", known=(
+        "vanilla `LivingEntity.tickDeath` removes a dead player from the level after 20 ticks (`data get` finds no entity until "
+        "the respawn); Pumpkin keeps dead players in the world until the client respawns (reconnect while dead)"))
     S.watch(b, None, events=("damage_event", "player_combat_kill", "system_chat"))
 
 
@@ -197,9 +213,11 @@ def blks05_structure_blocks(S):
     S.block(-6, 1, 2, "torch")
     cmd_at(S, 6, f'setblock ~-7 ~ ~2 structure_block[mode=save]{{mode:"SAVE",name:{name},posX:1,posY:0,posZ:0,sizeX:2,sizeY:2,sizeZ:1}}')
     cmd_at(S, 10, "setblock ~-7 ~ ~1 redstone_block")
-    cmd_at(S, 16, f'setblock ~3 ~ ~2 structure_block[mode=load]{{mode:"LOAD",name:{name},posX:1,posY:0,posZ:0,rotation:"CLOCKWISE_180",showboundingbox:1b}}')
+    # LOAD places at block + (posX, posY, posZ) and rotates about that corner (`placeInWorld(level, pos, pos, ...)`): with posX 1 the
+    # rotated build would land on the load block itself; posX 3 puts gold at ~6, the stairs (now facing west) at ~5, the torch at ~6 ~1
+    cmd_at(S, 16, f'setblock ~3 ~ ~2 structure_block[mode=load]{{mode:"LOAD",name:{name},posX:3,posY:0,posZ:0,rotation:"CLOCKWISE_180",showboundingbox:1b}}')
     cmd_at(S, 20, "setblock ~3 ~ ~1 redstone_block")
-    for e in ("~2 ~ ~2 gold_block", "~1 ~ ~2 oak_stairs[facing=west]", "~2 ~1 ~2 torch"):
+    for e in ("~6 ~ ~2 gold_block", "~5 ~ ~2 oak_stairs[facing=west]", "~6 ~1 ~2 torch", "~3 ~ ~2 structure_block[mode=load]"):
         has(S, 26, "if block " + e)
     cmd_at(S, 28, 'setblock ~ ~ ~5 jigsaw[orientation=up_north]{name:"parity:a",target:"parity:b",pool:"minecraft:empty",final_state:"minecraft:stone",joint:"aligned"}')
     cmd_at(S, 28, 'setblock ~2 ~ ~5 test_block[mode=log]{mode:"log",message:"hi"}')
