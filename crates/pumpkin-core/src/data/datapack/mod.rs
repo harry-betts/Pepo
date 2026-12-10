@@ -9,6 +9,7 @@ pub mod loot_table_loader;
 pub mod pack_view;
 pub mod predicate_loader;
 pub mod recipe_loader;
+pub mod registry_check;
 pub mod slot_source_loader;
 pub mod structure_loader;
 pub mod tag_loader;
@@ -2150,6 +2151,152 @@ fn load_selected_packs(
             known_packs,
         });
     }
+}
+
+/// Vanilla `RegistryDataLoader` for the loot registries Pumpkin keeps as raw JSON: every `predicate` and
+/// `item_modifier` element of the selected packs (the highest pack providing an id wins) must decode, else the whole
+/// load fails. Returns the elements that do not.
+#[must_use]
+pub fn check_selected_packs(
+    datapacks_dir: &Path,
+    enabled_packs: &[String],
+) -> Vec<registry_check::RegistryLoadError> {
+    let packs = select_packs(datapacks_dir, enabled_packs);
+    let sections: Vec<pack_view::PackSections> = packs
+        .iter()
+        .map(|pack| pack_view::read_pack_sections(&pack.path))
+        .collect();
+    // registry -> element -> (pack, value); later packs override earlier ones
+    let mut elements: [HashMap<String, (String, serde_json::Value)>; 2] = Default::default();
+    for (index, pack) in packs.iter().enumerate() {
+        let higher_filters: Vec<pack_view::IdentifierPattern> = sections[index + 1..]
+            .iter()
+            .flat_map(|section| section.filter.iter().cloned())
+            .collect();
+        let data_roots = pack_view::pack_roots(&pack.path, &sections[index]);
+        let hidden_files = Arc::new(pack_view::hidden_files(&data_roots, &higher_filters));
+        let _active = pack_view::activate(data_roots.clone(), hidden_files);
+        for root in &data_roots {
+            let Ok(ns_entries) = pack_view::read_dir(&root.join("data")) else {
+                continue;
+            };
+            for ns_entry in ns_entries.flatten() {
+                let ns_path = ns_entry.path();
+                if !ns_path.is_dir() {
+                    continue;
+                }
+                let namespace = ns_entry.file_name().to_string_lossy().to_string();
+                let mut found: [HashMap<String, serde_json::Value>; 2] = Default::default();
+                for sub in ["predicate", "predicates"] {
+                    let dir = ns_path.join(sub);
+                    if dir.is_dir() {
+                        predicate_loader::load_predicates_from_dir(&namespace, &dir, &mut found[0]);
+                    }
+                }
+                for sub in ["item_modifier", "item_modifiers"] {
+                    let dir = ns_path.join(sub);
+                    if dir.is_dir() {
+                        item_modifier_loader::load_item_modifiers_from_dir(
+                            &namespace,
+                            &dir,
+                            &mut found[1],
+                        );
+                    }
+                }
+                for (registry, found) in elements.iter_mut().zip(found) {
+                    for (id, value) in found {
+                        registry.insert(id, (pack.id.clone(), value));
+                    }
+                }
+            }
+        }
+    }
+    let mut errors = Vec::new();
+    for (registry, (name, entries)) in ["minecraft:predicate", "minecraft:item_modifier"]
+        .into_iter()
+        .zip(elements.iter())
+        .enumerate()
+    {
+        for (element, (pack, value)) in entries {
+            let checked = if registry == 0 {
+                registry_check::check_condition(value, false)
+            } else {
+                registry_check::check_function(value)
+            };
+            if let Err(detail) = checked {
+                errors.push(registry_check::RegistryLoadError {
+                    registry: name,
+                    element: element.clone(),
+                    pack: pack.clone(),
+                    detail,
+                });
+            }
+        }
+    }
+    errors
+}
+
+/// The log lines of vanilla `FolderRepositorySource.discoverPacks` / `Pack.readPackMetadata` for the entries of
+/// `world/datapacks` that are no pack: a folder without `pack.mcmeta` (or a file that is no zip) is `Found non-pack
+/// entry`, a `pack.mcmeta` that is no JSON gets gson's error twice (main and fallback metadata type).
+pub fn log_pack_discovery_problems(datapacks_dir: &Path) {
+    let Ok(entries) = fs::read_dir(datapacks_dir) else {
+        return;
+    };
+    let shown = if datapacks_dir.is_relative() && !datapacks_dir.starts_with(".") {
+        Path::new(".").join(datapacks_dir)
+    } else {
+        datapacks_dir.to_path_buf()
+    };
+    for entry in entries.flatten() {
+        let file_name = entry.file_name().to_string_lossy().to_string();
+        if file_name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            let Ok(text) = fs::read_to_string(path.join("pack.mcmeta")) else {
+                info!(
+                    "Found non-pack entry '{}', ignoring",
+                    shown.join(&file_name).display()
+                );
+                continue;
+            };
+            if let Err(err) = serde_json::from_str::<serde_json::Value>(&text) {
+                let exception = gson_exception(&err);
+                tracing::warn!("Error reading pack metadata, attempting fallback type\n{exception}");
+                tracing::warn!("Failed to read pack file/{file_name} metadata\n{exception}");
+            }
+        } else if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+        {
+            info!(
+                "Found non-pack entry '{}', ignoring",
+                shown.join(&file_name).display()
+            );
+        }
+    }
+}
+
+/// gson's `JsonParseException` text (with its cause) for a `pack.mcmeta` serde_json could not read.
+fn gson_exception(err: &serde_json::Error) -> String {
+    const SEE: &str = "See https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json";
+    // gson reports the column after the offending character
+    let (line, column) = (err.line(), err.column() + 1);
+    if err.is_eof() {
+        let inner = format!("java.io.EOFException: End of input at line {line} column {column} path $");
+        return format!("com.google.gson.JsonSyntaxException: {inner}\nCaused by: {inner}");
+    }
+    let path = if err.to_string().starts_with("key must be a string") {
+        "$."
+    } else {
+        "$"
+    };
+    let inner = format!(
+        "com.google.gson.stream.MalformedJsonException: Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line {line} column {column} path {path}"
+    );
+    format!("com.google.gson.JsonParseException: {inner}\n{SEE}\nCaused by: {inner}\n{SEE}")
 }
 
 /// A recipe of a higher pack replaces the one with the same id.

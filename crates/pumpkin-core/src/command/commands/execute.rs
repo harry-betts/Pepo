@@ -98,6 +98,11 @@ const ERROR_FUNCTION_CONDITION_INSTANTIATION: CommandErrorType<2> = CommandError
 );
 
 /// Vanilla `ExecuteCommand.MAX_TEST_AREA`.
+static ERROR_NO_SUCH_PREDICATE: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+    translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+);
+
 const MAX_TEST_AREA: i64 = 32768;
 
 const ERROR_BLOCKS_TOO_BIG: CommandErrorType<2> = CommandErrorType::new(
@@ -279,6 +284,31 @@ fn execute_if_predicate_modifier(context: &CommandContext) -> RedirectModifierRe
             .and_then(|tag| inline_predicate_json(&tag))
             .is_some_and(|value| evaluate_predicate_value(&value, &params))
     } else {
+        // vanilla `ResourceOrIdArgument`: an id the predicate registry does not hold fails the command, with the input up to
+        // the end of the argument as context
+        if let Some(world) = world
+            && let Some(server) = world.server.upgrade()
+            && server.datapack_manager.get_predicate(&predicate).is_none()
+        {
+            let cursor = context
+                .arguments
+                .get("predicate")
+                .map_or(context.input.len(), |argument| argument.range.end);
+            let error_context = crate::command::errors::command_syntax_error::CommandSyntaxErrorContext {
+                input: context.input.clone(),
+                cursor,
+            };
+            let id = if predicate.contains(':') {
+                predicate.clone()
+            } else {
+                format!("minecraft:{predicate}")
+            };
+            return Err(ERROR_NO_SUCH_PREDICATE.create(
+                &error_context,
+                TextComponent::text(id),
+                TextComponent::text("minecraft:predicate"),
+            ));
+        }
         evaluate_predicate(&predicate, &params)
     };
     if matched {
