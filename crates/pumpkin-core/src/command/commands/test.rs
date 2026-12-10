@@ -15,6 +15,7 @@ use crate::command::argument_builder::{ArgumentBuilder, argument, command, liter
 use crate::command::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
 use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
+use crate::command::argument_types::identifier::IdentifierArgumentType;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
@@ -32,6 +33,13 @@ const ARG_NUMBER_OF_TIMES: &str = "numberOfTimes";
 const ARG_UNTIL_FAILED: &str = "untilFailed";
 const ARG_ROTATION_STEPS: &str = "rotationSteps";
 const ARG_TESTS_PER_ROW: &str = "testsPerRow";
+const ARG_ID: &str = "id";
+const ARG_WIDTH: &str = "width";
+const ARG_HEIGHT: &str = "height";
+const ARG_DEPTH: &str = "depth";
+/// Vanilla `TestCommand.DEFAULT_{X,Y,Z}_SIZE` and the `/test create` size cap.
+const DEFAULT_TEST_SIZE: i32 = 5;
+const MAX_CREATE_SIZE: i32 = 48;
 
 const TEST_POS_Z_OFFSET_FROM_PLAYER: i32 = 3;
 const TEST_GRID_SPACING: i32 = 64;
@@ -267,6 +275,136 @@ impl CommandExecutor for ClearAllExecutor {
     }
 }
 
+const ERROR_TOO_LARGE: CommandErrorType<1> = CommandErrorType::new(
+    java::COMMANDS_TEST_ERROR_TOO_LARGE,
+    java::COMMANDS_TEST_ERROR_TOO_LARGE,
+);
+
+/// `test create <id> [width [height depth]]` (vanilla `TestCommand.createNewStructure`): an empty test of the given size at
+/// the source (the player when there is one) x, the world-surface height there, z + 3: the structure box is cleared to air
+/// (non-player entities removed), a test instance block is placed with the new id, size and status `cleared`, and the
+/// bottom layer of the box becomes bedrock.
+struct CreateExecutor;
+
+impl CommandExecutor for CreateExecutor {
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        use crate::block::entities::test_instance_block::{
+            TestInstanceBlockBlockEntity, TestInstanceData, TestInstanceRotation,
+            TestInstanceStatus, clear_non_player_entities_in_bounds,
+        };
+        use pumpkin_data::Block;
+        use pumpkin_util::math::position::BlockPos;
+        use pumpkin_world::world::BlockFlags;
+
+        let id = IdentifierArgumentType::get(context, ARG_ID)?.to_string();
+        let (width, height, depth) = if context.arguments.contains_key(ARG_DEPTH) {
+            (
+                IntegerArgumentType::get(context, ARG_WIDTH)?,
+                IntegerArgumentType::get(context, ARG_HEIGHT)?,
+                IntegerArgumentType::get(context, ARG_DEPTH)?,
+            )
+        } else if context.arguments.contains_key(ARG_WIDTH) {
+            let w = IntegerArgumentType::get(context, ARG_WIDTH)?;
+            (w, w, w)
+        } else {
+            (DEFAULT_TEST_SIZE, DEFAULT_TEST_SIZE, DEFAULT_TEST_SIZE)
+        };
+        if width > MAX_CREATE_SIZE || height > MAX_CREATE_SIZE || depth > MAX_CREATE_SIZE {
+            return Err(ERROR_TOO_LARGE
+                .create_without_context(TextComponent::text(MAX_CREATE_SIZE.to_string())));
+        }
+
+        let world = context.world().clone();
+        let origin = context
+            .source
+            .entity
+            .as_ref()
+            .and_then(|entity| {
+                entity
+                    .get_player()
+                    .map(|p| crate::entity::EntityBase::get_entity(p).pos.load())
+            })
+            .unwrap_or(context.source.position);
+        let x = origin.x.floor() as i32;
+        let z = origin.z.floor() as i32;
+        let surface_y = world.get_heightmap_height(
+            pumpkin_world::chunk::ChunkHeightmapType::WorldSurface,
+            x,
+            z,
+        );
+        let pos = BlockPos::new(x, surface_y, z + TEST_POS_Z_OFFSET_FROM_PLAYER);
+        let entity = TestInstanceBlockBlockEntity::new(pos);
+        let start = entity.structure_pos(0);
+        let end = BlockPos::new(
+            start.0.x + width - 1,
+            start.0.y + height - 1,
+            start.0.z + depth - 1,
+        );
+
+        // `StructureUtils.clearSpaceForStructure`: every cell of the box is above its ground level, so all become air
+        for bx in start.0.x.min(end.0.x)..=start.0.x.max(end.0.x) {
+            for by in start.0.y.min(end.0.y)..=start.0.y.max(end.0.y) {
+                for bz in start.0.z.min(end.0.z)..=start.0.z.max(end.0.z) {
+                    world.set_block_state(
+                        &BlockPos::new(bx, by, bz),
+                        Block::AIR.default_state.id,
+                        BlockFlags::NOTIFY_ALL,
+                    );
+                }
+            }
+        }
+        clear_non_player_entities_in_bounds(
+            &world,
+            BlockPos::new(
+                start.0.x.min(end.0.x),
+                start.0.y.min(end.0.y),
+                start.0.z.min(end.0.z),
+            ),
+            BlockPos::new(
+                start.0.x.max(end.0.x) + 1,
+                start.0.y.max(end.0.y) + 1,
+                start.0.z.max(end.0.z) + 1,
+            ),
+        );
+
+        world.set_block_state(
+            &pos,
+            Block::TEST_INSTANCE_BLOCK.default_state.id,
+            BlockFlags::NOTIFY_ALL,
+        );
+        let entity = Arc::new(entity);
+        entity.set_data(&TestInstanceData {
+            test: Some(id),
+            size: [width, height, depth],
+            rotation: TestInstanceRotation::None,
+            ignore_entities: false,
+            status: TestInstanceStatus::Cleared,
+            error_message: None,
+        });
+        world.add_block_entity(entity.clone());
+
+        for bx in start.0.x.min(start.0.x + width - 1)..=start.0.x.max(start.0.x + width - 1) {
+            for bz in start.0.z.min(start.0.z + depth - 1)..=start.0.z.max(start.0.z + depth - 1) {
+                world.set_block_state(
+                    &BlockPos::new(bx, start.0.y, bz),
+                    Block::BEDROCK.default_state.id,
+                    BlockFlags::NOTIFY_ALL,
+                );
+            }
+        }
+
+        context.source.send_feedback(
+            pumpkin_macros::translate_cross!(
+                java::COMMANDS_TEST_CREATE_SUCCESS,
+                java::COMMANDS_TEST_CREATE_SUCCESS,
+                entity.test_name_component(),
+            ),
+            true,
+        );
+        Ok(1)
+    }
+}
+
 pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistry) {
     registry.register_permission_or_panic(Permission::new(
         PERMISSION,
@@ -298,6 +436,22 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             .requires(PERMISSION)
             .then(literal("run").then(tests))
             .then(literal("stop").executes(StopExecutor))
+            .then(
+                literal("create").then(
+                    argument(ARG_ID, IdentifierArgumentType)
+                        .executes(CreateExecutor)
+                        .then(
+                            argument(ARG_WIDTH, IntegerArgumentType::any())
+                                .executes(CreateExecutor)
+                                .then(
+                                    argument(ARG_HEIGHT, IntegerArgumentType::any()).then(
+                                        argument(ARG_DEPTH, IntegerArgumentType::any())
+                                            .executes(CreateExecutor),
+                                    ),
+                                ),
+                        ),
+                ),
+            )
             .then(literal("clearall").executes(ClearAllExecutor)),
     );
 }

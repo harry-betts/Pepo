@@ -23,6 +23,8 @@ def _adv(trigger, conditions=None, rewards=None, display=None):
     if rewards:
         d["rewards"] = rewards
     if display:
+        # vanilla `Advancement.validate`: a root (no parent) with a display needs a background, so displayed ones hang off story/root
+        d["parent"] = "minecraft:story/root"
         d["display"] = {"icon": {"id": "minecraft:stone"}, "title": display, "description": "d", "announce_to_chat": True}
     return json.dumps(d)
 
@@ -43,12 +45,12 @@ DATAPACKS = {"scn_prog": {
         {"type": "minecraft:item", "name": "minecraft:diamond", "functions": [{"function": "minecraft:set_count", "count": 3}]}]}]}),
     "data/scn/function/done.mcfunction": "give @s apple 2\n",
     **{f"data/scn/advancement/{k}.json": _adv(t) for k, t in PLAIN.items()},
-    "data/scn/advancement/crafter.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick"}),
+    "data/scn/advancement/crafter.json": _adv("crafter_recipe_crafted", {"recipes": "minecraft:stick"}),
     # exact trigger conditions (prog01_exact_conditions): the recipe id is the recipe's, not the result item's
-    "data/scn/advancement/rc_bamboo.json": _adv("recipe_crafted", {"recipe_id": "minecraft:stick_from_bamboo_item"}),
-    "data/scn/advancement/rc_stick.json": _adv("recipe_crafted", {"recipe_id": "minecraft:stick"}),
-    "data/scn/advancement/cr_bamboo.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick_from_bamboo_item"}),
-    "data/scn/advancement/cr_stick.json": _adv("crafter_recipe_crafted", {"recipe_id": "minecraft:stick"}),
+    "data/scn/advancement/rc_bamboo.json": _adv("recipe_crafted", {"recipes": "minecraft:stick_from_bamboo_item"}),
+    "data/scn/advancement/rc_stick.json": _adv("recipe_crafted", {"recipes": "minecraft:stick"}),
+    "data/scn/advancement/cr_bamboo.json": _adv("crafter_recipe_crafted", {"recipes": "minecraft:stick_from_bamboo_item"}),
+    "data/scn/advancement/cr_stick.json": _adv("crafter_recipe_crafted", {"recipes": "minecraft:stick"}),
     **{f"data/scn/advancement/tr_{k}.json": _adv("villager_trade", {"villager": {
         "type": "minecraft:entity_properties", "entity": "this", "predicate": pred}}) for k, pred in {
         "villager": {"minecraft:entity_type": "minecraft:villager"},
