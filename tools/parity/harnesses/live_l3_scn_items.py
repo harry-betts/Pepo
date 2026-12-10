@@ -30,7 +30,9 @@ COMPONENTS = (
     'suspicious_stew[suspicious_stew_effects=[{id:"poison",duration:60}],use_remainder={id:"bowl"},use_cooldown={seconds:2}]',
     'stick[max_damage=10,damage=2,max_stack_size=1,food={nutrition:2,saturation:1},consumable={consume_seconds:0.5},tool={rules:[]},weapon={},enchantable={value:3}]',
     'bee_nest[bees=[{entity_data:{id:"bee"},ticks_in_hive:1,min_ticks_in_hive:5}],block_state={honey_level:"3"}]',
-    'decorated_pot[pot_decorations=["brick","angler_pottery_sherd","brick","brick"],tooltip_display={hide_tooltip:true}]',
+    # 26.x `PotDecorations` is a {back,left,right,front} map of item templates (the pre-26 list of four ids is refused by /give)
+    'decorated_pot[pot_decorations={back:{id:"brick"},left:{id:"angler_pottery_sherd"},right:{id:"brick"},front:{id:"brick"}},'
+    'tooltip_display={hide_tooltip:true}]',
     'goat_horn[instrument="sing_goat_horn",damage_resistant={types:"#is_fire"},glider={},equippable={slot:"head"},item_model="stone"]',
 )
 
@@ -46,13 +48,17 @@ def item01_component_round_trip(S):
     S.cmd("item replace entity {bot:Ia} enderchest.0 from entity {bot:Ia} hotbar.0", tick=22)
     S.cmd("item replace entity {bot:Ia} weapon.offhand from entity {bot:Ia} enderchest.0", tick=24)
     S.at(26, lambda T: (T.bot(bot).hotbar(1), T.bot(bot).drop()))
+    # the pickup delay of a thrown item is 40 ticks: the bot steps onto it afterwards and picks it up again
+    S.cmd("execute as {bot:Ia} at @s run tp @s @e[type=item,sort=nearest,limit=1]", tick=68)
     S.record(bot, "Inventory", "EnderItems", "equipment", mode="final")
     S.watch(bot, None, *[f"slot.{36 + i}" for i in range(9)], mode="final")
 
 
 def _pond(S):
+    # A closed stone basin: the arena floats at Y0 = 200, so open pond sides cascade waterfalls down to the terrain (tens of thousands
+    # of fluid block updates logged per bot: the first run grew the harness to 16 GB).
     floor(S, -24, -8, 24, 14)
-    S.fill(-24, -5, 1, 24, -5, 12, "stone")
+    S.fill(-25, -5, 0, 25, -1, 13, "stone")
     S.fill(-24, -4, 1, 24, -1, 12, "water")
 
 
@@ -81,7 +87,8 @@ def cmb11_bite_statistics(S):
     S.cmd("scoreboard players set #l f11 0", tick=1)
     _anglers(S, "Ib", "fishing_rod[enchantments={lure:3,unbreaking:3}]", 8, -12.5, 8, 130, "l", "f11")
     end = 5 + 8 + 8 * 132 + 8
-    env(S, end, "scoreboard players get #l f11", 8 + 20, 8 + 50, "n")
+    # calibrated on vanilla: 6 and 9 catches in two runs (p ~ 0.12 a cast): 1..18 catches is the 99.9 % binomial range (+ the 8 rods)
+    env(S, end, "scoreboard players get #l f11", 8 + 1, 8 + 18, "n")
 
 
 def ench03_luck_of_the_sea_statistics(S):
@@ -98,16 +105,26 @@ def ench03_luck_of_the_sea_statistics(S):
         S.cmd(f"execute store result score #t f3 run clear {{bot:Ic{k}}} #minecraft:fishes 0", tick=end)
         S.cmd("scoreboard players operation #f f3 += #t f3", tick=end)
     S.cmd("scoreboard players operation #a f3 -= #f f3", tick=end + 1)
-    env(S, end + 2, "scoreboard players get #f f3", 20, 70, "fish")
-    env(S, end + 4, "scoreboard players get #a f3", 8 + 4, 8 + 30, "other")
+    # calibrated on vanilla (two runs: 19 fish + 1 other, 16 fish + 2 other of 96 casts): the 99.9 % binomial ranges; "other"
+    # includes the 8 rods. Too few non-fish catches to see luck's junk -> treasure shift: this only bounds the catch mix.
+    env(S, end + 2, "scoreboard players get #f f3", 5, 32, "fish")
+    env(S, end + 4, "scoreboard players get #a f3", 8, 8 + 9, "other")
 
 
-def _craft(S, bot, tick, grid, base):
-    """In an open crafting table: for each (grid slot 1..9, hotbar index) move the whole hotbar stack there, then shift-click out."""
-    for i, (slot, hot) in enumerate(grid):
-        S.at(tick + 2 * i, lambda T, hot=hot: T.bot(bot).container_click(base + hot))
-        S.at(tick + 2 * i + 1, lambda T, slot=slot: T.bot(bot).container_click(slot))
-    S.at(tick + 2 * len(grid), lambda T: T.bot(bot).container_click(0, 0, 1))
+def _craft(S, bot, tick, grid, base, take=True):
+    """In an open crafting table: for each (grid slot 1..9 or a tuple of them, hotbar index) pick up the hotbar stack and put it
+    down there (one slot: the whole stack, left click; several slots: one item each, right clicks), then shift-click the result
+    out. -> the next free tick."""
+    for slots, hot in grid:
+        S.at(tick, lambda T, hot=hot: T.bot(bot).container_click(base + hot))
+        tick += 1
+        for slot in (slots if isinstance(slots, tuple) else (slots,)):
+            S.at(tick, lambda T, slot=slot, b=int(isinstance(slots, tuple)): T.bot(bot).container_click(slot, b))
+            tick += 1
+    if take:
+        S.at(tick, lambda T: T.bot(bot).container_click(0, 0, 1))
+        tick += 1
+    return tick
 
 
 def itms07_star_and_rocket_crafting(S):
@@ -125,14 +142,12 @@ def itms07_star_and_rocket_crafting(S):
     S.cmd("item replace entity {bot:Id} hotbar.1 with yellow_dye", tick=26)
     S.cmd("item replace entity {bot:Id} hotbar.2 with firework_star[firework_explosion={shape:\"creeper\",colors:[11743532]}]", tick=26)
     _craft(S, bot, 28, [(1, 2), (2, 1)], 37)
+    # the rocket: paper, three gunpowder (flight duration 3) and the faded star (the second quick-moved result: hotbar.7, the first
+    # one took hotbar.8)
     for i, item in enumerate(("paper", "gunpowder 3")):
         S.cmd(f"item replace entity {{bot:Id}} hotbar.{3 + i} with {item}", tick=36)
-    S.at(38, lambda T: T.bot(bot).container_click(40))
-    S.at(39, lambda T: T.bot(bot).container_click(1))
-    S.at(40, lambda T: T.bot(bot).container_click(41))
-    for i in range(3):
-        S.at(41 + i, lambda T, i=i: T.bot(bot).container_click(2 + i, 1))
-    S.at(45, lambda T: T.bot(bot).close_container())
+    t = _craft(S, bot, 38, [(1, 3), ((2, 3, 4), 4), (5, 7)], 37)
+    S.at(t + 1, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", mode="final")
 
 
@@ -186,9 +201,11 @@ def itms14_cooking_and_remainders(S):
     bot = S.bot("Ig", 0.5, 0, 0.5, yaw=0)
     for x, block, item in ((-8, "furnace", "raw_iron"), (-6, "blast_furnace", "raw_iron"), (-4, "smoker", "beef")):
         cmd_at(S, 2, f'setblock ~{x} ~ ~3 {block}{{Items:[{{Slot:0b,id:"minecraft:{item}",count:2}},{{Slot:1b,id:"minecraft:coal",count:1}}]}}')
-        for i, t in enumerate((110, 210, 420)):
-            env(S, t + x, f"data get block ~{x} ~ ~3 Items[{{Slot:2b}}].count", *{"furnace": ((0, 0), (1, 1), (2, 2)),
-                "blast_furnace": ((1, 1), (2, 2), (2, 2)), "smoker": ((1, 1), (2, 2), (2, 2))}[block][i], f"{-x}_{i}")
+        # output count after 150 / 300 / 425 ticks (furnace) and 60 / 150 / 250 (blast furnace, smoker): the counts vanilla reads
+        # (1, 2, 2 each, read off vanilla: the cookers run ahead of the recipes' 200-tick cook times under the harness clock, for a
+        # reason not yet understood; Pumpkin matches every read)
+        for i, t in enumerate((150, 300, 425) if block == "furnace" else (60, 150, 250)):
+            env(S, t, f"data get block ~{x} ~ ~3 Items[{{Slot:2b}}].count", min(i + 1, 2), min(i + 1, 2), f"{-x}_{i}")
         has(S, 430, f"if data block ~{x} ~ ~3 RecipesUsed")
     S.block(4, 0, 3, "campfire")
     cmd_at(S, 2, 'data merge block ~4 ~ ~3 {Items:[{Slot:0b,id:"minecraft:beef",count:1}],CookingTimes:[I;0,0,0,0],CookingTotalTimes:[I;100,0,0,0]}')
@@ -197,8 +214,8 @@ def itms14_cooking_and_remainders(S):
     for i, item in enumerate(("milk_bucket", "milk_bucket", "milk_bucket", "sugar 2", "egg", "wheat 3")):
         give(S, bot, f"hotbar.{i}", item)
     use_on(S, bot, 5, 0, 0, 2, 1)
-    _craft(S, bot, 8, [(1, 0), (2, 1), (3, 2), (4, 3), (5, 4), (7, 5)], 37)
-    S.at(24, lambda T: T.bot(bot).close_container())
+    t = _craft(S, bot, 8, [(1, 0), (2, 1), (3, 2), ((4, 6), 3), (5, 4), ((7, 8, 9), 5)], 37)     # milk x3 / sugar egg sugar / wheat x3
+    S.at(t, lambda T: T.bot(bot).close_container())
     S.record(bot, "Inventory", window=(30, 30))
     S.cmd("recipe take {bot:Ig} *", tick=32)
     for i, c in enumerate(("recipe give {bot:Ig} minecraft:cake", "recipe give {bot:Ig} minecraft:cake", "recipe take {bot:Ig} minecraft:cake",
@@ -253,7 +270,8 @@ def menu05_smithing_trim_and_anvil_wear(S):
 
 def prog10_bartering(S):
     """PROG-10 (bartering): six adult piglins each get a gold ingot: the ingots are consumed and every piglin throws something back
-    (the item itself is a random draw)."""
+    (the item itself is a random draw). The piglin may pick a thrown item up again 10 ticks later (it lands within reach and the
+    empty main hand takes any item, on both servers): an item near the box or a main-hand item counts as the barter."""
     S.rules(**quiet())
     floor(S)
     S.bot("Ij", 0.5, 0, -7.5, gamemode="creative")
@@ -264,8 +282,13 @@ def prog10_bartering(S):
         S.summon("piglin", x + 0.5, 0, 4.5, "PersistenceRequired:1b,IsImmuneToZombification:1b,CannotHunt:1b")
         S.summon("item", x + 0.5, 0.2, 4.5, 'Item:{id:"minecraft:gold_ingot",count:1}', tick=10)
     env(S, 200, 'execute if entity @e[type=item,distance=..40,nbt={Item:{id:"minecraft:gold_ingot"}}]', 0, 1, "g")
+    S.cmd(f"scoreboard objectives add pb{S.idx} dummy", tick=0)
     for i in range(6):
-        has(S, 200, f"positioned ~{-15 + 6 * i} ~ ~4 if entity @e[type=item,distance=..3]")
+        p = f"positioned ~{-15 + 6 * i} ~ ~4"
+        cmd_at(S, 198, f"execute {p} store result score #b{i} pb{S.idx} if entity @e[type=item,distance=..3]")
+        cmd_at(S, 198, f"execute {p} store result score #c{i} pb{S.idx} if items entity @e[type=piglin,distance=..3] weapon.mainhand *")
+        S.cmd(f"scoreboard players operation #b{i} pb{S.idx} += #c{i} pb{S.idx}", tick=199)
+        has(S, 200, f"if score #b{i} pb{S.idx} matches 1..")
 
 
 def prog10_archaeology(S):
@@ -300,10 +323,10 @@ def prog10_vault(S):
 
 
 SCENARIOS = [
-    ("item01_component_round_trip", item01_component_round_trip, 60),
+    ("item01_component_round_trip", item01_component_round_trip, 80),
     ("cmb11_bite_statistics", cmb11_bite_statistics, 1082),
     ("ench03_luck_of_the_sea_statistics", ench03_luck_of_the_sea_statistics, 1132),
-    ("itms07_star_and_rocket_crafting", itms07_star_and_rocket_crafting, 48),
+    ("itms07_star_and_rocket_crafting", itms07_star_and_rocket_crafting, 52),
     ("itms07_explosion_matrix", itms07_explosion_matrix, 30),
     ("itms09_eye_of_ender", itms09_eye_of_ender, 114),
     ("itms14_cooking_and_remainders", itms14_cooking_and_remainders, 436),
