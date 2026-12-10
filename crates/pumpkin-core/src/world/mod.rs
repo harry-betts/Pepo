@@ -8780,7 +8780,21 @@ impl World {
 
         if new_state_id != block_state_id {
             if is_air(new_state_id) {
-                self.break_block(block_pos, None, flags | BlockFlags::NOTIFY_ALL);
+                // vanilla `Block.updateOrDestroy` -> `Level.destroyBlock`: once the block is gone, BLOCK_DESTROY at
+                // its centre with no source entity and the destroyed state as the affected state (sculk hears it)
+                if self
+                    .break_block(block_pos, None, flags | BlockFlags::NOTIFY_ALL)
+                    .is_some()
+                {
+                    self.emit_game_event_affecting_block(
+                        pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+                        block_pos.to_centered_f64(),
+                        &game_event::GameEventContext {
+                            source_entity: None,
+                        },
+                        block,
+                    );
+                }
             } else {
                 self.set_block_state(block_pos, new_state_id, flags);
             }
