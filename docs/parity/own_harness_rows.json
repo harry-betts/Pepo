@@ -438,5 +438,81 @@
    "world07_blending",
    null
   ]
+ ],
+ "BLOCK-07": [
+  [
+   "random_tick_world"
+  ]
+ ],
+ "BLOCK-17e": [
+  [
+   "explosion_world",
+   "^chain_"
+  ]
+ ],
+ "ENTITY-06a": [
+  [
+   "spawn_rules"
+  ]
+ ],
+ "ENTITY-06c": [
+  [
+   "spawn_rules"
+  ]
+ ],
+ "ENTITY-06d": [
+  [
+   "spawn_rules"
+  ]
+ ],
+ "ENTITY-06e": [
+  [
+   "spawn_rules"
+  ]
+ ],
+ "SRVC-02": [
+  [
+   "l3_srvc_world"
+  ],
+  [
+   "l2_srvc"
+  ]
+ ],
+ "SRVC-04": [
+  [
+   "l2_srvc"
+  ],
+  [
+   "l2_srvc_cfg"
+  ]
+ ],
+ "SRVC-05": [
+  [
+   "l2_srvc_cfg"
+  ],
+  [
+   "l3_srvc_more"
+  ]
+ ],
+ "SRVC-07": [
+  [
+   "l2_srvc"
+  ],
+  [
+   "l2_srvc_cfg"
+  ]
+ ],
+ "SRVC-09": [
+  [
+   "l2_srvc_cfg"
+  ],
+  [
+   "l3_srvc_more"
+  ]
+ ],
+ "SRVC-10": [
+  [
+   "l2_srvc_cfg"
+  ]
  ]
 }
