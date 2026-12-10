@@ -250,7 +250,9 @@ for name, (etype, nbt) in ENTITY_VICTIMS.items():
                 if shield:
                     c.append(f"fill {cx + 2} {cy - 1} {cz - 1} {cx + 2} {cy + 1} {cz + 1} stone")
                 # victim first: entities tick in creation order, so it has not moved yet when the charge goes off
-                c.append(f"summon {etype} {cx + 0.5 + d + 1.0} {cy + 0.0} {cz + 0.5} {nbt}")
+                # no trailing space without NBT: Brigadier only descends past a separator followed by more input, so
+                # `summon minecart x y z ` fails (command.unknown.argument) on vanilla and Pumpkin alike
+                c.append(f"summon {etype} {cx + 0.5 + d + 1.0} {cy + 0.0} {cz + 0.5} {nbt}".rstrip())
                 c.append(tnt(cx + 0.5, cy + 1, cz + 0.5, 4.0, 1))
                 return c
             add(f"ent_{name}_d{str(d).replace('.', '_')}{'_shield' if shield else ''}", 1, build)

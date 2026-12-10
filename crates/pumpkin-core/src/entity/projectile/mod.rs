@@ -338,7 +338,7 @@ impl ThrownItemEntity {
                         let hit_pos = start_pos.add(&delta.multiply(t, t, t));
                         hit = Some(ProjectileHit::Block {
                             pos: *pos,
-                            face: get_hit_face(hit_pos, *pos),
+                            face: box_hit_face(&start_pos, &delta, bb),
                             hit_pos,
                             normal: delta.normalize().multiply(-1.0, -1.0, -1.0),
                         });
@@ -542,23 +542,31 @@ fn calculate_ray_intersection(
     (t_min <= t_max && t_max > 0.0 && (0.0..=1.0).contains(&t_min)).then_some(t_min)
 }
 
-/// Get the face of the block that was hit
-fn get_hit_face(hit_pos: Vector3<f64>, block_pos: BlockPos) -> BlockDirection {
-    let local = hit_pos.sub(&block_pos.0.to_f64());
-    let eps = 1.0e-4;
-
-    if local.x <= eps {
-        BlockDirection::West
-    } else if local.x >= 1.0 - eps {
-        BlockDirection::East
-    } else if local.y <= eps {
-        BlockDirection::Down
-    } else if local.y >= 1.0 - eps {
-        BlockDirection::Up
-    } else if local.z <= eps {
-        BlockDirection::North
-    } else {
-        BlockDirection::South
+/// The face of the collision box `bb` through which the move `start + t * dir` enters it (vanilla `AABB.clip`): the axis whose
+/// slab is entered last, ties going to x, then y, then z. Derived from the box rather than from the block grid, so a hit on a
+/// fence gate, bell, button, ... (a box inside the block cell) reports the face actually struck.
+pub(crate) fn box_hit_face(start: &Vector3<f64>, dir: &Vector3<f64>, bb: &BoundingBox) -> BlockDirection {
+    let b_min = [bb.min.x, bb.min.y, bb.min.z];
+    let b_max = [bb.max.x, bb.max.y, bb.max.z];
+    let s = [start.x, start.y, start.z];
+    let d = [dir.x, dir.y, dir.z];
+    let mut best: Option<(usize, f64)> = None;
+    for i in 0..3 {
+        if d[i].abs() < 1e-9 {
+            continue;
+        }
+        let entry = if d[i] > 0.0 { (b_min[i] - s[i]) / d[i] } else { (b_max[i] - s[i]) / d[i] };
+        if best.is_none_or(|(_, t)| entry > t) {
+            best = Some((i, entry));
+        }
+    }
+    match best {
+        Some((0, _)) if d[0] > 0.0 => BlockDirection::West,
+        Some((0, _)) => BlockDirection::East,
+        Some((1, _)) if d[1] > 0.0 => BlockDirection::Down,
+        Some((1, _)) => BlockDirection::Up,
+        Some((_, _)) if d[2] > 0.0 => BlockDirection::North,
+        _ => BlockDirection::South,
     }
 }
 

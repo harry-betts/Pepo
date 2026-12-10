@@ -468,7 +468,7 @@ impl EntityBase for TridentEntity {
                         let hit_pos = start_pos.add(&velocity.multiply(t, t, t));
                         hit = Some(ProjectileHit::Block {
                             pos: *pos,
-                            face: get_hit_face(hit_pos, *pos),
+                            face: super::box_hit_face(&start_pos, &velocity, bb),
                             hit_pos,
                             normal: velocity.normalize().multiply(-1.0, -1.0, -1.0),
                         });
@@ -727,25 +727,5 @@ impl EntityBase for TridentEntity {
             player.living_entity.pickup(&self.entity, 1);
             self.get_entity().remove();
         }
-    }
-}
-
-/// Get the face of the block that was hit
-fn get_hit_face(hit_pos: Vector3<f64>, block_pos: BlockPos) -> pumpkin_data::BlockDirection {
-    let local = hit_pos.sub(&block_pos.0.to_f64());
-    let eps = 1.0e-4;
-
-    if local.x <= eps {
-        pumpkin_data::BlockDirection::West
-    } else if local.x >= 1.0 - eps {
-        pumpkin_data::BlockDirection::East
-    } else if local.y <= eps {
-        pumpkin_data::BlockDirection::Down
-    } else if local.y >= 1.0 - eps {
-        pumpkin_data::BlockDirection::Up
-    } else if local.z <= eps {
-        pumpkin_data::BlockDirection::North
-    } else {
-        pumpkin_data::BlockDirection::South
     }
 }
