@@ -135,7 +135,13 @@ def game09_map_decorations(S):
           'b:{type:"target_point",x:%d.0,z:%d.0,rotation:90.0f}}]' % (X + 10, Z + 10, X - 500, Z), tick=40)
     S.at(44, lambda T: T.bot(a).hotbar(1))
     S.summon("item_frame", 3.5, 0, -3.5, 'Facing:1b,Item:{id:"minecraft:filled_map",count:1,components:{"minecraft:map_id":0}},Invulnerable:1b', tick=52)
-    S.watch(a, None, events=("map_item_data",), event_ignore=("patch",))
+    # a packet with only a colour patch (no decorations) can come from the natural terrain the map also covers: on vanilla's
+    # own world a water pixel 9 blocks east of the bot changes at tick 34 (patch x=81 z=75, 1x1), a fluid of its terrain
+    # (D3: the worlds differ outside the arena); the colours themselves are compared by `game09_map_item_updates`
+    # event_shift=1: on vanilla the summoned frame's first map update lands in the summon tick or the next one (two vanilla
+    # runs of this scenario differ by that tick), which moves the 2-tick decoration cadence after it by one tick
+    S.watch(a, None, events=("map_item_data",), event_ignore=("patch",), event_shift=1,
+            event_known=('{"locked"', "D3: colour-only map packets of natural terrain changes (fluids) outside the arena"))
     S.record(a, "Inventory", mode="final")
     S.ticks_override = 66
 
