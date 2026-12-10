@@ -608,8 +608,8 @@ pub struct HoldingPlayer {
     /// (min x, min z, max x, max z), inclusive, valid while `dirty_data`.
     dirty_rect: (usize, usize, usize, usize),
     pub decorations_dirty: bool,
-    /// Vanilla `tick`: incremented on every update call while the decorations are dirty, they go out when it reaches a
-    /// multiple of 5.
+    /// Vanilla `tick`: incremented on every update call while the decorations are dirty, they go out when its value before
+    /// the increment is a multiple of 5.
     tick: u32,
 }
 
@@ -647,13 +647,15 @@ impl HoldingPlayer {
         }
     }
 
-    /// Vanilla `nextUpdatePacket`, decoration part (`dirtyDecorations && ++tick % 5 == 0`): whether the decorations go out now.
+    /// Vanilla `nextUpdatePacket`, decoration part (`dirtyDecorations && tick++ % 5 == 0`, post-increment: a new holder gets
+    /// the decorations in its first packet): whether the decorations go out now.
     pub const fn take_decorations(&mut self) -> bool {
         if !self.decorations_dirty {
             return false;
         }
+        let old = self.tick;
         self.tick = self.tick.wrapping_add(1);
-        if self.tick % 5 == 0 {
+        if old % 5 == 0 {
             self.decorations_dirty = false;
             true
         } else {

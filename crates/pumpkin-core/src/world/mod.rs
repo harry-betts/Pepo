@@ -2357,6 +2357,23 @@ impl World {
             player.send_velocity_changes();
         }
         self.entity_tracker.update_all(self);
+        // the item-frame map branch of `ServerEntity.sendChanges` (frame markers and their map packets) belongs to the
+        // same tracking pass, before the players' map updates of `doTick`
+        {
+            let active_chunks = self
+                .active_chunks
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for entity in self.entities.load().iter() {
+                if let Some(frame) = entity
+                    .cast_any()
+                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>()
+                    && active_chunks.contains(&entity.get_entity().chunk_pos.load())
+                {
+                    frame.tracker_tick(server);
+                }
+            }
+        }
         players.par_iter().for_each(|player| {
             player.tick(server);
         });
