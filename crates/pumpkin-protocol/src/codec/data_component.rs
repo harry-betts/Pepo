@@ -1960,14 +1960,32 @@ impl DataComponentCodec<Self> for UseRemainderImpl {
 }
 
 impl DataComponentCodec<Self> for DamageResistantImpl {
+    /// 26.x `DamageResistant(HolderSet<DamageType> types)`: `ByteBufCodecs.holderSet` (varint 0 + tag id, or size + 1 and
+    /// the registry ids).
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_string(self.res_type.as_str())
+        let id = self.res_type.as_str();
+        if let Some(tag) = id.strip_prefix('#') {
+            seq.write_var_int(&VarInt(0))?;
+            seq.write_string(tag)
+        } else {
+            seq.write_var_int(&VarInt(2))?;
+            seq.write_var_int(&VarInt(i32::from(pumpkin_data::damage::DamageType::GENERIC.id)))
+        }
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        let tag = seq.get_str()?;
+        let n = seq.get_var_int()?.0;
+        if n == 0 {
+            let tag = seq.get_str()?;
+            return Ok(Self {
+                res_type: DamageResistantType::from_tag(&format!("#{tag}")),
+            });
+        }
+        for _ in 1..n {
+            seq.get_var_int()?;
+        }
         Ok(Self {
-            res_type: DamageResistantType::from_tag(&tag),
+            res_type: DamageResistantType::Generic,
         })
     }
 }
@@ -3197,14 +3215,20 @@ impl DataComponentCodec<Self> for SulfurCubeContentImpl {
 }
 
 impl DataComponentCodec<Self> for LockImpl {
-    fn serialize(&self, _seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        Ok(())
+    /// vanilla `LockCode` stream codec: the item predicate as network NBT (`ByteBufCodecs.fromCodecWithRegistries`)
+    fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
+        let mut bytes = Vec::new();
+        NbtTag::Compound(self.predicate.clone())
+            .serialize(&mut NbtWriteHelperJava::new(&mut bytes))
+            .map_err(|e| WritingError::Message(e.to_string()))?;
+        seq.write_slice(&bytes)
     }
 
-    fn deserialize(_seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        Ok(Self {
-            predicate: pumpkin_nbt::compound::NbtCompound::new(),
-        })
+    fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
+        let predicate = seq
+            .get_compound_nbt_with_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_2)?
+            .unwrap_or_else(pumpkin_nbt::compound::NbtCompound::new);
+        Ok(Self { predicate })
     }
 }
 

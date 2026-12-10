@@ -162,7 +162,11 @@ impl DataComponentImpl for AttributeModifiersImpl {
                     entry.put_string("id", modifier.id.to_string());
                     entry.put_double("amount", modifier.amount);
                     entry.put_string("operation", operation_name(modifier.operation).to_string());
-                    entry.put_string("slot", slot_name(&modifier.slot).to_string());
+                    let slot = slot_name(&modifier.slot);
+                    if slot != "any" {
+                        // `optionalFieldOf("slot", EquipmentSlotGroup.ANY)`: the default is not written
+                        entry.put_string("slot", slot.to_string());
+                    }
                     NbtTag::Compound(entry)
                 })
                 .collect(),
@@ -373,6 +377,15 @@ pub enum DamageResistantType {
 
 impl DamageResistantType {
     pub fn from_tag(s: &str) -> Self {
+        // `#is_fire` names the tag `#minecraft:is_fire` (bare tag paths get the `minecraft:` namespace too)
+        let owned;
+        let s = match s.strip_prefix('#') {
+            Some(path) if !path.contains(':') => {
+                owned = format!("#minecraft:{path}");
+                owned.as_str()
+            }
+            _ => s,
+        };
         match s {
             "#minecraft:always_hurts_ender_dragons"
             | "minecraft:always_hurts_ender_dragons"
@@ -667,7 +680,9 @@ impl WeaponImpl {
 impl DataComponentImpl for WeaponImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
-        compound.put_int("item_damage_per_attack", self.item_damage_per_attack as i32);
+        if self.item_damage_per_attack != 1 {   // `optionalFieldOf("item_damage_per_attack", 1)`: the default is not written
+            compound.put_int("item_damage_per_attack", self.item_damage_per_attack as i32);
+        }
         if self.disable_blocking_for_seconds != 0.0 {   // default 0 is omitted (codec `optionalFieldOf`)
             compound.put_float(
                 "disable_blocking_for_seconds",
@@ -1434,9 +1449,14 @@ pub struct TrimImpl {
 impl TrimImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let compound = data.extract_compound()?;
+        // registry references by id are `Identifier`s: a bare path gets the `minecraft:` namespace
+        let holder = |tag: &NbtTag| match tag {
+            NbtTag::String(id) => NbtTag::String(super::namespaced_id(id).into()),
+            other => other.clone(),
+        };
         Some(Self {
-            material: compound.get("material")?.clone(),
-            pattern: compound.get("pattern")?.clone(),
+            material: holder(compound.get("material")?),
+            pattern: holder(compound.get("pattern")?),
         })
     }
 
@@ -1446,8 +1466,8 @@ impl TrimImpl {
         pattern: crate::trim_pattern::TrimPattern,
     ) -> Self {
         Self {
-            material: NbtTag::String(material.asset_id().into()),
-            pattern: NbtTag::String(pattern.asset_id().into()),
+            material: NbtTag::String(super::namespaced_id(material.asset_id()).into()),
+            pattern: NbtTag::String(super::namespaced_id(pattern.asset_id()).into()),
         }
     }
 

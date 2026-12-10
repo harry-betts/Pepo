@@ -208,4 +208,27 @@ mod test {
         assert!(parse("trident[minecraft:enchantments={riptide:255}]").is_ok());
         assert!(parse("enchanted_book[minecraft:stored_enchantments={mending:255}]").is_ok());
     }
+    /// ITEM-01 (`live_l3_scn_items`): stacks that vanilla 26.3 `/give` accepts.
+    #[test]
+    fn item01_component_stacks_parse() {
+        let mut bad = Vec::new();
+        for input in [
+            r#"diamond_sword[damage=5,repair_cost=3,custom_name="x",item_name="y",lore=["a","b"],enchantments={sharpness:2},unbreakable={}]"#,
+            r#"potion[potion_contents={custom_color:255,custom_effects:[{id:"speed",duration:100}]},rarity="epic",custom_data={a:1,b:[I;1,2]}]"#,
+            r#"leather_chestplate[dyed_color=65280,trim={material:"gold",pattern:"coast"},attribute_modifiers=[{type:"armor",amount:1,operation:"add_value",id:"p:a"}]]"#,
+            r#"firework_rocket[fireworks={flight_duration:2,explosions:[{shape:"star",colors:[1],fade_colors:[2],has_trail:true,has_twinkle:true}]}]"#,
+            r#"player_head[profile={name:"Notch"},note_block_sound="block.note_block.bell"]"#,
+            r#"shulker_box[container=[{slot:0,item:{id:"stone",count:5}}],lock={items:"stick"}]"#,
+            r#"compass[lodestone_tracker={target:{pos:[1,2,3],dimension:"overworld"},tracked:false}]"#,
+            r#"suspicious_stew[suspicious_stew_effects=[{id:"poison",duration:60}],use_remainder={id:"bowl"},use_cooldown={seconds:2}]"#,
+            r#"stick[max_damage=10,damage=2,max_stack_size=1,food={nutrition:2,saturation:1},consumable={consume_seconds:0.5},tool={rules:[]},weapon={},enchantable={value:3}]"#,
+            r#"decorated_pot[pot_decorations={back:{id:"brick"},left:{id:"angler_pottery_sherd"},right:{id:"brick"},front:{id:"brick"}},tooltip_display={hide_tooltip:true}]"#,
+            r##"goat_horn[instrument="sing_goat_horn",damage_resistant={types:"#is_fire"},glider={},equippable={slot:"head"},item_model="stone"]"##,
+        ] {
+            if let Err(e) = parse(input) {
+                bad.push(format!("{input}: {e:?}"));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
 }

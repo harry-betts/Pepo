@@ -232,7 +232,7 @@ pub struct ItemModelImpl {
 impl ItemModelImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         data.extract_string().map(|id| Self {
-            id: Cow::Owned(id.to_string()),
+            id: Cow::Owned(super::namespaced_id(id)),
         })
     }
 }
@@ -515,8 +515,9 @@ pub struct NoteBlockSoundImpl {
 }
 impl NoteBlockSoundImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
+        // an `Identifier`: a bare path gets the `minecraft:` namespace (sent and saved in full)
         data.extract_string().map(|sound| Self {
-            sound: sound.to_string(),
+            sound: super::namespaced_id(sound),
         })
     }
 }
@@ -558,7 +559,7 @@ pub struct InstrumentImpl {
 impl InstrumentImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let instrument = match data {
-            NbtTag::String(s) => s.to_string(),
+            NbtTag::String(s) => super::namespaced_id(s),
             NbtTag::Compound(c) => c.get_string("instrument")?.to_string(),
             _ => return None,
         };
@@ -686,7 +687,7 @@ impl BannerPatternsImpl {
         if let NbtTag::List(list) = data {
             for tag in list {
                 if let Some(compound) = tag.extract_compound() {
-                    let pattern = compound.get_string("pattern")?.to_string();
+                    let pattern = super::namespaced_id(compound.get_string("pattern")?);
                     let color_str = compound.get_string("color")?;
                     let color = crate::dye_color::DyeColor::by_name(color_str).unwrap_or_default();
                     layers.push(BannerPatternLayer { pattern, color });
@@ -729,16 +730,15 @@ impl PotDecorationsImpl {
         match data {
             NbtTag::List(list) => {
                 for tag in list {
-                    sherds.push(Cow::Owned(tag.extract_string().unwrap_or("").to_string()));
+                    let id = tag.extract_string().unwrap_or("");
+                    sherds.push(Cow::Owned(if id.is_empty() { String::new() } else { super::namespaced_id(id) }));
                 }
             }
             NbtTag::Compound(c) => {
                 for side in Self::SIDES {
                     let id = match c.get(side) {
-                        Some(NbtTag::String(id)) => id.to_string(),
-                        Some(NbtTag::Compound(t)) => {
-                            t.get_string("id").unwrap_or_default().to_string()
-                        }
+                        Some(NbtTag::String(id)) => super::namespaced_id(id),
+                        Some(NbtTag::Compound(t)) => t.get_string("id").map(super::namespaced_id).unwrap_or_default(),
                         _ => String::new(),
                     };
                     sherds.push(Cow::Owned(id));
@@ -776,9 +776,28 @@ pub struct LockImpl {
 }
 impl LockImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        data.extract_compound().map(|predicate| Self {
-            predicate: predicate.clone(),
-        })
+        let mut predicate = data.extract_compound()?.clone();
+        // `items` is a `HolderSet<Item>`: re-encoded with namespaced ids (`"stick"` -> `"minecraft:stick"`, `"#x"` -> `"#minecraft:x"`)
+        let id = |s: &str| match s.strip_prefix('#') {
+            Some(tag) => format!("#{}", super::namespaced_id(tag)),
+            None => super::namespaced_id(s),
+        };
+        let items = match predicate.get("items") {
+            Some(NbtTag::String(s)) => Some(NbtTag::String(id(s).into())),
+            Some(NbtTag::List(list)) => Some(NbtTag::List(
+                list.iter()
+                    .map(|t| match t {
+                        NbtTag::String(s) => NbtTag::String(id(s).into()),
+                        other => other.clone(),
+                    })
+                    .collect(),
+            )),
+            _ => None,
+        };
+        if let Some(items) = items {
+            predicate.put("items", items);
+        }
+        Some(Self { predicate })
     }
 }
 impl DataComponentImpl for LockImpl {

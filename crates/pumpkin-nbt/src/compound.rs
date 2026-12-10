@@ -119,9 +119,19 @@ impl NbtCompound {
         Ok(compound)
     }
 
-    /// Serializes the compound's entries followed by an end tag.
+    /// Serializes the compound's entries followed by an end tag, in the order vanilla writes a `CompoundTag` (iteration
+    /// order of its Java `HashMap`, see [`java_hash_map_order`]): deterministic and byte-identical to vanilla.
     pub fn serialize_content<W: NbtWriteHelper>(self, w: &mut W) -> Result<(), Error> {
-        for (name, tag) in self.child_tags {
+        let mut entries: Vec<(Box<str>, NbtTag)> = self.child_tags.into_iter().collect();
+        if entries.len() > 1 {
+            let capacity = java_hash_map_capacity(entries.len());
+            entries.sort_by(|(a, _), (b, _)| {
+                java_hash_map_bucket(a, capacity)
+                    .cmp(&java_hash_map_bucket(b, capacity))
+                    .then_with(|| a.cmp(b))
+            });
+        }
+        for (name, tag) in entries {
             w.write_u8(tag.get_type_id())?;
             w.write_string(&name)?;
             tag.serialize_data(w)?;
@@ -472,4 +482,28 @@ mod tests {
         short.put("UUID", crate::tag::NbtTag::IntArray(vec![1, 2, 3]));
         assert_eq!(short.get_uuid("UUID"), None);
     }
+}
+
+/// Table size of a Java `HashMap` (default capacity 16, load factor 0.75) after `len` `put`s.
+fn java_hash_map_capacity(len: usize) -> usize {
+    let mut capacity = 16usize;
+    while len * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    capacity
+}
+
+/// Bucket of `key` in a Java `HashMap` table of `capacity`: `String.hashCode` (UTF-16 units) spread by `h ^ (h >>> 16)`.
+fn java_hash_map_bucket(key: &str, capacity: usize) -> usize {
+    let hash = key
+        .encode_utf16()
+        .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit))) as u32;
+    (hash ^ (hash >> 16)) as usize & (capacity - 1)
+}
+
+/// Sorts `keys` into the iteration order of a Java `HashMap<String, _>` holding them (vanilla `CompoundTag`): by table
+/// bucket, then by name (Java keeps insertion order within a bucket).
+pub fn java_hash_map_order(keys: &mut [&str]) {
+    let capacity = java_hash_map_capacity(keys.len());
+    keys.sort_by_cached_key(|key| (java_hash_map_bucket(key, capacity), *key));
 }

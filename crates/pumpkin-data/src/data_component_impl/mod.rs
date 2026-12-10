@@ -1104,3 +1104,24 @@ mod tests {
         }
     }
 }
+
+/// A registry id as vanilla's `Identifier` codec reads it: a bare path gets the `minecraft:` namespace.
+#[must_use]
+pub fn namespaced_id(id: &str) -> String {
+    if id.contains(':') {
+        id.to_string()
+    } else {
+        format!("minecraft:{id}")
+    }
+}
+
+/// An int stream as vanilla's `Codec.INT` list / `IntStream` codecs read it: an int array or a list of ints
+/// (`pos:[1,2,3]` in a command). `None` for any other tag.
+#[must_use]
+pub fn int_stream(tag: &NbtTag) -> Option<Vec<i32>> {
+    match tag {
+        NbtTag::IntArray(v) => Some(v.clone()),
+        NbtTag::List(list) => list.iter().map(NbtTag::extract_int).collect(),
+        _ => None,
+    }
+}

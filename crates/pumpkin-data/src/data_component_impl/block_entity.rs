@@ -225,11 +225,20 @@ pub struct BeesImpl {
 pub const BeesImpl: BeesImpl = BeesImpl { bees: Vec::new() };
 impl BeesImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        let bees = if let NbtTag::List(list) = data {
+        let mut bees = if let NbtTag::List(list) = data {
             list.clone()
         } else {
             Vec::new()
         };
+        // `TypedEntityData`: the entity type id is re-encoded namespaced (`{id:"bee"}` -> `"minecraft:bee"`)
+        for bee in &mut bees {
+            if let NbtTag::Compound(occupant) = bee
+                && let Some(NbtTag::Compound(entity)) = occupant.child_tags.get_mut("entity_data")
+                && let Some(id) = entity.get_string("id").map(super::namespaced_id)
+            {
+                entity.put_string("id", id);
+            }
+        }
         Some(Self { bees })
     }
 }
