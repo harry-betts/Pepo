@@ -453,8 +453,9 @@ def world01_custom_dimensions_flat_debug(S):
 
 def world01_custom_dimension_noise(S):
     """WORLD-01/DIMN-08 (noise). The pack's `parity:noise_test` is a `minecraft:noise` level (overworld noise settings, fixed
-    desert biome) typed by the data-pack `parity:dark_type` (no skylight, ambient light 0.5). Read with commands at tick 14
-    after forceloading chunk 0 0 there: the biome, the bedrock floor at y=-64, the build limits (y=-64 and 319 ok, -65 and
+    desert biome) typed by the data-pack `parity:dark_type` (no skylight, ambient light 0.5). Read with commands at tick 20
+    after forceloading chunk 0 0 there (tick 14 was too early for Pumpkin on a loaded machine: its forced chunk finished
+    generating between two commands of the same tick, so the first check failed on an unloaded position, one run in many): the biome, the bedrock floor at y=-64, the build limits (y=-64 and 319 ok, -65 and
     320 fail), `if dimension` and air at the top; separately the sand count of chunk 0 0 between y=40 and 100 (a
     `fill .. replace sand` result: the generated desert terrain). The bot is moved onto a glass block at y=200 there at
     tick 18: `Dimension`, `Pos` and the `respawn` packet bytes (dimension type holder id of the custom type) are compared."""
@@ -468,9 +469,9 @@ def world01_custom_dimension_noise(S):
               (N, "run setblock 0 -64 0 minecraft:stone"), (N, "run setblock 0 -65 0 minecraft:stone"),
               (N, "run setblock 0 319 0 minecraft:stone"), (N, "run setblock 0 320 0 minecraft:stone"),
               (N, "if dimension parity:noise_test"), (N, "if block 8 319 8 minecraft:air")]
-    mask_probe(S, probe(S, 0), 14, checks)
+    mask_probe(S, probe(S, 0), 20, checks)
     p = probe(S, 1)
-    S.cmd(f"{N}execute store result entity {U(p)} AbsorptionAmount float 1 run fill 0 40 0 15 100 15 minecraft:sand replace minecraft:sand", tick=15)
+    S.cmd(f"{N}execute store result entity {U(p)} AbsorptionAmount float 1 run fill 0 40 0 15 100 15 minecraft:sand replace minecraft:sand", tick=21)
     S.record(p, "AbsorptionAmount", mode="final")
     S.cmd(f"{N}setblock 0 200 0 minecraft:glass", tick=17)
     S.cmd(f"{N}tp {{bot:Wn}} 0.5 201 0.5", tick=18)
