@@ -23,6 +23,8 @@ D59_DATA = ("D59: the furnace data (burn/cook progress) changed by the block ent
             "menus in the player tick, which runs before the world tick (vanilla: after)")
 D1 = "D1: random draw (furnace xp fraction / grindstone xp / anvil break)"
 D60 = "D60: wire-equivalent encoding"
+D1_SEED = ("D1: random draw (the enchantment seed rerolled by an enchant is `Player.random.nextInt()`, an entity random stream "
+           "Pumpkin does not reproduce: the new seed and the offers derived from it differ)")
 
 
 def _name(S, bot):
@@ -552,9 +554,10 @@ def menu05_enchanting_seeded(S):
     """MENU-05 (enchanting table, live): the bot's `XpSeed` is preset in the player file on both servers (non-random offers). Table A has no
     bookshelves, table B 15. At each table the bot (30 levels, 20 lapis) puts a diamond sword and lapis in (shift-click: offers, clues and
     seed in the `container_set_data` packets), clicks button 1 (second offer: needs 2 lapis and a level cost) and takes the enchanted
-    sword back; an unused book is put in, an invalid button id (5) and a button without enough levels (xp set 0, button 2) are ignored;
+    sword back (at table A the bot has 1 level and the press is refused, so table B still uses the preset seed); an unused book is put in
+    (its offers come from the rerolled seed: D1), an invalid button id (5) and a button without enough levels (xp set 0, button 2) are ignored;
     the menu closes with the book in the input slot (returned). Inventory, XpLevel/XpTotal, slot and data packets every tick. The enchantment
-    seed reroll after an enchant (Player.random) is compared by `menu05_enchanting_reroll`."""
+    seed reroll after an enchant (Player.random) is exercised by `menu05_enchanting_reroll`."""
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Mt", -2.5, 0, 0.5, xp_seed=0x1234560)
@@ -568,10 +571,12 @@ def menu05_enchanting_seeded(S):
     use_on(S, bot, 3, -6, 0, 3, 2)
     click(S, bot, 6, 29, 0, 1)             # sword -> input slot 0
     click(S, bot, 8, 30, 0, 1)             # lapis -> slot 1
-    button(S, bot, 11, 1)                  # second offer (bare table: cost may be 0 -> refused on both)
+    S.cmd("xp set {bot:Mt} 1 levels", tick=9)
+    button(S, bot, 11, 1)                  # second offer costs 2 levels at the bare table (preset seed): refused, no seed reroll
     click(S, bot, 14, 0, 0, 1)             # take the sword back
     close(S, bot, 17)
     S.cmd("tp {bot:Mt} %d %d %d" % S.abs(2, 0, 1), tick=18)
+    S.cmd("xp set {bot:Mt} 30 levels", tick=19)
     use_on(S, bot, 21, 4, 0, 3, 2)
     click(S, bot, 24, 29, 0, 1)
     click(S, bot, 26, 30, 0, 1)
@@ -583,14 +588,18 @@ def menu05_enchanting_seeded(S):
     button(S, bot, 42, 2)                  # not enough levels
     close(S, bot, 45)
     S.record(bot, "Inventory", "XpLevel", "XpTotal")
+    # the enchant at tick 29 rerolls the seed (random): the seed data slot then and the book's offers derive from it
     S.watch(bot, None, "held", "xp", *[f"slot.{n}" for n in range(36, 41)],
-            **{**EV, "events": EV["events"] + ("container_set_data",)})
+            **{**EV, "events": EV["events"] + ("container_set_data",)},
+            event_known=[('at tick 29: container_set_data {"hex": "020003', D1_SEED),
+                         ("at tick 35: container_set_data", D1_SEED)])
 
 
 def menu05_enchanting_reroll(S):
     """MENU-05 (enchanting table, seed reroll): two enchants in a row at a 15-shelf table (preset `XpSeed`): after the first the player's seed
     is rerolled (`Player.random.nextInt()`), so the offers of the second item differ from the first; the second enchant uses the new seed.
-    A mismatch here with `menu05_enchanting_seeded` clean means the random stream of the player differs (not the menu rules)."""
+    The new seed is a draw from the player's entity random (not reproduced by Pumpkin: D1), so the seed data slot after the first enchant and
+    the offers derived from it are known; the data sync (which slots, when) and the first enchant stay strict."""
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Mr", 0.5, 0, 0.5, xp_seed=0x7654320)
@@ -610,8 +619,11 @@ def menu05_enchanting_reroll(S):
     click(S, bot, 23, 0, 0, 1)
     close(S, bot, 26)
     S.record(bot, "Inventory", "XpLevel", "XpTotal")
+    # the rerolled seed (tick 11) and the chestplate's offers derived from it (tick 17) are a random draw
     S.watch(bot, None, "held", "xp", *[f"slot.{n}" for n in range(36, 41)],
-            **{**EV, "events": EV["events"] + ("container_set_data",)})
+            **{**EV, "events": EV["events"] + ("container_set_data",)},
+            event_known=[('at tick 11: container_set_data {"hex": "010003', D1_SEED),
+                         ("at tick 17: container_set_data", D1_SEED)])
 
 
 SCENARIOS = [
