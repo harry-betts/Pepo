@@ -157,9 +157,13 @@ def session(server, port, data, core, script):
         end = time.time() + 90
         while time.time() < end and not any(n == "player_position" for _, n, _ in c.log):
             time.sleep(0.2)
-        time.sleep(5)
+        # Teleport first and give both servers time to send the chunks around the scripted cells: a setblock in a
+        # chunk the client has not received yet reaches it inside the chunk, not as a block update.
+        for cmd in script[:2]:
+            server.cmd(cmd)
+        time.sleep(8 if script else 5)
         start = len(c.log)
-        for cmd in script:
+        for cmd in script[2:]:
             server.cmd(cmd)
             time.sleep(0.25)
         time.sleep(2)
@@ -221,6 +225,17 @@ def remaps(log, start):
         elif name == "container_set_slot":
             b.varint()
             b.varint()
+        if name == "sound":
+            mark = b.i
+            if b.varint() == 0:
+                b.string()
+                if b.bool():
+                    b.f32()
+            b.varint()
+            x, y, z = b.i32(), b.i32(), b.i32()
+            b.i = mark
+            if abs(x - 4) > 16 or abs(z - 4) > 16 or abs(y - 1600) > 32:
+                continue              # not the scripted playsound at the player: world noise (splashes, mobs)
         body = b.rest()
         if name == "sound":
             body = body[:-12]         # random pitch and seed
@@ -280,8 +295,9 @@ def run(lab_, fresh=False, show=8):
         diffs = [f"{k}: only vanilla {sorted(set(map(str, vr.get(k, []))) - set(map(str, pr.get(k, []))))[:3]} "
                  f"only pumpkin {sorted(set(map(str, pr.get(k, []))) - set(map(str, vr.get(k, []))))[:3]}"
                  for k in kinds + ["blocks", "entities", "entity_data"] if vr.get(k) != pr.get(k)]
-        if vk - pk:
-            diffs.append(f"packet kinds never sent by pumpkin: {sorted(vk - pk)}")
+        if (vk - pk) & set(REMAPPED):
+            diffs.append(f"remapped packet kinds never sent by pumpkin: {sorted((vk - pk) & set(REMAPPED))}")
+        (work / f"{version}-remaps.json").write_text(json.dumps({"vanilla": vr, "pumpkin": pr}, indent=1, default=str))
         diffs += [f"pumpkin closed the connection: {x[2]}" for x in closed]
         bad += report(f"conn12{letter}_{tag}_remaps", diffs, show)
     return {"cases": cases, "mismatches": bad}

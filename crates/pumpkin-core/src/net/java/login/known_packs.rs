@@ -40,6 +40,32 @@ const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[
     ),
 ];
 
+/// (version, gzipped `update_tags` payload) per older version, captured by the same tool: that version's own vanilla
+/// tags in its own ids. Translating the 26.3 tags instead gives wrong contents (tags whose members changed between
+/// versions, e.g. `minecraft:boats`, `blocks_motion`).
+const CAPTURED_TAGS: &[(&str, &[u8])] = &[
+    (
+        "26.2",
+        include_bytes!("../../../../../../assets/multiversion/26.2.tags.bin.gz"),
+    ),
+    (
+        "26.1.2",
+        include_bytes!("../../../../../../assets/multiversion/26.1.2.tags.bin.gz"),
+    ),
+    (
+        "1.21.11",
+        include_bytes!("../../../../../../assets/multiversion/1.21.11.tags.bin.gz"),
+    ),
+];
+
+fn captured_tags(version: &str) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let gz = CAPTURED_TAGS.iter().find(|(v, _)| *v == version)?.1;
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(gz).read_to_end(&mut out).ok()?;
+    Some(out)
+}
+
 /// Registry id -> entries in order with their network NBT.
 type CapturedRegistries = Vec<(String, Vec<(String, Box<[u8]>)>)>;
 
@@ -194,7 +220,16 @@ impl PendingConnection {
                 tags.push(key);
             }
         }
-        self.send_packet_now(&CUpdateTags::new(&tags)).await;
+        // Server-added (datapack) tags exist only in the 26.3 data, so an older client gets its version's vanilla
+        // tags only when there are none.
+        let captured = pumpkin_data::multiversion::tables(self.wire_version())
+            .filter(|_| !pumpkin_data::dynamic_tags::is_active())
+            .and_then(|tables| captured_tags(tables.name));
+        if let Some(raw) = &captured {
+            self.send_packet_now(&CUpdateTags::raw(raw)).await;
+        } else {
+            self.send_packet_now(&CUpdateTags::new(&tags)).await;
+        }
         self.send_packet_now(&CFinishConfig).await;
     }
 }
