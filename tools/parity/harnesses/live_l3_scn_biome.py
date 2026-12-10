@@ -17,6 +17,13 @@ give, U, floor, use_on, cmd_at, env, has, quiet, RULES = B.give, B.U, B.floor, B
 STILL = "NoAI:1b,PersistenceRequired:1b,Silent:1b"
 
 
+def plains(S, x0=-24, y0=-4, z0=-8, x1=24, y1=8, z1=20):
+    """Setup: the arena gets a warm biome first. At y=200 the natural biome (a stony shore, ...) is cold enough to freeze the scenario
+    water (precipitation ticks freeze it with random ticks on) and to snow instead of rain."""
+    a, b = S.abs(x0, y0, z0), S.abs(x1, y1, z1)
+    S.setup.append(f"fillbiome {a[0]} {a[1]} {a[2]} {b[0]} {b[1]} {b[2]} minecraft:plains")
+
+
 def count(S, tick, block, box, lo, hi, tag):
     """Envelope on the number of cells of `box` ("~a ~b ~c ~d ~e ~f") holding `block` (destructive: they are replaced by barrier)."""
     env(S, tick, f"fill {box} barrier replace {block}", lo, hi, tag)
@@ -80,8 +87,9 @@ def biom03_variants_by_biome(S):
         for kind, variant in mobs:
             cmd_at(S, 6, f"summon {kind} ~{x} ~ ~4")
             has(S, 12, f'positioned ~{x} ~ ~4 if entity @e[type={kind},distance=..6,nbt={{variant:"minecraft:{variant}"}}]')
+    # 4 health, 1 damage per 10 ticks (hurt invulnerability): melted away by tick 60, or at least hurt
     cmd_at(S, 14, "summon snow_golem ~-8 ~ ~8 {NoAI:1b}")
-    env(S, 60, "execute positioned ~-8 ~ ~8 as @e[type=snow_golem,distance=..3,limit=1] run data get entity @s Health", 0, 3, "g")
+    has(S, 60, "positioned ~-8 ~ ~8 unless entity @e[type=snow_golem,distance=..3,nbt={Health:4.0f}]")
 
 
 def biom04_sleep_skips_night(S):
@@ -93,10 +101,13 @@ def biom04_sleep_skips_night(S):
     for i, x in enumerate((-4, 3)):
         S.block(x, 0, 2, "red_bed[part=foot,facing=south]")
         S.block(x, 0, 3, "red_bed[part=head,facing=south]")
+    # the run's `time set` is followed by the bots' joins and the warm-up with the clock running: set it again at tick 1.
+    # 26.x has no `time query daytime`: the tick within the day is `time query minecraft:day` (the `minecraft:day` timeline).
+    S.cmd("time set 13000", tick=1)
     use_on(S, bots[0], 5, -4, 0, 2)
-    env(S, 130, "time query daytime", 13100, 13200, "d0")
+    env(S, 130, "time query minecraft:day", 13100, 13200, "d0")
     use_on(S, bots[1], 135, 3, 0, 2)
-    env(S, 270, "time query daytime", 0, 200, "d1")
+    env(S, 270, "time query minecraft:day", 0, 200, "d1")
     for b in bots:
         S.record(b, "Pos", mode="final", tol=1.0)
 
@@ -162,8 +173,10 @@ def biom07_growth_and_spread(S):
     """BIOM-07: with fast random ticks sugar cane and cactus grow to three, bamboo and kelp grow, vines and glow lichen spread by bone
     meal or tick, an oak sapling becomes a tree, brown mushrooms spread in the dark, moss bone meal spreads moss."""
     S.rules(**dict(RULES, random_tick_speed=800))
+    plains(S)
     floor(S, -24, -8, 24, 20)
     bot = S.bot("Bh", 0.5, 0, 0.5, yaw=0)
+    S.fill(-18, -2, 5, -14, -2, 5, "stone")      # the floor floats at y=199: sand needs support
     S.block(-18, -1, 5, "water")
     S.block(-17, -1, 5, "sand")
     S.block(-17, 0, 5, "sugar_cane")
@@ -232,13 +245,14 @@ def biom05_bees_stay_in_at_night(S):
 
 
 def biom08_farming_blocks(S):
-    """BIOM-08: a composter takes cake, fills to ready and gives bone meal; farmland near water gets moist and dry farmland without a
+    """BIOM-08: a composter takes pumpkin pie, fills to ready and gives bone meal; farmland near water gets moist and dry farmland without a
     crop reverts; melon and pumpkin stems fruit; cocoa, nether wart and berries ripen; fortune raises the carrot harvest."""
     S.rules(**dict(RULES, random_tick_speed=800))
+    plains(S)
     floor(S, -24, -8, 24, 20)
     bot = S.bot("Bi", 0.5, 0, 0.5, yaw=0)
     S.block(0, 0, 3, "composter")
-    give(S, bot, "hotbar.0", "cake 8")
+    give(S, bot, "hotbar.0", "pumpkin_pie 8")      # cake does not stack (`item replace ... cake 8` fails); a pie always adds a layer
     for i in range(8):
         use_on(S, bot, 5 + 2 * i, 0, 0, 3, 1)
     has(S, 50, "if block ~ ~ ~3 composter[level=8]")
@@ -250,25 +264,32 @@ def biom08_farming_blocks(S):
     has(S, 200, "if block ~-19 ~-1 ~6 farmland[moisture=7]")
     has(S, 200, "if block ~-14 ~-1 ~6 dirt")
     for tag, x, fruit in (("me", -10, "melon"), ("pu", -4, "pumpkin")):
+        S.fill(x - 1, -1, 7, x + 1, -1, 9, "dirt")      # the fruit needs dirt under a free neighbour
         S.block(x, -1, 8, "farmland[moisture=7]")
+        S.block(x, -1, 11, "water")                      # keeps the farmland moist (faster growth; out of reach of the dry cell)
         S.block(x, 0, 8, f"{fruit}_stem[age=7]")
         has(S, 300, f"if block ~{x} ~ ~8 attached_{fruit}_stem")
     S.block(6, 0, 8, "jungle_log")
     S.block(6, 0, 7, "cocoa[facing=south,age=0]")
-    S.block(10, -1, 8, "soul_sand")
-    S.block(10, 0, 8, "nether_wart")
+    # wart ripening needs three 1-in-10 random ticks: one plant misses it in ~7 % of runs, so three plants, at least one ripe
+    S.fill(10, -1, 8, 10, -1, 10, "soul_sand")
+    S.fill(10, 0, 8, 10, 0, 10, "nether_wart")
     S.block(14, 0, 8, "sweet_berry_bush")
-    for e in ("~6 ~ ~7 cocoa[age=2]", "~10 ~ ~8 nether_wart[age=3]", "~14 ~ ~8 sweet_berry_bush[age=3]"):
+    for e in ("~6 ~ ~7 cocoa[age=2]", "~14 ~ ~8 sweet_berry_bush[age=3]"):
         has(S, 300, "if block " + e)
+    env(S, 300, "fill ~10 ~ ~8 ~10 ~ ~10 barrier replace nether_wart[age=3]", 1, 3, "w")
     for i in range(10):
         S.block(-9 + 2 * i, -1, 14, "farmland[moisture=7]")
         S.block(-9 + 2 * i, 0, 14, "carrots[age=7]")
         cmd_at(S, 20, f"loot spawn ~ ~ ~18 mine ~{-9 + 2 * i} ~ ~14 diamond_hoe[enchantments={{fortune:3}}]")
     S.cmd("scoreboard objectives add b8 dummy", tick=0)
+    # the setup runs twice: its second floor fill pops the first pass's crops (carrot items): clear them before the harvest
+    cmd_at(S, 19, "kill @e[type=item,distance=..40]")
     S.cmd("scoreboard players set #c b8 0", tick=21)
     cmd_at(S, 22, "execute as @e[type=item,distance=..40,nbt={Item:{id:\"minecraft:carrot\"}}] store result score @s b8 run data get entity @s Item.count")
     cmd_at(S, 23, "execute as @e[type=item,distance=..40,nbt={Item:{id:\"minecraft:carrot\"}}] run scoreboard players operation #c b8 += @s b8")
-    env(S, 24, "scoreboard players get #c b8", 22, 50, "f")
+    # per crop 2 + B(3 + fortune, 4/7) carrots: fortune 3 -> 10 crops 20..80, mean 54 (sd 3.8); without fortune mean 37, at most 50
+    env(S, 24, "scoreboard players get #c b8", 44, 80, "f")
 
 
 def dimn04_nether_fluids_and_growth(S):
@@ -287,15 +308,17 @@ def dimn04_nether_fluids_and_growth(S):
     S.at(40, lambda T: (T.bot(bot).look_at(x + 0.5, 61.0, z + 0.5), T.bot(bot).use_item()))
     S.record(bot, "Inventory", mode="final")
     S.cmd(f"{p}setblock {x - 10} 61 {z - 8} lava", tick=12)
-    S.cmd(f"{p}setblock {x + 4} 60 {z} soul_sand", tick=12)
-    S.cmd(f"{p}setblock {x + 4} 61 {z} nether_wart", tick=12)
+    # five warts (a single one misses three 1-in-10 random ticks in ~28 % of runs at this length): at least one ripens
+    S.cmd(f"{p}fill {x + 4} 60 {z} {x + 4} 60 {z + 4} soul_sand", tick=12)
+    S.cmd(f"{p}fill {x + 4} 61 {z} {x + 4} 61 {z + 4} nether_wart", tick=12)
     S.cmd(f"{p}setblock {x + 8} 60 {z} soul_soil", tick=12)
     S.cmd(f"{p}setblock {x + 8} 61 {z} soul_fire", tick=12)
     has(S, 46, f"in minecraft:the_nether if block {x} 61 {z} air")
     checks = [f"if block {x - 3} 61 {z - 8} lava", f"if block {x - 2} 61 {z - 8} air",
-              f"if block {x + 4} 61 {z} nether_wart[age=3]", f"if block {x + 8} 61 {z} soul_fire"]
+              f"if block {x + 8} 61 {z} soul_fire"]
     for i, c in enumerate(checks):
         has(S, 200 + i, "in minecraft:the_nether " + c)
+    env(S, 204, f"execute in minecraft:the_nether run fill {x + 4} 61 {z} {x + 4} 61 {z + 4} barrier replace nether_wart[age=3]", 1, 5, "w")
     S.cmd(f"{p}setblock {x} 60 {z + 8} crimson_nylium", tick=14)
     S.cmd(f"{p}setblock {x} 61 {z + 8} crimson_fungus", tick=14)
     S.cmd(f"{p}place feature minecraft:crimson_fungus_planted {x} 61 {z + 8}", tick=20)
