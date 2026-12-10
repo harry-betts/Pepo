@@ -19,11 +19,33 @@ pub fn block_pos_to_tag(pos: BlockPos) -> NbtTag {
     NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z])
 }
 
+/// Vanilla `NbtOps.getIntStream`: an int array, or any other number collection (a list of
+/// numbers, a byte or long array) read element-wise as ints. `[1,250,1]` typed into a command is
+/// a list, and the `IntStream`-based codecs (`BlockPos`, `UUIDUtil`) accept it.
+fn int_stream(tag: &NbtTag) -> Option<Vec<i32>> {
+    match tag {
+        NbtTag::IntArray(values) => Some(values.clone()),
+        NbtTag::ByteArray(values) => Some(values.iter().map(|&v| i32::from(v)).collect()),
+        NbtTag::LongArray(values) => Some(values.iter().map(|&v| v as i32).collect()),
+        NbtTag::List(values) => values
+            .iter()
+            .map(|value| match value {
+                NbtTag::Byte(v) => Some(i32::from(*v)),
+                NbtTag::Short(v) => Some(i32::from(*v)),
+                NbtTag::Int(v) => Some(*v),
+                NbtTag::Long(v) => Some(*v as i32),
+                NbtTag::Float(v) => Some(*v as i32),
+                NbtTag::Double(v) => Some(*v as i32),
+                _ => None,
+            })
+            .collect(),
+        _ => None,
+    }
+}
+
 #[must_use]
-pub const fn block_pos_from_tag(tag: &NbtTag) -> Option<BlockPos> {
-    let NbtTag::IntArray(values) = tag else {
-        return None;
-    };
+pub fn block_pos_from_tag(tag: &NbtTag) -> Option<BlockPos> {
+    let values = int_stream(tag)?;
     let &[x, y, z] = values.as_slice() else {
         return None;
     };
@@ -41,9 +63,7 @@ fn uuid_to_tag(uuid: Uuid) -> NbtTag {
 }
 
 fn uuid_from_tag(tag: &NbtTag) -> Option<Uuid> {
-    let NbtTag::IntArray(values) = tag else {
-        return None;
-    };
+    let values = int_stream(tag)?;
     let &[a, b, c, d] = values.as_slice() else {
         return None;
     };
