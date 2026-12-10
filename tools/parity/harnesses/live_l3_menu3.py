@@ -17,6 +17,7 @@ NAME = "live_l3_menu3"
 AREA = "L3 block editor edit packets (live, bot)"
 SERVER_PROPS = {"enable-command-block": "true", "broadcast-console-to-ops": "false"}
 RULES = dict(difficulty="normal", time=6000, command_blocks_work=True, send_command_feedback=False)
+L.PHASE_ALIGN = 80          # the beacon pulse is keyed to the game time (% 80): both servers start tick 0 on a multiple of 80
 floor = B.floor
 
 
@@ -139,9 +140,8 @@ def menu08_beacon_crafter(S):
     `set_beacon` selects speed as primary effect (payment consumed, `primary_effect` stored); a second `set_beacon` without payment
     disconnects; the 80 tick pulse applies the effect. A crafter: `container_slot_state_changed` disables and re-enables grid slots
     (`disabled_slots`), including slot 9 (result) and a stale container id."""
-    # The pyramid level is computed on a game time multiple of 80, at a different scenario tick on each server (the Pumpkin
-    # world starts at the saved game time of the finished vanilla run). Every interaction therefore waits `T0` ticks: an
-    # effect chosen while the level is still 0 is invalid and gets the player disconnected (both servers).
+    # The pyramid level is computed on a game time multiple of 80 (`L.PHASE_ALIGN` puts tick 0 on one on both servers). Every
+    # interaction waits `T0` ticks: an effect chosen while the level is still 0 is invalid and gets the player disconnected.
     T0 = 82
     S.rules(**RULES)
     floor(S)
@@ -167,13 +167,10 @@ def menu08_beacon_crafter(S):
     # a second choice without a payment item: vanilla disconnects (`BeaconMenu.updateEffects` returns false)
     B.use_on(S, a, T0 + 99, 0, 0, 3)
     S.at(T0 + 102, lambda T: T.bot(a).send("set_beacon", _w().bool(True).varint(0).bool(False).bytes()))
-    R200 = "D200 (draft): the 80 tick beacon pulse of the vanilla server never gave the bot the speed effect (probe: Levels and primary_effect equal on both servers at tick 100)"
-    S.watch(a, None, "effects", known=R200)
+    S.watch(a, None, "effects")
     S.watch(a, None,
             events=("block_entity_data", "set_container_slot", "container_set_data", "update_mob_effect", "sound", "disconnect"), event_ignore=("state", "pitch", "seed"),
-            event_shift=6,   # the 80 tick pulse (level update, activate sound) is 1-5 ticks apart per run (D174 family)
-            event_known=[("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0"),
-                         ("update_mob_effect", R200)])
+            event_known=[("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0")])
     S.watch(a, None, "slot.0", mode="final")
     # probes: the beacon's `Levels` and whether `primary_effect` is stored, read by a command at tick 100 (zombie AbsorptionAmount)
     BX, BY, BZ = S.abs(0, 0, 3)
