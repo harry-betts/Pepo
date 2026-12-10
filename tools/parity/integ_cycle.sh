@@ -13,13 +13,16 @@
 set -u
 MAIN=$(cd "$(dirname "$0")/../.." && pwd)
 WT=$(cd "$MAIN/.." && pwd)/wt-integ
-N=${1:-4}
+N=${1:-8}
 Q=$MAIN/.local/parity/queue
 sha=$(git -C "$MAIN" rev-parse --short HEAD)
 TAG=integ_$sha
 [ -d "$WT" ] || { git -C "$MAIN" worktree add --detach "$WT" HEAD && ln -s "$MAIN/.local" "$WT/.local"; } || exit 1
 git -C "$WT" checkout -q --detach "$sha" || exit 1
 cd "$WT" || exit 1
+# committed Python must parse: a broken shared module (live_lib.py) fails every harness in seconds and wastes the cycle
+bad=$(for f in tools/parity/*.py tools/parity/harnesses/*.py; do python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" 2>/dev/null || echo "$f"; done)
+[ -z "$bad" ] || { echo "PYTHON SYNTAX ERROR on committed $sha: $bad"; exit 1; }
 echo "$(date +%H:%M) $TAG build"
 CARGO_TARGET_DIR=$WT/target CARGO_JOBS=${CARGO_JOBS:-8} tools/parity/cargo_locked.sh build --profile parity -p pumpkin -p pumpkin-parity \
   > "$Q/${TAG}_build.log" 2>&1 || { echo "BUILD FAILED on committed $sha"; grep -E "^error" -A6 "$Q/${TAG}_build.log" | head -30; exit 1; }
