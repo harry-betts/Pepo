@@ -80,11 +80,12 @@ def biom06_fire_support(S):
     S.rules(**dict(RULES, random_tick_speed=0))
     floor(S)
     S.bot("Qf", 0.5, 0, -2.5)
+    # a solid floor around the fires: a source over air only flows down, and a flow only heads for the nearest hole
+    # (`FlowingFluid.getSpread`), so without it the water never reaches the fire next to it
+    S.fill(-2, 0, 0, 8, 0, 6, "stone")
     for x, base, fire in ((0, "netherrack", "fire"), (3, "netherrack", "fire"), (6, "soul_soil", "soul_fire")):
         S.block(x, 0, 3, base)
         S.block(x, 1, 3, fire)
-    # the water cell needs a floor: a source over air only flows down (`FlowingFluid.spread`), it would never reach the fire
-    S.block(4, 0, 3, "stone")
     cmd_at(S, 6, "setblock ~ ~ ~3 minecraft:air")
     cmd_at(S, 6, "setblock ~4 ~1 ~3 minecraft:water")
     cmd_at(S, 6, "setblock ~6 ~ ~3 minecraft:stone")
