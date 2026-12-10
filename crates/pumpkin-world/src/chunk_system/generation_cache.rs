@@ -388,6 +388,37 @@ impl GenerationCache for Cache {
         }
     }
 
+    fn set_block_state_bulk_section(&mut self, pos: &Vector3<i32>, block_state: &BlockState) {
+        let dx = (pos.x >> 4) - self.x;
+        let dz = (pos.z >> 4) - self.z;
+        if !(dx < self.size && dz < self.size && dx >= 0 && dz >= 0) {
+            return;
+        }
+        match &mut self.chunks[(dx * self.size + dz) as usize] {
+            // `BulkSectionAccess` writes the full neighbour's real section (no heightmap update, like vanilla's
+            // `LevelChunkSection.setBlockState`); mark the chunk dirty so the spill is saved.
+            Chunk::Level(data) => {
+                let y_rel = pos.y - data.section.min_y;
+                if y_rel < 0 {
+                    return;
+                }
+                let written = data.section.set_block_if_no_heightmap_update(
+                    (pos.x & 15) as usize,
+                    y_rel as usize,
+                    (pos.z & 15) as usize,
+                    block_state.id,
+                    |_| true,
+                );
+                if written.is_some_and(|old| old != block_state.id) {
+                    data.dirty.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
+            Chunk::Proto(data) => {
+                data.set_block_state(pos.x, pos.y, pos.z, block_state);
+            }
+        }
+    }
+
     fn add_block_entity(&mut self, pos: &Vector3<i32>, nbt: NbtCompound) {
         let dx = (pos.x >> 4) - self.x;
         let dz = (pos.z >> 4) - self.z;
