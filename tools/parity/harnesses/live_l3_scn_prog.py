@@ -120,8 +120,9 @@ def prog01_remaining_triggers(S):
     act(30, 2, "golden_apple", lambda T: (T.bot(bot).look(0, -30), T.bot(bot).use_item()))
     act(80, 3, "iron_sword", lambda T: (T.bot(bot).look_at_entity(T.eid(zombie)), T.bot(bot).attack(T.eid(zombie))))
     S.cmd("damage %s 1000 minecraft:player_attack by {bot:Pb}" % U(zombie), tick=90)
-    S.block(5, -1, 2, "water")
-    act(94, 4, "bucket", lambda T: (T.bot(bot).look_at(S.ox + 5.5, L.Y0 - .1, S.oz + 2.5), T.bot(bot).use_item()))
+    # the water within the 4.5 block interaction range (at (5, -1, 2) it was 5.3 away: never filled on vanilla)
+    S.block(2, -1, -1, "water")
+    act(94, 4, "bucket", lambda T: (T.bot(bot).look_at(S.ox + 2.5, L.Y0 - .1, S.oz - 0.5), T.bot(bot).use_item()))
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~ cobweb", tick=100)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~ ~ ~ air", tick=106)
     S.block(0, 0, -3, "red_bed[part=foot,facing=north]")
@@ -137,6 +138,9 @@ def prog01_remaining_triggers(S):
     S.block(-8, 0, 3, "target")
     ints = "[I;%s]" % ",".join(str(int(bot.uuid[i:i + 8], 16) - (1 << 32 if int(bot.uuid[i], 16) >= 8 else 0)) for i in range(0, 32, 8))
     S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~-7.5 ~.5 ~1 {Motion:[0d,0d,1.5d],Owner:%s}" % ints, tick=144)
+    # did the arrow hit the target block (an arrow powers it for 20 ticks)? must=False: a diagnostic of the target_hit row
+    B.store_probe(S, 147, "success", "if block {x} {y} {z} minecraft:target[power=0]".format(
+        x=S.ox - 8, y=L.Y0, z=S.oz + 3))
     for k in ("bred", "target"):
         has(S, 280, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k)
     for k in ("hook", "chan", "interact", "enter", "bed", "consume", "use", "hurt", "killed", "bucket", "shear"):
@@ -155,6 +159,8 @@ def prog01_wind_charge_fall(S):
     for i, h in enumerate((1.5, 3.0, 4.5, 6.0, 7.5, 9.0, 10.0, 9.5, 8.5)):
         S.at(12 + i, lambda T, h=h: T.bot(bot).move(x=X, y=Y + h, z=Z, on_ground=False))
     S.at(22, lambda T: T.bot(bot).move(x=X, y=Y, z=Z, on_ground=True))
+    # the wind charge's explosion reached the bot (`onExplosionHit` stores the impact position) before it rises
+    has(S, 10, "if data entity {bot:Pg} current_explosion_impact_pos")
     has(S, 40, "if entity @a[name={bot:Pg},advancements={minecraft:adventure/who_needs_rockets=true}]")
 
 
@@ -241,8 +247,11 @@ def prog01_brew_trade_eye_crafter(S):
     allay = S.summon("allay", 3.5, 0, 0.5, "PersistenceRequired:1b,Silent:1b")
     give(S, bot, "hotbar.2", "apple", tick=36)
     S.at(38, lambda T: (T.bot(bot).hotbar(2), T.bot(bot).look_at_entity(T.eid(allay)), T.bot(bot).interact(T.eid(allay))))
-    give(S, bot, "hotbar.3", "apple", tick=42)
-    S.at(44, lambda T: (T.bot(bot).hotbar(3), T.bot(bot).look_at_entity(T.eid(allay)), T.bot(bot).drop()))
+    # the bot's thrown copy lands on the allay with no pickup delay (`Thrower` = the bot): the allay (holding an apple, the bot
+    # its liked player) picks it up (`thrown_item_picked_up_by_entity`) and later throws it to the bot (`_by_player`)
+    ints = "[I;%s]" % ",".join(str(int(bot.uuid[i:i + 8], 16) - (1 << 32 if int(bot.uuid[i], 16) >= 8 else 0)) for i in range(0, 32, 8))
+    S.cmd("execute as %s at @s run summon item ~ ~ ~ {Item:{id:\"minecraft:apple\",count:1},PickupDelay:0s,Thrower:%s}" % (U(allay), ints),
+          tick=44)
     for k in ("potion", "trade", "crafter", "to_entity", "to_player", "ender"):
         has(S, 200, "if entity @a[name={bot:Ph},advancements={scn:%s=true}]" % k, must=k != "ender")
 
@@ -250,13 +259,15 @@ def prog01_brew_trade_eye_crafter(S):
 def prog01_hero_of_the_village(S):
     """PROG-01 / ENTITY-10 `hero_of_the_village`: the `entity10_raid_victory_by_commands` raid, every raider killed with player
     attributed damage, so the bot is a hero when the raid is won (trigger, effect and `raid_win` statistic)."""
-    S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
+    # time 5000: a server run of its own (as `entity10_raid_victory_by_commands`): waves spawn up to 98 blocks out, on the
+    # platforms of neighbouring scenarios, and the kill radius must reach them
+    S.rules(difficulty="normal", time=5000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100)
     bot = E._village_for_raid(S)
     obj = f"hw{S.idx}"
     S.cmd(f"scoreboard objectives add {obj} minecraft.custom:minecraft.raid_win", tick=1)
     n = E.bn(S, bot)
     for t in range(1100, 3600, 20):
-        S.cmd("execute positioned {x0} {y0} {z0} as @e[type=#minecraft:raiders,distance=..100] run damage @s 1000 "
+        S.cmd("execute positioned {x0} {y0} {z0} as @e[type=#minecraft:raiders,distance=..120] run damage @s 1000 "
               "minecraft:player_attack by {bot:%s}" % n, tick=t)
     has(S, 3590, "if entity @a[name={bot:%s},advancements={scn:hero=true}]" % n)
     has(S, 3592, "if entity @a[name={bot:%s},nbt={active_effects:[{id:\"minecraft:hero_of_the_village\"}]}]" % n)

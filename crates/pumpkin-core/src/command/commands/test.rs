@@ -266,12 +266,96 @@ const ERROR_NO_TESTS_TO_CLEAR: CommandErrorType<0> = CommandErrorType::new(
     java::COMMANDS_TEST_CLEAR_ERROR_NO_TESTS,
 );
 
-/// `test clearall`: Pumpkin keeps no test structures, so there is nothing to clear.
+/// `test clearall [radius]` (vanilla `TestCommand.clear` with `TestFinder.allNearby`): every test instance block (point of
+/// interest `test_instance`) within the radius (default 250, at most 1024) of the source: its test box is cleared to air,
+/// its barriers removed and the block destroyed; fails with `no_tests` when there is none.
 struct ClearAllExecutor;
 
+const ARG_RADIUS: &str = "radius";
+const DEFAULT_CLEAR_RADIUS: i32 = 250;
+const MAX_CLEAR_RADIUS: i32 = 1024;
+
 impl CommandExecutor for ClearAllExecutor {
-    fn execute(&self, _context: &CommandContext) -> CommandExecutorResult {
-        Err(ERROR_NO_TESTS_TO_CLEAR.create_without_context())
+    fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
+        use crate::block::entities::test_instance_block::TestInstanceBlockBlockEntity;
+        use pumpkin_data::Block;
+        use pumpkin_data::poi_type::PoiType;
+        use pumpkin_util::math::position::BlockPos;
+        use pumpkin_world::poi::Occupancy;
+        use pumpkin_world::world::BlockFlags;
+
+        let radius = if context.arguments.contains_key(ARG_RADIUS) {
+            IntegerArgumentType::get(context, ARG_RADIUS)?.clamp(0, MAX_CLEAR_RADIUS)
+        } else {
+            DEFAULT_CLEAR_RADIUS
+        };
+        stop_game_tests();
+        let world = context.world().clone();
+        let p = context.source.position;
+        let center = BlockPos::new(p.x.floor() as i32, p.y.floor() as i32, p.z.floor() as i32);
+        let records = world
+            .portal_poi
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_records_in_range(
+                &|poi_type: PoiType| poi_type == PoiType::TestInstance,
+                center,
+                radius,
+                Occupancy::Any,
+            );
+        let mut cleared = 0;
+        for record in records {
+            let Some(entity) = world.get_block_entity(&record.pos) else {
+                continue;
+            };
+            let Some(test) = entity
+                .as_any()
+                .downcast_ref::<TestInstanceBlockBlockEntity>()
+            else {
+                continue;
+            };
+            let size = test.read_data().size;
+            let start = test.structure_pos(0);
+            let (lo, hi) = (
+                BlockPos::new(start.0.x, start.0.y, start.0.z),
+                BlockPos::new(
+                    start.0.x + size[0].max(1) - 1,
+                    start.0.y + size[1].max(1) - 1,
+                    start.0.z + size[2].max(1) - 1,
+                ),
+            );
+            for x in lo.0.x..=hi.0.x {
+                for y in lo.0.y..=hi.0.y {
+                    for z in lo.0.z..=hi.0.z {
+                        world.set_block_state(
+                            &BlockPos::new(x, y, z),
+                            Block::AIR.default_state.id,
+                            BlockFlags::NOTIFY_ALL,
+                        );
+                    }
+                }
+            }
+            test.remove_barriers(&world);
+            world.remove_block_entity(&record.pos);
+            world.set_block_state(
+                &record.pos,
+                Block::AIR.default_state.id,
+                BlockFlags::NOTIFY_ALL,
+            );
+            cleared += 1;
+        }
+        if cleared == 0 {
+            return Err(ERROR_NO_TESTS_TO_CLEAR.create_without_context());
+        }
+        context.source.send_feedback(
+            pumpkin_macros::translate_cross!(
+                java::COMMANDS_TEST_CLEAR_SUCCESS,
+                java::COMMANDS_TEST_CLEAR_SUCCESS,
+                TextComponent::text(cleared.to_string()),
+            ),
+            true,
+        );
+        Ok(cleared)
     }
 }
 
@@ -452,7 +536,11 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         ),
                 ),
             )
-            .then(literal("clearall").executes(ClearAllExecutor)),
+            .then(
+                literal("clearall").executes(ClearAllExecutor).then(
+                    argument(ARG_RADIUS, IntegerArgumentType::any()).executes(ClearAllExecutor),
+                ),
+            ),
     );
 }
 
