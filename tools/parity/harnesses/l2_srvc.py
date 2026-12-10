@@ -416,7 +416,7 @@ def run(lab, fresh, show):
     out.mkdir(parents=True, exist_ok=True)
     perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
     skip_b = bool(os.environ.get("L2SRVC_SKIP_B"))
-    key = lab.sha(lab.jar_id(), Path(so.__file__).read_text(), Path(__file__).read_text())[:16]
+    key = lab.sha(lab.jar_id(), Path(so.__file__).read_text(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     if cache.exists() and not fresh:
         c = json.loads(cache.read_text())
