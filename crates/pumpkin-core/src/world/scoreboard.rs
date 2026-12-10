@@ -330,7 +330,9 @@ impl Scoreboard {
 
     /// Vanilla `ServerScoreboard.trackedObjectives`: an objective is known to the clients while a slot displays it.
     fn is_objective_tracked(&self, name: &str) -> bool {
-        self.display_slots.values().any(|objective| objective == name)
+        self.display_slots
+            .values()
+            .any(|objective| objective == name)
     }
 
     /// Vanilla `ServerScoreboard.getStartTrackingPackets` (objective, then its display slots are sent by the caller,
@@ -680,8 +682,14 @@ impl Scoreboard {
         // Vanilla `Scoreboard.resetSinglePlayerScore`: a holder left without any score is removed as a whole
         // (`onPlayerRemoved`: reset packet without objective while any objective is displayed), otherwise
         // `onPlayerScoreRemoved` (reset packet naming the objective, only for a displayed objective).
-        let holder_has_scores = self.scores.values().any(|scores| scores.contains_key(entity_name));
-        let objective_tracked = self.display_slots.values().any(|name| name == objective_name);
+        let holder_has_scores = self
+            .scores
+            .values()
+            .any(|scores| scores.contains_key(entity_name));
+        let objective_tracked = self
+            .display_slots
+            .values()
+            .any(|name| name == objective_name);
         let objective = if holder_has_scores {
             if !objective_tracked {
                 return;
@@ -820,17 +828,27 @@ impl Scoreboard {
         team_name: &str,
         player: String,
     ) {
-        let Some(team) = self.teams.get_mut(team_name) else {
+        if !self.teams.contains_key(team_name) {
             warn!(
                 "Tried to add player to Team which does not exist, {}",
                 team_name
             );
             return;
-        };
-
-        if team.players.contains(&player) {
-            return;
         }
+
+        // vanilla `Scoreboard.addPlayerToTeam`: a player on a team (this one included) leaves it first, which the
+        // clients are told (`REMOVE` then `ADD`)
+        let current = self
+            .teams
+            .iter()
+            .find(|(_, team)| team.players.contains(&player))
+            .map(|(name, _)| name.clone());
+        if let Some(current) = current {
+            self.remove_player_from_team(target, &current, &player);
+        }
+        let Some(team) = self.teams.get_mut(team_name) else {
+            return;
+        };
 
         target.send_je(&CSetPlayerTeam {
             team_name: team_name.to_string(),
@@ -1028,13 +1046,19 @@ impl Scoreboard {
         let c = tag.extract_compound()?;
         match c.get_string("type")?.trim_start_matches("minecraft:") {
             "blank" => Some(NumberFormat::Blank),
-            "fixed" => c.get("value").map(|v| NumberFormat::Fixed(TextComponent::from_nbt(v))),
+            "fixed" => c
+                .get("value")
+                .map(|v| NumberFormat::Fixed(TextComponent::from_nbt(v))),
             "styled" => {
                 let mut styled = c.clone();
                 styled.child_tags.remove("type");
                 styled.put_string("text", String::new());
                 Some(NumberFormat::Styled(
-                    TextComponent::from_nbt(&NbtTag::Compound(styled)).0.style.as_ref().clone(),
+                    TextComponent::from_nbt(&NbtTag::Compound(styled))
+                        .0
+                        .style
+                        .as_ref()
+                        .clone(),
                 ))
             }
             _ => None,
@@ -1288,7 +1312,8 @@ pub struct ScoreboardObjective {
 /// Set (and never cleared) once any objective with a player-stat criterion (`health`, `food`, `air`, `armor`, `xp`,
 /// `level`) has been created: lets `Player::tick_health` skip the scoreboard lock and the stat reads on servers that
 /// never used those criteria.
-static STAT_CRITERION_USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static STAT_CRITERION_USED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// Whether an objective with a player-stat criterion may exist.
 #[must_use]
@@ -1306,7 +1331,10 @@ impl ScoreboardObjective {
         criterion: impl Into<String>,
     ) -> Self {
         let criterion = criterion.into();
-        if matches!(criterion.as_str(), "health" | "food" | "air" | "armor" | "xp" | "level") {
+        if matches!(
+            criterion.as_str(),
+            "health" | "food" | "air" | "armor" | "xp" | "level"
+        ) {
             STAT_CRITERION_USED.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         Self {

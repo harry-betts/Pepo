@@ -239,6 +239,10 @@ static VANILLA_CONDITIONS_CACHE: std::sync::LazyLock<
 pub struct DynamicAdvancement {
     pub advancement: &'static Advancement,
     pub conditions: HashMap<&'static str, Arc<predicate::CriterionConditions>>,
+    /// `rewards.loot` (loot table ids) and `rewards.function`: the static `AdvancementReward` only carries experience
+    /// and recipes.
+    pub loot: Vec<String>,
+    pub function: Option<String>,
 }
 
 static DYNAMIC_ADVANCEMENTS: std::sync::RwLock<Vec<DynamicAdvancement>> =
@@ -392,26 +396,44 @@ fn build_dynamic_advancement(
         criteria: Box::leak(criteria.into_boxed_slice()),
         criteria_definitions: Box::leak(criteria_definitions.into_boxed_slice()),
     }));
+    let loot = match val.get("rewards").and_then(|r| r.get("loot")) {
+        Some(serde_json::Value::Array(a)) => a
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(ToString::to_string)
+            .collect(),
+        Some(serde_json::Value::String(s)) => vec![s.clone()],
+        _ => Vec::new(),
+    };
+    let function = val
+        .get("rewards")
+        .and_then(|r| r.get("function"))
+        .and_then(serde_json::Value::as_str)
+        .map(ToString::to_string);
     Some(DynamicAdvancement {
         advancement,
         conditions,
+        loot,
+        function,
     })
 }
 
 /// Replaces the data pack advancement set (called when data packs are (re)loaded). Ids that are built-in
 /// advancements are skipped.
 pub fn install_dynamic_advancements(
-    defs: &HashMap<
-        String,
-        crate::data::datapack::advancement_loader::DynamicAdvancementDefinition,
-    >,
+    defs: &HashMap<String, crate::data::datapack::advancement_loader::DynamicAdvancementDefinition>,
 ) {
     let mut built: Vec<DynamicAdvancement> = defs
         .values()
         .filter(|d| Advancement::from_minecraft_name(&d.id).is_none())
         .filter_map(build_dynamic_advancement)
         .collect();
-    built.sort_by(|a, b| a.advancement.id.to_string().cmp(&b.advancement.id.to_string()));
+    built.sort_by(|a, b| {
+        a.advancement
+            .id
+            .to_string()
+            .cmp(&b.advancement.id.to_string())
+    });
     *DYNAMIC_ADVANCEMENTS
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = built;
@@ -796,7 +818,11 @@ impl PlayerAdvancement {
         // pack advancement gets a progress entry and goes out with its progress once it becomes visible.
         let mut done_flags: Vec<bool> = Vec::with_capacity(dynamics.len());
         for d in &dynamics {
-            done_flags.push(self.progress.get_mut_or_start_progress(d.advancement).is_done());
+            done_flags.push(
+                self.progress
+                    .get_mut_or_start_progress(d.advancement)
+                    .is_done(),
+            );
         }
         fn eval(
             idx: usize,
@@ -928,9 +954,77 @@ impl PlayerAdvancement {
 
     /// Grants the rewards (like experience) associated with completing an advancement.
     pub fn grant_reward(player: &Arc<Player>, reward: &'static AdvancementReward) {
+        Self::grant_reward_of(player, None, reward);
+    }
+
+    /// Vanilla `AdvancementRewards.grant`: experience, the loot tables' items (into the inventory, else dropped at
+    /// the player with no pickup delay, for them only), recipes, then the function run as the player (permission 2,
+    /// output suppressed).
+    fn grant_reward_of(
+        player: &Arc<Player>,
+        advancement: Option<&'static Advancement>,
+        reward: &'static AdvancementReward,
+    ) {
+        let extras = advancement.and_then(|a| {
+            DYNAMIC_ADVANCEMENTS
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .find(|d| std::ptr::eq(d.advancement, a))
+                .map(|d| (d.loot.clone(), d.function.clone()))
+        });
         player.add_experience_points(reward.experience);
+        let server = player.world().server.upgrade();
+        if let (Some((loot, _)), Some(server)) = (&extras, &server) {
+            for table_id in loot {
+                let key = if table_id.contains(':') {
+                    table_id.clone()
+                } else {
+                    format!("minecraft:{table_id}")
+                };
+                let Some(table) = server.datapack_manager.get_loot_table(&key) else {
+                    continue;
+                };
+                let world = player.world();
+                let params = crate::world::loot::LootContextParameters {
+                    world: Some(&world),
+                    this_entity: Some(player.as_ref()),
+                    position: Some(player.get_entity().pos.load()),
+                    ..Default::default()
+                };
+                let seed: i64 = rand::random();
+                for mut stack in
+                    crate::world::loot::generate_loot_from_handle(&table, seed, &params)
+                {
+                    if player.inventory().insert_stack_anywhere(&mut stack) && stack.is_empty() {
+                        let entity = player.get_entity();
+                        world.play_sound_fine(
+                            pumpkin_data::sound::Sound::EntityItemPickup,
+                            pumpkin_data::sound::SoundCategory::Players,
+                            &entity.pos.load(),
+                            0.2,
+                            ((rand::random::<f32>() - rand::random::<f32>()) * 0.7 + 1.0) * 2.0,
+                        );
+                    } else if !stack.is_empty() {
+                        player
+                            .throw_item(stack, 0)
+                            .set_target(Some(player.gameprofile.id));
+                    }
+                }
+            }
+        }
         if !reward.recipes.is_empty() {
             player.award_recipes(reward.recipes.iter().copied());
+        }
+        if let (Some((_, Some(function))), Some(server)) = (&extras, &server) {
+            let mut source = player.get_command_source(server);
+            source.silent = true;
+            if let Err(err) = server
+                .datapack_manager
+                .execute_function(server, &source, function)
+            {
+                tracing::warn!("advancement reward function {function} failed: {err}");
+            }
         }
     }
 
@@ -990,7 +1084,7 @@ impl PlayerAdvancement {
                 );
             server.plugin_manager.fire_blocking(&server, &mut event);
         }
-        Self::grant_reward(player, advancement.reward);
+        Self::grant_reward_of(player, Some(advancement), advancement.reward);
         // Every vanilla recipe advancement rewards the recipe of its `has_the_recipe` criterion; the generated table
         // lost that reward for part of them (stonecutting, `*_from_*`), so derive it from the criterion.
         if advancement.reward.recipes.is_empty() {
@@ -1129,7 +1223,9 @@ fn parse_advancement_time(text: &str) -> Option<SystemTime> {
     let zone_secs = zone
         .get(1..5)
         .and_then(|z| z.parse::<i64>().ok())
-        .map_or(0, |hhmm| (hhmm / 100 * 3600 + hhmm % 100 * 60) * if zone.starts_with('-') { -1 } else { 1 });
+        .map_or(0, |hhmm| {
+            (hhmm / 100 * 3600 + hhmm % 100 * 60) * if zone.starts_with('-') { -1 } else { 1 }
+        });
     let secs = days * 86_400 + hour * 3600 + minute * 60 + second - zone_secs;
     u64::try_from(secs)
         .ok()
@@ -1156,9 +1252,7 @@ impl Serialize for PlayerAdvancement {
             let criteria: std::collections::BTreeMap<&str, String> = progress
                 .criteria
                 .iter()
-                .filter_map(|(name, c)| {
-                    c.0.map(|t| (&**name, format_advancement_time(t)))
-                })
+                .filter_map(|(name, c)| c.0.map(|t| (&**name, format_advancement_time(t))))
                 .collect();
             map.serialize_entry(
                 &advancement.id,
@@ -1314,7 +1408,10 @@ mod tests {
         assert!(!content.is_empty(), "Saved file should not be empty");
         let json: serde_json::Value =
             serde_json::from_str(&content).expect("Saved content should be valid JSON");
-        assert!(json.get("DataVersion").is_some_and(serde_json::Value::is_number));
+        assert!(
+            json.get("DataVersion")
+                .is_some_and(serde_json::Value::is_number)
+        );
         let key = serde_json::to_value(&Advancement::STORY_ROOT.id).unwrap();
         assert!(
             json[key.as_str().unwrap()]["criteria"]["crafting_table"].is_string(),
