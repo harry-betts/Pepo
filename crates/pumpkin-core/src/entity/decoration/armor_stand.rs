@@ -343,10 +343,22 @@ impl ArmorStandEntity {
         }
     }
 
-    /// Vanilla `ArmorStand.brokenByAnything`: the break sound and every worn item.
+    /// Vanilla `ArmorStand.brokenByAnything`: the break sound, `dropAllDeathLoot` and every worn item.
     fn broken_by_anything(&self) {
         let entity = self.get_entity();
         Self::on_break(entity);
+        // `dropAllDeathLoot` -> `dropFromLootTable`: `entities/armor_stand` is empty but draws its random sequence (created
+        // in the level's `RandomSequences` on first use)
+        if self.living_entity.should_drop_loot() {
+            let world = entity.world.load();
+            let params = crate::world::loot::LootContextParameters {
+                world: Some(&world),
+                this_entity: Some(self),
+                position: Some(entity.pos.load()),
+                ..Default::default()
+            };
+            self.living_entity.drop_loot(self, &params);
+        }
         let worn: Vec<ItemStack> = self
             .living_entity
             .entity_equipment
@@ -423,18 +435,9 @@ impl EntityBase for ArmorStandEntity {
             nbt.put_bool("Marker", true);
         }
 
-        // Vanilla omits `Pose` while every part is at its default.
-        let pose = self.pack_rotation();
-        let default = PackedRotation::default();
-        if pose.head != default.head
-            || pose.body != default.body
-            || pose.left_arm != default.left_arm
-            || pose.right_arm != default.right_arm
-            || pose.left_leg != default.left_leg
-            || pose.right_leg != default.right_leg
-        {
-            nbt.put("Pose", pose);
-        }
+        // Vanilla `ArmorStand.addAdditionalSaveData` stores `Pose` unconditionally; the codec leaves out the parts at their
+        // default, so a default stand saves `Pose:{}`.
+        nbt.put("Pose", self.pack_rotation());
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {

@@ -3660,7 +3660,7 @@ impl LivingEntity {
         }
     }
 
-    fn drop_loot(&self, dyn_self: &dyn EntityBase, params: &LootContextParameters) {
+    pub(crate) fn drop_loot(&self, dyn_self: &dyn EntityBase, params: &LootContextParameters) {
         let mob = dyn_self
             .get_mob()
             .map(crate::entity::mob::Mob::get_mob_entity);
