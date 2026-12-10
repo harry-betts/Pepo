@@ -68,6 +68,9 @@ def conn08_block_batching(S):
     cmd_at(S, 22, "setblock ~2 ~ ~6 minecraft:chest")
     cmd_at(S, 26, "setblock ~4 ~ ~6 minecraft:glowstone")
     S.watch(bot, None, events=("block_update", "section_blocks_update", "block_entity_data"))
+    # only the scenario's own cells: fluids flowing in the natural terrain around the arena (springs, waterfalls whose
+    # phase depends on when each chunk loaded) are noise; the positions inside a section packet are compared as a set
+    S.near_events = 16
     S.ticks_override = 34
 
 

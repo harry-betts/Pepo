@@ -8981,19 +8981,13 @@ impl World {
         let block_entity_nbt = Self::java_update_tag(block_entity.as_ref());
         let entity_id = block_entity.resource_location().to_string();
 
-        if let Some(nbt) = &block_entity_nbt {
-            let bytes = pumpkin_nbt::Nbt::from(nbt.clone()).write_unnamed();
-            self.broadcast_to_chunk(
-                chunk_pos,
-                &CBlockEntityData::new(
-                    block_entity.get_position(),
-                    VarInt(block_entity.get_id() as i32),
-                    bytes.as_ref().into(),
-                ),
-            );
-        }
-
         let state = self.get_block_state(&block_pos);
+        // vanilla never sends block entity data when a block entity is set: the cell goes through `ChunkHolder.blockChanged`
+        // and `broadcastChanges` sends the block update with the entity's update tag once, at the end of the tick (a sign
+        // placed by `/setblock` with NBT is one `block_entity_data` carrying the loaded text, not one per write)
+        if block_entity_nbt.is_some() {
+            self.register_block_change(block_pos, state.id);
+        }
         if let Some(data) = bedrock_chest_block_actor(state.id, block_pos)
             .or_else(|| block_entity.bedrock_block_actor_data(state.id))
         {
