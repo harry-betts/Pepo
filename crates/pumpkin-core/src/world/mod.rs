@@ -8433,6 +8433,18 @@ impl World {
         })
     }
 
+    /// Vanilla `ServerLevel.isPositionEntityTicking`: the block's chunk is loaded and entity ticking (forced or within a
+    /// player's simulation distance).
+    #[must_use]
+    pub fn is_position_entity_ticking(&self, pos: &BlockPos) -> bool {
+        let chunk = Vector2::new(pos.0.x >> 4, pos.0.z >> 4);
+        self.active_chunks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&chunk)
+            && self.level.is_chunk_loaded(&chunk)
+    }
+
     /// Whether `pos` lies in a piece of a generated structure from the `structures` tag.
     #[must_use]
     pub fn has_structure_piece_at(
