@@ -59,6 +59,15 @@ impl CExplosion {
     }
 }
 
+/// A current particle type id as the client's version numbers it.
+fn particle_for(version: JavaMinecraftVersion, id: i32) -> Result<VarInt, crate::ser::WritingError> {
+    let mapped = crate::java::multiversion::registry(version, "particle_type", id);
+    if mapped < 0 {
+        return Err(crate::ser::WritingError::UnsupportedVersion(version));
+    }
+    Ok(VarInt(mapped))
+}
+
 impl ClientPacket for CExplosion {
     fn write_packet_data(
         &self,
@@ -88,20 +97,29 @@ impl ClientPacket for CExplosion {
                 Ok(())
             })?;
 
-            write.write_var_int(&self.particle)?;
+            // Particle and sound ids are the client's own (they moved between 26.1, 26.2 and 26.3).
+            write.write_var_int(&particle_for(*version, self.particle.0)?)?;
 
-            crate::IdOr::<crate::SoundEvent>::write(&self.sound, &mut write, |w, e| {
+            let sound = crate::java::multiversion::sound_event(*version, &self.sound);
+            crate::IdOr::<crate::SoundEvent>::write(&sound, &mut write, |w, e| {
                 w.write_string(&e.sound_name)?;
                 w.write_option(&e.range, |w2, r| w2.write_f32_be(*r))
             })?;
 
-            if *version >= JavaMinecraftVersion::V_26_3 && self.default_block_particles {
+            // The block particle pool (`WeightedList<ExplosionParticleInfo>`) has the same layout since 1.21.9.
+            if *version >= JavaMinecraftVersion::V_1_21_9 && self.default_block_particles {
                 write.write_var_int(&VarInt(2))?;
-                write.write_var_int(&VarInt(pumpkin_data::particle::Particle::Poof as i32))?;
+                write.write_var_int(&particle_for(
+                    *version,
+                    pumpkin_data::particle::Particle::Poof as i32,
+                )?)?;
                 write.write_f32_be(0.5)?;
                 write.write_f32_be(1.0)?;
                 write.write_var_int(&VarInt(1))?;
-                write.write_var_int(&VarInt(pumpkin_data::particle::Particle::Smoke as i32))?;
+                write.write_var_int(&particle_for(
+                    *version,
+                    pumpkin_data::particle::Particle::Smoke as i32,
+                )?)?;
                 write.write_f32_be(1.0)?;
                 write.write_f32_be(1.0)?;
                 write.write_var_int(&VarInt(1))?;
@@ -196,6 +214,13 @@ mod tests {
         let mut cursor = Cursor::new(bytes);
         cursor.seek(SeekFrom::Start(33)).unwrap();
         VarInt::decode(&mut cursor).unwrap()
+    }
+
+    #[test]
+    fn explosion_particle_id_follows_the_clients_version() {
+        // explosion_emitter: 29 in 26.3 and 26.2, 22 in 26.1 (26.1 lacks 7 particle types before it).
+        assert_eq!(encoded_particle_id(JavaMinecraftVersion::V_26_2), VarInt(29));
+        assert_eq!(encoded_particle_id(JavaMinecraftVersion::V_26_1), VarInt(22));
     }
 
     #[test]

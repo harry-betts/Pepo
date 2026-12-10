@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the wire-format oracle (oracle/MvWireOracle.java) against one vanilla version's server jar.
 
-  python3 tools/multiversion/wire.py <version> gen <out>
+  python3 tools/multiversion/wire.py <version> gen > <out>
   python3 tools/multiversion/wire.py <version> check <in>      (prints one result line per input line)
 
 The jar comes from the extractor cache (tools/multiversion/extract.py downloads it). Compiled classes are cached next

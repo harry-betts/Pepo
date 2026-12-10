@@ -25,10 +25,16 @@ impl SSpectateEntity {
 }
 
 impl<'a> ServerPacket<'a> for SSpectateEntity {
-    fn read(bytebuf: &mut &'a [u8], _version: &JavaMinecraftVersion) -> Result<Self, ReadingError> {
-        Ok(Self {
-            target: bytebuf.get_var_int()?,
-        })
+    fn read(bytebuf: &mut &'a [u8], version: &JavaMinecraftVersion) -> Result<Self, ReadingError> {
+        let raw = bytebuf.get_var_int()?;
+        // 26.1 (`spectate_entity`) always names an entity with a plain VAR_INT; 26.2 renamed the packet to
+        // `spectator_action` and made the target an OPTIONAL_VAR_INT (id + 1, 0 = none).
+        let target = if *version < JavaMinecraftVersion::V_26_2 {
+            VarInt(raw.0.wrapping_add(1))
+        } else {
+            raw
+        };
+        Ok(Self { target })
     }
 }
 
@@ -36,10 +42,14 @@ impl crate::ClientPacket for SSpectateEntity {
     fn write_packet_data(
         &self,
         mut write: impl std::io::Write,
-        _version: &JavaMinecraftVersion,
+        version: &JavaMinecraftVersion,
     ) -> Result<(), crate::ser::WritingError> {
         use crate::ser::NetworkWriteExt;
-        write.write_var_int(&self.target)?;
+        if *version < JavaMinecraftVersion::V_26_2 {
+            write.write_var_int(&VarInt(self.target.0.wrapping_sub(1)))?;
+        } else {
+            write.write_var_int(&self.target)?;
+        }
         Ok(())
     }
 }
@@ -50,6 +60,18 @@ mod tests {
     use crate::{
         ClientPacket, java::packet_decoder::TCPNetworkDecoder, packet::MultiVersionJavaPacket,
     };
+
+    #[test]
+    fn spectate_entity_of_26_1_is_a_plain_entity_id() -> Result<(), ReadingError> {
+        // 26.1 `ServerboundSpectateEntityPacket`: VAR_INT entity id, no "none" value.
+        for (bytes, id) in [(&[0x00][..], 0), (&[0x2a][..], 42)] {
+            let mut payload = bytes;
+            let packet = SSpectateEntity::read(&mut payload, &JavaMinecraftVersion::V_26_1)?;
+            assert_eq!(packet.target_entity_id(), Some(id));
+            assert!(payload.is_empty());
+        }
+        Ok(())
+    }
 
     #[test]
     fn spectator_click_without_target() -> Result<(), ReadingError> {

@@ -50,7 +50,12 @@ impl ClientPacket for CBlockEvent {
         write.write_block_pos(&self.location, version)?;
         write.write_u8(self.action_id)?;
         write.write_u8(self.action_parameter)?;
-        write.write_var_int(&self.block_type)?;
+        // The block type id is the client's own (the block registry grew in 26.2 and 26.3).
+        let block = crate::java::multiversion::registry(*version, "block", self.block_type.0);
+        if block < 0 {
+            return Err(crate::ser::WritingError::UnsupportedVersion(*version));
+        }
+        write.write_var_int(&VarInt(block))?;
         Ok(())
     }
 }

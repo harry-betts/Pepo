@@ -28,6 +28,7 @@ import net.minecraft.server.Bootstrap;
  *                  "ok", "same" (decodes fully; canonical re-encoding differs only by collection order),
  *                  "different <canonical hex>", "TRAILING<n>", "ERR <exception>", "MISSING" (no such packet here).
  *                  Chunk packets are also checked section by section with this version's block/biome palettes.
+ *   show <in>      same input as check; prints each decoded packet as text (registry entries by name).
  */
 public class MvWireOracle {
     static final int PER_PACKET = 6;
@@ -137,6 +138,7 @@ public class MvWireOracle {
         switch (a[0]) {
             case "gen" -> gen(out);
             case "check" -> check(a[1], out);
+            case "show" -> show(a[1], out);
             case "tables" -> tables(a[1], out);
             default -> throw new IllegalArgumentException(a[0]);
         }
@@ -257,6 +259,159 @@ public class MvWireOracle {
                 }
                 out.println(sb);
             }
+        }
+    }
+
+    /**
+     * show <in>: same input as check; prints the decoded packet's toString (one line, "ERR ..." when it does not
+     * decode). Holders, block states and item stacks print by name, so two versions' decodings of the same packet
+     * can be compared field by field (tools/multiversion/semantic.py).
+     */
+    static void show(String file, PrintStream out) throws Exception {
+        for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of(file))) {
+            if (l.isBlank()) continue;
+            String[] p = l.trim().split(" ");
+            String key = p[0] + " " + p[1];
+            ProtocolInfo info = infos.get(key);
+            Integer id = info == null ? null : ids.get(key).get(p[2]);
+            if (id == null) { out.println("MISSING"); continue; }
+            byte[] payload = p.length > 3 ? HexFormat.of().parseHex(p[3]) : new byte[0];
+            ByteBuf b = Unpooled.buffer();
+            new FriendlyByteBuf(b).writeVarInt(id);
+            b.writeBytes(payload);
+            try {
+                Object pk = info.codec().decode(b);
+                out.println(describe(pk).replace('\n', ' '));
+            } catch (Throwable t) {
+                out.println("ERR " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).replace('\n', ' '));
+            }
+        }
+    }
+
+    /** toString with record components expanded and particle types named (they print as object ids otherwise). */
+    static String describe(Object o) {
+        if (o == null) return "null";
+        if (o instanceof byte[] bytes) return HexFormat.of().formatHex(bytes);
+        if (o instanceof net.minecraft.core.particles.ParticleOptions po) {
+            var key = BuiltInRegistries.PARTICLE_TYPE.getKey(po.getType());
+            String s = String.valueOf(o);
+            if (s.contains("@") && po != (Object) po.getType()) {
+                // Options with contents (a block state, an item stack, a colour): their fields.
+                String f = fields(o);
+                s = f.endsWith("[]") ? "" : f;
+            }
+            if (s.contains("@")) s = "";
+            return "particle[" + key + (s.isEmpty() ? "" : " " + s) + "]";
+        }
+        if (o instanceof Enum<?> e) return e.name();
+        if (o instanceof net.minecraft.core.Holder<?> h) {
+            // Registry entries by name only: their contents are the client's own data, not the packet's.
+            var key = h.unwrapKey();
+            if (key.isPresent()) return "ref:" + key.get().identifier();
+            return "direct:" + describe(h.value());
+        }
+        String named = registryName(o);
+        if (named != null) return named;
+        if (o instanceof net.minecraft.network.syncher.EntityDataSerializer<?>) {
+            for (var f : net.minecraft.network.syncher.EntityDataSerializers.class.getDeclaredFields()) {
+                try { if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.get(null) == o) return "serializer:" + f.getName(); }
+                catch (Throwable t) { }
+            }
+            return "serializer:?";
+        }
+        if (o instanceof Optional<?> opt) return opt.map(v -> "Optional[" + describe(v) + "]").orElse("Optional.empty");
+        if (o instanceof java.util.List<?> list) {
+            StringBuilder sb = new StringBuilder("[");
+            for (Object e : list) { if (sb.length() > 1) sb.append(", "); sb.append(describe(e)); }
+            return sb.append("]").toString();
+        }
+        if (o instanceof java.util.Set<?> set) {
+            var parts = new ArrayList<String>();
+            for (Object e : set) parts.add(describe(e));
+            Collections.sort(parts);
+            return "{" + String.join(", ", parts) + "}";
+        }
+        if (o.getClass().isRecord()) {
+            StringBuilder sb = new StringBuilder(o.getClass().getSimpleName()).append("[");
+            var comps = o.getClass().getRecordComponents().clone();
+            // By name, like the fields of other classes: a record that replaced a class lines up.
+            Arrays.sort(comps, Comparator.comparing(java.lang.reflect.RecordComponent::getName));
+            for (int i = 0; i < comps.length; i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(comps[i].getName()).append("=");
+                try {
+                    var m = comps[i].getAccessor();
+                    m.setAccessible(true);
+                    sb.append(describe(m.invoke(o)));
+                } catch (Throwable t) { sb.append("?"); }
+            }
+            return sb.append("]").toString();
+        }
+        if (o instanceof long[] longs) return Arrays.toString(longs);
+        if (o instanceof java.util.Map<?, ?> map) {
+            var parts = new ArrayList<String>();
+            for (var e : map.entrySet()) parts.add(describe(e.getKey()) + "=" + describe(e.getValue()));
+            Collections.sort(parts);
+            return "{" + String.join(", ", parts) + "}";
+        }
+        String plain = String.valueOf(o);
+        boolean opaque = plain.matches("^[\\w.$/]+@[0-9a-f]+$");
+        if (o.getClass().getName().startsWith("net.minecraft.network.protocol.")
+                || (opaque && o.getClass().getName().startsWith("net.minecraft.") && DEPTH.get() < 6)) {
+            // Packet classes that are not records and other objects without a toString: their instance fields.
+            DEPTH.set(DEPTH.get() + 1);
+            try { return fields(o); } finally { DEPTH.set(DEPTH.get() - 1); }
+        }
+        if (o.getClass().isArray()) {
+            StringBuilder sb = new StringBuilder("[");
+            int n = java.lang.reflect.Array.getLength(o);
+            for (int i = 0; i < n; i++) { if (i > 0) sb.append(", "); sb.append(describe(java.lang.reflect.Array.get(o, i))); }
+            return sb.append("]").toString();
+        }
+        return plain;
+    }
+
+    static final Map<Class<?>, net.minecraft.core.Registry<?>> REGISTRY_BY_CLASS = new HashMap<>();
+
+    /** "registry:name" for a built-in registry entry (block, block entity type, menu, ...), else null. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static String registryName(Object o) {
+        if (!o.getClass().getName().startsWith("net.minecraft.")) return null;
+        net.minecraft.core.Registry reg = REGISTRY_BY_CLASS.get(o.getClass());
+        if (reg == null && !REGISTRY_BY_CLASS.containsKey(o.getClass())) {
+            for (var r : BuiltInRegistries.REGISTRY) {
+                // getResourceKey, not getKey: a defaulted registry names every unknown object after its default.
+                try { if (((net.minecraft.core.Registry) r).getResourceKey(o).isPresent()) { reg = (net.minecraft.core.Registry) r; break; } }
+                catch (Throwable t) { }
+            }
+            REGISTRY_BY_CLASS.put(o.getClass(), reg);
+        }
+        if (reg == null) return null;
+        var key = (Optional<net.minecraft.resources.ResourceKey>) reg.getResourceKey(o);
+        String registry = reg.key().identifier().getPath();
+        return key.map(k -> registry + ":" + k.identifier()).orElse(null);
+    }
+
+    static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
+
+    static String fields(Object o) {
+        {
+            StringBuilder sb = new StringBuilder(o.getClass().getSimpleName()).append("[");
+            boolean first = true;
+            var fields = new ArrayList<java.lang.reflect.Field>();
+            for (Class<?> c = o.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                fields.addAll(0, Arrays.asList(c.getDeclaredFields()));
+            }
+            // By name: a packet whose fields moved between versions still lines up field by field.
+            fields.sort(Comparator.comparing(java.lang.reflect.Field::getName));
+            for (var f : fields) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                if (!first) sb.append(", ");
+                first = false;
+                sb.append(f.getName()).append("=");
+                try { f.setAccessible(true); sb.append(describe(f.get(o))); } catch (Throwable t) { sb.append("?"); }
+            }
+            return sb.append("]").toString();
         }
     }
 
