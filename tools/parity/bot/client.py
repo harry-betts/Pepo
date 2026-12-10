@@ -18,6 +18,8 @@ import time
 import decode as D
 from proto import CB_NAME, PROTOCOL, SB, Buf, Framer, W, offline_uuid
 
+POSITION_PACKETS = ("move_player_pos", "move_player_pos_rot")
+
 
 # packets logged by size only (the rest keep their raw payload, so traces can be decoded again offline)
 BULK = {"level_chunk_with_light", "light_update", "chunks_biomes", "update_recipes", "update_tags", "commands",
@@ -72,6 +74,15 @@ class Bot:
     def send(self, name, payload=b""):
         with self.lock:
             try:
+                # 26.3 kicks (invalid_player_movement) on a second position packet before client_tick_end. The reader thread's
+                # teleport echo can interleave with a scripted move of the same harness tick: start a new client tick first,
+                # as a real client (packets handled on its own tick thread) never sends both in one tick.
+                if name in POSITION_PACKETS:
+                    if getattr(self, "_pos_this_tick", False) and self.state == "play":
+                        self.f.write(SB[self.state]["client_tick_end"], b"")
+                    self._pos_this_tick = True
+                elif name == "client_tick_end":
+                    self._pos_this_tick = False
                 self.f.write(SB[self.state][name], payload)
             except OSError as e:
                 if os.environ.get("LIVE_LENIENT") and self.closed:

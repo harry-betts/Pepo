@@ -462,8 +462,13 @@ class VanillaDriver:
         # a disconnected bot never answers: waiting for it would cost 10 s twice per tick for the rest of the run
         bots = [b for b in bots if not getattr(b, "_dead_noted", False)]
         seen = [b.stats_seen for b in bots]
-        for b in bots:
-            b.send("client_command", W().varint(1).bytes())
+        for b in list(bots):
+            try:
+                b.send("client_command", W().varint(1).bytes())
+            except ConnectionError:
+                # kicked: the tick loop's `tick_end` notes it next tick; don't abort the whole corpus here
+                i = bots.index(b)
+                del bots[i], seen[i]
         end = time.time() + 10
         while time.time() < end and any(b.stats_seen <= n for b, n in zip(bots, seen)):
             time.sleep(0.002)
