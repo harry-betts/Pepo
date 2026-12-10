@@ -26,8 +26,8 @@ const ERROR_TOO_MANY_ITEMS: CommandErrorType<2> = CommandErrorType::new(
 );
 
 /// Vanilla `ItemStack.getDisplayName`: `[name]` as `chat.square_brackets` in the rarity colour
-/// with a `show_item` hover.
-fn item_display_name(stack: &ItemStack) -> TextComponent {
+/// with a `show_item` hover (`ItemStackTemplate`: `count` omitted when it is 1).
+pub(crate) fn item_display_name(stack: &ItemStack) -> TextComponent {
     let rarity_color = match stack.get_rarity() {
         Rarity::Common => NamedColor::White,
         Rarity::Uncommon => NamedColor::Yellow,
@@ -40,7 +40,7 @@ fn item_display_name(stack: &ItemStack) -> TextComponent {
         .color_named(rarity_color)
         .hover_event(HoverEvent::ShowItem {
             id: format!("minecraft:{}", stack.item.registry_key).into(),
-            count: None,
+            count: (stack.item_count != 1).then(|| i32::from(stack.item_count)),
             components: None,
         })
 }

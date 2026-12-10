@@ -1083,9 +1083,14 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
         # not comparable between two runs; every other sound stays compared
         return n in ("sound", "sound_entity") and '.ambient"' in e
 
+    def driver(n, e):
+        # the vanilla driver steps with console `tick step 1` / `tick freeze`, which an opped bot receives as an admin
+        # broadcast every tick; Pumpkin's probe steps without a command. Harness noise, not server behaviour
+        return n == "system_chat" and ('"commands.tick.step.success"' in e or '"commands.tick.status.frozen"' in e)
+
     def flat(ev):
         return [[t, n, canon(e), False] for t in ticks for (n, e), c in ev.get(t, {}).items()
-                if n in names and not ambient(n, e) for _ in range(c)]
+                if n in names and not ambient(n, e) and not driver(n, e) for _ in range(c)]
     a, b = flat(ev_v), flat(ev_p)
     dump = os.environ.get("LIVE_DUMP_EVENTS")      # e.g. LIVE_DUMP_EVENTS=set_equipment: print every such event of both servers
     if dump:

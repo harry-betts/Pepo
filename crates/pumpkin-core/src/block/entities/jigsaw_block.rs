@@ -134,6 +134,7 @@ impl JigsawBlockEntity {
                 .pieces,
         );
         let mut placer = crate::world::block_placer::WorldBlockPlacer::new(world);
+        let mut entities = Vec::new();
         for piece in &mut pieces {
             if let Some(pool_piece) = piece.as_any().downcast_ref::<PoolElementStructurePiece>() {
                 pumpkin_world::generation::structure::structures::jigsaw::place_pool_element_templates(
@@ -142,11 +143,31 @@ impl JigsawBlockEntity {
                     None,
                     keep_jigsaws,
                 );
+                entities.extend(
+                    pumpkin_world::generation::structure::structures::jigsaw::pool_element_template_entities(
+                        pool_piece,
+                    ),
+                );
             }
         }
         placer.finalize();
         world.queue_block_updates(&placer.changed_positions);
         world.flush_block_updates();
+        // vanilla `StructureTemplate.placeEntities` (`SinglePoolElement` settings finalize the entities): the template's
+        // entities (a village's iron golem, cats, ...) are created after the blocks
+        for nbt in entities {
+            if let Some(entity) = crate::entity::r#type::load_static_entity_from_nbt(
+                &nbt,
+                pumpkin_util::math::vector3::Vector3::default(),
+                world,
+            ) {
+                if let Some(mob) = entity.get_mob() {
+                    let pos = entity.get_entity().block_pos.load();
+                    mob.finalize_spawn_in_biome(world.get_biome(&pos));
+                }
+                world.spawn_entity(entity);
+            }
+        }
     }
 }
 
