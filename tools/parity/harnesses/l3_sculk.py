@@ -3,6 +3,11 @@
 saved listener state of the three block entities is read (`data get block`: last vibration frequency, warning level, the listener event / delay),
 so the first accepted vibration, the delay and the cooldown ordering of vanilla `VibrationSystem` are compared tick by tick.
 
+The stage is built first (STAGE: the hillside at the origin cleared to air over a stone floor, block drops off), so the run does not depend on the
+pale-garden vegetation of the seed: each placement target is a grass block with short grass on top, and replacing it with a block that cannot hold
+the grass destroys the grass through its shape update (`Block.updateOrDestroy` -> `Level.destroyBlock` -> BLOCK_DESTROY); the sand falls two
+blocks through a hole in the floor (HIT_GROUND when it lands).
+
 Run: python3 tools/parity/parity.py l3_sculk"""
 import json
 import os
@@ -24,6 +29,10 @@ SENSORS = {"sensor": ("sculk_sensor", (5, 100, 5)), "calibrated": ("calibrated_s
 PLACEMENTS = [(1, "stone", (7, 100, 5)), (1, "dirt", (7, 100, 9)), (1, "oak_planks", (7, 100, 13)), (6, "glass", (8, 100, 6)),
               (12, "sand", (9, 100, 10)), (30, "stone", (2, 100, 11)), (60, "dirt", (4, 100, 7))]
 STEPS = 120
+# cleared box, stone floor at y=99, a two-block hole under the sand, grass blocks with short grass at every placement target
+STAGE = ["gamerule block_drops false", "fill 0 97 0 15 125 20 air", "fill 0 99 0 15 99 20 stone", "setblock 9 97 10 stone",
+         "fill 9 98 10 9 99 10 air",
+         *[c for _, _, (x, y, z) in PLACEMENTS for c in (f"setblock {x} {y} {z} grass_block", f"setblock {x} {y + 1} {z} short_grass")]]
 
 
 def snbt_keys(text):
@@ -38,6 +47,18 @@ def snbt_keys(text):
     return out
 
 
+def read_block(s, x, y, z):
+    """`data get block` of one sensor. A reply that arrives late (a slow tick) can fall into the next read's window, so
+    the read is retried until the reply names this block's own coordinates."""
+    text = ""
+    for _ in range(6):
+        text = " ".join(so.console(s, f"data get block {x} {y} {z}", settle=0.15))
+        if f"x: {x}, y: {y}, z: {z}" in text:
+            return text
+        time.sleep(0.3)
+    return text
+
+
 def run_side(lab, perf, kind, base):
     r = {}
     if kind == "vanilla":
@@ -47,7 +68,17 @@ def run_side(lab, perf, kind, base):
     try:
         s.ready(300)
         s.cmd("forceload add 0 0 31 31")
-        s.loaded([(5, 100, 5), (5, 100, 13)], timeout=60)
+        until = time.time() + 120  # the whole stage box (chunks 0..1) must be loaded before the fills
+        while not s.loaded([(0, 100, 0), (15, 100, 20), (5, 100, 13)], timeout=10) and time.time() < until:
+            time.sleep(1)
+        for c in STAGE:
+            if c.startswith("fill"):
+                reply = " ".join(so.console(s, c, settle=0.3))
+                if "successfully filled" not in reply.lower():
+                    raise RuntimeError(f"stage {c!r}: {reply[-120:]}")
+            else:
+                s.cmd(c)
+        time.sleep(2)
         s.cmd("tick freeze")
         time.sleep(1)
         for name, (blk, (x, y, z)) in SENSORS.items():
@@ -62,8 +93,7 @@ def run_side(lab, perf, kind, base):
             time.sleep(0.25)
             snap = {}
             for name, (_, (x, y, z)) in SENSORS.items():
-                lines = so.console(s, f"data get block {x} {y} {z}", settle=0.15)
-                snap[name] = snbt_keys(" ".join(lines))
+                snap[name] = snbt_keys(read_block(s, x, y, z))
             by_step[step] = snap
         # report only the steps where something changed
         last = None
