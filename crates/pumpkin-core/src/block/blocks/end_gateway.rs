@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use pumpkin_data::Block;
 use pumpkin_macros::pumpkin_block;
 
 use crate::block::entities::end_gateway::EndGatewayBlockEntity;
@@ -40,6 +41,25 @@ impl EndGatewayBlock {
             let pitch = base.pitch.load();
             entity.teleport(destination, Some(yaw), Some(pitch), world);
         }
+    }
+}
+
+impl EndGatewayBlock {
+    /// The last cell of vanilla's inside-block walk over the entity's box (`BlockPos.betweenClosed` for an entity at
+    /// rest, `betweenCornersInDirection` for a moving one): the far corner on every axis the entity does not move
+    /// backwards on. The velocity stands in for the movement of the tick.
+    fn block_walk_end(entity: &crate::entity::Entity) -> BlockPos {
+        let aabb = entity.bounding_box.load().expand(-1.0e-5, -1.0e-5, -1.0e-5);
+        let velocity = entity.velocity.load();
+        let falling = !entity.on_ground.load(Ordering::Relaxed) && velocity.y < -1.0e-5;
+        let pick = |backwards: bool, min: f64, max: f64| {
+            (if backwards { min } else { max }).floor() as i32
+        };
+        BlockPos::new(
+            pick(velocity.x < -1.0e-5, aabb.min.x, aabb.max.x),
+            pick(falling, aabb.min.y, aabb.max.y),
+            pick(velocity.z < -1.0e-5, aabb.min.z, aabb.max.z),
+        )
     }
 }
 
@@ -85,7 +105,17 @@ impl BlockBehaviour for EndGatewayBlock {
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(*args.position);
         }
 
-        end_gateway.trigger_cooldown(args.world, *args.position);
+        // Vanilla `triggerCooldown` starts this gateway's cooldown and queues the block event with the `BlockPos` it was
+        // handed, which is the mutable cursor of the block walk of `Entity.checkInsideBlocks`: when the queue runs it
+        // names the last cell of that walk, and `doBlockEvent` drops the event unless that cell is a gateway too. An
+        // entity standing in the gateway whose box reaches into the cell above (a mob, an armor stand) therefore starts
+        // the cooldown without the beam event; an item, or anything falling in from above, sends it (live traces).
+        let event_pos = Self::block_walk_end(entity);
+        if event_pos == *args.position || args.world.get_block(&event_pos) == &Block::END_GATEWAY {
+            end_gateway.trigger_cooldown(args.world, event_pos);
+        } else {
+            end_gateway.start_cooldown();
+        }
     }
 
     fn on_synced_block_event(&self, args: OnSyncedBlockEventArgs<'_>) -> bool {
