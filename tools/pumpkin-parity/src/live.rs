@@ -93,6 +93,17 @@ pub fn run(args: &[String]) {
                         tokio::time::sleep(std::time::Duration::from_millis(4)).await;
                     }
                 }
+                "flush" => {
+                    // one frozen server-loop pass without a level tick: vanilla's `ServerChunkCache.tick` keeps broadcasting
+                    // changed blocks (and light) while frozen, so commands run between steps reach the clients before the
+                    // next step (the scenario setup before tick 0)
+                    for w in server.worlds.load().iter() {
+                        w.level.light_engine.flush_pending(&w.level);
+                        w.flush_block_updates();
+                        w.flush_synced_block_events();
+                    }
+                    idle_passes(&server, 1);
+                }
                 "ids" => {
                     // Alignment must not hand out an id a live entity already holds (e.g. a generated
                     // mineshaft minecart): `get_entity_by_id` would then find the wrong entity.

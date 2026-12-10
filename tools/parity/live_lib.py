@@ -728,9 +728,10 @@ class Run:
             d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
                     f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
         if d.side == "pumpkin":
-            # frozen Pumpkin flushes queued block changes once per 50 ms loop pass, not synchronously: wait so the setup
-            # reaches the bots before tick 0 (as on vanilla) instead of as tick-1 updates
-            time.sleep(0.25)
+            # the probe only flushes queued block changes in a step: run one frozen loop pass (vanilla broadcasts changed
+            # blocks and light every pass while frozen) so the setup reaches the bots before tick 0 instead of at tick 1
+            d.op("flush")
+            time.sleep(0.05)
         for b in self.bots.values():
             d.settle_bot(b)
         for t in range(0, ticks + 1):
@@ -1194,7 +1195,7 @@ def compare(scens, V, P):
 
 
 def _near_filter(ev, s):
-    """`Scenario.near_events`: keep block change packets within the radius of the scenario origin only (and none at
+    """`Scenario.near_events`: keep block change (and light update) packets within the radius of the scenario origin only (and none at
     ticks 0-1: the arena the harness builds in the setup reaches Pumpkin bots as block updates there)."""
     r = s.near_events
     # (terrain far below or above the arena is noise as well: the box is cubic around the arena floor)
@@ -1220,6 +1221,10 @@ def _near_filter(ev, s):
                 if "pos" in j and not inside(j["pos"]):
                     continue
             nd[(n, e)] = nd.get((n, e), 0) + c
+            elif n == "light_update":    # light of far terrain (fluids flowing in caves) reaching the bot's view border: noise too
+                cx, cz = json.loads(e)["chunk"]
+                if cx * 16 + 15 < s.ox - r or cx * 16 > s.ox + r or cz * 16 + 15 < s.oz - r or cz * 16 > s.oz + r:
+                    continue
         out[t] = nd
     return out
 

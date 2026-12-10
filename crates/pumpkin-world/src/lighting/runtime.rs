@@ -17,6 +17,10 @@ pub struct DynamicLightEngine {
     /// Block changes whose light has not been recomputed yet (position, sky light affected). Drained in one batch
     /// per tick: lamps toggled by redstone overlap heavily, and one combined flood is far cheaper than one per block.
     pending: SegQueue<(BlockPos, bool)>,
+    /// Chunks whose light values changed since the last [`take_changed_chunks`](Self::take_changed_chunks): vanilla
+    /// `ChunkHolder.sectionLightChanged`, read by `broadcastChanges` to send light updates to the players that see the chunk
+    /// on the edge of their view (the client relights the chunks it holds every neighbour of on its own).
+    changed_chunks: std::sync::Mutex<Vec<(i32, i32)>>,
 }
 
 /// Vanilla `LightEngine.getLightBlockInto`: a block that uses its shape for light occlusion (stairs, slabs, ...: occluding but not
@@ -42,6 +46,7 @@ impl DynamicLightEngine {
             sky_decrease: SegQueue::new(),
             sky_increase: SegQueue::new(),
             pending: SegQueue::new(),
+            changed_chunks: std::sync::Mutex::new(Vec::new()),
         }
     }
 }
@@ -65,6 +70,26 @@ impl DynamicLightEngine {
         }
 
         true // Reached sky without hitting opaque blocks
+    }
+
+    fn note_changed(&self, cx: i32, cz: i32) {
+        let mut changed = self
+            .changed_chunks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !changed.contains(&(cx, cz)) {
+            changed.push((cx, cz));
+        }
+    }
+
+    /// The chunks whose light changed since the last call, in the order they first changed.
+    pub fn take_changed_chunks(&self) -> Vec<(i32, i32)> {
+        std::mem::take(
+            &mut *self
+                .changed_chunks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     /// Records a block change for the next [`flush_pending`](Self::flush_pending).
@@ -648,6 +673,14 @@ impl DynamicLightEngine {
                     return Err("Invalid section index".to_string());
                 }
                 let relative_y = (relative.y - chunk.section.min_y) as usize % BlockPalette::SIZE;
+                if light_engine.block_light[section_index].get(
+                    relative.x as usize,
+                    relative_y,
+                    relative.z as usize,
+                ) == light_level
+                {
+                    return Ok(());
+                }
                 light_engine.block_light[section_index].set(
                     relative.x as usize,
                     relative_y,
@@ -655,6 +688,7 @@ impl DynamicLightEngine {
                     light_level,
                 );
             };
+            self.note_changed(chunk_coordinate.x, chunk_coordinate.y);
             // Mark chunk as dirty so lighting changes are saved to disk
             if !chunk.is_dirty() {
                 chunk.mark_dirty(true);
@@ -707,6 +741,14 @@ impl DynamicLightEngine {
                     return Err("Invalid section index".to_string());
                 }
                 let relative_y = (relative.y - chunk.section.min_y) as usize % BlockPalette::SIZE;
+                if light_engine.sky_light[section_index].get(
+                    relative.x as usize,
+                    relative_y,
+                    relative.z as usize,
+                ) == light_level
+                {
+                    return Ok(());
+                }
                 light_engine.sky_light[section_index].set(
                     relative.x as usize,
                     relative_y,
@@ -714,6 +756,7 @@ impl DynamicLightEngine {
                     light_level,
                 );
             };
+            self.note_changed(chunk_coordinate.x, chunk_coordinate.y);
             // Mark chunk as dirty so lighting changes are saved to disk
             if !chunk.is_dirty() {
                 chunk.mark_dirty(true);
@@ -783,6 +826,9 @@ impl<'a> ChunkCache<'a> {
             let Some(section) = engine.block_light.get_mut(rel_y / 16) else {
                 return;
             };
+            if section.get((pos.0.x & 15) as usize, rel_y % 16, (pos.0.z & 15) as usize) == light {
+                return;
+            }
             section.set(
                 (pos.0.x & 15) as usize,
                 rel_y % 16,
@@ -793,6 +839,7 @@ impl<'a> ChunkCache<'a> {
         if !chunk.is_dirty() {
             chunk.mark_dirty(true);
         }
+        self.level.light_engine.note_changed(cx, cz);
     }
 
     fn state(&mut self, pos: &BlockPos) -> &'static pumpkin_data::BlockState {

@@ -26,6 +26,7 @@ mod active_chunks;
 pub mod brightness;
 pub mod chunker;
 mod entity_index;
+mod light_broadcast;
 pub(crate) use entity_index::EntityIndex;
 pub mod cat_spawner;
 pub mod entity_islands;
@@ -2669,6 +2670,8 @@ impl World {
 
     #[expect(clippy::too_many_lines)]
     pub fn flush_block_updates(&self) {
+        // vanilla `ChunkHolder.broadcastChanges`: the light update of a chunk goes out before its block changes
+        self.broadcast_light_changes();
         let mut block_state_updates_by_chunk_section: HashMap<
             Vector3<i32>,
             Vec<(BlockPos, BlockStateId)>,
