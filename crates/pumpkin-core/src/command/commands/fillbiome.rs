@@ -123,6 +123,9 @@ impl CommandExecutor for FillBiomeExecutor {
                         && replace_biomes
                             .as_ref()
                             .is_none_or(|replace| replace.contains(&current_id))
+                        // vanilla `makeResolver` counts (and the chunk is resent) only for cells whose biome
+                        // actually changes: repeating a fill is a `no_changes` failure
+                        && current_id != target_biome_id
                     {
                         chunk
                             .section
