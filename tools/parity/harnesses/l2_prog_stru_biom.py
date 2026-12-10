@@ -480,7 +480,8 @@ def biom01_lightning_effects(S):
     store(S, ps[2], 30, "if entity @e[type=creeper,nbt={powered:1b},distance=..40]", how="success", prefix=H)
     store(S, ps[3], 30, "if entity @e[type=mooshroom,nbt={Type:\"brown\"},distance=..40]", how="success", prefix=H)
     store(S, ps[4], 30, "if entity @e[type=pig,distance=..40]", how="success", prefix=H)
-    store(S, ps[5], 30, "if entity @e[type=item,distance=..40]", how="success", prefix=H)
+    store(S, ps[5], 30, "if entity @e[type=item,distance=..40]", how="success", prefix=H,
+          known="D182(b)+D1: any item left = the diamond surviving the 1..3 flash draws (same draw as ps[7]; failed 2026-12-11 integ run: vanilla burned, Pumpkin kept)")
     store(S, ps[6], 30, "if block ~-12 ~ ~-6 minecraft:fire", how="success", prefix=H)
     # round 25 diagnostic: is it the diamond that survives (vs another item entity of the scenario)?
     store(S, ps[7], 30, 'if entity @e[type=item,nbt={Item:{id:"minecraft:diamond"}},distance=..40]', how="success", prefix=H,
