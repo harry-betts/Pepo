@@ -105,6 +105,15 @@ impl ItemFrameEntity {
         }
     }
 
+    /// Vanilla `ServerEntity.sendChanges` item-frame branch, run from the entity tracking pass (`ChunkMap.tick`, before the
+    /// players' `doTick`, so a new frame marker costs the holder's decoration counter one extra step in its first tick): the
+    /// first call after the frame is tracked (`tickCount` 0) and every 10th one after it.
+    pub fn tracker_tick(&self, server: &Server) {
+        if self.map_tick.fetch_add(1, Ordering::Relaxed) % 10 == 0 && self.entity.is_alive() {
+            self.tick_map_markers(server);
+        }
+    }
+
     /// Vanilla `ServerEntity.sendChanges` for an item frame holding a map, every 10th tick: the map ticks its frame marker
     /// (`tickCarriedBy` with the frame) and sends its update packet for every player of the level.
     fn tick_map_markers(&self, server: &Server) {
@@ -641,9 +650,6 @@ impl EntityBase for ItemFrameEntity {
         if self.check.due() && self.entity.is_alive() && !self.survives() {
             self.drop_item(None, true);
             self.entity.remove();
-        }
-        if self.map_tick.fetch_add(1, Ordering::Relaxed) % 10 == 0 && self.entity.is_alive() {
-            self.tick_map_markers(server);
         }
     }
 
