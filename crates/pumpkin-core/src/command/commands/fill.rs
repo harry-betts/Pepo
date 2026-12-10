@@ -1,5 +1,6 @@
 use pumpkin_data::translation;
-use pumpkin_data::{Block, BlockStateId};
+use pumpkin_data::block_properties::ObserverLikeProperties;
+use pumpkin_data::{Block, BlockStateId, FacingExt};
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
@@ -163,8 +164,16 @@ fn fill_blocks(
                                     return false;
                                 }
                                 let n_state = world.get_block_state(&n);
+                                // an observer the loop has not reached yet watches this cell: vanilla's shape update
+                                // reaches it while it is still there, so it schedules its pulse before it is replaced
+                                // (the tick survives the replacement and fires for an observer placed back there)
+                                let observes_pos = Block::from_state_id(n_state.id) == &Block::OBSERVER && {
+                                    let props = ObserverLikeProperties::from_state_id(n_state.id);
+                                    let o = props.facing.to_block_direction().to_offset();
+                                    !props.powered && (o.x, o.y, o.z) == (-dx, -dy, -dz)
+                                };
                                 !n_state.is_air()
-                                    && !n_state.is_full_cube()
+                                    && (!n_state.is_full_cube() || observes_pos)
                                     && planned_state(&n, n_state.id).is_some()
                             });
                     if !loses_neighbour {
