@@ -22,11 +22,15 @@ def _ints(h):
 def move11_chorus_pearl_landing(S):
     """MOVE-11: chorus fruit and ender pearl landing search. (a) Twelve survival bots in an open stone arena each eat a chorus fruit (use for 32 ticks):
     the teleport destination is a random draw (16 attempts within 8 blocks), so what is compared is that all twelve ended within 40 blocks of the
-    arena centre (the 8 block search box moves bots up to ~15 blocks from the centre; 18 was too tight and counted 5 vs 8 by the random draw) (probe count 12) and the food and the eating cooldown packets; (b) three pearls summoned for a survival bot with fixed Motion: into a wall 4 blocks away
+    arena centre (the 8 block search box moves bots up to ~15 blocks from the centre) (probe count) and the food and the eating cooldown packets. The arena
+    floats at Y0, so a draw below the floor used to walk down under the platform to the terrain far below and the count was a binomial draw on both
+    servers (7-11); the chorus area therefore has solid stone 9 blocks deep under the floor, where a draw below the floor collides and is redrawn
+    (16 attempts); (b) three pearls summoned for a survival bot with fixed Motion: into a wall 4 blocks away
     (lands beside it), straight up into a 3 high ceiling and down into a 1 wide pit: the bot's Pos and Health every tick (fall damage 5)."""
     S.rules(difficulty="normal", **DAY)
     S.extent = (-32, -32, 32, 32)
     S.fill(-24, -1, -24, 24, -1, 24, "stone")
+    S.fill(-16, -10, 0, 16, -2, 20, "stone")
     # (a) open arena, bots eat from tick 3
     for i in range(12):
         b = S.bot(f"Ch{i}", -5.5 + (i % 6) * 2.0, 0, 8.5 + (i // 6) * 2.0)
@@ -36,7 +40,7 @@ def move11_chorus_pearl_landing(S):
         S.watch(b, None, "food", events=("cooldown",), event_known=('"ticks": 0', "D59: the end of an item cooldown (the packet with ticks 0) comes one tick apart"))
     p = probe(S, 0, x=-6.5, z=-9.5)
     S.cmd("execute positioned {x0} {y0} {z0} positioned ~0.5 ~ ~9.5 run execute store result entity %s Rotation[1] float 1 if entity @a[distance=..40]" % U(p), tick=60)
-    S.record(p, "Rotation[1]", mode="final", reason="D1: the destination is random within the search box")
+    S.record(p, "Rotation[1]", mode="final", reason="the destination is random within the search box, but always within 40 blocks")
     # (c) pearls for a bot at the origin: wall, ceiling, pit
     pb = S.bot("Cp", -14.5, 0, -14.5)
     S.fill(-14, 0, -10, -10, 3, -10, "stone")
