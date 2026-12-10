@@ -186,7 +186,14 @@ fn fill_blocks(
                     let Some(state_id) = planned_state(&pos, current) else {
                         continue;
                     };
-                    world.set_block_state(&pos, state_id, BlockFlags::NOTIFY_LISTENERS);
+                    // vanilla `BlockInput.place` with `UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS` (256): a replaced container
+                    // keeps its contents to itself (no item drops), like the batch write below
+                    world.set_block_state(
+                        &pos,
+                        state_id,
+                        BlockFlags::NOTIFY_LISTENERS
+                            | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK,
+                    );
                     placed_in_order.push((pos, current));
                 }
             }
