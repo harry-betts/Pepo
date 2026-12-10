@@ -13,12 +13,22 @@ use pumpkin_util::version::JavaMinecraftVersion;
 #[java_packet(UPDATE_TAGS)]
 pub struct CUpdateTags<'a> {
     pub tags: &'a [pumpkin_data::tag::RegistryKey],
+    /// A complete payload to send instead (an older version's own vanilla tags, captured from its official server).
+    pub raw: Option<&'a [u8]>,
 }
 
 impl<'a> CUpdateTags<'a> {
     #[must_use]
     pub const fn new(tags: &'a [RegistryKey]) -> Self {
-        Self { tags }
+        Self { tags, raw: None }
+    }
+
+    #[must_use]
+    pub const fn raw(payload: &'a [u8]) -> Self {
+        Self {
+            tags: &[],
+            raw: Some(payload),
+        }
     }
 }
 
@@ -28,6 +38,9 @@ impl ClientPacket for CUpdateTags<'_> {
         mut write: impl Write,
         version: &JavaMinecraftVersion,
     ) -> Result<(), WritingError> {
+        if let Some(raw) = self.raw {
+            return write.write_all(raw).map_err(WritingError::IoError);
+        }
         let old_tables = pumpkin_data::multiversion::tables(*version);
         let valid_keys: Vec<_> = self
             .tags

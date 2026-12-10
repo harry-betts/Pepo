@@ -9,6 +9,8 @@ entries in order with their network NBT (the bytes vanilla's RegistrySynchroniza
 assets/multiversion/<version>.registry_data.json.gz: [["registry id", [["entry id", "nbt hex"], ...]], ...] in the order
 vanilla sent them. Pumpkin sends
 these to an older client that does not have the core pack (crates/pumpkin-core/src/net/java/login/known_packs.rs).
+Also writes assets/multiversion/<version>.tags.bin.gz: the raw payload of that server's configuration `update_tags`
+(the version's own vanilla tags, in its own ids), which Pumpkin sends to every client of that version.
 Generated data, never edited by hand.
 """
 import gzip
@@ -68,6 +70,12 @@ def main():
             out.append(list(parse(payload)))
     if not out or any(e[1] is None for _, v in out for e in v):
         raise SystemExit(f"unexpected capture: {len(out)} registries, entries without data present")
+    tags = [payload for state, name, payload in c.log if state == "configuration" and name == "update_tags"]
+    if len(tags) != 1:
+        raise SystemExit(f"expected one configuration update_tags, got {len(tags)}")
+    tdest = ROOT / "assets" / "multiversion" / f"{version}.tags.bin.gz"
+    tdest.write_bytes(gzip.compress(tags[0], 9, mtime=0))
+    print(f"{version}: update_tags {len(tags[0])} bytes -> {tdest} ({tdest.stat().st_size} bytes)")
     dest = ROOT / "assets" / "multiversion" / f"{version}.registry_data.json.gz"
     dest.write_bytes(gzip.compress(json.dumps(out, separators=(",", ":"), sort_keys=False).encode(), 9, mtime=0))
     print(f"{version}: {len(out)} registries, {sum(len(v) for _, v in out)} entries -> {dest} ({dest.stat().st_size} bytes)")
