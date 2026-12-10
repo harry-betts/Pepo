@@ -25,7 +25,20 @@ static VANILLA_REGISTRIES: LazyLock<HashMap<&'static str, VanillaEntries>> = Laz
 });
 
 /// (version, gzipped capture) per older version; an asset file is added together with its line here.
-const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[];
+const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[
+    (
+        "26.2",
+        include_bytes!("../../../../../../assets/multiversion/26.2.registry_data.json.gz"),
+    ),
+    (
+        "26.1.2",
+        include_bytes!("../../../../../../assets/multiversion/26.1.2.registry_data.json.gz"),
+    ),
+    (
+        "1.21.11",
+        include_bytes!("../../../../../../assets/multiversion/1.21.11.registry_data.json.gz"),
+    ),
+];
 
 /// Registry id -> entries in order with their network NBT.
 type CapturedRegistries = Vec<(String, Vec<(String, Box<[u8]>)>)>;
