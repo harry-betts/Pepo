@@ -52,6 +52,32 @@ pub fn find_closest_biome_3d(
     }
 }
 
+/// Vanilla `ServerLevel.getUncachedNoiseBiome`: the biome the generator's biome source gives a quart position, used
+/// where the chunk holding it is not loaded. `None` for plugin generators.
+#[must_use]
+pub fn uncached_noise_biome(
+    world_gen: &WorldGenerator,
+    quart_x: i32,
+    quart_y: i32,
+    quart_z: i32,
+) -> Option<&'static Biome> {
+    match world_gen {
+        WorldGenerator::Flat(flat) => {
+            let name = flat.biome.strip_prefix("minecraft:").unwrap_or(&flat.biome);
+            Some(Biome::from_name(name).unwrap_or(&Biome::PLAINS))
+        }
+        WorldGenerator::Noise(generator) => {
+            let mut sampler = MultiNoiseSampler::generate(&generator.base_router.multi_noise);
+            Some(
+                generator
+                    .biome_supplier
+                    .biome(quart_x, quart_y, quart_z, &mut sampler),
+            )
+        }
+        WorldGenerator::Custom(_) => None,
+    }
+}
+
 fn find_in_noise_world(
     generator: &VanillaGenerator,
     origin: BlockPos,

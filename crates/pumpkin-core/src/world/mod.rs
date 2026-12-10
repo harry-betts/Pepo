@@ -7897,7 +7897,15 @@ impl World {
                 .unwrap_or(0);
             Biome::from_id(id).unwrap_or(&Biome::PLAINS)
         } else {
-            &Biome::PLAINS
+            // vanilla `LevelReader.getNoiseBiome`: the generator's biome where the chunk is not loaded (the zoom can
+            // pick a cell of an unloaded neighbour chunk)
+            pumpkin_world::generation::generator::biome_finder::uncached_noise_biome(
+                &self.level.world_gen.load(),
+                cell.x,
+                cell.y,
+                cell.z,
+            )
+            .unwrap_or(&Biome::PLAINS)
         }
     }
 
