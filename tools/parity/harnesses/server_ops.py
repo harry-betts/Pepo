@@ -707,7 +707,7 @@ DOCUMENTED = {
 def run(lab, fresh, show):
     out = lab.LOCAL / "server_ops"
     out.mkdir(parents=True, exist_ok=True)
-    key = lab.sha(lab.jar_id(), Path(__file__).read_text())[:16]
+    key = lab.sha(lab.jar_id(), (lab.PARITY / "perf.py").read_text(), Path(__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     if cache.exists() and not fresh:
         v = json.loads(cache.read_text())

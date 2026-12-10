@@ -523,7 +523,7 @@ def run(lab, fresh, show):
     out = lab.LOCAL / "l2_srvc_cfg"
     out.mkdir(parents=True, exist_ok=True)
     only = [x for x in os.environ.get("L2CFG_ONLY", "").split(",") if x] or list(BOOTS)
-    key = lab.sha(lab.jar_id(), Path(so.__file__).read_text(), Path(L.__file__).read_text(), Path(__file__).read_text())[:16]
+    key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(L.__file__).read_text(), Path(__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     vcache = json.loads(cache.read_text()) if cache.exists() and not fresh else {}
     pres = {}

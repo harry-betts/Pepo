@@ -412,7 +412,7 @@ def run(lab, fresh, show):
     only = os.environ.get("PERF_ONLY")
     out = lab.LOCAL / "perf_smoke"
     out.mkdir(parents=True, exist_ok=True)
-    cache = out / f"vanilla-{lab.sha(lab.jar_id(), Path(__file__).read_text())[:16]}.json"
+    cache = out / f"vanilla-{lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]}.json"
     print(f"[perf_smoke] {perf.machine_info()}")
     results, errs = {}, []
     for kind in ("vanilla", "pumpkin"):

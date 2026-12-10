@@ -292,7 +292,7 @@ def run(lab, fresh, show):
     out = lab.LOCAL / "l3_conn_chat"
     out.mkdir(parents=True, exist_ok=True)
     keys = Keys(out / "keys")
-    key = lab.sha(lab.jar_id(), Path(so.__file__).read_text(), Path(__file__).read_text(), Path(on.__file__).read_text())[:16]
+    key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(__file__).read_text(), Path(on.__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     if cache.exists() and not fresh:
         v = json.loads(cache.read_text())
