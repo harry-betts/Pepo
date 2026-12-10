@@ -422,5 +422,21 @@
  ],
  "MOB-07c": [
   "spawn_rules"
+ ],
+ "ITEM-07": [
+  [
+   "loot_gen",
+   null
+  ],
+  [
+   "random_sequences",
+   null
+  ]
+ ],
+ "WORLD-07": [
+  [
+   "world07_blending",
+   null
+  ]
  ]
 }
