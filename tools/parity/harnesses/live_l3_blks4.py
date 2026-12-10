@@ -11,12 +11,13 @@ sys.path.insert(0, str(HERE.parents[0]))
 sys.path.insert(0, str(HERE))
 import live_lib as L  # noqa: E402
 import live_l3_blks3 as B3  # noqa: E402
+from live_l3_blks3 import EVK  # noqa: E402  (a `from` import: the static marker reader of raise_l3.py resolves it to the D46 citations)
 import live_l3_blks_more as M  # noqa: E402
 
 NAME = "live_l3_blks4"
 AREA = "L3 block traces 4: dragon egg, turtle egg trampling, frogspawn support, explosion drops, plates and detector rail kinds (live, envelopes)"
 
-RULES, EV_IGN, EVK = M.RULES, M.EV_IGN, B3.EVK
+RULES, EV_IGN = M.RULES, M.EV_IGN
 give, U, floor, use_on, stand, cmd_at, probe = M.give, M.U, M.floor, M.use_on, M.stand, M.cmd_at, B3.probe
 
 

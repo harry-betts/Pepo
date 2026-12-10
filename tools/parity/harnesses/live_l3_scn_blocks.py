@@ -174,7 +174,7 @@ def block17p_damage_attribution(S):
     S.at(63, lambda T: (T.bot(a).look_at_entity(T.eid(ball), 0.3), T.bot(a).attack(T.eid(ball))))
     S.record(ball, "Owner", window=(64, 68))
     S.record(b, "Health", mode="seq", known=(
-        "vanilla `LivingEntity.tickDeath` removes a dead player from the level after 20 ticks (`data get` finds no entity until "
+        "D257: vanilla `LivingEntity.tickDeath` removes a dead player from the level after 20 ticks (`data get` finds no entity until "
         "the respawn); Pumpkin keeps dead players in the world until the client respawns (reconnect while dead)"))
     S.watch(b, None, events=("damage_event", "player_combat_kill", "system_chat"))
 
