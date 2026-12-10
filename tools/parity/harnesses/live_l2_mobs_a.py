@@ -458,6 +458,9 @@ def mob03c_charged_creeper(S):
         S.record(m, "Health", "Fire", "powered", "Pos")
         S.watch(w, m, "meta.DATA_IS_POWERED", "meta.DATA_HEALTH_ID")
     S.watch(w, None, events=("sound", "entity_event"), event_ignore=("pitch", "seed"))
+    # the watcher also tracks mobs far from the arena (a terrain village's villager acquiring its POI sends entity_event 14
+    # at a random tick): only the scenario's own entities are compared
+    S.drop_foreign_events = True
 
 
 def mob03e_creeper_disc_drop(S):
@@ -513,7 +516,9 @@ def mob04_spider_lanes(S):
     # lane 3: leap
     b3 = S.bot("Sp3", cs[3] + 0.5, 0, 0.5, yaw=0)
     sp3 = S.summon("spider", cs[3] + 0.5, 0, 6.5, f"{P},{FACE}")
-    S.record(sp3, "Pos[1]", mode="ever", tol=0.3, window=(0, 150))
+    # LeapAtTargetGoal is a nextInt(3) draw per goal pass while the spider is 2..4 blocks from the bot: about 5 passes on
+    # its approach, then it stays within 2 blocks, so no leap at all in ~(2/3)^5 = 13 % of runs on either server
+    S.record(sp3, "Pos[1]", mode="ever", tol=0.3, window=(0, 150), known=KI_RANDOM)
     S.watch(b3, None, "health", mode="ever")
     bots.append(b3)
     tough(S, bots)

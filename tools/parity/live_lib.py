@@ -1190,7 +1190,9 @@ def compare(scens, V, P):
                         j = json.loads(e[1])
                         if isinstance(j.get("entities"), list) and j["entities"]:      # remove_entities of entities unknown to the scenario only
                             return not all(str(x).startswith("?") or "@" in str(x) for x in j["entities"])
-                        return not str(j.get("entity", "")).startswith("?")
+                        # `<type>@<id>`: an entity first seen far from the scenario (a terrain villager's POI happy event)
+                        ent = str(j.get("entity", ""))
+                        return not (ent.startswith("?") or "@" in ent)
                     except (ValueError, AttributeError, TypeError):
                         return True
                 ev = {t: {k2: c for k2, c in d.items() if local(k2)} for t, d in ev.items()}
