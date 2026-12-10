@@ -682,7 +682,10 @@ def cmd08_permission_levels(S):
     for phase in range(3):
         for c in cmds:
             S.at(t, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
-            t += 12 if phase == 0 else 1   # D136: Pumpkin's anti-spam counts commands of non-operators (20 per command, decay 1 per tick)
+            # D136 / vanilla `detectRateSpam`: every command adds 20 to the spam counter (decay 1 per tick) and a non-operator
+            # is kicked (`disconnect.spam`) at 200; an operator's commands count too, so a fast operator phase got the bot
+            # kicked right after the `/deop`. 21 ticks apart the counter never builds up.
+            t += 21
         t += 8
         if phase == 0:
             S.cmd("op {bot:Pl}", tick=t - 1)
