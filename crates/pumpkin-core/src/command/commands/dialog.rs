@@ -80,10 +80,17 @@ fn tag_is(tag: &pumpkin_nbt::tag::NbtTag, value: f64) -> bool {
 /// Vanilla re-encodes a dialog through its codec before sending it, which drops every field that equals its default
 /// (`columns` 2, input and message `width` 200, an item stack `count` of 1). Do the same so the bytes agree.
 fn drop_default_fields(compound: &mut pumpkin_nbt::compound::NbtCompound) {
+    drop_default_fields_in(compound, false);
+}
+
+/// `option_entry`: an entry of a `single_option` input's `options`, whose `id` is a plain string (`SingleOptionInput.Entry`),
+/// not a registry key: the codec keeps it as written.
+fn drop_default_fields_in(compound: &mut pumpkin_nbt::compound::NbtCompound, option_entry: bool) {
     use pumpkin_nbt::tag::NbtTag;
     // The codec writes every registry key (`type`, an item or action `id`) with its namespace, so a bare `run_command` becomes
     // `minecraft:run_command` on the wire.
-    for key in ["type", "id"] {
+    let keys: &[&str] = if option_entry { &["type"] } else { &["type", "id"] };
+    for &key in keys {
         if let Some(value) = compound.get_string(key)
             && !value.is_empty()
             && !value.contains(':')
@@ -118,13 +125,15 @@ fn drop_default_fields(compound: &mut pumpkin_nbt::compound::NbtCompound) {
     {
         compound.child_tags.remove("count");
     }
-    for tag in compound.child_tags.values_mut() {
+    let single_option = kind.as_deref() == Some("minecraft:single_option");
+    for (key, tag) in &mut compound.child_tags {
         match tag {
-            NbtTag::Compound(c) => drop_default_fields(c),
+            NbtTag::Compound(c) => drop_default_fields_in(c, false),
             NbtTag::List(list) => {
+                let entries = single_option && &**key == "options";
                 for item in list {
                     if let NbtTag::Compound(c) = item {
-                        drop_default_fields(c);
+                        drop_default_fields_in(c, entries);
                     }
                 }
             }
