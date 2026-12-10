@@ -30,14 +30,23 @@ def main():
            "",
            "type Reader = fn(&[u8]) -> Result<usize, String>;",
            "",
+           "/// Version the readers run in: 26.3, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check,",
+           "/// `tools/multiversion/serverbound.py`).",
+           "fn version() -> JavaMinecraftVersion {",
+           "    std::env::var(\"PARITY_MV_PROTOCOL\")",
+           "        .ok()",
+           "        .and_then(|p| p.parse().ok())",
+           "        .map_or(JavaMinecraftVersion::V_26_3, JavaMinecraftVersion::from_protocol)",
+           "}",
+           "",
            "/// (state, packet id, struct name, reader: returns the number of unread trailing bytes)",
            "pub fn table() -> Vec<(&'static str, i32, &'static str, Reader)> {",
-           "    let v = JavaMinecraftVersion::V_26_3;",
+           "    let v = version();",
            "    let mut t: Vec<(&'static str, i32, &'static str, Reader)> = Vec::new();"]
     for state, mod, name in entries:
         path = f"pumpkin_protocol::java::server::{mod}::{name}"
         out.append(f"    t.push((\"{state}\", <{path} as MultiVersionJavaPacket>::to_id(v), \"{name}\", |mut s| "
-                   f"<{path} as ServerPacket>::read(&mut s, &JavaMinecraftVersion::V_26_3).map(|_| s.len()).map_err(|e| format!(\"{{e:?}}\"))));")
+                   f"<{path} as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!(\"{{e:?}}\"))));")
     out.append("    t\n}")
     (ROOT / "tools/pumpkin-parity/src/packet_readers.rs").write_text("\n".join(out) + "\n")
     print(len(entries), "readers", file=sys.stderr)

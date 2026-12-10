@@ -136,8 +136,17 @@ impl ClientPacket for CMapItemData<'_> {
             if *version >= JavaMinecraftVersion::V_1_17 {
                 write.write_bool(true)?;
             }
-            write.write_var_int(&VarInt(icons.len() as i32))?;
-            for icon in icons {
+            // Decoration types the client's version lacks (the structure markers 26.3 added) are left out.
+            let known = |icon: &&MapIcon| {
+                *version < JavaMinecraftVersion::V_1_13
+                    || crate::java::multiversion::registry(
+                        *version,
+                        "map_decoration_type",
+                        icon.icon_type.0,
+                    ) >= 0
+            };
+            write.write_var_int(&VarInt(icons.iter().filter(known).count() as i32))?;
+            for icon in icons.iter().filter(known) {
                 icon.write_with_version(&mut write, version)?;
             }
         } else if *version >= JavaMinecraftVersion::V_1_17 {

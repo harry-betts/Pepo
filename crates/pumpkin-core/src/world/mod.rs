@@ -1935,9 +1935,11 @@ impl World {
         particle_count: i32,
         stack: &ItemStack,
     ) {
+        // `ItemParticleOption` carries an `ItemStackTemplate` (item, count, component patch) since 26.1, the same
+        // encoding `/particle item` writes; `CParticle` converts it for older clients.
         let mut data = Vec::new();
         if ItemStackSerializer::from(stack.clone())
-            .write(&mut data)
+            .write_template_with_version(&mut data, &pumpkin_util::version::JavaMinecraftVersion::V_26_3)
             .is_err()
         {
             return;

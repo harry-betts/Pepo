@@ -309,15 +309,29 @@ impl ClientPacket for CUpdateAttributes {
             write.write_var_int(&self.entity_id)?;
         }
 
-        if *version >= JavaMinecraftVersion::V_1_17 {
-            write.write_var_int(&VarInt(self.properties.len() as i32))?;
+        // Attribute ids are the client's own (26.2 added attributes in the middle of the registry); attributes the
+        // client lacks are left out.
+        let client_id = |prop: &Property| {
+            crate::java::multiversion::registry(*version, "attribute", prop.id.0)
+        };
+        let sent = if *version >= JavaMinecraftVersion::V_1_20_5 {
+            self.properties.iter().filter(|p| client_id(p) >= 0).count()
         } else {
-            write.write_i32_be(self.properties.len() as i32)?;
+            self.properties.len()
+        };
+        if *version >= JavaMinecraftVersion::V_1_17 {
+            write.write_var_int(&VarInt(sent as i32))?;
+        } else {
+            write.write_i32_be(sent as i32)?;
         }
 
         for prop in &self.properties {
             if *version >= JavaMinecraftVersion::V_1_20_5 {
-                write.write_var_int(&prop.id)?;
+                let id = client_id(prop);
+                if id < 0 {
+                    continue;
+                }
+                write.write_var_int(&VarInt(id))?;
             } else if *version >= JavaMinecraftVersion::V_1_16 {
                 let name = attribute_id_to_1_16_name(prop.id.0 as u8);
                 write.write_string(name)?;

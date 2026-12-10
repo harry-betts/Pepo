@@ -162,7 +162,13 @@ impl ClientPacket for CBlockEntityData {
         write.write_block_pos(&self.location, version)?;
 
         if *version >= JavaMinecraftVersion::V_1_18 {
-            write.write_var_int(&self.r#type)?;
+            // The client's own block entity type id (26.2 added types in the middle of the registry).
+            let id =
+                crate::java::multiversion::registry(*version, "block_entity_type", self.r#type.0);
+            if id < 0 {
+                return Err(WritingError::UnsupportedVersion(*version));
+            }
+            write.write_var_int(&VarInt(id))?;
         } else {
             write.write_u8(self.r#type.0 as u8)?;
         }

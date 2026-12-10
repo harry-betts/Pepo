@@ -415,6 +415,12 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "stop_sound2", CStopSound::new(None, None));
     emit(o, "play", "explode", CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 12, Some(Vector3::new(0.1, 0.2, 0.3)), vi(3), IdOr::Id(7)));
     emit(o, "play", "explode2", CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 0, None, vi(3), IdOr::Id(7)));
+    // A TNT-style explosion: explosion_emitter, entity.generic.explode, the default poof/smoke block particle pool and
+    // no sound (ids remapped per version).
+    let mut tnt = CExplosion::new(Vector3::new(1.0, 2.0, 3.0), 4.0, 9, None, vi(pumpkin_data::particle::Particle::ExplosionEmitter as i32), IdOr::Id(pumpkin_data::sound::Sound::EntityGenericExplode as u16));
+    tnt.default_block_particles = true;
+    tnt.play_sound = false;
+    emit(o, "play", "explode_tnt", tnt);
     emit(o, "play", "player_info_remove", CRemovePlayerInfo::new(&[uuid, uuid]));
     let player_properties = [Property {
         name: "textures".into(),
@@ -587,6 +593,20 @@ fn run_more(o: &mut impl Write) {
     let key = "minecraft:cookie_key".to_string();
     let uuid = uuid::Uuid::from_u128(0x0123456789abcdef0123456789abcdef);
     emit(o, "play", "bundle_delimiter", pl::CBundleDelimiter);
+    // place_ghost_recipe as the recipe book sends it: one shaped, one shapeless and one cooking recipe display (item ids
+    // remapped per version).
+    {
+        use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING};
+        if let Some(r) = RECIPES_CRAFTING.iter().find(|r| matches!(r, CraftingRecipeTypes::CraftingShaped { .. })) {
+            emit(o, "play", "place_ghost_recipe_shaped", pl::CPlaceGhostRecipeDisplay { window_id: 3, display: pl::GhostRecipeDisplay::Crafting(r) });
+        }
+        if let Some(r) = RECIPES_CRAFTING.iter().find(|r| matches!(r, CraftingRecipeTypes::CraftingShapeless { .. })) {
+            emit(o, "play", "place_ghost_recipe_shapeless", pl::CPlaceGhostRecipeDisplay { window_id: 3, display: pl::GhostRecipeDisplay::Crafting(r) });
+        }
+        if let Some(r) = RECIPES_COOKING.first() {
+            emit(o, "play", "place_ghost_recipe_cooking", pl::CPlaceGhostRecipeDisplay { window_id: 4, display: pl::GhostRecipeDisplay::Cooking(r) });
+        }
+    }
     emit(o, "play", "award_stats", pl::CAwardStats { stats: &[pl::Statistic { category_id: vi(8), statistic_id: vi(3), value: vi(123456) }, pl::Statistic { category_id: vi(0), statistic_id: vi(1), value: vi(1) }] });
     emit(o, "play", "block_entity_data", pl::CBlockEntityData::new(bp, vi(7), vec![0x0a, 0x00].into_boxed_slice()));
     emit(o, "play", "set_chunk_cache_center", pl::CCenterChunk { chunk_x: vi(-3), chunk_z: vi(1000) });
@@ -616,6 +636,24 @@ fn run_more(o: &mut impl Write) {
         pl::MinecartStep { position: Vector3::new(1.0, 2.0, 3.0), movement: Vector3::new(0.1, 0.0, -0.1), yaw: 90.0, pitch: 5.0, weight: 0.5 },
         pl::MinecartStep { position: Vector3::new(2.0, 2.0, 3.0), movement: Vector3::new(0.2, 0.0, -0.2), yaw: 91.0, pitch: 6.0, weight: 1.0 }]));
     emit(o, "play", "level_particles", pl::CParticle::new(true, false, Vector3::new(1.5, 64.0, -2.5), Vector3::new(0.1, 0.2, 0.3), 0.05, 7, vi(0), &[]));
+    // Particle options with ids inside (a block state, an item stack) and a block entity type that moved between
+    // versions (barrel): remapped per version.
+    {
+        let enc = |v: i32| {
+            let mut b = Vec::new();
+            VarInt(v).encode(&mut b).unwrap();
+            b
+        };
+        let barrel_state = enc(i32::from(pumpkin_data::Block::BARREL.default_state.id.as_u16()));
+        emit(o, "play", "level_particles_block", pl::CParticle::new(false, false, Vector3::new(1.5, 64.0, -2.5), Vector3::new(0.1, 0.2, 0.3), 0.05, 3, vi(pumpkin_data::particle::Particle::Block as i32), &barrel_state));
+        // ItemStackTemplate: item, count, component patch.
+        let mut stack = enc(i32::from(pumpkin_data::item::Item::SPYGLASS.id));
+        stack.extend(enc(1));
+        stack.extend([0, 0]);
+        emit(o, "play", "level_particles_item", pl::CParticle::new(false, false, Vector3::new(1.5, 64.0, -2.5), Vector3::new(0.1, 0.2, 0.3), 0.05, 3, vi(pumpkin_data::particle::Particle::Item as i32), &stack));
+        // 26: barrel in 26.3 (27 in 26.1).
+        emit(o, "play", "block_entity_data_barrel", pl::CBlockEntityData::new(bp, vi(26), vec![0x0a, 0x00].into_boxed_slice()));
+    }
     emit(o, "play", "player_look_at", pl::CPlayerLookAt::at_position(vi(1), 1.5, 64.0, -2.5));
     emit(o, "play", "player_look_at_entity", pl::CPlayerLookAt::at_entity(vi(0), 1.5, 64.0, -2.5, vi(77), vi(1)));
     {

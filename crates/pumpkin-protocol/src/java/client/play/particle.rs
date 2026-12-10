@@ -157,6 +157,75 @@ pub fn particle_id_from_1_7_name(name: &str) -> i32 {
     }
 }
 
+/// Reads one var int off the front of `data`: (value, bytes used).
+fn split_var_int(data: &[u8]) -> Option<(i32, usize)> {
+    let mut slice = data;
+    let v = VarInt::decode(&mut slice).ok()?;
+    Some((v.0, data.len() - slice.len()))
+}
+
+/// The particle options of `particle` with the ids inside them (a block state, an item) in the client's
+/// numbering. Borrowed as is for the current version and for every particle type without ids.
+fn particle_data_for<'d>(
+    version: JavaMinecraftVersion,
+    particle: i32,
+    data: &'d [u8],
+) -> std::borrow::Cow<'d, [u8]> {
+    use pumpkin_data::particle::Particle;
+    use std::borrow::Cow;
+    if pumpkin_data::multiversion::tables(version).is_none() {
+        return Cow::Borrowed(data);
+    }
+    let Ok(id) = u16::try_from(particle) else {
+        return Cow::Borrowed(data);
+    };
+    match Particle::from_id(id) {
+        // BlockParticleOption: the block state.
+        Some(
+            Particle::Block
+            | Particle::BlockMarker
+            | Particle::FallingDust
+            | Particle::DustPillar
+            | Particle::BlockCrumble,
+        ) => {
+            let Some((state, n)) = split_var_int(data) else {
+                return Cow::Borrowed(data);
+            };
+            let state = u16::try_from(state).unwrap_or(0);
+            let mapped = crate::java::multiversion::block_state(version, state);
+            let mut out = Vec::with_capacity(data.len());
+            let _ = VarInt(i32::from(mapped)).encode(&mut out);
+            out.extend_from_slice(&data[n..]);
+            Cow::Owned(out)
+        }
+        // ItemParticleOption: an `ItemStackTemplate` (item, count, component patch; what the server writes, as 26.3
+        // does). The item id is remapped; before 26.1 the option is an `ItemStack` (count first). A non-empty component
+        // patch is dropped: its component type ids are not the client's.
+        Some(Particle::Item) => {
+            let Some((item, n)) = split_var_int(data) else {
+                return Cow::Borrowed(data);
+            };
+            let Some((count, m)) = split_var_int(&data[n..]) else {
+                return Cow::Borrowed(data);
+            };
+            let mapped =
+                crate::java::multiversion::item(version, u16::try_from(item).unwrap_or(0));
+            let rest = &data[n + m..];
+            let mut out = Vec::with_capacity(data.len());
+            if version < JavaMinecraftVersion::V_26_1 {
+                let _ = VarInt(count).encode(&mut out);
+                let _ = VarInt(i32::from(mapped)).encode(&mut out);
+            } else {
+                let _ = VarInt(i32::from(mapped)).encode(&mut out);
+                let _ = VarInt(count).encode(&mut out);
+            }
+            out.extend_from_slice(if rest == [0, 0] { rest } else { &[0, 0] });
+            Cow::Owned(out)
+        }
+        _ => Cow::Borrowed(data),
+    }
+}
+
 impl ClientPacket for CParticle<'_> {
     fn write_packet_data(
         &self,
@@ -170,6 +239,8 @@ impl ClientPacket for CParticle<'_> {
             return Err(WritingError::UnsupportedVersion(*version));
         }
         let particle_id = VarInt(particle_id);
+        let data = particle_data_for(*version, self.particle_id.0, self.data);
+        let data: &[u8] = &data;
 
         if *version <= JavaMinecraftVersion::V_1_7_6 {
             let name = pumpkin_data::particle::Particle::from_id(self.particle_id.0 as u16)
@@ -184,7 +255,7 @@ impl ClientPacket for CParticle<'_> {
         } else if *version >= JavaMinecraftVersion::V_26_3 {
             // The particle moved back to the front of the packet in 26.3
             write.write_var_int(&particle_id)?;
-            write.write_slice(self.data)?;
+            write.write_slice(data)?;
         }
 
         if *version >= JavaMinecraftVersion::V_1_8 {
@@ -223,7 +294,7 @@ impl ClientPacket for CParticle<'_> {
         if *version >= JavaMinecraftVersion::V_1_20_5 {
             write.write_var_int(&particle_id)?;
         }
-        write.write_slice(self.data)?;
+        write.write_slice(data)?;
 
         Ok(())
     }
@@ -376,5 +447,54 @@ mod tests {
         let mut cursor = Cursor::new(bytes);
         let id = VarInt::decode(&mut cursor).unwrap();
         assert_eq!(id, VarInt(Particle::ExplosionEmitter as i32));
+    }
+
+    #[test]
+    fn particle_options_carry_the_clients_ids() {
+        use super::particle_data_for;
+        use crate::java::multiversion::{block_state, item};
+        let enc = |v: i32| {
+            let mut b = Vec::new();
+            VarInt(v).encode(&mut b).unwrap();
+            b
+        };
+        // Ids late in the registries, past content added after 26.1.
+        let state: u16 = 29_000;
+        let last_item: u16 = 1_400;
+        assert_ne!(block_state(JavaMinecraftVersion::V_26_1, state), state);
+        for v in [JavaMinecraftVersion::V_26_2, JavaMinecraftVersion::V_26_1] {
+            let block = enc(i32::from(state));
+            let got = particle_data_for(v, Particle::Block as i32, &block);
+            assert_eq!(&*got, enc(i32::from(block_state(v, state))).as_slice());
+
+            // Template encoding: item, count, patch.
+            let mut stack = enc(i32::from(last_item));
+            stack.extend(enc(3));
+            stack.extend([0, 0]);
+            let got = particle_data_for(v, Particle::Item as i32, &stack);
+            let mut want = enc(i32::from(item(v, last_item)));
+            want.extend(enc(3));
+            want.extend([0, 0]);
+            assert_eq!(&*got, want.as_slice());
+        }
+        // Before 26.1 the option is an item stack: count first.
+        let mut stack = enc(i32::from(last_item));
+        stack.extend(enc(3));
+        stack.extend([0, 0]);
+        let got = particle_data_for(JavaMinecraftVersion::V_1_21_11, Particle::Item as i32, &stack);
+        let mut want = enc(3);
+        want.extend(enc(i32::from(item(JavaMinecraftVersion::V_1_21_11, last_item))));
+        want.extend([0, 0]);
+        assert_eq!(&*got, want.as_slice());
+        // The current version and particles without ids keep the bytes.
+        let block = enc(i32::from(state));
+        assert_eq!(
+            &*particle_data_for(JavaMinecraftVersion::V_26_3, Particle::Block as i32, &block),
+            block.as_slice()
+        );
+        assert_eq!(
+            &*particle_data_for(JavaMinecraftVersion::V_26_2, Particle::Dust as i32, &block),
+            block.as_slice()
+        );
     }
 }
