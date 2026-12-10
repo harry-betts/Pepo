@@ -862,7 +862,7 @@ impl EntityBase for ArrowEntity {
                         let hit_pos = start_pos.add(&velocity.multiply(t, t, t));
                         hit = Some(ProjectileHit::Block {
                             pos: *pos,
-                            face: get_hit_face(hit_pos, *pos),
+                            face: super::box_hit_face(&start_pos, &velocity, bb),
                             hit_pos,
                             normal: velocity.normalize().multiply(-1.0, -1.0, -1.0),
                         });
@@ -1338,28 +1338,6 @@ impl ArrowEntity {
         other.is_spectator()
             || !super::can_be_hit_by_projectile(other.as_ref())
             || super::spares_teammate(&self_ent.world.load(), &self.owner, other.as_ref())
-    }
-}
-
-/// Get the face of the block that was hit
-fn get_hit_face(hit_pos: Vector3<f64>, block_pos: BlockPos) -> pumpkin_data::BlockDirection {
-    use pumpkin_data::BlockDirection;
-
-    let local = hit_pos.sub(&block_pos.0.to_f64());
-    let eps = 1.0e-4;
-
-    if local.x <= eps {
-        BlockDirection::West
-    } else if local.x >= 1.0 - eps {
-        BlockDirection::East
-    } else if local.y <= eps {
-        BlockDirection::Down
-    } else if local.y >= 1.0 - eps {
-        BlockDirection::Up
-    } else if local.z <= eps {
-        BlockDirection::North
-    } else {
-        BlockDirection::South
     }
 }
 
