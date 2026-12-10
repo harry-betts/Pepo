@@ -81,6 +81,13 @@ pub trait GenerationCache: HeightLimitView + BlockAccessor {
     fn get_block_state(&self, pos: &Vector3<i32>) -> BlockStateId;
     fn get_fluid_and_fluid_state(&self, position: &Vector3<i32>) -> (Fluid, FluidState);
     fn set_block_state(&mut self, pos: &Vector3<i32>, block_state: &BlockState);
+    /// Vanilla `OreFeature` writes through `BulkSectionAccess`, which takes the section straight from
+    /// `ChunkAccess.getSection`: for an already-full neighbour that is `ImposterProtoChunk.getSections()`, i.e. the
+    /// wrapped `LevelChunk`'s real sections, so ore blobs DO reach into finished (e.g. old-terrain) chunks even though
+    /// `setBlockState` on the imposter is a no-op. Caches without finished neighbours just use `set_block_state`.
+    fn set_block_state_bulk_section(&mut self, pos: &Vector3<i32>, block_state: &BlockState) {
+        self.set_block_state(pos, block_state);
+    }
     fn add_block_entity(&mut self, pos: &Vector3<i32>, nbt: NbtCompound);
     fn top_motion_blocking_block_height_exclusive(&self, x: i32, z: i32) -> i32;
     fn top_motion_blocking_block_no_leaves_height_exclusive(&self, x: i32, z: i32) -> i32;

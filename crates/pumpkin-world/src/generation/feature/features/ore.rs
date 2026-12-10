@@ -191,7 +191,7 @@ impl OreFeature {
                                 target,
                                 &mutable_pos,
                             ) {
-                                chunk.set_block_state(&pos_vec, target.state);
+                                chunk.set_block_state_bulk_section(&pos_vec, target.state);
                                 placed_blocks_count += 1;
                                 break; // Equivalent to 'continue block11;'
                             }
