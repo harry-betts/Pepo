@@ -1,6 +1,6 @@
 use std::any::Any;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crate::inventory::Inventory;
 use pumpkin_data::data_component_impl::{EnchantableImpl, EnchantmentsImpl, StoredEnchantmentsImpl};
@@ -12,10 +12,37 @@ use pumpkin_data::statistic::{CustomStatistic, StatisticCategory};
 
 use crate::{
     player::player_inventory::PlayerInventory,
-    screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, offer_or_drop_stack},
+    screen_handler::{
+        InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
+        offer_or_drop_stack,
+    },
     slot::{NormalSlot, Slot},
-    window_property::{EnchantmentTable, WindowProperty},
+    window_property::PropertyDelegate,
 };
+
+/// The ten `EnchantmentMenu` data slots in `addDataSlot` order: costs 0..2, enchantment seed 3, enchantment clues
+/// 4..6, level clues 7..9. Synced like vanilla `DataSlot`s: all of them after the content on open
+/// (`sendAllDataToRemote`), then only the ones whose value differs at a `broadcastChanges`.
+struct EnchantData([AtomicI32; 10]);
+
+impl PropertyDelegate for EnchantData {
+    fn get_property(&self, index: i32) -> i32 {
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.0.get(i))
+            .map_or(0, |v| v.load(Ordering::Relaxed))
+    }
+
+    fn set_property(&self, index: i32, value: i32) {
+        if let Some(v) = usize::try_from(index).ok().and_then(|i| self.0.get(i)) {
+            v.store(value, Ordering::Relaxed);
+        }
+    }
+
+    fn get_properties_size(&self) -> i32 {
+        10
+    }
+}
 
 /// `EnchantmentMenu$2`: the item slot holds a single item.
 struct ItemSlot(NormalSlot, Arc<AtomicBool>);
@@ -92,6 +119,8 @@ pub struct EnchantingTableScreenHandler {
     power: Arc<dyn Fn() -> i32 + Send + Sync>,
     /// set by the enchant slots' `mark_dirty` (vanilla `Slot.setChanged`), consumed by the click handler
     dirty: Arc<AtomicBool>,
+    /// the data slots the client sees (written by `publish_data`, sent by `send_content_updates`)
+    data: Arc<EnchantData>,
 }
 
 impl EnchantingTableScreenHandler {
@@ -112,7 +141,13 @@ impl EnchantingTableScreenHandler {
             bookshelf_count: 0,
             power,
             dirty: Arc::new(AtomicBool::new(false)),
+            data: Arc::new(EnchantData(std::array::from_fn(|_| AtomicI32::new(0)))),
         };
+        handler.publish_data();
+        for i in 0..10 {
+            handler.add_property(ScreenProperty::new(handler.data.clone(), i));
+        }
+        handler.add_listener(Arc::new(PropertySyncListener));
 
         // Enchanting slots: 0 is item, 1 is lapis
         handler.add_slot(Arc::new(ItemSlot(NormalSlot::new(inventory.clone(), 0), handler.dirty.clone())));
@@ -172,7 +207,9 @@ impl EnchantingTableScreenHandler {
                 }
             }
         }
-        self.send_property_updates();
+        // vanilla only writes the data slots here; they reach the client at the next `broadcastChanges` (the one
+        // after the click / button packet, or the player tick), and only those whose value changed
+        self.publish_data();
     }
 
     /// `ItemStack.enchant`: `EnchantmentHelper.updateEnchantments` with `upgrade` (keeps the higher level) on the
@@ -202,38 +239,14 @@ impl EnchantingTableScreenHandler {
         }
     }
 
-    fn send_property_updates(&self) {
-        if let Some(sync_handler) = self.behaviour.sync_handler.as_ref() {
-            for i in 0..3 {
-                let (id, val) = WindowProperty::new(
-                    EnchantmentTable::LevelRequirement { slot: i as u8 },
-                    self.level_requirements[i] as i16,
-                )
-                .into_tuple();
-                sync_handler.update_property(&self.behaviour, id as i32, val as i32);
-
-                let (id, val) = WindowProperty::new(
-                    EnchantmentTable::EnchantmentId { slot: i as u8 },
-                    self.enchantment_id[i] as i16,
-                )
-                .into_tuple();
-                sync_handler.update_property(&self.behaviour, id as i32, val as i32);
-
-                let (id, val) = WindowProperty::new(
-                    EnchantmentTable::EnchantmentLevel { slot: i as u8 },
-                    self.enchantment_level[i] as i16,
-                )
-                .into_tuple();
-                sync_handler.update_property(&self.behaviour, id as i32, val as i32);
-            }
-
-            let (id, val) = WindowProperty::new(
-                EnchantmentTable::EnchantmentSeed,
-                (self.enchantment_seed & 0xFFFF) as i16,
-            )
-            .into_tuple();
-            sync_handler.update_property(&self.behaviour, id as i32, val as i32);
+    fn publish_data(&self) {
+        let d = &self.data.0;
+        for i in 0..3 {
+            d[i].store(self.level_requirements[i], Ordering::Relaxed);
+            d[4 + i].store(self.enchantment_id[i], Ordering::Relaxed);
+            d[7 + i].store(self.enchantment_level[i], Ordering::Relaxed);
         }
+        d[3].store(self.enchantment_seed, Ordering::Relaxed);
     }
 }
 
