@@ -265,12 +265,13 @@ def l3_block06l_coral_dry(S):
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Co", 0.5, 0, 0.5)
-    S.block(-4, 0, 4, "brain_coral")
-    S.block(-2, 0, 4, "tube_coral_fan")
+    # coral plants and fans default to `waterlogged=true`: placed bare they spill water that floods the arena from tick 5 and
+    # keeps every coral (and the coral block next to it) alive, so the outcome was a race of the die tick against the flood
+    S.block(-4, 0, 4, "brain_coral[waterlogged=false]")
+    S.block(-2, 0, 4, "tube_coral_fan[waterlogged=false]")
     S.block(0, 0, 4, "fire_coral_block")
-    S.block(2, 0, 4, "horn_coral_wall_fan[facing=south]")
     S.block(2, 0, 3, "stone")
-    S.block(4, 0, 4, "bubble_coral[waterlogged=true]")
+    S.block(2, 0, 4, "horn_coral_wall_fan[facing=south,waterlogged=false]")
     S.fill(3, 0, 3, 5, 0, 3, "stone")
     S.fill(3, 0, 5, 5, 0, 5, "stone")
     S.fill(5, 0, 4, 5, 0, 4, "stone")
@@ -397,7 +398,9 @@ def l3_block11k_piston_entities(S):
         S.record(e, "Pos", "Motion", tol=1e-6)
         S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-2 ~ ~%d redstone_block" % z, tick=4)
         S.cmd("execute positioned {x0} {y0} {z0} run setblock ~-2 ~ ~%d air" % z, tick=14)
-        S.watch(bot, e, "pos", mode="tick", tol=1e-6)
+        # the bot's view: vanilla syncs a piston-pushed position from whichever frozen loop pass comes first, so the same
+        # server position reaches the client at tick 14 in one vanilla run and 15 in another (Pos above is exact per tick)
+        S.watch(bot, e, "pos", mode="shift", shift=1, tol=1e-6)
         cells(S, bot, [(0, 0, z), (1, 0, z), (-1, 0, z)])
     item = S.summon("item", 0.5, 1, 13.5, 'Item:{id:"minecraft:stick",count:1},PickupDelay:32767s')
     S.block(-1, 0, 13, "piston[facing=east,extended=false]")
