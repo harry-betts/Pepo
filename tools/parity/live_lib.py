@@ -835,8 +835,10 @@ class Run:
 SKIP_EVENT_KEYS = {"seed"}
 
 
-def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
-    """Fold one bot's packet log into {tick: {(target, field): value}} and {tick: Counter(events)}."""
+def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0, wanted=None):
+    """Fold one bot's packet log into {tick: {(target, field): value}} and {tick: Counter(events)}. `wanted`: the target
+    labels whose state the per-tick rows keep (None: all). A row per tick of every entity ever seen is O(ticks x entities):
+    long scenarios with many short-lived entities (fishing bobbers, items, orbs) grew the harness past 16 GB."""
     labels = {self_eid: self_label}
     counts = collections.Counter()
     ents = collections.defaultdict(dict)       # eid -> state dict
@@ -850,10 +852,14 @@ def fold(scen, log, self_label, self_eid, label_of_uuid, tmax=0):
     def snap(t):
         row = {}
         for eid, st in ents.items():
+            le = lab(eid)
+            if wanted is not None and le not in wanted:
+                continue
             for k, v in st.items():
-                row[(lab(eid), k)] = v
-        for k, v in state.items():
-            row[(self_label, k)] = v
+                row[(le, k)] = v
+        if wanted is None or self_label in wanted:
+            for k, v in state.items():
+                row[(self_label, k)] = v
         out[t] = row
 
     for t, name, d, _ in log:
@@ -1148,10 +1154,16 @@ def compare(scens, V, P):
             if f.must:
                 bad.extend(vacuous(sv, f"{h.label}.{f.path}"))      # never "known": the scenario itself is broken
             (kn if f.known else bad).extend(f"[{f.known}] {x}" if f.known else x for x in r)
-        folded = {}
+        folded, need = {}, {}
+        for bh, target, fields in s.watches:       # fold only the bots that watch something, keeping only the watched targets
+            need.setdefault(bh.label, set()).update([target.label] if fields else [])
+        for bh, *_ in s.events:
+            need.setdefault(bh.label, set())
         for side, D in (("v", V), ("p", P)):
             for bh, *_ in s.bots:
-                folded[(side, bh.label)] = fold(s, D["packets"].get(bh.label, []), bh.label, D["self_eids"].get(bh.label), lambda u, s=s: _label_in(s, u), s.ticks)
+                if bh.label in need:
+                    folded[(side, bh.label)] = fold(s, D["packets"].get(bh.label, []), bh.label, D["self_eids"].get(bh.label),
+                                                    lambda u, s=s: _label_in(s, u), s.ticks, wanted=need[bh.label])
         for bh, target, fields in s.watches:
             (sv_all, _), (sp_all, _) = folded[("v", bh.label)], folded[("p", bh.label)]
             for f in fields:
@@ -1437,8 +1449,9 @@ def run_corpus(lab, module, fresh=False, show=8):
     nbad, dump = 0, {}
     for gk, group in groups.items():
         V, P = _run_group(lab, module, group, fresh)
-        dump[str(gk)] = {"vanilla": {"trace": _jsonable_trace(V["trace"]), "packets": V["packets"]},
-                         "pumpkin": {"trace": _jsonable_trace(P["trace"]), "packets": P["packets"]}}
+        if os.environ.get("LIVE_DUMP"):        # else every group's packet logs would stay alive until the end of the corpus
+            dump[str(gk)] = {"vanilla": {"trace": _jsonable_trace(V["trace"]), "packets": V["packets"]},
+                             "pumpkin": {"trace": _jsonable_trace(P["trace"]), "packets": P["packets"]}}
         for lbl, e in V["self_eids"].items():
             if P["self_eids"].get(lbl) != e:
                 print(f"  note: {lbl} entity id vanilla {e} / pumpkin {P['self_eids'].get(lbl)}")
