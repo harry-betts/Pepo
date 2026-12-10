@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tools/parity/live_slot.sh <command...>: run a command in one of N parallel live-harness slots (default 14).
+# tools/parity/live_slot.sh <command...>: run a command in one of N parallel live-harness slots (default 8).
 # Replaces `flock /tmp/pumpkin_live.lock <command>`. Harness runs use distinct hashed world dirs and free ports
 # (see run_queue_par.sh), so several can run at once; builds stay serialised by tools/parity/cargo_locked.sh.
 # Each run is capped at LIVE_MEM_MAX (default 6G, harness + servers) in its own systemd scope so one runaway
@@ -9,10 +9,10 @@
 # Narrowed runs (LIVE_ONLY set: one or a few scenarios, minutes) go ahead of full-suite runs, so an agent verifying
 # one fix never waits behind a queue of hour-long suites.  LIVE_PRIO=0|1 overrides (0 = first).
 # Before this, waiters polled at random and some starved for over an hour while 14 runs competed for 6 slots.
-# A slot is only taken while MemAvailable >= LIVE_MIN_AVAIL_MB (default 6000): a measured live run uses 1-1.5 GB.
-N=${LIVE_SLOTS:-14}
+# A slot is only taken while MemAvailable >= LIVE_MIN_AVAIL_MB (default 8000): a measured live run uses 1-1.5 GB.
+N=${LIVE_SLOTS:-8}
 MEM=${LIVE_MEM_MAX:-6G}
-MIN_AVAIL=${LIVE_MIN_AVAIL_MB:-6000}
+MIN_AVAIL=${LIVE_MIN_AVAIL_MB:-8000}
 QD=/tmp/pumpkin_live_queue
 mkdir -p "$QD"
 prio=${LIVE_PRIO:-$([ -n "$LIVE_ONLY" ] && echo 0 || echo 1)}
