@@ -730,8 +730,8 @@ impl LodestoneTrackerImpl {
         let compound = data.extract_compound()?;
         let tracked = compound.get_bool("tracked").unwrap_or(true);
         let target = compound.get_compound("target").and_then(|target| {
-            let dimension = target.get_string("dimension")?.to_string();
-            let pos = target.get_int_array("pos")?;
+            let dimension = super::namespaced_id(target.get_string("dimension")?);
+            let pos = super::int_stream(target.get("pos")?)?;
             if pos.len() != 3 {
                 return None;
             }
@@ -832,14 +832,10 @@ impl FireworkExplosionImpl {
     pub fn read_data(tag: &NbtTag) -> Option<Self> {
         let compound = tag.extract_compound()?;
         let shape = FireworkExplosionShape::from_name(compound.get_string("shape")?)?;
-        let colors = compound
-            .get_int_array("colors")
-            .map(|v| v.to_vec())
-            .unwrap_or_default();
-        let fade_colors = compound
-            .get_int_array("fade_colors")
-            .map(|v| v.to_vec())
-            .unwrap_or_default();
+        // `Codec.INT.listOf()`: an int array or a list of ints (`colors:[1]` in a command) both decode
+        let ints = |name: &str| compound.get(name).and_then(super::int_stream).unwrap_or_default();
+        let colors = ints("colors");
+        let fade_colors = ints("fade_colors");
         let has_trail = compound.get_bool("has_trail").unwrap_or(false);
         let has_twinkle = compound.get_bool("has_twinkle").unwrap_or(false);
         Some(Self {
@@ -854,11 +850,22 @@ impl FireworkExplosionImpl {
 impl DataComponentImpl for FireworkExplosionImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
+        // vanilla `FireworkExplosion.MAP_CODEC`: `colors` / `fade_colors` are `RGB_COLOR_CODEC.listOf()` (a list tag of ints) and,
+        // like the two flags, `optionalFieldOf` with a default that is not written
         compound.put_string("shape", self.shape.to_name().to_string());
-        compound.put("colors", NbtTag::IntArray(self.colors.clone()));
-        compound.put("fade_colors", NbtTag::IntArray(self.fade_colors.clone()));
-        compound.put_bool("has_trail", self.has_trail);
-        compound.put_bool("has_twinkle", self.has_twinkle);
+        let ints = |v: &[i32]| NbtTag::List(v.iter().map(|&c| NbtTag::Int(c)).collect());
+        if !self.colors.is_empty() {
+            compound.put("colors", ints(&self.colors));
+        }
+        if !self.fade_colors.is_empty() {
+            compound.put("fade_colors", ints(&self.fade_colors));
+        }
+        if self.has_trail {
+            compound.put_bool("has_trail", true);
+        }
+        if self.has_twinkle {
+            compound.put_bool("has_twinkle", true);
+        }
         NbtTag::Compound(compound)
     }
     fn get_hash(&self) -> i32 {
@@ -916,9 +923,14 @@ impl FireworksImpl {
 impl DataComponentImpl for FireworksImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
-        compound.put_int("flight_duration", self.flight_duration);
-        let explosions_list: Vec<NbtTag> = self.explosions.iter().map(|e| e.write_data()).collect();
-        compound.put_list("explosions", explosions_list);
+        // vanilla `Fireworks.CODEC`: `flight_duration` an `UNSIGNED_BYTE`, both fields `optionalFieldOf` with a default not written
+        if self.flight_duration != 0 {
+            compound.put_byte("flight_duration", self.flight_duration as i8);
+        }
+        if !self.explosions.is_empty() {
+            let explosions_list: Vec<NbtTag> = self.explosions.iter().map(|e| e.write_data()).collect();
+            compound.put_list("explosions", explosions_list);
+        }
         NbtTag::Compound(compound)
     }
     fn get_hash(&self) -> i32 {

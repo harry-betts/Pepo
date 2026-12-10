@@ -38,7 +38,10 @@ impl DataComponentImpl for FoodImpl {
         let mut compound = NbtCompound::new();
         compound.put_int("nutrition", self.nutrition);
         compound.put_float("saturation", self.saturation);
-        compound.put_bool("can_always_eat", self.can_always_eat);
+        if self.can_always_eat {
+            // `optionalFieldOf("can_always_eat", false)`: the default is not written
+            compound.put_bool("can_always_eat", true);
+        }
         NbtTag::Compound(compound)
     }
     default_impl!(Food);
@@ -474,8 +477,8 @@ pub struct UseRemainderImpl {
 impl UseRemainderImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let remainder = match data {
-            NbtTag::String(s) => Some(Cow::Owned(s.to_string())),
-            NbtTag::Compound(c) => c.get_string("id").map(|s| Cow::Owned(s.to_string())),
+            NbtTag::String(s) => Some(Cow::Owned(super::namespaced_id(s))),
+            NbtTag::Compound(c) => c.get_string("id").map(|s| Cow::Owned(super::namespaced_id(s))),
             _ => None,
         };
         Some(Self { remainder })
@@ -620,7 +623,7 @@ impl PotionContentsImpl {
                     .filter_map(|item| {
                         let effect_tag = item.extract_compound()?;
                         let id: Cow<'static, str> =
-                            Cow::Owned(effect_tag.get_string("id")?.to_string());
+                            Cow::Owned(super::namespaced_id(effect_tag.get_string("id")?));
                         let amplifier = effect_tag
                             .get_int("amplifier")
                             .or_else(|| effect_tag.get_byte("amplifier").map(i32::from))
@@ -800,7 +803,7 @@ impl SuspiciousStewEffectsImpl {
                     .filter_map(|tag| {
                         let effect = tag.extract_compound()?;
                         Some(SuspiciousStewEffect {
-                            effect: Cow::Owned(effect.get_string("id")?.to_owned()),
+                            effect: Cow::Owned(super::namespaced_id(effect.get_string("id")?)),
                             duration: effect
                                 .get_int("duration")
                                 .unwrap_or(SuspiciousStewEffect::DEFAULT_DURATION),
