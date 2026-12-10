@@ -246,6 +246,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockPredicateArgument
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
         if reader.peek() == Some('#') {
+            let tag_start = reader.cursor();
             reader.skip();
             let start = reader.cursor();
             while let Some(c) = reader.peek() {
@@ -266,8 +267,12 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockPredicateArgument
             let tag_ids = get_tag_ids(RegistryKey::Block, &normalized)
                 .or_else(|| get_tag_ids(RegistryKey::Block, stripped));
 
-            // Vanilla resolves block tags lazily: an unknown tag parses and simply matches nothing.
-            let block_ids = tag_ids.map(<[u16]>::to_vec).unwrap_or_default();
+            // vanilla `BlockStateParser.readTag`: a tag the registry does not have is a parse error
+            let Some(tag_ids) = tag_ids else {
+                reader.set_cursor(tag_start);
+                return Err(ERROR_UNKNOWN_TAG.create(reader, TextComponent::text(normalized)));
+            };
+            let block_ids = tag_ids.to_vec();
 
             let properties = parse_properties(reader, None)?;
             let nbt = parse_nbt(reader)?;

@@ -10,6 +10,7 @@ use tracing::error;
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::component::ComponentArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
+use crate::command::commands::reload::reload_packs;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -51,16 +52,22 @@ static ERROR_CREATE_IO_FAILURE: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_DATAPACK_CREATE_IO_FAILURE,
 );
 
+// Pumpkin's built-in game test pack is internal: vanilla has no such pack, so the commands neither list nor accept it.
 fn get_enabled_packs(server: &Server) -> Vec<String> {
-    crate::data::datapack::DatapackManager::get_enabled_packs(server)
+    let mut packs = crate::data::datapack::DatapackManager::get_enabled_packs(server);
+    packs.retain(|pack| pack != BUILTIN_TEST_PACK);
+    packs
 }
 
 fn get_available_packs(server: &Server) -> Vec<String> {
-    crate::data::datapack::DatapackManager::get_available_packs(server)
+    let mut packs = crate::data::datapack::DatapackManager::get_available_packs(server);
+    packs.retain(|pack| pack != BUILTIN_TEST_PACK);
+    packs
 }
 
 fn find_pack_name(server: &Server, input: &str) -> Option<String> {
     crate::data::datapack::DatapackManager::find_pack_name(server, input)
+        .filter(|pack| pack != BUILTIN_TEST_PACK)
 }
 
 /// Vanilla `Pack.getChatLink`: `[id (source)]` (`pack.nameAndSource` with `pack.source.*`).
@@ -81,7 +88,7 @@ const EXPERIMENTAL_FEATURE_PACKS: [&str; 3] = [
     "trade_rebalance",
 ];
 
-/// Pumpkin's own game test pack; it is selected by default but vanilla has no such pack, so it is not suggested.
+/// Pumpkin's own game test pack; it is selected by default but vanilla has no such pack, so it is hidden.
 const BUILTIN_TEST_PACK: &str = "pumpkin-unit-test";
 
 struct AvailablePackSuggestionProvider;
@@ -96,7 +103,7 @@ impl SuggestionProvider for AvailablePackSuggestionProvider {
         for pack in get_available_packs(server) {
             // vanilla `UNSELECTED_PACKS` only offers packs whose requested features are enabled; Pumpkin has no feature
             // flags, so the experimental feature packs (still enable-able by name) are not suggested
-            if EXPERIMENTAL_FEATURE_PACKS.contains(&pack.as_str()) || pack == BUILTIN_TEST_PACK {
+            if EXPERIMENTAL_FEATURE_PACKS.contains(&pack.as_str()) {
                 continue;
             }
             if pack.contains(' ') || pack.contains('/') {
@@ -126,9 +133,6 @@ impl SuggestionProvider for EnabledPackSuggestionProvider {
     ) -> SuggestionProviderResult {
         let server = context.server();
         for pack in get_enabled_packs(server) {
-            if pack == BUILTIN_TEST_PACK {
-                continue;
-            }
             if pack.contains(' ') || pack.contains('/') {
                 builder = builder.filter_and_suggest_one(format!("\"{pack}\""));
             } else {
@@ -262,34 +266,28 @@ impl CommandExecutor for DatapackEnableExecutor {
 
         let target = resolved_name.clone();
         let pos = self.0;
-        server.level_info.rcu(|level_info| {
-            let mut new_info = (**level_info).clone();
-            new_info.data_packs.disabled.retain(|p| p != &target);
-            new_info.data_packs.enabled.retain(|p| p != &target);
+        let selection = {
+            let mut new_info = server.level_info.load().data_packs.clone();
+            new_info.disabled.retain(|p| p != &target);
+            new_info.enabled.retain(|p| p != &target);
             match pos {
                 EnablePosition::First => {
                     // the required `vanilla` pack always stays at the bottom of the selection
                     let at = new_info
-                        .data_packs
                         .enabled
                         .iter()
                         .position(|p| p == "vanilla")
                         .map_or(0, |i| i + 1);
-                    new_info.data_packs.enabled.insert(at, target.clone());
+                    new_info.enabled.insert(at, target.clone());
                 }
                 EnablePosition::Last => {
-                    new_info.data_packs.enabled.push(target.clone());
+                    new_info.enabled.push(target.clone());
                 }
             }
             new_info
-        });
+        };
 
-        if let Err(err) = server.save_world_info() {
-            error!("Failed to save world info: {err}");
-        }
-
-        server.reload_datapacks(server);
-
+        // vanilla announces the change, then reloads (a failed reload keeps the old selection)
         context.source.send_feedback(
             TextComponent::translate_cross(
                 translation::java::COMMANDS_DATAPACK_MODIFY_ENABLE,
@@ -298,8 +296,15 @@ impl CommandExecutor for DatapackEnableExecutor {
             ),
             true,
         );
+        let count = selection.enabled.len() as i32;
+        reload_packs(
+            &context.source,
+            server,
+            selection.enabled,
+            selection.disabled,
+        );
 
-        Ok(server.level_info.load().data_packs.enabled.len() as i32)
+        Ok(count)
     }
 }
 
@@ -343,36 +348,22 @@ impl CommandExecutor for DatapackEnableExistingExecutor {
         let target = target_pack.clone();
         let existing = existing_pack;
         let before_or_after = self.0;
-        server.level_info.rcu(|level_info| {
-            let mut new_info = (**level_info).clone();
-            new_info.data_packs.disabled.retain(|p| p != &target);
-            new_info.data_packs.enabled.retain(|p| p != &target);
+        let selection = {
+            let mut new_info = server.level_info.load().data_packs.clone();
+            new_info.disabled.retain(|p| p != &target);
+            new_info.enabled.retain(|p| p != &target);
 
-            if let Some(idx) = new_info
-                .data_packs
-                .enabled
-                .iter()
-                .position(|p| p == &existing)
-            {
+            if let Some(idx) = new_info.enabled.iter().position(|p| p == &existing) {
                 let insert_pos = match before_or_after {
                     BeforeOrAfter::Before => idx,
                     BeforeOrAfter::After => idx + 1,
                 };
-                new_info
-                    .data_packs
-                    .enabled
-                    .insert(insert_pos, target.clone());
+                new_info.enabled.insert(insert_pos, target.clone());
             } else {
-                new_info.data_packs.enabled.push(target.clone());
+                new_info.enabled.push(target.clone());
             }
             new_info
-        });
-
-        if let Err(err) = server.save_world_info() {
-            error!("Failed to save world info: {err}");
-        }
-
-        server.reload_datapacks(server);
+        };
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -382,8 +373,15 @@ impl CommandExecutor for DatapackEnableExistingExecutor {
             ),
             true,
         );
+        let count = selection.enabled.len() as i32;
+        reload_packs(
+            &context.source,
+            server,
+            selection.enabled,
+            selection.disabled,
+        );
 
-        Ok(server.level_info.load().data_packs.enabled.len() as i32)
+        Ok(count)
     }
 }
 
@@ -411,20 +409,14 @@ impl CommandExecutor for DatapackDisableExecutor {
         }
 
         let target = target_pack.clone();
-        server.level_info.rcu(|level_info| {
-            let mut new_info = (**level_info).clone();
-            new_info.data_packs.enabled.retain(|p| p != &target);
-            if !new_info.data_packs.disabled.contains(&target) {
-                new_info.data_packs.disabled.push(target.clone());
+        let selection = {
+            let mut new_info = server.level_info.load().data_packs.clone();
+            new_info.enabled.retain(|p| p != &target);
+            if !new_info.disabled.contains(&target) {
+                new_info.disabled.push(target.clone());
             }
             new_info
-        });
-
-        if let Err(err) = server.save_world_info() {
-            error!("Failed to save world info: {err}");
-        }
-
-        server.reload_datapacks(server);
+        };
 
         context.source.send_feedback(
             TextComponent::translate_cross(
@@ -434,8 +426,15 @@ impl CommandExecutor for DatapackDisableExecutor {
             ),
             true,
         );
+        let count = selection.enabled.len() as i32;
+        reload_packs(
+            &context.source,
+            server,
+            selection.enabled,
+            selection.disabled,
+        );
 
-        Ok(server.level_info.load().data_packs.enabled.len() as i32)
+        Ok(count)
     }
 }
 

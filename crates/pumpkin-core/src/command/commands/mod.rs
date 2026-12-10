@@ -59,7 +59,7 @@ mod pumpkin;
 mod raid;
 mod random;
 pub(crate) mod recipe;
-mod reload;
+pub mod reload;
 mod r#return;
 mod ride;
 mod rotate;

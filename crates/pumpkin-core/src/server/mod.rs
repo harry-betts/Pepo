@@ -547,8 +547,33 @@ impl Server {
         info!("All worlds loaded successfully.");
 
         // vanilla `MinecraftServer.configurePackRepository`: new world packs are enabled on every start
-        server.discover_new_packs();
-        let enabled_packs = server.level_info.load().data_packs.enabled.clone();
+        // vanilla `MinecraftServer.configurePackRepository`: new world packs are enabled on every start. A pack whose
+        // registry elements do not decode fails vanilla's load (the server stops); Pumpkin logs the errors and starts
+        // without the failing packs, keeping new failing packs unselected.
+        let mut enabled_packs = server.discover_new_packs();
+        let errors = crate::data::datapack::check_selected_packs(
+            &world_path.join("datapacks"),
+            &enabled_packs,
+        );
+        let mut skipped: Vec<String> = Vec::new();
+        if !errors.is_empty() {
+            error!(
+                "{}",
+                crate::data::datapack::registry_check::format_registry_errors(&errors)
+            );
+            skipped = errors.into_iter().map(|e| e.pack).collect();
+            skipped.sort();
+            skipped.dedup();
+            let previously = server.level_info.load().data_packs.enabled.clone();
+            enabled_packs.retain(|p| !skipped.contains(p) || previously.contains(p));
+            warn!("Starting without the data packs that failed to load: {skipped:?}");
+        }
+        server.level_info.rcu(|level_info| {
+            let mut new_info = (**level_info).clone();
+            new_info.data_packs.enabled.clone_from(&enabled_packs);
+            new_info
+        });
+        enabled_packs.retain(|p| !skipped.contains(p));
         server
             .datapack_manager
             .load_all(&world_path, &enabled_packs, &server.recipe_manager);
@@ -736,34 +761,72 @@ impl Server {
 
     /// Vanilla `ReloadCommand.discoverNewPacks`: world packs that are not in the disabled list are enabled (after
     /// the packs already selected).
-    fn discover_new_packs(&self) {
+    /// vanilla `ReloadCommand.discoverNewPacks` (after `PackRepository.reload`, which logs the world entries that are
+    /// no pack): the current selection plus the world packs that are neither selected nor disabled.
+    #[must_use]
+    pub fn discover_new_packs(&self) -> Vec<String> {
+        crate::data::datapack::log_pack_discovery_problems(
+            &self.basic_config.get_world_path().join("datapacks"),
+        );
+        let level_info = self.level_info.load();
+        let mut selected = level_info.data_packs.enabled.clone();
         let mut discovered: Vec<String> =
             crate::data::datapack::DatapackManager::get_available_packs(self)
                 .into_iter()
                 .filter(|name| name.starts_with("file/"))
                 .collect();
         discovered.sort();
-        if !discovered.is_empty() {
-            self.level_info.rcu(|level_info| {
-                let mut new_info = (**level_info).clone();
-                for name in &discovered {
-                    if !new_info.data_packs.enabled.contains(name)
-                        && !new_info.data_packs.disabled.contains(name)
-                    {
-                        new_info.data_packs.enabled.push(name.clone());
-                    }
-                }
-                new_info
-            });
+        for name in discovered {
+            if !selected.contains(&name) && !level_info.data_packs.disabled.contains(&name) {
+                selected.push(name);
+            }
+        }
+        selected
+    }
+
+    /// `/reload` without a command source: discovers new packs and reloads, keeping the old data when that fails.
+    pub fn reload_datapacks(&self, server: &Arc<Self>) {
+        let selected = self.discover_new_packs();
+        let disabled = self.level_info.load().data_packs.disabled.clone();
+        if self.reload_resources(server, selected, disabled).is_err() {
+            warn!("Failed to execute reload");
         }
     }
 
-    pub fn reload_datapacks(&self, server: &Arc<Self>) {
-        self.discover_new_packs();
-        let enabled_packs = self.level_info.load().data_packs.enabled.clone();
+    /// vanilla `MinecraftServer.reloadResources`: loads the `enabled` packs and, when every registry element of them
+    /// decodes, makes `enabled` / `disabled` the world's pack selection. On registry errors (logged like vanilla
+    /// `RegistryDataLoader`) nothing changes: the old data and selection are kept.
+    pub fn reload_resources(
+        &self,
+        server: &Arc<Self>,
+        enabled: Vec<String>,
+        disabled: Vec<String>,
+    ) -> Result<(), ()> {
         let world_path = self.basic_config.get_world_path();
+        let errors =
+            crate::data::datapack::check_selected_packs(&world_path.join("datapacks"), &enabled);
+        if !errors.is_empty() {
+            error!(
+                "{}",
+                crate::data::datapack::registry_check::format_registry_errors(&errors)
+            );
+            return Err(());
+        }
+        let current = self.level_info.load();
+        if current.data_packs.enabled != enabled || current.data_packs.disabled != disabled {
+            self.level_info.rcu(|level_info| {
+                let mut new_info = (**level_info).clone();
+                new_info.data_packs.enabled.clone_from(&enabled);
+                new_info.data_packs.disabled.clone_from(&disabled);
+                new_info
+            });
+            if let Err(err) = self.save_world_info() {
+                error!("Failed to save world info: {err}");
+            }
+        }
+        drop(current);
         self.datapack_manager
-            .load_all(&world_path, &enabled_packs, &self.recipe_manager);
+            .load_all(&world_path, &enabled, &self.recipe_manager);
 
         let source = crate::command::CommandSender::Console.into_source(server);
         let _ = self
@@ -799,6 +862,7 @@ impl Server {
                 }
             }
         }
+        Ok(())
     }
 
     #[must_use]
