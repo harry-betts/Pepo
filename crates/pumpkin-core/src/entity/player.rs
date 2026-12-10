@@ -7472,11 +7472,13 @@ impl Player {
         use pumpkin_data::data_component_impl::MapIdImpl;
         use pumpkin_data::item::Item;
 
-        // vanilla `MapItem.inventoryTick` runs for every inventory stack: the markers are ticked and the update packet
-        // is sent for each map the player carries, the colours are rescanned only for the held ones (and never for a
-        // locked map)
+        // vanilla `ServerPlayer.doTick`: `Player.tick` first runs `MapItem.inventoryTick` for every inventory stack (the
+        // markers are ticked, the colours rescanned only for the held ones and never for a locked map), and only then
+        // `synchronizeSpecialItemUpdates` asks each stack's map for its update packet: every stack's markers are in
+        // before the first packet of the tick is taken
         let inventory = self.inventory();
         let selected = usize::from(inventory.get_selected_slot());
+        let mut carried = Vec::new();
         for slot in (0..PlayerInventory::MAIN_SIZE).chain([PlayerInventory::OFF_HAND_SLOT]) {
             let stack = inventory.get_stack(slot);
             let held = slot == selected || slot == PlayerInventory::OFF_HAND_SLOT;
@@ -7485,9 +7487,10 @@ impl Player {
                 && let Some(map_id_comp) = stack.get_data_component::<MapIdImpl>()
             {
                 let map_id = map_id_comp.id;
-                if let Some(map_data_arc) = server.map_manager.get_map(map_id)
-                    && let Ok(mut map_data) = map_data_arc.try_lock()
-                {
+                let Some(map_data_arc) = server.map_manager.get_map(map_id) else {
+                    continue;
+                };
+                let ticked = if let Ok(mut map_data) = map_data_arc.try_lock() {
                     self.tick_map_carried(
                         server,
                         map_id,
@@ -7498,8 +7501,19 @@ impl Player {
                     if held && !map_data.locked {
                         map_data.update(self);
                     }
-                    self.send_map_update(map_id, &mut map_data);
+                    true
+                } else {
+                    false
+                };
+                if ticked {
+                    carried.push((map_id, map_data_arc));
                 }
+            }
+        }
+        // `synchronizeSpecialItemUpdates` walks the whole container (main, armour, off hand) in slot order
+        for (map_id, map_data_arc) in carried {
+            if let Ok(mut map_data) = map_data_arc.try_lock() {
+                self.send_map_update(map_id, &mut map_data);
             }
         }
     }
