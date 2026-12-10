@@ -5,7 +5,6 @@
                      server of that version: per registry the entry names with / without data, and per registry the tag names and sizes;
   conn12<c|e|g>_<v>  play: the same console script (blocks with states, entities, items, effects, weather, titles) on both; the block
                      state, entity type, item and metadata bytes the old client receives (semantic remaps) and the packet kinds seen.
-Written code-only (2026-12-07, never run): expect tuning on the first run (build target/parity/pumpkin first).
 Run: python3 tools/parity/parity.py l3_scn_conn"""
 import gzip
 import importlib.util
@@ -245,6 +244,47 @@ def remaps(log, start):
     out["entities"] = sorted(ents.values())
     out["entity_data"] = sorted((ents[e], tuple(m)) for e, m in meta.items() if e in ents)
     return out
+
+
+# Scenario names as printed by run(), with the rows they cover (tools/parity/raise_l3.py reads these docstrings).
+def conn12a_kick_47():
+    """CONN-12a: protocol 47 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12a_kick_340():
+    """CONN-12a: protocol 340 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12a_kick_753():
+    """CONN-12a: protocol 753 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12a_kick_754():
+    """CONN-12a: protocol 754 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12a_kick_773():
+    """CONN-12a: protocol 773 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12a_kick_777():
+    """CONN-12a: protocol 777 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12a_kick_100000():
+    """CONN-12a: protocol 100000 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+
+def conn12b_26_2_nocore():
+    """CONN-12b: a 26.2 client without the core pack gets the same registry data entries and tags as from the official 26.2 server."""
+
+def conn12b_26_1_2_nocore():
+    """CONN-12b: a 26.1.2 client without the core pack gets the same registry data entries and tags as from the official 26.1.2 server."""
+
+def conn12b_1_21_11_nocore():
+    """CONN-12b: a 1.21.11 client without the core pack gets the same registry data entries and tags as from the official 1.21.11 server."""
+
+def conn12c_26_2_remaps():
+    """CONN-12c: the same console script on the official 26.2 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 26.2 client reads them."""
+
+def conn12e_26_1_2_remaps():
+    """CONN-12e: the same console script on the official 26.1.2 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 26.1.2 client reads them."""
+
+def conn12g_1_21_11_remaps():
+    """CONN-12g: the same console script on the official 1.21.11 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 1.21.11 client reads them."""
 
 
 def report(case, diffs, show):

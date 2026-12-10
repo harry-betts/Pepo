@@ -10,7 +10,7 @@ runs `mv_bot` (target/parity/mv_bot): log in offline, chunks, walk, place a bloc
 the bot sent and received is decoded by `wire.py <version> check`. Exit 0 only when the bot passed, the server log has
 no error and every recorded packet decodes cleanly.
 
-Build first: tools/parity/cargo_locked.sh build --profile parity -p pumpkin -p pumpkin-tester --bin pumpkin --bin mv_bot
+Build first: tools/parity/cargo_locked.sh build --profile parity -p pumpkin -p pumpkin-parity (mv_bot is a pumpkin-parity binary)
 """
 import gzip
 import json
