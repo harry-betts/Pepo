@@ -499,7 +499,18 @@ impl TemplatePool {
     ) -> Arc<PoolElement> {
         let total_weight: u32 = self.elements.iter().map(|e| e.weight).sum();
         if total_weight == 0 {
-            return Arc::clone(&self.elements[0]);
+            // vanilla `StructureTemplatePool.getRandomTemplate`: an empty pool (e.g. `minecraft:empty`) yields the
+            // `EmptyPoolElement` without drawing
+            return self.elements.first().map_or_else(
+                || {
+                    Arc::new(PoolElement {
+                        weight: 0,
+                        projection: JigsawProjection::Rigid,
+                        kind: PoolElementKind::Empty,
+                    })
+                },
+                Arc::clone,
+            );
         }
         let mut r = random.next_bounded_i32(total_weight as i32) as u32;
         for element in &self.elements {
