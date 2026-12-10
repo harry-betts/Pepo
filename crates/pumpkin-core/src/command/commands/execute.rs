@@ -1208,25 +1208,27 @@ fn check_data_matches(
     is_entity: bool,
 ) -> Result<bool, CommandSyntaxError> {
     let path = context.get_argument::<NbtPath>("path")?;
-    let tags = if is_block {
+    // vanilla `ExecuteCommand.checkMatchingData` is `path.countMatching(tag)`: an absent path is 0 matches (the
+    // condition is false and `unless` passes), not the `get` error that fails the command
+    let matches = if is_block {
         let pos = BlockPosArgumentType::get_loaded_block_pos(context, "source")?;
         let world = context.source.world().clone();
         let accessor = BlockDataAccessor::new(pos, world)?;
         let data = accessor.get_data()?;
-        path.get(&NbtTag::Compound(data))?
+        path.count_matching(&NbtTag::Compound(data))
     } else if is_entity {
         let entity = EntityArgumentType::get_entity(context, "source")?;
         let accessor = EntityDataAccessor::new(entity);
         let data = accessor.get_data()?;
-        path.get(&NbtTag::Compound(data))?
+        path.count_matching(&NbtTag::Compound(data))
     } else {
         let id = context.get_argument::<Identifier>("source")?;
         let server = context.server().clone();
         let accessor = StorageDataAccessor::new(id.to_string(), server);
         let data = accessor.get_data()?;
-        path.get(&NbtTag::Compound(data))?
+        path.count_matching(&NbtTag::Compound(data))
     };
-    Ok(!tags.is_empty())
+    Ok(matches > 0)
 }
 
 fn execute_if_data_block_modifier(
