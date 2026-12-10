@@ -71,7 +71,8 @@ def persistence(perf, kind, base):
                 r[f"{prefix}prog05 {c}"] = ask(srv, c)
             for tag, paths in ENTITY_PATHS.items():
                 for path in paths:
-                    r[f"{prefix}pers04 {tag} {path}"] = P.snbt_flat(ask(srv, f"data get entity @e[tag={tag},limit=1] {path}"))
+                    flat = P.snbt_flat(ask(srv, f"data get entity @e[tag={tag},limit=1] {path}"))
+                    r[f"{prefix}pers04 {tag} {path}"] = _by_id(flat) if path == "attributes" else flat
 
         facts("before ")
         srv.cmd("save-all flush")
@@ -86,6 +87,24 @@ def persistence(perf, kind, base):
     finally:
         _stop(srv)
     return r
+
+
+def _by_id(flat):
+    """A flattened `[{id:..}, ..]` list renumbered in id order. Vanilla `AttributeMap` saves from an `Object2ObjectOpenHashMap`
+    keyed by `Holder.Reference`, which has identity hashing: its list order changes from one JVM run to the next."""
+    if not isinstance(flat, dict) or "#len" not in flat:
+        return flat
+    groups = {}
+    for k, v in flat.items():
+        if k.startswith("[") and "]" in k:
+            i = k[1:k.index("]")]
+            groups.setdefault(i, {})[k[k.index("]") + 1:]] = v
+    order = sorted(groups, key=lambda i: str(groups[i].get(".id")))
+    out = {"#len": flat["#len"]}
+    for n, i in enumerate(order):
+        for rest, v in groups[i].items():
+            out[f"[{n}]{rest}"] = v
+    return out
 
 
 def _bars(bot):
@@ -112,7 +131,8 @@ def dragon_bar(perf, kind, base):
                 time.sleep(15)
                 ask(srv, "execute in minecraft:the_end run kill @e[type=end_crystal]")
                 time.sleep(3)
-                ask(srv, "execute in minecraft:the_end run data merge entity @e[type=ender_dragon,limit=1] {Health:140.0f}")
+                merged = ask(srv, "execute in minecraft:the_end run data merge entity @e[type=ender_dragon,limit=1] {Health:140.0f}")
+                print(f"  [{kind}] dragon health merge: {merged}")
                 time.sleep(3)
                 bot.close()
                 time.sleep(2)
@@ -219,9 +239,11 @@ CONFIGS = {
     "hard_creative": ({"difficulty": "hard", "gamemode": "creative", "motd": "scn motd", "max-players": "7"},
                       {("", "default_difficulty"): '"Hard"', ("", "default_gamemode"): '"Creative"',
                        ("networking.java", "motd"): '"scn motd"', ("networking.java", "max_players"): "7"}),
-    "peaceful_nostatus": ({"difficulty": "peaceful", "enable-status": "false", "force-gamemode": "true", "white-list": "true"},
+    # perf.Server's own player limits differ (vanilla 100, pumpkin 200): both sides get the same explicit value
+    "peaceful_nostatus": ({"difficulty": "peaceful", "enable-status": "false", "force-gamemode": "true", "white-list": "true",
+                           "max-players": "100"},
                           {("", "default_difficulty"): '"Peaceful"', ("networking.java", "enable_status"): "false",
-                           ("", "force_gamemode"): "true", ("", "white_list"): "true"}),
+                           ("", "force_gamemode"): "true", ("", "white_list"): "true", ("networking.java", "max_players"): "100"}),
 }
 CONFIG_QUERIES = ["difficulty", "defaultgamemode", "list", "whitelist list", "forceload query"]
 
@@ -263,7 +285,7 @@ def run(lab, fresh=False, show=8):
     if cache.exists() and not fresh:
         v = json.loads(cache.read_text())
     else:
-        v = side(perf, "vanilla", out / "vanilla")
+        v = json.loads(json.dumps(side(perf, "vanilla", out / "vanilla"), default=str))   # tuples -> lists, as when cached
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
     p = json.loads(json.dumps(side(perf, "pumpkin", out / "pumpkin"), default=str))
     (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
