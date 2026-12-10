@@ -3806,7 +3806,9 @@ impl World {
         }
         let bolt = crate::entity::r#type::from_type(
             &EntityType::LIGHTNING_BOLT,
-            pos.to_f64().add_raw(0.5, 0.0, 0.5),
+            // vanilla `Vec3.atBottomCenterOf(pos)` (`to_f64` already adds the half block: with another 0.5 the bolt struck
+            // the cell diagonally next to its target and never hit a lightning rod)
+            pos.to_f64(),
             self,
             uuid::Uuid::new_v4(),
         );
