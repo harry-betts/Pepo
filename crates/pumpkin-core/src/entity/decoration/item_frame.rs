@@ -363,18 +363,17 @@ impl ItemFrameEntity {
             return;
         }
 
-        let world = self.entity.world.load();
-        let pos = self.entity.block_pos.load();
-
+        // vanilla `spawnAtLocation`: the item entity starts at the frame's own position (no `popResource` offsets); the
+        // drop chance is drawn from the level random
         if with_frame {
-            world.drop_stack(&pos, self.get_frame_item_stack_with_data());
+            self.entity.spawn_at_location(self.get_frame_item_stack_with_data());
         }
 
         if !item_stack.is_empty() {
             self.remove_framed_map(&item_stack);
             let drop_chance = self.item_drop_chance.load();
-            if rand::random::<f32>() < drop_chance {
-                world.drop_stack(&pos, item_stack);
+            if self.entity.world.load().random_float() < drop_chance {
+                self.entity.spawn_at_location(item_stack);
             }
         }
     }

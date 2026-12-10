@@ -66,7 +66,19 @@ impl CommandExecutor for SummonExecutor {
         };
 
         let entity = nbt.map_or_else(
-            || from_type(entity_type, pos, world, Uuid::new_v4()),
+            || {
+                let entity = from_type(entity_type, pos, world, Uuid::new_v4());
+                // vanilla loads even a summon without NBT from a tag (`{id:...}`): `ItemFrame.readAdditionalSaveData` defaults
+                // `Facing` to DOWN, and `snapTo` -> `HangingEntity.setPos` re-derives the position from the block
+                if let Some(frame) = entity
+                    .cast_any()
+                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>()
+                {
+                    frame.set_facing(pumpkin_data::BlockDirection::Down);
+                }
+                entity.recalculate_hanging_position();
+                entity
+            },
             |nbt| {
                 let entity = load_entity(entity_type, pos, nbt, world);
                 entity.get_entity().set_pos(pos);

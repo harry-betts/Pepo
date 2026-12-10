@@ -25,8 +25,7 @@ pub struct EggEntity {
 
 impl EggEntity {
     pub fn new(entity: Entity) -> Self {
-        // Default velocity slightly upward for thrown egg
-        entity.set_velocity(Vector3::new(0.0, 0.1, 0.0));
+        // vanilla constructs the entity with zero motion (a summoned one only falls)
         let thrown = ThrownItemEntity {
             entity,
             owner: ProjectileOwner::none(),
