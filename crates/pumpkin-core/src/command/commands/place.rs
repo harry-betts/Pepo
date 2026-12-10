@@ -816,6 +816,34 @@ impl CommandExecutor for PlaceFeatureExecutor {
             return Ok(1);
         }
 
+        // Live-world mode for the huge fungi: `HugeFungusFeature` needs its nylium under the origin (else it fails), which the
+        // synthetic terrain below does not have; the stem and hat replace only replaceable live blocks.
+        if let pumpkin_world::generation::feature::configured_features::ConfiguredFeature::HugeFungus(_) = configured
+            && let Some(portal) = context.world().level.world_portal.load_full().as_ref()
+        {
+            use pumpkin_world::generation::height_limit::HeightLimitView;
+            let mut cache = crate::world::generation_cache::WorldGenerationCache::new(context.world().clone(), &block_pos);
+            let seed = hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64 ^ rand::random::<u64>();
+            let mut random = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
+            let (min_y, height) = (cache.bottom_y(), cache.height());
+            if !configured.generate(&mut cache, &**portal, min_y, height, key, &mut random, block_pos) {
+                return Err(FEATURE_FAILED.create_without_context(TextComponent::text(feature_name)));
+            }
+            cache.apply();
+            context.source.send_feedback(
+                pumpkin_macros::translate_cross!(
+                    translation::java::COMMANDS_PLACE_FEATURE_SUCCESS,
+                    translation::bedrock::COMMANDS_PLACE_SUCCESS,
+                    TextComponent::text(feature_name),
+                    TextComponent::text(block_pos.0.x.to_string()),
+                    TextComponent::text(block_pos.0.y.to_string()),
+                    TextComponent::text(block_pos.0.z.to_string())
+                ),
+                true,
+            );
+            return Ok(1);
+        }
+
         let world_gen = context.world().level.world_gen();
         let cx = block_pos.0.x >> 4;
         let cz = block_pos.0.z >> 4;
