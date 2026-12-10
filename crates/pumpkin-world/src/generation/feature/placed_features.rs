@@ -99,13 +99,25 @@ impl PlacedFeature {
                 }
                 any
             }
-            _ => self.generate_in_proto_chunk(
-                cache.get_center_chunk_mut(),
-                block_registry,
-                feature_name,
-                random,
-                pos,
-            ),
+            // Every other feature runs on the whole region like vanilla's `WorldGenRegion` (a village `flower_plain`
+            // patch spreads 6 blocks over the chunk edge; on the bare `ProtoChunk` its reads and writes wrapped with
+            // `& 15`, so the air filter / survival checks drew a different number of randoms and the shared structure
+            // random diverged for every later feature piece of the chunk, e.g. the `pile_hay` next to it).
+            _ => {
+                let (min_y, height) = {
+                    let center = cache.get_center_chunk();
+                    (center.generation_bottom_y(), center.generation_height())
+                };
+                self.generate(
+                    &mut DynGenerationCache(cache),
+                    block_registry,
+                    min_y,
+                    height,
+                    feature_name,
+                    random,
+                    pos,
+                )
+            }
         }
     }
 
@@ -803,6 +815,123 @@ pub const fn all_placed_feature_names() -> &'static [&'static str] {
     pumpkin_data::placed_feature::PlacedFeature::all_names()
 }
 include!("../../../../pumpkin-data/src/generated/placed_features_generated.rs");
+
+/// A [`GenerationCache`] view of a `&mut dyn GenerationCache` (structure pieces get the region as a trait object), so
+/// the generic feature code can run on the whole region instead of the wrapping center `ProtoChunk`.
+struct DynGenerationCache<'a>(&'a mut dyn GenerationCache);
+
+impl crate::generation::height_limit::HeightLimitView for DynGenerationCache<'_> {
+    fn height(&self) -> u16 {
+        self.0.height()
+    }
+    fn bottom_y(&self) -> i8 {
+        self.0.bottom_y()
+    }
+}
+
+impl crate::world::BlockAccessor for DynGenerationCache<'_> {
+    fn get_block(&self, position: &BlockPos) -> &'static pumpkin_data::Block {
+        crate::world::BlockAccessor::get_block(self.0, position)
+    }
+    fn get_block_state(&self, position: &BlockPos) -> &'static pumpkin_data::BlockState {
+        crate::world::BlockAccessor::get_block_state(self.0, position)
+    }
+    fn get_block_state_id(&self, position: &BlockPos) -> BlockStateId {
+        crate::world::BlockAccessor::get_block_state_id(self.0, position)
+    }
+    fn get_block_and_state(
+        &self,
+        position: &BlockPos,
+    ) -> (&'static pumpkin_data::Block, &'static pumpkin_data::BlockState) {
+        crate::world::BlockAccessor::get_block_and_state(self.0, position)
+    }
+    fn worldgen_without_skylight(&self) -> bool {
+        self.0.worldgen_without_skylight()
+    }
+}
+
+impl GenerationCache for DynGenerationCache<'_> {
+    fn get_center_chunk_mut(&mut self) -> &mut crate::ProtoChunk {
+        self.0.get_center_chunk_mut()
+    }
+    fn get_center_chunk(&self) -> &crate::ProtoChunk {
+        self.0.get_center_chunk()
+    }
+    fn get_chunk_mut(&mut self, chunk_x: i32, chunk_z: i32) -> Option<&mut crate::ProtoChunk> {
+        self.0.get_chunk_mut(chunk_x, chunk_z)
+    }
+    fn get_chunk(&self, chunk_x: i32, chunk_z: i32) -> Option<&crate::ProtoChunk> {
+        self.0.get_chunk(chunk_x, chunk_z)
+    }
+    fn try_get_proto_chunk(&self, chunk_x: i32, chunk_z: i32) -> Option<&crate::ProtoChunk> {
+        self.0.try_get_proto_chunk(chunk_x, chunk_z)
+    }
+    fn add_level_chunk_biomes(&self, chunk_x: i32, chunk_z: i32, biomes: &mut Vec<u8>) {
+        self.0.add_level_chunk_biomes(chunk_x, chunk_z, biomes);
+    }
+    fn get_block_state(&self, pos: &Vector3<i32>) -> BlockStateId {
+        GenerationCache::get_block_state(self.0, pos)
+    }
+    fn get_fluid_and_fluid_state(
+        &self,
+        position: &Vector3<i32>,
+    ) -> (pumpkin_data::fluid::Fluid, pumpkin_data::fluid::FluidState) {
+        self.0.get_fluid_and_fluid_state(position)
+    }
+    fn set_block_state(&mut self, pos: &Vector3<i32>, block_state: &pumpkin_data::BlockState) {
+        self.0.set_block_state(pos, block_state);
+    }
+    fn set_block_state_bulk_section(
+        &mut self,
+        pos: &Vector3<i32>,
+        block_state: &pumpkin_data::BlockState,
+    ) {
+        self.0.set_block_state_bulk_section(pos, block_state);
+    }
+    fn add_block_entity(&mut self, pos: &Vector3<i32>, nbt: pumpkin_nbt::compound::NbtCompound) {
+        self.0.add_block_entity(pos, nbt);
+    }
+    fn top_motion_blocking_block_height_exclusive(&self, x: i32, z: i32) -> i32 {
+        self.0.top_motion_blocking_block_height_exclusive(x, z)
+    }
+    fn top_motion_blocking_block_no_leaves_height_exclusive(&self, x: i32, z: i32) -> i32 {
+        self.0.top_motion_blocking_block_no_leaves_height_exclusive(x, z)
+    }
+    fn get_top_y(&self, heightmap: &HeightMap, x: i32, z: i32) -> i32 {
+        self.0.get_top_y(heightmap, x, z)
+    }
+    fn top_block_height_exclusive(&self, x: i32, z: i32) -> i32 {
+        self.0.top_block_height_exclusive(x, z)
+    }
+    fn ocean_floor_height_exclusive(&self, x: i32, z: i32) -> i32 {
+        self.0.ocean_floor_height_exclusive(x, z)
+    }
+    fn top_block_wg_height_exclusive(&self, x: i32, z: i32) -> i32 {
+        self.0.top_block_wg_height_exclusive(x, z)
+    }
+    fn ocean_floor_wg_height_exclusive(&self, x: i32, z: i32) -> i32 {
+        self.0.ocean_floor_wg_height_exclusive(x, z)
+    }
+    fn is_air(&self, local_pos: &Vector3<i32>) -> bool {
+        self.0.is_air(local_pos)
+    }
+    fn get_biome_for_terrain_gen(&self, x: i32, y: i32, z: i32) -> &'static pumpkin_data::chunk::Biome {
+        self.0.get_biome_for_terrain_gen(x, y, z)
+    }
+    fn get_blending_data(
+        &self,
+        chunk_x: i32,
+        chunk_z: i32,
+    ) -> Option<&crate::generation::blender::blending_data::BlendingData> {
+        self.0.get_blending_data(chunk_x, chunk_z)
+    }
+    fn get_sea_level(&self) -> i32 {
+        self.0.get_sea_level()
+    }
+    fn note_shape_edge(&mut self, pos: BlockPos, direction: pumpkin_data::BlockDirection) -> bool {
+        self.0.note_shape_edge(pos, direction)
+    }
+}
 
 #[cfg(test)]
 mod tests {

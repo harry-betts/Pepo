@@ -17,6 +17,13 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
  * Structure starts per chunk: boots the real vanilla server and asks for each "dimension cx cz" chunk at status
  * STRUCTURE_STARTS. Output per chunk: "chunk cx cz" then one "<structure id> minX minY minZ maxX maxY maxZ pieces" line
  * per start in the chunk (sorted), then "end".
+ *
+ * The starts are computed on a fresh in-memory ProtoChunk (`ChunkGenerator.createStructures`, the STRUCTURE_STARTS step
+ * itself), not read from the level's chunk: a chunk the server generated during spawn preparation is saved and unloaded
+ * before the oracle asks for it, and a reloaded `PoolElementStructurePiece(ctx, tag)` rebuilds its box from the template,
+ * dropping the jigsaw expansion-hack height (seed -4172144997902289642 village_savanna at chunk (-32,-23), 4 chunks from
+ * the world spawn: max y 90 reloaded vs 98 in memory). The generation itself is what Pumpkin is compared against.
+ * `STRUCTURES_ORACLE_LOADED=1` reads the level chunk instead (old behaviour).
  */
 public class StructuresOracle {
     static MinecraftServer findServer() throws Exception {
@@ -66,7 +73,15 @@ public class StructuresOracle {
                 int cx = Integer.parseInt(p[1]), cz = Integer.parseInt(p[2]);
                 StringBuilder sb = new StringBuilder();
                 srv.submit(() -> {
-                    ChunkAccess c = level.getChunkSource().getChunk(cx, cz, ChunkStatus.STRUCTURE_STARTS, true);
+                    ChunkAccess c;
+                    if (System.getenv("STRUCTURES_ORACLE_LOADED") != null) {
+                        c = level.getChunkSource().getChunk(cx, cz, ChunkStatus.STRUCTURE_STARTS, true);
+                    } else {
+                        c = new net.minecraft.world.level.chunk.ProtoChunk(new net.minecraft.world.level.ChunkPos(cx, cz),
+                            net.minecraft.world.level.chunk.UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
+                        level.getChunkSource().getGenerator().createStructures(level.registryAccess(), level.getChunkSource().getGeneratorState(),
+                            level.structureManager(), c, srv.getStructureTemplateManager(), level.dimension());
+                    }
                     List<String> lines = new ArrayList<>();
                     for (Map.Entry<net.minecraft.world.level.levelgen.structure.Structure, StructureStart> e : c.getAllStarts().entrySet()) {
                         StructureStart s = e.getValue();
