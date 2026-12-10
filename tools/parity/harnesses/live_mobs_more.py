@@ -192,7 +192,10 @@ def mob09a_hoglin_repellent(S):
     tough(S, "Ho")
     tough(S, "Rp")
     S.record(h1, "@target", mode="seq")
-    S.record(h2, "@target", mode="seq")
+    # Vanilla hoglin sensors start at a random delay (`Sensor.randomlyDelayStart`, nextInt(20) each from Entity.random): when the
+    # NEAREST_PLAYERS sensor fires before HOGLIN_SPECIFIC_SENSOR finds the fungus, the hoglin by the fungus briefly targets the bot
+    # until `BecomePassiveIfMemoryPresent` pacifies it (seen on either server, ticks 2-26). The pacified end state is compared.
+    S.record(h2, "@target", mode="final")
 
 
 def mob09b_hoglin_zoglin(S):
