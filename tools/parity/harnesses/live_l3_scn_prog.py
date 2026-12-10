@@ -93,6 +93,10 @@ def player09_advancement_rewards_and_stats(S):
     S.cmd("advancement revoke {bot:Pa} only scn:reward", tick=125)
     for i in range(len(stats)):
         B.store_probe(S, 130 + i, "result", f"run scoreboard players get {{bot:Pa}} p9_{S.idx}_{i}")
+    # the hotbar's first two slots over time (count; 0 = empty): which reward lands where, and what the drop takes
+    for t in (6, 14, 68, 76):
+        for slot in (0, 1, 2):
+            B.store_probe(S, t, "result", "run data get entity {bot:Pa} Inventory[{Slot:%db}].count" % slot)
     S.record(bot, "XpTotal", "recipeBook.recipes", "Inventory", mode="final")
     S.watch(bot, None, events=("system_chat",))
 
@@ -137,7 +141,8 @@ def prog01_remaining_triggers(S):
         S.at(137 + 3 * i, lambda T, c=c: (T.bot(bot).hotbar(5), T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).interact(T.eid(c))))
     S.block(-8, 0, 3, "target")
     ints = "[I;%s]" % ",".join(str(int(bot.uuid[i:i + 8], 16) - (1 << 32 if int(bot.uuid[i], 16) >= 8 else 0)) for i in range(0, 32, 8))
-    S.cmd("execute positioned {x0} {y0} {z0} run summon arrow ~-7.5 ~.5 ~1 {Motion:[0d,0d,1.5d],Owner:%s}" % ints, tick=144)
+    arrow = S.summon("arrow", -7.5, 0.5, 1, "Motion:[0d,0d,1.5d],Owner:%s" % ints, tick=144)
+    S.record(arrow, "Pos", "Motion", "inGround", window=(144, 152))
     # did the arrow hit the target block (an arrow powers it for 20 ticks)? must=False: a diagnostic of the target_hit row
     B.store_probe(S, 147, "success", "if block {x} {y} {z} minecraft:target[power=0]".format(
         x=S.ox - 8, y=L.Y0, z=S.oz + 3))
@@ -162,6 +167,7 @@ def prog01_wind_charge_fall(S):
     # the wind charge's explosion reached the bot (`onExplosionHit` stores the impact position) before it rises
     has(S, 10, "if data entity {bot:Pg} current_explosion_impact_pos")
     has(S, 40, "if entity @a[name={bot:Pg},advancements={minecraft:adventure/who_needs_rockets=true}]")
+    S.record(bot, "Pos", "fall_distance", window=(10, 24))
 
 
 def prog06_team_ordering_and_columns(S):
@@ -181,7 +187,9 @@ def prog06_team_ordering_and_columns(S):
             "scoreboard objectives setdisplay list")
     for i, c in enumerate(cmds):
         S.cmd(c, tick=4 + 3 * i)
-    S.watch(a, None, events=("set_player_team", "set_objective", "set_display_objective", "set_score", "reset_score", "player_info_update"))
+    S.watch(a, None, events=("set_player_team", "set_objective", "set_display_objective", "set_score", "reset_score", "player_info_update"),
+            event_known=('"actions": 0', "D58: vanilla broadcasts every player's latency (`player_info_update` UPDATE_LATENCY, decoded as "
+                         "actions 0) every 600 server ticks; its phase against the scenario differs between the runs"))
 
 
 def cmd01_spreadplayers(S):
