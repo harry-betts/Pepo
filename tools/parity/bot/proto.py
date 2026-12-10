@@ -245,6 +245,7 @@ COMPONENT_READERS = {
     45: _enchants,                                          # stored_enchantments
     47: lambda b: b.i32(),                                  # dyed_color
     48: lambda b: b.varint(),                               # map_id
+    49: lambda b: b.nbt(),                                  # map_decorations (no stream codec: NBT)
     51: lambda b: [b.item() for _ in range(b.varint())],    # charged_projectiles
     54: lambda b: b.f32(),                                  # potion_duration_scale
     60: lambda b: b.nbt(),                                  # entity_data

@@ -15,7 +15,7 @@ use serde::Deserialize;
 use crate::{
     ProtoChunk,
     generation::{
-        positions::chunk_pos::{start_block_x, start_block_z},
+        positions::chunk_pos::{get_center_x, get_center_z, start_block_x, start_block_z},
         structure::{
             piece::StructurePieceType,
             shiftable_piece::ShiftableStructurePiece,
@@ -58,8 +58,16 @@ impl StructureGenerator for SwampHutGenerator {
             spawned_cat: false,
         }));
 
+        // vanilla `onTopOfChunkCenter(WORLD_SURFACE_WG)`: the biome is checked at the chunk middle on the first occupied
+        // block (heightmap height - 1), not at the piece corner
+        let center_x = get_center_x(context.chunk_x);
+        let center_z = get_center_z(context.chunk_z);
+        let center_y = context
+            .height_sampler
+            .as_deref_mut()
+            .map_or(64, |s| s.estimate_height(center_x, center_z) - 1);
         Some(StructurePosition {
-            start_pos: BlockPos::new(x, 64, z),
+            start_pos: BlockPos::new(center_x, center_y, center_z),
             collector: Arc::new(collector.into()),
         })
     }
@@ -139,7 +147,7 @@ impl StructurePieceBase for SwampHutPiece {
     ) {
         if !self
             .shiftable_structure_piece
-            .adjust_to_average_height(chunk)
+            .adjust_to_average_height(chunk, chunk_box)
         {
             return;
         }

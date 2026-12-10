@@ -42,7 +42,10 @@ impl ShiftableStructurePiece {
         }
     }
 
-    pub fn adjust_to_average_height(&mut self, chunk: &ProtoChunk) -> bool {
+    /// Vanilla `ScatteredFeaturePiece.updateAverageGroundHeight(level, chunkBB, 0)`: the mean
+    /// `MOTION_BLOCKING_NO_LEAVES` height over the box columns inside the chunk being placed (at y 64); the first chunk
+    /// placed fixes the height.
+    pub fn adjust_to_average_height(&mut self, chunk: &ProtoChunk, chunk_box: &BlockBox) -> bool {
         let bounding_box = self.piece.bounding_box;
         if self.h_pos >= 0 {
             return true;
@@ -53,7 +56,10 @@ impl ShiftableStructurePiece {
 
         for z in bounding_box.min.z..=bounding_box.max.z {
             for x in bounding_box.min.x..=bounding_box.max.x {
-                let y = chunk.get_top_y(&HeightMap::OceanFloorWg, x, z);
+                if !chunk_box.contains(x, 64, z) {
+                    continue;
+                }
+                let y = chunk.get_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
                 sum_y += y;
                 count += 1;
             }

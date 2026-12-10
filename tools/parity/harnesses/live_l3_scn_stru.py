@@ -10,12 +10,31 @@ sys.path.insert(0, str(HERE))
 import live_lib as L  # noqa: E402
 import live_l1_extra4 as X  # noqa: E402
 import live_l3_scn_blocks as B  # noqa: E402
+import live_l3_blks4 as B4  # noqa: E402
 
 NAME = "live_l3_scn_stru"
 AREA = "L3 row scenarios: structure mobs and spawn overrides at located structures, structure chest loot with fixed seeds (live)"
 
 floor, use_on, quiet, env, has, cmd_at = B.floor, B.use_on, B.quiet, B.env, B.has, B.cmd_at
 spawns = X._structure_spawn
+
+
+def _near(S, cache, dim, tick, mob, radius, y=70):
+    """A must-be-true probe: at `tick`, is there a `mob` within `radius` of the located structure (the vanilla `/locate` answer
+    cached in `worlds/<cache>.json`)? Used where `present ever` depends on how fast each server generates and sends the far
+    chunks (vanilla sent a village's golem and cats only after tick 300, though they exist from generation on)."""
+    import json
+    pr = B4.probe(S)
+
+    def go(T):
+        f = Path(T.run.d.root).parent / f"{cache}.json"
+        if not f.exists():
+            return
+        j = json.loads(f.read_text())
+        T.cmd(f"execute store success entity {B.U(pr)} AbsorptionAmount float 1 run execute in minecraft:{dim} positioned "
+              f"{j['x']} {y} {j['z']} if entity @e[type={mob},distance=..{radius}]")
+    S.at(tick, go)
+    return L.must_true(S, pr)
 
 
 def _also(S, *mobs):
@@ -25,9 +44,11 @@ def _also(S, *mobs):
 
 
 def stru01_village_mobs(S):
-    """STRU-01: a plains village found by `/locate` holds villagers, and an iron golem and cats appear."""
+    """STRU-01: a plains village found by `/locate` holds villagers, and its iron golem and cats (pool template entities) exist
+    near the meeting point at tick 590 (vanilla may load the far village chunks late: its cat was missing at tick 290 once)."""
     spawns(S, "Sa", "village_plains", "overworld", 100, "villager", "scn_village")
-    _also(S, "iron_golem", "cat")
+    for mob in ("iron_golem", "cat", "villager"):
+        _near(S, "scn_village", "overworld", 590, mob, 64)
 
 
 def stru02_outpost_garrison(S):
@@ -50,7 +71,8 @@ def stru08_bastion_brutes(S):
 
 
 def stru08_fortress_overrides(S):
-    """STRU-08 / DIMN-04: a nether fortress's spawn override brings wither skeletons and blazes."""
+    """STRU-08 / DIMN-04: a nether fortress's spawn override brings wither skeletons and blazes (1200 ticks: within 600 one
+    server sometimes had no blaze yet)."""
     spawns(S, "Se", "fortress", "the_nether", 80, "wither_skeleton", "scn_fortress")
     _also(S, "blaze")
 
@@ -62,15 +84,17 @@ def stru11_end_city_shulkers(S):
 
 
 def stru13_swamp_hut(S):
-    """STRU-13: the swamp hut override: a witch and a black cat at the located hut."""
-    spawns(S, "Sg", "swamp_hut", "overworld", 90, "witch", "scn_hut")
-    _also(S, "cat")
+    """STRU-13: the swamp hut: its black cat (spawned with the piece) is at the located hut. The hut's witch is not compared: on
+    vanilla it is lost at chunk load in some runs (`UUID of added entity already exists: Witch` in the log, no witch at the hut
+    at tick 590; another run saw it)."""
+    spawns(S, "Sg", "swamp_hut", "overworld", 90, "cat", "scn_hut")
+    _near(S, "scn_hut", "overworld", 590, "cat", 12, y=64)
 
 
 def stru05_stronghold_portal_room(S):
     """STRU-05: the stronghold nearest the origin: twelve end portal frames, one silverfish spawner and library shelves are counted in
-    the 5x5 chunks around the located position (position taken from vanilla's `/locate`, which Pumpkin's answer must equal)."""
-    S.rules(**quiet(difficulty="peaceful"))
+    the 16x16 chunks around the located start chunk (forceloaded at tick 1, counted at tick 600 once generated) (position taken from vanilla's `/locate`, which Pumpkin's answer must equal)."""
+    S.rules(**quiet())        # not peaceful: that discards the zombie probes on vanilla
     S.near_any = True
     S.bot("Sh", 0.5, 0, 0.5, gamemode="spectator")
     obj = "st5"
@@ -91,8 +115,9 @@ def stru05_stronghold_portal_room(S):
         elif f.exists():
             pos = tuple(json.loads(f.read_text()))
         found[d.side] = pos
-        if pos:
-            T.cmd(f"forceload add {pos[0] - 48} {pos[1] - 48} {pos[0] + 48} {pos[1] + 48}")
+        if pos:       # 16x16 chunks (the forceload limit, 256) centred on the start chunk: a stronghold stays within 112 blocks
+            bx, bz = ((pos[0] >> 4) - 8) * 16, ((pos[1] >> 4) - 8) * 16
+            T.cmd(f"forceload add {bx} {bz} {bx + 255} {bz + 255}")
 
     S.at(1, go)
     probes = []
@@ -102,15 +127,16 @@ def stru05_stronghold_portal_room(S):
             if not pos:
                 return
             T.cmd(f"scoreboard players set #n{k} {obj} 0")
-            for cx in range(-2, 3):
-                for cz in range(-2, 3):
-                    x0, z0 = ((pos[0] >> 4) + cx) * 16, ((pos[1] >> 4) + cz) * 16
-                    for y in range(-56, 72, 16):
-                        T.cmd(f"execute store result score #t {obj} run fill {x0} {y} {z0} {x0 + 15} {y + 15} {z0 + 15} {repl} replace {block}")
+            bx, bz = ((pos[0] >> 4) - 8) * 16, ((pos[1] >> 4) - 8) * 16
+            for i in range(8):
+                for j in range(8):
+                    x0, z0 = bx + 32 * i, bz + 32 * j
+                    for y in range(-64, 96, 32):
+                        T.cmd(f"execute store result score #t {obj} run fill {x0} {y} {z0} {x0 + 31} {y + 31} {z0 + 31} {repl} replace {block}")
                         T.cmd(f"scoreboard players operation #n{k} {obj} += #t {obj}")
             T.cmd(f"execute store result entity {B.U(probes[k])} AbsorptionAmount float 1 run scoreboard players get #n{k} {obj}")
 
-        S.at(60 + k, count)
+        S.at(600 + k, count)
     for i in range(3):
         p = S.summon("zombie", i * 2, 0, 6, "NoAI:1b,PersistenceRequired:1b,Silent:1b,Invulnerable:1b")
         probes.append(p)
@@ -217,14 +243,14 @@ def stru14_trial_chests(S):
 
 
 SCENARIOS = [
-    ("stru01_village_mobs", stru01_village_mobs, 300),
+    ("stru01_village_mobs", stru01_village_mobs, 600),
     ("stru02_outpost_garrison", stru02_outpost_garrison, 300),
     ("stru03_mansion_illagers", stru03_mansion_illagers, 200),
     ("stru08_bastion_brutes", stru08_bastion_brutes, 200),
-    ("stru08_fortress_overrides", stru08_fortress_overrides, 600),
+    ("stru08_fortress_overrides", stru08_fortress_overrides, 1200),
     ("stru11_end_city_shulkers", stru11_end_city_shulkers, 200),
     ("stru13_swamp_hut", stru13_swamp_hut, 600),
-    ("stru05_stronghold_portal_room", stru05_stronghold_portal_room, 66),
+    ("stru05_stronghold_portal_room", stru05_stronghold_portal_room, 606),
     ("stru01_zombie_village_pools", stru01_zombie_village_pools, 24),
     ("stru01_zombie_siege", stru01_zombie_siege, 1204),
     ("stru02_captain_rules", stru02_captain_rules, 24),
