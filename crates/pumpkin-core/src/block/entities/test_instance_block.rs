@@ -811,7 +811,7 @@ impl TestInstanceBlockBlockEntity {
     }
 }
 
-fn clear_non_player_entities_in_bounds(world: &World, min: BlockPos, max: BlockPos) {
+pub(crate) fn clear_non_player_entities_in_bounds(world: &World, min: BlockPos, max: BlockPos) {
     let min_x = f64::from(min.0.x);
     let min_y = f64::from(min.0.y);
     let min_z = f64::from(min.0.z);

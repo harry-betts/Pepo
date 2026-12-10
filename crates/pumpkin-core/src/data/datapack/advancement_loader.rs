@@ -55,6 +55,21 @@ fn load_advancements_recursive<S: std::hash::BuildHasher>(
 
             if let Ok(content) = fs::read_to_string(&path) {
                 if let Ok(val) = serde_json::from_str::<Value>(&content) {
+                    // vanilla `Advancement.validate`: a root (no parent) with a display needs a background, and only
+                    // roots may have one (vanilla fails the whole data-pack load; we skip the advancement)
+                    let is_root = val.get("parent").is_none();
+                    let display = val.get("display").filter(|d| d.is_object());
+                    let has_background = display.is_some_and(|d| d.get("background").is_some());
+                    if is_root && display.is_some() && !has_background {
+                        warn!(
+                            "Advancement {adv_id}: visible advancement roots must have background"
+                        );
+                        continue;
+                    }
+                    if !is_root && has_background {
+                        warn!("Advancement {adv_id}: only advancement roots can have background");
+                        continue;
+                    }
                     let mut criteria = HashMap::new();
                     if let Some(crit_obj) = val.get("criteria").and_then(Value::as_object) {
                         for (name, c_val) in crit_obj {
