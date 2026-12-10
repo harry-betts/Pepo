@@ -7462,6 +7462,7 @@ impl Advancement {
                 is_projectile: Some(false),
                 dealt_min: Some(100f64),
                 taken_min: None,
+                direct_entity: None,
             }),
         }],
     };
@@ -7576,6 +7577,7 @@ impl Advancement {
                 is_projectile: Some(true),
                 dealt_min: None,
                 taken_min: None,
+                direct_entity: Some("#minecraft:arrows"),
             }),
         }],
     };
@@ -7766,6 +7768,7 @@ impl Advancement {
                 is_projectile: Some(true),
                 dealt_min: None,
                 taken_min: None,
+                direct_entity: Some("minecraft:trident"),
             }),
         }],
     };
@@ -73594,6 +73597,7 @@ impl Advancement {
                 is_projectile: Some(true),
                 dealt_min: None,
                 taken_min: None,
+                direct_entity: None,
             }),
         }],
     };

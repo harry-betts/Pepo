@@ -77,6 +77,12 @@ pub enum AdvancementTrigger {
     PlayerHurtEntity {
         dealt: f64,
     },
+    /// vanilla `PlayerHurtEntityTrigger` for a damage source the player causes without being its direct entity
+    /// (projectiles, ...): matched against the source's type, tags and entities
+    PlayerHurtEntityBy {
+        dealt: f64,
+        context: predicate::DamageContext,
+    },
     CuredZombieVillager,
     AllayDropItemOnBlock {
         block_id: String,
@@ -673,6 +679,22 @@ impl Player {
             AdvancementTrigger::PlayerHurtEntity { dealt } => {
                 self.trigger_criterion_event("minecraft:player_hurt_entity", |cond| match cond {
                     CriterionConditions::PlayerHurtEntity(pred) => pred.matches(false, false, Some(dealt)),
+                    CriterionConditions::Custom { .. } => true,
+                    _ => false,
+                });
+            }
+
+            AdvancementTrigger::PlayerHurtEntityBy { dealt, context } => {
+                use pumpkin_data::tag::Taggable;
+                // Pumpkin's `DamagePredicate.deflector` stands for the `is_projectile` type tag
+                let projectile = context
+                    .damage_type
+                    .and_then(|t| t.is_tagged_with("minecraft:is_projectile"))
+                    .unwrap_or(false);
+                self.trigger_criterion_event("minecraft:player_hurt_entity", |cond| match cond {
+                    CriterionConditions::PlayerHurtEntity(pred) => {
+                        pred.matches_in(Some(&context), false, projectile, Some(dealt))
+                    }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });

@@ -4972,6 +4972,30 @@ impl LivingEntity {
             );
         }
 
+        // vanilla `LivingEntity.hurtServer`: `PLAYER_HURT_ENTITY` for the causing player of every damage source. The
+        // player's own melee hit triggers it in `Player::attack`; this covers projectiles and other indirect sources it owns
+        // (an arrow -> `adventure/shoot_arrow`)
+        if let Some(attacker) = cause.and_then(EntityBase::get_player)
+            && source.is_some_and(|s| s.get_entity().entity_id != attacker.entity_id())
+        {
+            let entity_key = |e: &dyn EntityBase| {
+                (
+                    e.get_entity().entity_type.resource_name,
+                    e.get_entity().entity_id,
+                )
+            };
+            attacker.trigger_advancement(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntityBy {
+                    dealt: f64::from(amount),
+                    context: crate::entity::player::advancement::predicate::DamageContext {
+                        damage_type: Some(damage_type),
+                        source_entity: cause.map(entity_key),
+                        direct_entity: source.map(entity_key),
+                    },
+                },
+            );
+        }
+
         // Vanilla parity: actuallyHurt
         let original_damage = damage_amount;
         let current_abs = self.absorption.load();

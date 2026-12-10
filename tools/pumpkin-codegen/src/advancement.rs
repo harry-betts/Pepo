@@ -1267,6 +1267,12 @@ fn extract_damage_condition_tokens(val: &serde_json::Value) -> TokenStream {
                 tag.get("id").and_then(|s| s.as_str()) == Some("#minecraft:is_projectile")
             })
         });
+    let direct_entity = damage_val
+        .get("type")
+        .and_then(|t| t.get("direct_entity"))
+        .and_then(|e| e.get("minecraft:entity_type").or_else(|| e.get("type")))
+        .and_then(|v| v.as_str());
+    let direct_tok = opt_str_tokens(direct_entity);
     let b_tok = opt_bool_tokens(blocked);
     let proj_tok = opt_bool_tokens(is_projectile);
     let dealt_tok = opt_f64_tokens(dealt_min);
@@ -1277,6 +1283,7 @@ fn extract_damage_condition_tokens(val: &serde_json::Value) -> TokenStream {
             is_projectile: #proj_tok,
             dealt_min: #dealt_tok,
             taken_min: #taken_tok,
+            direct_entity: #direct_tok,
         }
     }
 }

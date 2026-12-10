@@ -1754,6 +1754,9 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     min: Some(min),
                     max: None,
                 }),
+                type_direct_entity: d.direct_entity.map(|e| TagOrIdMatcher {
+                    patterns: vec![e.to_string()],
+                }),
                 ..Default::default()
             }),
             AC::TargetHit(th) => Self::TargetHit(TargetHitPredicate {
