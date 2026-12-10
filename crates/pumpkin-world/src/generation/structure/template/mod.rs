@@ -812,7 +812,31 @@ pub(crate) fn place_template_entities(
         if !chunk_box.contains_pos(&world_block_pos) {
             continue;
         }
+        chunk.add_structure_entity(template_entity_nbt(template, entity, origin, rotation));
+    }
+}
 
+/// The NBT of every entity of `template` placed at `origin` with `rotation` (`Pos` set, `UUID` removed, yaw
+/// rotated): vanilla `StructureTemplate.placeEntities` for a live placement (jigsaw block `Generate`).
+#[must_use]
+pub fn template_entity_nbts(
+    template: &StructureTemplate,
+    origin: Vector3<i32>,
+    rotation: Rotation,
+) -> Vec<NbtCompound> {
+    template
+        .entities
+        .iter()
+        .map(|entity| template_entity_nbt(template, entity, origin, rotation))
+        .collect()
+}
+
+fn template_entity_nbt(
+    template: &StructureTemplate,
+    entity: &TemplateEntity,
+    origin: Vector3<i32>,
+    rotation: Rotation,
+) -> NbtCompound {
         let pos = match rotation {
             Rotation::None => entity.pos,
             Rotation::Clockwise90 => Vector3::new(
@@ -856,8 +880,7 @@ pub(crate) fn place_template_entities(
             nbt.put("Rotation", NbtTag::List(vec![yaw.into(), pitch.into()]));
         }
 
-        chunk.add_structure_entity(nbt);
-    }
+    nbt
 }
 
 /// Returns the block entity ID for blocks that require one, or None if not needed.

@@ -141,6 +141,27 @@ impl CommandExecutor for SetBlockExecutor {
                         );
                     }
                 }
+                // vanilla: placing is skipped (and the command succeeds) when the target is air and the cell is air
+                // after `destroyBlock`; otherwise `BlockInput.place` fails on the state that is already there
+                if pumpkin_data::BlockState::from_id(block_state_id).is_air()
+                    && world.get_block_state(&pos).is_air()
+                {
+                    return {
+                        context.source.send_feedback(
+                            TextComponent::translate_cross(
+                                pumpkin_data::translation::java::COMMANDS_SETBLOCK_SUCCESS,
+                                pumpkin_data::translation::bedrock::COMMANDS_SETBLOCK_SUCCESS,
+                                [
+                                    TextComponent::text(pos.0.x.to_string()),
+                                    TextComponent::text(pos.0.y.to_string()),
+                                    TextComponent::text(pos.0.z.to_string()),
+                                ],
+                            ),
+                            true,
+                        );
+                        Ok(1)
+                    };
+                }
                 if world.get_block_state_id(&pos) == block_state_id {
                     return Err(ERROR_FAILED.create_without_context());
                 }

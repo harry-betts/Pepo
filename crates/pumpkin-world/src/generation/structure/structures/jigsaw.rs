@@ -955,6 +955,33 @@ pub fn place_pool_element_templates(
         });
 }
 
+/// The entities of the templates of `piece` (as `place_pool_element_templates` places their blocks), ready to spawn in
+/// a live world: vanilla `SinglePoolElement.place` -> `StructureTemplate.placeInWorld` -> `placeEntities`.
+#[must_use]
+pub fn pool_element_template_entities(
+    piece: &PoolElementStructurePiece,
+) -> Vec<pumpkin_nbt::compound::NbtCompound> {
+    let origin = Vector3::new(piece.pos.0.x, piece.pos.0.y, piece.pos.0.z);
+    let mut out = Vec::new();
+    piece.element.for_each_template(|_name, _processors, _legacy, template| {
+        let corner = piece.rotation.rotate_offset(
+            template.size.x.saturating_sub(1),
+            template.size.z.saturating_sub(1),
+        );
+        let placement_origin = Vector3::new(
+            origin.x + corner.0.min(0),
+            origin.y,
+            origin.z + corner.1.min(0),
+        );
+        out.extend(crate::generation::structure::template::template_entity_nbts(
+            &template,
+            placement_origin,
+            piece.rotation,
+        ));
+    });
+    out
+}
+
 impl PoolElementStructurePiece {
     pub fn add_junction(&mut self, junction: JigsawJunction) {
         self.junctions.push(junction);

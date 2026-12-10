@@ -7,7 +7,6 @@ use pumpkin_inventory::Inventory;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
-use pumpkin_util::text::hover::HoverEvent;
 
 use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
@@ -150,7 +149,6 @@ impl CommandExecutor for BlockReplaceExecutor {
             SlotsArgumentType::get_single(context, "slots")?;
         }
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
-        let item = parsed_stack.item;
         let count = if self.has_count {
             IntegerArgumentType::get(context, "count")?
         } else {
@@ -195,7 +193,6 @@ impl CommandExecutor for BlockReplaceExecutor {
             );
         }
 
-        let item_name = item.registry_key;
         let msg = TextComponent::translate_cross(
             translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
             translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS_KNOWN_ITEM,
@@ -204,14 +201,11 @@ impl CommandExecutor for BlockReplaceExecutor {
                 TextComponent::text(pos.0.x.to_string()),
                 TextComponent::text(pos.0.y.to_string()),
                 TextComponent::text(pos.0.z.to_string()),
-                TextComponent::text("[")
-                    .add_child(item.translated_name())
-                    .add_child(TextComponent::text("]"))
-                    .hover_event(HoverEvent::ShowItem {
-                        id: item_name.to_string().into(),
-                        count: Some(count),
-                        components: None,
-                    }),
+                {
+                    let mut shown = parsed_stack.clone();
+                    shown.item_count = count as u8;
+                    item_hover_name(&shown)
+                },
             ],
         );
         context.source.send_feedback(msg, true);
@@ -800,14 +794,7 @@ fn no_such_slot(
 }
 
 fn item_hover_name(stack: &ItemStack) -> TextComponent {
-    TextComponent::text("[")
-        .add_child(stack.item.translated_name())
-        .add_child(TextComponent::text("]"))
-        .hover_event(HoverEvent::ShowItem {
-            id: stack.item.registry_key.to_string().into(),
-            count: Some(i32::from(stack.item_count)),
-            components: None,
-        })
+    super::give::item_display_name(stack)
 }
 
 fn source_item_stacks(
