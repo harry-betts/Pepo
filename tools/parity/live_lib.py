@@ -1315,6 +1315,12 @@ def redecode(log):
     return out
 
 
+def _dump_json(path, obj, **kw):
+    """json.dump streamed to the file: no second in-memory copy of a cache as one huge string."""
+    with open(path, "w") as f:
+        json.dump(obj, f, **kw)
+
+
 def _load_cache(cache):
     V = json.loads(cache.read_text())
     V["trace"] = _unjson_trace(V["trace"])
@@ -1401,8 +1407,9 @@ def _run_group(lab, module, scens, fresh):
             ids.update(eids)
         finally:
             drv.close()
-        cache.write_text(json.dumps({"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
-                                     "self_eids": eids, "ids": ids}, default=str))
+        _dump_json(cache, {"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
+                                     "self_eids": eids, "ids": ids}, default=str)
+        del r, pk            # the live packet logs: reloaded from the cache below (else both copies stay alive through the Pumpkin run)
     V = _load_cache(cache)
     pcache = lab.LOCAL / "worlds" / f"pumpkin-live-{key}.json"
     if not (os.environ.get("LIVE_REUSE_PUMPKIN") and pcache.exists()):
@@ -1420,8 +1427,9 @@ def _run_group(lab, module, scens, fresh):
             pdrv.close()
         for n in r.notes:
             print(f"  pumpkin run: {n}")
-        pcache.write_text(json.dumps({"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
-                                      "self_eids": eids, "ids": {}}, default=str))
+        _dump_json(pcache, {"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
+                                      "self_eids": eids, "ids": {}}, default=str)
+        del r, pk
     return V, _load_cache(pcache)
 
 
@@ -1442,10 +1450,17 @@ def run_corpus(lab, module, fresh=False, show=8):
     # One server run per rule set, at most LIVE_BATCH scenarios each: with dozens of scenarios (hundreds of forced
     # chunks) Pumpkin's runs lost scenario floors, and a vanilla tick costs one round trip per bot.
     batch = int(os.environ.get("LIVE_BATCH", "8"))
+    bot_ticks = getattr(module, "LIVE_BOT_TICKS", float("inf"))
     for s in scens:
         rk = (s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))
         n = 0
-        while len(groups[rk + (n,)]) >= batch:
+        # max-players is 50 (VanillaDriver): a group whose bots exceed it is refused with server_full (live_l3_ench, integ_8ffc57ce5)
+        # module.LIVE_BOT_TICKS: cap on sum(bots x ticks) per group; the live packet logs of every bot stay in memory until the
+        # run ends, so packet-heavy corpora (8-bot fishing statistics) get their own server runs (live_l3_scn_items: 3.2 GB)
+        def full(g):
+            return g and (len(g) >= batch or sum(len(x.bots) for x in g) + len(s.bots) > 48
+                          or sum(len(x.bots) * x.ticks for x in g) + len(s.bots) * s.ticks > bot_ticks)
+        while full(groups[rk + (n,)]):
             n += 1
         groups[rk + (n,)].append(s)
     nbad, dump = 0, {}
