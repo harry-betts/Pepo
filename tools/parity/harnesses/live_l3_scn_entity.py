@@ -21,20 +21,36 @@ def villager(S, x, z, prof, level=1, extra="", y=0):
                     % (prof, level, "," + extra if extra else ""))
 
 
+def summon_riding(S, kind, nbt, vehicle, x, y, z, vehicle_nbt, tick=0):
+    """A `kind` with a fixed UUID spawned as the passenger of a new `vehicle` (handle of the passenger)."""
+    ints = [0x5000 + S.idx, S.n, 0x1234, 0x5678]
+    S.n += 1
+    h = L.Handle(f"{kind}{S.n - 1}_{S.idx}", "".join(f"{i & 0xffffffff:08x}" for i in ints), "entity", kind)
+    rider = '{id:"minecraft:%s",UUID:[I;%s]%s}' % (kind, ",".join(map(str, ints)), "," + nbt if nbt else "")
+    S.summon(vehicle, x, y, z, f"{vehicle_nbt},Passengers:[{rider}]", tick=tick)
+    return h
+
+
 def entity06f_despawn_rules(S):
-    """ENTITY-06f: which mobs despawn: more than 128 blocks away at once (plain zombie yes; persistent, passenger, leashed, villager,
-    animal no); within 32 blocks never; between 32 and 128 only after 600 idle ticks and then at random (24 penned zombies at 44
-    blocks: all left at tick 500, 7..23 left at tick 900)."""
+    """ENTITY-06f: which mobs despawn: more than 128 blocks away at once (plain zombie and a zombie carrying a chicken yes;
+    persistent, riding a chicken, villager, animal, bucket fish no); within 32 blocks never; between 32 and 128 only after 600
+    idle ticks and then at random (24 penned zombies at 44 blocks: all left at tick 500, 7..23 left at tick 900)."""
     S.rules(**quiet(time=18000))
     floor(S, -12, -4, 12, 8)
     S.extent = (-16, -16, 16, 160)
     S.bot("Ea", 0.5, 0, 0.5, gamemode="creative")
     S.fill(-12, -1, 136, 12, -1, 144, "stone")
+    # `Mob.requiresCustomPersistence` = isPassenger || isLeashed: the zombie RIDING a chicken stays (a zombie that only carries a
+    # passenger despawns); a zombie carrying a chicken is the second "plain" case. Pumpkin has no leads yet: no leashed case.
     far = {"plain": ("zombie", ""), "persist": ("zombie", "PersistenceRequired:1b"), "villager": ("villager", ""), "cow": ("cow", ""),
-           "carry": ("zombie", 'Passengers:[{id:"minecraft:chicken"}]'), "fish": ("cod", "FromBucket:1b")}
+           "rider": ("zombie", ""), "fish": ("cod", "FromBucket:1b"), "carrier": ("zombie", 'Passengers:[{id:"minecraft:chicken",NoAI:1b}]')}
     for i, (key, (kind, extra)) in enumerate(far.items()):
-        h = S.summon(kind, -9.5 + 3 * i, 0, 140.5, "NoAI:1b,Silent:1b" + ("," + extra if extra else ""), tick=4)
-        has(S, 40, f"if entity {U(h)}", must=key != "plain")   # the plain far zombie despawns
+        nbt = "NoAI:1b,Silent:1b" + ("," + extra if extra else "")
+        if key == "rider":     # spawned already riding: a far mob is checked on its first tick
+            h = summon_riding(S, kind, nbt, "chicken", -9.5 + 3 * i, 0, 140.5, "NoAI:1b,Silent:1b", tick=4)
+        else:
+            h = S.summon(kind, -9.5 + 3 * i, 0, 140.5, nbt, tick=4)
+        has(S, 40, f"if entity {U(h)}", must=key not in ("plain", "carrier"))   # the plain far zombies despawn
     S.fill(-12, -1, 40, 12, -1, 48, "stone")
     S.fill(-12, 0, 43, 12, 2, 45, "glass")
     for i in range(12):
@@ -80,20 +96,23 @@ def entity09_gossip(S):
     S.fill(-2, 0, 2, 2, 2, 5, "air")
     a = villager(S, -0.5, 3.0, "nitwit")
     b = villager(S, 1.5, 4.5, "nitwit")
-    victim = villager(S, 7.5, 3.5, "nitwit", extra="NoAI:1b")
+    # the victim needs its brain: `Villager.tellWitnessesThatIWasMurdered` reads its NEAREST_VISIBLE_LIVING_ENTITIES memory (sensed
+    # every 20 ticks), so it is killed only at tick 40
+    victim = villager(S, 7.5, 3.5, "nitwit")
     witness = villager(S, 9.5, 3.5, "nitwit")
     S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(a)), T.bot(bot).attack(T.eid(a))))
-    S.cmd("damage %s 1000 minecraft:player_attack by {bot:Ec}" % U(victim), tick=12)
+    cmd_at(S, 8, "fill ~-3 ~ ~1 ~3 ~2 ~1 glass")             # shut the box once the hit landed
+    cmd_at(S, 40, "damage %s 1000 minecraft:player_attack by %s" % (U(victim), "{bot:Ec}"))
     has(S, 10, f'if data entity {U(a)} Gossips[{{Type:"minor_negative"}}]')
     env(S, 10, f'data get entity {U(a)} Gossips[{{Type:"minor_negative"}}].Value', 20, 25, "g")
-    has(S, 40, f'if data entity {U(witness)} Gossips[{{Type:"major_negative"}}]')
+    has(S, 44, f'if data entity {U(witness)} Gossips[{{Type:"major_negative"}}]')
     has(S, 1400, f"if data entity {U(b)} Gossips[0]")
 
 
 def item16c_trade_draw(S):
     """ITEM-16c: 24 fresh farmers: each gets exactly two of the five level-1 trades, never the same trade twice, and every trade of
     the set shows up in a plausible share (expected 9.6 of 24, envelope 2..18)."""
-    S.rules(**quiet(difficulty="peaceful"))
+    S.rules(**quiet())   # not peaceful: the probes are zombies
     floor(S)
     bot = S.bot("Ed", 0.5, 0, -2.5, gamemode="creative")
     vs = []
@@ -119,7 +138,7 @@ def item16d_trade_modifiers(S):
     """ITEM-16d: generated items carry their modifier: leatherworker armour is dyed, librarians offer enchanted books with stored
     enchantments, a fletcher master sells tipped arrows with a potion, an expert farmer suspicious stew with effects and a
     journeyman cartographer an exploration map. Several villagers each so that every random trade is drawn."""
-    S.rules(**quiet(difficulty="peaceful"))
+    S.rules(**quiet())   # not peaceful: the probes are zombies
     floor(S)
     bot = S.bot("Ee", 0.5, 0, -2.5, gamemode="creative")
     wanted = (("leatherworker", 1, "minecraft:dyed_color"), ("librarian", 1, "minecraft:stored_enchantments"),
@@ -163,21 +182,24 @@ def item16e_restock(S):
 
 def move13_orb_split_sizes(S):
     """MOVE-13: split sizes of awarded experience: a blaze (10 = 7+3), a ravager (20 = 17+3), a wither (50 = 37+7+3+3) killed by a
-    player, and the 100 point cap of a player death (73+17+7+3); counted per orb value, far from any player pickup."""
+    player, and the 100 point cap of a player death (73+17+7+3); counted per orb value, far from any player pickup. A new orb
+    flies off at up to 0.2 blocks/tick and keeps most of it while airborne (it lands up to ~5 blocks away): the four sites are
+    16 blocks apart and counted within 7 blocks, on a floor reaching at least 7 blocks past every site."""
     S.rules(**quiet(immediate_respawn=True))
-    floor(S, -24, -8, 24, 20)
+    floor(S, -31, -8, 31, 32)
     S.bot("Eg", 0.5, 0, -6.5)
-    victim = S.bot("Eh", 18.5, 0, 14.5)
-    mobs = (("blaze", -16, {7: 1, 3: 1}), ("ravager", -6, {17: 1, 3: 1}), ("wither", 6, {37: 1, 7: 1, 3: 2}))
-    for kind, x, _ in mobs:
-        h = S.summon(kind, x + 0.5, 0, 14.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b")
+    S.bot("Eh", 14.5, 0, 24.5)
+    mobs = (("blaze", (-14, 8), {7: 1, 3: 1}), ("ravager", (14, 8), {17: 1, 3: 1}), ("wither", (-14, 24), {37: 1, 7: 1, 3: 2}))
+    for kind, (x, z), _ in mobs:
+        h = S.summon(kind, x + 0.5, 0, z + 0.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b")
         S.cmd(f"damage {U(h)} 10000 minecraft:player_attack by {{bot:Eg}}", tick=6)
     S.cmd("xp set {bot:Eh} 30 levels", tick=3)
     S.cmd("damage {bot:Eh} 10000 minecraft:generic", tick=6)
-    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Eh} ~-20 ~ ~-6", tick=9)
-    for kind, x, values in mobs + (("death", 18, {73: 1, 17: 1, 7: 1, 3: 1}),):
+    S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Eh} ~28 ~ ~-6", tick=9)   # the respawned victim stays away from the orbs
+    for kind, (x, z), values in mobs + (("death", (14, 24), {73: 1, 17: 1, 7: 1, 3: 1}),):
         for value, n in values.items():
-            env(S, 40, f"execute positioned ~{x} ~ ~14 if entity @e[type=experience_orb,distance=..4,nbt={{Value:{value}s}}]", 1, n, f"{kind[0]}{value}")
+            env(S, 40, f"execute positioned ~{x + 0.5} ~ ~{z + 0.5} if entity @e[type=experience_orb,distance=..7,nbt={{Value:{value}s}}]", 1, n,
+                f"{kind[0]}{value}")
 
 
 SCENARIOS = [
