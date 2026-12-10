@@ -1017,7 +1017,11 @@ impl PlayerAdvancement {
             player.award_recipes(reward.recipes.iter().copied());
         }
         if let (Some((_, Some(function))), Some(server)) = (&extras, &server) {
-            let mut source = player.get_command_source(server);
+            // vanilla `player.createCommandSourceStack().withSuppressedOutput().withPermission(2)`: level 2 whatever the
+            // player's own rights (a non-operator's reward function still runs its `give`s)
+            let mut source = player
+                .get_command_source(server)
+                .with_output(crate::command::CommandSender::Dummy);
             source.silent = true;
             if let Err(err) = server
                 .datapack_manager

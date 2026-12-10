@@ -120,6 +120,11 @@ impl WindChargeEntity {
         } else {
             explosion.from_breeze_charge()
         };
+        // vanilla `AbstractWindCharge.explode`: `level.explode(this, ...)`, so the charge is the explosion's direct source
+        // (the `fall_after_explosion` cause, e.g. `adventure/who_needs_rockets`, and the source excluded from the blast)
+        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
+            explosion = explosion.with_direct_source(this);
+        }
         world.run_explosion(&explosion, position, power);
     }
 
