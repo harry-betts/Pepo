@@ -20,6 +20,7 @@ CASES = [
     (12345, "the_end", (-64, -64, 63, 63)),
     (987654321, "overworld", (-48, -48, 47, 47)),
     (987654321, "overworld", (-40, 90, -30, 100)),   # woodland mansion start (-35,95): STRU-03 (l2_stru `mansion_*`)
+    (987654321, "overworld", (40, -85, 70, 40)),     # pillager outpost starts (43,-81), (64,-50), (65,33): STRU-02 (l2_stru `outpost_*`)
 ]
 
 
