@@ -216,7 +216,7 @@ def run(lab, fresh, show):
     out = lab.LOCAL / "l3_world_data"
     out.mkdir(parents=True, exist_ok=True)
     perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
-    key = lab.sha(lab.jar_id(), Path(__file__).read_text(), Path(so.__file__).read_text())[:16]
+    key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text(), Path(so.__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     import shutil
     if cache.exists() and not fresh:

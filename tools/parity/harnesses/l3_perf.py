@@ -259,7 +259,7 @@ def run(lab, fresh, show):
     out.mkdir(parents=True, exist_ok=True)
     only = os.environ.get("PERF_L3_ONLY")
     phases = [p for p in os.environ.get("PERF_L3_PHASES", ",".join(ALL_PHASES)).split(",") if p in PHASES]
-    key = lab.sha(lab.jar_id(), Path(__file__).read_text(), ",".join(phases), str(IDLE_S), str(SOAK_MIN))[:16]
+    key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text(), ",".join(phases), str(IDLE_S), str(SOAK_MIN))[:16]
     cache = out / f"vanilla-{key}.json"
     print(f"[l3_perf] {perf.machine_info()}  phases={phases} idle={IDLE_S}s soak={SOAK_MIN:g}min")
     errs, res = [], {}
