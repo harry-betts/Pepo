@@ -513,7 +513,7 @@ impl Generator<'_, '_> {
                         rotation: 180.0,
                     },
                 );
-                stack.item = &Item::FILLED_MAP;
+                // 26.3 `ExplorationMapFunction` keeps the item (the tables name `buried_treasure_map`, ...)
                 stack
                     .patch
                     .retain(|(component, _)| *component != DataComponent::MapId);

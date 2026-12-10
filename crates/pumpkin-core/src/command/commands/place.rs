@@ -28,7 +28,7 @@ use crate::world::block_placer::WorldBlockPlacer;
 use pumpkin_world::generation::feature::configured_features::CONFIGURED_FEATURES;
 use pumpkin_world::generation::structure::structures::StructureGeneratorContext;
 use pumpkin_world::generation::structure::structures::jigsaw::{
-    PoolElementStructurePiece, place_pool_element_templates,
+    PoolElementStructurePiece, place_pool_element_templates, pool_element_template_entities,
 };
 use pumpkin_world::generation::structure::structures::jigsaw_placement::{
     DimensionPadding, JigsawPlacement, LiquidSettings, MaxDistance, PoolAliasLookup,
@@ -277,6 +277,8 @@ impl CommandExecutor for PlaceJigsawExecutor {
 
         let block_pos = position_argument(context, "position")?;
 
+        // vanilla `StructureTemplate.placeEntities`: the pool templates' entities (villagers, golems, cats)
+        let mut entities = Vec::new();
         let (_piece_count, placer) = {
             let seed = hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64;
             let random = RandomGenerator::Legacy(LegacyRand::from_seed(seed));
@@ -326,6 +328,7 @@ impl CommandExecutor for PlaceJigsawExecutor {
                     piece.as_any().downcast_ref::<PoolElementStructurePiece>()
                 {
                     place_pool_element_templates(jigsaw_piece, &mut placer, None, false);
+                    entities.extend(pool_element_template_entities(jigsaw_piece));
                 }
             }
 
@@ -337,6 +340,7 @@ impl CommandExecutor for PlaceJigsawExecutor {
             .world()
             .queue_block_updates(&placer.changed_positions);
         context.world().flush_block_updates();
+        spawn_template_entities(context.world(), entities);
 
         context.source.send_feedback(
             pumpkin_macros::translate_cross!(
@@ -350,6 +354,25 @@ impl CommandExecutor for PlaceJigsawExecutor {
         );
 
         Ok(1)
+    }
+}
+
+/// Vanilla `StructureTemplate.placeEntities` with `finalizeMobs` (pool elements): every template entity is created at its
+/// position and a mob is finalized (`EntitySpawnReason.STRUCTURE`).
+fn spawn_template_entities(
+    world: &std::sync::Arc<crate::world::World>,
+    entities: Vec<pumpkin_nbt::compound::NbtCompound>,
+) {
+    for nbt in entities {
+        if let Some(entity) =
+            crate::entity::r#type::load_static_entity_from_nbt(&nbt, Vector3::default(), world)
+        {
+            if let Some(mob) = entity.get_mob() {
+                let pos = entity.get_entity().block_pos.load();
+                mob.finalize_spawn_in_biome(world.get_biome(&pos));
+            }
+            world.spawn_entity(entity);
+        }
     }
 }
 
@@ -385,6 +408,8 @@ impl CommandExecutor for PlaceStructureExecutor {
             )
         };
 
+        // vanilla `StructureTemplate.placeEntities`: the pool templates' entities (villagers, golems, cats)
+        let mut entities = Vec::new();
         let (_piece_count, placer) = {
             let world_gen = context.world().level.world_gen();
             let settings = NoiseSettings::from_dimension(world_gen.dimension());
@@ -443,6 +468,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         piece.as_any().downcast_ref::<PoolElementStructurePiece>()
                     {
                         place_pool_element_templates(jigsaw_piece, &mut placer, None, false);
+                    entities.extend(pool_element_template_entities(jigsaw_piece));
                     }
                 }
 
@@ -526,6 +552,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         piece.as_any().downcast_ref::<PoolElementStructurePiece>()
                     {
                         place_pool_element_templates(jigsaw_piece, &mut placer, None, false);
+                    entities.extend(pool_element_template_entities(jigsaw_piece));
                     }
                 }
 
@@ -709,6 +736,7 @@ impl CommandExecutor for PlaceStructureExecutor {
             .world()
             .queue_block_updates(&placer.changed_positions);
         context.world().flush_block_updates();
+        spawn_template_entities(context.world(), entities);
 
         context.source.send_feedback(
             pumpkin_macros::translate_cross!(

@@ -2381,40 +2381,78 @@ impl DataComponentCodec<Self> for DyeImpl {
     }
 }
 
+/// Orders keys like iterating a Java `HashMap<String, _>` with default capacity (vanilla `CompoundTag`): by bucket of
+/// the spread `String.hashCode`, then by name.
+fn java_hash_map_key_order(keys: &mut [&str]) {
+    let mut capacity = 16usize;
+    while keys.len() * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    let bucket = |key: &str| {
+        let hash = key.encode_utf16().fold(0i32, |h, unit| {
+            h.wrapping_mul(31).wrapping_add(i32::from(unit))
+        });
+        let spread = (hash as u32) ^ ((hash as u32) >> 16);
+        spread as usize & (capacity - 1)
+    };
+    keys.sort_by(|a, b| bucket(a).cmp(&bucket(b)).then_with(|| a.cmp(b)));
+}
+
+fn write_nbt_name(seq: &mut impl NetworkWriteExt, name: &str) -> Result<(), WritingError> {
+    seq.write_u16_be(name.len() as u16)?;
+    seq.write_slice(name.as_bytes())
+}
+
 impl DataComponentCodec<Self> for MapDecorationsImpl {
-    /// `map(string, entry { type (registry id), x double, z double, rotation float })`
+    /// Vanilla registers `map_decorations` without a stream codec, so it is sent as the codec's (nameless) NBT:
+    /// `{<key>: {type: "minecraft:..", x: double, z: double, rotation: float}}`, in `CompoundTag` (Java `HashMap`) order.
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_var_int(&VarInt::from(self.decorations.len() as i32))?;
-        for (key, entry) in &self.decorations {
-            seq.write_string(key)?;
-            seq.write_var_int(&VarInt::from(entry.decoration_type as i32))?;
-            seq.write_f64_be(entry.x)?;
-            seq.write_f64_be(entry.z)?;
-            seq.write_f32_be(entry.rotation)?;
+        let mut keys: Vec<&str> = self.decorations.iter().map(|(k, _)| k.as_str()).collect();
+        java_hash_map_key_order(&mut keys);
+        let mut fields = ["type", "x", "z", "rotation"];
+        java_hash_map_key_order(&mut fields);
+        seq.write_u8(10)?;
+        for key in keys {
+            let Some((_, entry)) = self.decorations.iter().find(|(k, _)| k == key) else {
+                continue;
+            };
+            seq.write_u8(10)?;
+            write_nbt_name(seq, key)?;
+            for field in fields {
+                match field {
+                    "type" => {
+                        let name = pumpkin_data::map_decoration::MapDecorationType::from_id(
+                            entry.decoration_type,
+                        )
+                        .map_or("target_x", |t| t.name);
+                        let value = format!("minecraft:{name}");
+                        seq.write_u8(8)?;
+                        write_nbt_name(seq, field)?;
+                        write_nbt_name(seq, &value)?;
+                    }
+                    "x" | "z" => {
+                        seq.write_u8(6)?;
+                        write_nbt_name(seq, field)?;
+                        seq.write_f64_be(if field == "x" { entry.x } else { entry.z })?;
+                    }
+                    _ => {
+                        seq.write_u8(5)?;
+                        write_nbt_name(seq, field)?;
+                        seq.write_f32_be(entry.rotation)?;
+                    }
+                }
+            }
+            seq.write_u8(0)?;
         }
-        Ok(())
+        seq.write_u8(0)
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        let len = seq.get_var_int()?.0.max(0) as usize;
-        let mut decorations = Vec::with_capacity(len.min(256));
-        for _ in 0..len {
-            let key = seq.get_str()?.to_string();
-            let decoration_type = seq.get_var_int()?.0.max(0) as u32;
-            let x = seq.get_f64_be()?;
-            let z = seq.get_f64_be()?;
-            let rotation = seq.get_f32_be()?;
-            decorations.push((
-                key,
-                pumpkin_data::data_component_impl::MapDecorationEntry {
-                    decoration_type,
-                    x,
-                    z,
-                    rotation,
-                },
-            ));
-        }
-        Ok(Self { decorations })
+        let tag = seq
+            .get_nbt_with_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_2)?
+            .unwrap_or_else(|| NbtTag::Compound(pumpkin_nbt::compound::NbtCompound::new()));
+        Self::read_data(&tag)
+            .ok_or_else(|| ReadingError::Message("Invalid map_decorations".to_string()))
     }
 }
 

@@ -136,6 +136,19 @@ pub fn find_nearest_structure_start(
 /// Searches every placement at each radius before advancing to the next ring. Each placement yields the first
 /// generating chunk of the ring in vanilla scan order; the nearest of those placement hits wins.
 #[must_use]
+/// Vanilla `StructurePlacement.locateOffset` (x and z are equal in every 26.3 structure set that has one).
+fn locate_offset(structure_set: &StructureSet) -> i32 {
+    if structure_set
+        .structures
+        .iter()
+        .any(|entry| entry.structure == pumpkin_data::structures::StructureKeys::BuriedTreasure)
+    {
+        9
+    } else {
+        0
+    }
+}
+
 pub fn find_nearest_structure_start_in_sets(
     origin: BlockPos,
     searches: &[(&StructureSet, &[pumpkin_data::structures::StructureKeys])],
@@ -330,9 +343,11 @@ fn search_structure_starts(
                         let Some(_start) = start else {
                             continue;
                         };
-                        // Vanilla getLocatePos: chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ()
-                        let locate_x = chunk_x << 4;
-                        let locate_z = chunk_z << 4;
+                        // Vanilla getLocatePos: chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ(), plus the
+                        // placement's `locate_offset` (only buried treasures have one: [9, 0, 9])
+                        let offset = locate_offset(structure_set);
+                        let locate_x = (chunk_x << 4) + offset;
+                        let locate_z = (chunk_z << 4) + offset;
                         let position = BlockPos::new(locate_x, 0, locate_z);
                         let dx = f64::from(position.0.x - origin.0.x);
                         let dz = f64::from(position.0.z - origin.0.z);
