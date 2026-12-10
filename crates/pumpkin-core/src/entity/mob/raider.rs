@@ -250,6 +250,7 @@ pub trait Raider: PatrollingMonster {
         if let Some(raid_id) = nbt.get_int("RaidId") {
             data.raid_id.store(Some(raid_id));
             data.loaded_in_raid.store(true, Ordering::Relaxed);
+            crate::world::raid::RAIDERS_LOADED_IN_RAID.store(true, Ordering::Release);
         }
     }
 }

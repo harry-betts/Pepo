@@ -86,6 +86,9 @@ impl RaiderType {
     }
 }
 
+/// Set when a raider with a saved `RaidId` is read, so `Raids::tick` re-enters it before the raids tick.
+pub static RAIDERS_LOADED_IN_RAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub struct Raid {
     pub id: i32,
     pub center: BlockPos,
@@ -108,6 +111,9 @@ pub struct Raid {
     pub group_raider_map: HashMap<i32, HashSet<Uuid>>,
     pub heroes_of_the_village: HashSet<Uuid>,
     pub players_in_raid: HashSet<Uuid>,
+    /// The entity id each viewer had when it got the bar: vanilla's `ServerBossEvent` holds `ServerPlayer` objects, so a
+    /// player who logged out and back in is a new viewer and gets the bar again.
+    viewer_entity_ids: HashMap<Uuid, i32>,
     pub wave_spawn_pos: Option<BlockPos>,
 }
 
@@ -147,6 +153,7 @@ impl Raid {
             group_raider_map: HashMap::new(),
             heroes_of_the_village: HashSet::new(),
             players_in_raid: HashSet::new(),
+            viewer_entity_ids: HashMap::new(),
             wave_spawn_pos: None,
         }
     }
@@ -511,6 +518,11 @@ impl Raid {
             if !world.has_chunks_at(x - 10, z - 10, x + 10, z + 10) {
                 continue;
             }
+            // vanilla also needs the point entity ticking: loaded border chunks around a forced area or the players'
+            // simulation distance (up to the 98 block ring) are not candidates
+            if !world.is_position_entity_ticking(&pos) {
+                continue;
+            }
             if crate::world::natural_spawner::is_spawn_position_ok(world, &pos, &EntityType::RAVAGER)
                 || (world.get_block_state(&pos.down()).id.to_block() == &pumpkin_data::Block::SNOW
                     && world.get_block_state(&pos).is_air())
@@ -577,6 +589,16 @@ impl Raid {
         let center_f64 = self.center.to_f64();
         let players = world.players.load();
 
+        // vanilla drops viewers that are no longer valid players (logged out, or a stale object after a relog)
+        let viewers = &self.viewer_entity_ids;
+        self.players_in_raid.retain(|id| {
+            players.iter().any(|p| {
+                p.gameprofile.id == *id && viewers.get(id).is_none_or(|eid| *eid == p.entity_id())
+            })
+        });
+        let in_raid = &self.players_in_raid;
+        self.viewer_entity_ids.retain(|id, _| in_raid.contains(id));
+
         for player in players.iter() {
             let id = player.gameprofile.id;
             let is_in = player.living_entity.is_alive()
@@ -595,9 +617,11 @@ impl Raid {
                 self.sent_health = self.bossbar.health;
                 self.sent_title = self.bossbar.title.clone();
                 self.players_in_raid.insert(id);
+                self.viewer_entity_ids.insert(id, player.entity_id());
             } else if was_in && !is_in {
                 player.remove_bossbar(self.bossbar.uuid);
                 self.players_in_raid.remove(&id);
+                self.viewer_entity_ids.remove(&id);
             }
         }
     }
@@ -1110,6 +1134,38 @@ impl Raids {
         Some(id)
     }
 
+    /// Vanilla `Raider.readAdditionalSaveData` re-enters a saved raider into its wave while it loads, before the raid
+    /// ticks again: without this the raid would see no raiders after a restart and restart its pre-wave wait.
+    fn rejoin_loaded_raiders(&mut self, world: &Arc<World>) {
+        let entities = world.entities.load();
+        for entity in entities.iter() {
+            let Some(mob) = entity.get_mob() else {
+                continue;
+            };
+            let Some(raider) = mob.as_raider() else {
+                continue;
+            };
+            let data = raider.get_raider_data();
+            if !data.loaded_in_raid.swap(false, Ordering::Relaxed) {
+                continue;
+            }
+            let Some(raid_id) = data.raid_id.load() else {
+                continue;
+            };
+            if let Some(raid) = self.raid_map.get_mut(&raid_id) {
+                let uuid = entity.get_entity().entity_uuid;
+                let wave = raider.get_wave();
+                raid.group_raider_map.entry(wave).or_default().insert(uuid);
+                if raider.is_patrol_leader() {
+                    raid.group_to_leader_map.insert(wave, uuid);
+                }
+                raid.update_bossbar(world);
+            } else {
+                data.raid_id.store(None);
+            }
+        }
+    }
+
     /// Vanilla `Raider.aiStep` joining (every 20 ticks): a raider that may join and stands in an active raid joins its
     /// current wave. A raider recruited by `PathfindToRaidGoal` (raid id set, not yet in a wave) is entered too.
     fn join_stray_raiders(&mut self, world: &Arc<World>) {
@@ -1177,6 +1233,9 @@ impl Raids {
 
     pub fn tick(&mut self, world: &Arc<World>) {
         self.tick_counter += 1;
+        if !self.raid_map.is_empty() && RAIDERS_LOADED_IN_RAID.swap(false, Ordering::Acquire) {
+            self.rejoin_loaded_raiders(world);
+        }
 
         let raids_enabled = world.level_info.load().game_rules.raids;
         let mut stopped_ids = Vec::new();
