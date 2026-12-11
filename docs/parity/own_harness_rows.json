@@ -514,5 +514,8 @@
   [
    "l2_srvc_cfg"
   ]
+ ],
+ "CONN-12h": [
+  "l3_mv_content"
  ]
 }
