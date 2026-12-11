@@ -2649,6 +2649,13 @@ impl Entity {
     ) -> Vector3<f64> {
         self.vertical_collision.store(false, Ordering::SeqCst);
         if movement.length_squared() == 0.0 {
+            // Vanilla `Entity.move`: a move of exactly zero collides with nothing, so the entity is not on the
+            // ground after it (`setOnGroundWithMovement(verticalCollisionBelow = false, ..)`). A mob at rest moves
+            // by its gravity step; only one whose motion is exactly zero (its first tick, or the tick its `NoAI`
+            // was lifted) gets here, and it cannot start a path in the next tick.
+            self.on_ground.store(false, Ordering::SeqCst);
+            self.supporting_block_pos.store(None);
+            self.horizontal_collision.store(false, Ordering::SeqCst);
             return movement;
         }
         let collision = self.collide(movement, caller);
@@ -2680,73 +2687,57 @@ impl Entity {
         let mut supporting = None;
         let mut vertical = false;
 
-        // Y-Axis adjustment
-        if movement.get_axis(Axis::Y) != 0.0 {
-            let mut max_time = 1.0;
-            let mut positions = block_positions.into_iter();
-            if let Some((mut collisions_len, mut position)) = positions.next() {
-                let mut supporting_block_pos = None;
-
-                for (i, inert_box) in collisions.iter().enumerate() {
-                    if i == collisions_len {
-                        let Some((next_len, next_pos)) = positions.next() else {
-                            break;
-                        };
-                        collisions_len = next_len;
-                        position = next_pos;
-                    }
-
-                    if let Some(collision_time) = bounding_box.calculate_collision_time(
-                        inert_box,
-                        adjusted_movement,
-                        Axis::Y,
-                        max_time,
-                    ) {
-                        max_time = collision_time;
-
-                        // If the entity is moving downwards and collides, set the supporting block position
-                        if movement.get_axis(Axis::Y) < 0.0 {
-                            supporting_block_pos = Some(position);
-                        }
-                    }
-                }
-
-                if max_time != 1.0 {
-                    vertical = true;
-                    let changed_component = adjusted_movement.get_axis(Axis::Y) * max_time;
-                    adjusted_movement.set_axis(Axis::Y, changed_component);
-                }
-
-                supporting = supporting_block_pos;
-            }
-        }
-
+        // Vanilla `Entity.collideWithShapes`: one axis after the other (`Direction.axisStepOrder`: Y, then the smaller
+        // horizontal component), each from the box already moved along the axes before it. A mob jumping at a ledge
+        // rises above its top first and then moves over it in the same tick; a sweep along the whole movement
+        // stopped it at the side face.
+        let axes = if movement.x.abs() < movement.z.abs() {
+            [Axis::Y, Axis::Z, Axis::X]
+        } else {
+            [Axis::Y, Axis::X, Axis::Z]
+        };
+        let mut resolved = Vector3::new(0.0, 0.0, 0.0);
         let mut horizontal_collision = false;
-
-        for axis in Axis::horizontal() {
-            if movement.get_axis(axis) == 0.0 {
+        for axis in axes {
+            let wanted = movement.get_axis(axis);
+            if wanted == 0.0 {
                 continue;
             }
-
-            let mut max_time = 1.0;
-
-            for inert_box in &collisions {
-                if let Some(collision_time) = bounding_box.calculate_collision_time(
-                    inert_box,
-                    adjusted_movement,
-                    axis,
-                    max_time,
-                ) {
-                    max_time = collision_time;
+            let moved = bounding_box.shift(resolved);
+            let mut amount = wanted;
+            // the block of the box that last stopped a downward move (boxes past `block_positions` have none)
+            let mut positions = block_positions.iter();
+            let mut current = positions.next();
+            for (i, inert_box) in collisions.iter().enumerate() {
+                while current.is_some_and(|(end, _)| i >= *end) {
+                    current = positions.next();
+                }
+                // vanilla `Shapes.collide`: what is left below 1e-7 is no movement
+                let limited = if amount.abs() < 1.0E-7 {
+                    0.0
+                } else {
+                    Self::collide_axis(&moved, inert_box, axis, amount)
+                };
+                if limited != amount {
+                    amount = limited;
+                    if axis == Axis::Y && wanted < 0.0 {
+                        supporting = current.map(|(_, position)| *position);
+                    }
+                }
+                if amount == 0.0 {
+                    break;
                 }
             }
-
-            if max_time != 1.0 {
-                let changed_component = adjusted_movement.get_axis(axis) * max_time;
-                adjusted_movement.set_axis(axis, changed_component);
-                horizontal_collision = true;
+            if amount != wanted {
+                if axis == Axis::Y {
+                    vertical = true;
+                } else {
+                    horizontal_collision = true;
+                }
             }
+            resolved.set_axis(axis, amount);
         }
+        adjusted_movement = resolved;
 
         // Vanilla `checkSupportingBlock` runs after the move: among the blocks under the moved box the one nearest
         // to the entity (not the first one the sweep touched) supports it (an item sliding off ice onto stone).
@@ -3453,7 +3444,16 @@ impl Entity {
             if stuck_in_block {
                 self.velocity.store(Vector3::default());
             } else {
-                self.velocity.store(final_move * velocity_multiplier);
+                // Vanilla `Entity.move`: an axis a block stopped (`!Mth.equal(movement, collided)`) loses its
+                // speed, also when the box still moved part of the way to the block.
+                let mut delta = final_move;
+                if (motion.x - final_move.x).abs() >= 1.0E-5 {
+                    delta.x = 0.0;
+                }
+                if (motion.z - final_move.z).abs() >= 1.0E-5 {
+                    delta.z = 0.0;
+                }
+                self.velocity.store(delta * velocity_multiplier);
             }
         } else {
             // Vanilla `Entity.move`: the delta keeps its value, collided axes are restituted, then the
