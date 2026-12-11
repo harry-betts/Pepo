@@ -462,6 +462,27 @@ impl ArrowEntity {
 /// Vanilla `0.05F` widened to double: how far a stuck projectile sits back from the hit point.
 const STUCK_OFFSET: f64 = 0.050_000_000_745_058_06;
 
+/// Vanilla `AbstractArrow.tick`: a projectile whose position lies inside a collision box of the block it is in
+/// (`AABB.contains`: minimum inclusive, maximum exclusive) is in the ground at once and loses its motion, without a block
+/// hit (no `onProjectileHit`: an arrow that came to rest exactly on a target block's face does not power it).
+pub(super) fn is_inside_block_shape(world: &crate::world::World, entity: &crate::entity::Entity) -> bool {
+    let block_pos = entity.block_pos.load();
+    let state = world.get_block_state(&block_pos);
+    if state.is_air() {
+        return false;
+    }
+    let pos = entity.pos.load();
+    state.get_block_collision_shapes_at(&block_pos).any(|shape| {
+        let shape = shape.at_pos(block_pos);
+        pos.x >= shape.min.x
+            && pos.x < shape.max.x
+            && pos.y >= shape.min.y
+            && pos.y < shape.max.y
+            && pos.z >= shape.min.z
+            && pos.z < shape.max.z
+    })
+}
+
 /// Vanilla `AbstractArrow.tick` `lastState != blockState && shouldFall()`: nothing collides within
 /// 0.06 of the stuck projectile any more. The collision test only runs after the block stuck into
 /// changed (or once for a loaded projectile).
@@ -691,6 +712,15 @@ impl EntityBase for ArrowEntity {
 
         let is_on_fire = entity.is_on_fire() || self.is_flame.load(Ordering::Relaxed);
         entity.set_on_fire(is_on_fire);
+
+        if !self.in_ground.load(Ordering::Relaxed)
+            && !self.is_no_physics()
+            && is_inside_block_shape(&world, entity)
+        {
+            entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
+            self.in_ground.store(true, Ordering::Relaxed);
+            entity.set_synced_data(pumpkin_data::tracked_data::abstract_arrow::IN_GROUND, true);
+        }
 
         // Handle shake time
         let shake = self.shake_time.load(Ordering::Relaxed);

@@ -289,9 +289,9 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
     }
 
     fn conditions(&self, value: &Value) -> Condition {
+        // 26.x key only: the codec ignores the pre-26 `conditions` key (unknown field), so such a condition never applies
         value
             .get("condition")
-            .or_else(|| value.get("conditions"))
             .map_or(Condition::None, |value| {
                 self.condition(value, 0).unwrap_or(Condition::Never)
             })
@@ -544,9 +544,9 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
     }
 
     fn functions(&self, value: &Value) -> Vec<Function> {
+        // 26.x key only: vanilla 26.3 ignores a pre-26 `functions` list (an entry with `set_count` 3 there yields 1 item)
         value
             .get("modifier")
-            .or_else(|| value.get("functions"))
             .map_or_else(Vec::new, |functions| self.function_list(functions))
     }
 
@@ -648,5 +648,32 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
                 })
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Vanilla 26.3 (live, `player09_loot_table_keys`): `modifier` / `condition` apply, the pre-26 `functions` /
+    /// `conditions` keys are unknown fields and do nothing.
+    #[test]
+    fn pre_26_function_and_condition_keys_are_ignored() {
+        let entry = |extra: &str| {
+            let json = format!(
+                r#"{{"pools":[{{"rolls":1,"entries":[{{"type":"minecraft:item","name":"minecraft:diamond",{extra}}}]}}]}}"#
+            );
+            parse_loot_table(&json).unwrap().pools.remove(0).entries.remove(0)
+        };
+        let new = entry(
+            r#""modifier":{"type":"minecraft:set_count","count":3},"condition":{"type":"minecraft:survives_explosion"}"#,
+        );
+        assert_eq!(new.functions.len(), 1);
+        assert!(matches!(new.condition, Condition::SurvivesExplosion));
+        let old = entry(
+            r#""functions":[{"function":"minecraft:set_count","count":3}],"conditions":[{"condition":"minecraft:survives_explosion"}]"#,
+        );
+        assert!(old.functions.is_empty());
+        assert!(matches!(old.condition, Condition::None));
     }
 }

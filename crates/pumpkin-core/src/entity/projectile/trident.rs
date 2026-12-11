@@ -373,6 +373,16 @@ impl EntityBase for TridentEntity {
         }
         self.owner.check_left_owner(entity);
 
+        // Vanilla `AbstractArrow.tick`: inside the collision shape of its own block = in the ground, without a block hit
+        if !self.in_ground.load(Ordering::Relaxed)
+            && !self.no_physics.load(Ordering::Relaxed)
+            && crate::entity::projectile::arrow::is_inside_block_shape(&world, entity)
+        {
+            entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
+            self.in_ground.store(true, Ordering::Relaxed);
+            entity.set_synced_data(pumpkin_data::tracked_data::trident::IN_GROUND, true);
+        }
+
         // Handle shake time
         let shake = self.shake_time.load(Ordering::Relaxed);
         if shake > 0 {
