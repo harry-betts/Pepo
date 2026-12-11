@@ -883,7 +883,10 @@ def blks02f_calibrated_and_strength(S):
     (power by distance, delay by distance, out of range), their wire and comparator output (frequency); calibrated sensors with
     a back input equal to the event's frequency, a different one and none, at 4 and 14 blocks; a minecart pushed along rails
     and a dropped item beside a sensor. Block cells per tick and the sounds."""
-    S.rules(**dict(RULES, random_tick_speed=0))
+    # block_drops off: the harness lays the setup twice (the second `fill air` takes the floor away under the comparators and
+    # they pop) and the event source is broken with `destroy`; those items land at random spots, and an item resting on a sensor
+    # (stepOn) or landing within range (HIT_GROUND) restarted sensors at random ticks on either server
+    S.rules(**dict(RULES, random_tick_speed=0, block_drops=False))
     S.near_events = 30
     floor(S)
     bot = S.bot("Qm", 0.5, 0, -7.5, yaw=0, gamemode="spectator")
