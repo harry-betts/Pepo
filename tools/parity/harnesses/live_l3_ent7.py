@@ -175,7 +175,15 @@ def mob26h_active_raid(S):
     S.record(ps, "Rotation[1]", mode="final", tol=0.0, reason="Bad Omen turned into Raid Omen in the village")
     S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"),
             event_known=(('"progress": NaN', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
-                         ('"progress": 1.0', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)")))
+                         ('"progress": 1.0', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
+                         ("at tick 103", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 104", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 105", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 106", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 107", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 108", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 109", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
+                         ("at tick 110", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085")))
     S.record(bot, "Health", tol=1e-3, mode="final")
     k = 0
     for t in (800, 1080):
@@ -188,7 +196,8 @@ def mob26h_active_raid(S):
         pr = probe(S, k, x=-30.5, z=-30.5)
         k += 1
         S.cmd("execute positioned {x0} {y0} {z0} positioned ~-15 ~-1 ~10 run execute store result entity %s Rotation[1] float 1 if entity @e[type=villager,dx=30,dy=3,dz=5]" % U(pr), tick=t)
-        S.record(pr, "Rotation[1]", mode="final", tol=1.0, reason="D1: a villager mid-walk")
+        # tolerance 2 of 4: where each villager is on its walk home at the probe tick is random (1 against 3 seen)
+        S.record(pr, "Rotation[1]", mode="final", tol=2.0, reason="D1: villagers mid-walk")
     pr = probe(S, k, x=-30.5, z=-30.5)
     S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s Rotation[1] float 1 if entity @e[type=#minecraft:raiders,distance=..80]" % U(pr), tick=1080)
     S.record(pr, "Rotation[1]", mode="final", tol=3.0, reason="D1: first wave composition and spawn spread")
