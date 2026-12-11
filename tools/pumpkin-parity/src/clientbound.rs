@@ -702,3 +702,54 @@ fn run_more(o: &mut impl Write) {
     emit(o, "login", "hello", lg::CEncryptionRequest::new("", &[1, 2, 3, 4, 5], &[9, 8, 7, 6], true));
     emit(o, "status", "status_response", st::CStatusResponse::new("{\"version\":{\"name\":\"26.3\",\"protocol\":1},\"players\":{\"max\":2,\"online\":0},\"description\":{\"text\":\"x\"}}".to_string()));
 }
+
+/// `pumpkin-parity mv_content <block state count>`: one packet per current block state (`block_update`), item
+/// (`container_set_slot`), entity type (`add_entity`) and sound event (`sound`), written in the version of
+/// `PARITY_MV_PROTOCOL` with Pumpkin's own writers, labelled `<kind>:<current id>`. Content the client's version lacks goes
+/// through the same fallbacks a real session uses (CONN-12h, `tools/parity/harnesses/l3_mv_content.py`).
+pub fn content(o: &mut impl Write, block_states: u16) {
+    use pumpkin_data::entity::EntityType;
+    use pumpkin_data::item::Item;
+    use pumpkin_data::item_stack::ItemStack;
+    use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
+    use pumpkin_protocol::java::client::play::{CSetContainerSlot, CSpawnEntity};
+    let bp = BlockPos::new(1, 64, 1);
+    for id in 0..block_states {
+        emit(o, "play", &format!("block:{id}"), CBlockUpdate::new(bp, vi(i32::from(id))));
+    }
+    let mut id = 0u16;
+    while let Some(item) = Item::from_id(id) {
+        let stack = ItemStack::new(1, item);
+        let serializer = ItemStackSerializer(std::borrow::Cow::Owned(stack));
+        emit(o, "play", &format!("item:{id}"), CSetContainerSlot::new(0, 1, 3, &serializer));
+        id += 1;
+    }
+    let mut id = 0u16;
+    while let Some(ty) = EntityType::from_raw(id) {
+        emit(
+            o,
+            "play",
+            &format!("entity:{id}"),
+            CSpawnEntity::new(
+                vi(1000),
+                uuid::Uuid::from_u128(0x1234),
+                vi(i32::from(ty.id)),
+                Vector3::new(0.5, 64.0, 0.5),
+                0.0,
+                0.0,
+                0.0,
+                vi(0),
+                Vector3::new(0.0, 0.0, 0.0),
+            ),
+        );
+        id += 1;
+    }
+    for id in 0..pumpkin_data::sound::Sound::NAMES.len() {
+        emit(
+            o,
+            "play",
+            &format!("sound:{id}"),
+            CSoundEffect::new(IdOr::Id(id as u16), SoundCategory::Blocks, &Vector3::new(0.5, 64.0, 0.5), 1.0, 1.0, 1),
+        );
+    }
+}
