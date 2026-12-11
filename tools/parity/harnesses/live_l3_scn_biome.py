@@ -160,13 +160,18 @@ def biom06_fire_rain_lava_tnt(S):
     S.fill(-2, 4, 2, 6, 4, 14, "glass")
     S.block(0, -1, 5, "lava")
     S.fill(1, 0, 4, 2, 1, 6, "oak_planks")
-    env(S, 300, "fill ~1 ~ ~4 ~2 ~1 ~6 barrier replace oak_planks", 0, 11, "l")
-    env(S, 302, "execute positioned ~1 ~ ~5 if entity @e[type=item,distance=..5]", 0, 0, "d")
+    # checked at tick 1200: within 300 ticks no plank had burnt away in roughly one run in five (the lava's random tick lights
+    # a fire, each fire tick then burns a plank with 20 in 300; a Pumpkin run kept all twelve)
+    env(S, 1200, "fill ~1 ~ ~4 ~2 ~1 ~6 barrier replace oak_planks", 0, 11, "l")
+    env(S, 1202, "execute positioned ~1 ~ ~5 if entity @e[type=item,distance=..5]", 0, 0, "d")
     S.fill(10, 4, 2, 16, 4, 8, "glass")
-    S.block(12, 0, 4, "netherrack")
+    # eternal fire on all four sides of the TNT: each fire tick (every 30-39 ticks) burns a side neighbour with 15 in 300
+    # (`FireBlock.checkBurnOut`), so one diagonal fire primed it within 280 ticks in only some vanilla runs (vacuous probe)
     S.block(13, 0, 4, "tnt")
-    S.block(12, 1, 4, "fire")
-    has(S, 280, "unless block ~13 ~ ~4 tnt")
+    for x, z in ((12, 4), (14, 4), (13, 3), (13, 5)):
+        S.block(x, -1, z, "netherrack")
+        S.block(x, 0, z, "fire")
+    has(S, 1200, "unless block ~13 ~ ~4 tnt")
 
 
 def biom07_growth_and_spread(S):
@@ -195,8 +200,11 @@ def biom07_growth_and_spread(S):
     has(S, 400, "if block ~8 ~ ~5 oak_log")
     S.fill(13, 0, 3, 19, 3, 9, "stone")
     S.fill(14, 0, 4, 18, 1, 8, "air")
-    S.block(16, 0, 6, "brown_mushroom")
-    count(S, 400, "brown_mushroom", "~14 ~ ~4 ~18 ~ ~8", 2, 5, "m")
+    # three mushrooms and 1000 ticks: one mushroom did not spread within 400 ticks in about one vanilla run in four
+    # (`MushroomBlock.randomTick`: 1 in 25 per random tick, and the walked target cell must be free floor)
+    for x, z in ((15, 5), (16, 6), (17, 7)):
+        S.block(x, 0, z, "brown_mushroom")
+    count(S, 1000, "brown_mushroom", "~14 ~ ~4 ~18 ~ ~8", 4, 5, "m")
     S.fill(-1, -1, 3, 1, -1, 5, "stone")
     S.block(0, -1, 3, "moss_block")
     give(S, bot, "hotbar.0", "bone_meal 16")
@@ -332,8 +340,8 @@ SCENARIOS = [
     ("biom04_sleep_skips_night", biom04_sleep_skips_night, 274),
     ("biom04_phantoms", biom04_phantoms, 2600),
     ("biom05_grass_and_sleep_light", biom05_grass_and_sleep_light, 204),
-    ("biom06_fire_rain_lava_tnt", biom06_fire_rain_lava_tnt, 306),
-    ("biom07_growth_and_spread", biom07_growth_and_spread, 404),
+    ("biom06_fire_rain_lava_tnt", biom06_fire_rain_lava_tnt, 1206),
+    ("biom07_growth_and_spread", biom07_growth_and_spread, 1004),
     ("biom08_farming_blocks", biom08_farming_blocks, 304),
     ("biom07_chorus_pickle_sculk", biom07_chorus_pickle_sculk, 304),
     ("biom05_bees_stay_in_at_night", biom05_bees_stay_in_at_night, 304),
