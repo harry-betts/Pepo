@@ -180,7 +180,10 @@ def blks15_plate_entity_kinds(S):
     oak plate (everything): an item, an armor stand, a falling sand block (`entityInside` of the plate), an arrow, a NoAI zombie, a
     primed TNT (fuse 100). Each plate carries its entity from tick 3 and is released by `kill` at tick 40. `powered` per tick, with the
     click sounds (pitch ignored) shifted by one tick."""
-    S.rules(**dict(RULES, random_tick_speed=0))
+    # block_drops off: the harness lays the setup twice and the second `fill air` takes the floor away under the ten plates inside
+    # its box, which pop as items at random spots; such an item kept the oak plate of the landed falling block powered until the
+    # `kill` in one vanilla run and not in another (released at tick 23 / 43)
+    S.rules(**dict(RULES, random_tick_speed=0, block_drops=False))
     floor(S)
     bot = S.bot("Qp", 0.5, 0, -4.5, yaw=0, gamemode="spectator")
     kinds = [('item', '{Item:{id:"minecraft:stick",count:1},PickupDelay:32767s,Motion:[0.0,0.0,0.0]}'),
