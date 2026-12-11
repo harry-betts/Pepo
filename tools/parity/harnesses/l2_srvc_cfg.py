@@ -11,7 +11,7 @@ BOOTS
                 opl4  `network-compression-threshold=-1`
   misc        `level-name`, string `level-seed`, LAN broadcast after `/publish`, chat and `/say` in `logs/latest.log`, the disconnect text of a
               player online at `stop`, log rotation after a restart (SRVC-02, SRVC-04, SRVC-08, SRVC-09)
-  border      a survival bot outside a 40 block border: damage per tick-stepped time, placing/breaking outside the border, an item thrown at
+  border      a survival bot outside a 40 block border: whether it is hit and the size of each hit (0.3 and 2.3 blocks out), placing/breaking outside the border, an item thrown at
               the border, the border after save and restart (SRVC-10)
   range       item entities every chunk out from the bot: which of them tick (Age) with view-distance 6 / simulation-distance 3 (SRVC-06/07)
   status_off  `enable-status=false` / `enable_status = false`: a status handshake gets no reply, the legacy ping gets no reply either (measured on vanilla 26.3: it times out; Pumpkin gates it too), a login still works (SRVC-04, CONN-01)
@@ -294,7 +294,10 @@ def boot_border(perf, kind, base):
                   "forceload add -40 -40 40 40"):
             s.cmd(c)
         time.sleep(3)
-        for c in ("fill -35 99 -35 35 99 35 stone", "fill -35 100 -35 35 110 35 air", "setworldspawn 0 100 0", "worldborder center 0 0",
+        # air in two fills: one 71x71x11 fill is over the 32768 block limit (both servers refuse it and the bot suffocated in the terrain).
+        # `center 0 0` is block-centred: the border is centred on (0.5, 0.5), its +x edge is at x=20.5
+        for c in ("fill -35 99 -35 35 99 35 stone", "fill -35 100 -35 35 105 35 air", "fill -35 106 -35 35 110 35 air", "setworldspawn 0 100 0",
+                  "worldborder center 0 0",
                   "worldborder set 40", "worldborder damage amount 2", "worldborder damage buffer 0", "worldborder warning distance 0",
                   "difficulty normal"):
             s.cmd(c)
@@ -313,29 +316,34 @@ def boot_border(perf, kind, base):
         r["collision_pos_after_move_report"] = cons("data get entity Zed Pos")
         s.cmd("tp Zed 0.5 100 0.5")
         time.sleep(1.0)
-        # damage: stand 0.3 outside (distance 20.3), tick-stepped
-        s.cmd("tick freeze")
-        time.sleep(0.5)
-        s.cmd("tp Zed 20.3 100 0.5")
-        time.sleep(0.5)
-        # B111: one tick at a time (the clock is frozen, so wall time between the steps does not matter): health, HurtTime and the
-        # invulnerable_time of each tick show on which tick the first border hit lands (vanilla 20.0 after 5 ticks, Pumpkin 18.0 before)
-        per_tick = []
-        for _ in range(5):
-            s.cmd("tick step 1")
-            time.sleep(0.4)
-            per_tick.append([cons("data get entity Zed " + path, 0.25).split("data: ")[-1] for path in ("Health", "HurtTime", "invulnerable_time")])
-        r["damage_per_tick"] = per_tick
-        s.cmd("tick step 40")
-        time.sleep(2.5)
-        r["damage_health_45_ticks"] = cons("data get entity Zed Health")
-        s.cmd("tick unfreeze")
+        # damage: players are not frozen by `tick freeze` (vanilla ticks them from the connection), so the hits are timed by the wall
+        # clock; what is compared is whether any hit lands and the size of each hit, max(1, floor(outside distance * 2)): 0.3 outside
+        # (x=20.8, edge 20.5) -> 1, 2.3 outside -> 4. Natural regeneration and the saturation effect are off so every drop in health is one border hit.
+        s.cmd("effect clear Zed")
+        s.cmd("gamerule natural_health_regeneration false")
+        for name, x in (("damage_0_3_out", 20.8), ("damage_2_3_out", 22.8)):
+            s.cmd("tp Zed 18.5 100 0.5")
+            s.cmd("effect give Zed minecraft:instant_health 1 5 true")
+            time.sleep(1.5)
+            start_h = cons("data get entity Zed Health", 0.25).split("data: ")[-1]
+            s.cmd(f"tp Zed {x} 100 0.5")
+            seen = []
+            for _ in range(4):  # about 1.2 s: 2-3 hits (at 4 per hit the bot must not die)
+                time.sleep(0.05)
+                h = cons("data get entity Zed Health", 0.2).split("data: ")[-1]
+                if not seen or seen[-1] != h:
+                    seen.append(h)
+            vals = [float(v.rstrip("f")) for v in [start_h, *seen] if re.fullmatch(r"[0-9.]+f", v)]
+            drops = sorted({round(a - b, 2) for a, b in zip(vals, vals[1:]) if a > b})
+            r[name] = {"start": start_h, "hit": bool(drops), "hit_sizes": drops}
+        s.cmd("gamerule natural_health_regeneration true")
         s.cmd("tp Zed 18.5 100 0.5")
         s.cmd("effect clear Zed")
         s.cmd("effect give Zed minecraft:instant_health 1 5 true")
         time.sleep(1.5)
         # placing and breaking: inside (x=19) and outside (x=21) the edge at x=20
         s.cmd("gamemode survival Zed")
+        s.cmd("clear Zed")  # vanilla's bot picked up pale moss carpet the air fills knocked off (slot 0 would not hold the planks)
         s.cmd("give Zed minecraft:oak_planks 16")
         time.sleep(1.0)
         s.cmd("setblock 21 99 0 minecraft:stone")
