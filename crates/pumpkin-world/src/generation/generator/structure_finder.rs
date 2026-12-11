@@ -301,7 +301,24 @@ fn search_structure_starts(
                         continue;
                     }
 
-                    for &key in target_structures {
+                    // Vanilla `ChunkGenerator.createStructures`: a set with several structures draws them in a
+                    // weighted order seeded by the chunk and keeps the first that generates, so a candidate
+                    // chunk holds exactly one of them (`nether_complexes`: a bastion site is not a fortress).
+                    let order: Vec<pumpkin_data::structures::StructureKeys> =
+                        if structure_set.structures.len() == 1 {
+                            vec![structure_set.structures[0].structure]
+                        } else {
+                            crate::generation::proto_chunk::ProtoChunk::weighted_structure_order(
+                                structure_set.structures,
+                                noise_generator.random_config.seed,
+                                chunk_x,
+                                chunk_z,
+                            )
+                            .into_iter()
+                            .map(|entry| entry.structure)
+                            .collect()
+                        };
+                    for key in order {
                         let start = global_cache.get_or_compute_structure_start(
                             key,
                             chunk_x,
@@ -343,6 +360,10 @@ fn search_structure_starts(
                         let Some(_start) = start else {
                             continue;
                         };
+                        if !target_structures.contains(&key) {
+                            // another structure of the set owns this chunk
+                            break;
+                        }
                         // Vanilla getLocatePos: chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ(), plus the
                         // placement's `locate_offset` (only buried treasures have one: [9, 0, 9])
                         let offset = locate_offset(structure_set);
