@@ -970,6 +970,12 @@ impl Mob for EnderDragonEntity {
         &self.mob_entity
     }
 
+    /// Vanilla `EnderDragon.checkDespawn` is empty: the dragon is never removed for being far from every player
+    /// (a player on the arrival platform, 100 blocks out, is beyond 128 blocks of a dragon circling the far side).
+    fn requires_custom_persistence(&self) -> bool {
+        true
+    }
+
     fn mob_tick(&self, _caller: &dyn EntityBase) {
         self.ai_step();
     }
