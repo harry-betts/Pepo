@@ -341,7 +341,10 @@ def dimn02_end_portal_activate_and_arrive(S):
     into the last one. Compared every tick: the 9 interior cells and the last frame as the bot sees them, level_event /
     sound packets (1503 eye placed, 1038 portal opened), the eye stack in the hand. At tick 8 the bot steps into the
     portal and must arrive on the End platform: `Dimension`, `Pos`, `Rotation`, the `respawn` packet, and a bit mask of
-    the obsidian platform (5x5 at y=49), the cleared air above it and the first dragon-fight state (a dragon exists)."""
+    the obsidian platform (5x5 at y=49), the cleared air above it and the end crystals at tick 50. The first dragon-fight state
+    (a dragon exists) is probed at tick 150: the fight creates the dragon once the 17x17 arena chunks are loaded
+    (`EnderDragonFight.isArenaLoaded`), which takes each server its own time (vanilla had it by tick 50, Pumpkin under a
+    loaded machine had not)."""
     S.rules(**RULES)
     S.near_any = True
     cx, cz = 0, -3
@@ -366,8 +369,8 @@ def dimn02_end_portal_activate_and_arrive(S):
                                     (pl, "if block ~-2 ~-1 ~-2 minecraft:obsidian"), (pl, "if block ~3 ~-1 ~ minecraft:obsidian"),
                                     (pl, "if block ~ ~ ~ minecraft:air"), (pl, "if block ~ ~1 ~ minecraft:air"),
                                     (pl, "if block ~2 ~2 ~-2 minecraft:air"), (pl, "if block ~ ~-2 ~ minecraft:air"),
-                                    (END, "if entity @e[type=minecraft:ender_dragon]"),
                                     (END, "if entity @e[type=minecraft:end_crystal]")])
+    mask_probe(S, probe(S, 1), 150, [(END, "if entity @e[type=minecraft:ender_dragon]")])
 
 
 def dimn02_end_exit_portal_return_and_credits(S):
@@ -474,8 +477,11 @@ def dimn04_bed_explodes_in_nether(S):
 
 def _bed_explodes(S, tag, dim, color, time):
     """Shared body of the BLKS-07 bed colour / dimension scenarios: a `<color>_bed` in the given dimension is used by a bot with
-    resistance IV (flat stone platform at y=60 around the bed)."""
-    S.rules(**{**RULES, "time": time, "fire_damage": False})
+    resistance IV (flat stone platform at y=60 around the bed). Block drops are off: the explosion merges the platform's
+    cobblestone into stacks that lie where the first block of its shuffled block list was (`Util.shuffle` with the level
+    random, D1), so whether a stack lands in the bot's reach (pickup, `Stone Age` advancement message) differed between
+    vanilla runs."""
+    S.rules(**{**RULES, "time": time, "fire_damage": False, "block_drops": False})
     S.near_any = True
     bot = S.bot(tag, 0.5, 0, 0.5)
     nx, nz = nether_xz(S, 0.0, 0.0)
@@ -628,10 +634,13 @@ def cmd07_rule_allow_entering_nether(S):
     A survival bot stands in an active overworld portal with the rule off from tick 2: the 80 tick wait runs out (tick ~90), the
     destination is computed (a portal is created in the flat Nether arena) but the bot must stay in the overworld. The rule is switched
     on at tick 100 and the bot must arrive in the Nether once the portal cooldown allows the next attempt. Per tick: `Dimension`,
-    `PortalCooldown`, `Pos`, `Rotation`, travel packets, the arrival blocks as a bit mask."""
+    `PortalCooldown`, `Pos`, `Rotation`, travel packets, the arrival blocks as a bit mask. The inventory is cleared at tick 1:
+    the survival bot joins at the world spawn before it is moved to its lane and can pick up what lies there (vanilla ended
+    three runs with 2, 1 and 0 stacks; the scenario itself gives the bot nothing)."""
     S.rules(**{**RULES, "time": 18104})
     S.near_any = True
     bot = S.bot("Pg", 0.5, 0, 0.5)
+    S.cmd("clear {bot:Pg}", tick=1)
     nx, nz = nether_xz(S, 0.5)
     nether_arena(S, nx, nz)
     S.fill(-1, 0, 4, 2, 4, 4, "obsidian")
@@ -655,7 +664,7 @@ SCENARIOS = [
     ("dimn07_leash_knot", dimn07_leash_knot, 45),
     ("dimn03_end_city_entities", dimn03_end_city_entities, 340),
     ("dimn07_unloaded_destination", dimn07_unloaded_destination, 104),
-    ("dimn02_end_portal_activate_and_arrive", dimn02_end_portal_activate_and_arrive, 60),
+    ("dimn02_end_portal_activate_and_arrive", dimn02_end_portal_activate_and_arrive, 160),
     ("dimn02_end_exit_portal_return_and_credits", dimn02_end_exit_portal_return_and_credits, 45),
     ("dimn02_dragon_kill_exit_portal_gateway_egg", dimn02_dragon_kill_exit_portal_gateway_egg, 160),
     ("dimn04_respawn_anchor_nether", dimn04_respawn_anchor_nether, 40),

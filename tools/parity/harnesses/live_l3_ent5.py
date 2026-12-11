@@ -284,11 +284,14 @@ def cmb15_kill_credit_message(S):
     """CMB-15: the death message names the kill credit. Four bots die from a source-less `/damage 100 generic` (tick 20): the first was hurt by a NoAI zombie
     (`/damage ... mob_attack by`) at tick 3 (the zombie is the kill credit for 100 ticks: `death.attack.generic.player`), the second at tick 3 by a
     skeleton arrow-less `arrow` source, the third never hurt (plain message), the fourth hurt by the zombie 120 ticks before dying
-    (expired: plain message; scenario time shortened by dying at tick 140). player_combat_kill message and Health each tick (D80 window)."""
+    (expired: plain message; scenario time shortened by dying at tick 140). player_combat_kill message and Health each tick (D80 window).
+    The zombie wears a stone block as helmet: in daylight a bare one burns from a random tick on, and a dead attacker is no kill
+    credit (`LivingEntity.baseTick` clears `lastHurtByMob` once it is not alive): one vanilla run had the plain message for the
+    first two bots, the next one the `.player` message."""
     S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
     S.extent = (-16, -16, 16, 16)
     S.fill(-12, -1, -12, 12, -1, 12, "stone")
-    z = S.summon("zombie", 0.5, 0, 8.5, P + ",NoAI:1b", label=f"kz_{S.idx}")
+    z = S.summon("zombie", 0.5, 0, 8.5, P + ',NoAI:1b,equipment:{head:{id:"minecraft:stone",count:1}}', label=f"kz_{S.idx}")
     for i in range(4):
         b = S.bot(f"Km{i}", -6.0 + i * 4.0, 0, 0.5)
         n = bn(S, b)

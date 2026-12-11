@@ -76,9 +76,10 @@ def stru08_bastion_brutes(S):
 
 
 def stru08_fortress_overrides(S):
-    """STRU-08 / DIMN-04: a nether fortress's spawn override brings wither skeletons and blazes (1200 ticks: within 600 one
-    server sometimes had no blaze yet)."""
-    spawns(S, "Se", "fortress", "the_nether", 80, "wither_skeleton", "scn_fortress")
+    """STRU-08 / DIMN-04: a nether fortress's spawn override brings wither skeletons and blazes. The other Nether mobs are
+    culled every 40 ticks: with the monster cap full of them after the first seconds, a blaze within 1200 ticks was chance on
+    either server (`live_l1_extra4._structure_spawn`)."""
+    spawns(S, "Se", "fortress", "the_nether", 80, "wither_skeleton", "scn_fortress", cull=X.NETHER_FILLERS, cull_until=1200)
     _also(S, "blaze")
 
 

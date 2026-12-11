@@ -79,11 +79,19 @@ def mob17d_monument_guardians(S):
 
 
 # ------------------------------------------------------------------------------------------------ STRU-13
-def _structure_spawn(S, label, struct, dim, y, mob, cache):
+# What fills the Nether's monster cap around a fortress besides its own blazes and wither skeletons
+NETHER_FILLERS = ("zombified_piglin", "piglin", "magma_cube", "skeleton", "ghast", "enderman", "strider", "hoglin")
+
+
+def _structure_spawn(S, label, struct, dim, y, mob, cache, cull=(), cull_until=0):
     """Common body of the STRU-13 scenarios: `/locate structure <struct>` (in `dim`) on each side's console at tick 1; the vanilla run
     stores the answer in `worlds/<cache>.json` and the Pumpkin run reuses it (its own answer is noted); a creative bot (a player for
     spawning, cannot be hurt) is teleported there at height `y` and waits at night with monsters on; the first `<mob>#1` is compared
-    (`present ever`: the spawn itself is random, the structure's spawn override decides whether it can happen at all)."""
+    (`present ever`: the spawn itself is random, the structure's spawn override decides whether it can happen at all).
+    `cull`: entity types killed around the bot every 40 ticks up to `cull_until`. Without it the surrounding biome's own mobs fill
+    the monster cap within the first seconds and spawning stops, so whether one of the few early attempts drew the override's mob
+    was chance (fortress blazes: vanilla False / Pumpkin True in one pair of runs, the reverse in the next). With the cap kept
+    free every tick has spawn attempts and the override's mob comes with near certainty on a server that has the override."""
     S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
     S.near_any = True
     bot = S.bot(label, 0.5, 0, 0.5, gamemode="creative")
@@ -108,6 +116,11 @@ def _structure_spawn(S, label, struct, dim, y, mob, cache):
         T.cmd("execute in minecraft:%s run tp {bot:%s} %d %d.0 %d" % (dim, name, pos[0], y, pos[1]))
 
     S.at(1, go)
+    if cull:
+        def sweep(T):
+            for t in cull:
+                T.cmd("execute at {bot:%s} run kill @e[type=minecraft:%s,distance=..160]" % (name, t))
+        S.every(60, cull_until, sweep, step=40)
     S.watch(bot, f"{mob}#1", "present", mode="ever")
 
 
@@ -119,8 +132,9 @@ def stru13_outpost_pillagers(S):
 
 def stru13_fortress_blazes(S):
     """STRU-13. Nether fortress spawn override: a bot in the Nether above the fortress found by `/locate` sees blazes spawn on its
-    pieces (nether wastes have no blaze spawns of their own, the fortress piece override supplies them)."""
-    _structure_spawn(S, "Fb", "fortress", "the_nether", 80, "blaze", "stru13_fortress")
+    pieces (nether wastes have no blaze spawns of their own, the fortress piece override supplies them). The other Nether mobs
+    are culled every 40 ticks so the monster cap never ends the spawning (see `_structure_spawn`)."""
+    _structure_spawn(S, "Fb", "fortress", "the_nether", 80, "blaze", "stru13_fortress", cull=NETHER_FILLERS, cull_until=2400)
 
 
 # ------------------------------------------------------------------------------------------------ MOB-12d
