@@ -32,7 +32,7 @@ SCRIPT = ["gamemode creative " + CLIENT, f"tp {CLIENT} 0.5 200 0.5"] + [
     f"setblock {i % 8} 199 {2 + i // 8} {b}" for i, b in enumerate((
         "stone", "oak_stairs[facing=east,half=top]", "redstone_wire[power=7]", "water[level=3]", "note_block[note=5]", "chest[facing=west]",
         "pale_oak_planks", "copper_bulb[lit=true]", "crafter", "vault", "deepslate_tile_wall", "oak_fence[east=true]",
-        "snow[layers=5]", "furnace[lit=true]", "cherry_leaves[distance=3]", "tuff_brick_slab[type=top]"))
+        "snow[layers=5]", "furnace[lit=true]", "cherry_leaves[distance=3,persistent=true]", "tuff_brick_slab[type=top]"))
 ] + [f"summon {e} {2 + i} 200 6 {{NoAI:1b,Silent:1b}}" for i, e in enumerate(("pig", "zombie", "armor_stand", "villager", "wolf", "creeper"))] + [
     f"give {CLIENT} diamond_sword[enchantments={{sharpness:2}}]", f"give {CLIENT} potion[potion_contents={{potion:\"swiftness\"}}]",
     f"effect give {CLIENT} speed 30 1", "weather rain", f"title {CLIENT} title \"t\"", f"xp add {CLIENT} 3 levels", "time set 6000",
@@ -115,7 +115,10 @@ class Client:
 
 
 def kick_reason(port, protocol):
-    with socket.create_connection(("127.0.0.1", port), timeout=30) as s:
+    # The current protocol is admitted: both servers then wait for `hello` until their 30 s login timeout, so wait
+    # less than that (a 30 s read raced the servers' own timeouts).
+    wait = 10 if protocol == 777 else 30
+    with socket.create_connection(("127.0.0.1", port), timeout=wait) as s:
         f = Framer(s)
         f.write(0, W().varint(protocol).string("127.0.0.1").u16(port).varint(2).bytes())
         try:
@@ -123,7 +126,7 @@ def kick_reason(port, protocol):
         except ConnectionError:
             return "<closed>"
         except TimeoutError:
-            return "<no reply in 30 s>"
+            return f"<no reply in {wait} s>"
     b = Buf(payload)
     text = b.string()
     try:
