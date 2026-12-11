@@ -23,8 +23,11 @@ def mob29e_loot_sums(S):
     """MOB-29e: mob loot with looting (statistical). 40 mobs of each of cow, pig, sheep, chicken, skeleton, zombie, creeper, spider,
     blaze and witch stand 3 blocks apart in two groups (a bot with a Looting III sword kills the first, one with a plain sword the
     second; `/damage ... by` the bot, so the killer's weapon decides) and the summed item counts per item id are stored in probe
-    markers with a scoreboard (`execute as <items> run scoreboard players operation`). Tolerance of the sums: 25 percent of
-    the expected mean plus 6 (about 4 sigma of the difference of two Binomial/uniform sums)."""
+    markers with a scoreboard (`execute as <items> run scoreboard players operation`). Tolerance of the sums: 4 sigma of the
+    difference of two independent sums of N drops. One drop has a variance of at most 1.6 (a uniform 1..3 base count, 0.67, plus
+    the rounded uniform 0..3 looting bonus, 0.92), so sigma = sqrt(2 * N * 1.6) = 11.3 and the tolerance is 45; with and without
+    looting the means differ by 1.5 * N = 60. The earlier 0.25 * N + 6 = 16 was 1.4 sigma for the looted drops: the pork sum
+    differed by 18 in one pair of runs."""
     S.rules(difficulty="normal", **NIGHT)
     S.extent = (-40, -40, 40, 40)
     S.fill(-38, -1, -38, 38, -1, 38, "stone")
@@ -56,7 +59,7 @@ def mob29e_loot_sums(S):
                 p = probe(S, k, x=-6.5, z=36.5)
                 k += 1
                 S.cmd("execute store result entity %s AbsorptionAmount float 1 run scoreboard players get #s_%s_%d_%s %s" % (U(p), ty, lvl, it, obj), tick=17)
-                S.record(p, "AbsorptionAmount", mode="final", tol=0.25 * N * 1.0 + 6.0, reason="statistical sum of drops (looting adds 0..3 per kill)")
+                S.record(p, "AbsorptionAmount", mode="final", tol=4.0 * (2 * N * 1.6) ** 0.5, reason="statistical sum of drops (looting adds 0..3 per kill)")
 
 
 def _types():
