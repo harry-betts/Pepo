@@ -94,9 +94,15 @@ class Client:
                     self.send("finish_configuration")
                     self.state = "play"
                 elif name == "player_position":
-                    self.send("accept_teleportation", W().varint(varint(payload)).bytes())
+                    b = Buf(payload)
+                    tid = b.varint()
+                    x, y, z = b.f64(), b.f64(), b.f64()
+                    self.send("accept_teleportation", W().varint(tid).bytes())
                     if "player_loaded" in self.p["serverbound"]["play"]:
                         self.send("player_loaded")
+                    # Like a real client, report the position it now stands at: vanilla moves the player's chunk
+                    # tracking (and so sends the chunks around a teleport target) only from client movement.
+                    self.send("move_player_pos_rot", W().f64(x).f64(y).f64(z).f32(0.0).f32(0.0).u8(0).bytes())
                 elif name == "chunk_batch_finished":
                     self.send("chunk_batch_received", W().f32(25.0).bytes())
         except Exception as e:  # noqa: BLE001
@@ -114,6 +120,8 @@ def kick_reason(port, protocol):
             pid, payload = f.read()
         except ConnectionError:
             return "<closed>"
+        except TimeoutError:
+            return "<no reply in 30 s>"
     b = Buf(payload)
     text = b.string()
     try:
@@ -248,6 +256,11 @@ def remaps(log, start):
     out["blocks"] = sorted(blocks.items())
     out["entities"] = sorted(ents.values())
     out["entity_data"] = sorted((ents[e], m[0]) for e, m in meta.items() if e in ents)
+    # Not compared: where chunk (0, 0) and the player's position went, relative to the script start (diagnostics).
+    out["_chunk_events"] = [(i - start, n, Buf(p).i32(), Buf(p, 4).i32()) if n != "player_position" else (i - start, n)
+                            for i, (s, n, p) in enumerate(log) if s == "play" and (
+                                n == "player_position" or (n in ("level_chunk_with_light", "forget_level_chunk")
+                                                           and len(p) >= 8 and p[:8] == bytes(8)))]
     return out
 
 

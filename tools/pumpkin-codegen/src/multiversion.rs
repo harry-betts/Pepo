@@ -100,7 +100,11 @@ pub fn load_all() -> Vec<VersionData> {
         .unwrap_or_else(|e| panic!("Failed to read {}: {e}", dir.display()))
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| p.to_string_lossy().ends_with(".json.gz"))
+        // `<version>.json.gz` only: `<version>.registry_data.json.gz` (captured registry data) is read at runtime.
+        .filter(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            name.ends_with(".json.gz") && !name.ends_with(".registry_data.json.gz")
+        })
         .collect();
     entries.sort();
     for path in entries {
@@ -161,6 +165,23 @@ fn tokens(name: &str) -> Vec<&str> {
     name.split('_').collect()
 }
 
+/// Reviewed fallbacks that beat the name heuristic (CONN-12h review, `tools/parity/harnesses/l3_mv_content.py`):
+/// (current block or item, the older one shown instead), used when the older version has it. Cinnabar and sulfur are
+/// stone-like families whose other members already fall back to tuff: without this the plain blocks matched `ice` (a
+/// slippery surface the client would predict movement on) and their slabs and stairs matched oak (wood sounds).
+const BLOCK_OVERRIDES: [(&str, &str); 8] = [
+    ("cinnabar", "tuff"),
+    ("sulfur", "tuff"),
+    ("potent_sulfur", "tuff"),
+    ("cinnabar_slab", "tuff_slab"),
+    ("cinnabar_stairs", "tuff_stairs"),
+    ("sulfur_slab", "tuff_slab"),
+    ("sulfur_stairs", "tuff_stairs"),
+    ("sulfur_spike", "pointed_dripstone"),
+];
+/// Items without a block: a music disc must stay a music disc (jukeboxes, the disc tooltip).
+const ITEM_OVERRIDES: [(&str, &str); 1] = [("music_disc_bounce", "music_disc_cat")];
+
 /// Picks the block an older client sees in place of a block it doesn't know: the old block with the same
 /// property layout and the same last name token (`_slab`, `_log`, ...) sharing most name tokens, else one with
 /// the same layout and the same collision class, else air or stone.
@@ -169,6 +190,13 @@ fn fallback_block<'a>(
     old_blocks: &'a [BlockRow],
     has_collision: &HashMap<String, bool>,
 ) -> &'a BlockRow {
+    if let Some(b) = BLOCK_OVERRIDES
+        .iter()
+        .find(|(cur, _)| *cur == block.0)
+        .and_then(|(_, old)| old_blocks.iter().find(|b| b.0 == *old))
+    {
+        return b;
+    }
     let schema = |b: &BlockRow| -> Vec<String> { b.2.iter().map(|(k, _)| k.clone()).collect() };
     let want = schema(block);
     let name_tokens = tokens(&block.0);
@@ -300,6 +328,13 @@ fn item_table(current: &VersionData, old: &VersionData, block_map: &HashMap<Stri
     cur.iter()
         .map(|n| {
             if let Some(&i) = ids.get(n.as_str()) {
+                return i as u16;
+            }
+            if let Some(&i) = ITEM_OVERRIDES
+                .iter()
+                .find(|(cur, _)| *cur == n.as_str())
+                .and_then(|(_, old)| ids.get(old))
+            {
                 return i as u16;
             }
             if let Some(b) = block_map.get(n)

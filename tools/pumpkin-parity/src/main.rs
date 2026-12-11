@@ -118,6 +118,14 @@ fn main() {
         out.flush().expect("flush");
         return;
     }
+    if args.get(1).map(String::as_str) == Some("mv_content") {
+        let states: u16 = args.get(2).and_then(|s| s.parse().ok()).expect("usage: mv_content <block state count>");
+        let stdout = std::io::stdout();
+        let mut out = BufWriter::new(stdout.lock());
+        clientbound::content(&mut out, states);
+        out.flush().expect("flush");
+        return;
+    }
     if args.get(1).map(String::as_str) == Some("clientbound") {
         let stdout = std::io::stdout();
         let mut out = BufWriter::new(stdout.lock());
