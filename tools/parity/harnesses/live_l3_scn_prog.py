@@ -36,15 +36,36 @@ PLAIN = {"hook": "fishing_rod_hooked", "chan": "channeled_lightning", "interact"
          "slide": "slide_down_block", "shear": "player_sheared_equipment", "trade": "villager_trade", "fall": "fall_after_explosion",
          "to_entity": "thrown_item_picked_up_by_entity", "to_player": "thrown_item_picked_up_by_player"}
 
+def _loot(item, pool=None, **entry):
+    return json.dumps({"type": "minecraft:advancement_reward", "pools": [{"rolls": 1, **(pool or {}), "entries": [
+        {"type": "minecraft:item", "name": "minecraft:" + item, **entry}]}]})
+
+
+_SET3, _OLD3 = {"type": "minecraft:set_count", "count": 3}, {"function": "minecraft:set_count", "count": 3}
+_NEVER, _OLD_NEVER = {"type": "minecraft:random_chance", "chance": 0.0}, {"condition": "minecraft:random_chance", "chance": 0.0}
+# name -> (item, loot table): player09_loot_table_keys counts each item after `loot give`
+LOOT_ITEMS = {"new_list": "diamond", "new_single": "emerald", "old_entry": "gold_ingot", "old_pool": "iron_ingot",
+              "new_pool": "coal", "new_cond": "redstone", "old_cond": "quartz", "old_pool_cond": "stick"}
+LOOT_KEYS = {
+    "new_list": _loot("diamond", modifier=[_SET3]),
+    "new_single": _loot("emerald", modifier=_SET3),
+    "old_entry": _loot("gold_ingot", functions=[_OLD3]),
+    "old_pool": _loot("iron_ingot", pool={"functions": [_OLD3]}),
+    "new_pool": _loot("coal", pool={"modifier": [_SET3]}),
+    "new_cond": _loot("redstone", condition=_NEVER),
+    "old_cond": _loot("quartz", conditions=[_OLD_NEVER]),
+    "old_pool_cond": _loot("stick", pool={"conditions": [_OLD_NEVER]}),
+}
+
 DATAPACKS = {"scn_prog": {
     "pack.mcmeta": json.dumps({"pack": {"description": "scn_prog", "min_format": 121, "max_format": 121}}),
     "data/scn/advancement/reward.json": _adv("impossible", rewards={"experience": 37, "recipes": ["minecraft:cake"],
                                                                      "loot": ["scn:gift"], "function": "scn:done"}, display="Reward"),
     "data/scn/advancement/auto.json": _adv("inventory_changed", {"items": [{"items": "minecraft:emerald"}]}, {"experience": 5}, "Auto"),
-    "data/scn/loot_table/gift.json": json.dumps({"type": "minecraft:advancement_reward", "pools": [{"rolls": 1, "entries": [
-        # no `set_count`: vanilla 26.3 grants a single diamond for `{"function": "minecraft:set_count", "count": 3}` here
-        # (the count became a `ContextIntProvider` holder), Pumpkin three; the reward path is what PLAYER-09 tests
-        {"type": "minecraft:item", "name": "minecraft:diamond"}]}]}),
+    # 26.x loot table keys: `modifier` / `condition` with `type` dispatch; the pre-26 `functions` / `conditions` keys are unknown
+    # fields the codec ignores (a pre-26 `set_count` 3 list grants a single diamond on vanilla 26.3)
+    "data/scn/loot_table/gift.json": _loot("diamond", modifier=[{"type": "minecraft:set_count", "count": 3}]),
+    **{f"data/scn/loot_table/k_{k}.json": v for k, v in LOOT_KEYS.items()},
     "data/scn/function/done.mcfunction": "give @s apple 2\n",
     **{f"data/scn/advancement/{k}.json": _adv(t) for k, t in PLAIN.items()},
     "data/scn/advancement/crafter.json": _adv("crafter_recipe_crafted", {"recipes": "minecraft:stick"}),
@@ -139,30 +160,82 @@ def prog01_remaining_triggers(S):
     S.block(0, 0, -4, "red_bed[part=head,facing=north]")
     S.cmd("kill @e[type=zombie,distance=..1]", tick=108)
     use_on(S, bot, 112, 0, 0, -3)
-    # `bred_animals` (two fed cows) and `target_hit` (the bot's arrow); the bot gets up first
-    cows = [S.summon("cow", 2.5 + i, 0, 2.5, "PersistenceRequired:1b,Silent:1b") for i in range(2)]
+    # `bred_animals` (two fed cows; `target_hit` has its own scenario, prog01_target_hit); the bot gets up first
+    # summoned next to the bot just before the feeding: cows summoned at the start had wandered out of reach by then on some runs
+    cows = [S.summon("cow", 2.5 + i, 0, 2.5, "PersistenceRequired:1b,Silent:1b", tick=133) for i in range(2)]
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Pb} ~2.5 ~ ~1", tick=132)
     give(S, bot, "hotbar.5", "wheat 4", tick=134)
     for i, c in enumerate(cows):
         S.at(137 + 3 * i, lambda T, c=c: (T.bot(bot).hotbar(5), T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).interact(T.eid(c))))
-    S.block(-8, 0, 3, "target")
-    # the bot shoots the target with a fully drawn bow (a summoned arrow stopped where it was summoned on both servers,
-    # and only Pumpkin then powered the target); aimed a little high for the drop over ~10 blocks
-    give(S, bot, "hotbar.6", "bow", tick=134)
-    give(S, bot, "hotbar.7", "arrow 4", tick=134)
-    TX, TY, TZ = S.abs(-7.5, 0.75, 3.5)
-    S.at(144, lambda T: (T.bot(bot).hotbar(6), T.bot(bot).look_at(TX, TY, TZ), T.bot(bot).use_item()))
-    S.at(168, lambda T: T.bot(bot).release_use())
-    # did the arrow hit the target block (an arrow powers it for 20 ticks)? must=False: a diagnostic of the target_hit row
-    B.store_probe(S, 175, "success", "if block {x} {y} {z} minecraft:target[power=0]".format(
-        x=S.ox - 8, y=L.Y0, z=S.oz + 3))
-    # OPEN: no arrow reaches the target on vanilla (neither a summoned one nor the bot's bow shot: the target stays at power 0),
-    # so `target_hit` is compared but not required until the scenario lands a hit
     # the fed cows walk to each other and breed after a random wait: Pumpkin was not always done by tick 280
-    for k in ("bred", "target"):
-        has(S, 380, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "target")
+    has(S, 380, "if entity @a[name={bot:Pb},advancements={scn:bred=true}]")
     for k in ("hook", "chan", "interact", "enter", "bed", "consume", "use", "hurt", "killed", "bucket", "shear"):
         has(S, 130, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "chan")
+
+
+def prog01_target_hit(S):
+    """PROG-01 `target_hit` and the target block's projectile hits: (a) an arrow summoned 1.5 blocks in front of a target (owner:
+    the bot) hits its face: power, the `target_hit` statistic and the advancement; (b) an arrow whose first move ends exactly on a
+    target's face is inside the block's collision box on its next tick: vanilla `AbstractArrow.tick` puts it in the ground at once
+    without a block hit, so no power and no statistic (Pumpkin ray-cast it into the block and powered the target); (c) an arrow
+    falling onto a target's top; (d) the bot's own bow shot from 5.5 blocks."""
+    S.rules(**quiet())
+    floor(S)
+    bot = S.bot("Pt", 0.5, 0, 0.5, yaw=0, pitch=0)
+    ints = "[I;%s]" % ",".join(str(int(bot.uuid[i:i + 8], 16) - (1 << 32 if int(bot.uuid[i], 16) >= 8 else 0)) for i in range(0, 32, 8))
+    S.cmd(f"scoreboard objectives add th_{S.idx} minecraft.custom:minecraft.target_hit", tick=1)
+    stat = "run scoreboard players get {bot:Pt} th_%d" % S.idx
+    targets = {"a": (4, 0, 4), "b": (-8, 0, 3), "c": (8, 0, 4), "d": (0, 1, 6)}
+    S.block(0, 0, 6, "stone")
+    for x, y, z in targets.values():
+        S.block(x, y, z, "target")
+
+    def powered(tick, k, yes=True):
+        return has(S, tick, "%s block ~%d ~%d ~%d minecraft:target[power=0]" % (("unless" if yes else "if",) + targets[k]))
+
+    # (a) from z 2.5 with motion 1: the second move crosses the face at z 4
+    a = S.summon("arrow", 4.5, 0.5, 2.5, "Motion:[0d,0d,1d],Owner:%s" % ints, tick=10)
+    powered(14, "a")
+    has(S, 14, "if entity @a[name={bot:Pt},advancements={scn:target=true}]")
+    B.store_probe(S, 14, "result", stat)
+    S.cmd("advancement revoke {bot:Pt} only scn:target", tick=16)
+    # (b) from z 1.5 with motion 1.5: the first move ends at z 3.0, the face itself (a clip ending on the face is no hit)
+    b = S.summon("arrow", -7.5, 0.5, 1.5, "Motion:[0d,0d,1.5d],Owner:%s" % ints, tick=20)
+    for t in (23, 30):
+        powered(t, "b", yes=False)
+    B.store_probe(S, 30, "result", stat)
+    has(S, 30, "unless entity @a[name={bot:Pt},advancements={scn:target=true}]")
+    # (c) dropped from 1.5 blocks above the middle of the top face
+    c = S.summon("arrow", 8.5, 2.5, 4.5, "Motion:[0d,0d,0d],Owner:%s" % ints, tick=34)
+    has(S, 48, "if block ~8 ~0 ~4 minecraft:target[power=15]")
+    B.store_probe(S, 48, "result", stat)
+    for h, t in ((a, 10), (b, 20), (c, 34)):
+        S.record(h, "Pos", "Motion", "inGround", window=(t, t + 14))
+    S.cmd("advancement revoke {bot:Pt} only scn:target", tick=50)
+    # (d) a fully drawn bow
+    give(S, bot, "hotbar.6", "bow", tick=52)
+    give(S, bot, "hotbar.7", "arrow 4", tick=52)
+    TX, TY, TZ = S.abs(0.5, 1.7, 6)
+    S.at(56, lambda T: (T.bot(bot).hotbar(6), T.bot(bot).look_at(TX, TY, TZ), T.bot(bot).use_item()))
+    S.at(82, lambda T: T.bot(bot).release_use())
+    powered(90, "d")
+    B.store_probe(S, 96, "result", stat)
+    has(S, 96, "if entity @a[name={bot:Pt},advancements={scn:target=true}]")
+
+
+def player09_loot_table_keys(S):
+    """PLAYER-09 (reward loot tables): the 26.x loot table keys. `modifier` (a list or one function) and `condition` on entries and
+    pools apply; the pre-26 `functions` / `conditions` keys are ignored, so their `set_count` 3 gives 1 item and their
+    never-passing condition does not stop the item. Each table gives its own item; the counts are read with `clear ... 0`."""
+    S.rules(**quiet())
+    floor(S)
+    S.bot("Pk", 0.5, 0, 0.5)
+    for i, k in enumerate(LOOT_ITEMS):
+        S.cmd("loot give {bot:Pk} loot scn:k_%s" % k, tick=4 + i)
+    for i, (k, item) in enumerate(LOOT_ITEMS.items()):
+        p = B.store_probe(S, 16 + i, "result", "run clear {bot:Pk} minecraft:%s 0" % item)
+        if k != "new_cond":
+            L.must_true(S, p)
 
 
 def prog01_wind_charge_fall(S):
@@ -359,6 +432,8 @@ SCENARIOS = [
     ("player09_advancement_rewards_and_stats", player09_advancement_rewards_and_stats, 138),
     ("prog01_remaining_triggers", prog01_remaining_triggers, 384),
     ("prog01_wind_charge_fall", prog01_wind_charge_fall, 60),
+    ("prog01_target_hit", prog01_target_hit, 100),
+    ("player09_loot_table_keys", player09_loot_table_keys, 28),
     ("prog06_team_ordering_and_columns", prog06_team_ordering_and_columns, 56),
     ("cmd01_spreadplayers", cmd01_spreadplayers, 24),
     ("cmd10_place_and_test", cmd10_place_and_test, 64),
