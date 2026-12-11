@@ -26,21 +26,22 @@ def _arena(S, x0=-20, z0=-12, x1=20, z1=24):
 
 
 def entity05_tempt(S):
-    """ENTITY-05: `TemptGoal` (priority 3, above the random stroll). A creative bot holds wheat; a cow, a sheep and a pig 7 / 8 / 9 blocks away
-    in front of it walk to it (the goal needs the item in the player's hand within the follow range: `Pos` every tick, tolerance 0.05), and
-    a chicken holding no seed in range (the bot holds wheat, chickens want seeds) must NOT come: its distance stays above 5 (probe).
+    """ENTITY-05: `TemptGoal` (priority 3, above the random stroll). A creative bot holds wheat; a cow, a sheep and a mooshroom 7 / 8 / 9 blocks
+    away in front of it walk to it (the goal needs the item in the player's hand within the follow range: `Pos` every tick, tolerance 0.05;
+    all three are tempted by wheat, a pig is not), and a chicken in range (the bot holds wheat, chickens want seeds) must NOT come: it is not
+    within 3 blocks of the bot at tick 80 (probe; tempted animals stop 2.5 blocks from the player, a random stroll ending that close is unlikely).
     A creative bot is used so that `TemptGoal.shouldFollow` (`ignoring creative`: only `isAlive` targets) does not matter; the animals are
     summoned without any other player in range."""
     S.rules(difficulty="normal", **NIGHT)
     _arena(S)
     bot = S.bot("Tm", 0.5, 0, 0.5, yaw=0, gamemode="creative")
     give(S, bot, "hotbar.0", "wheat 16")
-    for ty, x, z in (("cow", -3.5, 7.5), ("sheep", 3.5, 8.5), ("pig", 0.5, 9.5)):
+    for ty, x, z in (("cow", -3.5, 7.5), ("sheep", 3.5, 8.5), ("mooshroom", 0.5, 9.5)):
         h = S.summon(ty, x, 0, z, HOLD, label=f"tm_{ty}_{S.idx}")
         S.record(h, "Pos", tol=0.05)
     ch = S.summon("chicken", 6.5, 0, 6.5, HOLD, label=f"tm_chicken_{S.idx}")
     p = probe(S, 0, x=-6.5, z=-8.5)
-    store(S, p, 80, "run execute unless entity @e[type=chicken,distance=..5]", how="success", prefix=H + "positioned ~0.5 ~ ~0.5 run ")
+    store(S, p, 80, "run execute unless entity @e[type=chicken,distance=..3]", how="success", prefix="execute positioned {x0} {y0} {z0} positioned ~0.5 ~ ~0.5 run ")
     L.must_true(S, p)
     S.record(ch, "Health", mode="final")
 
@@ -68,20 +69,27 @@ def entity05_avoid_zombie(S):
 
 def entity08_break_door(S):
     """ENTITY-08: `BreakDoorGoal` at Hard difficulty. A zombie (`CanBreakDoors:1b`, so no spawn draw decides) 3 blocks from a closed oak door
-    in a wall, an NoAI villager behind it as the target: the door is broken after `max(240, ..)` ticks next to it (the cell of the lower
-    and upper door half per tick, the zombie's `Pos` per tick: 5 blocks of approach, then it stands at the door). Level events (door break
-    1021, destroy 2001) are compared with the cells (pitch ignored)."""
+    in a wall, a NoAI villager behind it as the target (not invulnerable: `TargetingConditions` skip invulnerable entities, `canBeSeenAsEnemy`). The door
+    hides the villager, so the villager hurts the zombie at tick 5 (`HurtByTargetGoal` ignores line of sight). When the target is picked and the door reached are draws (`randomInterval`, D1),
+    so probes: the door is still standing at tick 240 (breaking takes `max(240, ..)` ticks next to it) and both halves are gone at tick 390."""
     S.rules(difficulty="hard", **NIGHT)
     _arena(S)
-    bot = S.bot("Bd", 0.5, 0, -8.5, yaw=0, gamemode="spectator")
+    S.bot("Bd", 0.5, 0, -8.5, yaw=0, gamemode="spectator")
     S.fill(-6, 0, 8, 6, 3, 8, "stone")
     S.fill(0, 0, 8, 0, 1, 8, "air")
     S.block(0, 0, 8, "oak_door[half=lower,facing=south,hinge=left,open=false]")
     S.block(0, 1, 8, "oak_door[half=upper,facing=south,hinge=left,open=false]")
-    S.summon("villager", 0.5, 0, 12.5, NOAI + ',Invulnerable:1b,VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"bd_v_{S.idx}")
+    vd = S.summon("villager", 0.5, 0, 12.5, NOAI + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"bd_v_{S.idx}")
     zb = S.summon("zombie", 0.5, 0, 4.5, HOLD + ",CanBreakDoors:1b,equipment:{head:{id:\"minecraft:stone\",count:1}}", label=f"bd_z_{S.idx}")
-    S.record(zb, "Pos", "@target", tol=1e-3)
-    S.watch(bot, None, S.blk(0, 0, 8), S.blk(0, 1, 8), events=())  # 1019 draws `nextInt(20)` (D1): events not compared
+    # the closed door hides the villager (`NearestAttackableTargetGoal` must see it), so the villager "hits" the zombie: `HurtByTargetGoal`
+    # ignores line of sight and the zombie walks to the door
+    S.cmd("damage %s 1 minecraft:mob_attack by %s" % (U(zb), U(vd)), tick=5)
+    p = [probe(S, i, x=-6.5, z=-6.5) for i in range(3)]
+    store(S, p[0], 240, "if block ~ ~ ~8 minecraft:oak_door", how="success", prefix=H)
+    store(S, p[1], 390, "if block ~ ~ ~8 minecraft:air", how="success", prefix=H)
+    store(S, p[2], 390, "if block ~ ~1 ~8 minecraft:air", how="success", prefix=H)
+    for q in p:
+        L.must_true(S, q)
 
 
 def entity08_creeper_fuse(S):
@@ -99,9 +107,9 @@ def entity08_creeper_fuse(S):
     left = f"l{S.idx}"
     S.cmd(f"scoreboard objectives add {left} dummy", tick=0)
     S.cmd(H + f"execute store result score #removed {left} run fill ~-3 ~ ~8 ~3 ~3 ~14 minecraft:air replace minecraft:dirt", tick=40)
-    S.cmd(f"scoreboard players set #all {left} 147", tick=40)
+    S.cmd(f"scoreboard players set #all {left} 196", tick=40)        # the 7 x 4 x 7 dirt cube; `fill` counts the dirt still left
     S.cmd(f"scoreboard players operation #all {left} -= #removed {left}", tick=41)
-    store(S, p[2], 42, f"run execute if score #all {left} matches 21..147", how="success")
+    store(S, p[2], 42, f"run execute if score #all {left} matches 21..196", how="success")
     for q in p[:3]:
         L.must_true(S, q)
 
@@ -149,7 +157,12 @@ def entity10_warden_shrieker_summon(S):
     store(S, p[2], 1000, "if entity @e[type=warden,distance=..40]", how="result", prefix=H)
     for q in p:
         L.must_true(S, q)
-    S.watch(bot, None, S.blk(4, 0, 2), S.blk(6, 0, 2), events=("sound",), event_ignore=("pitch", "seed", "pos"))
+    # where the warden appears is a draw (`SpawnUtil.trySpawnMob`: 20 random columns, each created warden plays its agitated sound, the ones
+    # that fail `checkSpawnObstruction` are discarded), so its walking sounds and whether the bot is within 6 blocks when the sniff ends (the
+    # listening sound of `Sniffing.stop`) are D1; vanilla's first sniff after the emerge came at tick 893 in one run and 894 in another
+    S.watch(bot, None, S.blk(4, 0, 2), S.blk(6, 0, 2), events=("sound",), event_ignore=("pitch", "seed", "pos"), event_shift=1,
+            event_known=(("entity.warden.step", "D1: the warden's random spawn column"), ("entity.warden.listening", "D1: the warden's random spawn column"),
+                         ("entity.warden.agitated", "D1: the number of warden spawn attempts")))
 
 
 def _count_probe(S, idx, tick, selector, lo, hi, obj, prefix=H):
@@ -165,9 +178,13 @@ _RAID_BOT = 'effect give {bot:%s} resistance 3000 4 true'
 
 
 def _village_for_raid(S):
-    """The `mob26h_active_raid` fixture (four beds, a bell, four job sites, four villagers, a resistant bot): the raid needs occupied points of interest."""
-    S.extent = (-48, -48, 48, 48)
-    S.fill(-40, -1, -40, 40, -1, 40, "stone")
+    """The `mob26h_active_raid` fixture (four beds, a bell, four job sites, four villagers, a resistant bot): the raid needs occupied points of interest.
+    The floor covers every chunk a wave can spawn in (forced chunks and the bot's simulation distance 4, -72..87 blocks around the origin): waves
+    spawn on the ring `findRandomSpawnPos` (up to 98 blocks out) wherever the surface is entity ticking and within 96 blocks of the center's height,
+    and on natural terrain 90 blocks below a raider can be 112 blocks from the center, so `updateRaiders` drops it from the raid at once (vanilla
+    then spawns the next wave in the same tick: a run of the world generator, not of the raid)."""
+    S.extent = (-72, -72, 87, 87)
+    S.fill(-72, -1, -72, 87, -1, 87, "stone")
     bot = S.bot("Rd", 0.5, 0, -1.5, yaw=0)
     n = bn(S, bot)
     S.cmd(_RAID_BOT % n, tick=1)
@@ -186,6 +203,10 @@ def _village_for_raid(S):
 
 _D192 = (('"progress": NaN', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
          ('"progress": 1.0', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"))
+# the bar's progress while raiders live is their health over the wave total: the wave composition (bonus draws) and friendly fire are D1
+# draws, so every progress update (action 2) is marked known; the bar's add / remove / name updates (the raid lifecycle: start, victory,
+# removal 600 ticks later) stay strict
+_D1_PROGRESS = _D192 + (('"action": 2', "D1: raid bar progress while raiders live depends on the random wave composition"),)
 
 
 def entity10_raid_first_wave_composition(S):
@@ -197,14 +218,14 @@ def entity10_raid_first_wave_composition(S):
     bot = _village_for_raid(S)
     obj = f"rw{S.idx}"
     S.cmd(f"scoreboard objectives add {obj} dummy", tick=0)
-    S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"), event_known=_D192)
+    S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"), event_known=_D1_PROGRESS)
     here = "execute positioned {x0} {y0} {z0} run "
-    _count_probe(S, 0, 1100, "@e[type=pillager,distance=..90]", 4, 5, obj, here)
-    _count_probe(S, 1, 1100, "@e[type=vindicator,distance=..90]", 0, 1, obj, here)
-    _count_probe(S, 2, 1100, "@e[type=#minecraft:raiders,distance=..90]", 4, 6, obj, here)
-    _count_probe(S, 3, 1100, "@e[type=#minecraft:raiders,distance=..90,type=!pillager,type=!vindicator]", 0, 0, obj, here)
-    _count_probe(S, 4, 1100, '@e[type=#minecraft:raiders,distance=..90,nbt={Wave:1}]', 4, 6, obj, here)
-    _count_probe(S, 5, 1100, '@e[type=#minecraft:raiders,distance=..90,nbt={equipment:{head:{id:"minecraft:white_banner"}}}]', 1, 1, obj, here)
+    _count_probe(S, 0, 1100, "@e[type=pillager,distance=..120]", 4, 5, obj, here)
+    _count_probe(S, 1, 1100, "@e[type=vindicator,distance=..120]", 0, 1, obj, here)
+    _count_probe(S, 2, 1100, "@e[type=#minecraft:raiders,distance=..120]", 4, 6, obj, here)
+    _count_probe(S, 3, 1100, "@e[type=#minecraft:raiders,distance=..120,type=!pillager,type=!vindicator]", 0, 0, obj, here)
+    _count_probe(S, 4, 1100, '@e[type=#minecraft:raiders,distance=..120,nbt={Wave:1}]', 4, 6, obj, here)
+    _count_probe(S, 5, 1100, '@e[type=#minecraft:raiders,distance=..120,nbt={equipment:{head:{id:"minecraft:white_banner"}}}]', 1, 1, obj, here)
 
 
 def entity10_raid_victory_by_commands(S):
@@ -213,11 +234,15 @@ def entity10_raid_victory_by_commands(S):
     boss bar progress per tick), the 5th wave empties, `postRaidTicks` 40 later the raid is a victory and the bar says victory for 600 ticks (compared
     through the bot's boss bar packets: title text, progress, the add / update / remove sequence). Probes: no raider is left at the end, and the bot has
     no Hero of the Village (nobody killed a raider)."""
-    S.rules(difficulty="normal", **dict(time=6000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100))
+    # time 5000, not 6000: a server run of its own. Raid waves spawn up to 98 blocks from the raid center (`findRandomSpawnPos`,
+    # 32 * (cooldown / 20 * 0.22 - 0.24)), i.e. on the platform of a neighbouring scenario 128 blocks away, and the `/kill` radius would
+    # reach the raiders of `entity10_raid_first_wave_composition`.
+    S.rules(difficulty="normal", **dict(time=5000, keep_inventory=True, respawn_radius=0, players_sleeping_percentage=100))
     bot = _village_for_raid(S)
-    S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"), event_known=_D192)
+    # vanilla itself puts the victory title 59 or 60 ticks after the last kill (two vanilla runs), so events may move by one tick
+    S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"), event_known=_D1_PROGRESS, event_shift=1)
     for t in range(1100, 3600, 20):
-        S.cmd("execute positioned {x0} {y0} {z0} run kill @e[type=#minecraft:raiders,distance=..100]", tick=t)
+        S.cmd("execute positioned {x0} {y0} {z0} run kill @e[type=#minecraft:raiders,distance=..120]", tick=t)
     p0 = probe(S, 0, x=-6.5, z=-8.5)
     p1 = probe(S, 1, x=-6.5, z=-8.5)
     store(S, p0, 3590, "run execute unless entity @e[type=#minecraft:raiders,distance=..120]", how="success", prefix="execute positioned {x0} {y0} {z0} run ")
@@ -229,14 +254,16 @@ def entity10_raid_victory_by_commands(S):
 def entity10_patrol_follow_leader(S):
     """ENTITY-10 (patrols): `PatrollingMonster` + `LongDistancePatrolGoal`. Four pillagers with `Patrolling:1b`, the first one the patrol leader with a
     `patrol_target` 300 blocks south, the other three without a target: the leader walks in 10 block steps towards it and hands each waypoint to the
-    companions within 16 blocks (`findPatrolCompanions`: `canJoinPatrol`), so at tick 100 at least three of the four are more than 8 blocks from
-    the start (probe), the leader is one of them, all are still within 30 blocks of each other (cohesion), and a lone patrolling pillager 60 blocks
-    away (no companion within 16 blocks) switches `Patrolling` off at once (`setPatrolling(false)` in `tick` when the navigation is done)."""
+    companions within 16 blocks (`findPatrolCompanions`: `canJoinPatrol`), so at tick 100 at least three of the four are more than 3 blocks south of
+    the start (probe; the leader walks at 0.595, about 8.5 blocks in 100 ticks, sideways too: `yRot(90)` bends the heading), the leader is one of them,
+    all four still patrol, and a lone patrolling pillager 60 blocks away (no companion within 16 blocks) switches `Patrolling` off at once
+    (`setPatrolling(false)` in `tick` when the navigation is done). The pillagers are summoned `OnGround:1b`: a mob summoned with the default `OnGround:0b` has no
+    path on its first goal tick (`PathNavigation.canUpdatePath`), the leader's `moveTo` fails and `LongDistancePatrolGoal` waits 200 ticks."""
     S.rules(difficulty="normal", **NIGHT)
     _arena(S, x0=-30, z0=-30, x1=30, z1=30)
     S.bot("Pt", 0.5, 0, -28.5, yaw=0, gamemode="spectator")
     tx, ty, tz = S.abs(0, 0, 300)
-    base = "PersistenceRequired:1b,Silent:1b,Patrolling:1b"
+    base = "PersistenceRequired:1b,Silent:1b,Patrolling:1b,OnGround:1b"
     S.summon("pillager", 0.5, 0, -20.5, base + f",PatrolLeader:1b,patrol_target:[I;{tx},{ty},{tz}]", label=f"pt_l_{S.idx}")
     for k, x in enumerate((-1.5, 2.5, 4.5)):
         S.summon("pillager", x, 0, -21.5, base, label=f"pt_f{k}_{S.idx}")
@@ -244,9 +271,10 @@ def entity10_patrol_follow_leader(S):
     obj = f"pf{S.idx}"
     S.cmd(f"scoreboard objectives add {obj} dummy", tick=0)
     at = "execute positioned {x0} {y0} {z0} run "
-    # moved at least 8.5 blocks south of the start row (z0 - 21.5): the box starts 12 blocks south of the origin
-    _count_probe(S, 0, 100, "@e[type=pillager,dx=40,dy=4,dz=40]", 3, 4, obj, "execute positioned {x0} {y0} {z0} positioned ~-20 ~ ~-12 run ")
-    _count_probe(S, 1, 100, "@e[type=pillager,nbt={PatrolLeader:1b},dx=40,dy=4,dz=40]", 1, 1, obj, "execute positioned {x0} {y0} {z0} positioned ~-20 ~ ~-12 run ")
+    # moved more than 3 blocks south of the start rows (z0 - 20.5 / - 21.5): the box starts 17 blocks north of the origin and ends
+    # before the lone pillager (x 20.5)
+    _count_probe(S, 0, 100, "@e[type=pillager,dx=35,dy=4,dz=44]", 3, 4, obj, "execute positioned {x0} {y0} {z0} positioned ~-20 ~ ~-17 run ")
+    _count_probe(S, 1, 100, "@e[type=pillager,nbt={PatrolLeader:1b},dx=35,dy=4,dz=44]", 1, 1, obj, "execute positioned {x0} {y0} {z0} positioned ~-20 ~ ~-17 run ")
     _count_probe(S, 2, 100, "@e[type=pillager,nbt={Patrolling:1b},dx=70,dy=10,dz=70]", 4, 4, obj, "execute positioned {x0} {y0} {z0} positioned ~-30 ~-2 ~-30 run ")
     _count_probe(S, 3, 5, "@e[type=pillager,nbt={Patrolling:0b},distance=..80]", 1, 1, obj, at)
 
@@ -254,7 +282,7 @@ def entity10_patrol_follow_leader(S):
 SCENARIOS = [
     ("entity05_tempt", entity05_tempt, 90),
     ("entity05_avoid_zombie", entity05_avoid_zombie, 50),
-    ("entity08_break_door", entity08_break_door, 330),
+    ("entity08_break_door", entity08_break_door, 400),
     ("entity08_creeper_fuse", entity08_creeper_fuse, 50),
     ("entity09_job_site_claim", entity09_job_site_claim, 700),
     ("entity10_warden_shrieker_summon", entity10_warden_shrieker_summon, 1010),
