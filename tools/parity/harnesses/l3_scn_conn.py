@@ -36,7 +36,7 @@ SCRIPT = ["gamemode creative " + CLIENT, f"tp {CLIENT} 0.5 200 0.5"] + [
 ] + [f"summon {e} {2 + i} 200 6 {{NoAI:1b,Silent:1b}}" for i, e in enumerate(("pig", "zombie", "armor_stand", "villager", "wolf", "creeper"))] + [
     f"give {CLIENT} diamond_sword[enchantments={{sharpness:2}}]", f"give {CLIENT} potion[potion_contents={{potion:\"swiftness\"}}]",
     f"effect give {CLIENT} speed 30 1", "weather rain", f"title {CLIENT} title \"t\"", f"xp add {CLIENT} 3 levels", "time set 6000",
-    f"particle flame 0 201 2", f"playsound minecraft:block.anvil.land block {CLIENT}"]
+    f"particle flame 0 201 2", f"playsound minecraft:block.anvil.land block {CLIENT} 0.5 200 0.5"]
 REMAPPED = ("block_update", "section_blocks_update", "add_entity", "set_entity_data", "container_set_slot", "set_player_inventory",
             "update_mob_effect", "level_particles", "sound", "set_title_text", "set_experience")
 
@@ -160,7 +160,12 @@ def session(server, port, data, core, script):
         # chunk the client has not received yet reaches it inside the chunk, not as a block update.
         for cmd in script[:2]:
             server.cmd(cmd)
-        time.sleep(8 if script else 5)
+        if script:
+            end = time.time() + 60
+            while time.time() < end and not any(s == "play" and n == "level_chunk_with_light" and p[:8] == bytes(8)
+                                                for s, n, p in list(c.log)):
+                time.sleep(0.2)
+        time.sleep(3 if script else 5)
         start = len(c.log)
         for cmd in script[2:]:
             server.cmd(cmd)
@@ -242,7 +247,7 @@ def remaps(log, start):
     out = {k: sorted(v) for k, v in out.items()}
     out["blocks"] = sorted(blocks.items())
     out["entities"] = sorted(ents.values())
-    out["entity_data"] = sorted((ents[e], tuple(m)) for e, m in meta.items() if e in ents)
+    out["entity_data"] = sorted((ents[e], m[0]) for e, m in meta.items() if e in ents)
     return out
 
 
@@ -285,6 +290,40 @@ def conn12e_26_1_2_remaps():
 
 def conn12g_1_21_11_remaps():
     """CONN-12g: the same console script on the official 1.21.11 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 1.21.11 client reads them."""
+
+
+META_SIZE = {0: 1, 8: 1, 3: 4}     # serializer ids with the same meaning in 1.21.11..26.3: byte, boolean, float
+
+
+def meta_items(hexs):
+    """Items (index, serializer, value bytes as hex) of one set_entity_data body, or None for a serializer outside META_SIZE."""
+    b, out = bytes.fromhex(hexs), []
+    i = 0
+    while i < len(b) and b[i] != 0xFF:
+        idx, ser = b[i], b[i + 1]
+        if ser not in META_SIZE:
+            return None
+        out.append(b[i:i + 2 + META_SIZE[ser]].hex())
+        i += 2 + META_SIZE[ser]
+    return out
+
+
+def entity_data_diffs(vr, pr):
+    """Every item of vanilla's spawn metadata of a scripted mob must be in Pumpkin's spawn metadata, byte for byte in the
+    client's version (index, serializer id, value). Pumpkin's spawn packet also lists default-valued fields and orders
+    them differently (D258); later updates (burning, damage) are timing and are not compared."""
+    pd = {tuple(k): v for k, v in pr.get("entity_data", [])}
+    out = []
+    for k, v in vr.get("entity_data", []):
+        k = tuple(k)
+        if k not in pd:
+            out.append(f"entity_data {k}: no spawn metadata from pumpkin")
+            continue
+        items = meta_items(v)
+        missing = [x for x in items if x not in pd[k]] if items is not None else ([] if v == pd[k] else [v])
+        if missing:
+            out.append(f"entity_data {k}: vanilla items {missing} not in pumpkin's {pd[k]}")
+    return out
 
 
 def report(case, diffs, show):
@@ -334,7 +373,8 @@ def run(lab_, fresh=False, show=8):
         kinds = [k for k in REMAPPED if k not in ("block_update", "section_blocks_update", "add_entity", "set_entity_data")]
         diffs = [f"{k}: only vanilla {sorted(set(map(str, vr.get(k, []))) - set(map(str, pr.get(k, []))))[:3]} "
                  f"only pumpkin {sorted(set(map(str, pr.get(k, []))) - set(map(str, vr.get(k, []))))[:3]}"
-                 for k in kinds + ["blocks", "entities", "entity_data"] if vr.get(k) != pr.get(k)]
+                 for k in kinds + ["blocks", "entities"] if vr.get(k) != pr.get(k)]
+        diffs += entity_data_diffs(vr, pr)
         if (vk - pk) & set(REMAPPED):
             diffs.append(f"remapped packet kinds never sent by pumpkin: {sorted((vk - pk) & set(REMAPPED))}")
         (work / f"{version}-remaps.json").write_text(json.dumps({"vanilla": vr, "pumpkin": pr}, indent=1, default=str))
