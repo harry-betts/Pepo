@@ -803,7 +803,7 @@ async fn random_chance_with_looting_respects_level_and_multiplier() {
         .unwrap()
         .put(&EquipmentSlot::MAIN_HAND, sword);
 
-    let json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:random_chance_with_looting","chance":0.0,"looting_multiplier":0.5}]}]}]}"#;
+    let json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:random_chance_with_looting","chance":0.0,"looting_multiplier":0.5}]}]}]}"#;
     let table = parse_loot_table(json).unwrap();
 
     let no_looting_params = LootContextParameters::default();
@@ -821,10 +821,10 @@ async fn random_chance_with_looting_respects_level_and_multiplier() {
 
 #[test]
 fn survives_explosion_and_decay_at_or_below_one_radius_preserves_drops() {
-    let json_condition = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:survives_explosion"}]}]}]}"#;
+    let json_condition = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:survives_explosion"}]}]}]}"#;
     let table_condition = parse_loot_table(json_condition).unwrap();
 
-    let json_decay = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","functions":[{"function":"minecraft:set_count","count":10},{"function":"minecraft:explosion_decay"}]}]}]}"#;
+    let json_decay = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","modifier":[{"function":"minecraft:set_count","count":10},{"function":"minecraft:explosion_decay"}]}]}]}"#;
     let table_decay = parse_loot_table(json_decay).unwrap();
 
     for radius in [None, Some(0.5), Some(1.0)] {
@@ -869,7 +869,7 @@ async fn entity_properties_evaluates_flags_distance_and_type_specific() {
         .entity
         .sneaking
         .store(true, Ordering::Relaxed);
-    let sneaking_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}}]}]}]}"#;
+    let sneaking_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}}]}]}]}"#;
     let table_sneaking = parse_loot_table(sneaking_json).unwrap();
     let params_sheep = LootContextParameters {
         this_entity: Some(sheep.as_ref()),
@@ -889,7 +889,7 @@ async fn entity_properties_evaluates_flags_distance_and_type_specific() {
     assert!(generate_dynamic_loot_with_context(&table_sneaking, 0, &params_sheep).is_empty());
 
     // Test distance: horizontal
-    let dist_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"distance":{"horizontal":{"min":9.0,"max":11.0}}}}]}]}]}"#;
+    let dist_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"distance":{"horizontal":{"min":9.0,"max":11.0}}}}]}]}]}"#;
     let table_dist = parse_loot_table(dist_json).unwrap();
     let params_cube = LootContextParameters {
         this_entity: Some(cube.as_ref()),
@@ -902,7 +902,7 @@ async fn entity_properties_evaluates_flags_distance_and_type_specific() {
     );
 
     // Test type_specific: cube_mob size
-    let size_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:slime","size":4}}}]}]}]}"#;
+    let size_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:slime","size":4}}}]}]}]}"#;
     let table_size = parse_loot_table(size_json).unwrap();
     assert_eq!(
         generate_dynamic_loot_with_context(&table_size, 0, &params_cube).len(),
@@ -921,7 +921,7 @@ fn match_tool_evaluates_damage_durability_and_enchantments() {
     pickaxe.add_enchantment(&Enchantment::SILK_TOUCH, 1);
     pickaxe.set_damage(100);
 
-    let json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:match_tool","predicate":{"items":"minecraft:diamond_pickaxe","predicates":{"minecraft:enchantments":[{"enchantments":"minecraft:silk_touch","levels":{"min":1}}],"minecraft:damage":{"damage":{"min":50,"max":150}}}}}]}]}]}"#;
+    let json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:match_tool","predicate":{"items":"minecraft:diamond_pickaxe","predicates":{"minecraft:enchantments":[{"enchantments":"minecraft:silk_touch","levels":{"min":1}}],"minecraft:damage":{"damage":{"min":50,"max":150}}}}}]}]}]}"#;
     let table = parse_loot_table(json).unwrap();
 
     let params_matching = LootContextParameters {
@@ -944,7 +944,7 @@ fn match_tool_evaluates_damage_durability_and_enchantments() {
 
 #[test]
 fn time_check_and_predicate_reference_evaluation() {
-    let time_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","conditions":[{"condition":"minecraft:time_check","period":24000,"value":{"min":6000,"max":18000}}]}]}]}"#;
+    let time_json = r#"{"pools":[{"entries":[{"type":"minecraft:item","name":"minecraft:diamond","condition":[{"condition":"minecraft:time_check","period":24000,"value":{"min":6000,"max":18000}}]}]}]}"#;
     let table_time = parse_loot_table(time_json).unwrap();
 
     let day_params = LootContextParameters {

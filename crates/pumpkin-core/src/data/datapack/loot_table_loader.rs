@@ -102,7 +102,7 @@ mod tests {
                             "type": "minecraft:item",
                             "name": "minecraft:diamond",
                             "weight": 5,
-                            "functions": [
+                            "modifier": [
                                 {
                                     "function": "minecraft:set_count",
                                     "count": {"min": 1, "max": 3}
@@ -152,7 +152,7 @@ mod tests {
                                 {
                                     "type": "minecraft:item",
                                     "name": "minecraft:coal_ore",
-                                    "conditions": [
+                                    "condition": [
                                         {
                                             "condition": "minecraft:match_tool",
                                             "predicate": {
@@ -168,13 +168,13 @@ mod tests {
                                 {
                                     "type": "minecraft:item",
                                     "name": "minecraft:coal",
-                                    "functions": [
+                                    "modifier": [
                                         {
                                             "function": "minecraft:apply_bonus",
                                             "formula": "minecraft:ore_drops"
                                         }
                                     ],
-                                    "conditions": [
+                                    "condition": [
                                         {
                                             "condition": "minecraft:survives_explosion"
                                         }
