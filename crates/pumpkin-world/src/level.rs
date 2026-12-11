@@ -778,6 +778,12 @@ impl Level {
 
     async fn fetch_chunk(self: &Arc<Self>, pos: Vector2<i32>) -> SyncChunk {
         let recv = self.chunk_listener.add_single_chunk_listener(pos);
+        // Looked up again once the listener is registered: a chunk published between the caller's lookup and the
+        // registration is not announced a second time, and the wait below never ended (several players respawning in
+        // one tick fetch the same spawn chunks; the tick blocked on them for good).
+        if let Some(chunk) = self.loaded_chunks.get(&pos) {
+            return chunk.value().clone();
+        }
 
         {
             let mut lock = self

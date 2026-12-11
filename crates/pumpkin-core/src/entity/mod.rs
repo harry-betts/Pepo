@@ -1351,6 +1351,8 @@ impl RemovalReason {
 
 // IMPORTANT: have that 1 and not 0 because fetch_add returns previous value and 0 would be invalid
 static CURRENT_ID: AtomicI32 = AtomicI32::new(1);
+/// Set once the parity harness has moved `CURRENT_ID` (`Entity::set_next_entity_id`).
+static ID_REWOUND: AtomicBool = AtomicBool::new(false);
 
 /// Position, motion and packed rotation for spawn packets.
 struct SpawnState {
@@ -1843,7 +1845,31 @@ impl Entity {
     /// Parity harness hook: the next entity created gets `next` (vanilla's counter starts at 1 and some behaviour
     /// depends on the id, e.g. the resting-item move phase `(tickCount + id) % 4`).
     pub fn set_next_entity_id(next: i32) {
+        ID_REWOUND.store(true, Relaxed);
         CURRENT_ID.store(next, Relaxed);
+    }
+
+    /// The next free entity id. Once the parity hook has moved the counter back, ids above it can belong to live
+    /// entities: those are skipped (two entities with one id made `get_entity_by_id` return the wrong one, e.g. a
+    /// dying player was not found and got no death handling).
+    fn allocate_id(world: &World) -> i32 {
+        loop {
+            let id = CURRENT_ID.fetch_add(1, Relaxed);
+            if !ID_REWOUND.load(Relaxed)
+                || !(world
+                    .entities
+                    .load()
+                    .iter()
+                    .any(|entity| entity.get_entity().entity_id == id)
+                    || world
+                        .players
+                        .load()
+                        .iter()
+                        .any(|player| player.get_entity().entity_id == id))
+            {
+                return id;
+            }
+        }
     }
 
     pub fn reserve_ids(count: i32) -> i32 {
@@ -1857,7 +1883,7 @@ impl Entity {
         entity_type: &'static EntityType,
     ) -> Self {
         Self::from_uuid_with_id(
-            CURRENT_ID.fetch_add(1, Relaxed),
+            Self::allocate_id(&world),
             entity_uuid,
             world,
             position,
