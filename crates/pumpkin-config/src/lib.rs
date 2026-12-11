@@ -228,6 +228,10 @@ pub struct BasicConfiguration {
     /// Players without operator privileges cannot break or place blocks within this radius.
     /// Set to 0 to disable spawn protection.
     pub spawn_protection: u32,
+    /// Contact details shown in the server list (vanilla `status-contact-details`).
+    /// Left out of the status response when empty.
+    #[serde(alias = "status-contact-details")]
+    pub status_contact_details: String,
     /// Whether survival players may stay airborne (`allow-flight`). When off, a player or the
     /// vehicle it controls is kicked after floating for about 80 ticks, as in vanilla. Defaults to on (D175).
     #[serde(alias = "allow-flight")]
@@ -277,6 +281,7 @@ impl Default for BasicConfiguration {
             enforce_whitelist: false,
             accepts_transfers: true,
             spawn_protection: 16,
+            status_contact_details: String::new(),
             allow_flight: true,
             max_tick_time: 60_000,
             pause_when_empty_seconds: 60,

@@ -31,8 +31,7 @@ const HEADER_SIZE: usize = SECTOR_SIZE * 2; // Location table + timestamp table
 /// Compression type for MCA format
 const COMPRESSION_ZLIB: u8 = 2;
 
-// Data version of the saved records (26.x layout: `pos` int array)
-const DATA_VERSION: i32 = 5023;
+const DATA_VERSION: i32 = pumpkin_data::game_version::WORLD_VERSION;
 
 /// A single Point of Interest entry (serializable)
 #[derive(Debug, Clone, Serialize, Deserialize)]

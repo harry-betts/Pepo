@@ -2,7 +2,7 @@ use pumpkin_data::{
     Block,
     block_properties::{
         CampfireLikeProperties, EastWall, Half, HorizontalFacing, NorthWall,
-        ResinBrickWallLikeProperties, SouthWall, StairsShape, WestWall,
+        SnowBrickWallLikeProperties, SouthWall, StairsShape, WestWall,
         WhiteWoolStairsLikeProperties,
     },
 };
@@ -28,7 +28,7 @@ pub(super) async fn test_cobblestone_wall_connects_north_south_straight(
         .set_block_default(&s, &Block::COBBLESTONE_WALL)
         .await?;
 
-    let props = ResinBrickWallLikeProperties::from_state_id(helper.block_state_id(&c).await);
+    let props = SnowBrickWallLikeProperties::from_state_id(helper.block_state_id(&c).await);
     helper.assert_true(
         props.north == NorthWall::Low
             && props.south == SouthWall::Low
@@ -56,7 +56,7 @@ pub(super) async fn test_cobblestone_wall_corner_raises_center_post(
         .set_block_default(&BlockPos::new(3, 1, 2), &Block::COBBLESTONE_WALL)
         .await?;
 
-    let props = ResinBrickWallLikeProperties::from_state_id(helper.block_state_id(&c).await);
+    let props = SnowBrickWallLikeProperties::from_state_id(helper.block_state_id(&c).await);
     helper.assert_true(
         props.north == NorthWall::Low && props.east == EastWall::Low && props.up,
         "Expected L-corner wall to raise center post (up=true)",
@@ -80,7 +80,7 @@ pub(super) async fn test_cobblestone_wall_tall_side_under_full_block(
         .set_block_default(&BlockPos::new(2, 1, 1), &Block::COBBLESTONE_WALL)
         .await?;
 
-    let props = ResinBrickWallLikeProperties::from_state_id(helper.block_state_id(&c).await);
+    let props = SnowBrickWallLikeProperties::from_state_id(helper.block_state_id(&c).await);
     helper.assert_true(
         props.north == NorthWall::Tall,
         "Expected wall side under full stone block to become Tall",
@@ -104,7 +104,7 @@ pub(super) async fn test_wall_connects_to_iron_bars_and_glass_pane(
         .set_block_default(&BlockPos::new(3, 1, 2), &Block::GLASS_PANE)
         .await?;
 
-    let props = ResinBrickWallLikeProperties::from_state_id(helper.block_state_id(&wall).await);
+    let props = SnowBrickWallLikeProperties::from_state_id(helper.block_state_id(&wall).await);
     helper.assert_true(
         props.north == NorthWall::Low && props.east == EastWall::Low,
         "Expected wall to connect to iron_bars and glass_pane",
@@ -125,7 +125,7 @@ pub(super) async fn test_wall_connects_to_fence_gate(helper: GameTestHelper) -> 
         .set_block_default(&gate, &Block::OAK_FENCE_GATE)
         .await?;
 
-    let props = ResinBrickWallLikeProperties::from_state_id(helper.block_state_id(&wall).await);
+    let props = SnowBrickWallLikeProperties::from_state_id(helper.block_state_id(&wall).await);
     helper.assert_true(
         props.east == EastWall::Low,
         "Expected wall to connect to perpendicular fence_gate",

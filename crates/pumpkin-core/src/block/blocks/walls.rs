@@ -16,7 +16,7 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::tick::TickPriority;
 
 type FenceGateProperties = pumpkin_data::block_properties::OakFenceGateLikeProperties;
-type WallProperties = pumpkin_data::block_properties::ResinBrickWallLikeProperties;
+type WallProperties = pumpkin_data::block_properties::SnowBrickWallLikeProperties;
 
 #[pumpkin_block_from_tag("minecraft:walls")]
 pub struct WallBlock;
@@ -59,7 +59,16 @@ pub fn compute_wall_state(
     let (block_above, block_above_state) = world.get_block_and_state(&block_pos.up());
     // Vanilla `WallBlock.updateShape`: the footprint of the block above's collision shape at its lower face
     // (`getFaceShape(DOWN)`) decides tall arms (`makeWallState`) and the raised post (`shouldRaisePost`).
-    let above_face = down_face_footprint(block_above_state);
+    // 26.4: blocks in `#wall_side_shape_override` are judged by their outline shape.
+    let above_face = if block_above.has_tag(&tag::Block::MINECRAFT_WALL_SIDE_SHAPE_OVERRIDE) {
+        block_above_state
+            .get_block_outline_shapes()
+            .filter(|b| b.min.y <= 1.0e-7 && b.max.y > 1.0e-7)
+            .map(|b| (b.min.x, b.max.x, b.min.z, b.max.z))
+            .collect()
+    } else {
+        down_face_footprint(block_above_state)
+    };
 
     for direction in HorizontalFacing::all() {
         let other_block_pos = block_pos.offset(direction.to_offset());

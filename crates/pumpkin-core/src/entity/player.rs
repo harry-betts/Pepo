@@ -409,7 +409,7 @@ fn read_last_death_location(nbt: &NbtCompound) -> Option<(ResourceLocation, Bloc
     Some((dimension, pos))
 }
 
-pub const DATA_VERSION: i32 = 5023; // 26.3
+pub const DATA_VERSION: i32 = pumpkin_data::game_version::WORLD_VERSION;
 
 /// Food exhaustion applied for every block a player mines.
 ///
@@ -518,7 +518,7 @@ const fn bedrock_container_slot(
             | WindowType::Hopper
             | WindowType::ShulkerBox,
         ) => Some((ContainerName::LevelEntity, slot_idx as u8)),
-        Some(WindowType::Lectern) | None => None,
+        Some(WindowType::Lectern | WindowType::Jukebox) | None => None,
     }
 }
 
@@ -1996,7 +1996,9 @@ impl Player {
             } else {
                 Sound::ItemMaceSmashAir
             };
-            world.play_sound(sound, SoundCategory::Players, &attacker.pos.load());
+            if !attacker.is_silent() {
+                world.play_sound(sound, SoundCategory::Players, &attacker.pos.load());
+            }
             mace_smash_knockback(&world, self, victim.as_ref());
         }
 
@@ -2114,6 +2116,13 @@ impl Player {
                                 Some(self),
                                 Some(self),
                             );
+                            if hurt {
+                                crate::enchantment::EnchantmentHelper::on_post_attack(
+                                    self,
+                                    other_victim.get_entity(),
+                                    &item_stack,
+                                );
+                            }
                             // Vanilla `doSweepAttack`: a hurt entity also gets `knockback(0.4F, sin(yaw), -cos(yaw))`
                             // on top of its default hit knockback.
                             if hurt && config.knockback {
@@ -4444,11 +4453,9 @@ impl Player {
     /// Vanilla `playMuffledStepSound`: the block under a carpet or under water, quieter and lower.
     fn play_muffled_step_sound(&self, state: &BlockState) {
         let sound_type = state.get_sound_type();
-        self.play_entity_sound(
-            sound_type.step_sound,
-            sound_type.volume * 0.05,
-            sound_type.pitch * 0.8,
-        );
+        if let Some(step_sound) = sound_type.step_sound {
+            self.play_entity_sound(step_sound, sound_type.volume * 0.05, sound_type.pitch * 0.8);
+        }
     }
 
     pub fn progress_motion(&self, delta_pos: Vector3<f64>) {
@@ -6174,6 +6181,11 @@ impl Player {
         self.living_entity.heal(additional_health);
     }
 
+    pub fn heal_naturally(&self, additional_health: f32) {
+        self.living_entity.heal_naturally(additional_health);
+        self.send_health();
+    }
+
     pub fn damage(
         &self,
         caller: &dyn crate::entity::EntityBase,
@@ -6237,7 +6249,13 @@ impl Player {
                 self.world().level_info.load().difficulty,
             );
         }
-        if amount == 0.0 {
+        if amount == 0.0
+            && !crate::entity::living::source_weapon_item(source).is_some_and(|weapon| {
+                weapon.get_item().has_tag(
+                    &pumpkin_data::tag::Item::MINECRAFT_KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE,
+                )
+            })
+        {
             return false;
         }
         self.living_entity
@@ -10553,12 +10571,10 @@ impl InventoryPlayer for Player {
         if *slot != EquipmentSlot::MAIN_HAND
             && let Some(equippable) = stack.get_data_component::<EquippableImpl>()
             && *equippable.slot == *slot
+            && let Some(equip_sound) = equippable.equip_sound.as_ref()
         {
-            self.world().play_sound_event(
-                &equippable.equip_sound,
-                SoundCategory::Players,
-                &self.position(),
-            );
+            self.world()
+                .play_sound_event(equip_sound, SoundCategory::Players, &self.position());
         }
         self.emit_equip_event(slot, stack.get_data_component::<EquippableImpl>().is_some());
     }

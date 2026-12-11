@@ -30,7 +30,6 @@ use crate::block::blocks::creaking_heart::CreakingHeartBlock;
 use crate::block::blocks::decorated_pot::DecoratedPotBlock;
 use crate::block::blocks::dirt_path::DirtPathBlock;
 use crate::block::blocks::doors::DoorBlock;
-use crate::block::blocks::dripstone::DripstoneBlock;
 use crate::block::blocks::end_gateway::EndGatewayBlock;
 use crate::block::blocks::end_portal::EndPortalBlock;
 use crate::block::blocks::end_portal_frame::EndPortalFrameBlock;
@@ -49,7 +48,7 @@ use crate::block::blocks::grass_block::GrassBlock;
 use crate::block::blocks::grindstone::GrindstoneBlock;
 use crate::block::blocks::hay::HayBlock;
 use crate::block::blocks::honey::HoneyBlock;
-use crate::block::blocks::ice::{FrostedIceBlock, IceBlock};
+use crate::block::blocks::ice::{BrittleIceBlock, FrostedIceBlock, IceBlock};
 use crate::block::blocks::infested::InfestedBlock;
 use crate::block::blocks::iron_bars::IronBarsBlock;
 use crate::block::blocks::jigsaw::JigsawBlock;
@@ -154,6 +153,8 @@ use crate::block::blocks::sniffer_egg::SnifferEggBlock;
 use crate::block::blocks::snow::LayeredSnowBlock;
 use crate::block::blocks::soul_sand::SoulSandBlock;
 use crate::block::blocks::spawner::SpawnerBlock;
+use crate::block::blocks::dripstone::DripstoneBlock;
+use crate::block::blocks::speleothem::SpeleothemBlock;
 use crate::block::blocks::sponge::{SpongeBlock, WetSpongeBlock};
 use crate::block::blocks::spreading_snowy_block::{MyceliumBlock, PodzolBlock};
 use crate::block::blocks::stairs::StairBlock;
@@ -291,6 +292,7 @@ pub fn default_registry() -> Arc<BlockRegistry> {
     manager.register(GrindstoneBlock);
     manager.register(IceBlock);
     manager.register(FrostedIceBlock);
+    manager.register(BrittleIceBlock);
     manager.register(IronBarsBlock);
     manager.register(InfestedBlock);
     manager.register(JukeboxBlock);
@@ -414,6 +416,7 @@ pub fn default_registry() -> Arc<BlockRegistry> {
     manager.register(SporeBlossomBlock);
     manager.register(ConduitBlock);
     manager.register(DripstoneBlock);
+    manager.register(SpeleothemBlock);
     manager.register(TwistingVinesBlock);
     manager.register(WeepingVinesBlock);
     manager.register(CactusFlowerBlock);
@@ -957,14 +960,16 @@ impl BlockRegistry {
         {
             let placed_state = world.get_block_state(&final_block_pos);
             let sound_type = placed_state.get_sound_type();
-            world.play_sound_raw_expect(
-                player,
-                sound_type.place_sound as u16,
-                SoundCategory::Blocks,
-                &final_block_pos.to_centered_f64(),
-                (sound_type.volume + 1.0) / 2.0,
-                sound_type.pitch * 0.8,
-            );
+            if let Some(place_sound) = sound_type.place_sound {
+                world.play_sound_raw_expect(
+                    player,
+                    place_sound as u16,
+                    SoundCategory::Blocks,
+                    &final_block_pos.to_centered_f64(),
+                    (sound_type.volume + 1.0) / 2.0,
+                    sound_type.pitch * 0.8,
+                );
+            }
         }
         // Vanilla `BlockItem.place`: `gameEvent(player, BLOCK_PLACE, pos)`.
         world.emit_game_event_affecting_block(
@@ -1762,6 +1767,10 @@ impl BlockRegistry {
         state: &BlockState,
         computation_type: PathComputationType,
     ) -> bool {
+        // 26.4 `LiquidBlock.isPathfindable`: only water is pathfindable.
+        if block == &Block::WATER || block == &Block::LAVA {
+            return block == &Block::WATER;
+        }
         self.get_pumpkin_block(block.id).map_or_else(
             || match computation_type {
                 PathComputationType::Water => {

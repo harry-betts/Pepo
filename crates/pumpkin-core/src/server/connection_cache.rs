@@ -220,6 +220,8 @@ impl CachedStatus {
             // Vanilla sends `enforce-secure-profile`; chat reports need it. The field used to be misspelled,
             // so clients always saw `false` here.
             enforce_secure_chat: config.allow_chat_reports,
+            contact: (!config.status_contact_details.is_empty())
+                .then(|| config.status_contact_details.clone()),
         }
     }
 }

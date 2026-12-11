@@ -291,7 +291,7 @@ impl ItemStackSerializer<'_> {
     pub fn read(
         read: &mut impl NetworkReadExt,
     ) -> Result<ItemStackSerializer<'static>, ReadingError> {
-        Self::read_for(read, JavaMinecraftVersion::V_26_3)
+        Self::read_for(read, JavaMinecraftVersion::V_26_4)
     }
 
     /// Reads a 1.20.5+ item stack written by a client of `version`, mapping its item and
@@ -522,7 +522,7 @@ impl ItemStackSerializer<'_> {
     }
 
     pub fn write(&self, write: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        self.write_with_version(write, &JavaMinecraftVersion::V_26_3)
+        self.write_with_version(write, &JavaMinecraftVersion::V_26_4)
     }
 
     pub fn read_length_prefixed_optional(
@@ -845,7 +845,7 @@ impl ItemStackTemplateSerializer<'_> {
     }
 
     pub fn write(&self, write: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        self.write_with_version(write, &JavaMinecraftVersion::V_26_3)
+        self.write_with_version(write, &JavaMinecraftVersion::V_26_4)
     }
 }
 
@@ -868,7 +868,7 @@ impl ItemStackOptionalTemplateSerializer<'_> {
     }
 
     pub fn write(&self, write: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        self.write_with_version(write, &JavaMinecraftVersion::V_26_3)
+        self.write_with_version(write, &JavaMinecraftVersion::V_26_4)
     }
 }
 

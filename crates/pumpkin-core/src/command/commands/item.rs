@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use pumpkin_data::command_registry::context_key_set;
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::translation;
@@ -902,9 +903,10 @@ fn play_equip_sound(
     let equippable = new.get_data_component::<pumpkin_data::data_component_impl::EquippableImpl>();
     if let Some(equippable) = equippable
         && equippable.slot == slot
+        && let Some(equip_sound) = &equippable.equip_sound
     {
         player.world().play_sound_event(
-            &equippable.equip_sound,
+            equip_sound,
             pumpkin_data::sound::SoundCategory::Players,
             &player.position(),
         );
@@ -999,7 +1001,7 @@ fn parse_item_modifier(
 fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgumentBuilder {
     argument(
         "sourceSlots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
     )
     .executes(ItemFromExecutor {
         destination_entity,
@@ -1052,7 +1054,7 @@ fn item_modifier_argument(target_entity: bool) -> RequiredArgumentBuilder {
 fn item_modify_node(target_entity: bool) -> LiteralArgumentBuilder {
     let slots = argument(
         "slots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
     )
     .then(item_modifier_argument(target_entity));
     if target_entity {
@@ -1087,7 +1089,7 @@ fn item_set_from_node(
 ) -> RequiredArgumentBuilder {
     argument(
         "sourceSlots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
     )
     .executes(ItemSetExecutor {
         target_entity,
@@ -1134,7 +1136,7 @@ fn item_set_from_sources(target_entity: bool, mode: ItemSetMode) -> LiteralArgum
 fn item_set_target_node(target_entity: bool, mode: ItemSetMode) -> LiteralArgumentBuilder {
     let slots = argument(
         "slots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
     )
     .then(item_set_from_sources(target_entity, mode))
     .then(literal("with").then(item_set_with_node(target_entity, mode)));
@@ -1174,7 +1176,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         argument("target", BlockPosArgumentType).then(
             argument(
                 "slots",
-                ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+                ClientParsed::new(
+                    SlotsArgumentType,
+                    JavaClientArgumentType::SlotSource {
+                        context: context_key_set::COMMAND_SLOT_SOURCE,
+                    },
+                ),
             )
             .then(item_from_sources(false))
             .then(literal("with").then(block_item_node())),
@@ -1185,7 +1192,12 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         argument("target", EntityArgumentType::Entities).then(
             argument(
                 "slots",
-                ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource),
+                ClientParsed::new(
+                    SlotsArgumentType,
+                    JavaClientArgumentType::SlotSource {
+                        context: context_key_set::COMMAND_SLOT_SOURCE,
+                    },
+                ),
             )
             .then(item_from_sources(true))
             .then(literal("with").then(entity_item_node())),

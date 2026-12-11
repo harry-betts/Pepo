@@ -138,3 +138,23 @@ pub fn sound_event(
         crate::IdOr::Value(event) => crate::IdOr::Value(event.clone()),
     }
 }
+
+/// Tag entry ids of the current protocol. Pumpkin keeps separate still and flowing fluids
+/// (`flowing_water` 1, `water` 2, `flowing_lava` 3, `lava` 4); 26.4 only has `water` 1 and `lava` 2.
+pub(crate) fn current_tag_ids<'a>(
+    version: JavaMinecraftVersion,
+    key: pumpkin_data::tag::RegistryKey,
+    ids: &'a [u16],
+) -> std::borrow::Cow<'a, [u16]> {
+    if version < JavaMinecraftVersion::V_26_4 || key != pumpkin_data::tag::RegistryKey::Fluid {
+        return std::borrow::Cow::Borrowed(ids);
+    }
+    let mut mapped: Vec<u16> = Vec::with_capacity(ids.len());
+    for &id in ids {
+        let id = id.div_ceil(2);
+        if !mapped.contains(&id) {
+            mapped.push(id);
+        }
+    }
+    std::borrow::Cow::Owned(mapped)
+}

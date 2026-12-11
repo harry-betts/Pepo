@@ -62,6 +62,7 @@ mod saved_data;
 pub mod scheduler;
 pub mod seasonal_events;
 pub mod server_test_manager;
+pub mod session_key_exchange;
 pub mod tick_rate_manager;
 pub mod ticker;
 pub mod watchdog;

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     block::{
-        BlockBehaviour, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
+        BlockBehaviour, BlockMetadata, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
         OnLandedUponArgs, OnPlaceArgs, OnProjectileHitArgs, OnScheduledTickArgs, PathComputationType,
         RandomTickArgs,
     },
@@ -10,20 +10,24 @@ use crate::{
     world::World,
 };
 use pumpkin_data::{
-    Block, BlockDirection, BlockState, BlockStateId,
+    Block, BlockDirection, BlockId, BlockState, BlockStateId,
     block_properties::{PointedDripstoneLikeProperties, SpeleothemThickness, VerticalDirection},
     fluid::Fluid,
     world::WorldEvent,
 };
-use pumpkin_macros::pumpkin_block_from_tag;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::{
     tick::TickPriority,
     world::{BlockAccessor, BlockFlags},
 };
 
-#[pumpkin_block_from_tag("minecraft:speleothems")]
 pub struct DripstoneBlock;
+
+impl BlockMetadata for DripstoneBlock {
+    fn ids() -> Box<[BlockId]> {
+        [BlockId::POINTED_DRIPSTONE, BlockId::SULFUR_SPIKE].into()
+    }
+}
 
 impl BlockBehaviour for DripstoneBlock {
     /// Vanilla `SpeleothemBlock.onProjectileHit`: a fast trident shatters the spike.

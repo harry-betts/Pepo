@@ -515,7 +515,11 @@ impl FoxEntity {
                 let pos = entity.block_pos.load();
                 let state = world.get_block_state_id(&pos);
                 world.sync_world_event(
-                    WorldEvent::ParticlesAndSoundDestroyBlock,
+                    if entity.is_silent() {
+                        WorldEvent::ParticlesDestroyBlock
+                    } else {
+                        WorldEvent::ParticlesAndSoundDestroyBlock
+                    },
                     pos,
                     i32::from(state.as_u16()),
                 );

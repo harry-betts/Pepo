@@ -697,19 +697,24 @@ impl Mob for WolfEntity {
     fn mob_interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
         let item = item_stack.get_item();
         if self.is_tame() {
-            if self.is_food(item_stack)
-                && self.mob_entity.living_entity.health.load()
-                    < self.mob_entity.living_entity.get_max_health()
-            {
+            if self.is_food(item_stack) && self.mob_entity.living_entity.can_heal_naturally() {
                 self.feed(player, item_stack, 2.0, 2.0);
                 return true;
             }
 
             if self.is_owned_by(&player.gameprofile.id) {
-                if let Some(dye) =
-                    item_stack.get_data_component::<pumpkin_data::data_component_impl::DyeImpl>()
+                if item.has_tag(&tag::Item::MINECRAFT_WOLF_COLLAR_DYES)
+                    && let Some(dye) = item_stack
+                        .get_data_component::<pumpkin_data::data_component_impl::DyeImpl>()
                     && dye.color.id() != self.get_collar_color()
                 {
+                    let entity = self.get_entity();
+                    entity.world.load().play_sound_expect(
+                        player,
+                        pumpkin_data::sound::Sound::ItemDyeUse,
+                        pumpkin_data::sound::SoundCategory::Players,
+                        &entity.pos.load(),
+                    );
                     self.set_collar_color(dye.color.id());
                     item_stack.decrement_unless_creative(player.gamemode.load(), 1);
                     return true;
@@ -723,7 +728,7 @@ impl Mob for WolfEntity {
                     let armor = item_stack.copy_with_count(1);
                     let equip_sound = armor
                         .get_data_component::<pumpkin_data::data_component_impl::EquippableImpl>()
-                        .map(|equippable| equippable.equip_sound.clone());
+                        .and_then(|equippable| equippable.equip_sound.clone());
                     self.mob_entity
                         .set_item_slot_and_drop_when_killed(&EquipmentSlot::BODY, armor);
                     item_stack.decrement_unless_creative(player.gamemode.load(), 1);

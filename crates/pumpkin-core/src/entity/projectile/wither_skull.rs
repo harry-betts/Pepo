@@ -179,6 +179,14 @@ impl EntityBase for WitherSkullEntity {
                     Some(owner.as_ref()),
                 );
                 if hurt && let Some(owner_living) = owner.get_living_entity() {
+                    if entity.get_entity().is_alive() {
+                        crate::enchantment::EnchantmentHelper::do_post_attack_effects(
+                            entity.as_ref(),
+                            Some(owner.as_ref()),
+                            Some(self),
+                            DamageType::WITHER_SKULL,
+                        );
+                    }
                     owner_living.heal(5.0);
                 }
                 hurt

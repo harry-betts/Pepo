@@ -368,16 +368,31 @@ impl ItemFrameEntity {
         }
 
         // vanilla `HangingEntity.spawnAtLocation`: the item entity starts 0.15 in front of the frame (no `popResource`
-        // offsets); the drop chance is drawn from the level random
+        // offsets), 26.4 lowers it by 0.25 under a ceiling frame; the drop chance is drawn from the level random
+        let y_item_offset = if self.get_facing() == BlockDirection::Down {
+            -0.25
+        } else {
+            0.0
+        };
         if with_frame {
-            super::spawn_hanging_drop(&self.entity, self.get_facing(), self.get_frame_item_stack_with_data());
+            super::spawn_hanging_drop_with_offset(
+                &self.entity,
+                self.get_facing(),
+                self.get_frame_item_stack_with_data(),
+                y_item_offset,
+            );
         }
 
         if !item_stack.is_empty() {
             self.remove_framed_map(&item_stack);
             let drop_chance = self.item_drop_chance.load();
             if self.entity.world.load().random_float() < drop_chance {
-                super::spawn_hanging_drop(&self.entity, self.get_facing(), item_stack);
+                super::spawn_hanging_drop_with_offset(
+                    &self.entity,
+                    self.get_facing(),
+                    item_stack,
+                    y_item_offset,
+                );
             }
         }
     }

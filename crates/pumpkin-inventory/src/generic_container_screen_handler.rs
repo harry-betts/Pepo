@@ -22,8 +22,9 @@ use pumpkin_data::{item_stack::ItemStack, screen::WindowType};
 use crate::{
     slot::Slot,
     player::player_inventory::PlayerInventory,
-    screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour},
+    screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty},
     slot::NormalSlot,
+    window_property::PropertyDelegate,
 };
 
 /// `ShulkerBoxSlot`: `mayPlace` is `Item.canFitInsideContainerItems`, false for shulker boxes (a `BlockItem` of a
@@ -181,6 +182,26 @@ pub fn create_generic_9x3(
         player.is_spectator(),
         false,
     )
+}
+
+pub fn create_jukebox(
+    sync_id: u8,
+    player_inventory: &Arc<PlayerInventory>,
+    inventory: Arc<dyn Inventory>,
+    player: &dyn InventoryPlayer,
+    jukebox_data: Arc<dyn PropertyDelegate>,
+) -> GenericContainerScreenHandler {
+    let mut handler = GenericContainerScreenHandler::new(
+        WindowType::Jukebox,
+        sync_id,
+        player_inventory,
+        inventory,
+        3,
+        9,
+        player.is_spectator(),
+    );
+    handler.add_property(ScreenProperty::new(jukebox_data, 0));
+    handler
 }
 
 /// Creates a generic 9x6 container (double chest).

@@ -109,6 +109,13 @@ impl JavaClient {
                                 return;
                             };
                             let mut stack = player.inventory().get_stack_in_hand(hand);
+                            let group = stack
+                                .get_use_cooldown()
+                                .and_then(|c| c.cooldown_group.clone())
+                                .unwrap_or_else(|| stack.item.registry_key.to_string());
+                            if player.is_on_cooldown(&group) {
+                                return;
+                            }
                             let mut before = stack.clone();
                             let native_interaction = interact
                                 .target_position

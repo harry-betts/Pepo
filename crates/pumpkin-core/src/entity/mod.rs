@@ -21,6 +21,7 @@ use pumpkin_data::biome::Biome;
 use pumpkin_data::block_properties::blocks_movement;
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::dimension::Dimension;
+use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::{EntityAttachments, EntityStatus};
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::item_stack::ItemStack;
@@ -745,11 +746,9 @@ pub trait EntityBase: Send + Sync + std::any::Any {
     /// The base `Entity.playStepSound`: the step sound of the block walked on.
     fn play_block_step_sound(&self, state: &BlockState) {
         let sound_type = state.get_sound_type();
-        self.play_entity_sound(
-            sound_type.step_sound,
-            sound_type.volume * 0.15,
-            sound_type.pitch,
-        );
+        if let Some(step_sound) = sound_type.step_sound {
+            self.play_entity_sound(step_sound, sound_type.volume * 0.15, sound_type.pitch);
+        }
     }
 
     /// Vanilla `getSwimSound`.
@@ -1033,6 +1032,29 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         self.get_entity().move_entity(caller, motion);
     }
 
+    /// Vanilla `causeFallDamage`.
+    fn cause_fall_damage(
+        &self,
+        caller: &dyn EntityBase,
+        fall_distance: f32,
+        damage_modifier: f32,
+    ) -> bool {
+        self.cause_fall_damage_from(caller, fall_distance, damage_modifier, DamageType::FALL)
+    }
+
+    /// Vanilla `causeFallDamage` with a damage source other than `fall`, such as `stalagmite`.
+    fn cause_fall_damage_from(
+        &self,
+        caller: &dyn EntityBase,
+        fall_distance: f32,
+        damage_modifier: f32,
+        damage_type: DamageType,
+    ) -> bool {
+        self.get_living_entity().is_some_and(|living| {
+            living.handle_fall_damage_from(caller, fall_distance, damage_modifier, damage_type)
+        })
+    }
+
     fn is_pushable(&self) -> bool {
         false
     }
@@ -1282,6 +1304,9 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         name = name.insertion(entity.entity_uuid.to_string());
         name
     }
+
+    /// Side effects of a subclass's removal, run once as the entity is removed from its world.
+    fn on_remove(&self, _reason: RemovalReason) {}
 
     /// Kills the Entity.
     fn kill(&self, caller: &dyn EntityBase) {
@@ -3302,7 +3327,7 @@ impl Entity {
 
                 //     if offset <= 0.5
                 //         && (name == "OakFenceLikeProperties"
-                //             || name == "ResinBrickWallLikeProperties"
+                //             || name == "SnowBrickWallLikeProperties"
                 //             || name == "OakFenceGateLikeProperties"
                 //                 && OakFenceGateLikeProperties::from_state_id(state.id)
                 //                     .r#open)
@@ -4212,61 +4237,46 @@ impl Entity {
     /// Check if this entity type is immune to freezing
     pub fn is_freeze_immune(&self) -> bool {
         self.entity_type
-            .has_tag(&tag::EntityType::MINECRAFT_FREEZE_IMMUNE_ENTITY_TYPES)
+            .has_tag(&tag::EntityType::MINECRAFT_IMMUNE_TO_FREEZING)
     }
 
-    /// Mirrors vanilla `LivingEntity#canFreeze`: spectators and entities wearing
-    /// freeze-immune wearables (e.g. leather armor) cannot freeze.
+    /// Mirrors vanilla `LivingEntity#canFreeze`: spectators, entities wearing freeze-immune
+    /// wearables (e.g. leather armor) and burning entities cannot freeze.
     fn can_freeze(&self, caller: &dyn EntityBase) -> bool {
         if caller.get_mob().is_some_and(|mob| !mob.mob_can_freeze()) {
             return false;
         }
 
-        if caller.is_spectator() || self.is_freeze_immune() {
+        if caller.is_spectator()
+            || caller
+                .get_living_entity()
+                .is_some_and(LivingEntity::is_wearing_freeze_immune_wearables)
+        {
             return false;
         }
 
-        let Some(living) = caller.get_living_entity() else {
-            return true;
-        };
-
-        let equipment = living
-            .entity_equipment
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        for (slot, stack) in &equipment.equipment {
-            if (*slot == EquipmentSlot::HEAD
-                || *slot == EquipmentSlot::CHEST
-                || *slot == EquipmentSlot::LEGS
-                || *slot == EquipmentSlot::FEET)
-                && stack
-                    .get_item()
-                    .has_tag(&tag::Item::MINECRAFT_FREEZE_IMMUNE_WEARABLES)
-            {
-                return false;
-            }
-        }
-        drop(equipment);
-
-        true
+        !self.is_freeze_immune() && !self.is_on_fire()
     }
 
     /// Ticks the frozen state of the entity.
     /// In powder snow and freezeable: `frozen_ticks` increases by 1 (up to `MAX_FROZEN_TICKS`)
-    /// Otherwise: `frozen_ticks` decreases by 2 (down to 0)
-    /// When fully frozen, deals 1 damage every 40 ticks
+    /// Unless freezing in powder snow or from the Freezing effect: `frozen_ticks` decreases by 2
+    /// When fully frozen, deals 1 damage (1.5 with the Freezing effect) every 40 ticks
     pub fn tick_frozen(&self, caller: &dyn EntityBase) {
         let can_freeze = self.can_freeze(caller);
         let in_powder_snow = self.is_in_powder_snow();
+        let has_freezing_effect = caller
+            .get_living_entity()
+            .is_some_and(|living| living.has_effect(&StatusEffect::FREEZING));
         let old_frozen_ticks = self.frozen_ticks.load(Ordering::Relaxed);
 
-        let new_frozen_ticks = if in_powder_snow && can_freeze {
-            // Increase frozen ticks when in powder snow
-            (old_frozen_ticks + 1).min(Self::MAX_FROZEN_TICKS)
-        } else {
-            // Vanilla: thaw whenever not in powder snow OR when freezing is prevented
-            (old_frozen_ticks - 2).max(0)
-        };
+        let mut new_frozen_ticks = old_frozen_ticks;
+        if in_powder_snow && can_freeze {
+            new_frozen_ticks = (new_frozen_ticks + 1).min(Self::MAX_FROZEN_TICKS);
+        }
+        if !can_freeze || !in_powder_snow && !has_freezing_effect {
+            new_frozen_ticks = (new_frozen_ticks - 2).max(0);
+        }
 
         // Only update and send metadata if the value changed
         if new_frozen_ticks != old_frozen_ticks {
@@ -4292,8 +4302,20 @@ impl Entity {
             // vanilla: the `freeze_damage` rule only gates players (`ServerPlayer.isInvulnerableTo`, checked in
             // `LivingEntity::damage`), a mob freezes with the rule off too
             if let Some(entity) = world.get_entity_by_id(self.entity_id) {
-                entity.damage(entity.as_ref(), 1.0, DamageType::FREEZE);
+                let damage = if has_freezing_effect {
+                    effect::freezing::FreezingMobEffect::DAMAGE_VALUE
+                } else {
+                    1.0
+                };
+                entity.damage(entity.as_ref(), damage, DamageType::FREEZE);
             }
+        }
+    }
+
+    /// Vanilla `Entity.freezeForTicks`.
+    pub fn freeze_for_ticks(&self, caller: &dyn EntityBase, ticks: i32) {
+        if self.can_freeze(caller) {
+            self.set_frozen_ticks((self.get_frozen_ticks() + ticks).min(Self::MAX_FROZEN_TICKS));
         }
     }
 
@@ -5247,6 +5269,7 @@ impl Entity {
                 self.velocity.load(),
                 yaw.unwrap_or(self.yaw.load()),
                 pitch.unwrap_or(self.pitch.load()),
+                self.head_yaw.load(),
                 self.on_ground.load(Ordering::SeqCst),
             ),
         );
@@ -5766,12 +5789,16 @@ impl Entity {
     }
 
     pub fn spawn_at_location(&self, stack: ItemStack) {
-        if stack.is_empty() {
+        self.spawn_at_location_with_offset(stack, Vector3::default());
+    }
+
+    pub fn spawn_at_location_with_offset(&self, stack: ItemStack, offset: Vector3<f64>) {
+        if stack.is_empty() || stack.is_broken() {
             return;
         }
         let world = self.world.load();
         let item_entity = ItemEntity::new(
-            Self::new(world.clone(), self.pos.load(), &EntityType::ITEM),
+            Self::new(world.clone(), self.pos.load() + offset, &EntityType::ITEM),
             stack,
         );
         world.spawn_entity(Arc::new(item_entity));
@@ -5845,6 +5872,15 @@ impl Entity {
         reason = "callers pass owned Arc for vehicle and passenger"
     )]
     pub fn add_passenger(&self, vehicle: Arc<dyn EntityBase>, passenger: Arc<dyn EntityBase>) {
+        // A vehicle can't ride one of its own passengers.
+        let passenger_id = passenger.get_entity().entity_id;
+        let mut carrier = Some(vehicle.clone());
+        while let Some(current) = carrier {
+            if current.get_entity().entity_id == passenger_id {
+                return;
+            }
+            carrier = current.get_entity().get_vehicle();
+        }
         let mut mount_event =
             crate::plugin::api::events::entity::entity_mount::EntityMountEvent::new(
                 passenger.get_entity().entity_id,
@@ -6473,6 +6509,11 @@ impl Entity {
             {
                 return;
             }
+            v if v == EntityType::FROSTBITE.id
+                && Block::from_state_id(state.id).id == Block::POWDER_SNOW.id =>
+            {
+                return;
+            }
             v if v == EntityType::WITHER.id => {
                 return;
             }
@@ -6588,7 +6629,7 @@ impl Entity {
         nbt.put_int("PortalCooldown", self.portal_cooldown.load(Relaxed) as i32);
         if let Some(custom_name) = &**self.custom_name.load() {
             let tag = custom_name
-                .to_nbt_tag_for_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_3);
+                .to_nbt_tag_for_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_4);
             nbt.put("CustomName", tag);
         }
         if self.custom_name_visible.load(Relaxed) {

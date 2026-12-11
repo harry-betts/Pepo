@@ -290,9 +290,9 @@ fn load_datapack_tags(
 /// Generates the `TokenStream` for the `Tag` type, `RegistryKey` enum, tag
 /// modules, and the `Taggable` trait with its lookup helpers.
 pub(crate) fn build() -> TokenStream {
-    let versions = [("26_3", "V_26_3")];
+    let versions = [("26_4", "V_26_4")];
 
-    let version_mapping = [("V_26_3", "V_26_3")];
+    let version_mapping = [("V_26_4", "V_26_4")];
 
     // --- Load Global Assets ---
     let blocks_assets: BlockAssets =
@@ -373,7 +373,7 @@ pub(crate) fn build() -> TokenStream {
         let datapack_base = datapack_data_dir.join("minecraft");
 
         let tags = load_datapack_tags(&datapack_data_dir);
-        let is_latest = ver_folder == "26_3";
+        let is_latest = ver_folder == "26_4";
 
         let mut ver_cat_match_arms = Vec::new();
         let fn_name = format_ident!("get_tags_{}", ver_ident_str);
@@ -402,7 +402,7 @@ pub(crate) fn build() -> TokenStream {
             }
 
             for (tag_name, values) in tag_map {
-                let ids: Vec<u16> = values
+                let mut ids: Vec<u16> = values
                     .iter()
                     .filter_map(|v| match key.as_str() {
                         "block" => block_id_map.get(v).copied(),
@@ -415,6 +415,18 @@ pub(crate) fn build() -> TokenStream {
                         _ => datapack_id_maps.get(&key).and_then(|m| m.get(v).copied()),
                     })
                     .collect();
+                if key == "fluid" {
+                    // 26.4 merged the flowing fluids into `water` / `lava`; Pumpkin still tells them apart.
+                    for (still, flowing) in [("water", "flowing_water"), ("lava", "flowing_lava")] {
+                        if let (Some(still), Some(flowing)) =
+                            (fluid_id_map.get(still), fluid_id_map.get(flowing))
+                            && ids.contains(still)
+                            && !ids.contains(flowing)
+                        {
+                            ids.push(*flowing);
+                        }
+                    }
+                }
 
                 let tag_const_name = format_ident!(
                     "{}",
@@ -468,7 +480,7 @@ pub(crate) fn build() -> TokenStream {
 
     for (ver_variant, ver_ident_str) in version_mapping {
         let ver_ident = format_ident!("{ver_variant}");
-        if ver_ident_str == "V_26_3" {
+        if ver_ident_str == "V_26_4" {
             version_fn_match_arms.push(quote! {
                 JavaMinecraftVersion::#ver_ident => get_latest_map(tag_category)
             });

@@ -1,4 +1,4 @@
-use pumpkin_data::tag::Taggable as _;
+use pumpkin_data::tag::{Tag, Taggable as _};
 use crate::enchantment::effects::{ApplyEntityImpulse, EnchantmentEntityEffectExt};
 use crate::entity::projectile::arrow::ArrowEntity;
 use crate::entity::{Entity, EntityBase};
@@ -75,6 +75,16 @@ impl EnchantmentHelper {
         }
     }
 
+    /// Whether any enchantment on the item is in `tag`.
+    #[must_use]
+    pub fn has_tag(item_stack: &ItemStack, tag: &'static Tag) -> bool {
+        let mut found = false;
+        Self::run_iteration_on_item(item_stack, |enchantment, _| {
+            found |= enchantment.has_tag(tag);
+        });
+        found
+    }
+
     /// Applies projectile-spawned enchantment effects (e.g. Flame ignites the projectile for 100s).
     pub fn on_projectile_spawned(
         weapon: &ItemStack,
@@ -98,6 +108,42 @@ impl EnchantmentHelper {
                 }
             }
         });
+    }
+
+    /// Vanilla `EnchantmentHelper.doPostAttackEffects`, with the attacker's held item as the weapon.
+    pub fn do_post_attack_effects(
+        victim: &dyn crate::entity::EntityBase,
+        attacker: Option<&dyn crate::entity::EntityBase>,
+        direct_entity: Option<&dyn crate::entity::EntityBase>,
+        damage_type: pumpkin_data::damage::DamageType,
+    ) {
+        let weapon = attacker.and_then(|attacker| {
+            attacker
+                .get_living_entity()
+                .map(|living| living.held_item(attacker))
+        });
+        Self::on_post_attack_with_item_source(
+            victim,
+            weapon.as_ref(),
+            attacker,
+            direct_entity,
+            damage_type,
+        );
+    }
+
+    /// Vanilla `EnchantmentHelper.doPostAttackEffectsWithItemSource`.
+    pub fn on_post_attack_with_item_source(
+        victim: &dyn crate::entity::EntityBase,
+        weapon: Option<&ItemStack>,
+        attacker: Option<&dyn crate::entity::EntityBase>,
+        _direct_entity: Option<&dyn crate::entity::EntityBase>,
+        _damage_type: pumpkin_data::damage::DamageType,
+    ) {
+        if let (Some(attacker), Some(weapon)) = (attacker, weapon)
+            && attacker.get_living_entity().is_some()
+        {
+            Self::on_post_attack(attacker, victim.get_entity(), weapon);
+        }
     }
 
     /// Applies the weapon's post-attack enchantment effects (e.g. Fire Aspect igniting the victim,

@@ -23,6 +23,7 @@ use crate::entity::projectile::arrow::{ArrowEntity, ArrowPickup};
 use crate::entity::projectile::egg::EggEntity;
 use crate::entity::projectile::experience_bottle::ExperienceBottleEntity;
 use crate::entity::projectile::firework_rocket::FireworkRocketEntity;
+use crate::entity::projectile::ice_ball::IceBallEntity;
 use crate::entity::projectile::lingering_potion::LingeringPotionEntity;
 use crate::entity::projectile::small_fireball::SmallFireballEntity;
 use crate::entity::projectile::snowball::SnowballEntity;
@@ -359,6 +360,8 @@ impl DispenserBlock {
             Self::dispense_tnt(ctx, item);
         } else if item.item.id == Item::SNOWBALL.id {
             Self::dispense_snowball(ctx, item);
+        } else if item.item.id == Item::ICE_BALL.id {
+            Self::dispense_ice_ball(ctx, item);
         } else if [Item::EGG.id, Item::BLUE_EGG.id, Item::BROWN_EGG.id].contains(&item.item.id) {
             Self::dispense_egg(ctx, item);
         } else if item.item.id == Item::SPLASH_POTION.id {
@@ -690,6 +693,28 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(snowball),
+            WorldEvent::SoundDispenserProjectileLaunch,
+        );
+    }
+
+    fn dispense_ice_ball(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
+        let projectile = item.split(1);
+        let entity = Entity::new(
+            ctx.world.clone(),
+            Self::projectile_spawn_position(ctx),
+            &EntityType::ICE_BALL,
+        );
+        let ice_ball = IceBallEntity::new(entity);
+        ice_ball.set_item_stack(projectile);
+        Self::launch_thrown(
+            ctx,
+            &ice_ball.thrown,
+            Self::DEFAULT_PROJECTILE_POWER,
+            Self::DEFAULT_PROJECTILE_UNCERTAINTY,
+        );
+        Self::finish_projectile_launch(
+            ctx,
+            Arc::new(ice_ball),
             WorldEvent::SoundDispenserProjectileLaunch,
         );
     }
@@ -1312,13 +1337,15 @@ impl DispenserBlock {
         }
         // Vanilla `BlockItem.place` (via `DirectionalPlaceContext`): the place sound and the `BLOCK_PLACE` game event
         let sound_type = ctx.world.get_block_state(&target).get_sound_type();
-        ctx.world.play_sound_raw(
-            sound_type.place_sound as u16,
-            pumpkin_data::sound::SoundCategory::Blocks,
-            &target.to_centered_f64(),
-            (sound_type.volume + 1.0) / 2.0,
-            sound_type.pitch * 0.8,
-        );
+        if let Some(place_sound) = sound_type.place_sound {
+            ctx.world.play_sound_raw(
+                place_sound as u16,
+                pumpkin_data::sound::SoundCategory::Blocks,
+                &target.to_centered_f64(),
+                (sound_type.volume + 1.0) / 2.0,
+                sound_type.pitch * 0.8,
+            );
+        }
         ctx.world.emit_game_event(
             pumpkin_data::game_event::GameEvent::BlockPlace.name(),
             target.to_centered_f64(),
@@ -1398,11 +1425,15 @@ impl DispenserBlock {
                 if !silent {
                     match mob.get_equip_sound(slot) {
                         Some(sound) => ctx.world.play_sound(sound, category, &pos),
-                        None => ctx.world.play_sound_event(&equip_sound, category, &pos),
+                        None => {
+                            if let Some(equip_sound) = &equip_sound {
+                                ctx.world.play_sound_event(equip_sound, category, &pos);
+                            }
+                        }
                     }
                 }
-            } else if !silent {
-                ctx.world.play_sound_event(&equip_sound, category, &pos);
+            } else if !silent && let Some(equip_sound) = &equip_sound {
+                ctx.world.play_sound_event(equip_sound, category, &pos);
             }
 
             return true;

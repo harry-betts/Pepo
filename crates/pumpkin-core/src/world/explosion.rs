@@ -10,8 +10,10 @@ use pumpkin_data::{
     sound::Sound,
     tag::{Tag, Taggable},
 };
+use pumpkin_protocol::java::client::play::CAddEntityMotion;
 use pumpkin_util::math::{boundingbox::BoundingBox, position::BlockPos, vector3::Vector3};
 use pumpkin_util::random::RandomImpl;
+use pumpkin_util::version::JavaMinecraftVersion;
 use pumpkin_world::chunk::ChunkData;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -630,12 +632,12 @@ impl Explosion {
                 * (1.0 - knockback_resistance);
             let knockback = direction * knockback_power;
 
-            // Vanilla `pushFromExplosion` is unconditional; a creative flyer is only left out of the packet map, and its
-            // velocity is client side in Pumpkin.
-            let creative_flyer = entity_base
-                .get_player()
-                .is_some_and(|player| player.is_creative() && player.is_flying());
-            if !creative_flyer {
+            // Vanilla `isPushedByExplosions`: passengers and creative flyers get no knockback.
+            let pushed = !entity.has_vehicle()
+                && !entity_base
+                    .get_player()
+                    .is_some_and(|player| player.is_creative() && player.is_flying());
+            if pushed {
                 // A living entity's goes through `EntityKnockbackEvent`
                 let knockback = if entity_base.get_living_entity().is_some() {
                     entity.fire_knockback_events(knockback_power, knockback, None)
@@ -643,13 +645,21 @@ impl Explosion {
                     Some(knockback)
                 };
                 if let Some(knockback) = knockback {
-                    if entity_base
+                    if let Some(player) = entity_base
                         .get_player()
-                        .is_some_and(|p| p.client.java().is_some())
+                        .filter(|p| p.client.java().is_some())
                     {
-                        // The explosion packet carries a player's knockback (vanilla); a separate motion packet would double it.
                         entity.velocity.store(entity.velocity.load() + knockback);
-                        sent_knockback = Some(knockback);
+                        if player.client.java_version() >= JavaMinecraftVersion::V_26_4 {
+                            // 26.4 dropped the knockback field from the explosion packet.
+                            player.try_send_client_packet(&CAddEntityMotion::new(
+                                entity.entity_id.into(),
+                                knockback,
+                            ));
+                        } else {
+                            // The explosion packet carries a player's knockback; a separate motion packet would double it.
+                            sent_knockback = Some(knockback);
+                        }
                     } else {
                         entity.add_velocity(knockback);
                     }
