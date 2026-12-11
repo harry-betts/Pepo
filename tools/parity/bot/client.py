@@ -47,6 +47,7 @@ class Bot:
         self.seq = 0
         self.input = 0
         self.stats_seen = 0
+        self.last_ping = None
 
     # ------------------------------------------------------------------ connection
     def connect(self, host, port, timeout=120, intent=2):
@@ -149,6 +150,12 @@ class Bot:
                 raise ConnectionError(f"config disconnect: {payload[:200]!r}")
             return
         # play
+        if name == "ping":
+            # the Pumpkin driver's delivery marker (`PumpkinDriver.settle_bots`): every packet the server sent before it
+            # has been read by now; not logged (vanilla sends no play-state ping)
+            self.last_ping = int.from_bytes(payload[:4], "big", signed=True)
+            self.send("pong", payload)
+            return
         d = D.decode(name, payload, self.ctx)
         self.log.append((self.markv, name, d, len(payload) if name in BULK else payload.hex()))
         if name == "keep_alive":

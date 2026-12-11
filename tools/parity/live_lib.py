@@ -597,11 +597,21 @@ class PumpkinDriver:
         return [l for l in self.cmd(command) if not l.startswith(("F\t", "P\t"))]
 
     def settle_bot(self, bot):
-        time.sleep(0.02)
+        self.settle_bots([bot])
 
     def settle_bots(self, bots):
-        if bots:
-            time.sleep(0.02)
+        """20 ms for the bots' packets to reach the server, then a ping round to every player: a bot that has read its ping
+        has read everything the server sent before it. The plain sleep lost packets behind a burst (eight bots respawning
+        in one tick: `set_health` was read a tick late by six of them in one run)."""
+        if not bots:
+            return
+        time.sleep(0.02)
+        self._ping = getattr(self, "_ping", 0) + 1
+        pinged = {l.split("\t")[1] for l in self.op(f"ping {self._ping}") if l.startswith("G\t")}
+        wait = [b for b in bots if b.name in pinged and not b.closed]
+        end = time.time() + 10
+        while time.time() < end and any(b.last_ping != self._ping and not b.closed for b in wait):
+            time.sleep(0.001)
 
     def feedback_many(self, commands):
         return [self.feedback(c) for c in commands]
