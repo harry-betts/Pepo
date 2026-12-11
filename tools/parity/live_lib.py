@@ -681,6 +681,11 @@ class Run:
         for s in self.scens:
             d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
                     f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
+        if d.side == "pumpkin":
+            # vanilla's frozen loop drops the block changes of this pass before anybody joins; the probe runs no loop pass
+            # between the commands and the join, so the first bot got them as a stale section update (seen for setup cells
+            # outside the +-8 box the second pass clears: vanilla holds no update for them at tick 0, itms01 cake, m3 sensor)
+            d.op("flush")
         # bots join (vanilla: real-time join under freeze; Pumpkin: ticks drive the join)
         for s in self.scens:
             for h, x, y, z, yaw, pitch, setup in s.bots:
