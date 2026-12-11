@@ -205,7 +205,11 @@ def move04_sleep_dying_poses(S):
     S.cmd("kill {bot:Sl}", tick=30)
     S.record(bot, "Pos", "Health", "DeathTime", tol=1e-4)
     S.watch(bot, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.SLEEPING_POS_ID", "health",
-            events=("player_position", "game_event", "player_combat_kill"), event_shift=1)
+            events=("player_position", "game_event", "player_combat_kill"), event_shift=1,
+            event_ignore=("teleport",),
+            event_known=("200.6875", "D60: vanilla 26.3 sends the sleep `player_position` twice in the tick the bot goes to bed in "
+                         "some runs and once in others (same as l2_dimn dimn05_bed_sets_spawn; the trigger of the second is not "
+                         "identified); the teleport ids are ignored because that second teleport shifts every later id"))
     S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"),
             known="D58: vanilla's headless observer never sees the earlier-joined bot (no entity data at all, KNOWN_ISSUES effx04): only Pumpkin's view exists")
 
