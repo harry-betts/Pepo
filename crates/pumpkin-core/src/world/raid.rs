@@ -114,6 +114,9 @@ pub struct Raid {
     /// The entity id each viewer had when it got the bar: vanilla's `ServerBossEvent` holds `ServerPlayer` objects, so a
     /// player who logged out and back in is a new viewer and gets the bar again.
     viewer_entity_ids: HashMap<Uuid, i32>,
+    /// Each raider's health when last seen: vanilla's `updateRaiders` takes a dropped raider's health off the total
+    /// even when the entity is no longer in the level (it holds the `Raider` object, Pumpkin only the UUID).
+    raider_health: HashMap<Uuid, f32>,
     pub wave_spawn_pos: Option<BlockPos>,
 }
 
@@ -146,6 +149,7 @@ impl Raid {
             post_raid_ticks: 0,
             celebration_ticks: 0,
             total_health: 0.0,
+            raider_health: HashMap::new(),
             sent_health: bossbar.health,
             sent_title: bossbar.title.clone(),
             bossbar,
@@ -441,7 +445,9 @@ impl Raid {
         if set.insert(uuid)
             && let Some(living) = entity_base.get_living_entity()
         {
-            self.total_health += living.health.load();
+            let health = living.health.load();
+            self.total_health += health;
+            self.raider_health.insert(uuid, health);
         }
 
         if let Some(mob) = entity_base.get_mob()
@@ -467,6 +473,7 @@ impl Raid {
             .get_mut(&wave)
             .is_some_and(|set| set.remove(&uuid));
         if removed {
+            self.raider_health.remove(&uuid);
             if let Some(health) = health {
                 self.total_health -= health;
             }
@@ -635,12 +642,15 @@ impl Raid {
         for (&wave, raiders) in &self.group_raider_map {
             for &uuid in raiders {
                 let Some(entity) = world.get_entity_by_uuid(uuid) else {
-                    to_remove.push((wave, uuid, None));
+                    to_remove.push((wave, uuid, Some(self.raider_health.get(&uuid).copied().unwrap_or(0.0))));
                     continue;
                 };
                 let base = entity.get_entity();
                 let living = entity.get_living_entity();
                 let health = living.map(|l| l.health.load());
+                if let Some(h) = health {
+                    self.raider_health.insert(uuid, h);
+                }
                 let block_pos = base.block_pos.load();
                 let dist_sq = block_pos.to_f64().squared_distance_to_vec(&center_f64);
                 if base.is_removed()
@@ -689,11 +699,8 @@ impl Raid {
     /// Vanilla `Raid.updateBossbar`: progress is the living raiders' health over the total.
     pub fn update_bossbar(&mut self, world: &World) {
         let living_health = self.get_health_of_living_raiders(world);
-        let progress = if self.total_health > 0.0 {
-            (living_health / self.total_health).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        // no guard: with no raider health counted yet vanilla divides 0 by 0 and sends NaN (`Mth.clamp` keeps it)
+        let progress = (living_health / self.total_health).clamp(0.0, 1.0);
         self.bossbar.health = progress;
         self.push_bossbar_state(world);
     }
@@ -788,8 +795,9 @@ impl Raid {
                 if self.raid_cooldown_ticks > 0 {
                     let mut renew =
                         self.wave_spawn_pos.is_none() && self.raid_cooldown_ticks % 5 == 0;
+                    // vanilla renews a kept spawn point once it is no longer entity ticking
                     if let Some(pos) = self.wave_spawn_pos
-                        && !world.has_chunks_at(pos.0.x, pos.0.z, pos.0.x, pos.0.z)
+                        && !world.is_position_entity_ticking(&pos)
                     {
                         renew = true;
                     }
