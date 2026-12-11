@@ -10,7 +10,7 @@ use crate::entity::Entity;
 use crate::entity::mob::warden::WardenEntity;
 use crate::entity::mob::warden_spawn_tracker::{MAX_WARNING_LEVEL, WardenSpawnTracker};
 use crate::entity::player::Player;
-use crate::entity::spawn_util::{SpawnStrategy, try_spawn_mob};
+use crate::entity::spawn_util::{SpawnStrategy, try_spawn_mob_finalized};
 use crate::world::World;
 use pumpkin_data::{
     Block, BlockId, BlockStateId,
@@ -144,7 +144,9 @@ impl SculkShriekerBlock {
         if warning_level < MAX_WARNING_LEVEL {
             return false;
         }
-        let Some(warden) = try_spawn_mob(
+        // vanilla `SpawnUtil.trySpawnMob` creates the warden (`finalizeSpawn` TRIGGERED: pose, emerge memory, agitated
+        // sound) before `checkSpawnObstruction`, so a rejected attempt still plays its agitated sound
+        try_spawn_mob_finalized(
             &EntityType::WARDEN,
             WardenEntity::new,
             world,
@@ -154,11 +156,9 @@ impl SculkShriekerBlock {
             WARDEN_SPAWN_RANGE_Y,
             SpawnStrategy::OnTopOfCollider,
             false,
-        ) else {
-            return false;
-        };
-        warden.emerge();
-        true
+            WardenEntity::emerge,
+        )
+        .is_some()
     }
 
     fn play_warden_reply_sound(world: &World, pos: &BlockPos, warning_level: i32) {

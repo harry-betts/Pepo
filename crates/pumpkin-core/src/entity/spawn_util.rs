@@ -111,6 +111,36 @@ pub fn try_spawn_mob<T: Mob + 'static>(
     strategy: SpawnStrategy,
     check_collisions: bool,
 ) -> Option<Arc<T>> {
+    try_spawn_mob_finalized(
+        entity_type,
+        create,
+        world,
+        start,
+        spawn_attempts,
+        spawn_range_xz,
+        spawn_range_y,
+        strategy,
+        check_collisions,
+        |_| {},
+    )
+}
+
+/// `try_spawn_mob` with vanilla's `EntityType.create(.., spawnReason, ..)` step: `finalize` runs on every created mob
+/// before its spawn checks, also on the ones that fail them and are discarded (a warden's agitated sound plays once per
+/// created warden).
+#[expect(clippy::too_many_arguments)]
+pub fn try_spawn_mob_finalized<T: Mob + 'static>(
+    entity_type: &'static EntityType,
+    create: fn(Entity) -> Arc<T>,
+    world: &Arc<World>,
+    start: &BlockPos,
+    spawn_attempts: i32,
+    spawn_range_xz: i32,
+    spawn_range_y: i32,
+    strategy: SpawnStrategy,
+    check_collisions: bool,
+    finalize: impl Fn(&T),
+) -> Option<Arc<T>> {
     for _ in 0..spawn_attempts {
         let (dx, dz) = {
             let mut random = rand::rng();
@@ -158,6 +188,7 @@ pub fn try_spawn_mob<T: Mob + 'static>(
             position,
             entity_type,
         ));
+        finalize(&mob);
         if !mob.check_spawn_obstruction(world) {
             continue;
         }

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{
     Arc, Mutex, Weak,
-    atomic::{AtomicI32, Ordering},
+    atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
 use uuid::Uuid;
@@ -242,6 +242,9 @@ struct WardenState {
     /// Ticks until the FIGHT walk may start after `setAttackTarget`.
     fight_delay: Arc<AtomicI32>,
     emerge_ticks: AtomicI32,
+    /// Vanilla runs `TryToSniff` in the spawn tick's IDLE brain tick (before the switch to EMERGE): `IS_SNIFFING`
+    /// survives the emerge, so the sniff (sound, no SNIFFING pose) starts the tick the emerge ends.
+    emerge_sniff: AtomicBool,
     roar_target: Mutex<Option<Uuid>>,
     disturbance: Mutex<Option<BlockPos>>,
     disturbance_ttl: AtomicI32,
@@ -497,10 +500,8 @@ impl SniffGoal {
                     .total_cmp(&b.position().squared_distance_to_vec(&pos))
             })
     }
-}
 
-impl Goal for SniffGoal {
-    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+    fn can_sniff(&self, mob: &dyn Mob) -> bool {
         if self.state.sniff_cooldown.load(Ordering::Relaxed) > 0
             || lock(&self.state.disturbance).is_some()
             || lock(&self.state.roar_target).is_some()
@@ -515,6 +516,21 @@ impl Goal for SniffGoal {
         }
         mob.get_mob_entity().get_target().is_none() && Self::nearest_player(mob).is_some()
     }
+}
+
+impl Goal for SniffGoal {
+    fn can_start(&mut self, mob: &dyn Mob) -> bool {
+        let start = self.can_sniff(mob);
+        if !start
+            && self.state.emerge_ticks.load(Ordering::Relaxed) <= 0
+            && self.state.emerge_sniff.swap(false, Ordering::Relaxed)
+            && mob.get_entity().pose.load() == EntityPose::Emerging
+        {
+            // no sniff after the emerge after all: `Emerging.stop` left the pose to it
+            mob.get_entity().set_pose(EntityPose::Standing);
+        }
+        start
+    }
 
     fn start(&mut self, mob: &dyn Mob) {
         self.ticks = 0;
@@ -523,14 +539,13 @@ impl Goal for SniffGoal {
             .store(rand::random_range(100..=200), Ordering::Relaxed);
         let entity = mob.get_entity();
         mob.get_mob_entity().steered().navigator().stop();
+        if self.state.emerge_sniff.swap(false, Ordering::Relaxed) {
+            // the spawn tick's sniff: `Sniffing.start` (the sound, played by this tick's `tick` call) runs now; the pose
+            // stays EMERGING until `Emerging.stop` (the next tick) sets STANDING
+            self.ticks = 1;
+            return;
+        }
         entity.set_pose(EntityPose::Sniffing);
-        entity.world.load().play_sound_fine(
-            Sound::EntityWardenSniff,
-            SoundCategory::Hostile,
-            &entity.pos.load(),
-            5.0,
-            1.0,
-        );
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
@@ -540,8 +555,23 @@ impl Goal for SniffGoal {
             && Self::nearest_player(mob).is_some()
     }
 
-    fn tick(&mut self, _mob: &dyn Mob) {
+    fn tick(&mut self, mob: &dyn Mob) {
         self.ticks += 1;
+        if self.ticks == 3 && mob.get_entity().pose.load() == EntityPose::Emerging {
+            mob.get_entity().set_pose(EntityPose::Standing);
+        }
+        // vanilla `TryToSniff` sets the pose and `IS_SNIFFING`; the SNIFF activity's `Sniffing.start` (the sound) runs
+        // on the next brain tick
+        if self.ticks == 2 {
+            let entity = mob.get_entity();
+            entity.world.load().play_sound_fine(
+                Sound::EntityWardenSniff,
+                SoundCategory::Hostile,
+                &entity.pos.load(),
+                5.0,
+                1.0,
+            );
+        }
     }
 
     fn stop(&mut self, mob: &dyn Mob) {
@@ -929,26 +959,31 @@ impl Goal for EmergeGoal {
 
     fn start(&mut self, mob: &dyn Mob) {
         mob.get_mob_entity().steered().navigator().stop();
-        // vanilla `Emerging.start`: the emerge sound
-        let entity = mob.get_entity();
-        entity.world.load().play_sound_fine(
-            Sound::EntityWardenEmerge,
-            SoundCategory::Hostile,
-            &entity.pos.load(),
-            5.0,
-            1.0,
-        );
     }
 
     fn stop(&mut self, mob: &dyn Mob) {
         let entity = &mob.get_mob_entity().living_entity.entity;
-        if entity.pose.load() == EntityPose::Emerging {
+        // with the spawn sniff pending, the sniff goal starts in this same selection and sets STANDING a tick later
+        if entity.pose.load() == EntityPose::Emerging
+            && !self.state.emerge_sniff.load(Ordering::Relaxed)
+        {
             entity.set_pose(EntityPose::Standing);
         }
     }
 
-    fn tick(&mut self, _mob: &dyn Mob) {
-        self.state.emerge_ticks.fetch_sub(1, Ordering::Relaxed);
+    fn tick(&mut self, mob: &dyn Mob) {
+        // vanilla: the spawn tick's brain tick only switches the activity to EMERGE (`updateActivity` runs after
+        // `Brain.tick`), `Emerging` starts with its sound on the warden's second tick and runs `EMERGE_DURATION` ticks
+        if self.state.emerge_ticks.fetch_sub(1, Ordering::Relaxed) == EMERGE_DURATION {
+            let entity = mob.get_entity();
+            entity.world.load().play_sound_fine(
+                Sound::EntityWardenEmerge,
+                SoundCategory::Hostile,
+                &entity.pos.load(),
+                5.0,
+                1.0,
+            );
+        }
     }
 
     fn should_run_every_tick(&self) -> bool {
@@ -1093,6 +1128,7 @@ impl WardenEntity {
             last_goal_set_tick: AtomicI32::new(i32::MIN / 2),
             fight_delay: Arc::new(AtomicI32::new(0)),
             emerge_ticks: AtomicI32::new(0),
+            emerge_sniff: AtomicBool::new(false),
             roar_target: Mutex::new(None),
             disturbance: Mutex::new(None),
             disturbance_ttl: AtomicI32::new(0),
@@ -1198,7 +1234,11 @@ impl WardenEntity {
         self.state
             .dig_cooldown
             .store(DIGGING_COOLDOWN, Ordering::Relaxed);
-        self.state.emerge_ticks.store(EMERGE_DURATION, Ordering::Relaxed);
+        // `IS_EMERGING` (expiry 134) is present for 135 brain ticks: the IDLE activity (sniffing) starts on the 136th
+        self.state
+            .emerge_ticks
+            .store(EMERGE_DURATION + 1, Ordering::Relaxed);
+        self.state.emerge_sniff.store(true, Ordering::Relaxed);
         entity.world.load().play_sound_fine(
             Sound::EntityWardenAgitated,
             SoundCategory::Hostile,
