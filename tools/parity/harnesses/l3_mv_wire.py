@@ -83,8 +83,8 @@ def fuzz(older, fresh):
     for line, s, r in zip(lines, own, res):
         d, _, name = line.split(" ")[:3]
         kind = r.split(" ")[0]
-        if s.split(" ")[0] != "ok" or kind == "ok":
-            continue                                  # identical, or the newer jar cannot read its own sample (artefact)
+        if s.split(" ")[0] not in ("ok", "same") or kind in ("ok", "same"):
+            continue        # identical ("same": equal values, only hash-collection order differs), or an artefact
         by_type[(d, name)][kind] += 1
     for (d, name), tally in sorted(by_type.items()):
         if set(tally) == {"MISSING"}:
