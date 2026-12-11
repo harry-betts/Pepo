@@ -391,6 +391,10 @@ impl EvaluatorKind {
 /// Implementations must not relock it or invoke callbacks that can acquire it.
 pub trait PathNavigationTrait: Send + Sync {
     fn set_progress(&mut self, goal: NavigatorGoal);
+    /// Vanilla `PathNavigation.moveTo(Entity, speed)`: when no path can be made for the request just set with
+    /// [`Self::set_progress`] (a mob in the air cannot path), the installed path stays (`moveTo(x, y, z, speed)`
+    /// drops it).
+    fn keep_path_if_request_fails(&mut self) {}
     fn set_speed(&mut self, speed: f64);
     fn get_speed_modifier(&self) -> f64;
     fn stop(&mut self);
@@ -482,6 +486,8 @@ pub struct PathNavigation {
     pub required_path_length: f32,
     pub path_type_overrides: FxHashMap<PathType, f32>,
     has_pending_path: bool,
+    /// The pending request came from a `moveTo(Entity, ..)`: a failed search keeps the installed path.
+    keep_path_if_request_fails: bool,
     pub can_float: bool,
     pub can_walk_over_fences: bool,
     pub can_open_doors: bool,
@@ -535,6 +541,7 @@ impl PathNavigation {
             required_path_length: 16.0,
             path_type_overrides: FxHashMap::default(),
             has_pending_path: false,
+            keep_path_if_request_fails: false,
             can_float: false,
             can_walk_over_fences: false,
             can_open_doors: false,
@@ -555,8 +562,13 @@ impl PathNavigation {
         self.last_stuck_check = self.tick_count;
         self.last_stuck_check_pos = goal.current_progress;
         self.has_pending_path = true;
+        self.keep_path_if_request_fails = false;
         self.current_goal = Some(goal);
         self.reset_stuck_timeout();
+    }
+
+    pub const fn keep_path_if_request_fails(&mut self) {
+        self.keep_path_if_request_fails = true;
     }
 
     pub const fn set_speed(&mut self, speed: f64) {
@@ -850,8 +862,10 @@ impl PathNavigation {
             self.has_pending_path = false;
             if let Some(goal) = self.current_goal {
                 // Vanilla moveTo(Path): an equivalent route keeps the installed path and its progress.
+                let keep = std::mem::take(&mut self.keep_path_if_request_fails);
                 match self.create_path(entity, goal.destination, goal.reach) {
                     Some(path) if path.same_as(self.path.as_ref()) => {}
+                    None if keep => {}
                     path => self.path = path,
                 }
                 if self.path.as_ref().is_some_and(|path| !path.is_done()) {
@@ -1190,6 +1204,10 @@ impl GroundPathNavigation {
 impl PathNavigationTrait for GroundPathNavigation {
     fn set_progress(&mut self, goal: NavigatorGoal) {
         self.inner.set_progress(goal);
+    }
+
+    fn keep_path_if_request_fails(&mut self) {
+        self.inner.keep_path_if_request_fails();
     }
 
     fn set_speed(&mut self, speed: f64) {
@@ -2035,6 +2053,10 @@ impl PathNavigationTrait for WallClimberNavigation {
     fn set_progress(&mut self, goal: NavigatorGoal) {
         self.path_to_position = Some(BlockPos::floored_v(goal.destination));
         self.inner.set_progress(goal);
+    }
+
+    fn keep_path_if_request_fails(&mut self) {
+        self.inner.inner.keep_path_if_request_fails();
     }
 
     fn set_speed(&mut self, speed: f64) {

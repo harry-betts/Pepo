@@ -187,7 +187,11 @@ impl Goal for MeleeAttackGoal {
                 speed: self.speed,
                 reach: 0,
             });
-            self.last_target_position = Some(target_pos);
+            // Vanilla `MeleeAttackGoal.start` leaves `pathedTarget` unset: the first `tick` always requests the path
+            // again and draws the 4..10 tick countdown. With the position stored here the countdown stayed 0 and
+            // every tick drew the 1 in 20 re-path, also on the airborne tick right after the start (no path from
+            // the air: the mob stood still until the 20 tick `canUse` gate opened again).
+            self.last_target_position = None;
         }
         self.update_countdown_ticks = 0;
         self.cooldown = 0;
@@ -247,6 +251,8 @@ impl Goal for MeleeAttackGoal {
                 speed: self.speed,
                 reach: 0,
             });
+            // vanilla `moveTo(target, speed)`: a failed request (the mob is in the air) keeps the path it follows
+            navigator.keep_path_if_request_fails();
             self.last_target_position = Some(current_target_pos);
             self.update_countdown_ticks = 4 + mob.get_random().random_range(0..7);
             if dist_sq > 1024.0 {
