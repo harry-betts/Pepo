@@ -149,33 +149,57 @@ fn fill_blocks(
         }
         (state_id != current).then_some(state_id)
     };
+    // whether a neighbour the vanilla loop reaches later (east, up, south) reacts to this cell being replaced
+    let loses_later_neighbour = |x: i32, y: i32, z: i32| -> bool {
+        [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+            .iter()
+            .any(|&(dx, dy, dz)| {
+                let n = BlockPos(Vector3::new(x + dx, y + dy, z + dz));
+                if n.0.x > max_x || n.0.y > max_y || n.0.z > max_z {
+                    return false;
+                }
+                let n_state = world.get_block_state(&n);
+                // an observer the loop has not reached yet watches this cell: vanilla's shape update
+                // reaches it while it is still there, so it schedules its pulse before it is replaced
+                // (the tick survives the replacement and fires for an observer placed back there)
+                let observes_pos = Block::from_state_id(n_state.id) == &Block::OBSERVER && {
+                    let props = ObserverLikeProperties::from_state_id(n_state.id);
+                    let o = props.facing.to_block_direction().to_offset();
+                    !props.powered && (o.x, o.y, o.z) == (-dx, -dy, -dz)
+                };
+                !n_state.is_air()
+                    && (!n_state.is_full_cube() || observes_pos)
+                    && planned_state(&n, n_state.id).is_some()
+            })
+    };
     let mut placed_in_order: Vec<(BlockPos, BlockStateId)> = Vec::new();
     if !strict && mode != FillMode::Destroy {
         for z in min_z..=max_z {
             for y in min_y..=max_y {
                 for x in min_x..=max_x {
                     let pos = BlockPos(Vector3::new(x, y, z));
-                    let loses_neighbour =
-                        [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
-                            .iter()
-                            .any(|&(dx, dy, dz)| {
-                                let n = BlockPos(Vector3::new(x + dx, y + dy, z + dz));
-                                if n.0.x > max_x || n.0.y > max_y || n.0.z > max_z {
-                                    return false;
-                                }
-                                let n_state = world.get_block_state(&n);
-                                // an observer the loop has not reached yet watches this cell: vanilla's shape update
-                                // reaches it while it is still there, so it schedules its pulse before it is replaced
-                                // (the tick survives the replacement and fires for an observer placed back there)
-                                let observes_pos = Block::from_state_id(n_state.id) == &Block::OBSERVER && {
-                                    let props = ObserverLikeProperties::from_state_id(n_state.id);
-                                    let o = props.facing.to_block_direction().to_offset();
-                                    !props.powered && (o.x, o.y, o.z) == (-dx, -dy, -dz)
-                                };
-                                !n_state.is_air()
-                                    && (!n_state.is_full_cube() || observes_pos)
-                                    && planned_state(&n, n_state.id).is_some()
-                            });
+                    // a block that is placed here ahead of the batch updates its neighbours at once, also the ones the loop
+                    // passed without placing them: a cell that reacts to shape updates (not a full cube) and comes before
+                    // such a cell is placed here as well, as vanilla has replaced it by then (a stalactite under a block
+                    // with water on top: the block went first, the stalactite scheduled its fall and the tick fired for
+                    // the stalactite a later `setblock` put back)
+                    let loses_neighbour = loses_later_neighbour(x, y, z) || {
+                        let own = world.get_block_state(&pos);
+                        !own.is_air()
+                            && !own.is_full_cube()
+                            && planned_state(&pos, own.id).is_some()
+                            && [(1, 0, 0), (0, 1, 0), (0, 0, 1)].iter().any(|&(dx, dy, dz)| {
+                                let (nx, ny, nz) = (x + dx, y + dy, z + dz);
+                                nx <= max_x
+                                    && ny <= max_y
+                                    && nz <= max_z
+                                    && {
+                                        let n = BlockPos(Vector3::new(nx, ny, nz));
+                                        planned_state(&n, world.get_block_state_id(&n)).is_some()
+                                    }
+                                    && loses_later_neighbour(nx, ny, nz)
+                            })
+                    };
                     if !loses_neighbour {
                         continue;
                     }
