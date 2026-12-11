@@ -461,8 +461,12 @@ def campfire_cooking(S):
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Cf", 0.5, 0, -0.5, yaw=0)
-    S.block(0, 0, 3, 'campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]{Items:[{Slot:0b,id:'
-                     '"minecraft:beef",count:1}],CookingTimes:[I;590,0,0,0],CookingTotalTimes:[I;600,600,600,600]}')
+    # the nearly done piece is loaded at tick 1: as part of the setup it finished cooking in the warm-up ticks before
+    # tick 0, at a different moment on each server (the popped item was there at tick 0 in some runs only)
+    X, Y, Z = S.abs(0, 0, 3)
+    S.block(0, 0, 3, 'campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
+    S.cmd(f'data merge block {X} {Y} {Z} {{Items:[{{Slot:0b,id:"minecraft:beef",count:1}}],CookingTimes:[I;590,0,0,0],'
+          'CookingTotalTimes:[I;600,600,600,600]}', tick=1)
     give(S, bot, "hotbar.0", "beef 3")
     use_on(S, bot, 3, 0, 0, 3)
     use_on(S, bot, 4, 0, 0, 3)
