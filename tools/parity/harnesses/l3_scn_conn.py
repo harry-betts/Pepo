@@ -106,9 +106,11 @@ class Client:
                 elif name == "chunk_batch_finished":
                     self.send("chunk_batch_received", W().f32(25.0).bytes())
         except Exception as e:  # noqa: BLE001
-            self.log.append((self.state, "_closed", repr(e).encode()))
+            if not getattr(self, "closing", False):   # our own close() is not the server closing the connection
+                self.log.append((self.state, "_closed", repr(e).encode()))
 
     def close(self):
+        self.closing = True
         self.sock.close()
 
 
