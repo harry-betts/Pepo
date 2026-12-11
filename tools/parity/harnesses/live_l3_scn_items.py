@@ -14,6 +14,7 @@ AREA = "L3 row scenarios: component round trip, fishing statistics, fireworks, s
 
 give, U, floor, use_on, cmd_at, env, has, quiet, RULES = B.give, B.U, B.floor, B.use_on, B.cmd_at, B.env, B.has, B.quiet, B.RULES
 STILL = "NoAI:1b,PersistenceRequired:1b,Silent:1b"
+LIVE_BOT_TICKS = 9500     # one 8-bot fishing statistics scenario per server run: every bot's packet log is held until the run ends
 
 COMPONENTS = (
     'diamond_sword[damage=5,repair_cost=3,custom_name="x",item_name="y",lore=["a","b"],enchantments={sharpness:2},unbreakable={}]',
