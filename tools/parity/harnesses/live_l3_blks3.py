@@ -937,7 +937,10 @@ def blks02c_tripwire(S):
     (attached), an armor stand and an item moved onto the string and away (powered pulses, the lamp and wire behind a hook),
     string cut by hand (pulse) and with shears (disarmed, no pulse), a hook broken, a 40 block line (attaches) and a 41 block
     line (does not). Block cells per tick, sounds and events."""
-    S.rules(**dict(RULES, random_tick_speed=0))
+    # block_drops off: the cut string and the hook that loses its support pop as items at a random offset with a random
+    # velocity (`Block.popResource`); one drifting into a neighbouring wire cell powers that wire (vanilla run: the wire
+    # next to the broken hook powered one tick after the break)
+    S.rules(**dict(RULES, random_tick_speed=0, block_drops=False))
     floor(S)
     c = _Clicks(S, "Qh", ["tripwire_hook", "string"])
     bot = c.bot
