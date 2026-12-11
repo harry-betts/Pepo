@@ -158,8 +158,9 @@ def prog01_remaining_triggers(S):
         x=S.ox - 8, y=L.Y0, z=S.oz + 3))
     # OPEN: no arrow reaches the target on vanilla (neither a summoned one nor the bot's bow shot: the target stays at power 0),
     # so `target_hit` is compared but not required until the scenario lands a hit
+    # the fed cows walk to each other and breed after a random wait: Pumpkin was not always done by tick 280
     for k in ("bred", "target"):
-        has(S, 280, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "target")
+        has(S, 380, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "target")
     for k in ("hook", "chan", "interact", "enter", "bed", "consume", "use", "hurt", "killed", "bucket", "shear"):
         has(S, 130, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "chan")
 
@@ -356,7 +357,7 @@ SCENARIOS = [
     ("prog01_brew_trade_eye_crafter", prog01_brew_trade_eye_crafter, 204),
     ("prog01_hero_of_the_village", prog01_hero_of_the_village, 3600),
     ("player09_advancement_rewards_and_stats", player09_advancement_rewards_and_stats, 138),
-    ("prog01_remaining_triggers", prog01_remaining_triggers, 284),
+    ("prog01_remaining_triggers", prog01_remaining_triggers, 384),
     ("prog01_wind_charge_fall", prog01_wind_charge_fall, 60),
     ("prog06_team_ordering_and_columns", prog06_team_ordering_and_columns, 56),
     ("cmd01_spreadplayers", cmd01_spreadplayers, 24),
