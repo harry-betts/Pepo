@@ -274,8 +274,8 @@ impl Mob for ZombieNautilusEntity {
         super::nautilus::nautilus_travel(&self.mob_entity.living_entity, caller)
     }
 
-    fn server_ridden_travel(&self, caller: &dyn EntityBase, rider: &Player) -> bool {
-        super::nautilus::nautilus_ridden_travel(self.get_entity(), &self.mob_entity.living_entity, caller, rider)
+    fn server_ridden_travel(&self, _caller: &dyn EntityBase, rider: &Player) -> bool {
+        super::nautilus::nautilus_ridden_travel(self.get_entity(), rider)
     }
 
     fn can_dispenser_equip_into_slot(&self, slot: &EquipmentSlot) -> bool {

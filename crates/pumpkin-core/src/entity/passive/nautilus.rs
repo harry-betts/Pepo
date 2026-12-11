@@ -275,8 +275,8 @@ impl Mob for NautilusEntity {
         nautilus_travel(&self.mob_entity.living_entity, caller)
     }
 
-    fn server_ridden_travel(&self, caller: &dyn EntityBase, rider: &Player) -> bool {
-        nautilus_ridden_travel(self.get_entity(), &self.mob_entity.living_entity, caller, rider)
+    fn server_ridden_travel(&self, _caller: &dyn EntityBase, rider: &Player) -> bool {
+        nautilus_ridden_travel(self.get_entity(), rider)
     }
 
     fn mob_get_swim_sound(&self) -> Option<Sound> {
@@ -306,7 +306,6 @@ impl Mob for NautilusEntity {
     }
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
-        nbt.put_bool("IsTame", self.is_tame.load(Ordering::Relaxed));
         // vanilla `TamableAnimal.addAdditionalSaveData` (nautilus has no sit command): `Sitting`
         nbt.put_bool("Sitting", false);
         nbt.put_int("DashCooldown", self.dash_cooldown.load(Ordering::Relaxed));
@@ -318,15 +317,12 @@ impl Mob for NautilusEntity {
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         self.mob_entity
             .read_legacy_saddle(nbt.get_bool("Saddled") == Some(true));
-        if let Some(is_tame) = nbt.get_bool("IsTame") {
-            self.is_tame.store(is_tame, Ordering::Relaxed);
-        }
         if let Some(dash) = nbt.get_int("DashCooldown") {
             self.dash_cooldown.store(dash, Ordering::Relaxed);
         }
-        if let Some(owner) = nbt.get_uuid("Owner") {
-            self.owner.store(Some(owner));
-        }
+        // vanilla `TamableAnimal.readAdditionalSaveData`: tame exactly when an `Owner` is stored (no tame flag of its own)
+        let owner = nbt.get_uuid("Owner");
+        self.set_tame(owner.is_some(), owner);
     }
 
     fn get_mob_entity(&self) -> &MobEntity {
@@ -561,47 +557,17 @@ pub(super) fn nautilus_travel(
     true
 }
 
-/// Vanilla `AbstractNautilus.getRiddenInput` / `getRiddenRotation` / `tickRidden` / `getRiddenSpeed` + `travelRidden`:
-/// strafe and forward input along the rider's pitch (backwards at half), the yaw turns half way to the rider's yaw per tick
-/// and the pitch is half the rider's; speed `0.0325 | 0.02 * movementSpeed` in water | out of it.
-pub(super) fn nautilus_ridden_travel(
-    entity: &Entity,
-    living: &crate::entity::living::LivingEntity,
-    caller: &dyn EntityBase,
-    rider: &Player,
-) -> bool {
-    use pumpkin_protocol::java::server::play::SPlayerInput as I;
-    let input = rider.last_input.load(Ordering::Relaxed);
-    let xxa = f32::from(i8::from(input & I::LEFT != 0) - i8::from(input & I::RIGHT != 0));
-    let zza = f32::from(i8::from(input & I::FORWARD != 0) - i8::from(input & I::BACKWARD != 0));
+/// Vanilla `AbstractNautilus.getRiddenRotation` / `tickRidden` + `LivingEntity.travelRidden` on a dedicated server: the yaw turns half way
+/// to the rider's yaw per tick and the pitch is half the rider's. A nautilus controlled by a player is client authoritative
+/// (`Entity.isClientAuthoritative`, so `canSimulateMovement` is false): the server runs no travel for it, zeroes its motion (the caller does
+/// that for a `false` return) and takes the position from the rider's vehicle move packets.
+pub(super) fn nautilus_ridden_travel(entity: &Entity, rider: &Player) -> bool {
     let rider_entity = rider.get_entity();
-    let rider_pitch = rider_entity.pitch.load();
-    let (mut forward, mut vertical) = (0.0f32, 0.0f32);
-    if zza != 0.0 {
-        let rad = rider_pitch * 0.017_453_292;
-        forward = pumpkin_util::math::cos(rad);
-        vertical = -pumpkin_util::math::sin(rad);
-        if zza < 0.0 {
-            forward *= -0.5;
-            vertical *= -0.5;
-        }
-    }
-    let ridden = Vector3::new(f64::from(xxa), f64::from(vertical), f64::from(forward));
-
     let old_yaw = entity.yaw.load();
     let yaw = old_yaw + pumpkin_util::math::wrap_degrees(rider_entity.yaw.load() - old_yaw) * 0.5;
     entity.yaw.store(yaw);
-    entity.pitch.store(rider_pitch * 0.5);
+    entity.pitch.store(rider_entity.pitch.load() * 0.5);
     entity.body_yaw.store(yaw);
     entity.head_yaw.store(yaw);
-
-    let movement_speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED) as f32;
-    living.set_speed(if entity.is_in_water() { 0.0325f32 * movement_speed } else { 0.02f32 * movement_speed });
-    living.movement_input.store(ridden);
-    living.travel_ridden(caller, || {
-        if !nautilus_travel(living, caller) {
-            living.travel(caller);
-        }
-    });
-    true
+    false
 }
