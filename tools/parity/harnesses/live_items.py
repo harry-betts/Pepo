@@ -498,8 +498,10 @@ def written_book_edit_offhand(S):
 def consume_vibrations(S):
     """ITMS-01: a finished consumable emits the game event `eat` / `drink` (vanilla `Consumable.onConsume`). A sneaking
     bot (item_interact_start/finish are then ignored) eats a golden apple and later drinks a water bottle 4 blocks from a
-    sculk sensor; a comparator behind the sensor drives a wire, so the wire power is the vibration frequency."""
-    S.rules(**RULES)
+    sculk sensor; a comparator behind the sensor drives a wire, so the wire power is the vibration frequency. Block drops
+    are off: the harness lays the setup twice and the second `fill air` takes the floor away under the comparator and the
+    wire, whose items then landed beside the sensor at random spots (HIT_GROUND within one block restarted it)."""
+    S.rules(**dict(RULES, block_drops=False))
     floor(S, -3, -3, 9, 5)
     bot = S.bot("Cv", 0.5, 0, 0.5)
     give(S, bot, "hotbar.0", "golden_apple")
