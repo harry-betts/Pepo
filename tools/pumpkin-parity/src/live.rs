@@ -113,6 +113,16 @@ pub fn run(args: &[String]) {
                     }
                     pumpkin_core::entity::Entity::set_next_entity_id(next);
                 }
+                "ping" => {
+                    // delivery marker of the harness: queued behind everything already sent to each player
+                    let id: i32 = rest.parse().unwrap();
+                    for w in server.worlds.load().iter() {
+                        for p in w.players.load().iter() {
+                            p.try_send_client_packet(&pumpkin_protocol::java::client::play::CPlayPing::new(id));
+                            println!("G\t{}", p.gameprofile.name);
+                        }
+                    }
+                }
                 "players" => {
                     for w in server.worlds.load().iter() {
                         for p in w.players.load().iter() {
