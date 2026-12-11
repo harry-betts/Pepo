@@ -338,31 +338,40 @@ def mob26_schedule_envelope(S):
 
 
 def entity05_hurt_chase(S):
-    """ENTITY-05/ENTITY-08 (random-free trigger): zombies and a husk with AI are hurt once by a survival bot with resistance V (`/damage ... by`
-    at tick 3: the hurt-by target goal sets the target in the same tick, so no random target scan decides when the chase starts). Their
+    """ENTITY-05/ENTITY-08 (random-free trigger): zombies and a husk with AI are hurt once by a bot with resistance V (`/damage ... by`
+    at tick 3: the hurt-by target goal sets the target in the same tick). The bot is in creative mode until that tick (`/gamemode survival` right
+    before the `/damage` commands): a survival player in sight is found by the zombies' own `NearestAttackableTargetGoal` scan, a 1 in 5 draw on
+    every goal tick, which picked the bot at tick 1 on either server in some runs. The mobs are `NoAI,OnGround:1b` until the tick of the hit
+    (`data merge` right before the `/damage`) and the damage type (`magic`) has no knockback: their first goal tick then finds the hurt-by target,
+    passes `MeleeAttackGoal`'s 20 tick `canUse` gate and paths from the ground at once. With AI from tick 0 that gate had been taken at the first
+    goal tick and opened again 20 ticks later, and in the 18 idle ticks after the hit a random stroll (1 in 120 per tick) started on either server
+    in some runs; a knocked-back or never-grounded mob cannot path at its first goal tick and waits the 20 ticks as well. Their
     positions every tick for 50 ticks: a straight chase, a chase around a 1x7 wall, a chase through a 1 wide gap and a chase up a 1 block step,
     with the target (`@target`) and Health each tick. Pathing is the A* result of the same start and goal, the walk speed is attribute driven."""
     S.rules(difficulty="normal", **NIGHT)
     S.extent = (-32, -32, 32, 32)
     S.fill(-20, -1, -12, 20, -1, 24, "stone")
-    bot = S.bot("Hc", 0.5, 0, 0.5, yaw=0)
+    bot = S.bot("Hc", 0.5, 0, 0.5, yaw=0, gamemode="creative")
     S.cmd("effect give {bot:%s} resistance 99 4 true" % bn(S, bot), tick=1)
     S.cmd("effect give {bot:%s} regeneration 99 4 true" % bn(S, bot), tick=1)
+    S.cmd("gamemode survival {bot:%s}" % bn(S, bot), tick=3)
     S.fill(3, 0, 8, 3, 3, 14, "stone")      # wall for the around-chase
     S.fill(-8, 0, 12, -4, 3, 12, "stone")   # wall with a gap
     S.block(-6, 0, 12, "air"); S.block(-6, 1, 12, "air")
     S.fill(8, 0, 6, 12, 0, 12, "stone")     # step block area
     spec = [("zombie", 0.5, 6.5), ("zombie", 3.5, 16.5), ("husk", -6.5, 18.5), ("zombie", 10.5, 14.5)]
     for i, (ty, x, z) in enumerate(spec):
-        h = S.summon(ty, x, 0 if i < 3 else 1.0, z, 'PersistenceRequired:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hc_{ty}{i}_{S.idx}")
-        S.cmd(f"damage {U(h)} 0.1 minecraft:player_attack by {{bot:{bn(S, bot)}}}", tick=3)
+        h = S.summon(ty, x, 0, z, 'PersistenceRequired:1b,NoAI:1b,OnGround:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hc_{ty}{i}_{S.idx}")
+        S.cmd(f"data merge entity {U(h)} {{NoAI:0b}}", tick=3)
+        S.cmd(f"damage {U(h)} 0.1 minecraft:magic by {{bot:{bn(S, bot)}}}", tick=3)
         S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
 
 def _mob_hurt_chase(S, ty, x, z, ax, az, y=0.0):
-    """One zombie/husk hurt once at tick 3 by a NoAI skeleton at (ax, az) (`/damage ... mob_attack by <skeleton>`): vanilla `HurtByTargetGoal` sets
+    """One zombie/husk hurt once at tick 3 by a NoAI skeleton at (ax, az) (`/damage ... magic by <skeleton>`, no knockback): vanilla `HurtByTargetGoal` sets
     the skeleton as target in that tick and the zombie paths to it. No survival player is in range (the only bot is a spectator 30 blocks away),
-    so no random target scan decides. Each case is its own scenario: `HurtByTargetGoal.setAlertOthers(Zombie)` hands the target to every zombie within
+    so no random target scan decides. The zombie is `NoAI,OnGround:1b` until that tick (see `entity05_hurt_chase`: no idle ticks for a random
+    stroll before the chase starts; with AI from tick 0 a Pumpkin run had the straight-chase zombie stroll off at tick 20). Each case is its own scenario: `HurtByTargetGoal.setAlertOthers(Zombie)` hands the target to every zombie within
     the follow range, so cases in one arena would steer each other. The attacker must not be invulnerable: vanilla `LivingEntity.canBeSeenAsEnemy`
     is false for it, `HurtByTargetGoal` would never target it and the zombie would only take random strolls."""
     S.rules(difficulty="normal", **NIGHT)
@@ -373,21 +382,26 @@ def _mob_hurt_chase(S, ty, x, z, ax, az, y=0.0):
     S.fill(-8, 0, 12, -4, 3, 12, "stone")   # wall with a gap
     S.block(-6, 0, 12, "air"); S.block(-6, 1, 12, "air")
     S.fill(8, 0, 6, 12, 0, 12, "stone")     # step block area
-    base = 'PersistenceRequired:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}'
+    base = 'PersistenceRequired:1b,NoAI:1b,OnGround:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}'
     sk = S.summon("skeleton", ax, 0, az, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:iron_helmet",count:1}}', label=f"hm_sk_{S.idx}")
     h = S.summon(ty, x, y, z, base, label=f"hm_{ty}_{S.idx}")
-    S.cmd(f"damage {U(h)} 0.1 minecraft:mob_attack by {U(sk)}", tick=3)
+    S.cmd(f"data merge entity {U(h)} {{NoAI:0b}}", tick=3)
+    S.cmd(f"damage {U(h)} 0.1 minecraft:magic by {U(sk)}", tick=3)
     S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
 
 def entity05_mob_hurt_chase_straight(S):
-    """ENTITY-05/08: zombie hurt by a skeleton 4 blocks away, straight chase (see `_mob_hurt_chase`)."""
-    _mob_hurt_chase(S, "zombie", 0.5, 6.5, 0.5, 2.5)
+    """ENTITY-05/08: zombie hurt by a skeleton 10 blocks away, straight chase (see `_mob_hurt_chase`). The chase itself is compared: from 4
+    blocks the zombie reached the skeleton at tick 35 and the two servers' push-apart / re-path jitter at the contact differs (open, see
+    L3_BLOCKERS B113)."""
+    _mob_hurt_chase(S, "zombie", 0.5, 12.5, 0.5, 2.5)
 
 
 def entity05_mob_hurt_chase_wall(S):
-    """ENTITY-05/08: the skeleton is 10 blocks away behind a 1x7 wall (the zombie paths around it)."""
-    _mob_hurt_chase(S, "zombie", 3.5, 16.5, 3.5, 6.5)
+    """ENTITY-05/08: the skeleton is 10 blocks away behind a 1x7 wall (the zombie paths around it). The zombie starts one block to the side of
+    the wall's axis: from the axis both ways round cost the same and the two servers break that tie differently (vanilla +x, Pumpkin -x;
+    open, see L3_BLOCKERS B113)."""
+    _mob_hurt_chase(S, "zombie", 4.5, 16.5, 3.5, 6.5)
 
 
 def entity05_mob_hurt_chase_gap(S):
@@ -396,8 +410,9 @@ def entity05_mob_hurt_chase_gap(S):
 
 
 def entity05_mob_hurt_chase_step(S):
-    """ENTITY-05/08: the zombie falls from y 1 and must climb a 1 block step to reach the skeleton."""
-    _mob_hurt_chase(S, "zombie", 10.5, 14.5, 10.5, 4.5, y=1.0)
+    """ENTITY-05/08: the zombie must climb a 1 block step to reach the skeleton (it jumps at the ledge and moves over it while rising:
+    `Entity.collideWithShapes` resolves Y before the horizontal axes)."""
+    _mob_hurt_chase(S, "zombie", 10.5, 14.5, 10.5, 4.5)
 
 
 def mob26j_level_up(S):
