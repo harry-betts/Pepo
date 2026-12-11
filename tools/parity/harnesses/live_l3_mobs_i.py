@@ -23,19 +23,27 @@ D1 = "D1: random AI draw, the structure is compared by check_traces"
 
 
 # ------------------------------------------------------------------------------------------------ B53 / B79 / B102 ridden travel
-def _steer(S, ty, x, z, y, nbt, item, ticks_actions, known=None):
-    """One mount ridden by a bot that holds forward from tick 3. `ticks_actions` = [(tick, fn(T, bot))]."""
+def _steer(S, ty, x, z, y, nbt, item, ticks_actions, known=None, owned=False, yaw_final=False):
+    """One mount ridden by a bot that holds forward from tick 3. `ticks_actions` = [(tick, fn(T, bot))]. `owned`: the bot is made the mount's
+    owner before it mounts (vanilla `TamableAnimal` is tame only with an `Owner`). `yaw_final`: the mount's yaw is compared at the end only (see
+    `mob01i_nautilus_steered`)."""
     b = S.bot("St", x - 3.0, 0, z - 3.0)
     n = bn(S, b)
     m = S.summon(ty, x, y, z, f"{P},Silent:1b,{nbt}", label=f"sm_{ty}_{S.idx}")   # not NoAI: vanilla runs no travel (not even gravity) for a NoAI mob, ridden or not
     if item:
         S.cmd("item replace entity {bot:%s} weapon.mainhand with %s" % (n, item), tick=1)
     S.at(1, lambda T: T.bot(b).look(0.0, 20.0))
+    if owned:
+        S.cmd("data modify entity %s Owner set from entity {bot:%s} UUID" % (U(m), n), tick=1)
     S.cmd("ride {bot:%s} mount %s" % (n, U(m)), tick=1)      # before the mount's first AI tick (the pre-mount wander is a random draw)
     S.at(3, lambda T: T.bot(b).forward_input(True))
     for tk, fn in ticks_actions:
         S.at(tk, lambda T, fn=fn: fn(T, T.bot(b)))
-    S.record(m, "Pos", "Motion", "Rotation", tol=1e-4, known=known)
+    if yaw_final:
+        S.record(m, "Pos", "Motion", "Rotation[1]", tol=1e-4, known=known)
+        S.record(m, "Rotation[0]", mode="final", tol=1e-3, known=known)
+    else:
+        S.record(m, "Pos", "Motion", "Rotation", tol=1e-4, known=known)
     S.record(b, "Pos", "Rotation", tol=1e-4, known=known or "PROBE: rider position/rotation at the mount")
     return b, m
 
@@ -97,14 +105,20 @@ def mob21e_camel_dash(S):
 
 
 def mob01i_nautilus_steered(S):
-    """MOB-01i (B102): a saddled nautilus in a water pool ridden by a bot that holds forward from tick 3 and looks down at tick 30
-    (`AbstractNautilus.getRiddenInput` / `travelInWater`: 0.0325 x speed, drag 0.9, no gravity). Pos / Motion / Rotation every tick."""
+    """MOB-01i (B102): a saddled nautilus in a water pool, owned by the bot that rides it, holds forward from tick 3 and looks down at tick 30. A
+    nautilus is tame only with an `Owner` (`TamableAnimal.readAdditionalSaveData`; a `Tame:1b` tag is ignored) and uses its saddle only while tame
+    (`AbstractNautilus.canUseSlot`): the first fixture had no owner, so the nautilus was not controlled on vanilla and swam by its own AI (a random
+    draw). A controlled nautilus is client authoritative on a dedicated server: `tickRidden` turns it (yaw half way to the rider's per tick, half the
+    rider's pitch) and `travelRidden` zeroes its motion; the position comes from the rider's vehicle packets (the bot sends none).
+    Pos / Motion / pitch every tick, the yaw at the end: the stepped vanilla server keeps ticking an entity with a player passenger while the
+    tick is frozen (`TickRateManager.isEntityFrozen`; the agent's player step only holds the players), about 7 passes per harness tick, so its
+    yaw closes the half-way steps to the rider's within one harness tick and Pumpkin's, ticked once per step, within several."""
     S.rules(difficulty="normal", time=DAY, keep_inventory=True, respawn_radius=0)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     S.fill(-20, 0, -20, 0, 8, 0, "water")
-    _steer(S, "nautilus", -10.0, -10.0, 3.0, SADDLE + ',Tame:1b', None,
-           [(30, lambda T, b: b.look(90.0, 30.0)), (50, lambda T, b: b.forward_input(False))])
+    _steer(S, "nautilus", -10.0, -10.0, 3.0, SADDLE, None,
+           [(30, lambda T, b: b.look(90.0, 30.0)), (50, lambda T, b: b.forward_input(False))], owned=True, yaw_final=True)
 
 
 # ------------------------------------------------------------------------------------------------ MOB-17d
