@@ -14,6 +14,16 @@ pub(crate) fn spawn_hanging_drop(
     facing: pumpkin_data::BlockDirection,
     stack: pumpkin_data::item_stack::ItemStack,
 ) {
+    spawn_hanging_drop_with_offset(entity, facing, stack, 0.0);
+}
+
+/// [`spawn_hanging_drop`] with the item moved by `y_offset` (vanilla `spawnAtLocation(stack, yOffset)`).
+pub(crate) fn spawn_hanging_drop_with_offset(
+    entity: &crate::entity::Entity,
+    facing: pumpkin_data::BlockDirection,
+    stack: pumpkin_data::item_stack::ItemStack,
+    y_offset: f64,
+) {
     if stack.is_empty() {
         return;
     }
@@ -22,7 +32,7 @@ pub(crate) fn spawn_hanging_drop(
     let pos = entity.pos.load();
     let pos = pumpkin_util::math::vector3::Vector3::new(
         pos.x + f64::from(step.x as f32 * 0.15),
-        pos.y,
+        pos.y + y_offset,
         pos.z + f64::from(step.z as f32 * 0.15),
     );
     let item = crate::entity::item::ItemEntity::new(

@@ -2,6 +2,7 @@ mod award_stats;
 pub use award_stats::*;
 mod acknowledge_block;
 mod actionbar;
+mod add_entity_motion;
 mod add_resource_pack;
 mod add_transient_block;
 pub use add_resource_pack::*;
@@ -116,6 +117,7 @@ mod worldevent;
 
 pub use acknowledge_block::*;
 pub use actionbar::*;
+pub use add_entity_motion::*;
 pub use add_transient_block::*;
 pub use block_destroy_stage::*;
 pub use block_entity_data::*;

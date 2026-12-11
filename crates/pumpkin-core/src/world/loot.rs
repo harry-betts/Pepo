@@ -238,6 +238,15 @@ fn check_dynamic_condition(
     }
 }
 
+/// Evaluates a single loot condition outside of a loot table (26.4 sulfur cube location effects).
+pub(crate) fn test_loot_condition(
+    condition: LootCondition,
+    params: &LootContextParameters<'_>,
+) -> bool {
+    let mut rng = RandomGenerator::Legacy(LegacyRand::from_seed(get_seed()));
+    check_condition(condition, false, false, params, &mut rng)
+}
+
 fn check_condition(
     cond: LootCondition,
     has_silk_touch: bool,

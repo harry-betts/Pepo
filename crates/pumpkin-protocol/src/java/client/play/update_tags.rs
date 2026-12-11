@@ -144,7 +144,9 @@ impl ClientPacket for CUpdateTagsPlay<'_> {
                         .collect();
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 } else {
-                    p.write_list(values.1, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                    let ids =
+                        crate::java::multiversion::current_tag_ids(*version, registry_key, values.1);
+                    p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 }
             }
             for (key, ids) in extras {
@@ -156,7 +158,8 @@ impl ClientPacket for CUpdateTagsPlay<'_> {
                         .collect();
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 } else {
-                    p.write_list(ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                    let ids = crate::java::multiversion::current_tag_ids(*version, registry_key, ids);
+                    p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 }
             }
 

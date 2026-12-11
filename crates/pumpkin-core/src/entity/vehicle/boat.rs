@@ -614,6 +614,8 @@ impl EntityBase for BoatEntity {
         if let Some(chest) = &self.chest
             && was_alive
             && self.vehicle.entity.is_removed()
+            // since 26.4 the contents stay put without `entity_drops`
+            && self.vehicle.entity.world.load().level_info.load().game_rules.entity_drops
             && chest.claim_drops()
         {
             let world = self.vehicle.entity.world.load_full();

@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use pumpkin_data::block_properties::{
     DoubleBlockHalf, EastWall, HorizontalFacing, NorthWall, OakFenceGateLikeProperties as Gate,
-    OakDoorLikeProperties as Door, OakFenceLikeProperties as FenceLike, ResinBrickWallLikeProperties as Wall,
+    OakDoorLikeProperties as Door, OakFenceLikeProperties as FenceLike, SnowBrickWallLikeProperties as Wall,
     SouthWall,
     StairsShape, WestWall, WhiteWoolStairsLikeProperties as Stairs,
 };

@@ -88,7 +88,7 @@ impl EntityBase for SmallFireballEntity {
                 entity.get_entity().set_on_fire_for(5.0);
                 // vanilla `damageSources().fireball(this, owner)`
                 let owner = self.get_owner_entity();
-                if !entity.damage_with_context(
+                if entity.damage_with_context(
                     entity.as_ref(),
                     5.0,
                     pumpkin_data::damage::DamageType::FIREBALL,
@@ -96,6 +96,13 @@ impl EntityBase for SmallFireballEntity {
                     Some(self),
                     owner.as_deref(),
                 ) {
+                    crate::enchantment::EnchantmentHelper::do_post_attack_effects(
+                        entity.as_ref(),
+                        owner.as_deref(),
+                        Some(self),
+                        pumpkin_data::damage::DamageType::FIREBALL,
+                    );
+                } else {
                     entity.get_entity().fire_ticks.store(
                         remaining_fire_ticks,
                         std::sync::atomic::Ordering::Relaxed,

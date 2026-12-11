@@ -127,7 +127,7 @@ impl CustomNameImpl {
 impl DataComponentImpl for CustomNameImpl {
     fn write_data(&self) -> NbtTag {
         self.name
-            .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_3)
+            .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_4)
     }
     fn get_hash(&self) -> i32 {
         get_str_hash(self.name.clone().get_text().as_str()) as i32
@@ -175,7 +175,7 @@ impl ItemNameValue {
                 NbtTag::Compound(component)
             }
             Self::Component(component) => component
-                .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_3),
+                .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_4),
         }
     }
 
@@ -183,7 +183,7 @@ impl ItemNameValue {
         match self {
             Self::Translation(key) => get_str_hash(key) as i32,
             Self::Component(component) => {
-                get_str_hash(&component.to_json_for_version(&JavaMinecraftVersion::V_26_3)) as i32
+                get_str_hash(&component.to_json_for_version(&JavaMinecraftVersion::V_26_4)) as i32
             }
         }
     }
@@ -266,7 +266,7 @@ impl DataComponentImpl for LoreImpl {
         NbtTag::List(
             self.lines
                 .iter()
-                .map(|line| line.to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_3))
+                .map(|line| line.to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_4))
                 .collect(),
         )
     }
@@ -419,6 +419,7 @@ impl DataComponentImpl for CustomModelDataImpl {
 /// Vanilla `TooltipDisplay(hideTooltip, hiddenComponents)`.
 #[derive(Clone, Debug, Hash, PartialEq, Eq, Default)]
 pub struct TooltipDisplayImpl {
+    pub split_lines: bool,
     pub hide_tooltip: bool,
     /// Insertion-ordered set (vanilla `SequencedSet`).
     pub hidden_components: Vec<crate::data_component::DataComponent>,
@@ -435,6 +436,7 @@ impl TooltipDisplayImpl {
             }
         }
         Some(Self {
+            split_lines: compound.get_bool("split_lines").unwrap_or(true),
             hide_tooltip: compound.get_bool("hide_tooltip").unwrap_or(false),
             hidden_components,
         })
@@ -444,6 +446,9 @@ impl DataComponentImpl for TooltipDisplayImpl {
     fn write_data(&self) -> NbtTag {
         // the record codec omits fields equal to their defaults (false, empty set)
         let mut compound = NbtCompound::new();
+        if !self.split_lines {
+            compound.put_bool("split_lines", false);
+        }
         if self.hide_tooltip {
             compound.put_bool("hide_tooltip", true);
         }

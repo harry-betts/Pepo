@@ -108,7 +108,7 @@ fn bossbar_to_nbt(bar: &CustomBossbar) -> NbtCompound {
         "Name",
         bar.bossbar_data
             .title
-            .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_3),
+            .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_4),
     );
     c.put_bool("Visible", bar.visible);
     c.put_int("Value", bar.value);

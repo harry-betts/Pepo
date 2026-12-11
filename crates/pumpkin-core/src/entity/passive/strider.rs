@@ -44,7 +44,9 @@ impl StriderEntity {
         let strider = Self {
             mob_entity,
             ageable_data: AgeableData::default(),
-            steering: ItemBasedSteering::default(),
+            steering: ItemBasedSteering::new(
+                pumpkin_data::tracked_data::strider::DATA_BOOST_TIME,
+            ),
             suffocating: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(strider);
@@ -118,7 +120,7 @@ impl Mob for StriderEntity {
             self.get_entity(),
             self.mob_controlling_passenger(),
         );
-        self.steering.tick_boost();
+        self.steering.tick_boost(self.get_entity());
         let living = &self.mob_entity.living_entity;
         let factor = if self.is_suffocating() {
             0.35f32
@@ -250,12 +252,14 @@ impl Mob for StriderEntity {
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         self.write_ageable_nbt(nbt);
+        self.steering.save(nbt);
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         self.read_ageable_nbt(nbt);
         self.mob_entity
             .read_legacy_saddle(nbt.get_bool("Saddle") == Some(true));
+        self.steering.load(self.get_entity(), nbt);
     }
 
     fn get_ambient_sound(&self) -> Option<pumpkin_data::sound::Sound> {

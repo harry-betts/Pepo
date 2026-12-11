@@ -64,7 +64,9 @@ use crate::entity::mob::warden::WardenEntity;
 use crate::entity::mob::witch::WitchEntity;
 use crate::entity::mob::zoglin::ZoglinEntity;
 use crate::entity::mob::zombie::zombie_villager::ZombieVillagerEntity;
-use crate::entity::mob::zombie::{drowned::DrownedEntity, husk::HuskEntity, zombie::ZombieEntity};
+use crate::entity::mob::zombie::{
+    drowned::DrownedEntity, frostbite::FrostbiteEntity, husk::HuskEntity, zombie::ZombieEntity,
+};
 use crate::entity::mob::zombified_piglin::ZombifiedPiglinEntity;
 use crate::entity::passive::allay::AllayEntity;
 use crate::entity::passive::armadillo::ArmadilloEntity;
@@ -120,6 +122,7 @@ use crate::entity::projectile::experience_bottle::ExperienceBottleEntity;
 use crate::entity::projectile::eye_of_ender::EyeOfEnder;
 use crate::entity::projectile::fireball::FireballEntity;
 use crate::entity::projectile::firework_rocket::FireworkRocketEntity;
+use crate::entity::projectile::ice_ball::IceBallEntity;
 use crate::entity::projectile::lingering_potion::LingeringPotionEntity;
 use crate::entity::projectile::llama_spit::LlamaSpitEntity;
 use crate::entity::projectile::shulker_bullet::ShulkerBulletEntity;
@@ -154,6 +157,7 @@ pub fn from_type(
         id if id == EntityType::ZOMBIE.id => ZombieEntity::new(entity),
         id if id == EntityType::DROWNED.id => DrownedEntity::new(entity),
         id if id == EntityType::HUSK.id => HuskEntity::new(entity),
+        id if id == EntityType::FROSTBITE.id => FrostbiteEntity::new(entity),
         id if id == EntityType::ZOMBIE_VILLAGER.id => ZombieVillagerEntity::new(entity),
         id if id == EntityType::ZOMBIFIED_PIGLIN.id => ZombifiedPiglinEntity::new(entity),
 
@@ -265,6 +269,7 @@ pub fn from_type(
         id if id == EntityType::END_CRYSTAL.id => Arc::new(EndCrystalEntity::new(entity)),
         id if id == EntityType::ENDER_PEARL.id => Arc::new(EnderPearlEntity::new(entity)),
         id if id == EntityType::SNOWBALL.id => Arc::new(SnowballEntity::new(entity)),
+        id if id == EntityType::ICE_BALL.id => Arc::new(IceBallEntity::new(entity)),
         id if id == EntityType::EGG.id => Arc::new(EggEntity::new(entity)),
         id if id == EntityType::SILVERFISH.id => SilverfishEntity::new(entity),
         id if id == EntityType::SLIME.id => SlimeEntity::new(entity),
@@ -486,6 +491,7 @@ const NOT_ALLOWED_IN_PEACEFUL: &[&EntityType] = &[
     &EntityType::SKELETON,
     &EntityType::SLIME,
     &EntityType::SPIDER,
+    &EntityType::FROSTBITE,
     &EntityType::STRAY,
     &EntityType::VEX,
     &EntityType::VINDICATOR,
@@ -628,7 +634,7 @@ pub fn check_spawn_rules(
         return mob::MobEntity::check_animal_spawn_rules(world, pos, reason);
     }
 
-    if is(&EntityType::STRAY) {
+    if is(&EntityType::STRAY) || is(&EntityType::FROSTBITE) {
         // the sky position is probed from the position above the first non-powder-snow block starting at pos.above()
         let mut check_sky_pos = pos.up();
         while world.get_block(&check_sky_pos) == &pumpkin_data::Block::POWDER_SNOW {
@@ -643,6 +649,12 @@ pub fn check_spawn_rules(
             reason,
         ) {
             return false;
+        }
+        if world
+            .get_biome(pos)
+            .has_tag(&pumpkin_data::tag::WorldgenBiome::MINECRAFT_SPAWNS_COLD_VARIANTS_UNDERGROUND)
+        {
+            return true;
         }
         return reason.is_spawner() || world.can_see_sky(&check_sky_pos.down());
     }

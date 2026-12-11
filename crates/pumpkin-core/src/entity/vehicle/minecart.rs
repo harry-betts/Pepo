@@ -953,8 +953,10 @@ impl EntityBase for MinecartEntity {
             let world = self.vehicle.entity.world.load();
             let entity_drops = world.level_info.load().game_rules.entity_drops;
             let position = self.vehicle.entity.block_pos.load();
-            // vanilla `AbstractMinecartContainer.remove`: the contents drop on any destroying removal
+            // vanilla `AbstractMinecartContainer.remove`: the contents drop on a destroying removal; since 26.4
+            // only with `entity_drops` (MC-312690)
             if let Some(container) = self.container()
+                && entity_drops
                 && container.claim_drops()
             {
                 container.unpack_loot(&crate::world::loot::LootContextParameters {

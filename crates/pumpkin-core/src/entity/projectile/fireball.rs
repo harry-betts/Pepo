@@ -275,6 +275,12 @@ impl EntityBase for FireballEntity {
                 Some(self),
                 owner.as_deref(),
             );
+            crate::enchantment::EnchantmentHelper::do_post_attack_effects(
+                entity.as_ref(),
+                owner.as_deref(),
+                Some(self),
+                damage_type,
+            );
         }
 
         let hit_pos = hit.hit_pos();

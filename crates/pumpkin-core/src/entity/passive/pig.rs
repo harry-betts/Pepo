@@ -56,7 +56,9 @@ impl PigEntity {
         let pig = Self {
             mob_entity,
             ageable_data: crate::entity::ageable::AgeableData::default(),
-            steering: ItemBasedSteering::default(),
+            steering: ItemBasedSteering::new(
+                pumpkin_data::tracked_data::pig::DATA_BOOST_TIME,
+            ),
             variant: AtomicU8::new(variant.id()),
             sound_variant: AtomicU8::new(PigSoundVariant::Classic as u8),
         };
@@ -177,7 +179,7 @@ impl Mob for PigEntity {
     /// at `movementSpeed * 0.225 * boostFactor`.
     fn server_ridden_travel(&self, caller: &dyn EntityBase, _rider: &Player) -> bool {
         crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
-        self.steering.tick_boost();
+        self.steering.tick_boost(self.get_entity());
         let living = &self.mob_entity.living_entity;
         let speed = (living.get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED)
             * 0.225
@@ -331,11 +333,13 @@ impl Mob for PigEntity {
             "sound_variant",
             format!("minecraft:{}", sound_variant.to_name()),
         );
+        self.steering.save(nbt);
     }
 
     fn mob_read_nbt(&self, nbt: &NbtCompound) {
         self.mob_entity
             .read_legacy_saddle(nbt.get_bool("Saddle") == Some(true));
+        self.steering.load(self.get_entity(), nbt);
         if let Some(variant_str) = nbt.get_string("variant")
             && let Some(id) =
                 self.resolve_dynamic_raw_id("minecraft:pig_variant", variant_str, |n| {

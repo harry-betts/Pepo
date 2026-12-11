@@ -9,7 +9,10 @@ use crate::command::argument_builder::{ArgumentBuilder, argument, command, liter
 use crate::command::argument_types::core::bool::BoolArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
-use crate::command::argument_types::resource::{MOB_EFFECT_ARGUMENT, ResourceArgument};
+use crate::command::argument_types::resource_or_tag::{
+    MOB_EFFECT_REGISTRY, ResourceOrTag, ResourceOrTagArgument,
+};
+use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
@@ -25,19 +28,43 @@ const ERROR_NOT_PLAYER: CommandErrorType<0> = CommandErrorType::new(
     translation::java::PERMISSIONS_REQUIRES_PLAYER,
 );
 
-const ERROR_GIVE_FAILED: CommandErrorType<0> = CommandErrorType::new(
-    translation::java::COMMANDS_EFFECT_GIVE_FAILED,
-    translation::java::COMMANDS_EFFECT_GIVE_FAILED,
+const ERROR_NO_EFFECTS: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::COMMANDS_EFFECT_NO_EFFECTS,
+    translation::java::COMMANDS_EFFECT_NO_EFFECTS,
 );
+
+const ERROR_GIVE_FAILED: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_EFFECT_GIVE_FAILED_SINGLE,
+    translation::java::COMMANDS_EFFECT_GIVE_FAILED_SINGLE,
+);
+
+const ERROR_GIVE_FAILED_MULTIPLE: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::COMMANDS_EFFECT_GIVE_FAILED_MULTIPLE,
+    translation::java::COMMANDS_EFFECT_GIVE_FAILED_MULTIPLE,
+);
+
+fn get_mob_effect(
+    context: &CommandContext,
+) -> Result<&'static pumpkin_data::effect::StatusEffect, CommandSyntaxError> {
+    let effect = context.get_argument::<ResourceOrTag>("effect")?;
+    effect
+        .mob_effect()
+        .ok_or_else(|| ERROR_NO_EFFECTS.create_without_context())
+}
 
 const ERROR_CLEAR_EVERYTHING_FAILED: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_FAILED,
     translation::java::COMMANDS_EFFECT_CLEAR_EVERYTHING_FAILED,
 );
 
-const ERROR_CLEAR_SPECIFIC_FAILED: CommandErrorType<0> = CommandErrorType::new(
-    translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_FAILED,
-    translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_FAILED,
+const ERROR_CLEAR_SPECIFIC_FAILED: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_FAILED_SINGLE,
+    translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_FAILED_SINGLE,
+);
+
+const ERROR_CLEAR_SPECIFIC_FAILED_MULTIPLE: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_FAILED_MULTIPLE,
+    translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_FAILED_MULTIPLE,
 );
 
 #[derive(Clone, Copy)]
@@ -56,7 +83,7 @@ struct GiveExecutor {
 impl CommandExecutor for GiveExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_entities(context, "targets")?;
-        let effect = ResourceArgument::get_mob_effect(context, "effect")?;
+        let effect = get_mob_effect(context)?;
 
         // Vanilla `computeDurationInTicks`: an instantaneous effect takes the given number as ticks (default 1).
         let instantaneous = effect == &StatusEffect::SATURATION
@@ -126,14 +153,16 @@ impl CommandExecutor for GiveExecutor {
             }
         }
 
-        let translation_name = TextComponent::translate_cross(
-            effect.translation_key.to_string(),
-            effect.translation_key.to_string(),
-            [],
-        );
-
         let Some(succeeded) = succeeded else {
-            return Err(ERROR_GIVE_FAILED.create_without_context());
+            let effect_count = TextComponent::text("1");
+            return Err(if let [target] = targets.as_slice() {
+                ERROR_GIVE_FAILED.create_without_context(effect_count, target.get_display_name())
+            } else {
+                ERROR_GIVE_FAILED_MULTIPLE.create_without_context(
+                    effect_count,
+                    TextComponent::text(targets.len().to_string()),
+                )
+            });
         };
 
         if successes == 1 {
@@ -142,9 +171,8 @@ impl CommandExecutor for GiveExecutor {
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_SINGLE,
                     [
-                        translation_name,
+                        TextComponent::text(successes.to_string()),
                         succeeded.get_display_name(),
-                        TextComponent::text((duration_ticks / 20).to_string()),
                     ],
                 ),
                 true,
@@ -155,9 +183,8 @@ impl CommandExecutor for GiveExecutor {
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_MULTIPLE,
                     translation::java::COMMANDS_EFFECT_GIVE_SUCCESS_MULTIPLE,
                     [
-                        translation_name,
                         TextComponent::text(successes.to_string()),
-                        TextComponent::text((duration_ticks / 20).to_string()),
+                        TextComponent::text(successes.to_string()),
                     ],
                 ),
                 true,
@@ -251,7 +278,7 @@ impl CommandExecutor for ClearExecutor {
                 Ok(succeeded_clears)
             }
             ClearMode::TargetsSpecific => {
-                let effect = ResourceArgument::get_mob_effect(context, "effect")?;
+                let effect = get_mob_effect(context)?;
                 let mut succeeded_clears = 0;
                 let mut succeeded = None;
                 for target in &targets {
@@ -270,7 +297,12 @@ impl CommandExecutor for ClearExecutor {
                 }
 
                 let Some(succeeded) = succeeded else {
-                    return Err(ERROR_CLEAR_SPECIFIC_FAILED.create_without_context());
+                    return Err(if let [target] = targets.as_slice() {
+                        ERROR_CLEAR_SPECIFIC_FAILED.create_without_context(target.get_display_name())
+                    } else {
+                        ERROR_CLEAR_SPECIFIC_FAILED_MULTIPLE
+                            .create_without_context(TextComponent::text(targets.len().to_string()))
+                    });
                 };
 
                 if succeeded_clears == 1 {
@@ -279,11 +311,7 @@ impl CommandExecutor for ClearExecutor {
                             translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_SUCCESS_SINGLE,
                             translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_SUCCESS_SINGLE,
                             [
-                                TextComponent::translate_cross(
-                                    effect.translation_key,
-                                    effect.translation_key,
-                                    [],
-                                ),
+                                TextComponent::text(succeeded_clears.to_string()),
                                 succeeded.get_display_name(),
                             ],
                         ),
@@ -295,11 +323,7 @@ impl CommandExecutor for ClearExecutor {
                             translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_SUCCESS_MULTIPLE,
                             translation::java::COMMANDS_EFFECT_CLEAR_SPECIFIC_SUCCESS_MULTIPLE,
                             [
-                                TextComponent::translate_cross(
-                                    effect.translation_key,
-                                    effect.translation_key,
-                                    [],
-                                ),
+                                TextComponent::text(succeeded_clears.to_string()),
                                 TextComponent::text(succeeded_clears.to_string()),
                             ],
                         ),
@@ -365,7 +389,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
 
     let give_node = literal("give").then(
         argument("targets", EntityArgumentType::Entities).then(
-            argument("effect", MOB_EFFECT_ARGUMENT.clone())
+            argument("effect", ResourceOrTagArgument(MOB_EFFECT_REGISTRY.clone()))
                 .executes(GiveExecutor {
                     duration: Duration::Default,
                     has_amplifier: false,
@@ -382,7 +406,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             argument("targets", EntityArgumentType::Entities)
                 .executes(ClearExecutor(ClearMode::TargetsAll))
                 .then(
-                    argument("effect", MOB_EFFECT_ARGUMENT.clone())
+                    argument("effect", ResourceOrTagArgument(MOB_EFFECT_REGISTRY.clone()))
                         .executes(ClearExecutor(ClearMode::TargetsSpecific)),
                 ),
         );

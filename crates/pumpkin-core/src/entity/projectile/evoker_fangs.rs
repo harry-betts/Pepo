@@ -88,7 +88,7 @@ impl EntityBase for EvokerFangsEntity {
                         } else {
                             DamageType::MAGIC
                         };
-                        let _ = cand.damage_with_context(
+                        let damaged = cand.damage_with_context(
                             cand.as_ref(),
                             6.0,
                             damage_type,
@@ -97,6 +97,14 @@ impl EntityBase for EvokerFangsEntity {
                             owner.as_ref().map(|_| entity as &dyn EntityBase),
                             owner.as_deref(),
                         );
+                        if damaged && let Some(owner) = owner.as_deref() {
+                            crate::enchantment::EnchantmentHelper::do_post_attack_effects(
+                                cand.as_ref(),
+                                Some(owner),
+                                Some(self),
+                                DamageType::INDIRECT_MAGIC,
+                            );
+                        }
                     }
                 }
             }

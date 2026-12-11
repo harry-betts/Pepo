@@ -1,6 +1,6 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use pumpkin_data::registry::{REGISTRY_V_26_3, RegistryEntryData};
+use pumpkin_data::registry::{REGISTRY_V_26_4, RegistryEntryData};
 use pumpkin_protocol::KnownPack;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -10,7 +10,7 @@ type VanillaEntries = HashMap<&'static str, &'static [u8]>;
 /// The vanilla synced registries by id and entry name (both without `minecraft:`), indexed once
 /// and borrowing the static data.
 static VANILLA_REGISTRIES: LazyLock<HashMap<&'static str, VanillaEntries>> = LazyLock::new(|| {
-    REGISTRY_V_26_3
+    REGISTRY_V_26_4
         .iter()
         .map(|registry| {
             let id = registry.registry_id;

@@ -310,6 +310,9 @@ impl JavaClient {
 
                     player.living_entity.clear_active_hand();
                 }
+                Status::CancelUseItem => {
+                    player.living_entity.clear_active_hand();
+                }
                 Status::SwapItem => {
                     if !player.is_spectator() {
                         player.swap_item();

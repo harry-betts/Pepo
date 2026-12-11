@@ -1,10 +1,11 @@
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockStateId, FacingExt,
-    block_properties::AmethystClusterLikeProperties,
+    block_properties::IceCrystalLikeProperties,
     fluid::Fluid,
     sound::{Sound, SoundCategory},
 };
 use pumpkin_macros::pumpkin_block;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 
 use crate::block::{
@@ -51,6 +52,7 @@ impl BlockMetadata for AmethystBlock {
             BlockId::MEDIUM_AMETHYST_BUD,
             BlockId::LARGE_AMETHYST_BUD,
             BlockId::AMETHYST_CLUSTER,
+            BlockId::ICE_CRYSTAL,
         ]
         .into()
     }
@@ -58,11 +60,13 @@ impl BlockMetadata for AmethystBlock {
 
 impl BlockBehaviour for AmethystBlock {
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
-        chime_on_hit(&args);
+        if args.block != &Block::ICE_CRYSTAL {
+            chime_on_hit(&args);
+        }
     }
 
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
-        let mut props = AmethystClusterLikeProperties::from_state_id(args.block.default_state.id);
+        let mut props = IceCrystalLikeProperties::from_state_id(args.block.default_state.id);
         props.facing = args.direction.opposite().to_facing();
         props.waterlogged = args.replacing.water_source();
         props.to_state_id(args.block)
@@ -81,7 +85,7 @@ impl BlockBehaviour for AmethystBlock {
         &self,
         args: GetStateForNeighborUpdateArgs<'_>,
     ) -> BlockStateId {
-        let props = AmethystClusterLikeProperties::from_state_id(args.state_id);
+        let props = IceCrystalLikeProperties::from_state_id(args.state_id);
         if props.waterlogged {
             args.world.schedule_fluid_tick(
                 &Fluid::WATER,
@@ -96,7 +100,7 @@ impl BlockBehaviour for AmethystBlock {
 
 impl WallMountedBlock for AmethystBlock {
     fn get_direction(&self, state_id: BlockStateId, _block: &Block) -> BlockDirection {
-        let props = AmethystClusterLikeProperties::from_state_id(state_id);
+        let props = IceCrystalLikeProperties::from_state_id(state_id);
         props.facing.to_block_direction()
     }
 }
@@ -121,15 +125,15 @@ impl BlockBehaviour for BuddingAmethystBlock {
                 if can_cluster_grow_at_state(relative_block, relative_state_id) {
                     Some((&Block::SMALL_AMETHYST_BUD, relative_block == &Block::WATER))
                 } else if relative_block == &Block::SMALL_AMETHYST_BUD {
-                    let props = AmethystClusterLikeProperties::from_state_id(relative_state_id);
+                    let props = IceCrystalLikeProperties::from_state_id(relative_state_id);
                     (props.facing == grow_direction.to_facing())
                         .then_some((&Block::MEDIUM_AMETHYST_BUD, props.waterlogged))
                 } else if relative_block == &Block::MEDIUM_AMETHYST_BUD {
-                    let props = AmethystClusterLikeProperties::from_state_id(relative_state_id);
+                    let props = IceCrystalLikeProperties::from_state_id(relative_state_id);
                     (props.facing == grow_direction.to_facing())
                         .then_some((&Block::LARGE_AMETHYST_BUD, props.waterlogged))
                 } else if relative_block == &Block::LARGE_AMETHYST_BUD {
-                    let props = AmethystClusterLikeProperties::from_state_id(relative_state_id);
+                    let props = IceCrystalLikeProperties::from_state_id(relative_state_id);
                     (props.facing == grow_direction.to_facing())
                         .then_some((&Block::AMETHYST_CLUSTER, props.waterlogged))
                 } else {
@@ -137,7 +141,7 @@ impl BlockBehaviour for BuddingAmethystBlock {
                 };
 
             if let Some((next_stage, waterlogged)) = next_stage_and_water {
-                let mut target_props = AmethystClusterLikeProperties::default(next_stage);
+                let mut target_props = IceCrystalLikeProperties::default(next_stage);
                 target_props.facing = grow_direction.to_facing();
                 target_props.waterlogged = waterlogged;
                 let target_state_id = target_props.to_state_id(next_stage);

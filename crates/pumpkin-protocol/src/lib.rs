@@ -339,6 +339,9 @@ pub struct StatusResponse {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub enforce_secure_chat: bool,
+    /// Contact details for the server operator. (Optional)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact: Option<String>,
 }
 impl StatusResponse {
     /// Serialises like vanilla's `ServerStatus` codec: an unstyled text component
