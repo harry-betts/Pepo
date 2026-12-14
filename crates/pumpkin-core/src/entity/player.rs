@@ -2241,6 +2241,31 @@ impl Player {
         }
     }
 
+    /// The game event of vanilla `LivingEntity.onEquipItem`: `Player.doesEmitEquipEvent` limits it to the armor slots;
+    /// an item without the `equippable` component (or none) counts as `unequip`.
+    pub fn emit_equip_event(&self, slot: &EquipmentSlot, equippable: bool) {
+        if self.is_spectator()
+            || !(*slot == EquipmentSlot::FEET
+                || *slot == EquipmentSlot::LEGS
+                || *slot == EquipmentSlot::CHEST
+                || *slot == EquipmentSlot::HEAD)
+        {
+            return;
+        }
+        let event = if equippable {
+            pumpkin_data::game_event::GameEvent::Equip
+        } else {
+            pumpkin_data::game_event::GameEvent::Unequip
+        };
+        self.world().emit_game_event_with_context(
+            event.name(),
+            self.living_entity.entity.pos.load(),
+            &crate::world::game_event::GameEventContext {
+                source_entity: Some(self),
+            },
+        );
+    }
+
     /// Broadcasts the equipment behind a changed player screen slot (armor, offhand, held hotbar slot)
     pub fn sync_screen_slot_equipment(&self, screen_slot: usize, stack: &ItemStack) {
         if let Some(slot) =
@@ -10535,6 +10560,7 @@ impl InventoryPlayer for Player {
                 &self.position(),
             );
         }
+        self.emit_equip_event(slot, stack.get_data_component::<EquippableImpl>().is_some());
     }
 
     fn enqueue_hand_swap(&self, main: &ItemStack, off: &ItemStack) {
