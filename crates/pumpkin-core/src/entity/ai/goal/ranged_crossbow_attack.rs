@@ -55,15 +55,14 @@ impl RangedCrossbowAttackGoal {
     }
 
     fn is_holding_crossbow(mob: &dyn Mob) -> bool {
-        let equipment_guard = mob
+        let equipment = mob
             .get_mob_entity()
             .living_entity
             .entity_equipment
-            .try_lock();
-        equipment_guard.is_ok_and(|equipment| {
-            equipment.get(&EquipmentSlot::MAIN_HAND).item.id == Item::CROSSBOW.id
-                || equipment.get(&EquipmentSlot::OFF_HAND).item.id == Item::CROSSBOW.id
-        })
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        equipment.get(&EquipmentSlot::MAIN_HAND).item.id == Item::CROSSBOW.id
+            || equipment.get(&EquipmentSlot::OFF_HAND).item.id == Item::CROSSBOW.id
     }
 
     fn shoot(mob: &dyn Mob, target: &Arc<dyn EntityBase>) {
@@ -75,15 +74,15 @@ impl RangedCrossbowAttackGoal {
         let target_entity = target.get_entity();
         let target_pos = target_entity.pos.load();
 
-        let equipment_guard = mob
-            .get_mob_entity()
-            .living_entity
-            .entity_equipment
-            .try_lock();
-        let weapon_opt = equipment_guard
-            .as_ref()
-            .ok()
-            .map(|eq| eq.get(&EquipmentSlot::MAIN_HAND));
+        // the stack is copied and the lock released before the arrow is built
+        let weapon_opt = Some(
+            mob.get_mob_entity()
+                .living_entity
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&EquipmentSlot::MAIN_HAND),
+        );
 
         let arrow_entity = Entity::new(world.clone(), mob_pos, &EntityType::ARROW);
         let projectile = ItemStack::new(1, &Item::ARROW);
@@ -245,11 +244,9 @@ impl Goal for RangedCrossbowAttackGoal {
                         .get_mob_entity()
                         .living_entity
                         .entity_equipment
-                        .try_lock()
-                        .map_or_else(
-                            |_| ItemStack::EMPTY.clone(),
-                            |eq| eq.get(&EquipmentSlot::MAIN_HAND),
-                        );
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .get(&EquipmentSlot::MAIN_HAND);
                     mob.get_mob_entity().living_entity.set_active_hand(
                         Hand::Right,
                         stack,

@@ -355,14 +355,21 @@ impl EndermanEntity {
     }
 
     pub fn is_player_staring(&self, player: &Player) -> bool {
-        let equipment = player.living_entity.entity_equipment.try_lock();
-        if let Ok(equipment) = equipment
-            && let Some(head_stack) = equipment.equipment.get(&EquipmentSlot::HEAD)
-            && !head_stack.is_empty()
-            && head_stack
-                .item
-                .has_tag(&tag::Item::MINECRAFT_GAZE_DISGUISE_EQUIPMENT)
-        {
+        // a blocking lock: a busy lock must not read as "no carved pumpkin"
+        let disguised = player
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .equipment
+            .get(&EquipmentSlot::HEAD)
+            .is_some_and(|head_stack| {
+                !head_stack.is_empty()
+                    && head_stack
+                        .item
+                        .has_tag(&tag::Item::MINECRAFT_GAZE_DISGUISE_EQUIPMENT)
+            });
+        if disguised {
             return false;
         }
 

@@ -315,16 +315,19 @@ impl CreakingEntity {
     fn is_player_disguised(player: &Player) -> bool {
         use pumpkin_data::tag::{self, Taggable};
 
-        let equipment = player.living_entity.entity_equipment.try_lock();
-        if let Ok(equipment) = equipment
-            && let Some(head_stack) = equipment.equipment.get(&EquipmentSlot::HEAD)
-            && !head_stack.is_empty()
-        {
-            return head_stack
-                .item
-                .has_tag(&tag::Item::MINECRAFT_GAZE_DISGUISE_EQUIPMENT);
-        }
-        false
+        player
+            .living_entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .equipment
+            .get(&EquipmentSlot::HEAD)
+            .is_some_and(|head_stack| {
+                !head_stack.is_empty()
+                    && head_stack
+                        .item
+                        .has_tag(&tag::Item::MINECRAFT_GAZE_DISGUISE_EQUIPMENT)
+            })
     }
 
     pub fn check_can_move(&self) -> bool {

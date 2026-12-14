@@ -4230,20 +4230,23 @@ impl Entity {
             return true;
         };
 
-        if let Ok(equipment) = living.entity_equipment.try_lock() {
-            for (slot, stack) in &equipment.equipment {
-                if (*slot == EquipmentSlot::HEAD
-                    || *slot == EquipmentSlot::CHEST
-                    || *slot == EquipmentSlot::LEGS
-                    || *slot == EquipmentSlot::FEET)
-                    && stack
-                        .get_item()
-                        .has_tag(&tag::Item::MINECRAFT_FREEZE_IMMUNE_WEARABLES)
-                {
-                    return false;
-                }
+        let equipment = living
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (slot, stack) in &equipment.equipment {
+            if (*slot == EquipmentSlot::HEAD
+                || *slot == EquipmentSlot::CHEST
+                || *slot == EquipmentSlot::LEGS
+                || *slot == EquipmentSlot::FEET)
+                && stack
+                    .get_item()
+                    .has_tag(&tag::Item::MINECRAFT_FREEZE_IMMUNE_WEARABLES)
+            {
+                return false;
             }
         }
+        drop(equipment);
 
         true
     }
