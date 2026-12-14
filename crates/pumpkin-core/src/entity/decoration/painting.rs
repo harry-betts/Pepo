@@ -251,7 +251,10 @@ impl PaintingEntity {
         });
 
         if !is_creative {
-            world.drop_stack(&entity.block_pos.load(), ItemStack::new(1, &Item::PAINTING));
+            // vanilla `Painting.dropItem` -> `HangingEntity.spawnAtLocation`: at the painting, 0.15 in front of it
+            let index = entity.data.load(Ordering::Relaxed) as u8;
+            let facing = BlockDirection::from_index(index).unwrap_or(BlockDirection::South);
+            super::spawn_hanging_drop(entity, facing, ItemStack::new(1, &Item::PAINTING));
         }
 
         entity.remove();
