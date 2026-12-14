@@ -940,6 +940,83 @@ impl PiglinEntity {
                     }
                 }
             }
+        } else {
+            self.retaliate(&world, attacker.as_ref());
+        }
+    }
+
+    /// `PiglinAi.maybeRetaliate` for a player: the piglin and every adult piglin around it get angry at the attacker
+    /// (`broadcastAngerTarget`). Vanilla reads the others from the `NEARBY_ADULT_PIGLINS` memory (the living entities in
+    /// the follow range box at the last sensor scan, walls do not matter); here they are looked up at the hit.
+    fn retaliate(&self, world: &World, attacker: &dyn EntityBase) {
+        let attacker_entity = attacker.get_entity();
+        if attacker_entity.entity_type.id != EntityType::PLAYER.id || self.avoid.is_set() {
+            return;
+        }
+        let Some(player) = world.get_player_by_uuid(attacker_entity.entity_uuid) else {
+            return;
+        };
+        if !Self::anger_conditions().test(world, Some(self), player.as_ref()) {
+            return;
+        }
+        // `BehaviorUtils.isOtherTargetMuchFurtherAwayThanCurrentAttackTarget(piglin, target, 4.0)`
+        let pos = self.get_entity().pos.load();
+        if let Some(current) = self.mob_entity.get_target() {
+            let to_current = pos.squared_distance_to_vec(&current.get_entity().pos.load());
+            let to_attacker = pos.squared_distance_to_vec(&attacker_entity.pos.load());
+            if to_attacker > to_current + 4.0 * 4.0 {
+                return;
+            }
+        }
+        let range = self
+            .mob_entity
+            .living_entity
+            .get_attribute_value(&Attributes::FOLLOW_RANGE);
+        let search = self.get_entity().bounding_box.load().expand_all(range);
+        let own_id = self.get_entity().entity_id;
+        let others = world.get_entities_at_box(&search);
+        let others = others.iter().filter_map(|other| {
+            let piglin = other.cast_any().downcast_ref::<Self>()?;
+            let entity = piglin.get_entity();
+            (entity.entity_id != own_id && entity.is_alive() && piglin.is_adult()).then_some(piglin)
+        });
+        if world.level_info.load().game_rules.universal_anger {
+            // `setAngerTargetToNearestTargetablePlayerIfFound` and `broadcastUniversalAnger`
+            let target = self.nearest_visible_player().unwrap_or_else(|| player.clone());
+            self.set_anger_target(world, &target);
+            for piglin in others {
+                if let Some(target) = piglin.nearest_visible_player() {
+                    piglin.set_anger_target(world, &target);
+                }
+            }
+        } else {
+            self.set_anger_target(world, &player);
+            for piglin in others {
+                // `setAngerTargetIfCloserThanCurrent`
+                let other_pos = piglin.get_entity().pos.load();
+                let current = piglin.angry_at().and_then(|id| world.get_player_by_uuid(id));
+                let keeps_current = current.is_some_and(|current| {
+                    other_pos.squared_distance_to_vec(&current.position())
+                        <= other_pos.squared_distance_to_vec(&player.position())
+                });
+                if !keeps_current {
+                    piglin.set_anger_target(world, &player);
+                }
+            }
+        }
+    }
+
+    /// `Sensor.isEntityAttackableIgnoringLineOfSight`.
+    fn anger_conditions() -> TargetPredicate {
+        TargetPredicate::create_attackable()
+            .set_base_max_distance(PiglinAi::PLAYER_ANGER_RANGE)
+            .ignore_visibility()
+    }
+
+    /// `PiglinAi.setAngerTarget`.
+    fn set_anger_target(&self, world: &World, target: &Arc<Player>) {
+        if Self::anger_conditions().test(world, Some(self), target.as_ref()) {
+            self.set_angry_at(Some((target.gameprofile.id, PiglinAi::ANGER_DURATION)));
         }
     }
 
