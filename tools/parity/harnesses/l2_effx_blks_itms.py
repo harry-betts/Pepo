@@ -424,6 +424,10 @@ def blks02g_sculk_damage_diag(S):
     state every tick (expected reaction: distance delay after the event)."""
     S.rules(**RULES)
     S.near_events = 60
+    # the third sensor stands 44 blocks east: outside the default +-32 forced area vanilla's first setup pass still wrote it (the
+    # border chunks of a forced area are loaded there) while Pumpkin's refused it, so it reached the Pumpkin bot as a block
+    # update of the second pass and the vanilla bot as chunk data
+    S.extent = (-32, -32, 64, 32)
     bot = S.bot("Bg", 0.5, 0, -10.5, yaw=0, gamemode="creative")
     for k in range(3):
         S.fill(20 * k - 2, -1, -2, 20 * k + 8, -1, 8, "stone")
