@@ -367,17 +367,17 @@ impl ItemFrameEntity {
             return;
         }
 
-        // vanilla `spawnAtLocation`: the item entity starts at the frame's own position (no `popResource` offsets); the
-        // drop chance is drawn from the level random
+        // vanilla `HangingEntity.spawnAtLocation`: the item entity starts 0.15 in front of the frame (no `popResource`
+        // offsets); the drop chance is drawn from the level random
         if with_frame {
-            self.entity.spawn_at_location(self.get_frame_item_stack_with_data());
+            super::spawn_hanging_drop(&self.entity, self.get_facing(), self.get_frame_item_stack_with_data());
         }
 
         if !item_stack.is_empty() {
             self.remove_framed_map(&item_stack);
             let drop_chance = self.item_drop_chance.load();
             if self.entity.world.load().random_float() < drop_chance {
-                self.entity.spawn_at_location(item_stack);
+                super::spawn_hanging_drop(&self.entity, self.get_facing(), item_stack);
             }
         }
     }

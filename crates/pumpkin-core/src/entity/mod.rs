@@ -2716,7 +2716,6 @@ impl Entity {
             return Collision::free(movement);
         }
 
-        let mut adjusted_movement = movement;
         let mut supporting = None;
         let mut vertical = false;
 
@@ -2770,7 +2769,7 @@ impl Entity {
             }
             resolved.set_axis(axis, amount);
         }
-        adjusted_movement = resolved;
+        let adjusted_movement = resolved;
 
         // Vanilla `checkSupportingBlock` runs after the move: among the blocks under the moved box the one nearest
         // to the entity (not the first one the sweep touched) supports it (an item sliding off ice onto stone).

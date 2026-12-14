@@ -7,6 +7,31 @@ pub mod leash_knot;
 pub mod mannequin;
 pub mod painting;
 
+/// Vanilla `HangingEntity.spawnAtLocation`: the drop of a hanging entity starts 0.15 in front of it (the entity itself sits
+/// on the wall face, where the item's box would overlap the wall and be pushed out as an item inside a block).
+pub(crate) fn spawn_hanging_drop(
+    entity: &crate::entity::Entity,
+    facing: pumpkin_data::BlockDirection,
+    stack: pumpkin_data::item_stack::ItemStack,
+) {
+    if stack.is_empty() {
+        return;
+    }
+    let world = entity.world.load();
+    let step = facing.to_offset();
+    let pos = entity.pos.load();
+    let pos = pumpkin_util::math::vector3::Vector3::new(
+        pos.x + f64::from(step.x as f32 * 0.15),
+        pos.y,
+        pos.z + f64::from(step.z as f32 * 0.15),
+    );
+    let item = crate::entity::item::ItemEntity::new(
+        crate::entity::Entity::new(world.clone(), pos, &pumpkin_data::entity::EntityType::ITEM),
+        stack,
+    );
+    world.spawn_entity(std::sync::Arc::new(item));
+}
+
 /// Vanilla `HangingEntity.setDirection`: a horizontal direction sets yaw to `get2DDataValue() * 90` (south 0, west 90,
 /// north 180, east 270) and pitch 0, a vertical one pitch `-90 * step` (down +90, up -90) and yaw 0.
 /// `facing` is the `BlockDirection` index (0 down, 1 up, 2 north, 3 south, 4 west, 5 east).
