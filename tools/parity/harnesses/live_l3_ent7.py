@@ -174,8 +174,8 @@ def mob26h_active_raid(S):
     S.cmd('execute positioned {x0} {y0} {z0} store result entity %s Rotation[1] float 1 if entity @e[type=player,distance=..80,nbt={active_effects:[{id:"minecraft:raid_omen"}]}]' % U(ps), tick=150)
     S.record(ps, "Rotation[1]", mode="final", tol=0.0, reason="Bad Omen turned into Raid Omen in the village")
     S.watch(bot, None, events=("boss_event",), event_ignore=("uuid", "id"),
-            event_known=(('"progress": NaN', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
-                         ('"progress": 1.0', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
+            event_known=(('"progress": NaN', "D1: whether the first wave lands on far terrain and is dropped (NaN, then the next wave's 1.0; D192)"),
+                         ('"progress": 1.0', "D1: whether the first wave lands on far terrain and is dropped (NaN, then the next wave's 1.0; D192)"),
                          ("at tick 103", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
                          ("at tick 104", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),
                          ("at tick 105", "D1: a raider is first hurt (the bar drops below 1) on a random tick after the wave spawned at 1021: vanilla runs gave 0.982 at 1088, 0.976 at 1097 / 1098, 0.972 at 1085"),

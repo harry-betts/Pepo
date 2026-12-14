@@ -701,13 +701,20 @@ impl Raid {
         let living_health = self.get_health_of_living_raiders(world);
         // no guard: with no raider health counted yet vanilla divides 0 by 0 and sends NaN (`Mth.clamp` keeps it)
         let progress = (living_health / self.total_health).clamp(0.0, 1.0);
+        // vanilla `ServerBossEvent.setProgress` sends when `progress != this.progress`: a NaN is sent again on every call
+        let resend = progress != self.sent_health;
         self.bossbar.health = progress;
-        self.push_bossbar_state(world);
+        self.send_bossbar_state(world, resend);
     }
 
-    /// Sends the bar's current progress and title to the players in the raid.
+    /// Sends the bar's progress and title to the players in the raid when they changed since the last send (a NaN
+    /// progress that is still NaN counts as unchanged: no `setProgress` call ran).
     fn push_bossbar_state(&mut self, world: &World) {
-        let health_changed = self.bossbar.health != self.sent_health;
+        self.send_bossbar_state(world, false);
+    }
+
+    fn send_bossbar_state(&mut self, world: &World, force_health: bool) {
+        let health_changed = force_health || self.bossbar.health.to_bits() != self.sent_health.to_bits();
         let title_changed = self.bossbar.title != self.sent_title;
         if !health_changed && !title_changed {
             return;

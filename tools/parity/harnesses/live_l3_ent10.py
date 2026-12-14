@@ -48,8 +48,11 @@ def entity05_tempt(S):
 
 def entity05_avoid_zombie(S):
     """ENTITY-05: `AvoidEntityGoal` (villager avoids a zombie within 8 blocks, speed 0.5 / 0.5; the flee point is a random position away,
-    D1): a NoAI zombie 3 blocks from an AI villager. After 40 ticks the villager is more than 5 blocks from the zombie on both servers
-    (probe, strict), and a control villager 12 blocks from the zombie did not flee (stays within 2 blocks of its start: probe)."""
+    D1): a NoAI zombie 3 blocks from an AI villager. At tick 60 the villager is more than 5 blocks from the zombie on both servers
+    (probe, strict), and a control villager 15 blocks from the zombie did not come closer than 12 (probe). The panic starts after the
+    villager's first hostile scan (`Sensor`: a random first tick within the 20 tick scan rate, D1: vanilla fled from tick 13, Pumpkin from
+    tick 22 in one run pair), and the flee point is random, so at tick 40 a late, sideways flight could still be within 5 blocks; by tick 60
+    every flight has run at least 35 ticks (about 9 blocks)."""
     S.rules(difficulty="normal", **NIGHT)
     _arena(S)
     S.bot("Av", 0.5, 0, -8.5, yaw=0, gamemode="spectator")
@@ -57,8 +60,8 @@ def entity05_avoid_zombie(S):
     v = S.summon("villager", 0.5, 0, 13.5, HOLD + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"av_v_{S.idx}")
     far = S.summon("villager", 10.5, 0, 22.5, HOLD + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"av_far_{S.idx}")
     p0, p1 = probe(S, 0, x=-6.5, z=-6.5), probe(S, 1, x=-6.5, z=-6.5)
-    S.cmd(H + f"execute as {U(z)} at @s store success entity {U(p0)} AbsorptionAmount float 1 unless entity @e[type=villager,distance=..5]", tick=40)
-    S.cmd(H + f"execute as {U(z)} at @s store success entity {U(p1)} AbsorptionAmount float 1 if entity @e[type=villager,distance=12..]", tick=40)
+    S.cmd(H + f"execute as {U(z)} at @s store success entity {U(p0)} AbsorptionAmount float 1 unless entity @e[type=villager,distance=..5]", tick=60)
+    S.cmd(H + f"execute as {U(far)} at @s store success entity {U(p1)} AbsorptionAmount float 1 unless entity @e[type=zombie,distance=..12]", tick=60)
     S.record(p0, "AbsorptionAmount", mode="final")
     S.record(p1, "AbsorptionAmount", mode="final")
     L.must_true(S, p0)
@@ -201,8 +204,8 @@ def _village_for_raid(S):
     return bot
 
 
-_D192 = (('"progress": NaN', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"),
-         ('"progress": 1.0', "D192: vanilla broadcasts progress NaN then 1.0 in the wave spawn tick; Pumpkin does not (DRAFT)"))
+_D192 = (('"progress": NaN', "D1: whether the first wave lands on far terrain and is dropped (NaN, then the next wave's 1.0; D192)"),
+         ('"progress": 1.0', "D1: whether the first wave lands on far terrain and is dropped (NaN, then the next wave's 1.0; D192)"))
 # the bar's progress while raiders live is their health over the wave total: the wave composition (bonus draws) and friendly fire are D1
 # draws, so every progress update (action 2) is marked known; the bar's add / remove / name updates (the raid lifecycle: start, victory,
 # removal 600 ticks later) stay strict
@@ -281,7 +284,7 @@ def entity10_patrol_follow_leader(S):
 
 SCENARIOS = [
     ("entity05_tempt", entity05_tempt, 90),
-    ("entity05_avoid_zombie", entity05_avoid_zombie, 50),
+    ("entity05_avoid_zombie", entity05_avoid_zombie, 70),
     ("entity08_break_door", entity08_break_door, 400),
     ("entity08_creeper_fuse", entity08_creeper_fuse, 50),
     ("entity09_job_site_claim", entity09_job_site_claim, 700),
