@@ -337,7 +337,9 @@ def ench04_crossbow_bow_ammo(S):
     S.record(inf, "Inventory", mode="final")
     p = probe(S, 0, x=-6.5, z=8.5)
     # the probe value lives in Rotation[1]: a mob clamps AbsorptionAmount to max_absorption (0) on a periodic tick
-    S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s Rotation[1] float 1 if entity @e[type=arrow,distance=..60]" % U(p), tick=40)
+    # counted at tick 30: by tick 40 the multishot arrows (3 blocks/tick, random spread) are 53..59 blocks out, at the edge
+    # of the 60 block count, and one more or less was chance (4/3 in two of seven cycles)
+    S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s Rotation[1] float 1 if entity @e[type=arrow,distance=..60]" % U(p), tick=30)
     S.record(p, "Rotation[1]", mode="final")
 
 
