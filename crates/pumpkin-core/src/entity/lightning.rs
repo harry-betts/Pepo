@@ -209,12 +209,14 @@ impl LightningBoltEntity {
             let state = world.get_block_state(&candidate);
             let block = state.id.to_block();
 
-            if is_weathering_copper(block.id)
-                && let Some(prev_block_id) = get_previous_stage_copper(block.id)
-            {
-                let prev_block = prev_block_id.to_block();
-                let new_state_id = prev_block.with_properties_of(block, state.id);
-                world.set_block_state(&candidate, new_state_id, BlockFlags::NOTIFY_ALL);
+            // vanilla `randomStepCleaningCopper`: the first weathering copper block among the candidates ends the step, also
+            // one that has no earlier stage (it only sparks), so a walk can stop on clean copper next to oxidised copper
+            if is_weathering_copper(block.id) {
+                if let Some(prev_block_id) = get_previous_stage_copper(block.id) {
+                    let prev_block = prev_block_id.to_block();
+                    let new_state_id = prev_block.with_properties_of(block, state.id);
+                    world.set_block_state(&candidate, new_state_id, BlockFlags::NOTIFY_ALL);
+                }
                 world.sync_world_event(WorldEvent::ParticlesElectricSpark, candidate, -1);
                 return Some(candidate);
             }
