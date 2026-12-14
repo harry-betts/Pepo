@@ -337,7 +337,11 @@ def mob02a_02b_02c_02g_skeleton_shooters(S):
     tough(S, bots)
     spec = [("skeleton", "bow"), ("stray", "bow"), ("bogged", "bow"), ("skeleton", "bow"), ("wither_skeleton", "stone_sword")]
     for i, (kind, item) in enumerate(spec):
-        m = S.summon(kind, cs[i] + 0.5, 0, 9.5, f"{P},{FACE},equipment:{{{eq('mainhand', item)}}}")
+        # the three archers stand 5 blocks off: each shoots only about three arrows in the window, and from 9 blocks all
+        # of them missed now and then (bogged: 2 of 8 vanilla runs and 2 of 8 Pumpkin runs without poison; skeleton: one
+        # Pumpkin run without a hit), so the "ever" outcomes were chance
+        z = 5.5 if i < 3 else 9.5
+        m = S.summon(kind, cs[i] + 0.5, 0, z, f"{P},{FACE},equipment:{{{eq('mainhand', item)}}}")
         S.record(m, "@target", mode="shift", shift=30)
         S.record(m, "equipment.mainhand.id", mode="shift", shift=1)
         S.record(m, "Pos", mode="changed", tol=1.0, known=KI_RANDOM)
@@ -586,7 +590,8 @@ def mob05a_05b_05d_enderman_lanes(S):
     S.record(e0, "@target", mode="shift", shift=5)
     S.record(e0, "Pos", mode="changed", tol=2.0, known=KI_RANDOM)    # whether the hit enderman's random teleport lands within tol is random
     S.watch(bots[0], None, events=("damage_event", "hurt_animation"), event_shift=1, event_ignore=("yaw",),
-            event_known=[(k, "D1: KI live_l2_mobs_a: the angry enderman's attack cadence after its random teleport (tick 61 on) is a random draw (vanilla itself: tick 81/101/113 between runs)") for k in ("enderman0_19", "hurt_animation", "NOTE")])
+            event_known=[(k, "D1: KI live_l2_mobs_a: the angry enderman's attack cadence after its random teleport (tick 61 on) is a random draw (vanilla itself: tick 81/101/113 between runs)") for k in ("enderman0_19", "hurt_animation", "NOTE")]
+            + [("enderman3_19", "D1: KI live_l2_mobs_a: the water enderman's random teleport can land it in front of the staring bot of lane 1, which it then attacks (one vanilla run of nine)")])
     # (hurt_animation `yaw` = direction of the attacker relative to the bot: the enderman's position after its random
     # teleport differs by fractions of a degree between servers, so only the yaw field is not compared)
     e1 = S.summon("enderman", cs[1] + 0.5, 0, 6.5, f"{P},{FACE}")
@@ -679,6 +684,9 @@ def mob06_illager_lanes(S):
     cs = lanes(S, 5)
     bots = [S.bot(f"Il{i}", cs[i] + 0.5, 0, 0.5, yaw=0) for i in range(5)]
     tough(S, bots)
+    # the witch's bot is slowed already, so the first potion is poison: with slowness first the poison is the second
+    # throw (target tick + 121), which a late random target tick plus a stroll pushes past the window on either server
+    S.cmd("effect give {bot:%s} slowness 120 0 true" % bn(S, bots[4]), tick=1)
     spec = [("pillager", f",equipment:{{{eq('mainhand', 'crossbow')}}}"), ("vindicator", f",equipment:{{{eq('mainhand', 'iron_axe')}}}"),
             ("illusioner", f",equipment:{{{eq('mainhand', 'bow')}}}"), ("ravager", ""), ("witch", "")]
     for i, (kind, extra) in enumerate(spec):
