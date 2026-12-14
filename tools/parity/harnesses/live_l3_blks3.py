@@ -812,9 +812,13 @@ def blks10_break_ice_snow(S):
         S.at(t + 2, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(bot).dig(X, Y, Z, 2, 0)))
         S.at(t + 12, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 2, 2))
         t += 14
+        # The drop scatters at random and can slide off the pillar to the floor more than 2 blocks away (a vanilla packed ice
+        # drop did; counted 0 against Pumpkin's 1 with the former radius of 2): every cell counts within 6 blocks and the
+        # counted drops are removed, so the next cell (3 blocks on) starts without them.
         pr = []
         for item in (block.split("[")[0], "snowball"):
-            pr.append(count_items(S, t - 1, x + 0.5, 0.5, 5.5, item, radius=2))
+            pr.append(count_items(S, t - 1, x + 0.5, 0.5, 5.5, item, radius=6))
+        cmd_at(S, t, "kill @e[type=item,distance=..60]")
     S.watch(bot, None, *cells, events=EV, event_ignore=EV_IGN,
             event_known=EVK + [('"entity.generic.splash"', "D1: a dropped item falls into water with a random drop velocity: the splash sound tick and volume are a random sample")])
     return t + 4
