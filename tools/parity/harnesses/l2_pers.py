@@ -128,6 +128,18 @@ BLOCK_ENTITIES = [
     ("creaking_heart", "creaking_heart"),
     ("jigsaw", 'jigsaw[orientation=down_south]{name:"a:b",target:"c:d",pool:"minecraft:empty",final_state:"minecraft:stone",joint:"rollable"}'),
     ("end_portal", "end_portal"),
+    # the block entity types that were still without save evidence
+    ("decorated_pot_sherds", 'decorated_pot{sherds:{back:{id:"minecraft:arms_up_pottery_sherd"},left:{id:"minecraft:brick"},'
+                             'right:{id:"minecraft:brick"},front:{id:"minecraft:brick"}},item:{id:"minecraft:apple",count:2}}'),
+    ("structure_block", 'structure_block[mode=save]{name:"pers:box",author:"a",metadata:"m",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,'
+                        'sizeZ:6,rotation:"CLOCKWISE_90",mirror:"LEFT_RIGHT",mode:"SAVE",ignoreEntities:0b,showboundingbox:0b,'
+                        'integrity:0.5f,seed:7L}'),
+    ("shelf", "oak_shelf[facing=north]{" + _items((0, "book", 1), (2, "stick", 3)) + ",align_items_to_bottom:1b}"),
+    ("test_block", 'test_block[mode=log]{mode:"log",message:"hello",powered:0b}'),
+    ("test_instance_block", 'test_instance_block{data:{test:"pers:t",size:[I;3,4,5],rotation:"clockwise_90",ignore_entities:1b,'
+                            'status:"cleared"}}'),
+    ("copper_golem_statue", 'copper_golem_statue[facing=north,copper_golem_pose=sitting]{components:{"minecraft:custom_name":"Stat"}}'),
+    ("potent_sulfur", "potent_sulfur"),
 ]
 POI_BLOCKS = [("bed_foot", "red_bed[part=foot,facing=south]", (2, 10)), ("bed_head", "red_bed[part=head,facing=south]", (2, 11)),
               ("lectern_poi", "lectern[facing=north]", (4, 10)), ("bell", "bell[attachment=floor,facing=north]", (6, 10)),
@@ -727,6 +739,16 @@ def corrupt(world):
 
 
 # ------------------------------------------------------------------------------------------------ one side
+def be_live(name, flat):
+    """The block entity as `data get` shows it right after `build`. The sculk listeners are in the middle of the build's own vibrations then (falling
+    items, summons, block updates; a sensor is deaf for 40 ticks after each one), so WHICH vibration was the last one depends on when the console lines
+    of the build arrived: the two values are left out here. The saved and the restarted form compare them (by then the last vibration is the player's
+    `equip` from `/item replace ... armor.head`, seconds after everything else)."""
+    if name in ("sculk_sensor", "calibrated_sculk_sensor", "sculk_shrieker") and isinstance(flat, dict):
+        return {k: v for k, v in flat.items() if k not in ("last_vibration_frequency", "warning_level")}
+    return flat
+
+
 def run_side(lab, perf, kind, workdir, keep_world=None):
     res = {}
     srv = start(perf, kind, workdir)
@@ -737,7 +759,7 @@ def run_side(lab, perf, kind, workdir, keep_world=None):
         # data facts while the server runs (PERS-05 / PERS-04)
         for i, (name, _) in enumerate(BLOCK_ENTITIES):
             x, y, z = be_pos(i)
-            res[f"pers05_be_data_{name}"] = snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4))
+            res[f"pers05_be_data_{name}"] = be_live(name, snbt_flat(q(srv, f"data get block {x} {y} {z}", 0.4)))
         for i, (label, _, _) in enumerate(ENTITIES):
             res[f"pers04_ent_data_{label}"] = ent_clean(label, snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4)))
         res.update({f"pers08_{k}": v for k, v in datapacks(srv).items()})
@@ -884,10 +906,6 @@ DOC_RULES = [
     (r"x[vp]_x_ent_(item|tnt|minecart_chest|boat)$",
      "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pumpkin"),
     (r"pers04_ent_data_pig_rider$", "the zombie passenger burns in the daylight and loses one hp more or less depending on tick alignment of the burn (timing, not data)"),
-    (r"(pers05_be_(data|re|saved)|xp_x_be|xv_x_be)_(sculk_sensor|calibrated_sculk_sensor|sculk_shrieker)$",
-     "B68: sculk sensor / shrieker listeners react to other game events in the test area (last vibration frequency, warning level) and Pumpkin's vault saves no config / server_data / shared_data (see L3_BLOCKERS B68)"),
-    (r"pers05_be_(data|re|saved)_(command_block|decorated_pot|lectern)$|xp_x_be_command_block$|xp_x_be_decorated_pot$",
-     "block entity gaps: command block `CustomName`/`LastOutput` as component, decorated pot `sherds` (vanilla drops them in this form), lectern book `resolved`"),
     (r"pers08_dp_(list_before|list_available)$", "`datapack list available` shows the experimental feature packs (vanilla hides packs whose features are off)"),
 ]
 DOC_RX = [(re.compile(rx), reason) for rx, reason in DOC_RULES]
