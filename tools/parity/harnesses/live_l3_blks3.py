@@ -1495,8 +1495,10 @@ def blks11_shears_and_replace(S):
     """BLKS-11: shears and hands on plants: a bot with shears breaks short grass, tall grass, fern, large fern, dead bush,
     hanging roots and a glow lichen (the block itself drops, counted by probes), a flower placed on tall grass replaces it, a
     sapling placed on a short grass cell replaces the grass and a sapling on a dead bush does too; vines are placed on a stone
-    side by clicking it. Block cells per tick and the bot's slots (shears durability: one per block)."""
-    S.rules(**RULES)
+    side by clicking it. Block cells per tick and the bot's slots (shears durability: one per block). Random ticks are off:
+    a placed vine spreads sideways on a random tick (a vanilla run grew the fourth side one tick before the bot clicked it,
+    so that click placed nothing and kept its vine)."""
+    S.rules(**dict(RULES, random_tick_speed=0))
     floor(S)
     bot = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
     cells = []
