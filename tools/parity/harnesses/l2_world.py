@@ -437,18 +437,17 @@ def world01_custom_dimensions_flat_debug(S):
             (F, "if block 0 3 0 minecraft:grass_block"), (F, "if block 0 4 0 minecraft:air"), (F, "if block 9 3 11 minecraft:grass_block"),
             (F, "if biome 0 3 0 minecraft:plains"), (F, "run setblock 0 127 0 minecraft:stone"), (F, "run setblock 0 128 0 minecraft:stone"),
             (F, "run setblock 0 -1 0 minecraft:stone")]
-    mask_probe(S, probe(S, 0), 12, flat, known="D104: Pumpkin has no data-pack custom dimensions (DIMN-08)")
+    mask_probe(S, probe(S, 0), 12, flat)
     for i, (tick, what) in enumerate(((12, "fill 0 60 0 15 60 15 minecraft:air replace minecraft:barrier"),
                                       (13, "fill 0 70 0 15 70 15 minecraft:air replace #minecraft:stairs"),
                                       (14, "fill 0 70 0 15 70 15 minecraft:air"))):
         p = probe(S, 1 + i)
         S.cmd(f"{D}execute store result entity {U(p)} AbsorptionAmount float 1 run {what}", tick=tick)
-        S.record(p, "AbsorptionAmount", mode="final", known="D104: Pumpkin has no data-pack custom dimensions (DIMN-08)")
+        S.record(p, "AbsorptionAmount", mode="final")
     S.cmd(f"{F}tp {{bot:Wc}} 0.5 4 0.5", tick=16)
-    S.record(bot, "Dimension", known="D104: Pumpkin has no data-pack custom dimensions (DIMN-08)")
-    S.record(bot, "Pos", tol=1e-3, mode="final", known="D104: Pumpkin has no data-pack custom dimensions (DIMN-08)")
-    S.watch(bot, None, events=("respawn", "player_position", "game_event"),
-            event_known=("event only", "D104: Pumpkin has no data-pack custom dimensions (DIMN-08): the teleport into `parity:flat_test` never happens, so no respawn / player_position / game_event follows"))
+    S.record(bot, "Dimension")
+    S.record(bot, "Pos", tol=1e-3, mode="final")
+    S.watch(bot, None, events=("respawn", "player_position", "game_event"))
 
 
 def world01_custom_dimension_noise(S):
