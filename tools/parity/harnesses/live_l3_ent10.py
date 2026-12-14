@@ -49,7 +49,9 @@ def entity05_tempt(S):
 def entity05_avoid_zombie(S):
     """ENTITY-05: `AvoidEntityGoal` (villager avoids a zombie within 8 blocks, speed 0.5 / 0.5; the flee point is a random position away,
     D1): a NoAI zombie 3 blocks from an AI villager. At tick 60 the villager is more than 5 blocks from the zombie on both servers
-    (probe, strict), and a control villager 15 blocks from the zombie did not come closer than 12 (probe). The panic starts after the
+    (probe, strict), and a control villager 27 blocks from the zombie (24 from the probe zombies) did not come closer than 12 to any zombie (probe: at night a villager without a
+    home strolls, `GoToClosestVillage` picks random points up to 15 blocks away at 0.135 blocks per tick, so in 60 ticks it covers at most
+    8 blocks; from 15 blocks away such a stroll brought the control within 12 in one Pumpkin run, D1). The panic starts after the
     villager's first hostile scan (`Sensor`: a random first tick within the 20 tick scan rate, D1: vanilla fled from tick 13, Pumpkin from
     tick 22 in one run pair), and the flee point is random, so at tick 40 a late, sideways flight could still be within 5 blocks; by tick 60
     every flight has run at least 35 ticks (about 9 blocks)."""
@@ -58,7 +60,7 @@ def entity05_avoid_zombie(S):
     S.bot("Av", 0.5, 0, -8.5, yaw=0, gamemode="spectator")
     z = S.summon("zombie", 0.5, 0, 10.5, NOAI, label=f"av_zombie_{S.idx}")
     v = S.summon("villager", 0.5, 0, 13.5, HOLD + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"av_v_{S.idx}")
-    far = S.summon("villager", 10.5, 0, 22.5, HOLD + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"av_far_{S.idx}")
+    far = S.summon("villager", 18.5, 0, -9.5, HOLD + ',VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"}', label=f"av_far_{S.idx}")
     p0, p1 = probe(S, 0, x=-6.5, z=-6.5), probe(S, 1, x=-6.5, z=-6.5)
     S.cmd(H + f"execute as {U(z)} at @s store success entity {U(p0)} AbsorptionAmount float 1 unless entity @e[type=villager,distance=..5]", tick=60)
     S.cmd(H + f"execute as {U(far)} at @s store success entity {U(p1)} AbsorptionAmount float 1 unless entity @e[type=zombie,distance=..12]", tick=60)
