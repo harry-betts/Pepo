@@ -9005,6 +9005,16 @@ impl World {
     /// The update tag a Java client gets for a block entity: vanilla sends one only for the types that override
     /// `getUpdatePacket` (signs, banners, skulls, spawners, campfires, pots, ...), never for containers or machines.
     fn java_update_tag(block_entity: &dyn BlockEntity) -> Option<NbtCompound> {
+        if Self::has_java_update_tag(block_entity.resource_location()) {
+            block_entity.chunk_data_nbt()
+        } else {
+            None
+        }
+    }
+
+    /// Whether a block entity type (`minecraft:sign`) has client sync data; see [`Self::java_update_tag`].
+    #[must_use]
+    pub fn has_java_update_tag(id: &str) -> bool {
         const WITH_UPDATE_PACKET: &[&str] = &[
             "minecraft:banner",
             "minecraft:beacon",
@@ -9027,11 +9037,7 @@ impl World {
             "minecraft:trial_spawner",
             "minecraft:vault",
         ];
-        if WITH_UPDATE_PACKET.contains(&block_entity.resource_location()) {
-            block_entity.chunk_data_nbt()
-        } else {
-            None
-        }
+        WITH_UPDATE_PACKET.contains(&id)
     }
 
     pub fn add_block_entity(&self, block_entity: Arc<dyn BlockEntity>) {
@@ -9063,9 +9069,10 @@ impl World {
             .or_default()
             .insert(block_pos, block_entity);
 
+        let has_update_tag = block_entity_nbt.is_some();
         if let Some(nbt) = block_entity_nbt {
             let mut full_nbt = nbt;
-            full_nbt.put_string("id", entity_id);
+            full_nbt.put_string("id", entity_id.clone());
             full_nbt.put_int("x", block_pos.0.x);
             full_nbt.put_int("y", block_pos.0.y);
             full_nbt.put_int("z", block_pos.0.z);
@@ -9073,6 +9080,27 @@ impl World {
         }
 
         self.level.read_chunk_sync(&chunk_pos, |chunk| {
+            if !has_update_tag && entity_id != crate::block::entities::piston::PistonBlockEntity::ID {
+                // Vanilla lists every block entity of a chunk in the chunk packet (without a tag when it has no
+                // client data). The packet is built from the chunk alone, so a new chest or furnace leaves a
+                // marker there; the next save replaces it with the full data (`save_block_entities`). Moving piston
+                // blocks (short-lived, many per tick) are left out.
+                let mut pending = chunk
+                    .pending_block_entities
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if pending
+                    .get(&block_pos)
+                    .is_none_or(|nbt| nbt.get_string("id") != Some(entity_id.as_str()))
+                {
+                    let mut marker = NbtCompound::new();
+                    marker.put_string("id", entity_id.clone());
+                    marker.put_int("x", block_pos.0.x);
+                    marker.put_int("y", block_pos.0.y);
+                    marker.put_int("z", block_pos.0.z);
+                    pending.insert(block_pos, marker);
+                }
+            }
             chunk.mark_dirty(true);
         });
     }

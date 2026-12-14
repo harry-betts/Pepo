@@ -264,6 +264,15 @@ pub fn write_chunk_data(
         );
         write.write_var_int(&VarInt(id))?;
 
+        // Vanilla `BlockEntityInfo`: `getUpdateTag()`, or no tag at all when that is empty. Only the types with client
+        // sync data get one; a container or machine is listed with no tag, its saved NBT (items) never leaves the server.
+        if !nbt
+            .get_string("id")
+            .is_some_and(crate::world::World::has_java_update_tag)
+        {
+            write.write_compound_nbt_with_version(None, version)?;
+            continue;
+        }
         let mut client_nbt = nbt.clone();
         client_nbt.child_tags.remove("id");
         client_nbt.child_tags.remove("x");
@@ -273,7 +282,11 @@ pub fn write_chunk_data(
         client_nbt.child_tags.remove("LootTableSeed");
         client_nbt.child_tags.remove("PumpkinCustomData");
         client_nbt.child_tags.remove("BukkitValues");
-        write_compound_nbt(&mut write, &client_nbt, *version)?;
+        if client_nbt.child_tags.is_empty() {
+            write.write_compound_nbt_with_version(None, version)?;
+        } else {
+            write_compound_nbt(&mut write, &client_nbt, *version)?;
+        }
     }
 
     {

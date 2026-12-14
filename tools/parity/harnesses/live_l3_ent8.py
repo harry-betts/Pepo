@@ -84,7 +84,8 @@ def net05_chunk_light_payloads(S):
     torches, glowstone, a chest with items, a sign, a hopper, a furnace) is built before the bot joins; the bot is teleported 200 blocks away at tick 2 and back at tick
     12 so that both servers send the chunks around it again in their final state. `check_traces` decodes the last `level_chunk_with_light` of every chunk around the origin
     (`chunk_decode.py`) and compares the heightmaps, every block and biome cell of every section (global ids, so palette order and bit width do not count), the
-    non-empty block and fluid counts, the block entities with their NBT, and the sky and block light masks and arrays."""
+    non-empty block and fluid counts, every block entity (type, position, and its client tag or the absence of one: the chest, hopper and furnace carry none), and the
+    sky and block light masks and arrays (D255: only the light layers vanilla sends)."""
     S.rules(difficulty="peaceful", time=6000)
     S.extent = (-48, -48, 48, 48)
     S.fill(-16, -1, -16, 16, -1, 16, "stone")
@@ -191,8 +192,9 @@ def _chunk_diff(a, b, ox=0, oz=0):
             if bad:
                 j = bad[0]
                 out.append("section %d %s: %d cells differ, first cell %d vanilla id %d pumpkin id %d" % (i, key, len(bad), j, x[key][j], y[key][j]))
-    ka = sorted((e for e in a["block_entities"] if e["y"] >= L.Y0 - 1 and e["nbt"] is not None), key=lambda e: (e["x"], e["y"], e["z"]))
-    kb = sorted((e for e in b["block_entities"] if e["y"] >= L.Y0 - 1 and e["nbt"] is not None), key=lambda e: (e["x"], e["y"], e["z"]))
+    # every block entity of the fixture, also those without client data (chest, hopper, furnace: listed with no tag)
+    ka = sorted((e for e in a["block_entities"] if e["y"] >= L.Y0 - 1), key=lambda e: (e["x"], e["y"], e["z"]))
+    kb = sorted((e for e in b["block_entities"] if e["y"] >= L.Y0 - 1), key=lambda e: (e["x"], e["y"], e["z"]))
     if ka != kb:
         out.append("block entities vanilla %s pumpkin %s" % (ka, kb))
     for key in ("sky", "block"):
