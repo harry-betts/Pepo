@@ -670,6 +670,9 @@ def blks08_wax_and_scrape(S):
     S.rules(**dict(RULES, random_tick_speed=0))
     floor(S)
     bot = S.bot("Qa", 0.5, 0, 0.5, yaw=0)
+    # the second setup pass writes the door halves over the door of the first pass, which pops one door item on both servers;
+    # it lands at a random offset and the bot standing 2.5 blocks from the door picked it up in one Pumpkin run
+    cmd_at(S, 2, "kill @e[type=item,distance=..60]")
     give(S, bot, "hotbar.0", "honeycomb 64")
     give(S, bot, "hotbar.1", "iron_axe")
     cells = []
