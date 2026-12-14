@@ -379,7 +379,11 @@ def ench04_bow_crossbow_shots(S):
             S.at(4 + 26, lambda T, b=b: T.bot(b).release_use())
             S.at(4 + 32, lambda T, b=b: T.bot(b).use_item())        # fire the loaded crossbow
         else:
-            S.at(4 + 19, lambda T, b=b: T.bot(b).release_use())
+            # Power III is drawn for 18 ticks: at 19 the hit is 4.0 * 2.78 = 11.1 points before `ceil`, and the shot inaccuracy
+            # (speed +-1.7 %) takes it below 11.0 in about one run of ten on either server (11 instead of 12 damage: vanilla 89 HP
+            # against Pumpkin's 88 in one cycle). At 18 ticks it is 10.35 (10.17..10.53): always 11.
+            draw = 18 if "power" in item else 19
+            S.at(4 + draw, lambda T, b=b: T.bot(b).release_use())
         zs = []
         for k in range(n):
             if "multishot" in item:
