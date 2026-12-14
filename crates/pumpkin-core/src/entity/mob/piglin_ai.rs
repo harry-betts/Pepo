@@ -86,9 +86,11 @@ impl PiglinAi {
 
     #[must_use]
     pub fn is_wearing_safe_armor(entity: &LivingEntity) -> bool {
-        let Ok(guard) = entity.entity_equipment.try_lock() else {
-            return false;
-        };
+        // not `try_lock`: a lock held for a moment by another thread read as "no gold armor", and the piglin attacked
+        let guard = entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         for slot in [
             EquipmentSlot::HEAD,
@@ -109,9 +111,10 @@ impl PiglinAi {
 
     #[must_use]
     pub fn is_holding_loved_item(entity: &LivingEntity) -> bool {
-        let Ok(guard) = entity.entity_equipment.try_lock() else {
-            return false;
-        };
+        let guard = entity
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for slot in [EquipmentSlot::MAIN_HAND, EquipmentSlot::OFF_HAND] {
             if let Some(stack) = guard.equipment.get(&slot)
                 && !stack.is_empty()
