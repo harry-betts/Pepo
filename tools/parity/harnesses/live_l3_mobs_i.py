@@ -195,7 +195,7 @@ GHAST_LANES = [-24, -12, 0, 12, 24]
 def mob10a_ghast_shot_statistics(S):
     """MOB-10a (statistical, D1 / D182). Five ghasts (3 blocks above the floor, so inside the 4 block target band at the start) 16 blocks south of five
     survival bots with resistance IV, 12 blocks apart, for 600 ticks. Target choice and the random float goal are random draws, so `check_traces`
-    compares the STRUCTURE (charge window 9..10 ticks ending at the fireball spawn, shots at least 60 ticks apart) and the fireball COUNT over the
+    compares the STRUCTURE (see `_ghast_structure`: a charge window of at least 9 ticks before every shot, shots of one ghast at least 20 ticks apart) and the fireball COUNT over the
     run with a tolerance (default +-50 percent of the vanilla count, `GHAST_TOL`: vanilla ghasts drop their target and drift out of the 4 block band more than Pumpkin's, 36 against 46 fireballs in the first run)."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-32, -32, 32, 32)
@@ -234,14 +234,54 @@ def _events(packets, prefix, types, keys, scen=None):
             if n == "add_entity" and d["type"] in out:
                 if scen is not None and not _near(d, scen):
                     continue
-                out[d["type"]].setdefault(d["entity"], {"add": t, "meta": [], "adds": []})["adds"].append(t)
+                info = out[d["type"]].setdefault(d["entity"], {"add": t, "meta": [], "adds": [], "bots": {}})
+                info["adds"].append(t)
+                info["bots"].setdefault(botname, {"adds": [], "meta": []})["adds"].append(t)
             elif n == "set_entity_data":
                 for tt in out.values():
                     if d["entity"] in tt:
                         for k, v in d["values"].items():
                             if k in keys:
                                 tt[d["entity"]]["meta"].append((t, k, v))
+                                tt[d["entity"]]["bots"].setdefault(botname, {"adds": [], "meta": []})["meta"].append((t, k, v))
     return out
+
+
+def _owned_adds(packets, prefix, typ, scen, owners):
+    """-> {owner entity id: [tick]} of the `typ` projectiles the bots named `prefix...` saw, by the owner id of the add_entity packet (`data`). The tick is the
+    earliest add over all bots. A projectile is the scenario's when its owner is one of `owners`; `_near` is NOT asked (a ghast drifts further than 44 blocks
+    from the origin, and a bot that starts tracking the fireball in flight sees it late)."""
+    first = {}
+    for botname, log in packets.items():
+        if not botname.startswith(prefix):
+            continue
+        for t, n, d, _ in log:
+            if n == "add_entity" and d and "_error" not in d and d["type"] == typ and d.get("data") in owners and t <= scen.ticks:
+                key = (d["data"], d["entity"])
+                first[key] = min(t, first.get(key, t))
+    out = {o: [] for o in owners}
+    for (owner, _), t in first.items():
+        out[owner].append(t)
+    return {o: sorted(v) for o, v in out.items()}
+
+
+def _charge_windows(info):
+    """[(on, off)] of DATA_IS_CHARGING for one ghast, taken per bot in packet order (merging the bots' logs and sorting by value turned a bot that started
+    tracking in the tick of a shot into a false `on`). A window whose start came with the bot's add_entity (state at tracking start, real start unknown) or that
+    spans a re-add is left out."""
+    wins = set()
+    for st in info["bots"].values():
+        on = None
+        for t, k, v in st["meta"]:                 # packet order of this bot
+            if k != "DATA_IS_CHARGING":
+                continue
+            if v and on is None:
+                on = t
+            elif not v and on is not None:
+                if on not in st["adds"] and not any(on < a <= t for a in st["adds"]):
+                    wins.add((on, t))
+                on = None
+    return sorted(wins)
 
 
 def _near(d, scen):
@@ -277,28 +317,38 @@ def _dedupe_changes(meta, key):
     return out
 
 
-def _ghast_structure(name, side, ents, fireballs, gaps=True):
-    """Structure of the ghast cycle (`GhastShootFireballGoal`): `chargeTime` counts up while the target is visible within 64 blocks, DATA_IS_CHARGING is
-    set at chargeTime > 10, the fireball spawns at chargeTime 20 (`chargeTime` -> -40), so charge ON is 9..10 ticks before the shot and the gap between two
-    shots is at least 60 ticks (exactly 60 while the target stays visible)."""
+def _ghast_structure(name, side, ents, fireballs, ticks=420, owned=None):
+    """Structure of the ghast cycle (`Ghast$GhastShootFireballGoal`): `chargeTime` goes up by one per tick while the target is within 64 blocks AND in line of
+    sight, down by one (while positive) when it is not; DATA_IS_CHARGING is `chargeTime > 10`; the fireball spawns at chargeTime 20 (`chargeTime` -> -40);
+    `start()` (a new target after the old one was lost) puts `chargeTime` back to 0 and `stop()` clears the flag. What follows from that and is checked:
+      * a charging window that ends in a shot is at least 9 ticks long (11 -> 20; longer when the sight line was broken in between);
+      * two shots of one ghast are at least 20 ticks apart (0 -> 20 after a restart; exactly 60 while the target is held and visible);
+      * the flag does not come back sooner than 11 ticks after a shot (0 -> 11).
+    A window may also end without a shot (sight line or target lost), and a ghast may shoot while no bot tracks it."""
     out = []
     all_offs = []
+    lengths = []
     for eid, info in ents.items():
-        ch = _dedupe_changes(info["meta"], "DATA_IS_CHARGING")
-        ons = [t for t, v in ch if v]
-        offs = [t for t, v in ch if not v and t > (ons[0] if ons else 10 ** 9)]
-        all_offs += offs
-        for a, b in zip(ons, ons[1:]):
-            if b - a < 59:
-                out.append(f"{name}: {side} ghast#{eid} charging starts {a} and {b} are {b - a} ticks apart (chargeTime -40 -> 11 is 51 ticks of cooldown plus 9 of charge = 60)")
-        for on in ons:
-            off = next((t for t in offs if t > on), None)
-            if off is None:
-                continue          # the run ended while charging
-            if any(on < a <= off for a in info.get("adds", ())):
-                continue          # the ghast left the bot's tracking range and came back: the flag change in between was not seen (D1: random drift)
-            if not 8 <= off - on <= 11:
-                out.append(f"{name}: {side} ghast#{eid} charging window {on}..{off} is {off - on} ticks (expected 9..10)")
+        wins = _charge_windows(info)
+        all_offs += [off for _, off in wins]
+        shots = owned.get(eid, []) if owned is not None else fireballs
+        for on, off in wins:
+            if not any(abs(shot - off) <= 1 for shot in shots):
+                continue          # ended without a shot of this ghast
+            lengths.append(off - on)
+            if off - on < 8:
+                out.append(f"{name}: {side} ghast#{eid} charging window {on}..{off} before a shot is {off - on} ticks (chargeTime 11 -> 20 takes at least 9)")
+            nxt = next((o for o, _ in wins if o > off), None)
+            if nxt is not None and nxt - off < 10:
+                out.append(f"{name}: {side} ghast#{eid} charges again at {nxt}, {nxt - off} ticks after the shot at {off} (chargeTime 0 -> 11 takes at least 11)")
+        if owned is not None or len(ents) == 1:
+            prompt = sorted({off for _, off in wins if any(abs(shot - off) <= 1 for shot in shots)})   # shots whose tick is exact (seen at the window end)
+            for a, b in zip(prompt, prompt[1:]):
+                if b - a < 19:
+                    out.append(f"{name}: {side} ghast#{eid} shots {a} and {b} are {b - a} ticks apart (chargeTime 0 -> 20 after a restart means >= 20)")
+            if len(shots) > ticks // 20 + 1:
+                out.append(f"{name}: {side} ghast#{eid} shot {len(shots)} fireballs in {ticks} ticks (at most {ticks // 20 + 1} fit)")
+    print(f"    {side} charging windows that end in a shot: {len(lengths)}, lengths {sorted(set(lengths))}")
     # a shot belongs to SOME ghast the bots track: its tick is the end of that ghast's charging window (the bots only see the ghasts in their tracking range,
     # so shots of ghasts whose flag the bot did not see cannot be matched)
     unmatched = [shot for shot in fireballs if not any(abs(shot - off) <= 2 for off in all_offs)]
@@ -307,11 +357,6 @@ def _ghast_structure(name, side, ents, fireballs, gaps=True):
         # D1: a ghast that drifts out of the bot's tracking range keeps shooting while its flag is no longer seen, so only "no shot matches any window" fails
         if len(unmatched) == len(fireballs) and all_offs:
             out.append(f"{name}: {side} none of the {len(fireballs)} fireballs is at the end of a charging window")
-    for a, b in (zip(fireballs, fireballs[1:]) if gaps else ()):
-        if b - a < 59:
-            out.append(f"{name}: {side} ghast shots {a} and {b} are {b - a} ticks apart (cooldown chargeTime -40 -> 20 means >= 60)")
-    if gaps and len(fireballs) > 8:
-        out.append(f"{name}: {side} ghast shot {len(fireballs)} fireballs in 420 ticks (at most 7 fit the 60 tick cadence)")
     return out
 
 
@@ -384,12 +429,15 @@ def check_traces(group, V, P_):
             counts = {}
             for side, SD in (("vanilla", V), ("pumpkin", P_)):
                 ev = _events(SD["packets"], "Rt", ["ghast"], ("DATA_IS_CHARGING",), s)
-                shots = _first_adds(SD["packets"], "Rt", "fireball", s)
+                owned = _owned_adds(SD["packets"], "Rt", "fireball", s, set(ev["ghast"]))
+                shots = sorted(t for v in owned.values() for t in v)
+                if not shots:          # no owner id in the add_entity packets: fall back to the position filter
+                    owned, shots = None, _first_adds(SD["packets"], "Rt", "fireball", s)
                 counts[side] = len(shots)
                 print(f"    {side} ghast fireballs in the run: {len(shots)} at {shots}")
                 for eid, info in ev["ghast"].items():
-                    print(f"    {side} ghast#{eid} charging changes: {_dedupe_changes(info['meta'], 'DATA_IS_CHARGING')[:24]}")
-                out += _ghast_structure(s.name, side, ev["ghast"], shots, gaps=False)
+                    print(f"    {side} ghast#{eid} charging windows: {_charge_windows(info)[:14]}, shots {(owned or {}).get(eid, '?')}")
+                out += _ghast_structure(s.name, side, ev["ghast"], shots, ticks=s.ticks, owned=owned)
             tol = float(os.environ.get("GHAST_TOL", "0.5"))
             cv, cp = counts["vanilla"], counts["pumpkin"]
             if cv < 3:
@@ -407,8 +455,14 @@ def check_traces(group, V, P_):
                 shots = {typ: _first_adds(SD["packets"], "Rs", typ, s) for typ in ("fireball", "small_fireball", "breeze_wind_charge")}
                 for typ, ticks in shots.items():
                     print(f"    {side} {typ} spawn ticks: {ticks}")
+                owned = _owned_adds(SD["packets"], "Rs", "fireball", s, set(ev["ghast"]))
+                if any(owned.values()):
+                    shots["fireball"] = sorted(t for v in owned.values() for t in v)
+                    print(f"    {side} fireball spawn ticks by owner id: {shots['fireball']}")
+                else:
+                    owned = None
                 res[side] = (ev, shots)
-                out += _ghast_structure(s.name, side, ev["ghast"], shots["fireball"])
+                out += _ghast_structure(s.name, side, ev["ghast"], shots["fireball"], ticks=s.ticks, owned=owned)
                 out += _blaze_structure(s.name, side, ev["blaze"], shots["small_fireball"])
             # D1 (DEVIATIONS D1 / D182): the first shot of every cycle follows a random target acquisition, so only the structure above is exact; the
             # shot COUNT over the run must be of the same order (at least one cycle on each server, never more than the cadence allows)
