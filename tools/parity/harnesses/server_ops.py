@@ -401,8 +401,10 @@ def restart_script():
         ("re_entity_after_5s", "sleep:5"),
         ("re_entity_late", "execute if entity @e[type=minecraft:armor_stand,tag=keep]"),
         ("re_entity_data", "data get entity @e[type=minecraft:armor_stand,tag=keep,limit=1] CustomName"),
-        # BLOCK-04j: ticks are not frozen after a restart; wait for the saved fluid / falling-block ticks to run.
-        ("re_ticks_wait", "sleep:5"),
+        # BLOCK-04j: ticks are not frozen after a restart; wait for the saved fluid / falling-block ticks to run. Wall-clock
+        # wait: 5 s was too short once on a loaded machine (Pumpkin's east cell was still dry, the west / south / north cells
+        # read a moment later were wet).
+        ("re_ticks_wait", "sleep:15"),
         ("re_ticks_water_source", "execute if block 8 100 8 minecraft:water"),
         ("re_ticks_water_e", "execute if block 9 100 8 minecraft:water"),
         ("re_ticks_water_w", "execute if block 7 100 8 minecraft:water"),
