@@ -972,9 +972,18 @@ impl PiglinEntity {
             .mob_entity
             .living_entity
             .get_attribute_value(&Attributes::FOLLOW_RANGE);
-        let search = self.get_entity().bounding_box.load().expand_all(range);
-        let own_id = self.get_entity().entity_id;
-        let others = world.get_entities_at_box(&search);
+        let entity = self.get_entity();
+        let own_id = entity.entity_id;
+        // the memory is empty until the piglin's first sensor scan (see `tick`: every 20 ticks of world age + id)
+        let now = world.get_world_age() + i64::from(own_id);
+        let age = i64::from(entity.tick_count.load(Ordering::Relaxed));
+        let scanned = now.div_euclid(PiglinAi::SENSOR_SCAN_INTERVAL)
+            > (now - age).div_euclid(PiglinAi::SENSOR_SCAN_INTERVAL);
+        let others = if scanned {
+            world.get_entities_at_box(&entity.bounding_box.load().expand_all(range))
+        } else {
+            Vec::new()
+        };
         let others = others.iter().filter_map(|other| {
             let piglin = other.cast_any().downcast_ref::<Self>()?;
             let entity = piglin.get_entity();
