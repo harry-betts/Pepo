@@ -5051,10 +5051,8 @@ impl World {
             .iter()
             .filter(|c| c.gameprofile.id != id)
         {
-            Self::with_player_list_entry(existing_player, |java, bedrock| {
-                player.client.try_enqueue_packet_editioned(java, bedrock);
-            });
-
+            // The tab list entries of the players already here went out in one packet above
+            // (vanilla `placeNewPlayer`: own entry, then one packet with the others).
             let config = existing_player.config.load();
             let mut buf = Vec::new();
             {
