@@ -103,6 +103,25 @@ def item18_recipe_book_place(S):
     S.watch(bot, None, *[f"slot.{n}" for n in range(0, 10)], mode="seq", window=(335, 345))
 
 
+def item18_recipe_book_settings(S):
+    """ITEM-18: the recipe book's filter state. The bot (only the oak planks recipe unlocked) sends `recipe_book_change_settings`
+    for three book types (crafting: open + filtering; furnace: closed + filtering; blast furnace: open, not filtering), leaves and
+    joins again: the `recipeBook` save data (the eight open / filtering flags, known and to-be-displayed recipes) and the bytes of
+    the `recipe_book_settings` packet of the second join are compared."""
+    import l2_common as C
+    from proto import W
+    S.rules(time=6100, difficulty="normal")   # own server run: the bot leaves and joins again
+    floor(S)
+    bot = S.bot("Rq", 0.5, 0, 0.5)
+    S.cmd("recipe take {bot:%s} *" % _name(S, bot), tick=1)
+    S.cmd("recipe give {bot:%s} minecraft:oak_planks" % _name(S, bot), tick=2)
+    for t, (book, is_open, filtering) in zip((4, 6, 8), ((0, True, True), (1, False, True), (2, True, False))):
+        S.at(t, lambda T, a=(book, is_open, filtering): T.bot(bot).send("recipe_book_change_settings", W().varint(a[0]).bool(a[1]).bool(a[2]).bytes()))
+    S.at(12, lambda T: C.rejoin(T, bot, C.RawBot, raw={"recipe_book_settings": 0}))
+    S.record(bot, "recipeBook", mode="final")
+    S.watch(bot, None, events=("raw:recipe_book_settings",), event_shift=2)
+
+
 def net09_waypoint_two_bots(S):
     """NET-09: two bots 12 blocks apart (one walks 2 blocks half way): the decoded `waypoint` packets each bot receives
     (op, id, style, color; the payload tail `rest` is ignored) compared as event multisets with a wide timing shift, so
@@ -124,6 +143,7 @@ def net09_waypoint_two_bots(S):
 SCENARIOS = [
     ("item09g_furnace_xp_orbs", item09g_furnace_xp_orbs, 45),
     ("item18_recipe_book_place", item18_recipe_book_place, 700),
+    ("item18_recipe_book_settings", item18_recipe_book_settings, 20),
     ("net09_waypoint_two_bots", net09_waypoint_two_bots, 40),
 ]
 
