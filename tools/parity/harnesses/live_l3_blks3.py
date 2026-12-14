@@ -1874,7 +1874,12 @@ def blks15_block_change_vibrations(S):
         tp_to(S, "Bv", b - 3, bx + 0.5, bz + 0.5)
         X = bx + 2
         if k == 0:       # campfire
-            S.block(X, 0, bz, 'campfire[lit=true]{Items:[{Slot:1b,id:"minecraft:potato",count:1}],CookingTimes:[I;0,480,0,0],CookingTotalTimes:[I;600,600,0,0]}')
+            # The preloaded slot is written at tick 1, not in the setup: Pumpkin's joins are driven by ticks (vanilla joins
+            # under freeze), so a campfire loaded in the setup cooked through the joins of the bots before this one, dropped
+            # the potato and woke the sensor before tick 0 (and `kill @e[type=item]` at tick 2 woke it again: ENTITY_DIE).
+            S.block(X, 0, bz, "campfire[lit=true]")
+            CX, CY, CZ = S.abs(X, 0, bz)
+            cmd_at(S, 1, f'setblock {CX} {CY} {CZ} campfire[lit=true]{{Items:[{{Slot:1b,id:"minecraft:potato",count:1}}],CookingTimes:[I;0,480,0,0],CookingTotalTimes:[I;600,600,0,0]}}')
             pick(a - 1, 0)
             use_on(S, bot, a, X, 0, bz, 1, cursor=(0.5, 1.0, 0.5))
         elif k == 1:     # chiseled bookshelf, slot 0 of the front (north) face
