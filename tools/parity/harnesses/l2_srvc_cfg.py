@@ -510,13 +510,93 @@ def boot_enforce_wl(perf, kind, base):
     return r
 
 
-BOOTS = {"opl1": lambda p, k, b: boot_opl(p, k, b, 1), "opl2": lambda p, k, b: boot_opl(p, k, b, 2),
+def boot_border_edge(perf, kind, base):
+    """SRVC-10 (and entity/border collision): a border whose edge lies exactly on a block boundary (`center 0.0 0.0`, size 40: edge at
+    x=20) and one that does not (size 40.6: edge at 20.3, the collision shape is rounded outwards to 21). A survival bot places and
+    breaks at x=19 (inside) and x=20 (outside); items pushed at the +x, -x, +z and -z edges stop with their box at the collision
+    shape (as does an armor stand); an item that starts just outside the border but outside the collision shape enters, one inside the
+    shape (`Level.noCollision` false: no physics) is pushed about and does not."""
+    r = {}
+    s = boot(perf, kind, base / "border_edge", vd=4, sd=3, gamemode="creative")
+    bots = []
+
+    def cons(cmd, settle=0.5):
+        return " | ".join(so.clean(l) for l in so.console(s, cmd, settle))
+
+    def pos(tag):
+        return [round(float(v), 4) for v in re.findall(r"(-?\d+(?:\.\d+)?(?:E-?\d+)?)d", cons(f"data get entity @e[tag={tag},limit=1] Pos").split("data: ")[-1])]
+
+    try:
+        s.ready(300)
+        for c in ("gamerule spawn_mobs false", "gamerule send_command_feedback false", "gamerule advance_time false", "time set 6000",
+                  "forceload add -40 -40 40 40"):
+            s.cmd(c)
+        time.sleep(3)
+        for c in ("fill -35 99 -35 35 99 35 stone", "fill -35 100 -35 35 105 35 air", "fill -35 106 -35 35 110 35 air", "setworldspawn 0 100 0",
+                  "kill @e[type=item]", "worldborder center 0.0 0.0", "worldborder set 40", "worldborder damage amount 0", "difficulty peaceful"):
+            s.cmd(c)
+        time.sleep(1.0)
+        r["border_center_feedback"] = cons("worldborder get")
+        zed = Bot("Zed").connect("127.0.0.1", s.port, timeout=60)
+        bots.append(zed)
+        time.sleep(1.5)
+        s.cmd("gamemode survival Zed")
+        s.cmd("tp Zed 18.5 100 0.5")
+        time.sleep(1.0)
+        s.cmd("kill @e[type=item]")
+        s.cmd("clear Zed")
+        s.cmd("give Zed minecraft:oak_planks 16")
+        time.sleep(1.0)
+        for x in (19, 20):
+            s.cmd(f"setblock {x} 100 0 minecraft:dirt")
+        time.sleep(0.5)
+        zed.hotbar(0)
+        for x in (20, 19):
+            zed.look_at(x + 0.5, 100.5, 0.5)
+            zed.use_item_on(x, 100, 0, face=1)
+            time.sleep(0.8)
+            r[f"place_on_x{x}"] = em.test(s, f"if block {x} 101 0 minecraft:oak_planks")
+        s.cmd("gamemode creative Zed")
+        time.sleep(0.3)
+        for x in (20, 19):
+            zed.look_at(x + 0.5, 100.5, 0.5)
+            zed.dig(x, 100, 0)
+            time.sleep(0.8)
+            r[f"break_x{x}"] = em.test(s, f"if block {x} 100 0 minecraft:air")
+        s.cmd("fill 17 100 -2 21 102 2 air")
+        s.cmd("tp Zed 0.5 100 8.5")
+        for size, name in (("40", "whole"), ("40.6", "frac")):
+            s.cmd("kill @e[type=item]")
+            s.cmd("kill @e[type=armor_stand]")
+            s.cmd(f"worldborder set {size}")
+            time.sleep(0.5)
+            item = 'Item:{id:"minecraft:stone",count:1},PickupDelay:32767'
+            for tag, x, z, mx, mz in (("e", 18.5, 0.5, 0.6, 0.0), ("w", -18.5, 0.5, -0.6, 0.0), ("s", 0.5, 18.5, 0.0, 0.6), ("n", 4.5, -18.5, 0.0, -0.6)):
+                s.cmd(f'summon item {x} 100 {z} {{{item},Motion:[{mx},0.0,{mz}],Tags:["{tag}"]}}')
+            s.cmd('summon armor_stand 18.5 100 4.5 {Motion:[0.9,0.0,0.0],Tags:["a"]}')
+            # an entity that starts outside the border is not stopped by it
+            s.cmd(f'summon item 20.6 100 6.5 {{{item},Motion:[-0.6,0.0,0.0],Tags:["o"]}}')
+            time.sleep(3.0)
+            for tag, axis in (("e", 0), ("w", 0), ("s", 2), ("n", 2), ("a", 0)):
+                p = pos(tag)
+                r[f"{name}_stop_{tag}"] = p[axis] if len(p) == 3 else p
+            p = pos("o")
+            # inside the collision shape (whole: x >= 20) the item has no physics and is pushed by a random amount: only the side is compared
+            r[f"{name}_outside_item_entered"] = (p[0] < 20.0) if len(p) == 3 else p
+    except BaseException as e:  # noqa: BLE001
+        r["_failure"] = f"{type(e).__name__}: {e}"
+    finally:
+        finish(s, bots)
+    return r
+
+
+BOOTS = {"border_edge": boot_border_edge, "opl1": lambda p, k, b: boot_opl(p, k, b, 1), "opl2": lambda p, k, b: boot_opl(p, k, b, 2),
          "opl3": lambda p, k, b: boot_opl(p, k, b, 3), "opl4": lambda p, k, b: boot_opl(p, k, b, 4),
          "misc": boot_misc, "border": boot_border, "range": boot_range, "status_off": boot_status_off, "enforce_wl": boot_enforce_wl}
 
 ROWS = {"SRVC-02": ("opl1.", "misc.levelname"), "SRVC-03": ("opl1.", "opl2.", "opl3.", "opl4.", "enforce_wl."), "SRVC-04": ("misc.lan", "misc.publish", "opl", "status_off."),
         "SRVC-05": ("opl",), "SRVC-06": ("range.",), "SRVC-07": ("range.",), "SRVC-08": ("misc.shutdown", "misc.lan", "misc.publish"),
-        "SRVC-09": ("misc.log",), "SRVC-10": ("border.",)}
+        "SRVC-09": ("misc.log",), "SRVC-10": ("border.", "border_edge.")}
 
 
 def _norm(v):

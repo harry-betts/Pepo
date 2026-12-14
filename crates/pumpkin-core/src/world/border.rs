@@ -3,6 +3,7 @@ use pumpkin_protocol::java::client::play::{
     CSetBorderWarningDelay, CSetBorderWarningDistance,
 };
 use pumpkin_util::math::boundingbox::BoundingBox;
+use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::Entity;
 use crate::net::java::JavaClient;
@@ -220,6 +221,27 @@ impl Worldborder {
             && bounding_box.max.x <= max_x
             && bounding_box.min.z >= min_z
             && bounding_box.max.z <= max_z
+    }
+
+    /// Vanilla `BorderExtent.getCollisionShape` (everything outside the border, whose edges are rounded outwards to
+    /// whole blocks) as four boxes: west, east, north, south.
+    #[must_use]
+    pub fn collision_boxes(&self) -> [BoundingBox; 4] {
+        const FAR: f64 = 1.0e9;
+        let half = self.size / 2.0;
+        let min_x = (self.center_x - half).floor();
+        let max_x = (self.center_x + half).ceil();
+        let min_z = (self.center_z - half).floor();
+        let max_z = (self.center_z + half).ceil();
+        let slab = |x0: f64, z0: f64, x1: f64, z1: f64| {
+            BoundingBox::new(Vector3::new(x0, -FAR, z0), Vector3::new(x1, FAR, z1))
+        };
+        [
+            slab(-FAR, -FAR, min_x, FAR),
+            slab(max_x, -FAR, FAR, FAR),
+            slab(-FAR, -FAR, FAR, min_z),
+            slab(-FAR, max_z, FAR, FAR),
+        ]
     }
 
     #[must_use]
