@@ -263,30 +263,35 @@ def register(add, ctx):
                     p = P(ox, axis, 2, 3)
                     return p.frame() + [p.set(i, j, blk)] + lit(p, cell=fc)
                 reg(f"inner_{axis}_{blk.split('[')[0]}{'_' + blk.split('=')[-1].rstrip(']') if '[' in blk else ''}_{i}_{j}", build)
-    # water / lava that flows into the empty frame from the side before the fire is placed
+    # water / lava that flows into the empty frame from the side before the fire is placed. A water source gets a glass block
+    # above it (`roof`): the corpus stands at y 200 in a grove, where `tickPrecipitation` turns a water source open to the sky
+    # into ice at random on either server (1 / 48 per chunk and tick; a Pumpkin run froze one, its flow fell back and also
+    # changed the neighbouring instance)
+    def roof(pos, liquid):
+        return [setb((pos[0], pos[1] + 1, pos[2]), "glass")] if liquid == "water" else []
     for axis in "xz":
         for liquid in ("water", "lava"):
             for (i, j) in ((0, 2), (1, 0), (0, 0), (1, 1)):
                 for d in (-1, 1):
                     def build(ox, axis=axis, liquid=liquid, i=i, j=j, d=d):
                         p = P(ox, axis, 2, 3)
-                        return p.frame() + [setb(p.perp(i, j, d), liquid)]
+                        return p.frame() + roof(p.perp(i, j, d), liquid) + [setb(p.perp(i, j, d), liquid)]
                     # not lit: shows the fluid flowing into the interior
                     reg(f"flow_unlit_{axis}_{liquid}_{i}_{j}_{d}", build, 40)
                     def build(ox, axis=axis, liquid=liquid, i=i, j=j, d=d):
                         p = P(ox, axis, 2, 3)
-                        return p.frame() + [setb(p.perp(i, j, d), liquid), "tick 30", p.set(1, 2, "fire")]
+                        return p.frame() + roof(p.perp(i, j, d), liquid) + [setb(p.perp(i, j, d), liquid), "tick 30", p.set(1, 2, "fire")]
                     reg(f"flow_then_light_{axis}_{liquid}_{i}_{j}_{d}", build, 6)
                     # liquid next to an active portal: does not flow into portal blocks
                     def build(ox, axis=axis, liquid=liquid, i=i, j=j, d=d):
                         p = P(ox, axis, 2, 3)
-                        return p.frame() + lit(p) + ["tick 1", setb(p.perp(i, j, d), liquid)]
+                        return p.frame() + lit(p) + roof(p.perp(i, j, d), liquid) + ["tick 1", setb(p.perp(i, j, d), liquid)]
                     reg(f"flow_active_{axis}_{liquid}_{i}_{j}_{d}", build, 40)
         # liquid placed above the frame top, over the interior column
         for liquid in ("water", "lava"):
             def build(ox, axis=axis, liquid=liquid):
                 p = P(ox, axis, 2, 3)
-                return p.frame() + lit(p) + ["tick 1", p.set(0, 4, liquid)]
+                return p.frame() + lit(p) + roof(p.pos(0, 4), liquid) + ["tick 1", p.set(0, 4, liquid)]
             reg(f"flow_above_{axis}_{liquid}", build, 40)
 
     # ---------------------------------------------------------------- 5. collapse: change something after the portal is active
