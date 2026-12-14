@@ -127,16 +127,20 @@ def mob08b_piglin_gold_armor(S):
 
 
 def mob08c_piglin_anger_sharing(S):
-    """Hitting one piglin makes the nearby piglins angry at the bot too."""
+    """Hitting one piglin makes the nearby piglins angry at the bot too. The hit comes at tick 30 and by command: the others are
+    taken from the hit piglin's `NEARBY_ADULT_PIGLINS` memory, which is empty before its first sensor scan (a random tick in
+    0..19, D1), and the strolling piglin could be out of the bot's reach (see `live_l2_mobs_a` `mob08c_piglin_anger_sharing`)."""
     S.rules(difficulty="normal", time=DAY)
     bot = S.bot("As", 0.5, 0, 0.5, yaw=0)
     S.cmd("item replace entity {bot:As} armor.head with golden_helmet", tick=0)
     p1 = S.summon("piglin", 0.5, 0, 2.5, f"{P},IsImmuneToZombification:1b")
     p2 = S.summon("piglin", 4.5, 0, 6.5, f"{P},IsImmuneToZombification:1b")
     tough(S, "As")
-    S.at(5, lambda T: (T.bot(bot).look_at_entity(T.eid(p1)), T.bot(bot).attack(T.eid(p1))))
+    u = p1.uuid
+    S.cmd(f"damage {u[0:8]}-{u[8:12]}-{u[12:16]}-{u[16:20]}-{u[20:32]} 1 minecraft:player_attack by {{bot:As}}", tick=30)
     S.record(p1, "@target", mode="seq")
     S.record(p2, "@target", mode="seq")
+    del bot
 
 
 def mob08d_piglin_pickup(S):
