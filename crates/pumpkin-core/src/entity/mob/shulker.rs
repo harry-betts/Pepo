@@ -10,6 +10,7 @@ use pumpkin_data::tag::Taggable;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_protocol::java::client::play::CEntityPositionSync;
+use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 
@@ -218,6 +219,24 @@ impl ShulkerEntity {
 
         self.current_peek_amount.store(new);
         true
+    }
+
+    /// Vanilla `Shulker.makeBoundingBox` (`getProgressAabb`): the unit box grows away from the attach face by the
+    /// physical peek `0.5 - sin((0.5 + peek) * PI) * 0.5` (twice as tall when fully open).
+    fn peek_bounding_box(&self) -> BoundingBox {
+        let pos = self.mob_entity.living_entity.entity.pos.load();
+        let peek = self.current_peek_amount.load();
+        let open = f64::from(0.5 - ((0.5 + peek) * std::f32::consts::PI).sin() * 0.5);
+        let dir = self.get_attach_face().opposite().to_offset();
+        BoundingBox::new(
+            Vector3::new(pos.x - 0.5, pos.y, pos.z - 0.5),
+            Vector3::new(pos.x + 0.5, pos.y + 1.0, pos.z + 0.5),
+        )
+        .expand_towards(
+            f64::from(dir.x) * open,
+            f64::from(dir.y) * open,
+            f64::from(dir.z) * open,
+        )
     }
 
     fn find_attachable_face(&self, pos: &BlockPos) -> Option<BlockDirection> {
@@ -433,6 +452,7 @@ impl Mob for ShulkerEntity {
         entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
 
         self.update_peek_amount();
+        entity.bounding_box.store(self.peek_bounding_box());
 
         let pos = entity.block_pos.load();
         let face = self.get_attach_face();

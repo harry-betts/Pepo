@@ -75,6 +75,9 @@ impl ShulkerBulletEntity {
             &EntityType::SHULKER_BULLET,
         );
 
+        // Vanilla `Projectile.getAddEntityPacket`: the spawn packet's data is the owner's entity id.
+        entity.data.store(owner.entity_id, Ordering::Relaxed);
+
         let bullet = Self {
             entity,
             owner: ProjectileOwner::new(Some(owner)),
