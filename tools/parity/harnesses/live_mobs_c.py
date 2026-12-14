@@ -258,9 +258,13 @@ def block12v_bee_grows_crop(S):
     enter it, `CannotEnterHiveTicks`) flies over a field of age-0 wheat and `BeeGrowCropGoal` grows crops below it one
     stage at a time (about 1 in 15 goal ticks, at most 10 crops): the bee's `CropsGrownSincePollination` rises above 0.
     Growth is random, so only that headline (did the counter change) is compared; random ticks are off so no wheat
-    grows on its own."""
+    grows on its own. The field is a glass box 3 high: the goal only looks 1 and 2 blocks below the bee, and a free bee
+    climbs or wanders off towards its hive, so the first growth came late (vanilla tick 46, 198 and 213 in three runs,
+    Pumpkin 1, 82 and not within 600 ticks, D1); in the box the bee stays over the wheat."""
     S.rules(difficulty="normal", time=DAY, random_tick_speed=0)
     w = watcher(S, 0.5, -7.5, "Bg")
+    S.fill(-13, 0, -4, 13, 3, 13, "glass")
+    S.fill(-12, 0, -3, 12, 2, 12, "air")
     S.fill(-12, -1, -3, 12, -1, 12, "farmland")
     S.fill(-12, 0, -3, 12, 0, 12, "wheat[age=0]")
     S.block(13, 0, -12, "beehive[facing=north]")
