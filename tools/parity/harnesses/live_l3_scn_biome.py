@@ -31,8 +31,12 @@ def count(S, tick, block, box, lo, hi, tag):
 
 def biom01_lightning_conversions(S):
     """BIOM-01: a lightning bolt on a pig, villager, mooshroom and creeper converts / charges them and damages a cow; a struck
-    lightning rod powers up and deoxidises weathered copper; a skeleton trap horse approached by a player becomes four riders.
-    (Natural target selection and rod redirection need random strikes: not covered.)"""
+    lightning rod powers up; the struck block itself is deoxidised completely (`WeatheringCopper.getFirst`: a weathered rod
+    becomes a plain one) and the random cleaning walks (3 to 5 walks of 1 to 8 steps, each step the first copper block among
+    10 random cells of the 3x3x3 cube, D1) clean at least one of the nine weathered blocks below the rod; a skeleton trap
+    horse approached by a player becomes four riders. (Natural target selection and rod redirection need random strikes:
+    not covered.) A single weathered block below the rod was left untouched by the walks in about one run in five on
+    either server (26.3 strikes the rod itself, not the block it stands on), so that check was random."""
     S.rules(**quiet())
     floor(S, -24, -8, 24, 24)
     S.bot("Ba", 0.5, 0, -6.5, gamemode="creative")
@@ -43,11 +47,17 @@ def biom01_lightning_conversions(S):
         env(S, 30, f"execute positioned ~{-20 + 8 * i} ~ ~4 if entity @e[type={kind},distance=..4]", 1, 1, f"c{i}")
     has(S, 30, f"if data entity {U(mobs[3])} {{powered:1b}}")
     env(S, 30, f"data get entity {U(mobs[4])} Health", 0, 5, "h")
-    S.block(0, 0, 12, "weathered_cut_copper")
+    S.fill(-1, 0, 11, 1, 0, 13, "weathered_cut_copper")
     S.block(0, 1, 12, "lightning_rod")
     cmd_at(S, 8, "summon lightning_bolt ~ ~2 ~12")
     has(S, 11, "if block ~ ~1 ~12 lightning_rod[powered=true]")
-    has(S, 30, "unless block ~ ~ ~12 weathered_cut_copper")
+    # the walks start at the rod: all of them ending without a step on one of the nine blocks is about 1 in 10^6
+    env(S, 30, "fill ~-1 ~ ~11 ~1 ~ ~13 barrier replace weathered_cut_copper", 0, 8, "cu")
+    # the struck block itself: deterministic
+    S.block(-4, 0, 12, "stone")
+    S.block(-4, 1, 12, "weathered_lightning_rod")
+    cmd_at(S, 8, "summon lightning_bolt ~-4 ~2 ~12")
+    has(S, 30, "if block ~-4 ~1 ~12 lightning_rod")
     # every oxidation / waxed variant of the rod powers
     S.block(4, 0, 12, "stone")
     S.block(4, 1, 12, "waxed_oxidized_lightning_rod")
