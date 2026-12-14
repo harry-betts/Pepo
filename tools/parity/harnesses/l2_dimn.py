@@ -643,6 +643,12 @@ def cmd07_rule_allow_entering_nether(S):
     S.cmd("clear {bot:Pg}", tick=1)
     nx, nz = nether_xz(S, 0.5)
     nether_arena(S, nx, nz)
+    # The arena fills pop the Nether vegetation standing on the replaced floor (warped roots, fungi) as item drops at random
+    # offsets on both servers. One lying where the destination portal is created at tick ~90 travels back through it at once
+    # (items have no portal wait, and the rule only bars the way into the Nether) and the bot picks it up: Pumpkin ended a
+    # run with one `warped_roots`, vanilla earlier runs with 2, 1 and 0 stacks. The drops are removed after both fills.
+    for t in (9, 12):
+        S.cmd(f"{NETHER}kill @e[type=item]", tick=t)
     S.fill(-1, 0, 4, 2, 4, 4, "obsidian")
     S.fill(0, 1, 4, 1, 3, 4, "nether_portal[axis=x]")
     S.cmd("gamerule allow_entering_nether_using_portals false", tick=2)
