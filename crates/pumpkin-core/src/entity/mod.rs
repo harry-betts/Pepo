@@ -2538,7 +2538,11 @@ impl Entity {
         if !on_ground_after_collision {
             step_up_box = step_up_box.expand_towards(0.0, f64::from(-1.0E-5f32), 0.0);
         }
-        let (colliders, _) = self.world.load().get_block_collisions(step_up_box, caller);
+        let world = self.world.load();
+        let (mut colliders, _) = world.get_block_collisions(step_up_box, caller);
+        if let Some(border) = world.border_collisions(caller, &step_up_box) {
+            colliders.extend(border);
+        }
 
         for step_height in Self::candidate_step_up_heights(
             &grounded_box,
@@ -2700,10 +2704,13 @@ impl Entity {
     pub(crate) fn collide(&self, movement: Vector3<f64>, caller: &dyn EntityBase) -> Collision {
         let bounding_box = self.bounding_box.load();
 
-        let (collisions, block_positions) = self
-            .world
-            .load()
-            .get_block_collisions(bounding_box.stretch(movement), caller);
+        let world = self.world.load();
+        let swept = bounding_box.stretch(movement);
+        let (mut collisions, block_positions) = world.get_block_collisions(swept, caller);
+        // appended after the block boxes: they have no entry in `block_positions` (the border supports nothing)
+        if let Some(border) = world.border_collisions(caller, &swept) {
+            collisions.extend(border);
+        }
 
         if collisions.is_empty() {
             return Collision::free(movement);

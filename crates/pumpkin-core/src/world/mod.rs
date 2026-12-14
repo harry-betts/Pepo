@@ -3695,6 +3695,22 @@ impl World {
         })
     }
 
+    /// Vanilla `Entity.collectColliders`: the world border shape takes part in an entity's movement collision while
+    /// the entity is inside the border and close to it.
+    pub fn border_collisions(
+        &self,
+        source: &dyn EntityBase,
+        bounding_box: &BoundingBox,
+    ) -> Option<[BoundingBox; 4]> {
+        let border = self
+            .worldborder
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        border
+            .is_inside_close_to_border(source.get_entity(), bounding_box)
+            .then(|| border.collision_boxes())
+    }
+
     pub fn no_border_collision(&self, source: &dyn EntityBase, bounding_box: BoundingBox) -> bool {
         let border = self
             .worldborder
