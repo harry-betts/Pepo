@@ -240,9 +240,12 @@ def _phantom_bot(S, label):
 
 def mob16a_phantom_insomnia(S):
     """MOB-16a. A survival bot under open sky at night on hard with time_since_rest far above 72000 ticks attracts
-    phantoms: the spawner's first check runs right away, later ones every 1200-2400 ticks (presence compared)."""
+    phantoms: the spawner's first check runs right away, later ones every 1200-2400 ticks (presence compared). Each check
+    still rolls `difficulty.isHarderThan(nextFloat() * 3)` (2.25 on hard: one in four fails) and only one or two checks fall
+    into the 3000 ticks, so a run without a phantom happens on either server (vanilla runs ended both ways)."""
     bot = _phantom_bot(S, "Pi")
-    S.watch(bot, "phantom#1", "present", mode="ever")
+    S.watch(bot, "phantom#1", "present", mode="ever",
+            known="D1: KI live_mobs_c: whether the spawner's random draws (difficulty roll, 1200-2400 tick delay) spawn a phantom within 3000 ticks is random on both servers (vanilla runs: with and without one)")
 
 
 def mob16d_phantom_spawn_height(S):
