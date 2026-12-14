@@ -331,12 +331,9 @@ def prog06_tab_updates(S):
     S.cmd("team modify tab color green", tick=12)
     S.cmd("team join tab {bot:Ta}", tick=13)
     S.at(16, lambda T: rejoin(T, a, RawBot))
-    S.watch(o, None, events=("player_info_update", "raw:player_info_remove", "raw:set_player_team", "system_chat"), event_shift=1,
-            # round 25: the live JSON of To6 shows ONE full-add of Ta per join on Pumpkin's code path (`spawn_java_player`:
-            # own entry + one packet with the others); the extra one at tick 1 is the original join's last packet arriving
-            # after the harness rejoin started (the bot logs it at tick 1, vanilla delivered it before)
-            event_known=('only on pumpkin at tick 1: player_info_update {"_left": "eed531ff0efb3645a4706a9612df681f035461360000000100000001", "actions": 255',
-                         "the first join's Ta add entry reaches the bot at the rejoin tick on Pumpkin"))
+    # the observer's own join carries Ta's add entry once (vanilla `placeNewPlayer`: own entry, then one packet with the others);
+    # Pumpkin sent it a second time per player already present until 2026-12-14 (`spawn_java_player`)
+    S.watch(o, None, events=("player_info_update", "raw:player_info_remove", "raw:set_player_team", "system_chat"), event_shift=1)
 
 
 # ================================================================================================ PROG-07 chat
