@@ -291,6 +291,10 @@ def stage_states(s, states):
     s.set_roof(False)
     s.add("types " + str(TYPES_REP))
     for st in states:
+        if st in AIRISH and st != "minecraft:air":
+            # vanilla `LevelChunk.setBlockState` ignores an air-like state written into a section that holds only air, so
+            # `cave_air` / `void_air` are never placed there (the floor cell stays `air`); as in the floor stage
+            continue
         s.env("fstate=" + short(st), {(0, -1, 0): st})
     s.apply({})
     s.add("types " + str(TYPES_ALL))

@@ -373,8 +373,7 @@ impl TreeFeature {
             // sides (a base carpet gains a `low` side against a full face), one that cannot survive or has no face
             // left turns into air.
             use pumpkin_data::block_properties::{
-                BlockProperties, EastWall, NorthWall, PaleMossCarpetLikeProperties, SouthWall,
-                WestWall,
+                EastWall, NorthWall, PaleMossCarpetLikeProperties, SouthWall, WestWall,
             };
             let props = PaleMossCarpetLikeProperties::from_state_id(state_id);
             let below = GenerationCache::get_block_state(chunk, &pos.down().0);
