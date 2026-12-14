@@ -678,37 +678,64 @@ def ench03_lure_distribution(S):
         S.record(pr, "AbsorptionAmount", tol=tol, mode="final")
 
 
-def probe_lure_bites(S):
-    """PROBE ENCH-03: when does a lure V bobber bite? Four lure V bots and four plain bots cast at tick 5 and never reel; the
-    bobber's metadata changes (`entity_data`) of every bobber are dumped (`LIVE_DUMP_EVENTS=entity_data`)."""
+def _bite_pond(S, rod, tag):
     S.rules(**RULES)
     floor(S, -24, -8, 24, 14)
     # vanilla `FishingHook.isOpenWaterFishing` needs a 5x5 area of water in the two layers around the hook (a one block deep strip is not open water)
     S.fill(-24, -5, 1, 24, -5, 12, "stone")
     S.fill(-24, -4, 1, 24, -1, 12, "water")
-    for g, rod in enumerate(("fishing_rod[enchantments={lure:5,luck_of_the_sea:3}]", "fishing_rod")):
-        for k in range(4):
-            bot = S.bot(f"Fq{g}{k}", -22.5 + 6 * k + 3 * g, 0, -1.5 - g * 2, pitch=20)
-            give(S, bot, "hotbar.0", rod)
-            S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
-            S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
-            S.watch(bot, None, events=("set_entity_data", "sound"), event_ignore=("pitch", "seed", "pos"))
+    for k in range(4):
+        bot = S.bot(f"{tag}{k}", -22.5 + 6 * k, 0, -1.5, pitch=20)
+        give(S, bot, "hotbar.0", rod)
+        S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
+        S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
 
 
-def probe_lure_state(S):
-    """PROBE ENCH-03: the bobber height of a lure V cast, per tick (a bite dips the bobber: `Motion[1]` -0.2 at the bite); run with
-    `LIVE_SHOWALL=1`. The cast lands at a random spot (D1), so only the dips are of interest."""
-    S.rules(**RULES)
-    floor(S, -24, -8, 24, 14)
-    S.fill(-24, -5, 1, 24, -5, 12, "stone")
-    S.fill(-24, -4, 1, 24, -1, 12, "water")
-    bot = S.bot("Fs", 0.5, 0, -1.5, pitch=20)
-    give(S, bot, "hotbar.0", "fishing_rod[enchantments={lure:5}]")
-    S.at(3, lambda T: T.bot(bot).hotbar(0))
-    S.at(5, lambda T: T.bot(bot).use_item())
-    b = S.select("@e[type=fishing_bobber,limit=1]", "bob")
-    S.record(b, "Pos", "Motion[1]", tol=1e9)
-    S.watch(bot, None, *[S.blk(0, y, z) for y in (-1, -2) for z in (0, 1, 3, 6)])
+def ench03_lure_bite_rate(S):
+    """ENCH-03: how often a lure V bobber bites. Four bots cast a lure V rod at tick 5 and never reel in; the bites (bobber metadata
+    `DATA_BITING` turning true, as the first bot receives it for all four bobbers) of 295 ticks are counted in `check_traces`:
+    vanilla waits `nextInt(100, 600) - 500` ticks (mostly none), 20..80 ticks of approach and bites for 20..40 ticks, about three
+    bites per bobber. When and where is a random draw (D1), so the count is an envelope (LURE_BITES on each server)."""
+    _bite_pond(S, "fishing_rod[enchantments={lure:5}]", "Fq")
+
+
+def ench03_plain_bite_rate(S):
+    """ENCH-03: the same four casts with a plain rod: the first bite cannot come before tick 125 (100..600 ticks of waiting, then
+    20..80 of approach), so 295 ticks hold at most a few bites (envelope PLAIN_BITES on each server, and not more than the lure V group
+    of `ench03_lure_bite_rate` has on the same server)."""
+    _bite_pond(S, "fishing_rod", "Fr")
+
+
+LURE_BITES = (3, 16)     # of 4 lure V bobbers in 295 ticks (2026-12-14 run: vanilla 7, Pumpkin 9; about 8 expected)
+PLAIN_BITES = (0, 5)     # of 4 plain bobbers (2026-12-14 run: vanilla 3, Pumpkin 2)
+
+
+def _bites(SD, s):
+    """Bite starts the scenario's first bot saw: `set_entity_data` of a fishing bobber with `DATA_BITING` true."""
+    n = 0
+    for _m, name, d, _raw in SD["packets"].get(s.bots[0][0].label, []):
+        if name == "set_entity_data" and isinstance(d, dict) and dict(d.get("values") or {}).get("DATA_BITING") is True:
+            n += 1
+    return n
+
+
+def check_traces(group, V, P):
+    out, seen = [], {}
+    for s in group:
+        if s.name not in ("ench03_lure_bite_rate", "ench03_plain_bite_rate"):
+            continue
+        lo, hi = LURE_BITES if "lure" in s.name else PLAIN_BITES
+        v, p = _bites(V, s), _bites(P, s)
+        seen[s.name] = (v, p)
+        print(f"    {s.name}: bites in 295 ticks vanilla {v} / pumpkin {p} (envelope {lo}..{hi})")
+        for side, n in (("vanilla", v), ("pumpkin", p)):
+            if not lo <= n <= hi:
+                out.append(f"{s.name}: {side} {n} bites, outside {lo}..{hi}")
+    if len(seen) == 2:
+        for i, side in enumerate(("vanilla", "pumpkin")):
+            if seen["ench03_lure_bite_rate"][i] < seen["ench03_plain_bite_rate"][i]:
+                out.append(f"ench03_lure_bite_rate: {side} lure V {seen['ench03_lure_bite_rate'][i]} bites is fewer than plain {seen['ench03_plain_bite_rate'][i]}")
+    return out
 
 
 def probe_b16_bucket_water_spread(S):
@@ -783,8 +810,8 @@ SCENARIOS = [
     ("ench01_thorns_frost_walker", ench01_thorns_frost_walker, 160),
     ("ench03_lure_distribution", ench03_lure_distribution, 220),
     ("probe_b16_snowflow", probe_b16_snowflow, 30),
-    ("probe_lure_bites", probe_lure_bites, 300),
-    ("probe_lure_state", probe_lure_state, 300),
+    ("ench03_lure_bite_rate", ench03_lure_bite_rate, 300),
+    ("ench03_plain_bite_rate", ench03_plain_bite_rate, 300),
     ("probe_b16_bucket_water_spread", probe_b16_bucket_water_spread, 30),
     ("probe_b16_setblock_water_spread", probe_b16_setblock_water_spread, 30),
     ("probe_b16_button", probe_b16_button, 40),

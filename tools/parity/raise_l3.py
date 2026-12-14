@@ -33,6 +33,7 @@ HARN = ROOT / "tools" / "parity" / "harnesses"
 DEVS = ROOT / "docs" / "parity" / "DEVIATIONS.md"
 LISTED = ROOT / "docs" / "parity" / "l3_rows.json"
 CITE = re.compile(r"^\s*([DB])(\d+):")
+CHECK = re.compile(r"^  CHECK FAILED: (\w+)")
 ROWRE = re.compile(r"([A-Z]{3,6})-(\d+[a-z]?(?:[/,]\s*\d*[a-z]*)*)")
 _mod_cache = {}
 
@@ -224,6 +225,9 @@ def parse_results(args):
             m = re.match(r"  (\w+): (.*)$", line.rstrip())
             if m and ("mismatch" in m.group(2) or m.group(2).startswith("ok")):
                 res[(h, m.group(1))] = m.group(2).startswith("ok")
+            m = CHECK.match(line)
+            if m:                                     # a failed `check_traces` envelope of that scenario (printed after its `ok` line)
+                res[(h, m.group(1))] = False
     return res, harnesses
 
 
