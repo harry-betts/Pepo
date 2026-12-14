@@ -304,7 +304,9 @@ def cmd10_place_and_test(S):
     floor(S, -24, -8, 24, 24)
     S.extent = (-32, -32, 48, 48)
     S.bot("Pf", 0.5, 0, -6.5, gamemode="creative")
-    cmds = ("place jigsaw minecraft:village/common/animals minecraft:bottom 1 ~-16 ~ ~12",
+    # `village/common/butcher_animals` and not `.../animals`: that pool holds an empty element (weight 5 of 26), whose draw makes
+    # vanilla answer "failed to generate jigsaw" (no start jigsaw), so the success was a random draw (failed twice in clean cycles)
+    cmds = ("place jigsaw minecraft:village/common/butcher_animals minecraft:bottom 1 ~-16 ~ ~12",
             "place jigsaw minecraft:bastion/starts minecraft:bottom 2 ~-16 ~20 ~12",
             "place structure minecraft:igloo ~8 ~ ~12", "place structure minecraft:nothing ~ ~ ~",
             "place structure minecraft:igloo 1000000 100 1000000", "place feature minecraft:oak ~ ~ ~16",
