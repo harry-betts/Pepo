@@ -107,13 +107,19 @@ def _by_id(flat):
     return out
 
 
-def _bars(bot):
-    """[progress, color, overlay, flags] hex of every boss bar `add` the bot received (progress rounded to one decimal)."""
+def _bars(bot, fold=False):
+    """[progress, color, overlay, flags] hex of every boss bar `add` the bot received (progress rounded to one decimal).
+    `fold=True` (one bar only): later progress updates replace the add's progress, i.e. the bar as the client shows it at the
+    end of the wait. The dragon bar needs it: after a restart vanilla adds the bar with the default progress 1.0 when the
+    player is seen before the loaded dragon's first tick (`EndDragonFight.updateDragon`) and corrects it with an update
+    (4 vanilla runs of the unfolded check: 3 x 1.0, 1 x 0.7)."""
     out = []
     for _, name, d, _raw in list(bot.log):
         if name == "boss_event" and d.get("action") == 0:
             style = d["style"]
             out.append((round(struct.unpack(">f", bytes.fromhex(style[:8]))[0], 1), style[8:]))
+        elif fold and name == "boss_event" and d.get("action") == 2 and len(out) == 1:
+            out[0] = (round(d["progress"], 1), out[0][1])
     return sorted(out)
 
 
@@ -138,7 +144,13 @@ def dragon_bar(perf, kind, base):
                 time.sleep(2)
                 bot = Bot("Pbar").connect("127.0.0.1", srv.port, timeout=120)
             time.sleep(8)
-            r[f"{phase} prog05 dragon bar"] = _bars(bot)
+            # the bar shows the dragon's health once the saved dragon is loaded and ticks (the arena ticket loads 19x19
+            # chunks first): on a busy machine that took more than 8 s after the restart (Pumpkin 1.0, 2026-12-14), so wait for it
+            for _ in range(60):
+                if any(pr < 1.0 for pr, _style in _bars(bot, fold=True)):
+                    break
+                time.sleep(1)
+            r[f"{phase} prog05 dragon bar"] = _bars(bot, fold=True)
             r[f"{phase} prog05 dragon bar present"] = bool(_bars(bot))
             bot.close()
             if phase == "before":
@@ -189,7 +201,10 @@ def raid_bar(perf, kind, base):
                 time.sleep(2)
                 bot = Bot("Praid").connect("127.0.0.1", srv.port, timeout=120)
             time.sleep(8)
-            r[f"{phase} prog05 raid bar"] = _bars(bot)
+            # colour, overlay and flags of the bar; its progress only as "a valid fraction": it is the raiders' health sum at
+            # the moment of the join, which depends on where the wave spawned and what hurt it (D1 / D192; five vanilla runs
+            # gave 1.0, 1.0, 1.0 then 0.9, and 0.8)
+            r[f"{phase} prog05 raid bar"] = [[0.0 <= pr <= 1.0, style] for pr, style in _bars(bot)]
             r[f"{phase} prog05 raid bar present"] = bool(_bars(bot))
             bot.close()
             if phase == "before":
