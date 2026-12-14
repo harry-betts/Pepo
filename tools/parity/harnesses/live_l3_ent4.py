@@ -213,7 +213,8 @@ def entity04_attribute_matrix(S):
     armor, armor_toughness, knockback_resistance, max_health, scale and gravity, then take `/damage 10 mob_attack by` another zombie: the final
     Health (armor and toughness reduction), the knockback Motion (knockback resistance), the max_health clamp (Health above the new maximum),
     the entity dimensions after `scale`, and the fall speed with a gravity modifier (a pig dropped from 6 blocks). Health, Motion, Pos and the saved
-    `attributes` list every tick."""
+    `attributes` list every tick. The pigs need AI to fall (a NoAI mob does not move), so each lands in a 1x1 pit with walls 2 high: on open
+    floor a random stroll (1 in 120 per tick, D1) moved the landed pig in some vanilla runs (from tick 22 in one, 34 in another)."""
     S.rules(difficulty="normal", **NIGHT)
     S.extent = (-32, -32, 32, 32)
     S.fill(-16, -1, -8, 16, -1, 16, "stone")
@@ -241,6 +242,8 @@ def entity04_attribute_matrix(S):
         S.record(v, "Health", "Motion", "Pos", "attributes", tol=1e-5)
     # gravity modifier
     for k, g in enumerate((0.04, 0.16)):
+        S.fill(7 + k * 3, 0, 7, 9 + k * 3, 1, 9, "stone")
+        S.fill(8 + k * 3, 0, 8, 8 + k * 3, 1, 8, "air")
         h = S.summon("pig", 8.5 + k * 3, 6.0, 8.5, NOAI.replace("NoAI:1b,", ""), label=f"at_grav{k}_{S.idx}")
         S.cmd(f"attribute {U(h)} minecraft:gravity base set {g}", tick=1)
         S.record(h, "Pos", "Motion", "fall_distance", tol=1e-5)
@@ -340,13 +343,21 @@ def mob26_schedule_envelope(S):
             S.record(pr, "AbsorptionAmount", mode="final", tol=1.0, reason="D1: the schedule is followed by random strolls inside the envelope")
 
 
+# `data merge` that wakes a `NoAI,OnGround:1b` mob for a chase: the downward Motion makes its first physics tick collide with the floor.
+# Without it that tick moves by (0, 0, 0), which is no vertical collision, so `onGround` turns false for one tick; a mob whose first
+# full goal tick comes after that tick (`Mob.serverAiStep` selects goals only when `tickCount + id` is even) then cannot path
+# (`GroundPathNavigation.canUpdatePath`), `MeleeAttackGoal.canUse` has used its 20 tick gate, and in the 20 idle ticks a random
+# stroll (1 in 120 per tick) can start: one vanilla run of `entity05_mob_hurt_chase_gap` had the husk stroll off at tick 14.
+WAKE = "{NoAI:0b,Motion:[0.0d,-0.0784d,0.0d]}"
+
+
 def entity05_hurt_chase(S):
     """ENTITY-05/ENTITY-08 (random-free trigger): zombies and a husk with AI are hurt once by a bot with resistance V (`/damage ... by`
     at tick 3: the hurt-by target goal sets the target in the same tick). The bot is in creative mode until that tick (`/gamemode survival` right
     before the `/damage` commands): a survival player in sight is found by the zombies' own `NearestAttackableTargetGoal` scan, a 1 in 5 draw on
     every goal tick, which picked the bot at tick 1 on either server in some runs. The mobs are `NoAI,OnGround:1b` until the tick of the hit
     (`data merge` right before the `/damage`) and the damage type (`magic`) has no knockback: their first goal tick then finds the hurt-by target,
-    passes `MeleeAttackGoal`'s 20 tick `canUse` gate and paths from the ground at once. With AI from tick 0 that gate had been taken at the first
+    passes `MeleeAttackGoal`'s 20 tick `canUse` gate and paths from the ground (see `WAKE`) at its first full goal tick. With AI from tick 0 that gate had been taken at the first
     goal tick and opened again 20 ticks later, and in the 18 idle ticks after the hit a random stroll (1 in 120 per tick) started on either server
     in some runs; a knocked-back or never-grounded mob cannot path at its first goal tick and waits the 20 ticks as well. Their
     positions every tick for 50 ticks: a straight chase, a chase around a 1x7 wall, a chase through a 1 wide gap and a chase up a 1 block step,
@@ -365,7 +376,7 @@ def entity05_hurt_chase(S):
     spec = [("zombie", 0.5, 6.5), ("zombie", 3.5, 16.5), ("husk", -6.5, 18.5), ("zombie", 10.5, 14.5)]
     for i, (ty, x, z) in enumerate(spec):
         h = S.summon(ty, x, 0, z, 'PersistenceRequired:1b,NoAI:1b,OnGround:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hc_{ty}{i}_{S.idx}")
-        S.cmd(f"data merge entity {U(h)} {{NoAI:0b}}", tick=3)
+        S.cmd(f"data merge entity {U(h)} {WAKE}", tick=3)
         S.cmd(f"damage {U(h)} 0.1 minecraft:magic by {{bot:{bn(S, bot)}}}", tick=3)
         S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
@@ -388,7 +399,7 @@ def _mob_hurt_chase(S, ty, x, z, ax, az, y=0.0):
     base = 'PersistenceRequired:1b,NoAI:1b,OnGround:1b,Silent:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}'
     sk = S.summon("skeleton", ax, 0, az, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:iron_helmet",count:1}}', label=f"hm_sk_{S.idx}")
     h = S.summon(ty, x, y, z, base, label=f"hm_{ty}_{S.idx}")
-    S.cmd(f"data merge entity {U(h)} {{NoAI:0b}}", tick=3)
+    S.cmd(f"data merge entity {U(h)} {WAKE}", tick=3)
     S.cmd(f"damage {U(h)} 0.1 minecraft:magic by {U(sk)}", tick=3)
     S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
