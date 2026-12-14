@@ -22,7 +22,8 @@ use crate::{
 };
 
 type MerchantValidityCheck = Box<dyn Fn(&dyn InventoryPlayer) -> bool + Send + Sync>;
-type TradeHook = Arc<dyn Fn(usize) + Send + Sync>;
+/// Called after a trade; `Some(offers)` replaces the menu's offers (a villager that levelled up inside the trade).
+type TradeHook = Arc<dyn Fn(usize) -> Option<Vec<MerchantOffer>> + Send + Sync>;
 type TradeUpdatedHook = Arc<dyn Fn(bool) + Send + Sync>;
 
 const PAYMENT_SLOTS: usize = 2;
@@ -212,8 +213,10 @@ impl MerchantCore {
             o.uses += 1;
         }
         let hook = Self::lock(&self.on_trade).clone();
-        if let Some(hook) = hook {
-            hook(index);
+        if let Some(hook) = hook
+            && let Some(offers) = hook(index)
+        {
+            *Self::lock(&self.offers) = offers;
         }
         player.increment_stat(
             StatisticCategory::Custom,
@@ -279,7 +282,10 @@ impl MerchantScreenHandler {
     }
 
     /// Hook called after a trade was taken (`Merchant.notifyTrade`, the offer's use is already counted).
-    pub fn set_on_trade(&self, hook: impl Fn(usize) + Send + Sync + 'static) {
+    pub fn set_on_trade(
+        &self,
+        hook: impl Fn(usize) -> Option<Vec<MerchantOffer>> + Send + Sync + 'static,
+    ) {
         *MerchantCore::lock(&self.core.on_trade) = Some(Arc::new(hook));
     }
 
@@ -814,6 +820,7 @@ mod tests {
             let trade_count = trade_count.clone();
             move |_| {
                 trade_count.fetch_add(1, Ordering::Relaxed);
+                None
             }
         });
         handler.update_result_slot();
@@ -853,6 +860,7 @@ mod tests {
             let trade_count = trade_count.clone();
             move |_| {
                 trade_count.fetch_add(1, Ordering::Relaxed);
+                None
             }
         });
         handler.update_result_slot();
@@ -885,6 +893,7 @@ mod tests {
             let traded_offer = traded_offer.clone();
             move |offer_index| {
                 traded_offer.store(offer_index, Ordering::Relaxed);
+                None
             }
         });
         handler.update_result_slot();
@@ -923,6 +932,7 @@ mod tests {
             let trade_count = trade_count.clone();
             move |_| {
                 trade_count.fetch_add(1, Ordering::Relaxed);
+                None
             }
         });
 

@@ -441,6 +441,7 @@ fn one(line: &str) -> Value {
                     let (new_xp, up) = pumpkin_core::entity::passive::villager::data::trade_xp(m.xp, m.level, xp);
                     m.xp = new_xp;
                     m.trades.push(json!([idx, i32::from(rew), i32::from(up)]));
+                    None
                 });
                 let r = mrec.clone();
                 h.set_on_trade_updated(move |has| r.lock().unwrap().updated.push(has));

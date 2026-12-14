@@ -1,5 +1,5 @@
 """Live L3 row scenarios, entity / villager / orb family (vanilla 26.3 server vs Pumpkin): ENTITY-06f, ENTITY-09, ITEM-16c, ITEM-16d,
-ITEM-16e, MOVE-13. Written code-only (2026-12-07, never run): expect harness tuning on the first run. Random outcomes are envelopes."""
+ITEM-16e, ITEM-16f, MOVE-13. Written code-only (2026-12-07, never run): expect harness tuning on the first run. Random outcomes are envelopes."""
 import sys
 from pathlib import Path
 
@@ -180,6 +180,34 @@ def item16e_restock(S):
     has(S, 1204, f"if data entity {U(v)} LastRestock")
 
 
+def item16f_level_up_timing(S):
+    """ITEM-16f: the career level rises inside the trade that reaches the xp threshold (vanilla 26.3 `Villager.rewardTradeXp`
+    calls `increaseMerchantCareer` and adds Regeneration at once). A level 1 farmer with one custom offer (xp 6, threshold 10)
+    and a bot that pays one emerald per trade: the first trade leaves level 1 and one offer, the second one gives level 2, two
+    new offers and Regeneration (200 ticks) in the same tick with the merchant menu still open, and a third trade through the
+    open menu still works. Compared every tick: villager Xp, VillagerData and active effects from the save data, the villager's
+    level and effects as the bot sees them (metadata and effect packets), the bot's inventory."""
+    from proto import W
+    S.rules(**quiet())   # not peaceful: the probes are zombies
+    floor(S)
+    bot = S.bot("Eg", 0.5, 0, 0.5)
+    v = villager(S, 0.5, 2.5, "farmer", 1, 'NoAI:1b,Xp:0,Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:2},'
+                 'maxUses:12,uses:0,xp:6,rewardExp:0b,priceMultiplier:0.05f,demand:0,specialPrice:0}]}')
+    S.at(3, lambda T: (T.bot(bot).look_at_entity(T.eid(v)), T.bot(bot).interact(T.eid(v))))
+    for t in (6, 12, 18):
+        give(S, bot, "hotbar.0", "emerald 1", tick=t - 1)     # one emerald per trade: the shift-click cannot trade twice
+        S.at(t, lambda T: T.bot(bot).send("select_trade", W().varint(0).bytes()))
+        S.at(t + 2, lambda T: T.bot(bot).container_click(2, 0, 1))
+    S.at(24, lambda T: T.bot(bot).close_container())
+    has(S, 10, f"unless data entity {U(v)} Offers.Recipes[1]")
+    has(S, 16, f"if data entity {U(v)} Offers.Recipes[2]")
+    has(S, 16, f"unless data entity {U(v)} Offers.Recipes[3]")
+    has(S, 26, f"if data entity {U(v)} Offers.Recipes[{{uses:3}}]")
+    S.record(v, "Xp", "VillagerData", "active_effects", tol=0.0)
+    S.record(bot, "Inventory", tol=0.0)
+    S.watch(bot, v, "meta.DATA_VILLAGER_DATA", "effects", "present")
+
+
 def move13_orb_split_sizes(S):
     """MOVE-13: split sizes of awarded experience: a blaze (10 = 7+3), a ravager (20 = 17+3), a wither (50 = 37+7+3+3) killed by a
     player, and the 100 point cap of a player death (73+17+7+3); counted per orb value, far from any player pickup. A new orb
@@ -209,6 +237,7 @@ SCENARIOS = [
     ("item16c_trade_draw", item16c_trade_draw, 90),
     ("item16d_trade_modifiers", item16d_trade_modifiers, 136),
     ("item16e_restock", item16e_restock, 1208),
+    ("item16f_level_up_timing", item16f_level_up_timing, 30),
     ("move13_orb_split_sizes", move13_orb_split_sizes, 44),
 ]
 
