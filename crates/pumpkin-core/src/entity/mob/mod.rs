@@ -1625,6 +1625,12 @@ pub trait Mob: EntityBase + Send + Sync {
             .has_line_of_sight(&mob_entity.living_entity.entity, target)
     }
 
+    /// A mob whose vanilla `checkDespawn` override is empty (the ender dragon): no peaceful removal, no distance
+    /// despawn, while `requiresCustomPersistence` stays false (it counts towards the mob cap).
+    fn has_empty_check_despawn(&self) -> bool {
+        false
+    }
+
     /// Vanilla `Mob.requiresCustomPersistence` (a passenger) and the `Raider` override.
     fn requires_custom_persistence(&self) -> bool {
         self.get_entity().has_vehicle()
@@ -3288,7 +3294,9 @@ impl<T: Mob + Send + 'static> EntityBase for T {
             }
         }
 
-        mob_entity.check_despawn(self);
+        if !self.has_empty_check_despawn() {
+            mob_entity.check_despawn(self);
+        }
         if mob_entity.living_entity.entity.is_removed() {
             return;
         }
