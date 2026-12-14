@@ -102,8 +102,9 @@ def cmd01_place_structure_ruined_portal(S):
     S.bot("Pr", 0.5, 0, 0.5)
     _place(S, "rpt", "place structure minecraft:ruined_portal {x} 70 {z}", ["obsidian", "crying_obsidian", "netherrack", "magma_block", "chest", "stone_bricks", "cobblestone", "gold_block"], -160, 160,
            # D120: the portal variant, rotation, mossiness, overgrowth and the spot come from the unseeded `level.getRandom()` of
-           # PlaceCommand: exact for the fixed part (obsidian, chest), an envelope for the random decorations
-           tol={"netherrack": 120, "magma_block": 120, "stone_bricks": 8, "cobblestone": 40, "gold_block": 4, "crying_obsidian": 6})
+           # PlaceCommand: exact for the fixed part (obsidian, chest), an envelope for the random decorations (netherrack:
+           # vanilla alone gave 529 and 699 in two runs, Pumpkin 673 and 689)
+           tol={"netherrack": 220, "magma_block": 120, "stone_bricks": 8, "cobblestone": 40, "gold_block": 4, "crying_obsidian": 6})
 
 
 SCENARIOS = [
