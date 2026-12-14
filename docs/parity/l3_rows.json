@@ -584,6 +584,7 @@
   "CONN-12e": "verified 2026-12-15 on clean-tree cycle integ_5f406ef86 (maintainer decision: scope judged covered): l3_scn_conn.conn12e_26_1_2_remaps all ok. D258 (default-valued spawn metadata fields) accepted by maintainer 2026-12-15.",
   "PERS-05": "verified 2026-12-15 on clean-tree cycle integ_5f406ef86 (maintainer decision: scope judged covered): l2_save.save02_block_entities, live_l3_rows6.blks05_command_blocks all ok. l2_pers PERS-05: 128 same, 7 documented, 0 DIFF (later commit 449a56f43 removes the documented ones).",
   "PERS-08": "verified 2026-12-15 on clean-tree cycle integ_5f406ef86 (maintainer decision: scope judged covered): l2_pers.datapacks, l2_pers.content_reload_packs, l2_pers.overlay_filter_packs all ok.",
-  "SRVC-10": "verified 2026-12-15 on clean-tree cycle integ_5f406ef86 (maintainer decision: scope judged covered): l2_srvc_cfg.boot_border_edge all ok."
+  "SRVC-10": "verified 2026-12-15 on clean-tree cycle integ_5f406ef86 (maintainer decision: scope judged covered): l2_srvc_cfg.boot_border_edge all ok.",
+  "CONN-12h": "verified 2026-12-15 on clean-tree cycle integ_5f406ef86 (maintainer decision: scope judged covered): l3_mv_content 12 cases, 0 mismatches: every current block state, item, entity type and sound event written by Pumpkin for 26.2, 26.1.2 and 1.21.11 is read by that version's vanilla decoder and compared with expectations derived from the vanilla data of both versions (fallback tables reviewed). Metadata index shifts are covered by l3_scn_conn conn12*_remaps (D258 accepted)."
  }
 }
