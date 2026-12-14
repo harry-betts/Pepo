@@ -108,8 +108,9 @@ def l3_block03_break_drops(S):
     """BLOCK-03: break drops and harvest effects. `setblock ... destroy` of an oak log, dirt, grass block, cobblestone, a
     bookshelf (3 books), a plain stone (nothing without a tool) and an iron ore (nothing without a tool); a haste bot digs
     sand, a wheat crop (age 7), a farmland block and a pumpkin by hand. Item entities (`item#n` item stacks as sequence),
-    block states every tick, the bot's inventory at the end."""
-    S.rules(**RULES)
+    block states every tick, the bot's inventory at the end. Random ticks are off: the farmland cells have no water and dry
+    by one step on a random tick (a vanilla run did at tick 4)."""
+    S.rules(random_tick_speed=0, **RULES)
     floor(S)
     bot = S.bot("Bd", 0.5, 0, 0.5, yaw=0)
     S.cmd("effect give {bot:Bd} minecraft:haste 999 255 true", tick=1)
