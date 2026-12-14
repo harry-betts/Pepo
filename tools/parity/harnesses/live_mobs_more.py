@@ -297,13 +297,18 @@ def mob11a_wither_build(S):
 
 
 def mob13c_shulker_bullet(S):
-    """A shulker fires a homing bullet at the bot that gives it Levitation."""
+    """A shulker fires a homing bullet at the bot. Whether that bullet arrives inside the window is random (first shot at
+    tick 30, 37 and 129 in three vanilla runs, and the bullet can wander back into the shulker), so Levitation from a
+    bullet is checked on a second bot, out of the shulker's range, with a summoned bullet that falls on it."""
     S.rules(difficulty="normal", time=NIGHT)
     bot = S.bot("Sb", 0.5, 0, 0.5, yaw=0)
     S.summon("shulker", 0.5, 0, 6.5, f"{P}")
     tough(S, "Sb")
     S.watch(bot, "shulker_bullet#1", "present", mode="ever")
-    S.watch(bot, None, "effects.levitation", mode="ever")
+    S.watch(bot, None, "effects.levitation", mode="ever", known=KI_RANDOM)
+    drop = S.bot("Sd", 12.5, 0, -10.5, yaw=0)
+    S.summon("shulker_bullet", 12.5, 3, -10.5, tick=5)
+    S.watch(drop, None, "effects.levitation", mode="ever")
 
 
 def mob13d_shulker_color(S):
