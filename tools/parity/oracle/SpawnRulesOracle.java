@@ -84,16 +84,19 @@ public class SpawnRulesOracle {
         ThreadedLevelLightEngine le = (ThreadedLevelLightEngine) level.getLightEngine();
         for (int i = 0; i < 2; i++) {
             srv.submit(() -> { le.tryScheduleUpdate(); return null; }).get(60, java.util.concurrent.TimeUnit.SECONDS);
-            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) {
-                // the frozen server never ticks, so nothing schedules the light executor for the queued marker task:
-                // keep scheduling it until the marker future completes (a plain join() hung forever here)
-                java.util.concurrent.CompletableFuture<?> f = le.waitForPendingTasks(cx, cz);
-                long end = System.currentTimeMillis() + 60000;
-                while (!f.isDone()) {
-                    if (System.currentTimeMillis() > end) throw new IllegalStateException("light engine wait timed out at chunk " + cx + "," + cz);
-                    srv.submit(() -> { le.tryScheduleUpdate(); return null; }).get(60, java.util.concurrent.TimeUnit.SECONDS);
-                    try { f.get(20, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { }
-                }
+            // the frozen server never ticks, so nothing schedules the light executor for the queued marker tasks:
+            // keep scheduling it until the marker futures complete (a plain join() hung forever here). The nine chunks
+            // are awaited together with a short poll: one chunk after the other with a 20 ms poll made the full
+            // script (46k environments) take over five hours and the watchdog killed it.
+            java.util.concurrent.CompletableFuture<?>[] fs = new java.util.concurrent.CompletableFuture<?>[9];
+            int n = 0;
+            for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) fs[n++] = le.waitForPendingTasks(cx, cz);
+            java.util.concurrent.CompletableFuture<Void> all = java.util.concurrent.CompletableFuture.allOf(fs);
+            long end = System.currentTimeMillis() + 60000;
+            while (!all.isDone()) {
+                if (System.currentTimeMillis() > end) throw new IllegalStateException("light engine wait timed out");
+                srv.submit(() -> { le.tryScheduleUpdate(); return null; }).get(60, java.util.concurrent.TimeUnit.SECONDS);
+                try { all.get(1, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { }
             }
         }
     }
@@ -359,7 +362,7 @@ public class SpawnRulesOracle {
 
     public static void main(String[] a) throws Exception {
         List<String> script = Files.readAllLines(Path.of(a[0]));
-        final long limitMs = Long.parseLong(System.getenv().getOrDefault("PARITY_ORACLE_TIMEOUT_S", "3000")) * 1000L;
+        final long limitMs = Long.parseLong(System.getenv().getOrDefault("PARITY_ORACLE_TIMEOUT_S", "14400")) * 1000L;
         Thread dog = new Thread(() -> {
             try { Thread.sleep(limitMs); } catch (InterruptedException e) { return; }
             System.err.println("SpawnRulesOracle watchdog: hard timeout, thread dump follows");
