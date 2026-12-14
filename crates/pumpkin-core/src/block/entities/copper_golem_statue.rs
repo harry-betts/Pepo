@@ -22,8 +22,16 @@ impl BlockEntity for CopperGolemStatueBlockEntity {
     where
         Self: Sized,
     {
+        // Vanilla keeps the name of the golem as the `custom_name` data component of the block entity (it has no
+        // fields of its own). `custom_name` / `CustomName` are what older Pumpkin worlds hold.
         let custom_name = nbt
-            .get_string("custom_name")
+            .get_compound("components")
+            .and_then(|c| c.get("minecraft:custom_name"))
+            .and_then(|tag| match tag {
+                pumpkin_nbt::tag::NbtTag::Compound(c) => c.get_string("text"),
+                other => other.extract_string(),
+            })
+            .or_else(|| nbt.get_string("custom_name"))
             .or_else(|| nbt.get_string("CustomName"))
             .map(ToString::to_string);
         Self {
@@ -36,18 +44,15 @@ impl BlockEntity for CopperGolemStatueBlockEntity {
         if let Ok(name) = self.custom_name.lock()
             && let Some(name) = name.as_ref()
         {
-            nbt.put_string("custom_name", name.clone());
+            let mut components = NbtCompound::new();
+            components.put_string("minecraft:custom_name", name.clone());
+            nbt.put_compound("components", components);
         }
     }
 
     fn chunk_data_nbt(&self) -> Option<NbtCompound> {
-        let mut nbt = NbtCompound::new();
-        if let Ok(name) = self.custom_name.try_lock()
-            && let Some(ref name) = *name
-        {
-            nbt.put_string("custom_name", name.clone());
-        }
-        Some(nbt)
+        // vanilla does not override `getUpdateTag`: the update tag is empty
+        Some(NbtCompound::new())
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

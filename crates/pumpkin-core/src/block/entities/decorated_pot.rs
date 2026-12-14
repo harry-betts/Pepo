@@ -53,6 +53,9 @@ pub struct DecoratedPotBlockEntity {
     pub position: BlockPos,
     pub sherds: Mutex<Option<Vec<NbtTag>>>,
     pub item: Mutex<Option<ItemStack>>,
+    /// The `components` map the block entity was loaded with. Vanilla `BlockEntity.loadWithComponents` keeps it as
+    /// it is (implicit components such as `pot_decorations` are only applied when an item is placed) and saves it back.
+    components: Option<NbtCompound>,
 }
 
 impl BlockEntity for DecoratedPotBlockEntity {
@@ -68,13 +71,14 @@ impl BlockEntity for DecoratedPotBlockEntity {
     where
         Self: Sized,
     {
-        // 26.x `PotDecorations.CODEC`: `{back,left,right,front}` item templates (a bare item id is accepted too);
-        // the data component form carries the same object. The pre-26 list form is still read.
-        let sherds = nbt
+        // 26.x `PotDecorations.CODEC`: `{back,left,right,front}` item templates (a bare item id is accepted too).
+        // The pre-26 list form is still read. A `pot_decorations` entry of `components` is not the block entity's
+        // decoration: vanilla `loadAdditional` reads `sherds` only.
+        let sherds = nbt.get("sherds").and_then(sherds_from_tag);
+        let components = nbt
             .get_compound("components")
-            .and_then(|c| c.get("minecraft:pot_decorations"))
-            .or_else(|| nbt.get("sherds"))
-            .and_then(sherds_from_tag);
+            .filter(|c| !c.is_empty())
+            .cloned();
         let item = nbt
             .get_compound("item")
             .and_then(ItemStack::read_item_stack);
@@ -82,6 +86,7 @@ impl BlockEntity for DecoratedPotBlockEntity {
             position,
             sherds: Mutex::new(sherds),
             item: Mutex::new(item),
+            components,
         }
     }
 
@@ -98,6 +103,9 @@ impl BlockEntity for DecoratedPotBlockEntity {
             let mut it_nbt = NbtCompound::new();
             it.write_item_stack(&mut it_nbt);
             nbt.put_compound("item", it_nbt);
+        }
+        if let Some(components) = &self.components {
+            nbt.put_compound("components", components.clone());
         }
     }
 
@@ -271,6 +279,7 @@ impl DecoratedPotBlockEntity {
             position,
             sherds: Mutex::new(None),
             item: Mutex::new(None),
+            components: None,
         }
     }
 
