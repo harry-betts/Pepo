@@ -22,7 +22,7 @@ use crate::entity::{
     ai::goal::{
         active_target::ActiveTargetGoal, breed::BreedGoal, follow_parent::FollowParentGoal,
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
-        melee_attack::MeleeAttackGoal, swim::SwimGoal, tempt::TemptGoal,
+        melee_attack::MeleeAttackGoal, tempt::TemptGoal,
         try_find_water::TryFindWaterGoal, wander_around::WanderAroundGoal,
     },
     mob::{Mob, MobEntity},
@@ -170,7 +170,8 @@ impl AxolotlEntity {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
             goal_selector.add_goal(0, Box::new(TryFindWaterGoal::new()));
-            goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            // no float goal: `AxolotlAi` has no `Swim` behaviour, an axolotl in water keeps its depth (a float goal
+            // made a dispensed one jump out of one-block water)
             // `AxolotlAi` has no panic and no retaliation: a hurt axolotl plays dead instead.
             goal_selector.add_goal(2, BreedGoal::new(1.0));
             goal_selector.add_goal(
