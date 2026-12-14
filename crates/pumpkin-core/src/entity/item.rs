@@ -494,10 +494,11 @@ impl ItemEntity {
         let pos = entity.pos.load();
         let bounding_box = entity.bounding_box.load();
 
-        let no_physics = !entity
-            .world
-            .load()
-            .is_space_empty(bounding_box.expand(-1.0e-7, -1.0e-7, -1.0e-7));
+        // vanilla `Level.noCollision(entity, box)`: blocks and the world border shape (an item just outside the border
+        // is pushed like one inside a block)
+        let world = entity.world.load();
+        let deflated = bounding_box.expand(-1.0e-7, -1.0e-7, -1.0e-7);
+        let no_physics = !(world.is_space_empty(deflated) && world.no_border_collision(self, deflated));
 
         entity.no_physics.store(no_physics, Ordering::Relaxed);
 

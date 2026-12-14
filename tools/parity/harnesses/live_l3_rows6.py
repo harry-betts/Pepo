@@ -160,7 +160,39 @@ def item01_stack_identity(S):
     S.record(bot, "Inventory", "equipment", mode="final")
 
 
+def block04k_fill_removes_support(S):
+    """BLOCK-04k / BLOCK-04d: `/fill ... air` under blocks that need support (pale moss carpet, red carpet, poppy, torch, rail,
+    redstone wire, oak pressure plate, lever, oak sapling): vanilla's fill runs the neighbours' shape updates (flags 2|256, drops
+    not suppressed), so each block breaks and drops its item. Also the same with `fill ... destroy` and with a hollow fill whose
+    shell replaces the supports by glass (carpet stays)."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    S.bot("Qf", 0.5, 0, -4.5)
+    kinds = [("pale_moss_carpet", "stone"), ("red_carpet", "stone"), ("poppy", "dirt"), ("torch", "stone"), ("rail", "stone"),
+             ("redstone_wire", "stone"), ("oak_pressure_plate", "stone"), ("lever[face=floor]", "stone"), ("oak_sapling", "dirt")]
+    # the set-up itself drops one item per plant (the area is cleared and written in two passes): remove them, or the count
+    # below depends on when two stacks merge (random drop positions, D1)
+    cmd_at(S, 8, "kill @e[type=minecraft:item,distance=..40]")
+    for z, mode in ((4, ""), (8, " destroy")):
+        for i, (kind, base) in enumerate(kinds):
+            S.block(i * 2 - 8, 0, z, base)
+            S.block(i * 2 - 8, 1, z, kind)
+        cmd_at(S, 10, f"fill ~-8 ~ ~{z} ~8 ~ ~{z} minecraft:air{mode}")
+        for i, (kind, _) in enumerate(kinds):
+            B4.want(S, 16, f"if block ~{i * 2 - 8} ~1 ~{z} minecraft:air")
+    for z in (4, 8):
+        for i, (kind, _) in enumerate(kinds):
+            item = {"redstone_wire": "redstone"}.get(kind.split("[")[0], kind.split("[")[0])
+            B4.want(S, 16, how="result", expr=f'positioned ~{i * 2 - 8} ~ ~{z} run execute if entity '
+                                              f'@e[type=minecraft:item,distance=..3,nbt={{Item:{{id:"minecraft:{item}"}}}}]')
+    S.block(12, 0, 4, "stone")
+    S.block(12, 1, 4, "pale_moss_carpet")
+    cmd_at(S, 10, "fill ~12 ~ ~4 ~12 ~ ~4 minecraft:glass")
+    B4.want(S, 16, "if block ~12 ~1 ~4 minecraft:pale_moss_carpet")
+
+
 SCENARIOS = [
+    ("block04k_fill_removes_support", block04k_fill_removes_support, 20),
     ("biom04_undead_burn", biom04_undead_burn, 244),
     ("biom05_plant_light", biom05_plant_light, 34),
     ("biom07_decay", biom07_decay, 124),
