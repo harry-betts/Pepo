@@ -113,7 +113,9 @@ def mob01a_zombie_melee_lanes(S):
 
 def mob01i_drowned_trident_nautilus(S):
     """MOB-01i. A drowned holding a trident throws it at a survival bot at night (TridentAttackGoal: `trident#1` appears,
-    target sequence with shift 30, bot health `ever`; the throw timing and spread are random draws). A NoAI drowned
+    target sequence with shift 60, bot health `ever`; the throw timing and spread are random draws). The first target is a
+    1 in 5 draw on every second tick (`NearestAttackableTargetGoal` interval 10, halved): vanilla took it at tick 2, 9, 13
+    and 35 in four runs, Pumpkin at 1, 1, 15 and 37, so a shift of 30 failed about one run in 30 (D1). A NoAI drowned
     riding a NoAI nautilus (passenger NBT, set_passengers packet, positions every tick with tolerance 1e-6) covers the
     nautilus mount path; nautilus swimming/steering is not covered."""
     S.rules(difficulty="normal", time=NIGHT)
@@ -121,7 +123,7 @@ def mob01i_drowned_trident_nautilus(S):
     bot = S.bot("Tr", 0.5, 0, 0.5, yaw=0)
     tough(S, [bot])
     d = S.summon("drowned", 0.5, 0, 8.5, f"{P},{FACE},equipment:{{{eq('mainhand', 'trident')}}}")
-    S.record(d, "@target", mode="shift", shift=30)
+    S.record(d, "@target", mode="shift", shift=60)
     S.watch(bot, "trident#1", "present", mode="ever")
     S.watch(bot, None, "health", mode="ever", known=KI_RANDOM)    # whether a spread-14 throw hits within 200 ticks is random
     S.watch(bot, None, events=("damage_event",), event_self=True, event_shift=150, known=KI_RANDOM)
@@ -828,26 +830,19 @@ def mob08a_barter(S):
 
 
 def mob08_piglin_lanes(S):
-    """MOB-08b/08c/08d/08e/08g. Piglin AI on day (normal): a piglin attacks a bot without gold armor but ignores one wearing a
-    golden helmet (target sequence exact for the neutral one), hitting one piglin makes the nearby piglin angry
-    (target sequence with shift 10), a piglin with CanPickUpLoot picks up a gold ingot (off hand, shift 20), an adult
-    piglin hunts a baby hoglin (hoglin health sequence `known`: random timing) and a piglin brute with a golden axe attacks a
-    bot in gold armor."""
+    """MOB-08b/08d/08e/08g. Piglin AI on day (normal): a piglin attacks a bot without gold armor but ignores one wearing a
+    golden helmet (target sequence exact for the neutral one), a piglin with CanPickUpLoot picks up a gold ingot (off hand,
+    shift 20), an adult piglin hunts a baby hoglin (hoglin health sequence `known`: random timing) and a piglin brute with a
+    golden axe attacks a bot in gold armor. Nobody is hit here: a hit piglin tells every adult piglin within its follow
+    range (16 blocks, walls do not matter: `NEARBY_ADULT_PIGLINS`) to attack the hitter, which reached the neighbouring lanes
+    whenever the hit piglin's first sensor scan (a random tick in 0..19) came before the hit (`mob08c_piglin_anger_sharing`)."""
     S.rules(difficulty="normal", time=DAY)
     cs = lanes(S, 5, spacing=9)
     imm = f"{P},IsImmuneToZombification:1b"
-    # lane 0 and 1: bare vs gold helmet
+    # lane 0: bare bot
     b0 = S.bot("Pg0", cs[0] + 0.5, 0, 0.5, yaw=0)
     p0 = S.summon("piglin", cs[0] + 0.5, 0, 6.5, f"{imm},{FACE},equipment:{{{eq('mainhand', 'golden_sword')}}}")
     S.record(p0, "@target", mode="shift", shift=40, window=(0, 140))  # the target clear (Pumpkin ~180, vanilla ~198) follows random attack cooldowns: window ends well before it so shift 40 cannot straddle it
-    # lane 1: anger sharing with golden helmet (neutral), hit p1, p2 joins
-    b1 = S.bot("Pg1", cs[1] + 0.5, 0, 0.5, yaw=0)
-    give(S, b1, "armor.head", "golden_helmet", tick=0)
-    p1 = S.summon("piglin", cs[1] + 0.5, 0, 2.5, imm)
-    p2 = S.summon("piglin", cs[1] + 3.5, 0, 6.5, imm)
-    hit(S, b1, p1, 5)
-    S.record(p1, "@target", mode="shift", shift=10)
-    S.record(p2, "@target", mode="shift", shift=15)
     # lane 2: gold armor neutral (exact: never targets)
     b2 = S.bot("Pg2", cs[2] + 0.5, 0, 0.5, yaw=0)
     give(S, b2, "armor.head", "golden_helmet", tick=0)
@@ -862,12 +857,32 @@ def mob08_piglin_lanes(S):
     b4 = S.bot("Pg4", cs[4] + 0.5, 0, 0.5, yaw=0)
     give(S, b4, "armor.head", "golden_helmet", tick=0)
     S.summon("piglin_brute", cs[4] + 0.5, 0, 6.5, f"{imm},{FACE},equipment:{{{eq('mainhand', 'golden_axe')}}}")
-    tough(S, [b0, b1, b2, b4])
+    tough(S, [b0, b2, b4])
     S.watch(b0, None, "health", mode="ever")
     S.watch(b4, None, "health", mode="ever")
     S.watch(b4, None, events=("damage_event",), event_self=True, event_shift=120, known=KI_RANDOM)
     S.watch(b2, None, "health", **EV_DMG)
     del w
+
+
+def mob08c_piglin_anger_sharing(S):
+    """MOB-08c. Anger sharing: two adult piglins and a bot in a golden helmet (both neutral). At tick 30 the bot hurts the
+    first one (`/damage ... player_attack by`: the piglins stroll, a swing could miss): it targets the bot (shift 10) and
+    `PiglinAi.broadcastAngerTarget` makes the second one target the bot too (shift 15). The hit comes after tick 20 so
+    that every piglin has run its sensors once: the broadcast goes to the hit piglin's `NEARBY_ADULT_PIGLINS` memory, which
+    is empty before its first scan (a random tick in 0..19, D1). With the hit at tick 5 the second piglin joined in one
+    vanilla run of four and never in the others. No other piglin is within 16 blocks (own scenario)."""
+    S.rules(difficulty="normal", time=DAY)
+    lanes(S, 1, spacing=9)
+    imm = f"{P},IsImmuneToZombification:1b"
+    b1 = S.bot("Ps", 0.5, 0, 0.5, yaw=0)
+    give(S, b1, "armor.head", "golden_helmet", tick=0)
+    p1 = S.summon("piglin", 0.5, 0, 2.5, imm)
+    p2 = S.summon("piglin", 2.5, 0, 6.5, imm)
+    S.cmd("damage %s 1 minecraft:player_attack by {bot:%s}" % (dash(p1), bn(S, b1)), tick=30)
+    S.record(p1, "@target", mode="shift", shift=10)
+    S.record(p2, "@target", mode="shift", shift=15)
+    tough(S, [b1])
 
 
 def mob08f_09b_zombification_timers(S):
@@ -1050,6 +1065,7 @@ SCENARIOS = [
     ("mob07e_sulfur_cube", mob07e_sulfur_cube, 100),
     ("mob08a_barter", mob08a_barter, 200),
     ("mob08_piglin_lanes", mob08_piglin_lanes, 200),
+    ("mob08c_piglin_anger_sharing", mob08c_piglin_anger_sharing, 120),
     ("mob08f_09b_zombification_timers", mob08f_09b_zombification_timers, 40),
     ("mob09a_hoglin_repellent", mob09a_hoglin_repellent, 200),
     ("mob09c_09d_09e_strider", mob09c_09d_09e_strider, 60),
