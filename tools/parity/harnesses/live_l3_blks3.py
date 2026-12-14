@@ -1022,7 +1022,11 @@ PROJ_KNOWN = "D1: dispenser projectile spread (random uncertainty): where and wh
 PROJ_TYPES = ("arrow", "spectral_arrow", "egg", "snowball", "splash_potion", "lingering_potion", "experience_bottle", "small_fireball",
               "wind_charge", "firework_rocket")
 DISPENSE_EVK = [('"event": 2002', PROJ_KNOWN), ('"event": 1053', PROJ_KNOWN), ("entity.arrow.hit", PROJ_KNOWN),
-                ("entity.axolotl.idle_water", "D1: ambient sound is a random draw")]
+                ("entity.axolotl.idle_water", "D1: ambient sound is a random draw"),
+                # the dispensed axolotl's random swimming takes it out of and back into its shallow water: the entry splash / swim
+                # sounds land on random ticks on both servers (vanilla: a splash at tick 345 of one run, Pumpkin: at tick 20)
+                ("entity.axolotl.splash", "D1: the dispensed axolotl's random swim path decides when it re-enters the water"),
+                ("entity.axolotl.swim", "D1: the dispensed axolotl's random swim path decides when it re-enters the water")]
 
 
 def blks04_dispense_items(S):
