@@ -19,22 +19,24 @@ P = "PersistenceRequired:1b,Silent:1b"
 
 
 def entity05_noai_attacker_chase(S):
-    """ENTITY-05/ENTITY-08 (random-free trigger): the only player is 60 blocks away (outside every follow range, so no random target scan finds it).
-    A NoAI cow with 1000 health (not invulnerable: invulnerable mobs are no valid hurt-by target; a cow, because zombies scan for iron golems,
-    villagers and players by themselves) stands at the arena centre; at tick 3 `/damage ... minecraft:magic by <cow>` hurts three zombies and a husk,
-    so the hurt-by target goal sets the target at their first goal tick. The mobs are `NoAI,OnGround:1b` until that tick (`data merge` right before
-    the `/damage`) and the damage type has no knockback: the first goal tick finds the target, passes `MeleeAttackGoal`'s 20 tick `canUse` gate and
-    paths from the ground, so the chase starts without an idle tick. With AI from tick 0 the gate had been taken at the first goal tick and opened
-    again 20 ticks later; in the idle ticks between a random stroll (1 in 120 per tick, a seeded draw on vanilla) started on either server (vanilla's
-    first zombie walked off sideways from tick 3 in every run). A knocked-back or never-grounded mob cannot path at its first goal tick and waits
-    the 20 ticks as well. Positions, Health and `@target` every tick for 50 ticks: a straight chase, a chase around a 1x7 wall, a chase through a
-    1 wide gap, a chase up a 1 block step and a husk chase. Pathing is the A* result of the same start and goal, the speed is attribute driven."""
+    """ENTITY-05/ENTITY-08 (random-free trigger): the only player is a spectator (no target scan finds it; it stands 20 blocks away so that
+    it sees the mobs: the harness gives Pumpkin's mobs the entity ids the vanilla bot saw, and `Mob.serverAiStep` selects goals only on the
+    ticks where `tickCount + id` is even, so with unaligned ids either server started some mobs one tick, or without `WAKE` 21 ticks, apart;
+    vanilla's own ids changed between runs). A NoAI cow with 1000 health (not invulnerable: invulnerable mobs are no valid hurt-by target; a
+    cow, because zombies scan for iron golems, villagers and players by themselves) stands at the arena centre; at tick 3
+    `/damage ... minecraft:magic by <cow>` hurts three zombies and a husk, so the hurt-by target goal sets the target at their first full goal
+    tick. The mobs are `NoAI,OnGround:1b` until that tick (`data merge` right before the `/damage`, with a downward Motion so that the first
+    physics tick keeps them on the ground: a first move by (0, 0, 0) is no vertical collision and clears `onGround` for a tick) and the damage
+    type has no knockback: the first full goal tick finds the target, passes `MeleeAttackGoal`'s 20 tick `canUse` gate and paths from the
+    ground, so the chase starts without an idle goal tick. With AI from tick 0 the gate had been taken at the first goal tick and opened
+    again 20 ticks later; in the idle ticks between a random stroll (1 in 120 per tick, a seeded draw on vanilla) started on either server. A
+    knocked-back or not grounded mob cannot path at its first goal tick and waits the 20 ticks as well. Positions, Health and `@target`
+    every tick for 50 ticks: a straight chase, a chase around a 1x7 wall, a chase through a 1 wide gap, a chase up a 1 block step and a husk
+    chase. Pathing is the A* result of the same start and goal, the speed is attribute driven."""
     S.rules(difficulty="normal", **NIGHT)
-    S.extent = (-64, -64, 40, 40)
+    S.extent = (-32, -32, 32, 32)
     S.fill(-20, -1, -12, 20, -1, 24, "stone")
-    S.fill(-60, -1, -40, -40, -1, -20, "stone")
-    bot = S.bot("Hn", -50.5, 0, -30.5, yaw=0)
-    S.cmd("effect give {bot:%s} resistance 99 4 true" % bn(S, bot), tick=1)
+    S.bot("Hn", 0.5, 0, -10.5, yaw=0, gamemode="spectator")
     S.fill(3, 0, 8, 3, 3, 14, "stone")      # wall for the around-chase
     S.fill(-8, 0, 12, -4, 3, 12, "stone")   # wall with a gap
     S.block(-6, 0, 12, "air"); S.block(-6, 1, 12, "air")
@@ -43,7 +45,7 @@ def entity05_noai_attacker_chase(S):
     spec = [("zombie", 0.5, 6.5), ("zombie", 3.5, 16.5), ("husk", -6.5, 18.5), ("zombie", 10.5, 14.5)]
     for i, (ty, x, z) in enumerate(spec):
         h = S.summon(ty, x, 0, z, P + ',NoAI:1b,OnGround:1b,Rotation:[180f,0f],equipment:{head:{id:"minecraft:stone",count:1}}', label=f"hn_{ty}{i}_{S.idx}")
-        S.cmd(f"data merge entity {U(h)} {{NoAI:0b}}", tick=3)
+        S.cmd(f"data merge entity {U(h)} {{NoAI:0b,Motion:[0.0d,-0.0784d,0.0d]}}", tick=3)
         S.cmd(f"damage {U(h)} 0.1 minecraft:magic by {U(golem)}", tick=3)
         S.record(h, "Pos", "Health", "@target", tol=1e-4)
 
