@@ -8610,6 +8610,26 @@ impl World {
         }
     }
 
+    /// Vanilla `LevelChunkSection.hasOnlyAir` for the section of `position` (false for an unloaded chunk). Sums the
+    /// palette counts: meant for rare checks (commands), not for the block write path.
+    pub fn section_has_only_air(&self, position: &BlockPos) -> bool {
+        let (chunk_coordinate, relative) = position.chunk_and_chunk_relative_position();
+        self.level
+            .read_chunk_sync(&chunk_coordinate, |chunk| {
+                let y = relative.y - chunk.section.min_y;
+                let sections = chunk
+                    .section
+                    .block_sections
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                usize::try_from(y)
+                    .ok()
+                    .and_then(|y| sections.get(y / 16))
+                    .is_some_and(|section| section.non_air_block_count() == 0)
+            })
+            .unwrap_or(false)
+    }
+
     pub fn get_block_state_id(&self, position: &BlockPos) -> BlockStateId {
         self.get_block_state_id_if_loaded(position)
             .unwrap_or(Block::AIR.default_state.id)

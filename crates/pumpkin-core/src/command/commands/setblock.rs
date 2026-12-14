@@ -84,7 +84,12 @@ impl CommandExecutor for SetBlockExecutor {
 
         // vanilla `BlockInput.place` fails (`Could not set the block`) when the state is already there:
         // `LevelChunk.setBlockState` returns null for an identical state, so no update of any kind runs
-        let same_state = world.get_block_state_id(&pos) == block_state_id;
+        let current_state_id = world.get_block_state_id(&pos);
+        // ... and for an air-like state written into a section that holds only air (`cave_air` / `void_air` over `air`)
+        let same_state = current_state_id == block_state_id
+            || (pumpkin_data::block_properties::is_air(block_state_id)
+                && pumpkin_data::block_properties::is_air(current_state_id)
+                && world.section_has_only_air(&pos));
         // vanilla `BlockInput.place` still loads its NBT into the block entity that is already there and reports
         // success when that changed the entity, even though the block state is identical
         let same_state_nbt = same_state

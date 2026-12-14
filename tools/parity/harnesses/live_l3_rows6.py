@@ -191,7 +191,50 @@ def block04k_fill_removes_support(S):
     B4.want(S, 16, "if block ~12 ~1 ~4 minecraft:pale_moss_carpet")
 
 
+def block04m_pale_moss_carpet_sides(S):
+    """BLOCK-04m: pale moss carpet side states (`MossyCarpetBlock.getUpdatedState` -> `MultifaceBlock.canAttachTo`: a full face of the
+    neighbour's support shape OR of its collision shape). A `/setblock` carpet beside one neighbour to the west (stone, leaves,
+    glass, barrier, pumpkin, melon, shulker box, stairs back and front, top slab, fence, soul sand, honey block, ice, chest,
+    another carpet) and, two ticks later, the same neighbour kind placed to the east (the shape update of an existing carpet)."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    bot = S.bot("Qm", 0.5, 0, -4.5)
+    kinds = ["stone", "oak_leaves[persistent=true]", "glass", "barrier", "pumpkin", "melon", "shulker_box", "oak_stairs[facing=west]",
+             "oak_stairs[facing=east]", "oak_slab[type=top]", "oak_fence", "soul_sand", "honey_block", "ice", "chest", "red_carpet",
+             "pale_oak_log", "mud", "farmland", "dirt_path", "tinted_glass", "slime_block"]
+    cells = []
+    for i, kind in enumerate(kinds):
+        x, z = (i % 8) * 4 - 14, 2 + (i // 8) * 3
+        cmd_at(S, 4, f"setblock ~{x - 1} ~ ~{z} minecraft:{kind}")
+        cmd_at(S, 6, f"setblock ~{x} ~ ~{z} minecraft:pale_moss_carpet")
+        cmd_at(S, 8, f"setblock ~{x + 1} ~ ~{z} minecraft:{kind}")
+        cmd_at(S, 12, f"setblock ~{x - 1} ~ ~{z} minecraft:air")
+        cells.extend([S.blk(x, 0, z), S.blk(x, 1, z)])
+    S.watch(bot, None, *cells)
+
+
+def block04k_air_into_air_section(S):
+    """BLOCK-04k: `LevelChunk.setBlockState` ignores an air-like state written into a section that holds only air: `/setblock` and
+    `/fill` of `cave_air` / `void_air` 40 blocks up (empty section) fail and leave `air`; 60 blocks up, in a section holding one
+    stone block, they are placed."""
+    S.rules(**dict(RULES, random_tick_speed=0))
+    floor(S)
+    S.bot("Qv", 0.5, 0, -4.5)
+    cmd_at(S, 4, "setblock ~1 ~60 ~ minecraft:stone")
+    for y in (40, 60):
+        store_probe(S, 6, "success", f"run setblock ~ ~{y} ~ minecraft:cave_air")
+        store_probe(S, 6, "success", f"run setblock ~ ~{y} ~1 minecraft:void_air")
+        store_probe(S, 6, "result", f"run fill ~3 ~{y} ~ ~5 ~{y} ~ minecraft:cave_air")
+        store_probe(S, 8, "success", f"if block ~ ~{y} ~ minecraft:cave_air")
+        store_probe(S, 8, "success", f"if block ~ ~{y} ~1 minecraft:void_air")
+        store_probe(S, 8, "success", f"if block ~4 ~{y} ~ minecraft:cave_air")
+    B4.want(S, 8, "if block ~ ~40 ~ minecraft:air")
+    B4.want(S, 8, "if block ~ ~60 ~ minecraft:cave_air")
+
+
 SCENARIOS = [
+    ("block04k_air_into_air_section", block04k_air_into_air_section, 12),
+    ("block04m_pale_moss_carpet_sides", block04m_pale_moss_carpet_sides, 16),
     ("block04k_fill_removes_support", block04k_fill_removes_support, 20),
     ("biom04_undead_burn", biom04_undead_burn, 244),
     ("biom05_plant_light", biom05_plant_light, 34),
