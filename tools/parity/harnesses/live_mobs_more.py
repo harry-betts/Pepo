@@ -85,7 +85,10 @@ def mob06g_vex(S):
     v1 = S.summon("vex", 0.5, 1, 6.5, f"{P}")
     v2 = S.summon("vex", 6.5, 1, 6.5, f"{P},NoAI:1b,life_ticks:5")
     tough(S, "Vx")
-    S.watch(bot, None, "health", mode="ever")
+    # whether the vex charges and hits inside the window is chance on both servers: vanilla's first hit came at tick 20,
+    # 109, 183, 254 and 280 in five runs and not at all in a sixth (it never charged, only drifted off); Pumpkin's at
+    # tick 20..311, none in two of seven. Charge goal, move control and goal priorities are the same as vanilla's.
+    S.watch(bot, None, "health", mode="ever", known=KI_RANDOM)
     S.record(v2, "Health", mode="changed")
 
 
