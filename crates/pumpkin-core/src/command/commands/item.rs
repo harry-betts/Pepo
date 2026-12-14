@@ -895,11 +895,12 @@ fn play_equip_sound(
     old: &ItemStack,
     new: &ItemStack,
 ) {
-    if new.is_empty() || old.are_items_and_components_equal(new) {
+    // vanilla `LivingEntity.onEquipItem`
+    if player.is_spectator() || old.are_items_and_components_equal(new) {
         return;
     }
-    if let Some(equippable) =
-        new.get_data_component::<pumpkin_data::data_component_impl::EquippableImpl>()
+    let equippable = new.get_data_component::<pumpkin_data::data_component_impl::EquippableImpl>();
+    if let Some(equippable) = equippable
         && equippable.slot == slot
     {
         player.world().play_sound_event(
@@ -908,6 +909,7 @@ fn play_equip_sound(
             &player.position(),
         );
     }
+    player.emit_equip_event(slot, equippable.is_some());
 }
 
 fn put_entity_slot(target: &dyn EntityBase, slot: usize, stack: ItemStack) -> i32 {
