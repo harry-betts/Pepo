@@ -21,7 +21,7 @@ spawns = X._structure_spawn
 OVERWORLD_FILLERS = ("zombie", "skeleton", "creeper", "spider", "enderman", "witch", "slime", "zombie_villager", "drowned")
 
 
-def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=True):
+def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=True, known=""):
     """A must-be-true probe: at `tick`, is there a `mob` within `radius` of the located structure (the vanilla `/locate` answer
     cached in `worlds/<cache>.json`)? Used where `present ever` depends on how fast each server generates and sends the far
     chunks (vanilla sent a village's golem and cats only after tick 300, though they exist from generation on)."""
@@ -38,6 +38,11 @@ def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=
                 else f"execute positioned {x} {y} {z} if entity @e[type={mob},distance=..{radius}]")
         T.cmd(f"execute store {how} entity {B.U(pr)} AbsorptionAmount float 1 run execute in minecraft:{dim} run {what}")
     S.at(tick, go)
+    if known:
+        for h, f in reversed(S.records):
+            if h is pr:
+                f.known = known
+                break
     return L.must_true(S, pr) if must else pr
 
 
@@ -64,8 +69,12 @@ def stru02_outpost_garrison(S):
     the monster cap within seconds and whether one of the few early attempts landed in the outpost box was chance (vanilla's
     first pillager came at tick 3 in one run; Pumpkin's within the window in four cycles and at tick 697, after it, in a fifth)."""
     spawns(S, "Sb", "pillager_outpost", "overworld", 100, "pillager", "scn_outpost", cull=OVERWORLD_FILLERS, cull_until=560)
+    # the caged iron golem is there in some vanilla runs and gone in others with the same harness source (probe 0 in two
+    # runs of the whole harness, 1 in a fresh run of this scenario alone; the vanilla bot was sent the golem in one run of
+    # six): vanilla loses structure template mobs now and then, as with the swamp hut's witch and cat (`stru13_swamp_hut`)
     for mob in ("allay", "iron_golem"):
-        _near(S, "scn_outpost", "overworld", 590, mob, 64, must=False)
+        _near(S, "scn_outpost", "overworld", 590, mob, 64, must=False,
+              known="D1: vanilla keeps or loses the outpost's cage mob between runs of the same world (chunk-load order)")
 
 
 def stru03_mansion_illagers(S):
