@@ -14,7 +14,8 @@ written (dry run).  With --apply the catalog row becomes `Complete | L3` with an
 recomputed from its sub-rows.  The summary sentence at the end of AREA_CATALOG.md is NOT touched (run area_count.py).
 
 Marker extraction is static (ast): constants, module-level names (also `from harness import *`), local names and tuples or
-conditional expressions are resolved to their string leaves.  Every leaf of 30+ characters must cite a D/B id.
+conditional expressions are resolved to their string leaves.  Every leaf of 30+ characters must cite a D/B id; of an
+`event_known=(substring, reason)` pair (or list of pairs) only the reason is a marker.
 Options: --list prints every L2 row with its class (eligible / listed-but-blocked / not listed) without needing results.
 """
 import ast
@@ -84,6 +85,20 @@ def _leaves(node, names, h, seen):
     return []
 
 
+def _reasons(node, arg):
+    """The expressions of a marker argument that must cite a deviation.  `event_known` is `(substring, reason)` or a
+    list of such pairs (live_lib.Scenario.watch): the substring only selects event mismatches, the reason is the marker.
+    Anything else (a name, a call, `known=`) is checked whole."""
+    if arg != "event_known" or not isinstance(node, (ast.Tuple, ast.List)):
+        return [node]
+    pair = lambda n: isinstance(n, ast.Tuple) and len(n.elts) == 2 and not isinstance(n.elts[0], (ast.Tuple, ast.List))  # noqa: E731
+    if pair(node):
+        return [node.elts[1]]
+    if node.elts and all(pair(e) for e in node.elts):
+        return [e.elts[1] for e in node.elts]
+    return [node]
+
+
 def scenarios(h):
     """-> {scenario: (docstring, [(kwarg, [leaves])])} for one harness (markers = non-empty known/event_known arguments)."""
     tree, names = _module(h)
@@ -96,7 +111,7 @@ def scenarios(h):
             if isinstance(c, ast.Call):
                 for kw in c.keywords:
                     if kw.arg in ("known", "event_known"):
-                        lv = [x for x in _leaves(kw.value, names, h, set()) if x.strip()]
+                        lv = [x for v in _reasons(kw.value, kw.arg) for x in _leaves(v, names, h, set()) if x.strip()]
                         if lv:
                             marks.append((kw.arg, lv))
         out[fn.name] = (ast.get_docstring(fn) or "", marks)
