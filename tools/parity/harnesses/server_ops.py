@@ -646,7 +646,9 @@ def console(srv, cmd, settle=0.6):
 
 
 IGNORE = re.compile(r"Can't keep up|^Saving \d+ chunks \(collected|Management connection (closed|opened)|RPC Connection|Saving chunks|ThreadedAnvilChunkStorage|Saving the game \(this may take|^>|"
-                    r"GS4 status listener|Query running on|Query Listener|Preparing spawn|Time elapsed|Loading|took \d|^\s*$|autosave|\[parity|Serialization errors")
+                    r"GS4 status listener|Query running on|Query Listener|Preparing spawn|Time elapsed|Loading|took \d|^\s*$|autosave|\[parity|Serialization errors|"
+                    # Pumpkin's start-up lines: they reach the console after `ready` on a loaded machine and landed in the first command's feedback
+                    r"^Server is now running\. Connect using port|^The input is not a TTY|^Management server is listening on")
 
 
 def _anvil():
