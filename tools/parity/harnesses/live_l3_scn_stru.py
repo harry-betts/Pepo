@@ -17,6 +17,8 @@ AREA = "L3 row scenarios: structure mobs and spawn overrides at located structur
 
 floor, use_on, quiet, env, has, cmd_at = B.floor, B.use_on, B.quiet, B.env, B.has, B.cmd_at
 spawns = X._structure_spawn
+# the night monsters of the biomes around an overworld structure (they fill the monster cap; see `X._structure_spawn`)
+OVERWORLD_FILLERS = ("zombie", "skeleton", "creeper", "spider", "enderman", "witch", "slime", "zombie_villager", "drowned")
 
 
 def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=True):
@@ -57,8 +59,11 @@ def stru01_village_mobs(S):
 def stru02_outpost_garrison(S):
     """STRU-02: a pillager outpost has pillagers (one the captain with the banner) and its cage pieces (allay or iron golem, depending
     on the pieces drawn): both are probed near the located outpost at tick 590 (vanilla may send far structure entities late, a
-    `present ever` within 300 ticks differed between vanilla runs)."""
-    spawns(S, "Sb", "pillager_outpost", "overworld", 100, "pillager", "scn_outpost")
+    `present ever` within 300 ticks differed between vanilla runs). The pillagers come from the structure's monster spawn
+    override, not from the template: the ordinary night monsters around the outpost are culled every 40 ticks, else they fill
+    the monster cap within seconds and whether one of the few early attempts landed in the outpost box was chance (vanilla's
+    first pillager came at tick 3 in one run; Pumpkin's within the window in four cycles and at tick 697, after it, in a fifth)."""
+    spawns(S, "Sb", "pillager_outpost", "overworld", 100, "pillager", "scn_outpost", cull=OVERWORLD_FILLERS, cull_until=560)
     for mob in ("allay", "iron_golem"):
         _near(S, "scn_outpost", "overworld", 590, mob, 64, must=False)
 
