@@ -367,6 +367,10 @@ def prog02_combat_trade_stats(S):
     S.at(22, lambda T: T.bot(z).close_container())
     c1 = S.summon("cow", 4.5, 0, 3.5, "PersistenceRequired:1b,Silent:1b")
     c2 = S.summon("cow", 5.5, 0, 3.5, "PersistenceRequired:1b,Silent:1b")
+    # a fence pen around the two cows: free cows stroll for 26 ticks before they are fed, and the 60 love ticks then only just
+    # fit before the score is read at tick 100 (one vanilla run ended with `animals_bred` 0)
+    for fx, fz in [(3, 2), (4, 2), (5, 2), (6, 2), (3, 3), (6, 3), (3, 4), (4, 4), (5, 4), (6, 4)]:
+        S.block(fx, 0, fz, "oak_fence")
     _give(S, z, "hotbar.3", "wheat 4", tick=23)
     S.at(24, lambda T: T.bot(z).hotbar(3))
     S.at(26, lambda T: (T.bot(z).look_at_entity(T.eid(c1)), T.bot(z).interact(T.eid(c1))))
