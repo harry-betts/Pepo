@@ -4,7 +4,9 @@ use pumpkin_util::{
     random::{RandomGenerator, RandomImpl},
 };
 
+use crate::generation::feature::configured_features::CONFIGURED_FEATURES;
 use crate::generation::proto_chunk::GenerationCache;
+use crate::world::WorldPortalExt;
 
 pub struct PaleMossTreeDecorator {
     pub leaves_probability: f32,
@@ -16,13 +18,43 @@ impl PaleMossTreeDecorator {
     pub fn generate<T: GenerationCache>(
         &self,
         chunk: &mut T,
+        block_registry: &dyn WorldPortalExt,
         random: &mut RandomGenerator,
         log_positions: &[BlockPos],
         foliage_positions: &[BlockPos],
         decorations: &mut Vec<BlockPos>,
     ) {
-        if log_positions.is_empty() {
+        // vanilla `Util.shuffledCopy(logs, random)`: the shuffle draws even when the result is only used for its lowest log
+        let mut shuffled = log_positions.to_vec();
+        for i in (1..shuffled.len()).rev() {
+            let j = random.next_bounded_i32((i + 1) as i32) as usize;
+            shuffled.swap(i, j);
+        }
+        // `Collections.min` by Y: the first of the lowest logs in the shuffled order
+        let Some(origin) = shuffled
+            .iter()
+            .copied()
+            .reduce(|best, pos| if pos.0.y < best.0.y { pos } else { best })
+        else {
             return;
+        };
+        if random.next_f32() < self.ground_probability
+            && let Some(patch) = CONFIGURED_FEATURES
+                .get(&pumpkin_data::configured_feature::ConfiguredFeature::PaleMossPatch)
+        {
+            let (min_y, height) = {
+                let center = chunk.get_center_chunk();
+                (center.bottom_y(), center.height())
+            };
+            patch.generate(
+                chunk,
+                block_registry,
+                min_y,
+                height,
+                pumpkin_data::placed_feature::PlacedFeature::PaleMossPatch,
+                random,
+                origin.up(),
+            );
         }
 
         for &pos in log_positions {

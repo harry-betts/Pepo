@@ -123,10 +123,12 @@ impl SimpleBlockFeature {
     ) -> bool {
         let neighbor_pos = pos.offset(dir.to_offset());
         let neighbor_raw = GenerationCache::get_block_state(chunk, &neighbor_pos.0);
-        neighbor_raw.to_state().is_side_solid(dir.opposite())
+        // vanilla `MultifaceBlock.canAttachTo`: a full face of the support shape or of the collision shape (leaves)
+        let neighbor = neighbor_raw.to_state();
+        neighbor.is_side_solid(dir.opposite()) || neighbor.is_full_cube()
     }
 
-    fn updated_pale_moss_carpet_state<T: GenerationCache>(
+    pub(crate) fn updated_pale_moss_carpet_state<T: GenerationCache>(
         mut props: PaleMossCarpetLikeProperties,
         chunk: &T,
         pos: BlockPos,

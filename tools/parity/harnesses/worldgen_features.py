@@ -31,6 +31,10 @@ CASES = [
     # start-up, which contaminates isolated chunks near it. Keep sampled centres >= 15 chunks away.
     (-4172144997902289642, "overworld", (-65, -65, -50, -50), 5),
     (-4172144997902289642, "overworld", (40, 40, 55, 55), 5),
+    # pale garden east and west of the spawn (0, 0) of this seed: pale oak trees with the `pale_moss` decorator (shuffle
+    # draw, ground moss patch) and moss carpets against leaves (WORLD-05)
+    (424242, "overworld", (5, -10, 11, 11), 3),
+    (424242, "overworld", (-11, -10, -5, 11), 3),
 ]
 
 

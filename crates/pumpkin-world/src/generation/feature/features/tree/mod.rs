@@ -368,6 +368,40 @@ impl TreeFeature {
             };
             return (!survives).then_some(Block::AIR.default_state);
         }
+        if BlockId::from_state_id(state_id) == BlockId::PALE_MOSS_CARPET {
+            // vanilla `MossyCarpetBlock.updateShape`: a carpet next to a new log or leaf block of the tree recomputes its
+            // sides (a base carpet gains a `low` side against a full face), one that cannot survive or has no face
+            // left turns into air.
+            use pumpkin_data::block_properties::{
+                BlockProperties, EastWall, NorthWall, PaleMossCarpetLikeProperties, SouthWall,
+                WestWall,
+            };
+            let props = PaleMossCarpetLikeProperties::from_state_id(state_id);
+            let below = GenerationCache::get_block_state(chunk, &pos.down().0);
+            let survives = if props.bottom {
+                !below.to_state().is_air()
+            } else {
+                BlockId::from_state_id(below) == BlockId::PALE_MOSS_CARPET
+                    && PaleMossCarpetLikeProperties::from_state_id(below).bottom
+            };
+            if !survives {
+                return Some(Block::AIR.default_state);
+            }
+            let updated =
+                super::simple_block::SimpleBlockFeature::updated_pale_moss_carpet_state(
+                    props, chunk, pos, false,
+                );
+            let has_faces = updated.bottom
+                || updated.north != NorthWall::None
+                || updated.east != EastWall::None
+                || updated.south != SouthWall::None
+                || updated.west != WestWall::None;
+            if !has_faces {
+                return Some(Block::AIR.default_state);
+            }
+            let new_id = updated.to_state_id(&Block::PALE_MOSS_CARPET);
+            return (new_id != state_id).then(|| new_id.to_state());
+        }
         if BlockId::from_state_id(state_id) != BlockId::VINE
             || dir_to_neighbor == BlockDirection::Down
         {
