@@ -83,11 +83,9 @@ impl BowAttackGoal {
         mob.get_mob_entity()
             .living_entity
             .entity_equipment
-            .try_lock()
-            .map_or_else(
-                |_| ItemStack::EMPTY.clone(),
-                |eq| eq.get(&EquipmentSlot::MAIN_HAND),
-            )
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&EquipmentSlot::MAIN_HAND)
     }
 
     #[must_use]

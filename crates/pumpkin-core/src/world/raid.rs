@@ -380,9 +380,11 @@ impl Raid {
                         let banner = create_ominous_banner();
                         let mob_entity = mob.get_mob_entity();
                         let living = &mob_entity.living_entity;
-                        if let Ok(mut equipment) = living.entity_equipment.try_lock() {
-                            equipment.put(&EquipmentSlot::HEAD, banner.clone());
-                        }
+                        living
+                            .entity_equipment
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .put(&EquipmentSlot::HEAD, banner.clone());
                         living.send_equipment_changes(&[(EquipmentSlot::HEAD, banner)]);
                         mob_entity.set_guaranteed_drop(&EquipmentSlot::HEAD);
                         self.group_to_leader_map.insert(group_number, uuid);
