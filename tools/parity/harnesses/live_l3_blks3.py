@@ -1637,6 +1637,9 @@ def blks20_pick_block_and_components(S):
     S.block(0, 0, 3, 'oak_sign[rotation=0]{front_text:{messages:["a","b","",""]}}')
     S.block(3, 0, 3, 'white_banner[rotation=0]{patterns:[{pattern:"minecraft:stripe_bottom",color:"red"}]}')
     S.block(6, 0, 3, "stone")
+    # the second setup pass clears the +-8 box floor first: the sign of the first pass loses its support and pops as an item on
+    # both servers, at a random offset; the creative bot standing beside the sign picked it up in one vanilla run
+    cmd_at(S, 2, "kill @e[type=item,distance=..60]")
     cmd_at(S, 2, "item replace entity {bot:Bp} hotbar.8 with stone")
     cells = []
     for i, x in enumerate((-6, -3, 0, 3, 6)):
