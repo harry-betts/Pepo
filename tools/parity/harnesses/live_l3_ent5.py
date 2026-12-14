@@ -92,7 +92,9 @@ def mob26d_gossip_spread(S):
 def mob26g_breed_farm(S):
     """MOB-26g: farming and breeding. Three pairs of willing villagers (6 bread each, a free bed each) in a roofed pen with two beds per pair: the
     number of villagers (adults and babies) in the pen at tick 1500 (tolerance 2: breeding is random, D1) and two farmer lanes: ripe wheat next to a
-    composter is harvested and the farmland replanted from the seed inventory (the crop block `wheat[age=0]` at tick 1000)."""
+    composter is harvested and the farmland replanted from the seed inventory (at tick 1000 the crop block is wheat that is not ripe: the
+    replanted `age=0` crop grows on with random ticks, about one stage in 10 per 1000 ticks, which made an `age=0` check fail on vanilla in
+    one run)."""
     S.rules(difficulty="normal", **DAY)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
@@ -119,7 +121,7 @@ def mob26g_breed_farm(S):
     for j in range(2):
         z = 12 + j * 6
         p = probe(S, 1 + j, x=-6.5, z=-9.5)
-        S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if block ~ ~ ~%d minecraft:wheat[age=0]" % (U(p), z), tick=1000)
+        S.cmd("execute positioned {x0} {y0} {z0} run execute store success entity %s AbsorptionAmount float 1 if block ~ ~ ~%d minecraft:wheat unless block ~ ~ ~%d minecraft:wheat[age=7]" % (U(p), z, z), tick=1000)
         S.record(p, "AbsorptionAmount", mode="final", reason=D1)
 
 
@@ -282,9 +284,14 @@ def cmb09_pearl_endermites(S):
 
 def cmb15_kill_credit_message(S):
     """CMB-15: the death message names the kill credit. Four bots die from a source-less `/damage 100 generic` (tick 20): the first was hurt by a NoAI zombie
-    (`/damage ... mob_attack by`) at tick 3 (the zombie is the kill credit for 100 ticks: `death.attack.generic.player`), the second at tick 3 by a
-    skeleton arrow-less `arrow` source, the third never hurt (plain message), the fourth hurt by the zombie 120 ticks before dying
+    (`/damage ... mob_attack by`) at tick 19 (the zombie is the kill credit for 100 ticks: `death.attack.generic.player`), the second at tick 19 by a
+    `thorns` source of the zombie, the third never hurt (plain message), the fourth hurt by the zombie at tick 3, 137 ticks before dying
     (expired: plain message; scenario time shortened by dying at tick 140). player_combat_kill message and Health each tick (D80 window).
+    The credited hit is one tick before the death because the oracle's player clock is not the stepped tick: under `tick freeze` the vanilla
+    level still raises a player's `tickCount` on every server loop pass (20 per second of wall time; the agent's `parity.playerstep` guard only
+    skips the bodies of `ServerPlayer.tick` / `doTick`), and `LivingEntity.baseTick` drops `lastHurtByMob` once `tickCount` is 100 past the
+    hit. With the hit at tick 3 the 17 stepped ticks took more than 5 seconds in every full harness run (plain message on vanilla) and less
+    in a run of this scenario alone (`.player` message).
     The zombie wears a stone block as helmet: in daylight a bare one burns from a random tick on, and a dead attacker is no kill
     credit (`LivingEntity.baseTick` clears `lastHurtByMob` once it is not alive): one vanilla run had the plain message for the
     first two bots, the next one the `.player` message."""
@@ -296,9 +303,9 @@ def cmb15_kill_credit_message(S):
         b = S.bot(f"Km{i}", -6.0 + i * 4.0, 0, 0.5)
         n = bn(S, b)
         if i in (0, 3):
-            S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=3)
+            S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=19 if i == 0 else 3)
         if i == 1:
-            S.cmd("damage {bot:%s} 1 minecraft:thorns by %s" % (n, U(z)), tick=3)
+            S.cmd("damage {bot:%s} 1 minecraft:thorns by %s" % (n, U(z)), tick=19)
         S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20 if i < 3 else 140)
         S.watch(b, None, "health", events=("player_combat_kill",), event_self=True,
                 event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
