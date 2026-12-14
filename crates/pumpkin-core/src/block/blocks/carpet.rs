@@ -1,6 +1,6 @@
 use crate::block::{
     BlockBehaviour, BonemealArgs, CanPlaceAtArgs, GetStateForNeighborUpdateArgs, OnPlaceArgs,
-    PlayerPlacedArgs, is_exception_for_connection,
+    PlayerPlacedArgs,
 };
 use pumpkin_data::block_properties::{
     EastWall, HorizontalFacing, NorthWall, PaleMossCarpetLikeProperties, SouthWall, WestWall,
@@ -87,9 +87,10 @@ impl PaleMossCarpetBlock {
             return false;
         }
         let neighbor_pos = pos.offset(direction.to_offset());
-        let (neighbor_block, neighbor_state) = block_accessor.get_block_and_state(&neighbor_pos);
-        neighbor_state.is_side_solid(direction.opposite())
-            && !is_exception_for_connection(neighbor_block)
+        // vanilla `MultifaceBlock.canAttachTo`: a full face of the support shape or of the collision shape (leaves, which
+        // have an empty support shape); no connection exceptions (barrier, pumpkin, melon and shulker boxes attach)
+        let neighbor_state = block_accessor.get_block_state(&neighbor_pos);
+        neighbor_state.is_side_solid(direction.opposite()) || neighbor_state.is_full_cube()
     }
 
     const fn get_side(props: PaleMossCarpetLikeProperties, dir: HorizontalFacing) -> u8 {

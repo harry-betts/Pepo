@@ -310,6 +310,16 @@ fn fill_blocks(
                                     }
                                 };
 
+                                // vanilla `LevelChunk.setBlockState` ignores an air-like state written into a section
+                                // that holds only air (`cave_air` / `void_air` over `air`): not placed, not counted
+                                if let Some(state_id) = block_to_place
+                                    && state_id != current_state_id
+                                    && pumpkin_data::block_properties::is_air(state_id)
+                                    && pumpkin_data::block_properties::is_air(current_state_id)
+                                    && section.non_air_block_count() == 0
+                                {
+                                    continue;
+                                }
                                 if let Some(state_id) = block_to_place {
                                     // a nether portal block that is replaced makes its neighbours remove themselves (shape update)
                                     // before the loop reaches them, so these cells are placed one by one after the batch
