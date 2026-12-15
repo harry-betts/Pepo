@@ -25,6 +25,8 @@ def tough(S, bot_label, tick=1):
 def mob06a_pillager_crossbow(S):
     """A pillager with a crossbow shoots the bot."""
     S.rules(difficulty="normal", time=NIGHT)
+    # the pillager stands at z=9.5, past the default floor (+-8): without this it fell, on both servers
+    S.fill(-6, -1, -3, 6, -1, 12, "stone")
     bot = S.bot("Pi", 0.5, 0, 0.5, yaw=0)
     S.summon("pillager", 0.5, 0, 9.5, f"{P},equipment:{{{eq('mainhand', 'crossbow')}}},Rotation:[180f,0f]")
     tough(S, "Pi")
