@@ -134,6 +134,8 @@ def biom04_phantoms(S):
     bot = S.bot("Be", 0.5, 0, 0.5, gamemode="creative", stats=rested)
     for i in range(1, 4):
         S.bot(f"Be{i}", 0.5 + i, 0, 0.5, gamemode="creative", stats=rested)
+    # phantoms spawn 20..34 above, past the 24-block radius within which a seen entity gets its `phantom#<n>` label
+    S.near_any = True
     S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever")
 
 
