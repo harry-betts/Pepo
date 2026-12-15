@@ -3161,6 +3161,25 @@ mod tests {
         Ok(())
     }
     #[tokio::test]
+    async fn stopped_wall_climber_keeps_walking_to_its_target() -> TestResult {
+        let folder = tempfile::tempdir()?;
+        let world = world(&folder);
+        let living = living(world.clone(), &EntityType::SPIDER);
+        let mut navigation = WallClimberNavigation::new();
+        navigation.move_to_coords(8.0, 64.0, 0.0, 1.0, &living);
+        navigation.stop();
+        let done = navigation.is_done();
+        let steering_target = navigation.tick(&living);
+        world.level.shutdown().await;
+        assert!(done);
+        assert_eq!(
+            steering_target.map(|target| target.position),
+            Some(Vector3::new(8.0, 64.0, 0.0))
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn invalidation_uses_remaining_nodes_and_the_actual_path_end() -> TestResult {
         let folder = tempfile::tempdir()?;
         let world = world(&folder);

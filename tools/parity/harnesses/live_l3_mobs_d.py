@@ -109,7 +109,8 @@ def mob28i_lightning_conversions(S):
     S.watch(near, None, "health", known="D1: a lightning bolt strikes `flashes` = 1..3 times (random draw), every flash hurts again")
     S.watch(far, None, "health")
     X, Y, Z = S.abs(0, 1, 20)
-    S.watch(w, None, S.blk(0, 1, 20))
+    # the fire's first tick (30..39 ticks after the strike at tick 7) may burn the planks out: a random draw
+    S.watch(w, None, S.blk(0, 1, 20), window=(0, 35))
     S.watch(w, None, events=("sound", "level_event"), **SND)
 
 

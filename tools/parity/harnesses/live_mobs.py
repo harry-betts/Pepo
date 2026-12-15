@@ -223,8 +223,6 @@ def mob02e_skeleton_sun_burn(S):
 def mob02f_spider_jockey(S):
     """A spider jockey: the skeleton rides the spider and both chase the bot."""
     S.rules(difficulty="normal", time=NIGHT)
-    # the jockey stands at z=9.5, past the default floor (+-8): without this it fell, on both servers
-    S.fill(-12, -1, -6, 12, -1, 16, "stone")
     bot = S.bot("Jk", 0.5, 0, 0.5, yaw=0)
     sp = S.summon("spider", 0.5, 0, 9.5,
                   f'{P},Passengers:[{{id:"minecraft:skeleton",{P},equipment:{{{eq("mainhand", "bow")}}}}}]')
