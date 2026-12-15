@@ -124,10 +124,16 @@ def biom04_sleep_skips_night(S):
 
 def biom04_phantoms(S):
     """BIOM-04: insomnia: a player whose `time_since_rest` is far past three days gets phantoms at night under open sky (present at
-    some tick; spawn height 20..34 above); the spawner waits 60..120 s."""
-    S.rules(**quiet(time=18000, spawn_mobs=True, spawn_monsters=True, spawn_phantoms=True))
+    some tick; spawn height 20..34 above); the spawner waits 60..120 s. One spawn attempt falls in the window and passes the
+    difficulty roll only sometimes (about half the time on normal, three in four on hard), so four players stand together on
+    hard: each has its own roll and the first sees every phantom (with one player on normal, either server had none in one
+    run of a few)."""
+    S.rules(**quiet(time=18000, spawn_mobs=True, spawn_monsters=True, spawn_phantoms=True, difficulty="hard"))
     floor(S)
-    bot = S.bot("Be", 0.5, 0, 0.5, gamemode="creative", stats={"minecraft:custom": {"minecraft:time_since_rest": 2000000}})
+    rested = {"minecraft:custom": {"minecraft:time_since_rest": 2000000}}
+    bot = S.bot("Be", 0.5, 0, 0.5, gamemode="creative", stats=rested)
+    for i in range(1, 4):
+        S.bot(f"Be{i}", 0.5 + i, 0, 0.5, gamemode="creative", stats=rested)
     S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever")
 
 
