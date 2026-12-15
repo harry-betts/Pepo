@@ -342,7 +342,7 @@ def mob02a_02b_02c_02g_skeleton_shooters(S):
         # Pumpkin run without a hit), so the "ever" outcomes were chance
         z = 5.5 if i < 3 else 9.5
         m = S.summon(kind, cs[i] + 0.5, 0, z, f"{P},{FACE},equipment:{{{eq('mainhand', item)}}}")
-        S.record(m, "@target", mode="shift", shift=30)
+        S.record(m, "@target", mode="shift", shift=80)    # first target: a 1 in 5 draw per goal tick (30 was passed by chance, 0.8^15)
         S.record(m, "equipment.mainhand.id", mode="shift", shift=1)
         S.record(m, "Pos", mode="changed", tol=1.0, known=KI_RANDOM)
         S.watch(bots[i], None, "health", mode="ever")

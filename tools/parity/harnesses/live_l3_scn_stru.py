@@ -46,10 +46,12 @@ def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=
     return L.must_true(S, pr) if must else pr
 
 
-def _also(S, *mobs):
+def _also(S, *mobs, known=None):
     bot = S.bots[0][0]
     for m in mobs:
         S.watch(bot, f"{m}#1", "present", mode="ever")
+        if known:
+            S.records[-1][1].known = known
 
 
 def stru01_village_mobs(S):
@@ -80,7 +82,8 @@ def stru02_outpost_garrison(S):
 def stru03_mansion_illagers(S):
     """STRU-03: a woodland mansion is populated with vindicators and evokers (and allays in cells)."""
     spawns(S, "Sc", "mansion", "overworld", 90, "vindicator", "scn_mansion")
-    _also(S, "evoker", "allay")
+    # an evoker or allay is a template mob of one room; vanilla's bot saw no evoker in two runs where it did in the others
+    _also(S, "evoker", "allay", known="D1: vanilla keeps or loses structure template mobs between runs of the same world (chunk-load order)")
 
 
 def stru08_bastion_brutes(S):
