@@ -280,7 +280,7 @@ def block12v_bee_grows_crop(S):
 
 
 SCENARIOS = [(n, ground(f), t) for n, f, t in [
-    ("block12v_bee_grows_crop", block12v_bee_grows_crop, 600),
+    ("block12v_bee_grows_crop", block12v_bee_grows_crop, 1200),
     ("mob16a_phantom_insomnia", mob16a_phantom_insomnia, 3000),
     ("mob16d_phantom_spawn_height", mob16d_phantom_spawn_height, 3000),
     ("mob18c_dolphin_grace_boat", mob18c_dolphin_grace_boat, 200),

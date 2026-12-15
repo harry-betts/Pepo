@@ -121,12 +121,12 @@ def potions(S):
 
 def beacon(S):
     """EFFX-05: a level-1 beacon (3x3 iron) with haste as primary power gives the bot haste on its 80-tick pulse. The
-    pulse tick depends on the game time modulo 80, which differs between the runs: only the sequence is compared."""
+    pulse tick depends on the game time modulo 80, which differs between the runs (a pulse may or may not have come before tick 0): only the final state is compared."""
     S.rules(**RULES)
     S.fill(2, 0, 2, 4, 0, 4, "iron_block")
     S.block(3, 1, 3, 'beacon{primary_effect:"minecraft:haste"}')
     bot = S.bot("Bc", 0.5, 0, 0.5)
-    S.record(bot, "active_effects[0].id", "active_effects[0].amplifier", "active_effects[0].ambient", mode="seq")
+    S.record(bot, "active_effects[0].id", "active_effects[0].amplifier", "active_effects[0].ambient", mode="final")
     S.watch(bot, None, "effects", mode="random", reason="duration depends on the pulse tick")
 
 
