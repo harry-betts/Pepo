@@ -125,7 +125,7 @@ fn tick_death(dragon: &EnderDragonEntity) {
                 .set_dragon_killed(&world, entity.entity_uuid);
         }
         for part in &dragon.parts {
-            part.entity.remove();
+            part.discard();
         }
         entity.remove();
     }
