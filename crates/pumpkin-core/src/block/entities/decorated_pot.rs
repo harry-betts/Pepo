@@ -55,7 +55,7 @@ pub struct DecoratedPotBlockEntity {
     pub item: Mutex<Option<ItemStack>>,
     /// The `components` map the block entity was loaded with. Vanilla `BlockEntity.loadWithComponents` keeps it as
     /// it is (implicit components such as `pot_decorations` are only applied when an item is placed) and saves it back.
-    components: Option<NbtCompound>,
+    pub(crate) components: Option<NbtCompound>,
 }
 
 impl BlockEntity for DecoratedPotBlockEntity {
