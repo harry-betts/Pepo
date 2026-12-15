@@ -431,7 +431,7 @@ def mob03b_creeper_no_griefing(S):
 
 def mob03a_creeper_walks_and_swells(S):
     """MOB-03a/03d. AI: a creeper walks to a survival bot, swells within 3 blocks (swell direction sequence, shift 30) and
-    explodes (explosion event within 40 ticks, presence); a second creeper with a cat beside its route (AvoidEntityGoal
+    explodes (explosion event within 40 ticks of the swell; the target is acquired after a random delay, so the shifts allow 90-100 ticks); a second creeper with a cat beside its route (AvoidEntityGoal
     for cats and ocelots) keeps away from the cat and does not reach the bot (final distance to the bot above 3)."""
     S.rules(difficulty="normal", time=NIGHT)
     cs = lanes(S, 2, spacing=12)
@@ -439,14 +439,15 @@ def mob03a_creeper_walks_and_swells(S):
     b2 = S.bot("Cc", cs[1] + 0.5, 0, 0.5, yaw=0)
     tough(S, [b1, b2], amp=2)
     c1 = S.summon("creeper", cs[0] + 0.5, 0, 7.5, f"{P},{FACE}")
-    S.watch(b1, c1, "present", "meta.DATA_SWELL_DIR", mode="shift", shift=30, known=KI_RANDOM)
-    S.watch(b1, None, events=("explode",), event_shift=40, event_ignore=("center", "knockback", "rest", "blocks", "pitch", "seed"))
+    S.watch(b1, c1, "present", "meta.DATA_SWELL_DIR", mode="shift", shift=90, known=KI_RANDOM)
+    S.watch(b1, None, events=("explode",), event_shift=100, event_ignore=("center", "knockback", "rest", "blocks", "pitch", "seed"))
     S.watch(b1, None, "health", mode="ever")
     S.summon("cat", cs[1] + 0.5, 0, 3.0, f"{NOAI}")
     c2 = S.summon("creeper", cs[1] + 0.5, 0, 6.5, f"{P},{FACE}")
-    S.record(c2, "Pos", mode="changed", tol=1.5)
+    # whether the fleeing creeper ends up more than 1.5 blocks from its start depends on the random flee destinations
+    S.record(c2, "Pos", mode="changed", tol=1.5, known=KI_RANDOM)
     S.watch(b2, None, "health", mode="ever")
-    S.watch(b2, c2, "present", mode="shift", shift=30)
+    S.watch(b2, c2, "present", mode="shift", shift=90)
 
 
 def mob03c_charged_creeper(S):
