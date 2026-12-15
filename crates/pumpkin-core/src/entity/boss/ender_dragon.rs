@@ -170,6 +170,14 @@ impl EnderDragonPart {
             dragon_uuid,
         }
     }
+
+    /// Marks the part removed. Parts are never registered in the world, so there is nothing to take out of it;
+    /// `World::remove_entity` looks entities up by id and would take out whichever registered entity shares it.
+    pub fn discard(&self) {
+        self.entity
+            .removed
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
 }
 
 impl EntityBase for EnderDragonPart {
@@ -1025,7 +1033,7 @@ impl Mob for EnderDragonEntity {
                 let world = entity.world.load();
                 entity.remove();
                 for part in &self.parts {
-                    part.entity.remove();
+                    part.discard();
                 }
                 // Not inline: the fight mutex / world may be busy on this path; `DragonFight::tick` applies it.
                 if world.dragon_fight.is_some() {
