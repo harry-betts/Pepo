@@ -49,9 +49,7 @@ def _near(S, cache, dim, tick, mob, radius, y=70, cmd=None, how="success", must=
 def _also(S, *mobs, known=None):
     bot = S.bots[0][0]
     for m in mobs:
-        S.watch(bot, f"{m}#1", "present", mode="ever")
-        if known:
-            S.records[-1][1].known = known
+        S.watch(bot, f"{m}#1", "present", mode="ever", known=known or "")
 
 
 def stru01_village_mobs(S):
