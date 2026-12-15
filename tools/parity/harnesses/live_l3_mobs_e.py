@@ -13,6 +13,7 @@ NAME = "live_l3_mobs_e"
 AREA = "L3 set E (round 6): beehives, copper golems, villager professions / beds, wither (live, bot)"
 D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
 SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
+STATUE = "D1: an oxidized copper golem turns into a statue on a random draw (Entity.random not reproduced)"
 
 
 def hive(S, x, z, nectar, minticks=40, honey=0, facing="north", ticks_in=0, noai=False):
@@ -481,8 +482,10 @@ def mob24e_copper_golem_states(S):
     for i, st in enumerate(("unaffected", "exposed", "weathered")):
         g = S.summon("copper_golem", -9 + 3 * i + 0.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"{st}",next_weather_age:5L')
         gs.append(g)
-        S.record(g, "weather_state")
-        S.record(g, "next_weather_age", tol=1e7)
+        # a golem that reaches the oxidized stage may turn into a statue on a random draw (TURN_TO_STATUE_CHANCE), at any later tick
+        k = STATUE if st == "weathered" else ""
+        S.record(g, "weather_state", known=k)
+        S.record(g, "next_weather_age", tol=1e7, known=k)
     wax = S.summon("copper_golem", 3.5, 0, 4.5, f'{P},NoAI:1b,Silent:1b,weather_state:"exposed",next_weather_age:-2L')
     S.record(wax, "weather_state")
     S.record(wax, "next_weather_age", tol=1e7)
@@ -498,7 +501,7 @@ def mob24e_copper_golem_states(S):
     S.record(ax, "next_weather_age", tol=1e7)       # the next age is a random draw (D1)
     S.record(wx, "weather_state")
     S.record(wx, "next_weather_age", tol=1e7)
-    S.watch(b, None, "slot.36", events=("sound",), **SND)
+    S.watch(b, None, "slot.36", events=("sound",), event_known=("become_statue", STATUE), **SND)
     S.watch(b, None, "slot.37")
 
 

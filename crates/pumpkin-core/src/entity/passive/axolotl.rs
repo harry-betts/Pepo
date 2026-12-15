@@ -488,8 +488,10 @@ impl Mob for AxolotlEntity {
         }
     }
 
+    /// Vanilla `Axolotl.baseTick` runs `handleAirSupply` only for a mob with AI; without AI the generic
+    /// `LivingEntity.baseTick` air regeneration (+4 a tick out of water) is all that applies.
     fn air_supply_managed(&self) -> bool {
-        true
+        !self.mob_entity.is_no_ai()
     }
 
     /// A playing dead axolotl runs no AI.

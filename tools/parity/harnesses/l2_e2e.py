@@ -1332,7 +1332,9 @@ def e2ex_04b(c):
     c.cmd("execute in minecraft:overworld run tp Pil 0.5 100 0.5")
     time.sleep(3.0)
     out["back_dimension"] = data_entity(c, "Pil", "Dimension")
-    out["elytra_after_trip"] = data_entity(c, "Pil", "equipment.chest")
+    # the flight above is paced by real time, so the wear is one point per 20 flight ticks give or take a few: compare "worn" only
+    m = re.search(r"(-?\d+)$", data_entity(c, "Pil", 'equipment.chest.components."minecraft:damage"'))
+    out["elytra_after_trip"] = (data_entity(c, "Pil", "equipment.chest.id"), "worn" if m and int(m.group(1)) >= 1 else "none")
     c.drop_bot(pilot)
     c.drop_bot(watch)
     return out
