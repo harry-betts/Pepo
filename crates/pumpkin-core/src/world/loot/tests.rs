@@ -1005,6 +1005,7 @@ async fn block_drops_filter_components_before_spawning_items() {
         position,
         sherds: Mutex::new(Some(sherds)),
         item: Mutex::new(Some(ItemStack::new(3, &Item::DIAMOND))),
+        components: None,
     });
     world
         .block_entities
