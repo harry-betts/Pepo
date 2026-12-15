@@ -2067,17 +2067,18 @@ impl PathNavigationTrait for WallClimberNavigation {
         self.inner.get_speed_modifier()
     }
 
+    /// Vanilla `WallClimberNavigation` keeps `pathToPosition` through `stop` (it only drops the path), so a stopped
+    /// spider still walks to where it was heading; `isDone` looks at the path alone.
     fn stop(&mut self) {
-        self.path_to_position = None;
         self.inner.stop();
     }
 
     fn is_idle(&self) -> bool {
-        self.path_to_position.is_none() && self.inner.is_idle()
+        self.inner.is_idle()
     }
 
     fn is_done(&self) -> bool {
-        self.path_to_position.is_none() && self.inner.is_done()
+        self.inner.is_done()
     }
 
     fn is_in_progress(&self) -> bool {
