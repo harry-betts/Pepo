@@ -160,7 +160,7 @@ def effx04_detection_range(S):
     """EFFX-04: sensory effects change mob detection: a zombie 10 blocks from a bot targets it when the bot is visible, not when it
     is invisible (range scaled by 0.07 without armor), targets an invisible bot again when it wears a gold-trimmed iron chestplate
     (armor raises the visibility to 0.1 + ... of the range: still out of range) and when it is within 1 block; a zombie also
-    ignores a bot that is a spectator. `@target` of each zombie (sequence, shift 30) and the effect flags (glowing, invisibility)
+    ignores a bot that is a spectator. `@target` of each zombie (sequence, shift 90) and the effect flags (glowing, invisibility)
     the observer sees (DATA_SHARED_FLAGS)."""
     S.rules(difficulty="normal", **NIGHT)
     S.fill(-24, -1, -24, 24, -1, 24, "stone")
@@ -176,7 +176,8 @@ def effx04_detection_range(S):
             S.cmd(f"effect give {{bot:{b.label[:-len(str(S.idx))]}}} minecraft:{eff}", tick=2)
         if name == "invisible_armor":
             S.cmd(f"item replace entity {{bot:{b.label[:-len(str(S.idx))]}}} armor.chest with iron_chestplate", tick=1)
-        S.record(z, "@target", mode="shift", shift=30)
+        # target goals pass a 1 in 10 draw per check: acquisition takes over 30 ticks in a few percent of runs on either server
+        S.record(z, "@target", mode="shift", shift=90)
         S.watch(obs, b, "meta.DATA_SHARED_FLAGS", "effects")
 
 
