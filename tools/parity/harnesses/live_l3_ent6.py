@@ -23,7 +23,7 @@ def cmb16_hardcore(S):
     S.extent = (-16, -16, 16, 16)
     S.fill(-12, -1, -12, 12, -1, 12, "stone")
     b = S.bot("Hh", 0.5, 0, 0.5)
-    z = S.summon("zombie", 4.5, 0, 4.5, P + ",NoAI:1b")
+    z = S.summon("zombie", 4.5, 0, 4.5, P + ',NoAI:1b,equipment:{head:{id:"minecraft:stone",count:1}}')
     n = bn(S, b)
     S.cmd("damage {bot:%s} 4 minecraft:explosion" % n, tick=3)
     S.cmd("difficulty easy", tick=6)
@@ -40,7 +40,7 @@ def cmb16_hardcore(S):
 
 
 def cmb15_hardcore_kill_credit(S):
-    """CMB-15 (hardcore world): a bot hurt by a NoAI zombie at tick 3 (`/damage ... mob_attack by`) and killed by a source-less `/damage 100 generic` at tick 20:
+    """CMB-15 (hardcore world): a bot hurt by a NoAI zombie at tick 19 (`/damage ... mob_attack by`) and killed by a source-less `/damage 100 generic` at tick 20 (the hit is one tick before the death and the zombie wears a helmet: see `cmb15_kill_credit_message` in live_l3_ent5, vanilla's player clock runs on wall time under `tick freeze`, so a 17 tick gap expires the credit in full runs):
     the death message (kill credit) and Health, as in the normal world scenario `cmb15_kill_credit_message`."""
     S.rules(time=6000, keep_inventory=False, respawn_radius=0)
     S.extent = (-16, -16, 16, 16)
@@ -48,7 +48,7 @@ def cmb15_hardcore_kill_credit(S):
     b = S.bot("Hk", 0.5, 0, 0.5)
     z = S.summon("zombie", 4.5, 0, 4.5, P + ",NoAI:1b")
     n = bn(S, b)
-    S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=3)
+    S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=19)
     S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20)
     S.watch(b, None, "health", events=("player_combat_kill",), event_self=True,
             event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
