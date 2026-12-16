@@ -125,7 +125,8 @@ def mob15d_night_spawn_matrix(S):
     heart(S, 38, 6)
     creakings(S, -20, 6, r=30, tick=80)
     creakings(S, -20, 6, r=30, tick=200)
-    creakings(S, 4, 6, tick=200)
+    # r=6: the protector of the first heart spawns up to x=-4 at a random spot and must not fall into this box
+    creakings(S, 4, 6, r=6, tick=200)
     creakings(S, 38, 6, tick=200)
 
 
