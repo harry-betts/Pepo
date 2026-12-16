@@ -140,7 +140,7 @@ def main():
     print(out.strip())
     bot_ok = bot.returncode == 0
     errors = [l for l in server.log if re.search(r"\b(ERROR|error|panicked|WARN)\b", l)
-              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed", l)]
+              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|A new version of Pumpkin is available|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed", l)]
     for l in errors[:20]:
         print("  server:", l.rstrip())
     results = wire.run(version, "check", str(dump), capture=True).splitlines()
