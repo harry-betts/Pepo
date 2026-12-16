@@ -848,8 +848,9 @@ def mob25g_panda_pickup_sit(S):
     floor(S)
     b = S.bot("Pe", -6.5, 0, 0.5, yaw=0)
     tough(S, [b])
-    pd = S.summon("panda", -6.5, 0, 3.5, f'{P},MainGene:"normal",HiddenGene:"normal"')
-    S.summon("item", -6.5, 0, 3.9, 'Item:{id:"minecraft:bamboo",count:1},PickupDelay:0s,Motion:[0.0d,0.0d,0.0d]', tick=2)
+    # the bamboo lies more than 8 blocks from the second panda: within reach its sit goal races its revenge on both servers
+    pd = S.summon("panda", 10.5, 0, 14.5, f'{P},MainGene:"normal",HiddenGene:"normal"')
+    S.summon("item", 10.5, 0, 14.9, 'Item:{id:"minecraft:bamboo",count:1},PickupDelay:0s,Motion:[0.0d,0.0d,0.0d]', tick=2)
     S.record(pd, "equipment", "MainGene")
     S.watch(b, pd, "equipment.mainhand", mode="tick", shift=3, known=KI_RANDOM,
             events=("take_item_entity",), event_shift=3)
