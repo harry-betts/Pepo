@@ -96,6 +96,7 @@ def mob14d_warden_sonic_boom_trace(S):
     the attack target is set at once and the sonic boom cooldown becomes 200 ticks): after the cooldown it charges (entity event
     62, charge sound), 34 ticks later booms (particles, sound, 10 damage that ignores armor, knockback) and repeats every 100 ticks
     (60 behaviour + 40 cooldown). Warden pose, `@target`, bot health, sound / entity_event / level_particles packets every tick."""
+    S.drop_foreign_events = True     # wild rabbits of a fresh vanilla world send jump events
     S.rules(difficulty="normal", time=NIGHT)
     floor(S)
     S.fill(-8, 0, 5, 8, 3, 5, "glass")
