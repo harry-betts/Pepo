@@ -417,6 +417,8 @@ def mob05e_silverfish_infested(S):
     """Breaking infested stone releases a silverfish."""
     S.rules(difficulty="normal", time=NIGHT)
     w = watcher(S, 0.5, -7.5, "Sf")
+    # a floor it cannot merge into: on stone the silverfish vanishes back into a block at a random tick
+    S.fill(-14, -1, -14, 14, -1, 14, "smooth_stone")
     S.block(0, 0, 3, "infested_stone")
     S.cmd("setblock {x0} {y0} %d air destroy" % (S.oz + 3), tick=3)
     S.watch(w, "silverfish#1", "present", mode="seq")

@@ -196,7 +196,7 @@ def mob14g_shrieker_summons_warden_trace(S):
     # the bot's block placement lands one tick apart between the servers (D2: client driven), which moves the whole chain
     S.watch(bot, None, "effects.darkness", mode="shift", shift=2, events=("sound",), event_shift=3, event_known=WARDEN_EV + [("entity.warden.listening", "D1: the warden spawns on a random cell within 5 blocks of the shrieker (20 attempts); the end-of-sniff anger needs the bot within 6 blocks of it")], **SND)
     S.watch(bot, "warden#1", "present", mode="shift", shift=2)
-    S.watch(bot, "warden#1", "meta.DATA_POSE", mode="shift", shift=2)
+    S.watch(bot, "warden#1", "meta.DATA_POSE", mode="shift", shift=2, known=D1_SNIFF)
 
 
 def mob25c_armadillo(S):
