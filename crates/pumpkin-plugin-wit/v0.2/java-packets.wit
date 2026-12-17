@@ -599,6 +599,10 @@ interface java-packets {
   record config-c-config-disconnect {
     reason: string,
   }
+  /// The configuration-phase disconnect with a full text component (keeps translation keys and styles as vanilla does).
+  record config-c-config-disconnect-text {
+    reason: string,
+  }
   /// Requests a cookie that was previously stored.
   record config-c-cookie-request {
     key: string,
@@ -657,6 +661,8 @@ interface java-packets {
   record config-c-update-tags {
     /// WARNING: Could not fully translate type `& 'a [pumpkin_data :: tag :: RegistryKey]` to WIT
     tags: list<inexpressible-host-type>,
+    /// A complete payload to send instead (an older version's own vanilla tags, captured from its official server).
+    raw: option<list<u8>>,
   }
   record login-c-apply-options {
     options: u8,
@@ -1447,6 +1453,10 @@ interface java-packets {
     sound: inexpressible-host-type,
     /// The size of the block particles pool, used for debris visuals in 1.21.9+.
     block-particles-pool-size: s32,
+    /// Send vanilla's `Level.DEFAULT_EXPLOSION_BLOCK_PARTICLES` pool (poof 0.5/1.0 and smoke 1.0/1.0, weight 1 each) on 26.3.
+    default-block-particles: bool,
+    /// Vanilla `playSound` (false for a silent source entity), 26.3 only.
+    play-sound: bool,
   }
   /// Updates the game state or triggers specific environmental changes.
   /// 
@@ -1483,11 +1493,6 @@ interface java-packets {
     color: s32,
     label: string,
     duration-ms: s32,
-  }
-  /// Highlights the block targeted by `/test pos` with its structure-relative position.
-  record c-game-test-relative-pos {
-    absolute-pos: tuple<s32, s32, s32>,
-    relative-pos: tuple<s32, s32, s32>,
   }
   /// Rotates an entity's head to a specific yaw.
   /// 
@@ -1664,7 +1669,6 @@ interface java-packets {
     is-regular-villager: bool,
     can-restock: bool,
   }
-  /// Vanilla `NewMinecartBehavior.MinecartStep`.
   record minecart-step {
     position: tuple<f64, f64, f64>,
     movement: tuple<f64, f64, f64>,
@@ -1774,6 +1778,11 @@ interface java-packets {
   record c-place-ghost-recipe {
     window-id: u8,
     recipe-id: string,
+  }
+  /// Vanilla `ClientboundPlaceGhostRecipePacket` (1.21.2+): container id plus the full `RecipeDisplay`.
+  record c-place-ghost-recipe-display {
+    window-id: u8,
+    display: ghost-recipe-display,
   }
   /// Updates the player's movement and interaction abilities.
   /// 
@@ -1979,6 +1988,17 @@ interface java-packets {
     replace: bool,
     /// WARNING: Could not fully translate type `& 'a [DynamicRecipe]` to WIT
     dynamic-recipes: list<inexpressible-host-type>,
+  }
+  /// Which recipe a `ClientboundPlaceGhostRecipePacket` displays.
+  variant ghost-recipe-display {
+    /// WARNING: Could not fully translate type `& 'a CraftingRecipeTypes` to WIT
+    crafting(inexpressible-host-type),
+    /// WARNING: Could not fully translate type `& 'a CookingRecipeType` to WIT
+    cooking(inexpressible-host-type),
+    /// WARNING: Could not fully translate type `& 'a crate :: codec :: recipe :: OwnedCraftingRecipe` to WIT
+    dynamic-crafting(inexpressible-host-type),
+    /// WARNING: Could not fully translate type `& 'a crate :: codec :: recipe :: OwnedCookingRecipeType` to WIT
+    dynamic-cooking(inexpressible-host-type),
   }
   record c-recipe-book-remove {
     recipes: list<s32>,
@@ -2358,7 +2378,8 @@ interface java-packets {
   }
   record waypoint-icon {
     style: option<string>,
-    color: s32,
+    /// `0xRRGGBB`; `None` is an absent colour (the client picks one from the waypoint id).
+    color: option<s32>,
   }
   record tracked-waypoint {
     identifier: uuid,
@@ -2537,6 +2558,8 @@ interface java-packets {
     config-c-config-clear-dialog,
     config-c-code-of-conduct(config-c-code-of-conduct),
     config-c-config-disconnect(config-c-config-disconnect),
+    /// The configuration-phase disconnect with a full text component (keeps translation keys and styles as vanilla does).
+    config-c-config-disconnect-text(config-c-config-disconnect-text),
     /// Requests a cookie that was previously stored.
     config-c-cookie-request(config-c-cookie-request),
     config-c-config-custom-report-details(config-c-config-custom-report-details),
@@ -2764,8 +2787,6 @@ interface java-packets {
     c-game-event(c-game-event),
     c-game-rule-values(c-game-rule-values),
     c-game-test-highlight-pos(c-game-test-highlight-pos),
-    /// Highlights the block targeted by `/test pos` with its structure-relative position.
-    c-game-test-relative-pos(c-game-test-relative-pos),
     /// Rotates an entity's head to a specific yaw.
     /// 
     /// In Minecraft, an entity's "body yaw" and "head yaw" are separate.
@@ -2852,6 +2873,8 @@ interface java-packets {
     /// Responds to a client-initiated ping request to synchronize game state.
     c-ping-response(c-ping-response),
     c-place-ghost-recipe(c-place-ghost-recipe),
+    /// Vanilla `ClientboundPlaceGhostRecipePacket` (1.21.2+): container id plus the full `RecipeDisplay`.
+    c-place-ghost-recipe-display(c-place-ghost-recipe-display),
     /// Updates the player's movement and interaction abilities.
     /// 
     /// This packet informs the client about the player's state (flying, invulnerable)

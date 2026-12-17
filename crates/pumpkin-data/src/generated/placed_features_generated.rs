@@ -8,7 +8,8 @@ fn build_placed_features()
         HasSturdyFacePredicate, HeightRangeBlockPredicate, InsideWorldBoundsBlockPredicate,
         MatchingBlockTagPredicate, MatchingBlocksBlockPredicate, MatchingBlocksWrapper,
         MatchingFluidsBlockPredicate, NotBlockPredicate, OffsetBlocksBlockPredicate,
-        ReplaceableBlockPredicate, SolidBlockPredicate, WouldSurviveBlockPredicate,
+        ReplaceableBlockPredicate, SolidBlockPredicate, VolumeMatchBlockPredicate,
+        WouldSurviveBlockPredicate,
     };
     use crate::generation::height_provider::{
         HeightProvider, TrapezoidHeightProvider, UniformHeightProvider,
@@ -718,7 +719,18 @@ fn build_placed_features()
                                 offset: OffsetBlocksBlockPredicate { offset: None },
                                 blocks: MatchingBlocksWrapper::Single("minecraft:sand".to_string()),
                             }),
-                            BlockPredicate::AlwaysTrue,
+                            BlockPredicate::VolumeMatch(VolumeMatchBlockPredicate {
+                                min: Vector3::new(-2i32, -2i32, -2i32),
+                                max: Vector3::new(2i32, -1i32, 2i32),
+                                predicate: Box::new(BlockPredicate::Not(NotBlockPredicate {
+                                    predicate: Box::new(BlockPredicate::MatchingBlockTag(
+                                        MatchingBlockTagPredicate {
+                                            offset: OffsetBlocksBlockPredicate { offset: None },
+                                            tag: pumpkin_data::tag::Block::MINECRAFT_AIR,
+                                        },
+                                    )),
+                                })),
+                            }),
                         ],
                     }),
                 }),

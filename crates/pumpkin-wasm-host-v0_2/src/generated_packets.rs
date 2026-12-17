@@ -37,10 +37,29 @@ pub fn serialize_java_packet(
                 .unwrap();
             Some(buf.into())
         }
+        ClientboundPacket::ConfigCConfigDisconnectText(data) => {
+            let component_reason = pumpkin_util::text::TextComponent::text(data.reason.clone());
+            let p = pumpkin_protocol::java::client::config::CConfigDisconnectText {
+                reason: &component_reason,
+            };
+            let mut buf = Vec::new();
+            pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
+                .unwrap();
+            Some(buf.into())
+        }
         ClientboundPacket::ConfigCFeatureFlags(data) => {
             let vec_features: Vec<&str> = data.features.iter().map(|s| s.as_str()).collect();
             let p = pumpkin_protocol::java::client::config::CFeatureFlags {
                 features: &vec_features,
+            };
+            let mut buf = Vec::new();
+            pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
+                .unwrap();
+            Some(buf.into())
+        }
+        ClientboundPacket::ConfigCConfigKeepAlive(data) => {
+            let p = pumpkin_protocol::java::client::config::CConfigKeepAlive {
+                keep_alive_id: data.keep_alive_id.try_into().unwrap(),
             };
             let mut buf = Vec::new();
             pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
@@ -155,6 +174,20 @@ pub fn serialize_java_packet(
                         parsed_impulse[2],
                     ),
                 ),
+            };
+            let mut buf = Vec::new();
+            pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
+                .unwrap();
+            Some(buf.into())
+        }
+        ClientboundPacket::CAddTransientBlock(data) => {
+            let p = pumpkin_protocol::java::client::play::CAddTransientBlock {
+                location: pumpkin_util::math::position::BlockPos::new(
+                    data.location.0,
+                    data.location.1,
+                    data.location.2,
+                ),
+                state_id: VarInt(data.state_id),
             };
             let mut buf = Vec::new();
             pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
@@ -439,24 +472,6 @@ pub fn serialize_java_packet(
                 color: data.color.try_into().unwrap(),
                 label: &data.label,
                 duration_ms: data.duration_ms.try_into().unwrap(),
-            };
-            let mut buf = Vec::new();
-            pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
-                .unwrap();
-            Some(buf.into())
-        }
-        ClientboundPacket::CGameTestRelativePos(data) => {
-            let p = pumpkin_protocol::java::client::play::CGameTestRelativePos {
-                absolute_pos: pumpkin_util::math::position::BlockPos::new(
-                    data.absolute_pos.0,
-                    data.absolute_pos.1,
-                    data.absolute_pos.2,
-                ),
-                relative_pos: pumpkin_util::math::position::BlockPos::new(
-                    data.relative_pos.0,
-                    data.relative_pos.1,
-                    data.relative_pos.2,
-                ),
             };
             let mut buf = Vec::new();
             pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)
@@ -1167,6 +1182,7 @@ pub fn deserialize_java_serverbound_packet(
                         main_hand: p.main_hand.0.try_into().ok()?,
                         text_filtering: p.text_filtering.try_into().ok()?,
                         server_listing: p.server_listing.try_into().ok()?,
+                        particle_status: p.particle_status.0.try_into().ok()?,
                     },
                 ))
             }
@@ -1302,6 +1318,7 @@ pub fn deserialize_java_serverbound_packet(
                         main_hand: p.main_hand.0.try_into().ok()?,
                         text_filtering: p.text_filtering.try_into().ok()?,
                         server_listing: p.server_listing.try_into().ok()?,
+                        particle_status: p.particle_status.0.try_into().ok()?,
                     },
                 ))
             }
@@ -1385,7 +1402,7 @@ pub fn deserialize_java_serverbound_packet(
                 let p = <pumpkin_protocol::java::server::play::SDebugSubscriptionRequest as pumpkin_protocol::ServerPacket>::read(&mut payload, &version).ok()?;
                 Some(ServerboundPacket::SDebugSubscriptionRequest(
                     crate::pumpkin::plugin::java_packets::SDebugSubscriptionRequest {
-                        sample_type: p.sample_type.0.try_into().ok()?,
+                        subscriptions: p.subscriptions.try_into().ok()?,
                     },
                 ))
             }
@@ -1848,11 +1865,31 @@ impl ToWitClientboundJava for pumpkin_protocol::java::client::config::CConfigDis
     }
 }
 
+impl ToWitClientboundJava for pumpkin_protocol::java::client::config::CConfigDisconnectText<'_> {
+    fn to_wit(&self) -> ClientboundPacket {
+        ClientboundPacket::ConfigCConfigDisconnectText(
+            crate::pumpkin::plugin::java_packets::ConfigCConfigDisconnectText {
+                reason: serde_json::to_string(&self.reason).unwrap_or_default(),
+            },
+        )
+    }
+}
+
 impl ToWitClientboundJava for pumpkin_protocol::java::client::config::CFeatureFlags<'_> {
     fn to_wit(&self) -> ClientboundPacket {
         ClientboundPacket::ConfigCFeatureFlags(
             crate::pumpkin::plugin::java_packets::ConfigCFeatureFlags {
                 features: self.features.iter().map(|s| s.to_string()).collect(),
+            },
+        )
+    }
+}
+
+impl ToWitClientboundJava for pumpkin_protocol::java::client::config::CConfigKeepAlive {
+    fn to_wit(&self) -> ClientboundPacket {
+        ClientboundPacket::ConfigCConfigKeepAlive(
+            crate::pumpkin::plugin::java_packets::ConfigCConfigKeepAlive {
+                keep_alive_id: self.keep_alive_id.try_into().unwrap(),
             },
         )
     }
@@ -1969,6 +2006,17 @@ impl ToWitClientboundJava for pumpkin_protocol::java::client::play::CAddEntityMo
                     self.impulse.0.z,
                 ])
                 .unwrap_or_default(),
+            },
+        )
+    }
+}
+
+impl ToWitClientboundJava for pumpkin_protocol::java::client::play::CAddTransientBlock {
+    fn to_wit(&self) -> ClientboundPacket {
+        ClientboundPacket::CAddTransientBlock(
+            crate::pumpkin::plugin::java_packets::CAddTransientBlock {
+                location: (self.location.0.x, self.location.0.y, self.location.0.z),
+                state_id: self.state_id.0.try_into().unwrap(),
             },
         )
     }
@@ -2222,25 +2270,6 @@ impl ToWitClientboundJava for pumpkin_protocol::java::client::play::CGameTestHig
                 color: self.color.try_into().unwrap(),
                 label: self.label.to_string(),
                 duration_ms: self.duration_ms.try_into().unwrap(),
-            },
-        )
-    }
-}
-
-impl ToWitClientboundJava for pumpkin_protocol::java::client::play::CGameTestRelativePos {
-    fn to_wit(&self) -> ClientboundPacket {
-        ClientboundPacket::CGameTestRelativePos(
-            crate::pumpkin::plugin::java_packets::CGameTestRelativePos {
-                absolute_pos: (
-                    self.absolute_pos.0.x,
-                    self.absolute_pos.0.y,
-                    self.absolute_pos.0.z,
-                ),
-                relative_pos: (
-                    self.relative_pos.0.x,
-                    self.relative_pos.0.y,
-                    self.relative_pos.0.z,
-                ),
             },
         )
     }
@@ -2874,7 +2903,16 @@ pub fn clientbound_java_any_to_wit(any: &dyn Any) -> Option<ClientboundPacket> {
     {
         return Some(p.to_wit());
     }
+    if let Some(p) =
+        any.downcast_ref::<pumpkin_protocol::java::client::config::CConfigDisconnectText>()
+    {
+        return Some(p.to_wit());
+    }
     if let Some(p) = any.downcast_ref::<pumpkin_protocol::java::client::config::CFeatureFlags>() {
+        return Some(p.to_wit());
+    }
+    if let Some(p) = any.downcast_ref::<pumpkin_protocol::java::client::config::CConfigKeepAlive>()
+    {
         return Some(p.to_wit());
     }
     if let Some(p) = any.downcast_ref::<pumpkin_protocol::java::client::config::CConfigPing>() {
@@ -2914,6 +2952,10 @@ pub fn clientbound_java_any_to_wit(any: &dyn Any) -> Option<ClientboundPacket> {
         return Some(p.to_wit());
     }
     if let Some(p) = any.downcast_ref::<pumpkin_protocol::java::client::play::CAddEntityMotion>() {
+        return Some(p.to_wit());
+    }
+    if let Some(p) = any.downcast_ref::<pumpkin_protocol::java::client::play::CAddTransientBlock>()
+    {
         return Some(p.to_wit());
     }
     if let Some(p) =
@@ -2995,11 +3037,6 @@ pub fn clientbound_java_any_to_wit(any: &dyn Any) -> Option<ClientboundPacket> {
     }
     if let Some(p) =
         any.downcast_ref::<pumpkin_protocol::java::client::play::CGameTestHighlightPos>()
-    {
-        return Some(p.to_wit());
-    }
-    if let Some(p) =
-        any.downcast_ref::<pumpkin_protocol::java::client::play::CGameTestRelativePos>()
     {
         return Some(p.to_wit());
     }
@@ -3389,7 +3426,6 @@ pub fn serialize_bedrock_packet(packet: &BClientboundPacket) -> Option<Bytes> {
                 client_throttle_enabled: data.client_throttle_enabled.try_into().unwrap(),
                 client_throttle_threshold: data.client_throttle_threshold.try_into().unwrap(),
                 client_throttle_scalar: data.client_throttle_scalar.try_into().unwrap(),
-                sctp_recovery_profile: data.sctp_recovery_profile.try_into().unwrap(),
             };
             let mut buf = Vec::new();
             pumpkin_core::net::bedrock::BedrockClient::write_raw_packet(&p, &mut buf).unwrap();
@@ -3612,16 +3648,6 @@ pub fn deserialize_bedrock_serverbound_packet(
             let p = <pumpkin_protocol::bedrock::server::SCursorItemDrag as pumpkin_protocol::BServerPacket>::read(&mut Cursor::new(payload)).ok()?;
             Some(BServerboundPacket::SCursorItemDrag(crate::pumpkin::plugin::bedrock_packets::SCursorItemDrag {
                 state: p.state.try_into().ok()?,
-            }))
-        }
-        id if id == <pumpkin_protocol::bedrock::server::SDisconnect as pumpkin_protocol::Packet>::PACKET_ID as i32 => {
-            use pumpkin_protocol::BServerPacket;
-            let p = <pumpkin_protocol::bedrock::server::SDisconnect as pumpkin_protocol::BServerPacket>::read(&mut Cursor::new(payload)).ok()?;
-            Some(BServerboundPacket::SDisconnect(crate::pumpkin::plugin::bedrock_packets::SDisconnect {
-                reason: p.reason.0.try_into().ok()?,
-                skip_message: p.skip_message.try_into().ok()?,
-                message: p.message.into(),
-                filtered_message: p.filtered_message.into(),
             }))
         }
         id if id == <pumpkin_protocol::bedrock::server::SPacketViolationWarning as pumpkin_protocol::Packet>::PACKET_ID as i32 => {
@@ -3882,7 +3908,6 @@ impl ToWitClientboundBedrock for pumpkin_protocol::bedrock::client::CNetworkSett
                 client_throttle_enabled: self.client_throttle_enabled.try_into().unwrap(),
                 client_throttle_threshold: self.client_throttle_threshold.try_into().unwrap(),
                 client_throttle_scalar: self.client_throttle_scalar.try_into().unwrap(),
-                sctp_recovery_profile: self.sctp_recovery_profile.try_into().unwrap(),
             },
         )
     }

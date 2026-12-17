@@ -21308,24 +21308,24 @@ pub mod Fluid {
     pub const C_GASEOUS: Tag = (&[], &[]);
     pub const C_HIDDEN_FROM_RECIPE_VIEWERS: Tag = (&[], &[]);
     pub const C_HONEY: Tag = (&[], &[]);
-    pub const C_LAVA: Tag = (&["lava"], &[2u16]);
+    pub const C_LAVA: Tag = (&["lava"], &[4u16, 3u16]);
     pub const C_MILK: Tag = (&[], &[]);
     pub const C_MUSHROOM_STEW: Tag = (&[], &[]);
     pub const C_POTION: Tag = (&[], &[]);
     pub const C_RABBIT_STEW: Tag = (&[], &[]);
     pub const C_SUSPICIOUS_STEW: Tag = (&[], &[]);
-    pub const C_WATER: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_AXOLOTL_TRIES_TO_FIND: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_BUBBLE_COLUMN_CAN_OCCUPY: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_DOLPHIN_TRIES_TO_FIND: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_ENTITY_FLOATABLE: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_FROG_TRIES_TO_FIND_LAND_NEAR: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_LAVA: Tag = (&["lava"], &[2u16]);
-    pub const MINECRAFT_SUPPORTS_FROGSPAWN: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_SUPPORTS_LILY_PAD: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_SUPPORTS_SUGAR_CANE_ADJACENTLY: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_SWIMMABLE: Tag = (&["water"], &[1u16]);
-    pub const MINECRAFT_WATER: Tag = (&["water"], &[1u16]);
+    pub const C_WATER: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_AXOLOTL_TRIES_TO_FIND: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_BUBBLE_COLUMN_CAN_OCCUPY: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_DOLPHIN_TRIES_TO_FIND: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_ENTITY_FLOATABLE: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_FROG_TRIES_TO_FIND_LAND_NEAR: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_LAVA: Tag = (&["lava"], &[4u16, 3u16]);
+    pub const MINECRAFT_SUPPORTS_FROGSPAWN: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_SUPPORTS_LILY_PAD: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_SUPPORTS_SUGAR_CANE_ADJACENTLY: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_SWIMMABLE: Tag = (&["water"], &[2u16, 1u16]);
+    pub const MINECRAFT_WATER: Tag = (&["water"], &[2u16, 1u16]);
 }
 static FLUID_TAGS: phf::Map<&'static str, &'static Tag> = phf::phf_map! { "c:beetroot_soup" => & Fluid :: C_BEETROOT_SOUP , "c:experience" => & Fluid :: C_EXPERIENCE , "c:gaseous" => & Fluid :: C_GASEOUS , "c:hidden_from_recipe_viewers" => & Fluid :: C_HIDDEN_FROM_RECIPE_VIEWERS , "c:honey" => & Fluid :: C_HONEY , "c:lava" => & Fluid :: C_LAVA , "c:milk" => & Fluid :: C_MILK , "c:mushroom_stew" => & Fluid :: C_MUSHROOM_STEW , "c:potion" => & Fluid :: C_POTION , "c:rabbit_stew" => & Fluid :: C_RABBIT_STEW , "c:suspicious_stew" => & Fluid :: C_SUSPICIOUS_STEW , "c:water" => & Fluid :: C_WATER , "minecraft:axolotl_tries_to_find" => & Fluid :: MINECRAFT_AXOLOTL_TRIES_TO_FIND , "minecraft:bubble_column_can_occupy" => & Fluid :: MINECRAFT_BUBBLE_COLUMN_CAN_OCCUPY , "minecraft:dolphin_tries_to_find" => & Fluid :: MINECRAFT_DOLPHIN_TRIES_TO_FIND , "minecraft:entity_floatable" => & Fluid :: MINECRAFT_ENTITY_FLOATABLE , "minecraft:frog_tries_to_find_land_near" => & Fluid :: MINECRAFT_FROG_TRIES_TO_FIND_LAND_NEAR , "minecraft:lava" => & Fluid :: MINECRAFT_LAVA , "minecraft:supports_frogspawn" => & Fluid :: MINECRAFT_SUPPORTS_FROGSPAWN , "minecraft:supports_lily_pad" => & Fluid :: MINECRAFT_SUPPORTS_LILY_PAD , "minecraft:supports_sugar_cane_adjacently" => & Fluid :: MINECRAFT_SUPPORTS_SUGAR_CANE_ADJACENTLY , "minecraft:swimmable" => & Fluid :: MINECRAFT_SWIMMABLE , "minecraft:water" => & Fluid :: MINECRAFT_WATER };
 #[allow(non_snake_case)]
@@ -31259,11 +31259,17 @@ pub const fn get_latest_map(key: RegistryKey) -> &'static phf::Map<&'static str,
 }
 #[must_use]
 pub fn get_tag_values(tag_category: RegistryKey, tag: &str) -> Option<&'static [&'static str]> {
-    get_latest_map(tag_category).get(tag).map(|t| t.0).or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.0))
+    get_latest_map(tag_category)
+        .get(tag)
+        .map(|t| t.0)
+        .or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.0))
 }
 #[must_use]
 pub fn get_tag_ids(tag_category: RegistryKey, tag: &str) -> Option<&'static [u16]> {
-    get_latest_map(tag_category).get(tag).map(|t| t.1).or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.1))
+    get_latest_map(tag_category)
+        .get(tag)
+        .map(|t| t.1)
+        .or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.1))
 }
 #[must_use]
 pub const fn get_registry_key_tags(
