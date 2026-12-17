@@ -139,6 +139,7 @@ def l3_block04m_shape_audit(S):
     from a chain then the chain removed, a tripwire hook with string, bamboo on dirt, a scaffolding block, a candle and a cake
     on a floor that is removed, a chorus plant with a chorus flower on end stone then the stone removed."""
     S.rules(**RULES)
+    S.near_events = 20                 # snow of the natural terrain far below the arena settles with 2001 events in vanilla
     floor(S, -10, -4, 12, 10)
     bot = S.bot("Sh", 0.5, 0, -2.5, yaw=0)
     S.fill(-9, 0, 3, -9, 1, 3, "stone")
