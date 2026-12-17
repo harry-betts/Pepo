@@ -27,6 +27,10 @@ static ERROR_UNKNOWN_FUNCTION: CommandErrorType<1> = CommandErrorType::new(
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
     translation::java::ARGUMENTS_FUNCTION_UNKNOWN,
 );
+static ERROR_UNKNOWN_FUNCTION_TAG: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::ARGUMENTS_FUNCTION_TAG_UNKNOWN,
+    translation::java::ARGUMENTS_FUNCTION_TAG_UNKNOWN,
+);
 static ERROR_NO_FUNCTIONS: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_FUNCTION_SCHEDULED_NO_FUNCTIONS,
     translation::java::COMMANDS_FUNCTION_SCHEDULED_NO_FUNCTIONS,
@@ -90,10 +94,20 @@ impl CommandExecutor for FunctionExecutor {
         let name_str = FunctionArgumentType::get(context, "name")?;
         let server = context.server();
 
-        // an unknown function tag is an empty collection in vanilla (`scheduled.no_functions`), an unknown function is not
+        // 26.4: an unknown function tag is its own error; only an empty tag is `scheduled.no_functions`
         let ids = match server.datapack_manager.resolve_function_ids(name_str) {
             Ok(ids) => ids,
-            Err(_) if name_str.starts_with('#') => Vec::new(),
+            Err(_) if name_str.starts_with('#') => {
+                let id = name_str.trim_start_matches('#');
+                let id = if id.contains(':') {
+                    id.to_string()
+                } else {
+                    format!("minecraft:{id}")
+                };
+                return Err(
+                    ERROR_UNKNOWN_FUNCTION_TAG.create_without_context(TextComponent::text(id))
+                );
+            }
             Err(_) => {
                 return Err(ERROR_UNKNOWN_FUNCTION
                     .create_without_context(TextComponent::text(name_str.to_string())));
