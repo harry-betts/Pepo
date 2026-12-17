@@ -138,14 +138,15 @@ def session(port, name, intent=2, proto=PROTOCOL, play_secs=0.0, answer_ka=True,
             if state == "login":
                 r["login"].append([nmx, z])
                 if nmx == "login_compression":
-                    th = Buf(payload).varint()
-                    r["threshold"] = th
+                    pending_th = Buf(payload).varint()   # 26.4: compression starts after login_acknowledged
+                    r["threshold"] = pending_th
                 elif nmx == "login_disconnect":
                     r["end"] = "login_disconnect"
                     r["text"] = text_of("login", payload)
                     break
                 elif nmx == "hello":
                     b = Buf(payload)
+                    b.take(8)   # 26.4: salt
                     sid = b.string()
                     key = b.take(b.varint())
                     ch = b.take(b.varint())
@@ -155,6 +156,8 @@ def session(port, name, intent=2, proto=PROTOCOL, play_secs=0.0, answer_ka=True,
                     break
                 elif nmx == "login_finished":
                     send(s, th, SB["login"]["login_acknowledged"])
+                    if payload[-1] & 2:
+                        th = pending_th
                     state = "config"
                     if stop_after == "login_finished":
                         r["end"] = "stopped_after_login_finished"
@@ -223,7 +226,7 @@ def login_probe(port, name, before_hello=0.0, extra=None, wait_total=45.0):
             nmx = CB_NAME["login"].get(pid, f"#{pid}")
             r["seq"].append(nmx)
             if nmx == "login_compression":
-                th = Buf(payload).varint()
+                pass   # 26.4: compression starts after login_acknowledged
             elif nmx == "login_disconnect":
                 r["end"] = "login_disconnect"
                 r["text"] = text_of("login", payload)

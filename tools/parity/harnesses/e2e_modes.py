@@ -247,11 +247,12 @@ def hello_probe(port, name="HelloProbe"):
                 pid, payload = f.read()
                 pname = CB_NAME["login"].get(pid, f"#{pid}")
                 if pname == "login_compression":
-                    f.threshold = Buf(payload).varint()
+                    Buf(payload).varint()   # 26.4: compression starts after login_acknowledged
                     seen.append(pname)
                     continue
                 if pname == "hello":
                     r = Buf(payload)
+                    r.take(8)   # 26.4: salt
                     out.update(hello_sent=True, server_id=r.string(), public_key_len=len(r.take(r.varint())),
                                verify_token_len=len(r.take(r.varint())), should_authenticate=r.bool())
                 out["first_final"] = pname

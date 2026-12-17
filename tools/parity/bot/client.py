@@ -115,9 +115,12 @@ class Bot:
         name = CB_NAME[st].get(pid, f"#{pid}")
         if st == "login":
             if name == "login_compression":
-                self.f.threshold = Buf(payload).varint()
+                # 26.4: compression starts after login_acknowledged (the login_finished options byte announces it)
+                self._pending_threshold = Buf(payload).varint()
             elif name == "login_finished":
                 self.send("login_acknowledged")
+                if payload[-1] & 2:
+                    self.f.threshold = self._pending_threshold
                 self.state = "config"
                 self.send("client_information", W().string("en_us").u8(2).varint(0).bool(True).u8(0x7F).varint(1)
                           .bool(False).bool(True).varint(0).bytes())

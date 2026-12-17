@@ -91,7 +91,7 @@ def run(lab, fresh, show):
                 fail("state", sid, "missing", sid, None)
                 continue
             b, s = states[sid]
-            snd = sounds[s["sound_type"]]["break_sound"]
+            snd = sounds[s["sound_type"]]["break_sound"] if "sound_type" in s else "intentionally_empty"
             for field, v, p in (
                 ("luminance", int(f[2]), s["luminance"]),
                 ("opacity", int(f[3]), s["opacity"]),

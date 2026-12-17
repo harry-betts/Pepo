@@ -30,7 +30,7 @@ public class BlocksOracle {
         var key = s.getSounds();
         if (key.isEmpty()) return "minecraft:intentionally_empty";
         var set = soundLookup.lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK_SOUND_SET).getOrThrow(key.get()).value();
-        return set.breakSound().map(h -> h.unwrapKey().get().identifier().toString()).orElse("minecraft:intentionally_empty");
+        return set.breakSound().map(h -> h.value().location().toString()).orElse("minecraft:intentionally_empty");
     }
 
     public static void main(String[] a) throws Exception {

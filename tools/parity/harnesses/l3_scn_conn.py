@@ -79,10 +79,15 @@ class Client:
                 state = self.state
                 name = self.p["clientbound"][state][pid]
                 self.log.append((state, name, payload))
-                if name == "login_compression":
-                    self.f.threshold = varint(payload)
+                if name in ("login_compression", "setup_compression"):
+                    pending_threshold = varint(payload)
+                    if self.p["version"] < 778:   # 26.4: compression starts after login_acknowledged
+                        self.f.threshold = pending_threshold
                 elif name == "login_finished":
                     self.send("login_acknowledged")
+                    if self.p["version"] >= 778:
+                        if payload[-1] & 2:
+                            self.f.threshold = pending_threshold
                     self.state = "configuration"
                     self.send("client_information", W().string("en_us").u8(2).varint(0).bool(True).u8(0x7F).varint(1)
                               .bool(False).bool(True).varint(0).bytes())
