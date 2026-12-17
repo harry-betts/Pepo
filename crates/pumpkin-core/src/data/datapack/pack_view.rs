@@ -17,7 +17,10 @@ use serde_json::Value;
 use tracing::warn;
 
 /// Data pack format of the supported version (`version.json` `data_major`, `data_minor`).
-pub const DATA_PACK_FORMAT: (u64, u64) = (121, 0);
+pub const DATA_PACK_FORMAT: (u64, u64) = (
+    pumpkin_data::game_version::DATA_PACK_FORMAT_MAJOR as u64,
+    0,
+);
 
 /// One `filter.block` entry. A missing part matches everything; patterns match substrings
 /// (`java.util.regex.Pattern.asPredicate`).
@@ -281,10 +284,10 @@ mod tests {
     #[test]
     fn overlay_ranges_and_directory_names() {
         let sections = parse_pack_sections(&serde_json::json!({"overlays": {"entries": [
-            {"directory": "new", "min_format": 121, "max_format": 121},
+            {"directory": "new", "min_format": 129, "max_format": 129},
             {"directory": "range", "min_format": [100, 0], "max_format": [130]},
             {"directory": "old", "formats": [48, 81]},
-            {"directory": "later", "min_format": [121, 1], "max_format": 122},
+            {"directory": "later", "min_format": [129, 1], "max_format": 130},
             {"directory": "../escape", "min_format": 1, "max_format": 200},
         ]}}));
         assert_eq!(sections.overlays, ["new", "range"]);

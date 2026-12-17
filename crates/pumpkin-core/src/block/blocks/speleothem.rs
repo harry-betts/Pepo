@@ -824,7 +824,6 @@ fn find_fillable_cauldron_below_stalactite_tip(
     None
 }
 
-#[expect(dead_code)]
 fn can_receive_stalactite_drip(block: &Block, fluid: CauldronDripFluid) -> bool {
     match block.id {
         BlockId::CAULDRON => true,

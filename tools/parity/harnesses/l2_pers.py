@@ -399,8 +399,8 @@ def datapacks(s):
     out = {}
     base = Path(s.dir) / "world" / "datapacks"
     packs = {
-        "a_pack": {"pack": {"description": "A", "min_format": 121, "max_format": 121}},
-        "b_pack": {"pack": {"description": "B", "min_format": 121, "max_format": 121}},
+        "a_pack": {"pack": {"description": "A", "min_format": 129, "max_format": 129}},
+        "b_pack": {"pack": {"description": "B", "min_format": 129, "max_format": 129}},
         "c_pack": {"pack": {"description": "C old", "pack_format": 15}},
     }
     for name, meta in packs.items():
@@ -440,7 +440,7 @@ def content_reload_packs(s, base):
         f = pack / rel
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text)
-    (base / "f_content" / "pack.mcmeta").write_text(json.dumps({"pack": {"description": "content", "min_format": 121, "max_format": 121}}))
+    (base / "f_content" / "pack.mcmeta").write_text(json.dumps({"pack": {"description": "content", "min_format": 129, "max_format": 129}}))
     (base / "g_bad").mkdir(parents=True, exist_ok=True)
     (base / "g_bad" / "pack.mcmeta").write_text("{ this is not json")
     (base / "h_nometa" / "data" / "parity" / "function").mkdir(parents=True, exist_ok=True)
@@ -471,9 +471,9 @@ def overlay_filter_packs(s, base):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(f"scoreboard players set #{Path(rel).stem} l2p {value}\n")
 
-    fmt = {"pack": {"description": "o", "min_format": 121, "max_format": 121}}
+    fmt = {"pack": {"description": "o", "min_format": 129, "max_format": 129}}
     overlay = dict(fmt, overlays={"entries": [
-        {"directory": "new", "formats": 121, "min_format": 121, "max_format": 121},
+        {"directory": "new", "formats": 129, "min_format": 129, "max_format": 129},
         {"directory": "old", "formats": [48, 81], "min_format": 48, "max_format": 81},
     ]})
     filt = dict(fmt, filter={"block": [{"namespace": "^parity$", "path": "function/blocked"}]})
