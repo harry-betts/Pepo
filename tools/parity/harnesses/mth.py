@@ -68,6 +68,8 @@ def corpus():
                     v = rf(op, j)
                     if op == "rotLerpRad":   # vanilla loops by 2pi: keep inputs small
                         v = max(-50.0, min(50.0, v))
+                    if op == "rotateIfNecessary" and j == 2:   # 26.4 vanilla throws on a negative max angle (Math.clamp)
+                        v = abs(v)
                     args.append(f32h(v))
                 elif t == "d":
                     args.append(f64h(rf(op, j)))

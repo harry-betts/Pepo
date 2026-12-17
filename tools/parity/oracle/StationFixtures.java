@@ -45,8 +45,9 @@ public final class StationFixtures {
         lookups.add(bannerPatterns);
         provider = net.minecraft.core.HolderLookup.Provider.create(lookups.stream());
         GameFixtures.bindTags(bannerPatterns, "banner_pattern");
-        for (var p : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(provider)) p.apply();
+        GameFixtures.bindTags(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE, "entity_type"); // 26.4: saddle components resolve an entity tag
         GameFixtures.bindTags();
+        for (var p : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(provider)) p.apply();
         GameFixtures.bindReferenceTags(provider.lookupOrThrow(Registries.ENCHANTMENT), "enchantment");
         ops = provider.createSerializationContext(JsonOps.INSTANCE);
         access = new net.minecraft.core.RegistryAccess() {
