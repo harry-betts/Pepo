@@ -254,7 +254,7 @@ def hello_probe(port, name="HelloProbe"):
                     r = Buf(payload)
                     r.take(8)   # 26.4: salt
                     out.update(hello_sent=True, server_id=r.string(), public_key_len=len(r.take(r.varint())),
-                               verify_token_len=len(r.take(r.varint())), should_authenticate=r.bool())
+                               verify_token_len=None, should_authenticate=r.bool())   # 26.4: no verify token
                 out["first_final"] = pname
                 break
             out["packets_before_hello"] = seen
