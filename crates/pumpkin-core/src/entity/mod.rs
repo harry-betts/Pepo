@@ -3539,18 +3539,26 @@ impl Entity {
                 }
                 self.fall_distance.store(0.0);
             } else if final_move.y < 0.0 {
+                // 26.4 `updateFallDistanceAndCheckFallDamage`: every entity counts the fall, then the fluid it is
+                // in scales it (nothing is left in water). Boats keep their own water state.
                 let name = self.entity_type.resource_name;
                 let is_boat = name.ends_with("_boat") || name.ends_with("_raft");
-                let counts = !is_boat || {
-                    let below = effect_pos.down();
-                    let world = self.world.load();
-                    let (fluid, state) = world.get_fluid_and_fluid_state(&below);
-                    state.is_empty || !fluid.matches_type(&Fluid::WATER)
+                let in_water = self.touching_water.load(Ordering::SeqCst)
+                    || is_boat && {
+                        let world = self.world.load();
+                        let (fluid, state) = world.get_fluid_and_fluid_state(&self.block_pos.load());
+                        !state.is_empty && fluid.matches_type(&Fluid::WATER)
+                    };
+                let multiplier = if in_water {
+                    0.0
+                } else if self.touching_lava.load(Ordering::SeqCst) {
+                    0.5
+                } else {
+                    1.0
                 };
-                if counts {
-                    self.fall_distance
-                        .store(self.fall_distance.load() - f64::from(final_move.y as f32));
-                }
+                self.fall_distance.store(
+                    (self.fall_distance.load() - f64::from(final_move.y as f32)) * multiplier,
+                );
             }
         }
 

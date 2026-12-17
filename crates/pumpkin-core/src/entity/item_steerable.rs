@@ -88,7 +88,10 @@ impl ItemBasedSteering {
         } else {
             0
         };
-        self.set_boost_time_total(entity, total);
+        // an idle mount keeps the default, so nothing is synced for it
+        if total != 0 || self.boost_time_total.load(Ordering::Relaxed) != 0 {
+            self.set_boost_time_total(entity, total);
+        }
     }
 
     #[must_use]
