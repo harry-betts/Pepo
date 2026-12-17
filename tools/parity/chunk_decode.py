@@ -1,4 +1,4 @@
-"""Decoder of the 26.3 `level_chunk_with_light` payload (NET-05): heightmaps, block / biome sections expanded to one global id per cell (palette
+"""Decoder of the 26.4 `level_chunk_with_light` payload (NET-05): heightmaps, block / biome sections expanded to one global id per cell (palette
 order and bit width are encoder choices, not content), block entities (with NBT) and the light masks and arrays. `decode(payload) -> dict`."""
 import struct
 
@@ -98,7 +98,7 @@ def decode(payload, light=True):
     secs = []
     while buf.i < len(buf.b):
         ne, fl = buf.i16(), buf.i16()
-        secs.append({"nonempty": ne, "fluids": fl, "blocks": container(buf, 4096, 8), "biomes": container(buf, 64, 3)})
+        secs.append({"nonempty": ne, "fluids": fl, "blocks": container(buf, 4096, 8), "biomes": container(buf, 4096, 8)})
     d["sections"] = secs
     d["block_entities"] = []
     for _ in range(r.varint()):
