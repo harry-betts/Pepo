@@ -14,7 +14,7 @@ public class SuggestServer extends net.minecraft.server.MinecraftServer {
     public java.util.Set<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> levelKeys;
     public net.minecraft.server.ServerScoreboard scoreboard;
     public net.minecraft.server.bossevents.CustomBossEvents bossEvents;
-    private SuggestServer() { super(null, null, null, null, null, null, null, null, null, false, null); }
+    private SuggestServer() { super(null, null, null, null, null, null, null, null, null, false, null, 0L); }
     @Override public net.minecraft.world.item.crafting.RecipeManager getRecipeManager() { return recipes; }
     @Override public net.minecraft.core.RegistryAccess.Frozen registryAccess() { return registryAccess; }
     @Override public net.minecraft.server.ReloadableServerRegistries.Holder reloadableRegistries() { return reloadable; }

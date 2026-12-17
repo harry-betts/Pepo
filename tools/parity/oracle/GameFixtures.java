@@ -210,7 +210,7 @@ public final class GameFixtures {
                 new net.minecraft.world.entity.ai.attributes.AttributeMap(Player.createAttributes().build()));
             set(p, net.minecraft.world.entity.LivingEntity.class, "activeEffects", new java.util.HashMap<>());
             set(p, Player.class, "inventory", new net.minecraft.world.entity.player.Inventory(p, new net.minecraft.world.entity.EntityEquipment()));
-            set(p, Entity.class, "fluidInteraction", new net.minecraft.world.entity.EntityFluidInteraction(java.util.Set.of()));
+            set(p, Entity.class, "fluidInteraction", new net.minecraft.world.entity.EntityFluidInteraction());
         } catch (Exception e) { throw new RuntimeException(e); }
         return p;
     }

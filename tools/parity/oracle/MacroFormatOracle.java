@@ -28,9 +28,11 @@ public final class MacroFormatOracle {
             String mode = fields[0];
             StringTemplate template = StringTemplate.fromString(fields[1].substring(1));
             if (mode.equals("none") || mode.equals("empty")) {
-                MacroFunction<?> function = new MacroFunction<>(Identifier.withDefaultNamespace("parity"), List.of(), template.variables());
+                java.lang.reflect.Constructor<?> ctor = MacroFunction.class.getDeclaredConstructor(net.minecraft.commands.functions.CommandParser.Provider.class, Identifier.class, List.class, List.class);
+                ctor.setAccessible(true);
+                MacroFunction<?> function = (MacroFunction<?>) ctor.newInstance(null, Identifier.withDefaultNamespace("parity"), List.of(), template.variables());
                 try {
-                    function.instantiate(mode.equals("none") ? null : new net.minecraft.nbt.CompoundTag(), null);
+                    function.instantiate(mode.equals("none") ? null : new net.minecraft.nbt.CompoundTag());
                     out.println("NO_ERROR");
                 } catch (FunctionInstantiationException error) {
                     TranslatableContents contents = (TranslatableContents) error.messageComponent().getContents();

@@ -67,7 +67,7 @@ public class EnchantingOracle {
                 int ev = stack.get(net.minecraft.core.component.DataComponents.ENCHANTABLE).value();
                 int level = cost + 1 + r.nextInt(ev / 4 + 1) + r.nextInt(ev / 4 + 1);
                 float bonus = (r.nextFloat() + r.nextFloat() - 1.0F) * 0.15F;
-                level = net.minecraft.util.Mth.clamp(Math.round((float) level + (float) level * bonus), 1, Integer.MAX_VALUE);
+                level = Math.clamp(Math.round((float) level + (float) level * bonus), 1, Integer.MAX_VALUE);
                 out.println(level + ":" + EnchantmentHelper.getAvailableEnchantmentResults(level, stack, table.stream()).stream().map(e -> name(e.enchantment()) + ":" + e.level()).collect(Collectors.joining("+")));
                 continue;
             }

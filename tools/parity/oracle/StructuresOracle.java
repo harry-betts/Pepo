@@ -85,7 +85,7 @@ public class StructuresOracle {
                     List<String> lines = new ArrayList<>();
                     for (Map.Entry<net.minecraft.world.level.levelgen.structure.Structure, StructureStart> e : c.getAllStarts().entrySet()) {
                         StructureStart s = e.getValue();
-                        if (!s.isValid()) continue;
+                        if (s.getPieces().isEmpty()) continue;
                         var bb = s.getBoundingBox();
                         String id = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getKey(e.getKey()).getPath();
                         lines.add(id + " " + bb.minX() + " " + bb.minY() + " " + bb.minZ() + " " + bb.maxX() + " " + bb.maxY() + " " + bb.maxZ() + " " + s.getPieces().size());

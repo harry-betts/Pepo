@@ -65,7 +65,7 @@ public class MiningOracle {
                         p.getAttribute(Attributes.SUBMERGED_MINING_SPEED).setBaseValue(GameFixtures.D(t[10]));
                         if (t[9].equals("1")) {
                             GameFixtures.set(p, net.minecraft.world.entity.Entity.class, "fluidInteraction",
-                                new net.minecraft.world.entity.EntityFluidInteraction(java.util.Set.of()) {
+                                new net.minecraft.world.entity.EntityFluidInteraction() {
                                     @Override public boolean isEyeInFluid(net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> tag) { return true; }
                                 });
                         }

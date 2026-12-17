@@ -1,3 +1,4 @@
+import java.lang.reflect.Field;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -50,9 +51,20 @@ public class CommandParseOracle {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var lookup = GameFixtures.bindComponents();
-        var ctx = CommandBuildContext.simple(lookup, FeatureFlags.REGISTRY.allFlags());
-        var cmds = new Commands(Commands.CommandSelection.DEDICATED, ctx);
-        CommandDispatcher<CommandSourceStack> d = cmds.getDispatcher();
+        var ctx = CommandBuildContext.simple(FeatureFlags.REGISTRY.allFlags());
+        CommandDispatcher<CommandSourceStack> d = new CommandDispatcher<>();
+        Commands.registerVanillaCommands(d, Commands.CommandSelection.DEDICATED, ctx);
+        ParseBox box = ParseBox.fromFullTree(d);
+        ParseContext pctx = new ParseContext() {
+            public PermissionSet permissions() { return PermissionSet.ALL_PERMISSIONS; }
+            public net.minecraft.core.HolderGetter.Provider holderGetters() { return lookup; }
+            public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return FeatureFlags.REGISTRY.allFlags(); }
+            public <T extends net.minecraft.world.level.storage.loot.Validatable> net.minecraft.commands.arguments.ValidationWrapper<T> getOrCreateValidationWrapper(net.minecraft.core.Holder<T> h, net.minecraft.util.context.ContextKeySet k) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+                return net.minecraft.commands.arguments.ValidationWrapper.Provider.IMMEDIATE.getOrCreate(h, k);
+            }
+        };
+        Field prf = ParseBox.Result.class.getDeclaredField("parseResults");
+        prf.setAccessible(true);
         var src = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, null, PermissionSet.ALL_PERMISSIONS,
             Component.literal("Server"), null);
         PrintStream out = new PrintStream(new BufferedOutputStream(System.out, 1 << 16), false, "UTF-8");
@@ -66,9 +78,10 @@ public class CommandParseOracle {
             if (line.isEmpty()) { out.println("<empty>"); continue; }
             try {
                 com.mojang.brigadier.StringReader r = new com.mojang.brigadier.StringReader(line);
-                ParseResults<CommandSourceStack> pr = d.parse(r, src);
+                @SuppressWarnings("unchecked")
+                ParseResults<ParseContext> pr = (ParseResults<ParseContext>) prf.get(box.parse(line, pctx));
                 List<String> nodes = new ArrayList<>();
-                for (CommandContextBuilder<CommandSourceStack> b = pr.getContext(); b != null; b = b.getChild())
+                for (CommandContextBuilder<ParseContext> b = pr.getContext(); b != null; b = b.getChild())
                     for (var pn : b.getNodes()) nodes.add(name(pn.getNode()));
                 List<String> errs = new ArrayList<>();
                 for (var en : pr.getExceptions().entrySet())
