@@ -57,7 +57,11 @@ public class CommandParseOracle {
         ParseBox box = ParseBox.fromFullTree(d);
         ParseContext pctx = new ParseContext() {
             public PermissionSet permissions() { return PermissionSet.ALL_PERMISSIONS; }
-            public net.minecraft.core.HolderGetter.Provider holderGetters() { return lookup; }
+            // loot tables, predicates, slot sources... resolve at parse time in 26.4
+            final net.minecraft.core.HolderLookup.Provider full = net.minecraft.core.HolderLookup.Provider.create(java.util.stream.Stream.concat(
+                lookup.listRegistries(), net.minecraft.data.registries.VanillaRegistries.createReloadableLookup(lookup).listRegistries()
+                    .filter(r -> lookup.lookup(r.key()).isEmpty())).map(r -> (net.minecraft.core.HolderLookup.RegistryLookup<?>) r));
+            public net.minecraft.core.HolderGetter.Provider holderGetters() { return full; }
             public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return FeatureFlags.REGISTRY.allFlags(); }
             public <T extends net.minecraft.world.level.storage.loot.Validatable> net.minecraft.commands.arguments.ValidationWrapper<T> getOrCreateValidationWrapper(net.minecraft.core.Holder<T> h, net.minecraft.util.context.ContextKeySet k) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
                 return net.minecraft.commands.arguments.ValidationWrapper.Provider.IMMEDIATE.getOrCreate(h, k);
