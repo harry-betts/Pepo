@@ -113,7 +113,7 @@ pub fn run(out: &mut impl Write) {
     emit(o, "play", "move_entity_pos", CUpdateEntityPos::new(vi(5), Vector3::new(100i16, -200, 300), true));
     emit(o, "play", "move_entity_pos_rot", CUpdateEntityPosRot::new(vi(5), Vector3::new(100i16, -200, 300), 10, 20, false));
     emit(o, "play", "move_entity_rot", CUpdateEntityRot::new(vi(5), 10, 20, true));
-    emit(o, "play", "entity_position_sync", CEntityPositionSync::new(vi(5), Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.1, 0.2, 0.3), 45.0, 10.0, true));
+    emit(o, "play", "entity_position_sync", CEntityPositionSync::new(vi(5), Vector3::new(1.0, 2.0, 3.0), Vector3::new(0.1, 0.2, 0.3), 45.0, 10.0, 45.0, true));
     emit(
         o,
         "play",
@@ -402,7 +402,7 @@ pub fn run(out: &mut impl Write) {
     emit(o, "configuration", "transfer", CConfigTransfer::new("localhost", &vi(25565)));
     emit(o, "login", "login_disconnect", CLoginDisconnect::new("{\"text\":\"bye\"}".to_string()));
     let uuid = uuid::Uuid::from_u128(0x0123456789abcdef0011223344556677);
-    emit(o, "login", "login_finished", CLoginSuccess::new(&uuid, "Steve", &[], false, uuid));
+    emit(o, "login", "login_finished", CLoginSuccess::new(&uuid, "Steve", &[], false, uuid, 0));
     for (i, dim) in [Dimension::OVERWORLD, Dimension::OVERWORLD_CAVES, Dimension::THE_END, Dimension::THE_NETHER].into_iter().enumerate() {
         let spawn = || PlayerSpawnData::new(dim.clone(), 123456789, 1, -1, false, true, Some(("minecraft:overworld".to_string(), bp)), vi(0), vi(63));
         emit(o, "play", &format!("login_dim{i}"), CLogin::new(77, false, &["minecraft:overworld".to_string(), "minecraft:the_nether".to_string()], vi(20), vi(10), vi(8), false, true, false, spawn(), true, false));
@@ -699,7 +699,7 @@ fn run_more(o: &mut impl Write) {
     emit(o, "play", "server_links", pl::CPlayServerLinks::new(&links));
     emit(o, "login", "cookie_request", lg::CLoginCookieRequest::new(&key));
     emit(o, "login", "custom_query", lg::CLoginPluginRequest::new(vi(4), "minecraft:test", &[1, 2, 3]));
-    emit(o, "login", "hello", lg::CEncryptionRequest::new("", &[1, 2, 3, 4, 5], &[9, 8, 7, 6], true));
+    emit(o, "login", "hello", lg::CEncryptionRequest::new(0, "", &[1, 2, 3, 4, 5], &[9, 8, 7, 6], true));
     emit(o, "status", "status_response", st::CStatusResponse::new("{\"version\":{\"name\":\"26.3\",\"protocol\":1},\"players\":{\"max\":2,\"online\":0},\"description\":{\"text\":\"x\"}}".to_string()));
 }
 

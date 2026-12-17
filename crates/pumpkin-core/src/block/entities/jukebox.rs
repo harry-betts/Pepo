@@ -218,10 +218,6 @@ impl BlockEntity for JukeboxBlockEntity {
 }
 
 impl JukeboxBlockEntity {
-    pub(crate) fn playback_position_changed(&self, saved: &NbtCompound) -> bool {
-        self.playback_position() != saved.get_long(TICKS_SINCE_SONG_STARTED_NBT_KEY)
-    }
-
     fn playback_position(&self) -> Option<i64> {
         let song_player = self.song_player();
         song_player

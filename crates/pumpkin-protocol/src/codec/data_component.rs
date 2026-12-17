@@ -3717,7 +3717,7 @@ mod tests {
             let consumable = ConsumableImpl::new(
                 2.0,
                 animation,
-                IdOr::Id(Sound::ItemHoneyBottleDrink),
+                Some(IdOr::Id(Sound::ItemHoneyBottleDrink)),
                 false,
                 Cow::Borrowed(&[]),
             );
