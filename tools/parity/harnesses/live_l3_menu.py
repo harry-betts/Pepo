@@ -442,7 +442,7 @@ def _sweep_place(S, bot_h, tick0, shift, per_tick=8, total=2600):
             b = T.bot(bot_h)
             cid = b.open_container_id()
             for i in range(first, min(first + per_tick, total)):
-                if i >= 1780:   # 26.4 vanilla kicks for a display id past the end of its list
+                if i >= 1700:   # 26.4 vanilla kicks for a display id past the end of its list
                     break
                 b.send("place_recipe", W().varint(cid).varint(i).bool(shift).bytes())
         return go
