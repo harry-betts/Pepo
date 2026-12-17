@@ -1138,8 +1138,8 @@ def e2ex_02b(c):
     b = c.bot("Fay", 0.5, 0.5)
     c.cmd("gamemode survival Fay")
     es.clear_inv(c, "Fay")
-    clear_items(c)
     c.cmd(f"fill -10 {Y} -10 24 {Y + 6} 24 air")
+    clear_items(c)                      # after the fill: the lever of the previous row pops off as an item
     for item, n in (("oak_planks", 12), ("oak_door", 1)):
         es.give(c, "Fay", item, n)
     time.sleep(0.5)
