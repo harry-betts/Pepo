@@ -149,8 +149,7 @@ def session(port, name, intent=2, proto=PROTOCOL, play_secs=0.0, answer_ka=True,
                     b.take(8)   # 26.4: salt
                     sid = b.string()
                     key = b.take(b.varint())
-                    ch = b.take(b.varint())
-                    r["hello"] = {"server_id": sid, "key_len": len(key), "challenge_len": len(ch), "should_authenticate": b.bool() if b.left() else "absent",
+                    r["hello"] = {"server_id": sid, "key_len": len(key), "should_authenticate": b.bool() if b.left() else "absent",
                                   "left": b.left()}
                     r["end"] = "hello"
                     break
