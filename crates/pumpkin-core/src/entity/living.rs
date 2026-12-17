@@ -5589,8 +5589,10 @@ impl EntityBase for LivingEntity {
                                 eat_pitch,
                             ),
                         }
-                        world.play_sound_fine(
-                            Sound::EntityPlayerBurp,
+                        // 26.4: `Player.playSound`, the eater's own client plays it itself
+                        world.play_sound_raw_expect(
+                            player,
+                            Sound::EntityPlayerBurp as u16,
                             SoundCategory::Players,
                             &pos,
                             0.5,
