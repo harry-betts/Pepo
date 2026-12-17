@@ -3807,9 +3807,14 @@ impl Player {
                 );
                 // vanilla `ServerPlayerGameMode.tick`: every tick of a destroy the server broadcasts the destroy progress
                 // particles, with the sound on every fourth tick (`levelEvent(null, 2019 | 2020, pos, destroyDirection)`)
-                if matches!(p.client.as_ref(), ClientPlatform::Java(_)) {
-                    let elapsed =
-                        p.tick_counter.load(Ordering::Relaxed) - p.start_mining_time.load(Ordering::Relaxed);
+                let elapsed =
+                    p.tick_counter.load(Ordering::Relaxed) - p.start_mining_time.load(Ordering::Relaxed);
+                // 26.4: nothing once the progress has passed 1
+                let progress = f32::from_bits(p.current_block_breaking_speed.load(Ordering::Relaxed))
+                    * (elapsed + 1) as f32;
+                if matches!(p.client.as_ref(), ClientPlatform::Java(_))
+                    && (0.0..=1.0).contains(&progress)
+                {
                     let event = if elapsed % 4 == 0 {
                         pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyProgress
                     } else {
