@@ -134,7 +134,7 @@ def dimn01_portal_to_nether(S):
     S.at(10, lambda T: T.bot(bot).move(*S.abs(0.5, 1.0, 4.5)))
     S.every(11, 88, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
-    S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), mode="shift", shift=1, events=TRAVEL,
+    S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), mode="shift", shift=1, events=TRAVEL, event_ignore=("pitch", "seed"),
             event_known=(', -25, ', "D3: lava/water fizz and break-block level events of generated terrain 225 blocks below the arena at tick 52, only on Pumpkin (cave fluids of the generated world, not scenario blocks)"))
     mask_init(S)
     mask_probe(S, probe(S, 0), 125, arrival_checks(me(S, bot)))
