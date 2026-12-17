@@ -333,8 +333,9 @@ class Bot:
 
     # ------------------------------------------------------------------ menus (inventory clicks, creative, pick block)
     def unlocked_display_id(self):
-        """Display id of the recipe in the last `recipe_book_add` that added exactly one recipe (None if there is none)."""
-        for _, name, _d, raw in reversed(self.log):
+        """Display id of the recipe in the first `recipe_book_add` that added exactly one recipe (None if there is none): the
+        scenario's `recipe give`, before items in the inventory unlock more through advancements."""
+        for _, name, _d, raw in self.log:
             if name == "recipe_book_add":
                 b = Buf(bytes.fromhex(raw))
                 if b.varint() == 1:
