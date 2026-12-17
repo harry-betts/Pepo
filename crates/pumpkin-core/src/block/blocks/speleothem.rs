@@ -27,7 +27,6 @@ use crate::{
         EntityBase,
         falling::FallingEntity,
         player::Player,
-        projectile::{may_break, may_interact},
     },
     world::World,
 };
@@ -39,7 +38,7 @@ const MAX_STALACTITE_HEIGHT_FOR_DAMAGE_CALCULATION: i32 = 6;
 const GROWTH_PROBABILITY_PER_RANDOM_TICK: f32 = 0.011_377_778;
 const MAX_GROWTH_LENGTH: i32 = 7;
 const MAX_STALAGMITE_SEARCH_RANGE_WHEN_GROWING: i32 = 10;
-const STALAGMITE_FALL_DISTANCE_OFFSET: f64 = 2.5;
+const STALAGMITE_FALL_DISTANCE_OFFSET: f32 = 2.5;
 const STALAGMITE_FALL_DAMAGE_MODIFIER: f32 = 2.0;
 
 const ICICLE_MAX_GROWING_LENGTH: i32 = 4;
@@ -262,17 +261,20 @@ fn spawn_falling_stalactite(world: &Arc<World>, state_id: BlockStateId, pos: &Bl
     let mut fall_block = Block::from_state_id(fall_state);
 
     while is_stalactite(fall_block, fall_state) {
-        let entity = FallingEntity::replace_spawn(world, fall_pos, fall_state);
         if is_tip(fall_block, fall_state, true) {
             let size =
                 (1 + pos.0.y - fall_pos.0.y).max(MAX_STALACTITE_HEIGHT_FOR_DAMAGE_CALCULATION);
             let damage_per_fall_distance =
                 STALACTITE_DAMAGE_PER_FALL_DISTANCE_AND_SIZE * size as f32;
-            if let Some(entity) = entity {
-                entity.set_hurts_entities(damage_per_fall_distance, STALACTITE_MAX_DAMAGE);
-            }
+            FallingEntity::replace_spawn_hurting(
+                world,
+                fall_pos,
+                fall_state,
+                Some((damage_per_fall_distance, STALACTITE_MAX_DAMAGE)),
+            );
             break;
         }
+        FallingEntity::replace_spawn(world, fall_pos, fall_state);
 
         fall_pos = fall_pos.down();
         (fall_block, fall_state) = {
@@ -550,7 +552,7 @@ impl BlockBehaviour for SpeleothemBlock {
             args.world.schedule_fluid_tick(
                 &Fluid::WATER,
                 *args.position,
-                Fluid::WATER.flow.tick_delay,
+                Fluid::WATER.flow_speed as u8,
                 TickPriority::Normal,
             );
         }
@@ -590,8 +592,7 @@ impl BlockBehaviour for SpeleothemBlock {
 
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
         let projectile = args.projectile.get_entity();
-        if may_interact(args.projectile, args.world, args.position)
-            && may_break(args.projectile, args.world)
+        if crate::block::projectile_may_break(args.world, args.projectile)
             && projectile.entity_type == &EntityType::TRIDENT
             && projectile.velocity.load().length() > MIN_TRIDENT_VELOCITY_TO_BREAK_SPELEOTHEM
         {

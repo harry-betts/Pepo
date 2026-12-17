@@ -1,7 +1,6 @@
 use crate::entity::EntityBase;
 use crate::entity::ai::brain::{Brain, memory::PackedMemories, memory::types};
 use crate::entity::ai::pathfinder::node::PathType;
-use crate::entity::projectile_deflection::{ProjectileDeflection, default_deflection};
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::sound::Sound;
 use std::sync::Arc;

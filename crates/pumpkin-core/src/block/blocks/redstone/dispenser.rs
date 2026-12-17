@@ -63,7 +63,9 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::particle::Particle;
 use pumpkin_data::potion::Potion;
+use pumpkin_data::dispense_behavior::{DEFAULT_PROJECTILE, ShootProjectile, shoot_projectile};
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_util::random::{RandomGenerator, get_seed, xoroshiro128::Xoroshiro};
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::translation;
 use pumpkin_data::world::WorldEvent;
@@ -487,13 +489,49 @@ impl DispenserBlock {
         thrown.set_velocity(facing.x, facing.y, facing.z, power, uncertainty);
     }
 
+    /// Spawns a dispensed projectile and plays the 26.4 `shoot_projectile` success effects:
+    /// the behaviour's launch sound (or `block.dispenser.launch`) plus the shoot-smoke animation.
+    /// `behavior` names the `dispense_behavior` entry the projectile uses (`default_projectile`,
+    /// `thrown_potion`, `fire_charge`, `wind_charge`, `firework_rocket`).
     fn finish_projectile_launch(
         ctx: &DispenseContext<'_>,
         projectile: Arc<dyn EntityBase>,
-        launch_event: WorldEvent,
+        behavior: &str,
     ) {
         ctx.world.spawn_entity(projectile);
-        Self::play_dispense_effects(ctx, launch_event);
+        let config = shoot_projectile(behavior).unwrap_or(&DEFAULT_PROJECTILE);
+        Self::play_launch_sound(ctx, config);
+        ctx.world.sync_world_event(
+            WorldEvent::ParticlesShootSmoke,
+            *ctx.position,
+            to_data3d(ctx.facing),
+        );
+    }
+
+    fn play_launch_sound(ctx: &DispenseContext<'_>, config: &ShootProjectile) {
+        const DEFAULT_LAUNCH_VOLUME: f32 = 1.0;
+        const DEFAULT_LAUNCH_PITCH: f32 = 1.2;
+        let position = ctx
+            .position
+            .to_centered_f64()
+            .add(&(to_normal(ctx.facing) * 0.5));
+        let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
+        let (sound, volume, pitch) = config.sound.as_ref().map_or(
+            (
+                Sound::BlockDispenserLaunch,
+                DEFAULT_LAUNCH_VOLUME,
+                DEFAULT_LAUNCH_PITCH,
+            ),
+            |sound| {
+                (
+                    sound.sound,
+                    sound.volume.get(&mut random),
+                    sound.pitch.get(&mut random),
+                )
+            },
+        );
+        ctx.world
+            .play_sound_fine(sound, SoundCategory::Blocks, &position, volume, pitch);
     }
 
     fn play_dispense_effects(ctx: &DispenseContext<'_>, sound_event: WorldEvent) {
@@ -529,7 +567,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(arrow),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "default_projectile",
         );
     }
 
@@ -693,7 +731,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(snowball),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "default_projectile",
         );
     }
 
@@ -715,7 +753,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(ice_ball),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "default_projectile",
         );
     }
 
@@ -737,7 +775,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(egg),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "default_projectile",
         );
     }
 
@@ -759,7 +797,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(potion),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "thrown_potion",
         );
     }
 
@@ -781,7 +819,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(potion),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "thrown_potion",
         );
     }
 
@@ -806,7 +844,7 @@ impl DispenserBlock {
             dir.x.atan2(dir.z) as f32 * 57.295_776,
             dir.y.atan2(len) as f32 * 57.295_776,
         );
-        Self::finish_projectile_launch(ctx, Arc::new(fireball), WorldEvent::SoundBlazeFireball);
+        Self::finish_projectile_launch(ctx, Arc::new(fireball), "fire_charge");
     }
 
     fn dispense_wind_charge(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -832,7 +870,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(WindChargeEntity::new_normal(thrown)),
-            WorldEvent::SoundWindChargeShoot,
+            "wind_charge",
         );
     }
 
@@ -870,7 +908,7 @@ impl DispenserBlock {
             velocity.y.atan2(velocity.horizontal_length()) as f32 * 57.295_776,
         );
 
-        Self::finish_projectile_launch(ctx, Arc::new(rocket), WorldEvent::SoundFireworkShoot);
+        Self::finish_projectile_launch(ctx, Arc::new(rocket), "firework_rocket");
     }
 
     fn dispense_empty_bucket(
@@ -1275,7 +1313,7 @@ impl DispenserBlock {
         Self::finish_projectile_launch(
             ctx,
             Arc::new(bottle),
-            WorldEvent::SoundDispenserProjectileLaunch,
+            "thrown_potion",
         );
     }
 

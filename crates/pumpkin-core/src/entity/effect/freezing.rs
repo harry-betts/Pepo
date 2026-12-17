@@ -15,7 +15,7 @@ impl MobEffect for FreezingMobEffect {
         true
     }
 
-    fn apply_effect_tick(&self, living: &LivingEntity, _amplifier: u8) -> bool {
+    fn apply_effect_tick(&self, living: &LivingEntity, _amplifier: u8) {
         let dyn_self = living
             .entity
             .world
@@ -26,7 +26,6 @@ impl MobEffect for FreezingMobEffect {
                 .entity
                 .freeze_for_ticks(dyn_self.as_ref(), Self::TICKS_ADDED);
         }
-        true
     }
 
     fn on_effect_added(&self, living: &LivingEntity, _amplifier: u8) {

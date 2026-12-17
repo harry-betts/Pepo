@@ -1712,7 +1712,9 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             "predicate",
                             ClientParsed::new(
                                 ResourceOrIdStringArgumentType,
-                                JavaClientArgumentType::LootPredicate,
+                                JavaClientArgumentType::LootPredicate {
+                                    context: pumpkin_data::command_registry::context_key_set::COMMAND_PREDICATE,
+                                },
                             ),
                         )
                         .suggests(ExecutePredicateSuggestionProvider)
@@ -2030,7 +2032,9 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             "predicate",
                             ClientParsed::new(
                                 ResourceOrIdStringArgumentType,
-                                JavaClientArgumentType::LootPredicate,
+                                JavaClientArgumentType::LootPredicate {
+                                    context: pumpkin_data::command_registry::context_key_set::COMMAND_PREDICATE,
+                                },
                             ),
                         )
                         .suggests(ExecutePredicateSuggestionProvider)

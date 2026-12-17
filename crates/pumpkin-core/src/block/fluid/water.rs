@@ -30,12 +30,11 @@ impl FlowingWater {
                 continue;
             }
             if let Some(server) = world.server.upgrade() {
-                let event = crate::plugin::api::events::block::block_form::BlockFormEvent::new(
-                    world.clone(),
+                let mut event = crate::plugin::api::events::block::block_form::BlockFormEvent::new(
                     *block_pos,
                     &Block::BRITTLE_ICE,
                 );
-                let event = server.plugin_manager.fire_blocking(&server, event);
+                server.plugin_manager.fire_blocking(&server, &mut event);
                 if event.cancelled {
                     return false;
                 }

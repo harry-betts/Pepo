@@ -1012,7 +1012,9 @@ fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgu
             "modifier",
             ClientParsed::new(
                 ResourceOrIdStringArgumentType,
-                JavaClientArgumentType::LootModifier,
+                JavaClientArgumentType::LootModifier {
+                context: context_key_set::COMMAND_MODIFIER,
+            },
             ),
         )
         .suggests(ItemModifierSuggestions)
@@ -1044,7 +1046,9 @@ fn item_modifier_argument(target_entity: bool) -> RequiredArgumentBuilder {
         "modifier",
         ClientParsed::new(
             ResourceOrIdStringArgumentType,
-            JavaClientArgumentType::LootModifier,
+            JavaClientArgumentType::LootModifier {
+                context: context_key_set::COMMAND_MODIFIER,
+            },
         ),
     )
     .suggests(ItemModifierSuggestions)
@@ -1102,7 +1106,9 @@ fn item_set_from_node(
             "modifier",
             ClientParsed::new(
                 ResourceOrIdStringArgumentType,
-                JavaClientArgumentType::LootModifier,
+                JavaClientArgumentType::LootModifier {
+                context: context_key_set::COMMAND_MODIFIER,
+            },
             ),
         )
         .suggests(ItemModifierSuggestions)

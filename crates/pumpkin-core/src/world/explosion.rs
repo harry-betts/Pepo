@@ -682,10 +682,9 @@ impl Explosion {
                         .as_ref()
                         .map_or("", |source| source.get_entity().entity_type.resource_name),
                 ));
-                if !creative_flyer {
-                    if let Some(knockback) = sent_knockback {
-                        hit_players.push((entity.entity_id, knockback));
-                    }
+                // Only set for a pushed entity, so creative flyers stay out of the packet map.
+                if let Some(knockback) = sent_knockback {
+                    hit_players.push((entity.entity_id, knockback));
                 }
             }
         }

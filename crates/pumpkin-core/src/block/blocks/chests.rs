@@ -295,7 +295,7 @@ fn get_chest_screen_handler_factory(
             first_inventory
         };
 
-    let jukebox_data = other_pos
+    let jukebox_data = connected_towards
         .is_none()
         .then(|| JukeboxBlockEntity::menu_data_below(args.world, args.position))
         .flatten();
