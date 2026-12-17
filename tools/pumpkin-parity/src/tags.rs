@@ -6,7 +6,7 @@ use std::io::Write;
 pub fn run(out: &mut impl Write) {
     let mut lines = Vec::new();
     for key in RegistryKey::NETWORK_KEYS {
-        let Some(map) = get_registry_key_tags(JavaMinecraftVersion::V_26_3, *key) else {
+        let Some(map) = get_registry_key_tags(JavaMinecraftVersion::V_26_4, *key) else {
             continue;
         };
         let reg = format!("{key:?}");

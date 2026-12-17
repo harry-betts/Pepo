@@ -5,13 +5,13 @@ use pumpkin_util::version::JavaMinecraftVersion;
 
 type Reader = fn(&[u8]) -> Result<usize, String>;
 
-/// Version the readers run in: 26.3, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check,
+/// Version the readers run in: 26.4, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check,
 /// `tools/multiversion/serverbound.py`).
 fn version() -> JavaMinecraftVersion {
     std::env::var("PARITY_MV_PROTOCOL")
         .ok()
         .and_then(|p| p.parse().ok())
-        .map_or(JavaMinecraftVersion::V_26_3, JavaMinecraftVersion::from_protocol)
+        .map_or(JavaMinecraftVersion::V_26_4, JavaMinecraftVersion::from_protocol)
 }
 
 /// (state, packet id, struct name, reader: returns the number of unread trailing bytes)
@@ -33,6 +33,7 @@ pub fn table() -> Vec<(&'static str, i32, &'static str, Reader)> {
     t.push(("login", <pumpkin_protocol::java::server::login::SEncryptionResponse as MultiVersionJavaPacket>::to_id(v), "SEncryptionResponse", |mut s| <pumpkin_protocol::java::server::login::SEncryptionResponse as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
     t.push(("login", <pumpkin_protocol::java::server::login::SLoginAcknowledged as MultiVersionJavaPacket>::to_id(v), "SLoginAcknowledged", |mut s| <pumpkin_protocol::java::server::login::SLoginAcknowledged as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
     t.push(("login", <pumpkin_protocol::java::server::login::SLoginStart as MultiVersionJavaPacket>::to_id(v), "SLoginStart", |mut s| <pumpkin_protocol::java::server::login::SLoginStart as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
+    t.push(("login", <pumpkin_protocol::java::server::login::SOptionsApplied as MultiVersionJavaPacket>::to_id(v), "SOptionsApplied", |mut s| <pumpkin_protocol::java::server::login::SOptionsApplied as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
     t.push(("login", <pumpkin_protocol::java::server::login::SLoginPluginResponse as MultiVersionJavaPacket>::to_id(v), "SLoginPluginResponse", |mut s| <pumpkin_protocol::java::server::login::SLoginPluginResponse as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
     t.push(("play", <pumpkin_protocol::java::server::play::SAttack as MultiVersionJavaPacket>::to_id(v), "SAttack", |mut s| <pumpkin_protocol::java::server::play::SAttack as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
     t.push(("play", <pumpkin_protocol::java::server::play::SBlockEntityTagQuery as MultiVersionJavaPacket>::to_id(v), "SBlockEntityTagQuery", |mut s| <pumpkin_protocol::java::server::play::SBlockEntityTagQuery as ServerPacket>::read(&mut s, &version()).map(|_| s.len()).map_err(|e| format!("{e:?}"))));
