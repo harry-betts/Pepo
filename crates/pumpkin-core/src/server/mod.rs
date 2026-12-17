@@ -218,6 +218,7 @@ impl Server {
         crate::command::set_broadcast_console_to_ops(
             advanced_config.commands.broadcast_console_to_ops,
         );
+        crate::command::set_broadcast_rcon_to_ops(advanced_config.networking.rcon.broadcast_to_ops);
 
         let world_path = basic_config.get_world_path();
         let session_lock = acquire_session_lock(&world_path)?;
