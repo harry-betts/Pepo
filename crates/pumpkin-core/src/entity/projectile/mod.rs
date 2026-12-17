@@ -234,6 +234,13 @@ pub fn hit_margin(projectile: &Entity) -> f64 {
 }
 
 impl ThrownItemEntity {
+    /// Vanilla 26.4 `AbstractHurtingProjectile.killIfTooHigh`: a hurting projectile more than 30 blocks above the
+    /// world is discarded before it moves (some kinds explode first).
+    pub fn is_too_high(&self) -> bool {
+        let entity = self.get_entity();
+        entity.pos.load().y.floor() as i32 > entity.world.load().get_top_y() + 30
+    }
+
     /// Vanilla `AbstractHurtingProjectile.tick`: `applyInertia` first (`(delta + delta.normalize() * accelerationPower) *
     /// inertia`, inertia 0.8 in water), then the move and collisions; no further drag or gravity.
     pub fn process_hurting_tick(&self, caller: &dyn EntityBase, acceleration_power: f64, air_inertia: f64) {

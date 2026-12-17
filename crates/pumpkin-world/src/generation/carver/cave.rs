@@ -2,7 +2,6 @@ use super::CarverOutput;
 use super::Carver;
 use pumpkin_data::carver::{CarverAdditionalConfig, CarverConfig, HeightProvider};
 use pumpkin_util::math::vector2::Vector2;
-use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::{RandomGenerator, RandomImpl};
 use std::f32::consts::PI;
 
@@ -290,6 +289,7 @@ pub fn get_height(
 
 #[cfg(test)]
 mod tests {
+    use pumpkin_util::math::vector3::Vector3;
     use super::*;
     use pumpkin_data::carver::CAVE;
     use pumpkin_data::{Block, BlockStateId, dimension::Dimension};

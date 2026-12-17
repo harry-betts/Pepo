@@ -158,6 +158,11 @@ impl EntityBase for WindChargeEntity {
         // with the default `accelerationPower` 0.1 and the wind charge inertia (and liquid inertia) of 1.0, so a wind charge
         // speeds up by 0.1 per tick and has no drag.
         let entity = self.get_entity();
+        if self.thrown_item_entity.is_too_high() {
+            self.create_explosion(entity.pos.load());
+            entity.remove();
+            return;
+        }
         let velocity = entity.velocity.load();
         let length = velocity.length();
         if length > 0.0 {

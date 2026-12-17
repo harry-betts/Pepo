@@ -679,18 +679,6 @@ impl BlockBehaviour for SpeleothemBlock {
     }
 }
 
-// TODO(26.4): cauldrons still take drips through `dripstone::receive_stalactite_drip` (pointed dripstone
-// only); wire this in if 26.4 icicles also fill cauldrons.
-#[expect(dead_code)]
-pub(crate) fn cauldron_drip_fluid(
-    world: &World,
-    cauldron_pos: &BlockPos,
-) -> Option<CauldronDripFluid> {
-    let tip_pos = find_stalactite_tip_above_cauldron(world, cauldron_pos)?;
-    let (tip_block, tip_state_id) = world.get_block_and_state_id(&tip_pos);
-    get_fluid_above_stalactite(world, tip_block, &tip_pos, tip_state_id).map(|info| info.fluid)
-}
-
 fn maybe_transfer_fluid(
     world: &Arc<World>,
     pos: &BlockPos,
@@ -837,21 +825,6 @@ fn find_fillable_cauldron_below_stalactite_tip(
 }
 
 #[expect(dead_code)]
-fn find_stalactite_tip_above_cauldron(world: &World, cauldron_pos: &BlockPos) -> Option<BlockPos> {
-    let mut current = *cauldron_pos;
-    for _ in 1..MAX_SEARCH_LENGTH_BETWEEN_STALACTITE_TIP_AND_CAULDRON {
-        current = current.up();
-        let (block, state) = world.get_block_and_state(&current);
-        if is_free_hanging_stalactite(block, state.id) {
-            return Some(current);
-        }
-        if !world.is_in_height_limit(current.0.y) || !can_drip_through(world, &current, state) {
-            return None;
-        }
-    }
-    None
-}
-
 fn can_receive_stalactite_drip(block: &Block, fluid: CauldronDripFluid) -> bool {
     match block.id {
         BlockId::CAULDRON => true,

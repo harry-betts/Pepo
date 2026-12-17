@@ -13,6 +13,8 @@ use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockState, BlockStateId,
     block_properties::{PointedDripstoneLikeProperties, SpeleothemThickness, VerticalDirection},
     fluid::Fluid,
+    speleothem::SpeleothemState,
+    tag::{self, Taggable},
     world::WorldEvent,
 };
 use pumpkin_util::math::position::BlockPos;
@@ -691,8 +693,7 @@ fn find_stalactite_tip(world: &Arc<World>, speleothem: &Block, from: &BlockPos) 
         let next = pos.down();
         let (block, state_id) = world.get_block_and_state_id(&next);
         if block != speleothem
-            || PointedDripstoneLikeProperties::from_state_id(state_id).vertical_direction
-                != VerticalDirection::Down
+            || SpeleothemState::from_state(block, state_id).tip_direction != VerticalDirection::Down
         {
             break;
         }
@@ -712,8 +713,7 @@ fn fluid_above_stalactite(
     while steps < 11 {
         let (block, state_id) = world.get_block_and_state_id(&root);
         if block != speleothem
-            || PointedDripstoneLikeProperties::from_state_id(state_id).vertical_direction
-                != VerticalDirection::Down
+            || SpeleothemState::from_state(block, state_id).tip_direction != VerticalDirection::Down
         {
             break;
         }
@@ -780,9 +780,13 @@ pub(crate) fn receive_stalactite_drip(world: &Arc<World>, cauldron_pos: &BlockPo
     let mut tip = None;
     for _ in 0..12 {
         let (block, state_id) = world.get_block_and_state_id(&pos);
-        if block.id == Block::POINTED_DRIPSTONE.id {
-            let props = PointedDripstoneLikeProperties::from_state_id(state_id);
-            if props.vertical_direction == VerticalDirection::Down {
+        // 26.4: any free hanging speleothem tip takes the drip, icicles included.
+        if block.has_tag(&tag::Block::MINECRAFT_SPELEOTHEMS) {
+            let props = SpeleothemState::from_state(block, state_id);
+            if props.tip_direction == VerticalDirection::Down
+                && props.thickness == SpeleothemThickness::Tip
+                && !props.waterlogged
+            {
                 tip = Some((pos, block));
             }
             break;
