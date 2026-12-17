@@ -869,7 +869,7 @@ SOUND_DIRECT = re.compile(r"direct:.*?minecraft:([\w.]+)")
 
 
 def check(v, show_fn=show):
-    cur, old = data("26.3"), data(v)
+    cur, old = data("26.4"), data(v)
     cur_states = block_states(cur)
     old_blocks = {n: {p: vals for p, vals in props} for n, _, props in old["blocks"]}
     rows, unsupported = probe(v, old, max(cur_states) + 1)
