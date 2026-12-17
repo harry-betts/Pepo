@@ -854,7 +854,7 @@ impl PendingConnection {
                 .await;
                 return;
             }
-            // `Action.isTerminal`: everything but accepted and downloaded finishes the configuration task, once
+            // `Action.isTerminal`: everything but accepted and downloaded finishes the configuration task; a second one kicks
             let terminal = !matches!(
                 result,
                 ResourcePackResponseResult::Accepted | ResourcePackResponseResult::Downloaded
@@ -862,6 +862,10 @@ impl PendingConnection {
             if terminal && !self.resource_pack_task_finished {
                 self.resource_pack_task_finished = true;
                 self.start_known_packs(server).await;
+            } else if terminal {
+                // 26.4: finishing a task that is no longer the current one is a protocol error
+                self.kick(TextComponent::translate("disconnect.packetError", []))
+                    .await;
             }
         }
     }
