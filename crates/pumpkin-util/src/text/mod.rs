@@ -1647,6 +1647,30 @@ impl TextComponent {
         self
     }
 
+    /// Extracts the plain English (US) text using the Java translation keys, like vanilla's
+    /// `Component.getString` (`get_text` prefers a Bedrock key when there is one).
+    #[must_use]
+    pub fn get_java_text(mut self) -> String {
+        fn strip_bedrock_keys(component: &mut TextComponentBase) {
+            if let TextContent::Translate {
+                bedrock_translate,
+                with,
+                ..
+            } = component.content.as_mut()
+            {
+                *bedrock_translate = None;
+                with.iter_mut().for_each(strip_bedrock_keys);
+            }
+            if let TextContent::Custom { with, .. } = component.content.as_mut() {
+                with.iter_mut().for_each(strip_bedrock_keys);
+            }
+            component.extra.iter_mut().for_each(strip_bedrock_keys);
+        }
+
+        strip_bedrock_keys(&mut self.0);
+        self.0.get_text(Locale::EnUs)
+    }
+
     /// Extracts the raw text content for English (US).
     ///
     /// # Returns
