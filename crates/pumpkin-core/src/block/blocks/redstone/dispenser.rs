@@ -397,7 +397,8 @@ impl DispenserBlock {
         } else if item.item.id == Item::GLASS_BOTTLE.id {
             // Glass bottles fill from water and full beehives
             if !Self::dispense_glass_bottle(ctx, dispenser, item) {
-                Self::drop_item_with_sound(ctx, item, WorldEvent::SoundDispenserFail);
+                // 26.4 `glass_bottle.json`: a failed fill falls back to `drop_item`
+                Self::drop_item(ctx, item);
             }
         } else if is_water_bottle(item) {
             // Water bottles convert dirt-likes into mud
@@ -536,6 +537,10 @@ impl DispenserBlock {
 
     fn play_dispense_effects(ctx: &DispenseContext<'_>, sound_event: WorldEvent) {
         ctx.world.sync_world_event(sound_event, *ctx.position, 0);
+        Self::play_dispense_animation(ctx);
+    }
+
+    fn play_dispense_animation(ctx: &DispenseContext<'_>) {
         ctx.world.sync_world_event(
             WorldEvent::ParticlesShootSmoke,
             *ctx.position,
@@ -1012,7 +1017,8 @@ impl DispenserBlock {
             );
             // `damage_item` already consumes the tool from the stack when it breaks.
             let _ = item.damage_item(1);
-            Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
+            // 26.4 `IgniteDispenseBehavior.playSuccessSound`: the flint sound replaces the 1000 click
+            Self::play_dispense_animation(ctx);
         } else {
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserFail);
         }
@@ -1260,7 +1266,7 @@ impl DispenserBlock {
                 item,
                 ItemStack::new(1, &Item::HONEY_BOTTLE),
             );
-            Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
+            Self::play_dispense_animation(ctx);
             return true;
         }
 
@@ -1268,7 +1274,7 @@ impl DispenserBlock {
         if fluid.id == Fluid::WATER.id || fluid.id == Fluid::FLOWING_WATER.id {
             Self::play_bottle_fill_sound(ctx);
             Self::consume_with_remainder(ctx, dispenser, item, water_bottle());
-            Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
+            Self::play_dispense_animation(ctx);
             return true;
         }
 

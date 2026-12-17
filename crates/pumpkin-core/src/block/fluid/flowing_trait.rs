@@ -404,18 +404,17 @@ pub trait FlowingFluid: Send + Sync {
             self.before_destroying_block(world, pos);
             let block = Block::from_state_id(current);
             if block.id != Block::WATER.id && block.id != Block::LAVA.id {
-                // Vanilla `beforeDestroyingBlock` only drops the resources (no destroy-block level event).
-                // (the replaced block is not set to air first: that sent neighbour updates, e.g. a source above rescheduled itself
-                // before the new cell's own tick, so same-tick order differed from vanilla)
-                let (broken_block, broken_state) = world.get_block_and_state(pos);
-                if !broken_state.tool_required() {
-                    let params = crate::world::loot::LootContextParameters {
-                        world: Some(world),
-                        block_state: Some(broken_state),
-                        position: Some(pos.to_f64()),
-                        ..Default::default()
-                    };
-                    crate::block::drop_loot(world, broken_block, pos, true, &params);
+                // 26.4 `FlowingFluid.spreadTo`: `level.destroyBlock(pos, true)` (drops, 2001, air with neighbour updates) before
+                // the fluid block is set
+                if world.break_block(pos, None, BlockFlags::NOTIFY_ALL).is_some() {
+                    world.emit_game_event_affecting_block(
+                        pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+                        pos.to_centered_f64(),
+                        &crate::world::game_event::GameEventContext {
+                            source_entity: None,
+                        },
+                        block,
+                    );
                 }
             }
         }
