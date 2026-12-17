@@ -143,17 +143,20 @@ def add_entity(b, ctx):
 
 def entity_position_sync(b, ctx):
     eid = b.varint()
-    path = b.varint()            # 26.3 PositionPath: type 0 = a single position
-    if path == 1:                # (debug16) a position with an interpolation tick count (vanilla's usual form)
-        n = b.varint()
-        for _ in range(n):
+    path = b.varint()            # PositionPath: 0 = a single position, 1 = steps of (position, ticks) + startImmediately
+    if path == 1:
+        for _ in range(b.varint()):
             pos = (b.f64(), b.f64(), b.f64())
             b.varint()
-        b.bool()                 # 26.4: startImmediately
-        return {"entity": eid, "pos": pos, "yaw": b.f32(), "pitch": b.f32(), "on_ground": b.bool()}
-    if path != 0:
+        b.bool()
+    elif path == 0:
+        pos = (b.f64(), b.f64(), b.f64())
+    else:
         return {"entity": eid, "path": path, "raw": b.rest().hex()}
-    return {"entity": eid, "pos": (b.f64(), b.f64(), b.f64()), "yaw": b.f32(), "pitch": b.f32(), "on_ground": b.bool()}
+    d = {"entity": eid, "pos": pos, "yaw": b.f32(), "pitch": b.f32()}
+    b.f32()                      # 26.4: head yaw
+    d["on_ground"] = b.bool()
+    return d
 
 
 def teleport_entity(b, ctx):
