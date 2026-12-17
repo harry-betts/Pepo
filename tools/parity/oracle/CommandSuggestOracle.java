@@ -1,3 +1,4 @@
+import java.util.stream.Stream;
 import java.io.*;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -59,9 +60,10 @@ public class CommandSuggestOracle {
                 Files.createTempDirectory("suggest-data"), net.minecraft.util.datafix.DataFixers.getDataFixer(), loaded.lookupWithUpdatedTags()));
         }
         // the data pack registries (with their tags) of a running server back the argument types, as in the dedicated server
-        var ctx = CommandBuildContext.simple(server.registryAccess, FeatureFlags.REGISTRY.allFlags());
-        var cmds = new Commands(Commands.CommandSelection.DEDICATED, ctx);
-        CommandDispatcher<CommandSourceStack> d = cmds.getDispatcher();
+        var ctx = CommandBuildContext.simple(FeatureFlags.REGISTRY.allFlags());
+        CommandDispatcher<CommandSourceStack> d = new CommandDispatcher<>();
+        Commands.registerVanillaCommands(d, Commands.CommandSelection.DEDICATED, ctx);
+        SuggestionBox box = SuggestionBox.fromFullTree(d);
         {   // the rest of a fresh dedicated server: empty player/ban/op/whitelist lists, no stopwatches, no timers, no functions
             java.io.File dir = Files.createTempDirectory("suggest-server").toFile();
             net.minecraft.server.players.PlayerList pl = GameFixtures.alloc(SuggestPlayerList.class);
@@ -78,7 +80,7 @@ public class CommandSuggestOracle {
             set(server.stopwatches, "stopwatches", new HashMap<>());
             server.randomSequences = new net.minecraft.world.RandomSequences();
             server.scheduled = new net.minecraft.world.level.timers.TimerQueue<>();
-            var lib = new net.minecraft.server.ServerFunctionLibrary(PermissionSet.ALL_PERMISSIONS, d);
+            var lib = new net.minecraft.server.ServerFunctionLibrary(PermissionSet.ALL_PERMISSIONS, server.reloadable.lookup(), FeatureFlags.REGISTRY.allFlags(), ParseBox.fromFullTree(d));
             server.functions = new net.minecraft.server.ServerFunctionManager(server, lib);
             server.levelKeys = new LinkedHashSet<>(List.of(net.minecraft.world.level.Level.OVERWORLD, net.minecraft.world.level.Level.NETHER, net.minecraft.world.level.Level.END));
         }
@@ -86,13 +88,36 @@ public class CommandSuggestOracle {
         server.bossEvents = new net.minecraft.server.bossevents.CustomBossEvents();
         SuggestLevel level = GameFixtures.alloc(SuggestLevel.class);
         level.dimensionType = server.registryAccess.lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE).getOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD);
-        var src = new CommandSourceStack(CommandSource.NULL, Vec3.ZERO, Vec2.ZERO, level, PermissionSet.ALL_PERMISSIONS,
-            Component.literal("Server"), server);
+        final var srv = server;
+        final var lookups = server.reloadable.lookup();
+        var src = new net.minecraft.commands.suggestions.SuggestionContext() {
+            public PermissionSet permissions() { return PermissionSet.ALL_PERMISSIONS; }
+            public net.minecraft.world.flag.FeatureFlagSet enabledFeatures() { return FeatureFlags.REGISTRY.allFlags(); }
+            public Collection<String> onlinePlayerNames() { return List.of(); }
+            public Collection<String> allTeams() { return srv.getScoreboard().getTeamNames(); }
+            public Stream<net.minecraft.resources.Identifier> availableSounds() { return net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.stream().map(e -> e.location()); }
+            public Stream<net.minecraft.resources.Identifier> availablePostEffects() { return Stream.empty(); }
+            public net.minecraft.server.MinecraftServer server() { return srv; }
+            public net.minecraft.world.level.Level level() { return level; }
+            public Set<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> levels() { return srv.levelKeys(); }
+            public net.minecraft.world.entity.Entity entity() { return null; }
+            public Vec3 position() { return Vec3.ZERO; }
+            public net.minecraft.core.HolderLookup.Provider holderLookups() { return lookups; }
+            public java.util.concurrent.CompletableFuture<Suggestions> suggestObjectiveNames(com.mojang.brigadier.context.CommandContext<?> c, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
+                return net.minecraft.commands.suggestions.SuggestionContext.suggest(srv.getScoreboard().getObjectiveNames(), b);
+            }
+            public java.util.concurrent.CompletableFuture<Suggestions> customSuggestion(com.mojang.brigadier.context.CommandContext<?> c) { return Suggestions.empty(); }
+            public <E> java.util.concurrent.CompletableFuture<Suggestions> suggestRegistryElements(com.mojang.brigadier.context.CommandContext<?> c, net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<? extends E>> key, net.minecraft.commands.suggestions.SuggestionContext.ElementSuggestionType type, com.mojang.brigadier.suggestion.SuggestionsBuilder b, java.util.function.Predicate<E> p) {
+                var reg = lookups.<E>lookup(key);
+                if (reg.isEmpty()) return Suggestions.empty();
+                suggestRegistryElements((net.minecraft.core.HolderLookup<E>) reg.get(), type, b, p);
+                return b.buildFuture();
+            }
+        };
         PrintStream out = new PrintStream(new BufferedOutputStream(System.out, 1 << 16), false, "UTF-8");
         for (String line : Files.readAllLines(Path.of(a[0]))) {
             try {
-                ParseResults<CommandSourceStack> pr = d.parse(new com.mojang.brigadier.StringReader(line), src);
-                Suggestions s = d.getCompletionSuggestions(pr).get();
+                Suggestions s = box.parse(new com.mojang.brigadier.StringReader(line), src).computeSuggestions().get();
                 List<String> t = new ArrayList<>();
                 for (Suggestion x : s.getList()) t.add(x.getText().replace("\t", "\\t").replace("\n", "\\n"));
                 String head = String.join("\t", t.subList(0, System.getenv("CS_FULL") != null ? t.size() : Math.min(12, t.size())));

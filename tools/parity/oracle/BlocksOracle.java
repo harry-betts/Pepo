@@ -24,6 +24,15 @@ public class BlocksOracle {
         for (T v : p.getPossibleValues()) sb.append(p.getName(v)).append('/');
         sb.append(',');
     }
+    static net.minecraft.core.HolderLookup.Provider soundLookup;
+    static String breakSound(BlockState s) {
+        if (soundLookup == null) soundLookup = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+        var key = s.getSounds();
+        if (key.isEmpty()) return "minecraft:intentionally_empty";
+        var set = soundLookup.lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK_SOUND_SET).getOrThrow(key.get()).value();
+        return set.breakSound().map(h -> h.unwrapKey().get().identifier().toString()).orElse("minecraft:intentionally_empty");
+    }
+
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
@@ -45,7 +54,7 @@ public class BlocksOracle {
                     + "|" + s.getPistonPushReaction() + "|" + s.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
                     + "|" + shape(s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
                     + "|" + shape(s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
-                    + "|" + s.instrument() + "|" + s.getSoundType().getBreakSound().location());
+                    + "|" + s.instrument() + "|" + breakSound(s));
             }
         }
         out.flush();

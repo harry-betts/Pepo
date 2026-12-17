@@ -11,7 +11,6 @@ import net.minecraft.util.valueproviders.FloatProvider;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 
@@ -32,17 +31,8 @@ public class ProvidersOracle {
 
     static String f(float v) { return String.format("0x%08x", Float.floatToRawIntBits(v)); }
 
-    static WorldGenerationContext ctx(int minY, int height, int sea) throws Exception {
-        Field uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        uf.setAccessible(true);
-        sun.misc.Unsafe u = (sun.misc.Unsafe) uf.get(null);
-        WorldGenerationContext c = (WorldGenerationContext) u.allocateInstance(WorldGenerationContext.class);
-        for (var e : new Object[][] {{"minY", minY}, {"height", height}, {"seaLevel", sea}}) {
-            Field fld = WorldGenerationContext.class.getDeclaredField((String) e[0]);
-            fld.setAccessible(true);
-            fld.setInt(c, (Integer) e[1]);
-        }
-        return c;
+    static VerticalAnchor.Context ctx(int minY, int height, int sea) {
+        return new VerticalAnchor.Context(minY, height, sea);
     }
 
     public static void main(String[] a) throws Exception {
@@ -78,20 +68,20 @@ public class ProvidersOracle {
                     case "height" -> {
                         HeightProvider p = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
                         RandomSource r = rng(t[1], Long.parseLong(t[2]));
-                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        VerticalAnchor.Context c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
                         for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(i > 0 ? " " : "").append(p.sample(r, c));
                     }
                     case "structure_height" -> {
                         HeightProvider p = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
                         RandomSource r = rng(t[1], Long.parseLong(t[2]));
-                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        VerticalAnchor.Context c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
                         for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(i > 0 ? " " : "").append(p.sample(r, c));
                     }
                     case "structure_sequence" -> {
                         HeightProvider p1 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
                         HeightProvider p2 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[8])).getOrThrow();
                         RandomSource r = rng(t[1], Long.parseLong(t[2]));
-                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        VerticalAnchor.Context c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
                         sb.append(p1.sample(r, c));
                         for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(' ').append(p2.sample(r, c));
                     }
@@ -99,14 +89,14 @@ public class ProvidersOracle {
                         HeightProvider p1 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
                         HeightProvider p2 = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[8])).getOrThrow();
                         RandomSource r = rng(t[1], Long.parseLong(t[2]));
-                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        VerticalAnchor.Context c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
                         sb.append(p1.sample(r, c));
                         for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(' ').append(p2.sample(r, c));
                     }
                     case "carver_height" -> {
                         HeightProvider p = HeightProvider.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(t[7])).getOrThrow();
                         RandomSource r = rng(t[1], Long.parseLong(t[2]));
-                        WorldGenerationContext c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
+                        VerticalAnchor.Context c = ctx(Integer.parseInt(t[4]), Integer.parseInt(t[5]), Integer.parseInt(t[6]));
                         for (int i = 0, n = Integer.parseInt(t[3]); i < n; i++) sb.append(i > 0 ? " " : "").append(p.sample(r, c));
                     }
                     default -> throw new IllegalArgumentException(t[0]);

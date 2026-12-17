@@ -28,9 +28,10 @@ public class CommandTreeOracle {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         var lookup = GameFixtures.bindComponents();
-        var ctx = CommandBuildContext.simple(lookup, FeatureFlags.REGISTRY.allFlags());
-        var cmds = new Commands(Commands.CommandSelection.DEDICATED, ctx);
-        var root = cmds.getDispatcher().getRoot();
+        var ctx = CommandBuildContext.simple(FeatureFlags.REGISTRY.allFlags());
+        var d = new com.mojang.brigadier.CommandDispatcher<CommandSourceStack>();
+        Commands.registerVanillaCommands(d, Commands.CommandSelection.DEDICATED, ctx);
+        var root = d.getRoot();
         PrintStream out = new PrintStream(new BufferedOutputStream(System.out, 1 << 16), false, "UTF-8");
         for (String line : Files.readAllLines(Path.of(a[0]))) {
             if (line.isBlank()) continue;

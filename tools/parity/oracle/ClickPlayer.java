@@ -94,7 +94,7 @@ public class ClickPlayer extends ServerPlayer {
 
     /** Only enabledFeatures() is answered (item enabled checks in the click code). */
     public static class FakeLevel extends net.minecraft.server.level.ServerLevel {
-        private FakeLevel() { super(null, null, null, null, null, null, false, 0L, null, false); }
+        private FakeLevel() { super(null, null, null, null, null, null, null, false); }
         @Override public void playSeededSound(net.minecraft.world.entity.Entity a, double x, double y, double z, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { events.add("snd:" + h.getRegisteredName()); }
         @Override public void playSeededSound(net.minecraft.world.entity.Entity a, net.minecraft.world.entity.Entity b, net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> h, net.minecraft.sounds.SoundSource c, float v, float pt, long seed) { }
         @Override public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> e, net.minecraft.world.phys.Vec3 p, net.minecraft.world.level.gameevent.GameEvent.Context c) { }

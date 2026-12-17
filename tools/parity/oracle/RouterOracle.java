@@ -37,7 +37,7 @@ public class RouterOracle {
 
     static RandomState state(String name, long seed) {
         return states.computeIfAbsent(name + ":" + seed,
-            k -> RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed, settings(name)));
+            k -> RandomState.createForTesting(lookup.lookupOrThrow(Registries.NOISE), seed, settings(name)));
     }
 
     static DensityFunction field(NoiseGeneratorSettings s, String f) {
@@ -73,7 +73,7 @@ public class RouterOracle {
         return h.unwrapKey().orElseThrow().identifier().getPath();
     }
 
-    static final Map<String, BiomeResolver> resolvers = new HashMap<>();
+    static final Map<String, net.minecraft.world.level.biome.NoiseBiomeResolver> resolvers = new HashMap<>();
 
     public static void main(String[] a) throws Exception {
         SharedConstants.tryDetectVersion();
@@ -122,7 +122,7 @@ public class RouterOracle {
                 String st = t[1];
                 long sd = Long.parseLong(t[2]);
                 RandomState rs2 = state(st, sd);
-                BiomeResolver res = resolvers.computeIfAbsent(st + ":" + sd, k -> {
+                net.minecraft.world.level.biome.NoiseBiomeResolver res = resolvers.computeIfAbsent(st + ":" + sd, k -> {
                     Climate.Sampler cs2 = rs2.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
                     if (st.equals("end")) return TheEndBiomeSource.create(lookup.lookupOrThrow(Registries.BIOME)).createResolver(cs2);
                     return MultiNoiseBiomeSource.createFromList(list(st.equals("nether") ? "nether" : "overworld")).createResolver(cs2);
@@ -136,7 +136,7 @@ public class RouterOracle {
                 String st = t[1];
                 long sd = Long.parseLong(t[2]);
                 RandomState rs2 = state(st, sd);
-                BiomeResolver res = resolvers.computeIfAbsent(st + ":" + sd, k -> {
+                net.minecraft.world.level.biome.NoiseBiomeResolver res = resolvers.computeIfAbsent(st + ":" + sd, k -> {
                     Climate.Sampler cs2 = rs2.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
                     if (st.equals("end")) return TheEndBiomeSource.create(lookup.lookupOrThrow(Registries.BIOME)).createResolver(cs2);
                     return MultiNoiseBiomeSource.createFromList(list(st.equals("nether") ? "nether" : "overworld")).createResolver(cs2);

@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.block.state.BlockState;
@@ -42,7 +42,7 @@ public class ColumnOracle {
                     .getOrThrow(ResourceKey.create(Registries.NOISE_SETTINGS, Identifier.withDefaultNamespace(t[0])));
                 Holder<net.minecraft.world.level.biome.Biome> plains = lookup.lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
                 NoiseBasedChunkGenerator gen = new NoiseBasedChunkGenerator(new FixedBiomeSource(plains), h);
-                RandomState rs = RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed, h.value());
+                RandomState rs = RandomState.createForTesting(lookup.lookupOrThrow(Registries.NOISE), seed, h.value());
                 return new Object[] {gen, rs, h.value()};
             });
             NoiseBasedChunkGenerator gen = (NoiseBasedChunkGenerator) g[0];
@@ -50,8 +50,8 @@ public class ColumnOracle {
             NoiseGeneratorSettings s = (NoiseGeneratorSettings) g[2];
             int x = Integer.parseInt(t[2]), z = Integer.parseInt(t[3]);
             LevelHeightAccessor acc = LevelHeightAccessor.create(s.noiseSettings().minY(), s.noiseSettings().height());
-            int h1 = gen.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, acc, rs);
-            int h2 = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, acc, rs);
+            int h1 = gen.getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, acc, rs);
+            int h2 = gen.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, acc, rs);
             NoiseColumn col = gen.getBaseColumn(x, z, acc, rs);
             StringBuilder sb = new StringBuilder(String.valueOf(h1));
             String prev = null; int run = 0;

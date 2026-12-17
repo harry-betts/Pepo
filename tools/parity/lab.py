@@ -4,7 +4,9 @@
 Vanilla is the oracle: the (unobfuscated) Minecraft server/client jar is put on
 a classpath and small Java programs under tools/parity/oracle/ call real
 vanilla classes. Nothing from Mojang is ever committed; the jar is taken from
-the user's own install (override with PUMPKIN_MC_JAR / PUMPKIN_MC_LIBS).
+~/.cache/pumpkin-mc (launcher layout: versions/<v>/<v>.jar + <v>.json, libraries/) when
+it holds the version, else from the user's own ~/.minecraft (override with
+PUMPKIN_MC_DIR, or PUMPKIN_MC_JAR / PUMPKIN_MC_LIBS).
 """
 import hashlib
 import json
@@ -17,13 +19,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]          # repo root
 PARITY = ROOT / "tools" / "parity"
 LOCAL = ROOT / ".local" / "parity"                   # git-ignored scratch/cache
-VERSION = "26.3"
+VERSION = "26.4"
 # Saved-data files that hold vanilla's state at the END of a run; Pumpkin starts without them like vanilla did.
 VANILLA_END_STATE_FILES = ("random_sequences.dat", "scoreboard.dat", "custom_boss_events.dat", "command_storage.dat")
 
 
 def mc_dir():
-    return Path(os.environ.get("PUMPKIN_MC_DIR", Path.home() / ".minecraft"))
+    if os.environ.get("PUMPKIN_MC_DIR"):
+        return Path(os.environ["PUMPKIN_MC_DIR"])
+    cache = Path.home() / ".cache" / "pumpkin-mc"
+    return cache if (cache / "versions" / VERSION).is_dir() else Path.home() / ".minecraft"
 
 
 def jar():
