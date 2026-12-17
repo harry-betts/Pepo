@@ -37,7 +37,7 @@ def biom04_undead_burn(S):
 
 def biom05_plant_light(S):
     """BIOM-05: wheat enclosed in the dark is removed at the next neighbour update (raw brightness below 8), wheat in the open stays;
-    a brown mushroom on stone in daylight is removed at the next neighbour update, one in the dark box stays."""
+    a brown mushroom on stone stays at the next neighbour update in daylight (26.4 dropped its light requirement) and in the dark box."""
     S.rules(**dict(RULES, random_tick_speed=0))
     floor(S)
     S.bot("Ql", 0.5, 0, -2.5)
@@ -53,7 +53,7 @@ def biom05_plant_light(S):
     cmd_at(S, 24, "setblock ~5 ~ ~4 minecraft:stone")
     cmd_at(S, 24, "setblock ~9 ~ ~4 minecraft:stone")
     for word, expr in (("unless", "~ ~ ~4 minecraft:wheat"), ("if", "~1 ~ ~4 minecraft:brown_mushroom"),
-                       ("unless", "~4 ~ ~4 minecraft:brown_mushroom"), ("if", "~8 ~ ~4 minecraft:wheat")):
+                       ("if", "~4 ~ ~4 minecraft:brown_mushroom"), ("if", "~8 ~ ~4 minecraft:wheat")):
         B4.want(S, 30, f"{word} block {expr}")
 
 
