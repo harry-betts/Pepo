@@ -6184,7 +6184,7 @@ impl Player {
 
     pub fn heal_naturally(&self, additional_health: f32) {
         self.living_entity.heal_naturally(additional_health);
-        self.send_health();
+        // sent by `tick_health`, like `heal`
     }
 
     pub fn damage(
