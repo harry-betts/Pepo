@@ -432,15 +432,19 @@ impl ArgumentType {
         }
         if *version >= JavaMinecraftVersion::V_1_19 {
             let id = self.to_id(version);
-            let wire_id =
-                crate::java::multiversion::registry(*version, "command_argument_type", id);
+            // the remap tables are keyed by current (26.4) ids
+            let wire_id = crate::java::multiversion::registry(
+                *version,
+                "command_argument_type",
+                self.serializable_id(),
+            );
             if wire_id < 0 {
                 // Argument type the client doesn't know (none of them carry properties): a greedy
                 // string keeps the tree valid.
                 let string_id = crate::java::multiversion::registry(
                     *version,
                     "command_argument_type",
-                    Self::String(StringProtoArgBehavior::GreedyPhrase).to_id(version),
+                    Self::String(StringProtoArgBehavior::GreedyPhrase).serializable_id(),
                 );
                 write.write_var_int(&string_id.into())?;
                 return write.write_var_int(&2.into());
