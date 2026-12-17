@@ -189,10 +189,6 @@ impl BlockEntity for JukeboxBlockEntity {
         ))
     }
 
-    fn set_world(&self, world: Weak<World>) {
-        let _ = self.world.set(world);
-    }
-
     fn as_any(&self) -> &dyn Any {
         self
     }

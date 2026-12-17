@@ -1115,16 +1115,19 @@ fn modify_source_nodes<B: ArgumentBuilder>(
     let compute_node = literal("compute")
         .then(provider_nodes_with(
             literal("default"),
+            TargetType::Default,
             exec(TargetType::Default, false),
             exec(TargetType::Default, true),
         ))
         .then(literal("block").then(provider_nodes_with(
             argument("computePos", BlockPosArgumentType),
+            TargetType::Block,
             exec(TargetType::Block, false),
             exec(TargetType::Block, true),
         )))
         .then(literal("entity").then(provider_nodes_with(
             argument("computeTarget", EntityArgumentType::Entity),
+            TargetType::Entity,
             exec(TargetType::Entity, false),
             exec(TargetType::Entity, true),
         )));

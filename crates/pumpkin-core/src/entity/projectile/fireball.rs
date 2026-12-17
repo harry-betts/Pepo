@@ -279,7 +279,7 @@ impl EntityBase for FireballEntity {
                 entity.as_ref(),
                 owner.as_deref(),
                 Some(self),
-                damage_type,
+                pumpkin_data::damage::DamageType::FIREBALL,
             );
         }
 

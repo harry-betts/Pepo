@@ -1190,6 +1190,7 @@ pub(crate) fn compute_value_tag(
 /// `integer <provider>` / `float <provider>` nodes with a custom executor per kind (used by `data modify`).
 pub(crate) fn provider_nodes_with<B: ArgumentBuilder, E1, E2>(
     builder: B,
+    target_type: TargetType,
     int_executor: E1,
     float_executor: E2,
 ) -> B
@@ -1204,7 +1205,9 @@ where
                     ARG_INT_PROVIDER,
                     ClientParsed::new(
                         ProviderArgumentType,
-                        JavaClientArgumentType::ContextIntProvider,
+                        JavaClientArgumentType::ContextIntProvider {
+                            context: target_type.context_key_set(),
+                        },
                     ),
                 )
                 .suggests(ContextIntProviderSuggestionProvider)
@@ -1217,7 +1220,9 @@ where
                     ARG_FLOAT_PROVIDER,
                     ClientParsed::new(
                         ProviderArgumentType,
-                        JavaClientArgumentType::ContextFloatProvider,
+                        JavaClientArgumentType::ContextFloatProvider {
+                            context: target_type.context_key_set(),
+                        },
                     ),
                 )
                 .suggests(ContextFloatProviderSuggestionProvider)
