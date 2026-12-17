@@ -58,7 +58,25 @@ fn write_patch(
             && wire_id(id) >= 0
         {
             write.put_var_int(&VarInt(wire_id(id)))?;
-            serialize(*id, data.as_ref(), write)?;
+            if *id == DataComponent::TooltipDisplay && version < JavaMinecraftVersion::V_26_4 {
+                // `splitLines` is new in 26.4, and the hidden component ids are the client's
+                let tooltip = pumpkin_data::data_component_impl::get::<
+                    pumpkin_data::data_component_impl::TooltipDisplayImpl,
+                >(data.as_ref());
+                let hidden: Vec<i32> = tooltip
+                    .hidden_components
+                    .iter()
+                    .map(&wire_id)
+                    .filter(|id| *id >= 0)
+                    .collect();
+                write.write_bool(tooltip.hide_tooltip)?;
+                write.put_var_int(&VarInt(hidden.len() as i32))?;
+                for id in hidden {
+                    write.put_var_int(&VarInt(id))?;
+                }
+            } else {
+                serialize(*id, data.as_ref(), write)?;
+            }
         }
     }
     for (id, data) in &stack.patch {
