@@ -302,7 +302,8 @@ def player08_effect_state_ticks(S):
     attributes and shared flags per tick."""
     S.rules(**RULES)
     bot = S.bot("Ef", 0.5, 0, 0.5)
-    seq = ((2, "poison 3 0"), (4, "wither 2 0"), (50, "regeneration 3 1"), (60, "instant_damage 1 0"), (62, "instant_health 1 0"),
+    # the instant damage is kept off the ticks regeneration heals on: vanilla applies effects of one tick in identity hash order
+    seq = ((2, "poison 3 0"), (4, "wither 2 0"), (50, "regeneration 3 1"), (57, "instant_damage 1 0"), (62, "instant_health 1 0"),
            (64, "saturation 2 0"), (68, "hunger 2 3"), (80, "absorption 20 1"), (80, "resistance 20 1"),
            (84, "levitation 2 0"), (86, "nausea 3 0"), (88, "blindness 2 0"), (90, "darkness 2 0"), (92, "glowing 3 0"),
            (94, "invisibility 3 0"), (96, "night_vision 3 0"), (98, "slowness 3 2"), (100, "jump_boost 3 1"))
