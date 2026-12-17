@@ -72,7 +72,15 @@ public final class GameFixtures {
     /** Binds the default data components of items/blocks/entities (vanilla does this after loading the datapack registries). */
     public static net.minecraft.core.HolderLookup.Provider bindComponents() {
         var provider = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
-        for (var p : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(provider)) p.apply();
+        // 26.4: component initializers resolve entity and item tags, so the built-in registries (with bound tags) answer for them
+        bindTags(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE, "entity_type");
+        bindTags();
+        java.util.List<net.minecraft.core.HolderLookup.RegistryLookup<?>> lookups = new java.util.ArrayList<>();
+        provider.listRegistryKeys().forEach(k -> {
+            var builtin = net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(((net.minecraft.resources.ResourceKey) k).identifier());
+            lookups.add(builtin.isPresent() ? (net.minecraft.core.HolderLookup.RegistryLookup<?>) builtin.get().value() : provider.lookupOrThrow((net.minecraft.resources.ResourceKey) k));
+        });
+        for (var p : net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(net.minecraft.core.HolderLookup.Provider.create(lookups.stream()))) p.apply();
         return provider;
     }
 

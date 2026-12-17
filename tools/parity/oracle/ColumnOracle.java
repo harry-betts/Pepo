@@ -56,7 +56,8 @@ public class ColumnOracle {
             StringBuilder sb = new StringBuilder(String.valueOf(h1));
             String prev = null; int run = 0;
             for (int y = s.noiseSettings().minY() + s.noiseSettings().height() - 1; y >= s.noiseSettings().minY(); y--) {
-                String n = BuiltInRegistries.BLOCK.getKey(col.getBlock(y).getBlock()).getPath();
+                var cell = col.getBlock(y);   // 26.4: solid cells are the NoiseColumn.SOLID marker (null); the material rule picks their block later
+                String n = cell == NoiseColumn.SOLID ? (t[0].equals("nether") ? "netherrack" : t[0].equals("end") ? "end_stone" : "stone") : BuiltInRegistries.BLOCK.getKey(cell.getBlock()).getPath();
                 if (n.equals(prev)) run++;
                 else { if (prev != null) sb.append(' ').append(run).append(':').append(prev); prev = n; run = 1; }
             }

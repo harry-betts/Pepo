@@ -80,7 +80,7 @@ public class StructuresOracle {
                         c = new net.minecraft.world.level.chunk.ProtoChunk(new net.minecraft.world.level.ChunkPos(cx, cz),
                             net.minecraft.world.level.chunk.UpgradeData.EMPTY, level, level.palettedContainerFactory(), null);
                         level.getChunkSource().getGenerator().createStructures(level.registryAccess(), level.getChunkSource().getGeneratorState(),
-                            level.structureManager(), c, srv.getStructureTemplateManager(), level.dimension());
+                            level.structureManager(), c, srv.getStructureTemplateManager(), level.dimension()).join();   // 26.4: asynchronous
                     }
                     List<String> lines = new ArrayList<>();
                     for (Map.Entry<net.minecraft.world.level.levelgen.structure.Structure, StructureStart> e : c.getAllStarts().entrySet()) {

@@ -36,8 +36,9 @@ def run(lab, fresh, show):
             chk("game_event", f[1], "radius", int(f[2]), events[f[1]]["notification_radius"])
         else:
             want = [x.split(",") for x in f[2].split(";") if x]
-            have = [[e["effect_type"].removeprefix("minecraft:"), str(e["duration"]), str(e["amplifier"]),
-                     str(e["ambient"]).lower(), str(e["show_particles"]).lower(), str(e["show_icon"]).lower()]
+            # 26.4 extractor layout: `id`, with vanilla's codec defaults omitted
+            have = [[e["id"].removeprefix("minecraft:"), str(e.get("duration", 0)), str(e.get("amplifier", 0)),
+                     str(e.get("ambient", False)).lower(), str(e.get("show_particles", True)).lower(), str(e.get("show_icon", e.get("show_particles", True))).lower()]
                     for e in potions[f[1]]["effects"]]
             chk("potion", f[1], "effects", want, have)
     return {"cases": cases, "mismatches": bad}
