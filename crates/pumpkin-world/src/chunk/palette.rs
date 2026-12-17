@@ -1524,6 +1524,50 @@ pub(crate) const BIOME_NETWORK_MAX_BITS: u8 = 7;
 pub type SectionBiomePalette = PalettedContainer<u8, 16>;
 
 impl SectionBiomePalette {
+    /// Every noise cell repeated over its 4x4x4 blocks: the block resolution `biomes` of a saved 26.4 section.
+    #[must_use]
+    pub fn upsample(noise: &BiomePalette) -> Self {
+        match noise {
+            BiomePalette::Homogeneous(id) => Self::Homogeneous(*id),
+            BiomePalette::Heterogeneous(_) => {
+                Self::from_fn(|x, y, z| noise.get(x >> 2, y >> 2, z >> 2))
+            }
+        }
+    }
+
+    /// Noise cells of a block resolution container, read at the middle of each cell.
+    #[must_use]
+    pub fn downsample(&self) -> BiomePalette {
+        match self {
+            Self::Homogeneous(id) => BiomePalette::Homogeneous(*id),
+            Self::Heterogeneous(_) => BiomePalette::from_fn(|x, y, z| {
+                self.get((x << 2) + 2, (y << 2) + 2, (z << 2) + 2)
+            }),
+        }
+    }
+
+    #[must_use]
+    pub fn from_disk_nbt(nbt: &ChunkSectionBiomes) -> Self {
+        Self::from_palette_and_packed_data(
+            &nbt.palette,
+            nbt.data.as_deref().unwrap_or_default(),
+            BIOME_DISK_MIN_BITS,
+        )
+    }
+
+    #[must_use]
+    pub fn to_disk_nbt(&self) -> ChunkSectionBiomes {
+        let entries = match self {
+            Self::Homogeneous(_) => 1,
+            Self::Heterogeneous(data) => data.counts.len(),
+        };
+        let (palette, packed_data) = self.to_palette_and_packed_data(encompassing_bits(entries));
+        ChunkSectionBiomes {
+            data: (!packed_data.is_empty()).then_some(packed_data),
+            palette,
+        }
+    }
+
     #[must_use]
     pub fn convert_network(&self) -> NetworkSerialization<u8> {
         match self {

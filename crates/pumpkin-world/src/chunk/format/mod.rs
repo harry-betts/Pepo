@@ -29,7 +29,7 @@ use pumpkin_util::math::vector2::Vector2;
 
 use super::{
     ChunkData, ChunkHeightmaps, ChunkLight, ChunkParsingError, ChunkSections,
-    palette::{BiomePalette, BlockPalette},
+    palette::{SectionBiomePalette, BiomePalette, BlockPalette},
 };
 pub mod anvil;
 pub mod linear;
@@ -356,7 +356,11 @@ impl ChunkData {
                         block_palettes[index] = BlockPalette::default();
                     }
 
-                    if let Some(b_compound) = section_compound.get_compound("biomes") {
+                    // 26.4 saves block resolution `biomes` (4096 cells) and, while generating, the 4x4x4
+                    // `noise_biomes`; older worlds have 4x4x4 `biomes`.
+                    let noise = section_compound.get_compound("noise_biomes");
+                    let has_noise = noise.is_some();
+                    if let Some(b_compound) = noise.or_else(|| section_compound.get_compound("biomes")) {
                         let data = b_compound
                             .get_long_array("data")
                             .map(|arr| arr.to_vec().into_boxed_slice());
@@ -365,8 +369,20 @@ impl ChunkData {
                             .and_then(extract_u8_array)
                             .unwrap_or_else(|| vec![0].into_boxed_slice());
 
-                        biome_palettes[index] =
-                            BiomePalette::from_disk_nbt(ChunkSectionBiomes { data, palette });
+                        let nbt = ChunkSectionBiomes { data, palette };
+                        let bits = usize::try_from(usize::BITS - nbt.palette.len().saturating_sub(1).leading_zeros())
+                            .unwrap_or(1)
+                            .max(1);
+                        let block_resolution = !has_noise
+                            && nbt
+                                .data
+                                .as_ref()
+                                .is_some_and(|d| d.len() == 4096_usize.div_ceil(64 / bits));
+                        biome_palettes[index] = if block_resolution {
+                            SectionBiomePalette::from_disk_nbt(&nbt).downsample()
+                        } else {
+                            BiomePalette::from_disk_nbt(nbt)
+                        };
                     } else {
                         biome_palettes[index] = BiomePalette::default();
                     }
@@ -663,28 +679,34 @@ impl ChunkData {
             bs_comp.put_list("palette", palette_tags);
             section_comp.put_compound("block_states", bs_comp);
 
-            // biomes
-            let biomes_nbt = biome_lock[i].to_disk_nbt();
-            let mut b_comp = NbtCompound::new();
-            if let Some(ref data_arr) = biomes_nbt.data {
-                b_comp.put("data", NbtTag::LongArray(data_arr.to_vec()));
+            // `biomes` is what vanilla reads; `noise_biomes` keeps the exact 4x4x4 cells for reloading.
+            let biome_compound = |nbt: &ChunkSectionBiomes| {
+                let mut b_comp = NbtCompound::new();
+                if let Some(ref data_arr) = nbt.data {
+                    b_comp.put("data", NbtTag::LongArray(data_arr.to_vec()));
+                }
+                let biome_palette_tags: Vec<NbtTag> = nbt
+                    .palette
+                    .iter()
+                    .map(|&val| {
+                        let name = pumpkin_data::biome::Biome::from_id(val)
+                            .map_or("plains", |b| b.registry_id);
+                        let full_name = if name.starts_with("minecraft:") {
+                            name.to_string()
+                        } else {
+                            format!("minecraft:{name}")
+                        };
+                        NbtTag::String(full_name.into())
+                    })
+                    .collect();
+                b_comp.put_list("palette", biome_palette_tags);
+                b_comp
+            };
+            let upsampled = SectionBiomePalette::upsample(&biome_lock[i]);
+            section_comp.put_compound("biomes", biome_compound(&upsampled.to_disk_nbt()));
+            if matches!(upsampled, SectionBiomePalette::Heterogeneous(_)) {
+                section_comp.put_compound("noise_biomes", biome_compound(&biome_lock[i].to_disk_nbt()));
             }
-            let biome_palette_tags: Vec<NbtTag> = biomes_nbt
-                .palette
-                .iter()
-                .map(|&val| {
-                    let name = pumpkin_data::biome::Biome::from_id(val)
-                        .map_or("plains", |b| b.registry_id);
-                    let full_name = if name.starts_with("minecraft:") {
-                        name.to_string()
-                    } else {
-                        format!("minecraft:{name}")
-                    };
-                    NbtTag::String(full_name.into())
-                })
-                .collect();
-            b_comp.put_list("palette", biome_palette_tags);
-            section_comp.put_compound("biomes", b_comp);
 
             // block_light
             if let Some(light_data) = extract_light_ref(light_lock.block_light.get(i)) {
