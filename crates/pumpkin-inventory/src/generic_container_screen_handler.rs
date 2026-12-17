@@ -15,7 +15,6 @@ use std::{
 };
 
 use crate::inventory::{Inventory, SimpleInventory};
-use crate::window_property::PropertyDelegate;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{item_stack::ItemStack, screen::WindowType};
 
@@ -199,6 +198,7 @@ pub fn create_jukebox(
         3,
         9,
         player.is_spectator(),
+        false,
     );
     handler.add_property(ScreenProperty::new(jukebox_data, 0));
     handler
