@@ -25,7 +25,7 @@ from proto import Buf, Framer, W, offline_uuid  # noqa: E402
 NAME = "l3_scn_conn"
 AREA = "older protocols: kick messages, configuration without the core pack, play remaps (vanilla vs Pumpkin)"
 VERSIONS = [("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
-KICK = [47, 340, 753, 754, 773, 777, 100000]
+KICK = [47, 340, 753, 754, 773, 778, 100000]
 CLIENT = "scncli"
 
 SCRIPT = ["gamemode creative " + CLIENT, f"tp {CLIENT} 0.5 200 0.5"] + [
@@ -122,7 +122,7 @@ class Client:
 def kick_reason(port, protocol):
     # The current protocol is admitted: both servers then wait for `hello` until their 30 s login timeout, so wait
     # less than that (a 30 s read raced the servers' own timeouts).
-    wait = 10 if protocol == 777 else 30
+    wait = 10 if protocol == 778 else 30
     with socket.create_connection(("127.0.0.1", port), timeout=wait) as s:
         f = Framer(s)
         f.write(0, W().varint(protocol).string("127.0.0.1").u16(port).varint(2).bytes())
@@ -290,8 +290,8 @@ def conn12a_kick_754():
 def conn12a_kick_773():
     """CONN-12a: protocol 773 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
 
-def conn12a_kick_777():
-    """CONN-12a: protocol 777 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+def conn12a_kick_778():
+    """CONN-12a: protocol 778 on vanilla 26.4 and Pumpkin gets the same login_disconnect reason."""
 
 def conn12a_kick_100000():
     """CONN-12a: protocol 100000 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
@@ -361,7 +361,7 @@ def run(lab_, fresh=False, show=8):
     work = lab.LOCAL / NAME
     cases = bad = 0
     ports = {s: lab.free_port() for s in ("v", "p")}
-    servers = {"v": M.vanilla_server("26.3", work / "kick-v", ports["v"]), "p": M.pumpkin_server(work / "kick-p", ports["p"])}
+    servers = {"v": M.vanilla_server("26.4", work / "kick-v", ports["v"]), "p": M.pumpkin_server(work / "kick-p", ports["p"])}
     try:
         for proto in KICK:
             a, b = (kick_reason(ports[s], proto) for s in ("v", "p"))
