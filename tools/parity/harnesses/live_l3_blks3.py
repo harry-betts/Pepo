@@ -694,7 +694,7 @@ def blks08_wax_and_scrape(S):
             use_on(S, bot, t + 4 + 2 * k, x, 0, z, 2)
         t += 14
     S.watch(bot, None, *cells, "slot.36", "slot.37", events=EV, event_ignore=EV_IGN,
-            event_known=EVK + [('"block": 1201', "D254: chest lid / viewer-count block events land one tick off vanilla when a viewer is teleported away (PROPOSED, not approved)")])
+            event_known=EVK + [('"block": 1225', "D254: chest lid / viewer-count block events land one tick off vanilla when a viewer is teleported away (PROPOSED, not approved)")])
     S.record(bot, "Inventory", mode="final")
 
 
