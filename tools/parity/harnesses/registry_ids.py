@@ -29,7 +29,8 @@ def run(lab, fresh, show):
     pum = {
         "item": by_id_dict(load("items")),
         "entity_type": by_id_dict(load("entities")),
-        "fluid": {f["id"]: f["name"] for f in load("fluids")},
+        # Pumpkin keeps still and flowing fluids apart; 26.4 has only the still ones on the wire (`current_tag_ids`)
+        "fluid": {(f["id"] + 1) // 2: f["name"] for f in load("fluids") if not f["name"].startswith("flowing_")},
         "sound_event": by_list(load("sounds")),
         "particle_type": by_list(load("particles")),
         "game_event": by_list(load("game_event"), "name"),

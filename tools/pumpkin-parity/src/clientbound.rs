@@ -53,6 +53,12 @@ fn emit<P: ClientPacket>(out: &mut impl Write, state: &str, label: &str, p: P) {
     writeln!(out, "clientbound {state} {hex} {label}").unwrap();
 }
 
+/// X.509 `SubjectPublicKeyInfo` of an X25519 key (the base point): 26.4 decodes the key of the hello packet.
+const X25519_KEY: [u8; 44] = [
+    0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6e, 0x03, 0x21, 0x00, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+];
+
 fn vi(v: i32) -> VarInt {
     VarInt(v)
 }
@@ -699,7 +705,7 @@ fn run_more(o: &mut impl Write) {
     emit(o, "play", "server_links", pl::CPlayServerLinks::new(&links));
     emit(o, "login", "cookie_request", lg::CLoginCookieRequest::new(&key));
     emit(o, "login", "custom_query", lg::CLoginPluginRequest::new(vi(4), "minecraft:test", &[1, 2, 3]));
-    emit(o, "login", "hello", lg::CEncryptionRequest::new(0, "", &[1, 2, 3, 4, 5], &[9, 8, 7, 6], true));
+    emit(o, "login", "hello", lg::CEncryptionRequest::new(0, "", &X25519_KEY, &[9, 8, 7, 6], true));
     emit(o, "status", "status_response", st::CStatusResponse::new("{\"version\":{\"name\":\"26.3\",\"protocol\":1},\"players\":{\"max\":2,\"online\":0},\"description\":{\"text\":\"x\"}}".to_string()));
 }
 
