@@ -226,6 +226,8 @@ def _custom_model_data(b):
             "strings": [b.string() for _ in range(b.varint())], "colors": [b.i32() for _ in range(b.varint())]}
 
 
+# keyed by 26.3 ids; `_current_ids` below moves them to the ids of assets/data_component.json (26.4 inserted
+# `dispense_behavior` at 45)
 COMPONENT_READERS = {
     0: lambda b: b.nbt(),                                   # custom_data
     1: lambda b: b.varint(),                                # max_stack_size
@@ -256,6 +258,17 @@ COMPONENT_READERS = {
     65: lambda b: b.varint(),                               # ominous_bottle_amplifier
     111: lambda b: b.varint(),                              # axolotl/variant
 }
+
+
+def _current_ids(readers):
+    by_name = {n: i for i, n in COMPONENT_NAMES.items()}
+    old = lambda i: i if i < 45 else i + 1  # noqa: E731
+    out = {old(i): rd for i, rd in readers.items()}
+    assert not by_name or COMPONENT_NAMES.get(old(111)) == "axolotl/variant"
+    return out
+
+
+COMPONENT_READERS = _current_ids(COMPONENT_READERS)
 
 
 class W:
