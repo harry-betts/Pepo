@@ -679,6 +679,9 @@ impl BlockBehaviour for SpeleothemBlock {
     }
 }
 
+// TODO(26.4): cauldrons still take drips through `dripstone::receive_stalactite_drip` (pointed dripstone
+// only); wire this in if 26.4 icicles also fill cauldrons.
+#[expect(dead_code)]
 pub(crate) fn cauldron_drip_fluid(
     world: &World,
     cauldron_pos: &BlockPos,
@@ -833,6 +836,7 @@ fn find_fillable_cauldron_below_stalactite_tip(
     None
 }
 
+#[expect(dead_code)]
 fn find_stalactite_tip_above_cauldron(world: &World, cauldron_pos: &BlockPos) -> Option<BlockPos> {
     let mut current = *cauldron_pos;
     for _ in 1..MAX_SEARCH_LENGTH_BETWEEN_STALACTITE_TIP_AND_CAULDRON {
