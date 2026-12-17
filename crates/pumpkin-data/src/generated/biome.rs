@@ -4125,7 +4125,6 @@ impl Biome {
         id: 27,
         registry_id: "ice_caves",
         be_network_id: 196u8,
-        boolean_attributes: &[],
         weather: Weather::new(true, 0f32, TemperatureModifier::None, 0f32),
         features: &[
             &[],
@@ -4189,6 +4188,9 @@ impl Biome {
             &crate::carver::CANYON,
         ],
         creature_spawn_probability: 0.1f32,
+        increased_fire_burnout: false,
+        snow_golem_melts: false,
+        can_pillager_patrol_spawn: true,
         spawners: SpawnGroups {
             monster: &[
                 Spawner {

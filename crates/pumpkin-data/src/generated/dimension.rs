@@ -38,15 +38,15 @@ impl BedRule {
 }
 #[derive(Debug, Clone)]
 pub struct Dimension {
-    /// Network id of the dimension TYPE: its index in the `minecraft:dimension_type` registry. The built-in
-    /// constants hold the vanilla-only index; data packs can add types before them (vanilla sorts the registry),
-    /// so the id sent to a client is looked up in the synced registry by `dimension_type`.
+    #[doc = r" Network id of the dimension TYPE: its index in the `minecraft:dimension_type` registry. The built-in"]
+    #[doc = r" constants hold the vanilla-only index; data packs can add types before them (vanilla sorts the registry),"]
+    #[doc = r" so the id sent to a client is looked up in the synced registry by `dimension_type`."]
     pub id: u8,
-    /// The level key (vanilla `Level.dimension()`), e.g. `minecraft:overworld` or a data-pack `ns:path`.
+    #[doc = r" The level key (vanilla `Level.dimension()`), e.g. `minecraft:overworld` or a data-pack `ns:path`."]
     pub minecraft_name: &'static str,
-    /// The dimension TYPE key (vanilla `LevelStem.type()`): equals `minecraft_name` for the built-in constants.
+    #[doc = r" The dimension TYPE key (vanilla `LevelStem.type()`): equals `minecraft_name` for the built-in constants."]
     pub dimension_type: &'static str,
-    /// Vanilla `DimensionType.hasEnderDragonFight`.
+    #[doc = r" Vanilla `DimensionType.hasEnderDragonFight`."]
     pub has_ender_dragon_fight: bool,
     pub fixed_time: Option<i64>,
     pub has_fixed_time: bool,
@@ -264,8 +264,8 @@ impl Dimension {
             _ => crate::dimension_registry::custom_dimension(name),
         }
     }
-    /// Whether both have the same dimension TYPE (vanilla `dimensionType()` identity), unlike `==`, which
-    /// compares the level key.
+    #[doc = r" Whether both have the same dimension TYPE (vanilla `dimensionType()` identity), unlike `==`, which"]
+    #[doc = r" compares the level key."]
     #[inline]
     #[must_use]
     pub fn same_type_as(&self, other: &Self) -> bool {
