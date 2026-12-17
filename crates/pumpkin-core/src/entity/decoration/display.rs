@@ -1102,7 +1102,7 @@ impl EntityBase for TextDisplayEntity {
             .text
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .to_nbt_tag_for_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_3);
+            .to_nbt_tag_for_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_4);
         nbt.put("text", text);
         nbt.put_int("line_width", self.line_width.load(Ordering::Relaxed));
         nbt.put_int("background", self.background.load(Ordering::Relaxed));
