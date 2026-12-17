@@ -1009,7 +1009,7 @@ impl Scoreboard {
 
 /// `ScoreboardSaveData` (`data/minecraft/scoreboard.dat`) codec. Like vanilla's codec, fields with their default value are omitted.
 impl Scoreboard {
-    const SAVE_VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
+    const SAVE_VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_4;
     const SEE_FRIENDLY_INVISIBLES: i8 = 0x02;
 
     fn text_to_nbt(text: &TextComponent) -> NbtTag {
