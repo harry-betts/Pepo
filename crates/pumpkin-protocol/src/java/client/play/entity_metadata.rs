@@ -642,7 +642,11 @@ mod tests {
         use pumpkin_data::entity::EntityType;
 
         let sulfur_cube = i32::from(EntityType::SULFUR_CUBE.id);
-        assert_eq!(entity_type_for_spawn(JavaMinecraftVersion::V_26_3, sulfur_cube), sulfur_cube);
+        assert_eq!(entity_type_for_spawn(JavaMinecraftVersion::V_26_4, sulfur_cube), sulfur_cube);
+        assert_eq!(
+            entity_type_for_spawn(JavaMinecraftVersion::V_26_3, sulfur_cube),
+            crate::java::multiversion::registry(JavaMinecraftVersion::V_26_3, "entity_type", sulfur_cube)
+        );
         assert_eq!(
             entity_type_for_spawn(JavaMinecraftVersion::V_26_1, sulfur_cube),
             crate::java::multiversion::registry(

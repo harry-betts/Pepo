@@ -34,7 +34,7 @@ def classpath(version):
 def server_jar(version):
     """The inner server jar the oracle runs against (the Mojang-named remap for obfuscated versions)."""
     cp = classpath(version).split(":")
-    return next(c for c in cp if "/server-" in c.rsplit("/", 1)[-1] or c.endswith("server-mojang.jar"))
+    return next(c for c in cp if c.rsplit("/", 1)[-1].startswith("server-"))
 
 
 def build(version):

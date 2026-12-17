@@ -2778,7 +2778,10 @@ impl DataComponentCodec<Self> for OminousBottleAmplifierImpl {
 
 impl DataComponentCodec<Self> for JukeboxPlayableImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        let song_id = Sound::from_name(self.song).map_or(0, |s| s as i32);
+        // `Holder<JukeboxSong>`: registry id + 1 (0 would be an inline song).
+        let name = self.song.strip_prefix("minecraft:").unwrap_or(self.song);
+        let song_id = pumpkin_data::jukebox_song::JukeboxSong::from_name(name)
+            .map_or(1, |s| i32::try_from(s.get_id()).unwrap_or(0) + 1);
         seq.write_var_int(&VarInt::from(song_id))
     }
 

@@ -25,6 +25,9 @@ static VANILLA_REGISTRIES: LazyLock<HashMap<&'static str, VanillaEntries>> = Laz
 });
 
 /// (version, gzipped capture) per older version; an asset file is added together with its line here.
+// TODO(26.4): capture `26.3.registry_data.json.gz` and `26.3.tags.bin.gz` with
+// `tools/multiversion/registry_capture.py 26.3` (it runs the official 26.3 server). Until then a 26.3 client without
+// its core pack is kicked, and 26.3 clients get the 26.4 tags translated to their ids instead of their own.
 const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[
     (
         "26.2",
@@ -93,7 +96,7 @@ fn captured_registry_data(version: &str) -> Option<CapturedRegistries> {
 }
 
 impl PendingConnection {
-    /// Registries and tags are sent in the 26.3 format; for older clients the multiversion
+    /// Registries and tags are sent in the 26.4 format; for older clients the multiversion
     /// plugin rewrites them in `JavaConnectionPacketSentEvent`.
     pub async fn handle_known_packs(&mut self, server: &Server, client_packs: &[KnownPack<'_>]) {
         let version = CURRENT_MC_VERSION;

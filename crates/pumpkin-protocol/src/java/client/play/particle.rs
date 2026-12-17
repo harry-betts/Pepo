@@ -462,7 +462,11 @@ mod tests {
         let state: u16 = 29_000;
         let last_item: u16 = 1_400;
         assert_ne!(block_state(JavaMinecraftVersion::V_26_1, state), state);
-        for v in [JavaMinecraftVersion::V_26_2, JavaMinecraftVersion::V_26_1] {
+        for v in [
+            JavaMinecraftVersion::V_26_3,
+            JavaMinecraftVersion::V_26_2,
+            JavaMinecraftVersion::V_26_1,
+        ] {
             let block = enc(i32::from(state));
             let got = particle_data_for(v, Particle::Block as i32, &block);
             assert_eq!(&*got, enc(i32::from(block_state(v, state))).as_slice());
@@ -489,7 +493,7 @@ mod tests {
         // The current version and particles without ids keep the bytes.
         let block = enc(i32::from(state));
         assert_eq!(
-            &*particle_data_for(JavaMinecraftVersion::V_26_3, Particle::Block as i32, &block),
+            &*particle_data_for(JavaMinecraftVersion::V_26_4, Particle::Block as i32, &block),
             block.as_slice()
         );
         assert_eq!(
