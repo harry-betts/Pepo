@@ -9,7 +9,7 @@ def register(add, ctx):
 ```
 
 `build(ox)` returns a list of commands (absolute coordinates built from `ox`; `"tick N"` entries advance the instance's
-own clock). Put each agent's/area's scenario families in their own file (`portals.py`, `buttons.py`, ...): this avoids
+own clock). Put each family of scenarios in their own file (`portals.py`, `buttons.py`, ...): this avoids
 merge conflicts in `redstone_world.py`. Run just your scenarios with `REDSTONE_ONLY=<name prefix>`; limit parallelism of
 your local runs with `REDSTONE_SHARDS=2`. Full-corpus runs take a machine-wide lock (`/tmp/parity-full.lock`).
 

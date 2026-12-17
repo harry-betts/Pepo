@@ -6,10 +6,14 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "pepo"
+path = "src/main.rs"
+
 [package.metadata.tauri-winres]
 # FileDescription is handled as the Program name by Windows!
-FileDescription = "Pumpkin"
-OriginalFilename = "pumpkin.exe"
+FileDescription = "Pepo"
+OriginalFilename = "pepo.exe"
 LegalCopyright = "Copyright © 2026 Aleksander Medvedev"
 
 [dependencies]

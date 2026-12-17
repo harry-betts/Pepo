@@ -13,7 +13,7 @@ use crate::server::Server;
 
 const CARGO_PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
 const GITHUB_LATEST_RELEASE_URL: &str =
-    "https://api.github.com/repos/Pumpkin-MC/Pumpkin/releases/latest";
+    "https://api.github.com/repos/hdbz1/Pepo/releases/latest";
 
 /// Metadata for a GitHub release returned by the GitHub REST API.
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -217,7 +217,7 @@ pub fn start_update_checker(server: &Arc<Server>) {
         match result {
             Ok(Some(release)) => {
                 warn!(
-                    "A new version of Pumpkin is available: {} (current: {}). Download it at {}",
+                    "A new version of Pepo is available: {} (current: {}). Download it at {}",
                     TextComponent::text(release.tag_name.clone())
                         .color_named(NamedColor::Green)
                         .to_pretty_console(),
