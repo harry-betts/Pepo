@@ -55,6 +55,10 @@ impl EntityBase for SmallFireballEntity {
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         // vanilla `SmallFireball`/`DragonFireball` are `AbstractHurtingProjectile`s (acceleration 0.1, inertia 0.95)
+        if self.thrown.is_too_high() {
+            self.get_entity().remove();
+            return;
+        }
         self.thrown.process_hurting_tick(
             caller,
             crate::entity::projectile::fireball::INITIAL_ACCELERATION_POWER,

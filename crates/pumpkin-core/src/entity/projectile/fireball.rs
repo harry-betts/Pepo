@@ -168,6 +168,28 @@ impl FireballEntity {
     }
 }
 
+impl FireballEntity {
+    fn explode_at(&self, hit_pos: Vector3<f64>) {
+        let world = self.get_entity().world.load();
+        let power = self.get_explosion_power();
+        // Vanilla `LargeFireball.onHit`: `fire` = mob griefing
+        let fire = world.level_info.load().game_rules.mob_griefing;
+        // the fireball is the explosion's source and its owner the cause
+        let block_interaction =
+            world.get_block_interaction(crate::world::ExplosionInteraction::Mob);
+        let mut explosion = crate::world::Explosion::new(power, hit_pos, block_interaction)
+            .with_fire(fire)
+            .from_mob();
+        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
+            explosion = explosion.with_direct_source(this);
+        }
+        if let Some(owner) = self.get_owner_entity() {
+            explosion = explosion.with_owner(owner);
+        }
+        world.run_explosion(&explosion, hit_pos, power);
+    }
+}
+
 impl EntityBase for FireballEntity {
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.thrown.owner)
@@ -241,6 +263,12 @@ impl EntityBase for FireballEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        if self.thrown.is_too_high() {
+            let entity = self.get_entity();
+            self.explode_at(entity.pos.load());
+            entity.remove();
+            return;
+        }
         // vanilla `LargeFireball` is an `AbstractHurtingProjectile`: inertia 0.95 (0.8 in water), no second 0.99 drag
         self.thrown
             .process_hurting_tick(caller, self.get_acceleration_power(), AIR_INERTIA);
@@ -261,8 +289,6 @@ impl EntityBase for FireballEntity {
     }
 
     fn on_hit(&self, hit: ProjectileHit) {
-        let world = self.get_entity().world.load();
-
         if let ProjectileHit::Entity { ref entity, .. } = hit {
             entity.get_entity().set_on_fire_for(5.0);
             // vanilla `LargeFireball.onHitEntity`: `damageSources().fireball(this, owner)`
@@ -283,22 +309,6 @@ impl EntityBase for FireballEntity {
             );
         }
 
-        let hit_pos = hit.hit_pos();
-        let power = self.get_explosion_power();
-        // Vanilla `LargeFireball.onHit`: `fire` = mob griefing
-        let fire = world.level_info.load().game_rules.mob_griefing;
-        // the fireball is the explosion's source and its owner the cause
-        let block_interaction =
-            world.get_block_interaction(crate::world::ExplosionInteraction::Mob);
-        let mut explosion = crate::world::Explosion::new(power, hit_pos, block_interaction)
-            .with_fire(fire)
-            .from_mob();
-        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
-            explosion = explosion.with_direct_source(this);
-        }
-        if let Some(owner) = self.get_owner_entity() {
-            explosion = explosion.with_owner(owner);
-        }
-        world.run_explosion(&explosion, hit_pos, power);
+        self.explode_at(hit.hit_pos());
     }
 }

@@ -107,6 +107,26 @@ impl WitherSkullEntity {
     }
 }
 
+impl WitherSkullEntity {
+    fn explode_at(&self, hit_pos: Vector3<f64>) {
+        let world = self.get_entity().world.load();
+        // the skull is the explosion's source and its owner the cause
+        let block_interaction = world.get_block_interaction(ExplosionInteraction::Mob);
+        let mut explosion =
+            crate::world::Explosion::new(1.0, hit_pos, block_interaction).from_mob();
+        if self.is_dangerous() {
+            explosion = explosion.with_damage_calculator(Arc::new(DangerousSkullBlast));
+        }
+        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
+            explosion = explosion.with_direct_source(this);
+        }
+        if let Some(owner) = self.get_owner_entity() {
+            explosion = explosion.with_owner(owner);
+        }
+        world.run_explosion(&explosion, hit_pos, 1.0);
+    }
+}
+
 impl EntityBase for WitherSkullEntity {
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.thrown.owner)
@@ -140,6 +160,12 @@ impl EntityBase for WitherSkullEntity {
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         // vanilla `AbstractHurtingProjectile.tick`: `(motion + normalize(motion) * power) * inertia`, `WitherSkull.getInertia` is 0.73 for a
         // dangerous skull and 0.95 otherwise (0.8 in water)
+        if self.thrown.is_too_high() {
+            let entity = self.get_entity();
+            self.explode_at(entity.pos.load());
+            entity.remove();
+            return;
+        }
         let inertia = if self.is_dangerous() { 0.73 } else { 0.95 };
         self.thrown.process_hurting_tick(
             caller,
@@ -220,20 +246,6 @@ impl EntityBase for WitherSkullEntity {
             }
         }
 
-        let hit_pos = hit.hit_pos();
-        // the skull is the explosion's source and its owner the cause
-        let block_interaction = world.get_block_interaction(ExplosionInteraction::Mob);
-        let mut explosion =
-            crate::world::Explosion::new(1.0, hit_pos, block_interaction).from_mob();
-        if self.is_dangerous() {
-            explosion = explosion.with_damage_calculator(Arc::new(DangerousSkullBlast));
-        }
-        if let Some(this) = world.get_entity_by_id(self.get_entity().entity_id) {
-            explosion = explosion.with_direct_source(this);
-        }
-        if let Some(owner) = self.get_owner_entity() {
-            explosion = explosion.with_owner(owner);
-        }
-        world.run_explosion(&explosion, hit_pos, 1.0);
+        self.explode_at(hit.hit_pos());
     }
 }
