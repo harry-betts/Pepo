@@ -16,7 +16,7 @@ p=sorted(W.glob(f'pumpkin-{seed}-{dim}-*'))[-1]/'dimensions/minecraft'/dim/'regi
 vc=anvil.read_dimension_chunks(v); pc=anvil.read_dimension_chunks(p)
 res=[]
 for k in sorted(vc):
-    if k not in pc or vc[k].get('Status')!='minecraft:full': continue
+    if k not in pc or vc[k].get('status')!='minecraft:full': continue
     vs={s['Y']:s for s in vc[k]['sections']}; ps={s['Y']:s for s in pc[k]['sections']}
     d=[]
     for y in vs:

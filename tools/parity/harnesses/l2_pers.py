@@ -627,7 +627,7 @@ def chunk_facts(world):
         top = secs.get(15, {})
         hm = ch.get("Heightmaps", {})
         out[f"pers01_{k}_keys"] = sorted(ch.keys())
-        out[f"pers01_{k}_head"] = {x: anvil.canon(ch[x]) if x in ch else "<absent>" for x in ("DataVersion", "Status", "xPos", "zPos", "yPos", "isLightOn")}
+        out[f"pers01_{k}_head"] = {x: anvil.canon(ch[x]) if x in ch else "<absent>" for x in ("DataVersion", "status", "xPos", "zPos", "yPos", "isLightOn")}
         out[f"pers01_{k}_head"]["InhabitedTime"] = type(ch["InhabitedTime"]).__name__ if "InhabitedTime" in ch else "<absent>"
         out[f"pers01_{k}_section15"] = {"keys": sorted(top.keys()), "block_palette": sorted(anvil.canon(p) for p in top.get("block_states", {}).get("palette", []))}
         out[f"pers01_{k}_heightmaps"] = {n: hashlib.md5(anvil.canon(v).encode()).hexdigest()[:10] for n, v in sorted(hm.items())}

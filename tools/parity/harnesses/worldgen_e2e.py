@@ -101,7 +101,7 @@ def run(lab, fresh=False, show=8):
             for cz in range(rect[1], rect[3] + 1):
                 n += 1
                 v, p = vc.get((cx, cz)), pc.get((cx, cz))
-                if v is None or p is None or v.get("Status") != "minecraft:full" or p.get("Status") != "minecraft:full":
+                if v is None or p is None or v.get("status") != "minecraft:full" or p.get("status") != "minecraft:full":
                     missing += 1
                     continue
                 b, bi = compare_chunk(v, p)

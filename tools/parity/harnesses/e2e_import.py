@@ -249,7 +249,7 @@ def region_dir(world):
 
 
 def is_full(ch):
-    return str(ch.get("Status", "")).endswith("full")
+    return str(ch.get("status", "")).endswith("full")
 
 
 def blocks_of(anvil, ch):
@@ -377,7 +377,7 @@ def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=F
                         if len(examples) < 6:      # section y, index = (y*16 + z)*16 + x
                             examples.append(f"({c[0] * 16 + (i & 15)},{y * 16 + (i >> 8)},{c[1] * 16 + ((i >> 4) & 15)}) {sa[i]} / {sb[i]}")
         if n:
-            bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('Status')} / pumpkin {got[c].get('Status')}); "
+            bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('status')} / pumpkin {got[c].get('status')}); "
                        f"first (ref / got): " + "; ".join(examples))
     if dynamic_ok:
         bad.append(f"NOTE {tolerated[0]} block states differ by world simulation only (fluid flow, plant growth, grass/dirt): tolerated")
