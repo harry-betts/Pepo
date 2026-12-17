@@ -1,5 +1,5 @@
 use super::CarverOutput;
-use super::{Carver, overworld_carve_state, place_carved_block};
+use super::Carver;
 use pumpkin_data::carver::{CarverAdditionalConfig, CarverConfig, HeightProvider};
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::math::vector3::Vector3;
@@ -226,42 +226,15 @@ impl CaveCarver {
         yd <= floor_level || xd * xd + yd * yd + zd * zd >= 1.0
     }
 
-    pub fn carve_block(
-        run: &mut super::CarveRun,
-        _config: &CarverConfig,
-        x: i32,
-        y: i32,
-        z: i32,
-        has_grass: &mut bool,
-    ) -> bool {
-        let current_state = run.chunk.get_block_state(&Vector3::new(x, y, z));
-        if current_state == pumpkin_data::Block::BEDROCK.default_state.id {
-            return false;
-        }
-        let block = pumpkin_data::Block::from_state_id(current_state);
-
-        if block.id == pumpkin_data::Block::GRASS_BLOCK.id
-            || block.id == pumpkin_data::Block::MYCELIUM.id
-        {
-            *has_grass = true;
-        }
-
-        let Some((state, should_schedule_fluid_update)) = overworld_carve_state(run, x, y, z)
-        else {
+    #[cfg(test)]
+    pub fn carve_block(run: &mut super::CarveRun, x: i32, y: i32, z: i32) -> bool {
+        let Some((state, schedule)) = super::overworld_carve_state(run, x, y, z) else {
             return false;
         };
-
-        let overworld = run.ctx.carver_aquifer.is_some();
-
-        place_carved_block(
-            run,
-            Vector3::new(x, y, z),
-            state,
-            should_schedule_fluid_update,
-            *has_grass,
-            overworld,
-        );
-
+        run.chunk.set_block_state(x, y, z, state);
+        if schedule && state.is_liquid() {
+            super::schedule_fluid_tick_for_state(run.chunk, x, y, z, state);
+        }
         true
     }
 }
@@ -398,10 +371,8 @@ mod tests {
         initial_state: &'static pumpkin_data::BlockState,
         expected: BlockStateId,
     ) {
-        let mut has_grass = false;
-
         run.chunk.set_block_state(x, y, z, initial_state);
-        let carved = CaveCarver::carve_block(run, &CAVE, x, y, z, &mut has_grass);
+        let carved = CaveCarver::carve_block(run, x, y, z);
         assert!(carved);
         assert_eq!(block_id(run, x, y, z), expected);
     }

@@ -23,6 +23,8 @@ use pumpkin_data::carver::{CarverAdditionalConfig, CarverConfig};
 use pumpkin_data::dimension::Dimension;
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::material_rule::MaterialRule;
+use pumpkin_data::tag::{self, Taggable};
+use pumpkin_data::BlockStateId;
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::{RandomGenerator, RandomImpl};
@@ -32,8 +34,6 @@ pub struct CarverBlockIds {
     pub cave_air: &'static BlockState,
     pub lava: &'static BlockState,
     pub dirt: &'static BlockState,
-    pub grass_block: &'static BlockState,
-    pub mycelium: &'static BlockState,
 }
 
 impl Default for CarverBlockIds {
@@ -50,8 +50,6 @@ impl CarverBlockIds {
             cave_air: pumpkin_data::Block::CAVE_AIR.default_state,
             lava: pumpkin_data::Block::LAVA.default_state,
             dirt: pumpkin_data::Block::DIRT.default_state,
-            grass_block: pumpkin_data::Block::GRASS_BLOCK.default_state,
-            mycelium: pumpkin_data::Block::MYCELIUM.default_state,
         }
     }
 }
@@ -87,7 +85,8 @@ impl CarvingContext<'_> {
         x: i32,
         y: i32,
         z: i32,
-        under_fluid: bool,
+        stone_depth_below: i32,
+        fluid_height: i32,
         steep: bool,
     ) -> Option<&'static BlockState> {
         let mut context = MaterialRuleContext::new(
@@ -103,7 +102,7 @@ impl CarvingContext<'_> {
         );
         context.init_horizontal(x, z);
         context.set_steep_material_condition(steep);
-        context.init_vertical(1, 1, y, if under_fluid { y + 1 } else { i32::MIN });
+        context.init_vertical(1, stone_depth_below, y, fluid_height);
         // Vanilla `generateCarvers` passes `BiomeManager.withDifferentSource(biomeSource.createUncachedResolver(..))`
         // to `applyCarvingMask`: the top material always sees the raw noise biome, never the chunk's stored one.
         // The stored biomes equal the noise biomes except in a chunk blended towards old terrain
@@ -386,6 +385,13 @@ fn apply_carving_mask(run: &mut CarveRun, mask: &mask::CarvingMask) {
     apply_carving_mask_filtered(run, mask, None);
 }
 
+fn is_uncarvable(state: BlockStateId) -> bool {
+    pumpkin_data::Block::from_state_id(state).has_tag(&tag::Block::MINECRAFT_UNCARVABLE)
+}
+
+/// Carves the masked cells of the chunk like 26.4 `ChunkTerrainBuilder.fillColumn`: only solid cells are carved, and
+/// when the topmost solid cell under air was carved away, the first remaining solid cell below it is given the
+/// surface material of a top cell if the material rule had made it dirt.
 fn apply_carving_mask_filtered(
     run: &mut CarveRun,
     mask: &mask::CarvingMask,
@@ -393,44 +399,107 @@ fn apply_carving_mask_filtered(
 ) {
     let chunk_x = run.chunk.x;
     let chunk_z = run.chunk.z;
-    let overworld = run.ctx.carver_aquifer.is_some();
-    let bedrock_id = pumpkin_data::Block::BEDROCK.default_state.id;
-    let grass_block_id = pumpkin_data::Block::GRASS_BLOCK.default_state.id;
-    let mycelium_id = pumpkin_data::Block::MYCELIUM.default_state.id;
+    let top_of_world = run.chunk.bottom_y() as i32 + run.chunk.height() as i32 - 1;
 
     mask.visit(|x, z, bottom_y, top_y| {
-        let mut has_grass = false;
         let world_x = (chunk_x << 4) + x as i32;
         let world_z = (chunk_z << 4) + z as i32;
+        let mut column = ColumnCarve::below(run, world_x, top_y, world_z, top_of_world);
         for world_y in (bottom_y..=top_y).rev() {
-            if let Some(filter) = filter
-                && !filter.test(x as i32, world_y, z as i32)
-            {
-                continue;
-            }
-            let current_state_id = run
-                .chunk
-                .get_block_state(&Vector3::new(world_x, world_y, world_z));
-            if current_state_id == bedrock_id {
-                continue;
-            }
-            if current_state_id == grass_block_id || current_state_id == mycelium_id {
-                has_grass = true;
-            }
-            if let Some((state, should_schedule_fluid_update)) =
-                overworld_carve_state(run, world_x, world_y, world_z)
-            {
-                place_carved_block(
-                    run,
-                    Vector3::new(world_x, world_y, world_z),
-                    state,
-                    should_schedule_fluid_update,
-                    has_grass,
-                    overworld,
-                );
-            }
+            let carvable = filter.is_none_or(|f| f.test(x as i32, world_y, z as i32));
+            column.visit(run, world_x, world_y, world_z, carvable);
+        }
+        if column.top_carved {
+            column.visit(run, world_x, bottom_y - 1, world_z, false);
         }
     });
+}
+
+/// Walk state of one column, top down: solid cells since the last air cell, the fluid surface above, and whether the
+/// topmost solid cell was carved and no solid cell has remained since.
+struct ColumnCarve {
+    depth: i32,
+    fluid_height: i32,
+    top_carved: bool,
+}
+
+impl ColumnCarve {
+    /// State just above `top_y`, before anything at or below it is carved.
+    fn below(run: &CarveRun, x: i32, top_y: i32, z: i32, top_of_world: i32) -> Self {
+        let mut state = Self {
+            depth: 0,
+            fluid_height: i32::MIN,
+            top_carved: false,
+        };
+        for y in top_y + 1..=top_of_world {
+            let block = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(x, y, z)));
+            if block.is_air() {
+                break;
+            }
+            if block.is_liquid() {
+                state.fluid_height = state.fluid_height.max(y + 1);
+            } else {
+                state.depth += 1;
+            }
+        }
+        state
+    }
+
+    fn visit(&mut self, run: &mut CarveRun, x: i32, y: i32, z: i32, carvable: bool) {
+        let pos = Vector3::new(x, y, z);
+        let current = run.chunk.get_block_state(&pos);
+        let block = BlockState::from_id(current);
+        if block.is_air() {
+            self.depth = 0;
+            self.fluid_height = i32::MIN;
+            return;
+        }
+        if block.is_liquid() {
+            if self.fluid_height == i32::MIN {
+                self.fluid_height = y + 1;
+            }
+            return;
+        }
+        self.depth += 1;
+        if carvable
+            && !is_uncarvable(current)
+            && let Some((state, should_schedule_fluid_update)) = overworld_carve_state(run, x, y, z)
+        {
+            self.top_carved |= self.depth == 1;
+            run.chunk.set_block_state(x, y, z, state);
+            if should_schedule_fluid_update && state.is_liquid() {
+                schedule_fluid_tick_for_state(run.chunk, x, y, z, state);
+            }
+            return;
+        }
+        if std::mem::take(&mut self.top_carved) && current == run.ids.dirt.id {
+            let min_y = run.chunk.bottom_y() as i32;
+            let mut stone_depth_below = 1;
+            while y - stone_depth_below >= min_y {
+                let below = BlockState::from_id(
+                    run.chunk
+                        .get_block_state(&Vector3::new(x, y - stone_depth_below, z)),
+                );
+                if below.is_air() || below.is_liquid() {
+                    break;
+                }
+                stone_depth_below += 1;
+            }
+            let steep = steep_material_condition(run.chunk, x, z);
+            if let Some(top_material) = run.ctx.top_material(
+                run.chunk,
+                x,
+                y,
+                z,
+                stone_depth_below,
+                self.fluid_height,
+                steep,
+            ) {
+                run.chunk.set_block_state(x, y, z, top_material);
+                schedule_fluid_tick_for_state(run.chunk, x, y, z, top_material);
+            }
+        }
+    }
 }
 
 fn should_carve(config: &CarverConfig, random: &mut RandomGenerator) -> bool {
@@ -453,36 +522,6 @@ const fn new_carver_random(seed: u64, _non_vanilla_random: bool) -> RandomGenera
     ))
 }
 
-fn carve_top_material(
-    run: &mut CarveRun,
-    x: i32,
-    carved_y: i32,
-    z: i32,
-    carved_state: &'static BlockState,
-    has_grass: bool,
-    overworld: bool,
-) {
-    if !overworld || !has_grass {
-        return;
-    }
-
-    let below_y = carved_y - 1;
-    let below_state = run.chunk.get_block_state(&Vector3::new(x, below_y, z));
-    if below_state != run.ids.dirt.id {
-        return;
-    }
-
-    let steep = steep_material_condition(run.chunk, x, z);
-    if let Some(top_material) =
-        run.ctx
-            .top_material(run.chunk, x, below_y, z, carved_state.is_liquid(), steep)
-    {
-        run.chunk.set_block_state(x, below_y, z, top_material);
-
-        schedule_fluid_tick_for_state(run.chunk, x, below_y, z, top_material);
-    }
-}
-
 fn overworld_carve_state(
     run: &mut CarveRun,
     x: i32,
@@ -503,23 +542,6 @@ fn overworld_carve_state(
     } else {
         Some((run.ids.air, false))
     }
-}
-
-fn place_carved_block(
-    run: &mut CarveRun,
-    pos: Vector3<i32>,
-    state: &'static BlockState,
-    should_schedule_fluid_update: bool,
-    has_grass: bool,
-    overworld: bool,
-) {
-    run.chunk.set_block_state(pos.x, pos.y, pos.z, state);
-
-    if overworld && should_schedule_fluid_update && state.is_liquid() {
-        schedule_fluid_tick_for_state(run.chunk, pos.x, pos.y, pos.z, state);
-    }
-
-    carve_top_material(run, pos.x, pos.y, pos.z, state, has_grass, overworld);
 }
 
 fn schedule_fluid_tick_for_state(
@@ -645,54 +667,47 @@ mod tests {
         });
     }
 
+    /// Carves (x, 70, z) below `above` and visits the uncarved `below` at y 69, returning the block left at y 69.
+    fn surface_after_carving(
+        run: &mut CarveRun,
+        above: &'static BlockState,
+        below: &'static BlockState,
+        carve: bool,
+    ) -> BlockStateId {
+        let (x, z) = (4, 5);
+        run.chunk.set_block_state(x, 71, z, above);
+        run.chunk.set_block_state(x, 72, z, Block::AIR.default_state);
+        run.chunk.set_block_state(x, 70, z, Block::STONE.default_state);
+        run.chunk.set_block_state(x, 69, z, below);
+        let mut column = ColumnCarve::below(run, x, 70, z, 100);
+        column.visit(run, x, 70, z, carve);
+        column.visit(run, x, 69, z, false);
+        run.chunk.get_block_state(&Vector3::new(x, 69, z))
+    }
+
     #[test]
     fn restores_surface() {
         with_carve_run_options(Dimension::OVERWORLD, Some(&PODZOL_RULE), false, |run| {
-            let x = 4;
-            let y = 70;
-            let z = 5;
-            run.chunk
-                .set_block_state(x, y - 1, z, Block::DIRT.default_state);
-
-            carve_top_material(run, x, y, z, Block::AIR.default_state, true, true);
-
-            assert_eq!(
-                run.chunk.get_block_state(&Vector3::new(x, y - 1, z)),
-                Block::PODZOL.default_state.id,
+            let result = surface_after_carving(
+                run,
+                Block::AIR.default_state,
+                Block::DIRT.default_state,
+                true,
             );
+            assert_eq!(result, Block::PODZOL.default_state.id);
         });
     }
 
     #[test]
     fn skips_surface_restore() {
         with_carve_run_options(Dimension::OVERWORLD, Some(&PODZOL_RULE), false, |run| {
-            let x = 4;
-            let y = 70;
-            let z = 5;
-
-            run.chunk
-                .set_block_state(x, y - 1, z, Block::DIRT.default_state);
-            carve_top_material(run, x, y, z, Block::AIR.default_state, false, true);
-            assert_eq!(
-                run.chunk.get_block_state(&Vector3::new(x, y - 1, z)),
-                Block::DIRT.default_state.id,
-            );
-
-            run.chunk
-                .set_block_state(x, y - 1, z, Block::STONE.default_state);
-            carve_top_material(run, x, y, z, Block::AIR.default_state, true, true);
-            assert_eq!(
-                run.chunk.get_block_state(&Vector3::new(x, y - 1, z)),
-                Block::STONE.default_state.id,
-            );
-
-            run.chunk
-                .set_block_state(x, y - 1, z, Block::DIRT.default_state);
-            carve_top_material(run, x, y, z, Block::AIR.default_state, true, false);
-            assert_eq!(
-                run.chunk.get_block_state(&Vector3::new(x, y - 1, z)),
-                Block::DIRT.default_state.id,
-            );
+            let air = Block::AIR.default_state;
+            let dirt = Block::DIRT.default_state;
+            let stone = Block::STONE.default_state;
+            assert_eq!(surface_after_carving(run, air, dirt, false), dirt.id);
+            assert_eq!(surface_after_carving(run, air, stone, true), stone.id);
+            // The carved cell was not the top solid one.
+            assert_eq!(surface_after_carving(run, stone, dirt, true), dirt.id);
         });
     }
 
@@ -709,11 +724,11 @@ mod tests {
 
                 let dry = run
                     .ctx
-                    .top_material(run.chunk, x, y - 1, z, false, false)
+                    .top_material(run.chunk, x, y - 1, z, 1, i32::MIN, false)
                     .unwrap();
                 let under_fluid = run
                     .ctx
-                    .top_material(run.chunk, x, y - 1, z, true, false)
+                    .top_material(run.chunk, x, y - 1, z, 1, y, false)
                     .unwrap();
 
                 assert_eq!(dry.id, Block::GRASS_BLOCK.default_state.id);
