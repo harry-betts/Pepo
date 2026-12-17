@@ -82,6 +82,7 @@ pub fn create_ominous_banner() -> ItemStack {
         DataComponent::TooltipDisplay,
         Some(
             TooltipDisplayImpl {
+                split_lines: true,
                 hide_tooltip: false,
                 hidden_components: vec![DataComponent::BannerPatterns],
             }
