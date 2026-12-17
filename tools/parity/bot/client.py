@@ -23,7 +23,7 @@ POSITION_PACKETS = ("move_player_pos", "move_player_pos_rot")
 
 # packets logged by size only (the rest keep their raw payload, so traces can be decoded again offline)
 BULK = {"level_chunk_with_light", "light_update", "chunks_biomes", "update_recipes", "update_tags", "commands",
-        "update_advancements", "recipe_book_add", "player_info_update", "registry_data"}
+        "update_advancements", "player_info_update", "registry_data"}
 
 
 class Bot:
@@ -332,6 +332,15 @@ class Bot:
         self._input(1, on)
 
     # ------------------------------------------------------------------ menus (inventory clicks, creative, pick block)
+    def unlocked_display_id(self):
+        """Display id of the recipe in the last `recipe_book_add` that added exactly one recipe (None if there is none)."""
+        for _, name, _d, raw in reversed(self.log):
+            if name == "recipe_book_add":
+                b = Buf(bytes.fromhex(raw))
+                if b.varint() == 1:
+                    return b.varint()
+        return None
+
     def open_container_id(self):
         """Id of the menu the server last opened for this bot (`open_screen`) unless closed since, else 0 (inventory)."""
         floor = getattr(self, "_menu_closed_at", 0)
