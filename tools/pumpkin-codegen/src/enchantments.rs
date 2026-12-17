@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, fs};
 
+use crate::loot_table::Generator as LootConditionGenerator;
 use heck::{ToPascalCase, ToShoutySnakeCase};
 use proc_macro2::TokenStream;
 use pumpkin_util::text::TextComponent;
@@ -763,6 +764,22 @@ fn parse_conditional_entity_effects(val: Option<&serde_json::Value>) -> TokenStr
         })
         .unwrap_or_default();
     quote! { &[#(#effects),*] }
+}
+
+/// Parses the optional `requirements` loot condition of a conditional effect entry.
+pub(crate) fn parse_requirements(
+    item: &serde_json::Value,
+    generator: &mut LootConditionGenerator,
+) -> TokenStream {
+    item.get("requirements").map_or_else(
+        || quote! { None },
+        |requirements| {
+            let condition = pumpkin_util::loot_table::parser::parse_condition(requirements)
+                .expect("unsupported effect requirement");
+            let condition = generator.condition(&condition);
+            quote! { Some(#condition) }
+        },
+    )
 }
 
 fn parse_targeted_conditional_entity_effects(val: Option<&serde_json::Value>) -> TokenStream {
