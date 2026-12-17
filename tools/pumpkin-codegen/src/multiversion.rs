@@ -48,15 +48,28 @@ pub const PACKET_TABLES: [(&str, &str, &str); 9] = [
 ];
 
 /// Packets that were renamed without changing what they are: (direction, phase, current name, older name).
-const PACKET_RENAMES: [(&str, &str, &str, &str); 2] = [
+const PACKET_RENAMES: [(&str, &str, &str, &str); 4] = [
+    ("clientbound", "login", "key", "hello"),
+    ("clientbound", "login", "setup_compression", "login_compression"),
     ("serverbound", "play", "punch", "swing"),
     ("serverbound", "play", "spectator_action", "spectate_entity"),
 ];
 
 /// Built-in registry entries that were renamed without changing what they are:
 /// (registry, current name, older name). `color` -> `team_color` happened after 26.2.
-const REGISTRY_RENAMES: [(&str, &str, &str); 1] =
-    [("command_argument_type", "team_color", "color")];
+/// 26.4 dropped the `brigadier:` prefix and split `brigadier:string` into one type per behaviour.
+const REGISTRY_RENAMES: [(&str, &str, &str); 10] = [
+    ("command_argument_type", "team_color", "color"),
+    ("command_argument_type", "bool", "brigadier:bool"),
+    ("command_argument_type", "float", "brigadier:float"),
+    ("command_argument_type", "double", "brigadier:double"),
+    ("command_argument_type", "integer", "brigadier:integer"),
+    ("command_argument_type", "long", "brigadier:long"),
+    ("command_argument_type", "word", "brigadier:string"),
+    ("command_argument_type", "quoted_string", "brigadier:string"),
+    ("command_argument_type", "greedy_string", "brigadier:string"),
+    ("command_argument_type", "pattern", "brigadier:string"),
+];
 
 /// Entity types an older version may lack, and the type of that version shown instead: (current name,
 /// stand-in name). Both the spawn packet and the synched data indices follow the stand-in.
