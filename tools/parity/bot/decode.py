@@ -314,10 +314,14 @@ def level_particles(b, ctx):
 
 
 def explode(b, ctx):
+    # 26.4: no knockback in the packet (a separate `add_entity_motion` carries it); particle and sound are optional
     d = {"center": (b.f64(), b.f64(), b.f64()), "radius": b.f32(), "blocks": b.i32()}
-    d["knockback"] = (b.f64(), b.f64(), b.f64()) if b.bool() else None
     d["rest"] = b.rest().hex()
     return d
+
+
+def add_entity_motion(b, ctx):
+    return {"entity": b.varint(), "impulse": b.lpvec3()}
 
 
 def level_event(b, ctx):
@@ -483,7 +487,7 @@ DECODERS = {f.__name__: f for f in (
     rotate_head, set_entity_motion, remove_entities, set_health, set_experience, update_attributes, update_mob_effect,
     remove_mob_effect, damage_event, hurt_animation, entity_event, animate, swing_animation, take_item_entity, set_equipment,
     container_set_slot, container_set_content, set_player_inventory, set_held_slot, sound, sound_entity, level_particles,
-    explode, level_event, block_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
+    explode, add_entity_motion, level_event, block_event, block_update, section_blocks_update, game_event, player_position, login, system_chat, player_combat_kill,
     projectile_power, boss_event, waypoint, set_passengers, cooldown, disconnect, player_info_update)}
 DECODERS["set_entity_data"] = DECODERS.pop("entity_data")
 

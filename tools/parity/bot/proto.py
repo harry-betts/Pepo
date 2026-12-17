@@ -1,4 +1,4 @@
-"""Minecraft Java protocol primitives for the parity bot (protocol of `assets/packets.json`, 26.3 = 777).
+"""Minecraft Java protocol primitives for the parity bot (protocol of `assets/packets.json`, 26.4 = 778).
 
 Only what the bot needs: framing (with optional zlib compression), VarInt/VarLong, strings, UUIDs, block positions,
 network NBT (nameless root, skipped or decoded to Python values), `LpVec3` velocities and item stacks without data
@@ -16,6 +16,9 @@ PROTOCOL = PACKETS["version"]
 
 SB = {state: ids for state, ids in PACKETS["serverbound"].items()}
 CB_NAME = {state: {i: n for n, i in ids.items()} for state, ids in PACKETS["clientbound"].items()}
+# 26.4 renamed two login packets; the harnesses keep using the older names
+for _i, _n in CB_NAME["login"].items():
+    CB_NAME["login"][_i] = {"setup_compression": "login_compression", "key": "hello"}.get(_n, _n)
 
 
 class Short(Exception):
