@@ -718,7 +718,7 @@ impl BlockState {
     const CAN_OCCLUDE: u16 = 1 << 11;
     const HAS_ANALOG_OUTPUT_SIGNAL: u16 = 1 << 12;
     /// Set by codegen, not extractor.
-    const IS_WATERLOGGED: u16 = 1 << 13;
+    const IS_WATERLOGGED: u16 = 1 << 14;
 
     /// Returns `true` if this state receives random tick events.
     const fn has_random_ticks(&self) -> bool {
