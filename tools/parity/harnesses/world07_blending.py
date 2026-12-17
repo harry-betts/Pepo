@@ -195,7 +195,7 @@ def build_world(src_world, dst_world, mark):
                 name, d = parse_chunk(raw)
                 if serialize_chunk(name, d) != raw:
                     stats["roundtrip_bad"] += 1
-                if d.get("Status", (8, ""))[1].endswith("full"):
+                if d.get("status", d.get("Status", (8, "")))[1].endswith("full"):
                     d["blending_data"] = (10, {"min_section": (3, MIN_SECTION), "max_section": (3, MAX_SECTION)})
                     raw = serialize_chunk(name, d)
                     stats["marked"] += 1

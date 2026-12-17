@@ -177,7 +177,7 @@ def generate(seed, dimension, rect, timeout=900, fresh=False, variant=""):
             have = set()
             try:
                 for cx, cz, nbt in (c for f in sorted(region_dir.glob("r.*.*.mca")) for c in anvil.read_region(f)):
-                    if (cx, cz) in want and nbt.get("Status") == "minecraft:full":
+                    if (cx, cz) in want and nbt.get("status") == "minecraft:full":
                         have.add((cx, cz))
             except Exception:
                 pass

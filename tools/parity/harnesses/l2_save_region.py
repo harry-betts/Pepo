@@ -214,7 +214,7 @@ def _light(arr):
 
 def flat_chunk_digest(ch):
     """Normalised content of a chunk: blocks per section, biomes per section, light arrays, block entities, scalars."""
-    d = {k: ch.get(k) for k in ("DataVersion", "xPos", "yPos", "zPos", "Status")}
+    d = {k: ch.get(k) for k in ("DataVersion", "xPos", "yPos", "zPos", "status")}
     secs = {}
     for sec in ch.get("sections", []):
         y = int(sec.get("Y"))
@@ -287,7 +287,7 @@ def run_flat(out, show):
     shown = 0
     for c in sorted(want):
         a, b = flat_chunk_digest(v[c]), flat_chunk_digest(p[c])
-        for k in ("DataVersion", "xPos", "yPos", "zPos", "Status", "isLightOn", "block_entities"):
+        for k in ("DataVersion", "xPos", "yPos", "zPos", "status", "isLightOn", "block_entities"):
             if a[k] != b[k]:
                 bad[k] += 1
                 if shown < show:
@@ -311,9 +311,9 @@ def run_flat(out, show):
                             print(f"    {c} section {y} {name}: {len([1 for x, z in zip(sa[i], sb[i]) if x != z])} cells differ, first {diff}")
                         else:
                             print(f"    {c} section {y} {name}: differs ({'None' if sa[i] is None else len(sa[i])} / {'None' if sb[i] is None else len(sb[i])} bytes)")
-    for name in ("Status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence"):
+    for name in ("status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence"):
         print(f"  flat_{name}: " + ("ok" if not bad[name] else f"{bad[name]} mismatch(es)") + " (4 chunks)")
-    return sum(1 for n in ("Status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence") if bad[n])
+    return sum(1 for n in ("status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence") if bad[n])
 
 
 def run(lab_, fresh=False, show=8):
@@ -337,8 +337,8 @@ def run(lab_, fresh=False, show=8):
     keyset = collections.Counter()
     for c in common:
         a, b = v[c], p[c]
-        for k in ("DataVersion", "Status", "xPos", "yPos", "zPos", "isLightOn"):
-            if k in ("Status", "isLightOn") and c not in FORCED:
+        for k in ("DataVersion", "status", "xPos", "yPos", "zPos", "isLightOn"):
+            if k in ("status", "isLightOn") and c not in FORCED:
                 continue          # partially generated neighbour chunks: scheduler-dependent stage (documented)
             if a.get(k) != b.get(k):
                 bad["chunk_scalars"] += 1
