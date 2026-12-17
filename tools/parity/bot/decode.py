@@ -148,7 +148,8 @@ def entity_position_sync(b, ctx):
         n = b.varint()
         for _ in range(n):
             pos = (b.f64(), b.f64(), b.f64())
-        b.varint()
+            b.varint()
+        b.bool()                 # 26.4: startImmediately
         return {"entity": eid, "pos": pos, "yaw": b.f32(), "pitch": b.f32(), "on_ground": b.bool()}
     if path != 0:
         return {"entity": eid, "path": path, "raw": b.rest().hex()}
@@ -169,6 +170,7 @@ def _vec_delta(b, d):
     if steps == 0:
         d["delta"] = (b.i16(), b.i16(), b.i16())
     else:
+        b.bool()                 # 26.4: startImmediately
         d["steps"] = [(b.varint(), b.i16(), b.i16(), b.i16()) for _ in range(steps)]
         d["delta"] = tuple(sum(s[i] for s in d["steps"]) for i in (1, 2, 3))
     return d
