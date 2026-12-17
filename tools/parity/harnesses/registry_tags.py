@@ -34,6 +34,9 @@ def run(lab, fresh, show):
     if r.returncode:
         sys.exit(r.stderr[-2000:])
     p = parse(r.stdout, True)
+    for k, ids in p.items():       # fluid tags go out with 26.4 ids: still and flowing share one (`current_tag_ids`)
+        if k[0] == "fluid":
+            p[k] = list(dict.fromkeys((i + 1) // 2 for i in ids))
     bad = order = conventional = 0
     shown = 0
     for k in sorted(set(v) | set(p)):
