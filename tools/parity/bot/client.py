@@ -285,13 +285,13 @@ class Bot:
                   .bool(inside).bool(False).varint(self.seq).bytes())
 
     def player_action(self, status, pos=(0, 0, 0), face=0):
-        """26.3 statuses: 0 start digging, 1 change direction, 2 cancel, 3 finish, 4 drop stack, 5 drop item,
-        6 release use item, 7 swap hands, 8 spear jab."""
+        """26.4 statuses: 0 start digging, 1 change direction, 2 cancel, 3 finish, 4 drop stack, 5 drop item,
+        6 release use item, 7 cancel use item, 8 swap hands, 9 spear jab."""
         self.seq += 1
         self.send("player_action", W().varint(status).blockpos(*pos).u8(face).varint(self.seq).bytes())
 
     def swap_hands(self):
-        self.player_action(7)
+        self.player_action(8)
 
     def release_use(self):
         self.player_action(6)

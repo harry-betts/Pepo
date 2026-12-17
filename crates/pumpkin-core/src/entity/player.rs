@@ -4219,12 +4219,8 @@ impl Player {
         if speed <= 0.0 {
             self.has_delayed_destroy.store(false, Ordering::Relaxed);
             self.refuse_delayed_destroy(&world, position, state);
-        } else if {
-            // The progress only drives the break animation: vanilla's value (`speed * (delayedTickStart + 1)`) is
-            // above 1.0 for any player that has been in the game a while, so the block breaks on this tick.
-            let _ = self.continue_mining(position, &world, state, starting_time);
-            true
-        } {
+        } else if self.continue_mining(position, &world, state, starting_time) {
+            // 26.4: progress is `getDestroyProgress * (gameTicks - delayedTickStart + 1)` (26.3 passed the raw start tick)
             self.has_delayed_destroy.store(false, Ordering::Relaxed);
             if !self.break_block(&position) {
                 self.refuse_delayed_destroy(&world, position, state);

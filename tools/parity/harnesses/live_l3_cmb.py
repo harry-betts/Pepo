@@ -457,7 +457,7 @@ def cmb05_mace_matrix(S):
 # ------------------------------------------------------------------------------------------------ CMB-06
 def cmb06_spear_matrix(S):
     """CMB-06: spear matrix: wooden, stone, copper, iron, golden, diamond and netherite spears jab (attack packet at tick 20,
-    full strength) a 100 HP zombie 2 blocks ahead, then stab again with the spear jab action (player_action 8) at tick 45:
+    full strength) a 100 HP zombie 2 blocks ahead, then stab again with the spear jab action (player_action 9) at tick 45:
     damage per material, cooldown, durability (bot Inventory at the end). Target Health/HurtTime/Motion every tick."""
     S.rules(difficulty="normal", **NIGHT)
     mats = ["wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"]
@@ -469,7 +469,7 @@ def cmb06_spear_matrix(S):
         z = S.summon("zombie", cx, 0, 2.5, BIG)
         give(S, b, "hotbar.0", f"{m}_spear")
         hit(S, b, 20, z)
-        S.at(45, lambda T, b=b, z=z: (T.bot(b).look_at_entity(T.eid(z)), T.bot(b).player_action(8)))
+        S.at(45, lambda T, b=b, z=z: (T.bot(b).look_at_entity(T.eid(z)), T.bot(b).player_action(9)))
         S.record(z, "Health", "HurtTime", "Motion")
         S.record(b, "Inventory", mode="final")
     S.watch(obs, None, events=("damage_event", "animate"))   # (no entity_event: natural rabbits of the vanilla terrain reach the observer, D58)
