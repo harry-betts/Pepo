@@ -7560,11 +7560,8 @@ impl World {
 
         let broken_state_id = self.set_block_state(position, new_state_id, flags);
         let broken_block = Block::from_state_id(broken_state_id);
-        if !broken_block.is_air()
-            && broken_state_id != new_state_id
-            && broken_block != &Block::FIRE
-            && broken_block != &Block::SOUL_FIRE
-        {
+        // 26.4: fire breaks with particles like any other block
+        if !broken_block.is_air() && broken_state_id != new_state_id {
             let je_packet = CWorldEvent::new(
                 if cause.is_some() {
                     WorldEvent::ParticlesAndSoundDestroyBlock
@@ -7691,10 +7688,10 @@ impl World {
     }
 
     /// Vanilla `Level.destroyBlock`'s `levelEvent(2001, pos, stateId)` (break particles and sound), sent before the
-    /// block goes, except for fire. Callers that break blocks without a client doing it itself use this.
+    /// block goes, fire included since 26.4. Callers that break blocks without a client doing it itself use this.
     pub fn broadcast_destroy_block_effect(&self, position: &BlockPos, state_id: BlockStateId) {
         let block = Block::from_state_id(state_id);
-        if block.is_air() || block == &Block::FIRE || block == &Block::SOUL_FIRE {
+        if block.is_air() {
             return;
         }
         let je_packet = CWorldEvent::new(
