@@ -271,11 +271,7 @@ impl JavaClient {
                     }
 
                     // Vanilla `STOP_DESTROY_BLOCK`: break at once when `getDestroyProgress * (ticksSpent + 1)` reached 0.7;
-                    // otherwise the finish becomes a delayed destroy. In 26.3 `tick()` feeds the raw `delayedTickStart`
-                    // (a game tick count, not the elapsed ticks) to `incrementDestroyProgress`, so the progress is
-                    // `getDestroyProgress * (startTick + 1)`, which a long-lived player always exceeds: the block breaks on
-                    // the next tick (live_misc `m_haste_fatigue_dig`: haste, fatigue and no effect all break right after
-                    // the finish at tick 8). `tick_delayed_destroy` therefore completes it on the next tick.
+                    // otherwise the finish becomes a delayed destroy, completed by `tick_delayed_destroy` at progress 1.0.
                     let ticks_spent = player.tick_counter.load(Ordering::Relaxed)
                         - player.start_mining_time.load(Ordering::Relaxed);
                     if speed * (ticks_spent + 1) as f32 >= 0.7 {
