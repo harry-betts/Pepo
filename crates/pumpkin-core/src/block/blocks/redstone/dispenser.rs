@@ -922,6 +922,15 @@ impl DispenserBlock {
             return;
         };
 
+        let sound = if filled == &Item::LAVA_BUCKET {
+            Sound::ItemBucketFillLava
+        } else if filled == &Item::POWDER_SNOW_BUCKET {
+            Sound::ItemBucketFillPowderSnow
+        } else {
+            Sound::ItemBucketFill
+        };
+        ctx.world
+            .play_block_sound(sound, SoundCategory::Blocks, front);
         Self::consume_with_remainder(ctx, dispenser, item, ItemStack::new(1, filled));
         Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
     }
@@ -994,6 +1003,13 @@ impl DispenserBlock {
         };
 
         if ignited {
+            ctx.world.play_sound_fine(
+                Sound::ItemFlintandsteelUse,
+                SoundCategory::Blocks,
+                &front.to_centered_f64(),
+                1.0,
+                rand::rng().random::<f32>().mul_add(0.4, 0.8),
+            );
             // `damage_item` already consumes the tool from the stack when it breaks.
             let _ = item.damage_item(1);
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
@@ -1095,6 +1111,22 @@ impl DispenserBlock {
             }
             horse.set_chest(true);
             horse.create_inventory();
+            let kind = entity.get_entity().entity_type;
+            let sound = if kind == &EntityType::MULE {
+                Sound::EntityMuleChest
+            } else if kind == &EntityType::LLAMA || kind == &EntityType::TRADER_LLAMA {
+                Sound::EntityLlamaChest
+            } else {
+                Sound::EntityDonkeyChest
+            };
+            let pitch = (rand::rng().random::<f32>() - rand::rng().random::<f32>()).mul_add(0.2, 1.0);
+            ctx.world.play_sound_fine(
+                sound,
+                SoundCategory::Blocks,
+                &Self::target_position(ctx).to_centered_f64(),
+                1.0,
+                pitch,
+            );
             item.decrement(1);
             return true;
         }
@@ -1218,6 +1250,7 @@ impl DispenserBlock {
                 return false;
             }
 
+            Self::play_bottle_fill_sound(ctx);
             props.honey_level = 0;
             ctx.world
                 .set_block_state(&target, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
@@ -1233,12 +1266,29 @@ impl DispenserBlock {
 
         let fluid = ctx.world.get_fluid(&target);
         if fluid.id == Fluid::WATER.id || fluid.id == Fluid::FLOWING_WATER.id {
+            Self::play_bottle_fill_sound(ctx);
             Self::consume_with_remainder(ctx, dispenser, item, water_bottle());
             Self::play_dispense_effects(ctx, WorldEvent::SoundDispenserDispense);
             return true;
         }
 
         false
+    }
+
+    /// 26.4 `FillBottleDispenseBehavior.playSuccessSound`: at the dispenser's front face.
+    fn play_bottle_fill_sound(ctx: &DispenseContext<'_>) {
+        let offset = ctx.facing.to_block_direction().to_offset();
+        let mut position = ctx.position.to_centered_f64();
+        position.x += f64::from(offset.x) * 0.5;
+        position.y += f64::from(offset.y) * 0.5;
+        position.z += f64::from(offset.z) * 0.5;
+        ctx.world.play_sound_fine(
+            Sound::ItemBottleFill,
+            SoundCategory::Blocks,
+            &position,
+            1.0,
+            1.0,
+        );
     }
 
     fn dispense_water_bottle(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
