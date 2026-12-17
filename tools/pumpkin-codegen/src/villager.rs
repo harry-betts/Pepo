@@ -230,9 +230,9 @@ pub fn build() -> TokenStream {
         let gives_count = trade.gives.count.unwrap_or(1.0) as i32;
         let gives = quote! { VillagerTradeItem { item: &crate::item::Item::#gives_item, count: #gives_count } };
 
-        let max_uses = trade.max_uses.unwrap_or(16.0) as i32;
-        let xp = trade.xp.unwrap_or(2.0) as i32;
-        let price_multiplier = trade.reputation_discount.unwrap_or(0.05);
+        let max_uses = trade.max_uses.unwrap_or(4.0) as i32;
+        let xp = trade.xp.unwrap_or(1.0) as i32;
+        let price_multiplier = trade.reputation_discount.unwrap_or(0.0);
 
         let modifier = trade
             .given_item_modifiers

@@ -20,12 +20,12 @@ use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::version::JavaMinecraftVersion;
 use std::io::Write;
 
-/// Version the samples are written in: 26.3, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check).
+/// Version the samples are written in: 26.4, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check).
 fn version() -> JavaMinecraftVersion {
     std::env::var("PARITY_MV_PROTOCOL")
         .ok()
         .and_then(|p| p.parse().ok())
-        .map_or(JavaMinecraftVersion::V_26_3, JavaMinecraftVersion::from_protocol)
+        .map_or(JavaMinecraftVersion::V_26_4, JavaMinecraftVersion::from_protocol)
 }
 
 fn emit<P: ClientPacket>(out: &mut impl Write, state: &str, label: &str, p: P) {
