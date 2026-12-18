@@ -14,12 +14,17 @@ pub struct ChunkLoading {
     pub ticket: HashMapType<ChunkPos, Vec<i8>>, // TODO lifetime & id
     pub high_priority: Vec<ChunkPos>,
     pub sender: Arc<LevelChannel>,
+    /// Vanilla loads a forced chunk at ticket level 31 (entity ticking), so the two rings of chunks around it are loaded
+    /// (`FULL`) too and count as loaded for `/fill`, `/clone` and `@e`. `false` loads only the forced chunk itself.
+    pub force_ring: bool,
 }
 
 impl ChunkLoading {
     // pub const FULL_CHUNK_LEVEL: i8 = 33;
     pub const FULL_CHUNK_LEVEL: i8 = 43;
     pub const MAX_LEVEL: i8 = 49; // level 49 will be unloaded.
+    /// Chunks around a forced chunk that vanilla keeps `FULL` (levels 32 and 33 around the entity ticking level 31).
+    pub const FORCE_RING_RADIUS: i8 = 2;
     fn debug_check_error(&self) -> bool {
         let mut temp = ChunkLevel::default();
         for (ticket_pos, levels) in &self.ticket {
@@ -121,6 +126,17 @@ impl ChunkLoading {
             ticket: HashMapType::default(),
             high_priority: Vec::new(),
             sender,
+            force_ring: true,
+        }
+    }
+
+    /// The ticket level of a forced chunk: `FULL` for the chunk and, with [`Self::force_ring`], `FULL` two chunks out
+    /// (vanilla `FORCED` ticket = entity ticking level 31, its neighbours 32 and 33).
+    const fn force_ticket_level(&self) -> i8 {
+        if self.force_ring {
+            Self::FULL_CHUNK_LEVEL - Self::FORCE_RING_RADIUS
+        } else {
+            Self::FULL_CHUNK_LEVEL
         }
     }
 
@@ -177,7 +193,7 @@ impl ChunkLoading {
         // debug!("add force ticket at {pos:?}");
         self.high_priority.push(pos);
         self.is_priority_dirty = true;
-        self.add_ticket(pos, Self::FULL_CHUNK_LEVEL);
+        self.add_ticket(pos, self.force_ticket_level());
     }
 
     pub fn remove_force_ticket(&mut self, pos: ChunkPos) {
@@ -186,7 +202,7 @@ impl ChunkLoading {
             self.high_priority.remove(index);
         }
         self.is_priority_dirty = true;
-        self.remove_ticket(pos, Self::FULL_CHUNK_LEVEL);
+        self.remove_ticket(pos, self.force_ticket_level());
     }
 
     pub fn add_ticket(&mut self, pos: ChunkPos, level: i8) {
