@@ -1088,6 +1088,17 @@ impl Level {
         delay: u8,
         priority: TickPriority,
     ) {
+        self.schedule_block_tick_long(block, block_pos, u32::from(delay), priority);
+    }
+
+    /// `schedule_block_tick` for delays beyond a `u8` (vanilla delays are `int` ticks).
+    pub fn schedule_block_tick_long(
+        &self,
+        block: &Block,
+        block_pos: BlockPos,
+        delay: u32,
+        priority: TickPriority,
+    ) {
         let tick_order = order::next_entity_order()
             .unwrap_or_else(|| self.schedule_tick_counts.fetch_add(1, Ordering::Relaxed));
         let scheduled_tick = ScheduledTick {
@@ -1119,7 +1130,7 @@ impl Level {
         let tick_order = order::next_entity_order()
             .unwrap_or_else(|| self.schedule_tick_counts.fetch_add(1, Ordering::Relaxed));
         let scheduled_tick = ScheduledTick {
-            delay,
+            delay: u32::from(delay),
             position: block_pos,
             priority,
             // SAFETY: `fluid` is a valid reference that outlives this function call for scheduling.

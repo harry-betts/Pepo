@@ -15,6 +15,9 @@ pub struct ChunkTickScheduler<T> {
 
 struct ChunkTickSchedulerInner<T> {
     tick_queue: [Vec<OrderedTick<T>>; MAX_TICK_DELAY],
+    /// Ticks due further away than the ring covers, with the number of steps left until they fire. They move into the
+    /// ring once they come within its horizon (sniffer eggs schedule 4000+ ticks ahead).
+    far_ticks: Vec<(u32, OrderedTick<T>)>,
     queued_ticks: FxHashSet<(BlockPos, T)>,
 }
 
@@ -34,6 +37,20 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         };
 
         let res = std::mem::take(&mut inner.tick_queue[current_offset]);
+
+        if !inner.far_ticks.is_empty() {
+            // one step has passed: bring the far ticks that now fit into the ring
+            let far = std::mem::take(&mut inner.far_ticks);
+            for (remaining, tick) in far {
+                let remaining = remaining - 1;
+                if remaining as usize <= MAX_TICK_DELAY {
+                    let index = (next_offset + (remaining as usize).saturating_sub(1)) % MAX_TICK_DELAY;
+                    inner.tick_queue[index].push(tick);
+                } else {
+                    inner.far_ticks.push((remaining, tick));
+                }
+            }
+        }
 
         if !res.is_empty() {
             for next_tick in &res {
@@ -57,6 +74,7 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         let inner = inner_guard.get_or_insert_with(|| {
             Box::new(ChunkTickSchedulerInner {
                 tick_queue: std::array::from_fn(|_| Vec::new()),
+                far_ticks: Vec::new(),
                 queued_ticks: FxHashSet::default(),
             })
         });
@@ -65,14 +83,18 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
             // `step_tick` takes the slot at the current offset and then advances it, so a tick with delay `d`
             // (vanilla: due `d` ticks from now, delay 0 behaves like 1) belongs in the slot `d - 1` steps ahead.
             // Before this the tick ran one step late (every repeater/observer/lamp/fluid delay was +1 tick).
-            let index = (offset + (tick.delay as usize).saturating_sub(1)) % MAX_TICK_DELAY;
-
-            inner.tick_queue[index].push(OrderedTick {
+            let ordered = OrderedTick {
                 priority: tick.priority,
                 sub_tick_order,
                 position: tick.position,
                 value: tick.value,
-            });
+            };
+            if tick.delay as usize > MAX_TICK_DELAY {
+                inner.far_ticks.push((tick.delay, ordered));
+            } else {
+                let index = (offset + (tick.delay as usize).saturating_sub(1)) % MAX_TICK_DELAY;
+                inner.tick_queue[index].push(ordered);
+            }
         }
     }
 
@@ -105,6 +127,7 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         for queue in &mut inner.tick_queue {
             queue.retain(|tick| !contains(&tick.position));
         }
+        inner.far_ticks.retain(|(_, tick)| !contains(&tick.position));
         inner
             .queued_ticks
             .retain(|(position, _)| !contains(position));
@@ -144,12 +167,20 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
             slot.sort_by_key(|x| (x.priority, x.sub_tick_order));
             res.extend(slot.into_iter().map(|x| ScheduledTick {
                 // inverse of the mapping in `schedule_tick`: slot `i` runs in `i + 1` steps
-                delay: (i + 1).min(usize::from(u8::MAX)) as u8,
+                delay: (i + 1) as u32,
                 priority: x.priority,
                 position: x.position,
                 value: x.value,
             }));
         }
+        let mut far: Vec<&(u32, OrderedTick<&'a T>)> = inner.far_ticks.iter().collect();
+        far.sort_by_key(|(remaining, x)| (*remaining, x.priority, x.sub_tick_order));
+        res.extend(far.into_iter().map(|(remaining, x)| ScheduledTick {
+            delay: *remaining,
+            priority: x.priority,
+            position: x.position,
+            value: x.value,
+        }));
         res
     }
 }
@@ -170,6 +201,7 @@ impl<'a, T: std::hash::Hash + Eq + 'static> FromIterator<ScheduledTick<&'a T>>
             let inner = inner_guard.get_or_insert_with(|| {
                 Box::new(ChunkTickSchedulerInner {
                     tick_queue: std::array::from_fn(|_| Vec::new()),
+                    far_ticks: Vec::new(),
                     queued_ticks: FxHashSet::default(),
                 })
             });

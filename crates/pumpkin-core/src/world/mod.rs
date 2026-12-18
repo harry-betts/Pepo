@@ -7983,6 +7983,23 @@ impl World {
             .schedule_block_tick(block, block_pos, delay, priority);
     }
 
+    /// `schedule_block_tick` for delays beyond a `u8` (sniffer egg stages are thousands of ticks away).
+    pub fn schedule_block_tick_long(
+        &self,
+        block: &Block,
+        block_pos: BlockPos,
+        delay: u32,
+        priority: TickPriority,
+    ) {
+        let delay = if delay > 1 && self.packet_phase.load(Ordering::Acquire) {
+            delay - 1
+        } else {
+            delay
+        };
+        self.level
+            .schedule_block_tick_long(block, block_pos, delay, priority);
+    }
+
     pub fn schedule_fluid_tick(
         &self,
         fluid: &Fluid,

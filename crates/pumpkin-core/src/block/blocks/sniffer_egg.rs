@@ -41,11 +41,9 @@ impl SnifferEggBlock {
         if boosted {
             world.sync_world_event(WorldEvent::ParticlesEggCrack, *pos, 0);
         }
-        // vanilla: `(boosted ? 12000 : 24000) / 3 + random.nextInt(300)` ticks (4000 to 8300). Scheduled tick delays are a `u8`
-        // here (chunk format), so the hatch time stays 100 / 200 ticks (D173).
-        let delay: u8 = if boosted { 100 } else { 200 };
+        let delay: u32 = (if boosted { 12000 } else { 24000 }) / 3 + (rand::random::<u32>() % 300);
         world.emit_game_event(GameEvent::BlockPlace.name(), pos.to_centered_f64());
-        world.schedule_block_tick(block, *pos, delay, TickPriority::Normal);
+        world.schedule_block_tick_long(block, *pos, delay, TickPriority::Normal);
     }
 }
 
