@@ -884,8 +884,35 @@ impl ToTokens for ItemComponents {
                 }),
             });
         }
-        if self.brewing_fuel.is_some() {
-            tokens.extend(quote! { (BrewingFuel, &BrewingFuelImpl), });
+        if let Some(fuel) = &self.brewing_fuel {
+            let uses = match fuel.get("uses") {
+                Some(serde_json::Value::Number(n)) => {
+                    let v = n.as_i64().unwrap_or(20) as i32;
+                    quote! { crate::data_component_impl::ResolvableInt::Constant(#v) }
+                }
+                other => {
+                    let key = other
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("minecraft:brewing/uses_default");
+                    quote! { crate::data_component_impl::ResolvableInt::Reference(std::borrow::Cow::Borrowed(#key)) }
+                }
+            };
+            let speed = match fuel.get("speed_multiplier") {
+                Some(serde_json::Value::Number(n)) => {
+                    let v = n.as_f64().unwrap_or(1.0) as f32;
+                    let bits = v.to_bits();
+                    quote! { crate::data_component_impl::ResolvableFloat::Constant(#bits) }
+                }
+                other => {
+                    let key = other
+                        .and_then(serde_json::Value::as_str)
+                        .unwrap_or("minecraft:brewing/speed_default");
+                    quote! { crate::data_component_impl::ResolvableFloat::Reference(std::borrow::Cow::Borrowed(#key)) }
+                }
+            };
+            tokens.extend(quote! {
+                (BrewingFuel, &BrewingFuelImpl { uses: #uses, speed_multiplier: #speed }),
+            });
         }
         if let Some(compostable) = &self.compostable {
             let layers = compostable

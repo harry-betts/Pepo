@@ -57,6 +57,14 @@ pub fn build() -> TokenStream {
 
     let mut brewing_tokens = Vec::new();
     for entry in entries {
+        let recipe_id = format!(
+            "minecraft:brewing/{}",
+            entry
+                .path()
+                .file_stem()
+                .expect("brewing recipe file name")
+                .to_string_lossy()
+        );
         let content = fs::read_to_string(entry.path()).expect("Failed to read brewing recipe");
         let recipe: DataDrivenBrewingRecipe = serde_json::from_str(&content).unwrap_or_else(|e| {
             panic!(
@@ -116,6 +124,7 @@ pub fn build() -> TokenStream {
 
         brewing_tokens.push(quote! {
             BrewingRecipe {
+                id: #recipe_id,
                 from_item: &Item::#from_item,
                 from_potion: &Potion::#from_potion,
                 ingredient: &Item::#ingredient,
@@ -132,6 +141,8 @@ pub fn build() -> TokenStream {
         use crate::item::Item;
 
         pub struct BrewingRecipe {
+            /// The recipe identifier (`minecraft:brewing/<file>`), which a data pack recipe of the same id replaces.
+            pub id: &'static str,
             pub from_item: &'static Item,
             pub from_potion: &'static Potion,
             pub ingredient: &'static Item,

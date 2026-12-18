@@ -7,7 +7,6 @@ use crate::window_property::PropertyDelegate;
 use pumpkin_data::data_component_impl::BrewingFuelImpl;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::potion_brewing::BREWING_RECIPES;
 use pumpkin_data::screen::WindowType;
 
 use crate::player::player_inventory::PlayerInventory;
@@ -23,7 +22,7 @@ pub fn is_fuel(stack: &ItemStack) -> bool {
 
 #[must_use]
 pub fn is_ingredient(item: &Item) -> bool {
-    BREWING_RECIPES.iter().any(|r| r.ingredient().id == item.id)
+    super::recipes::is_reagent(item)
 }
 
 #[must_use]
@@ -37,7 +36,7 @@ pub const fn is_potion_item(item: &Item) -> bool {
 /// Vanilla `PotionIngredient.isPotionInput`: an item that is the input of a brewing recipe or in `#brewing_potion_inputs`.
 #[must_use]
 pub fn is_potion_input(item: &Item) -> bool {
-    is_potion_item(item) || BREWING_RECIPES.iter().any(|r| r.from_item().id == item.id)
+    is_potion_item(item) || super::recipes::is_input(item)
 }
 
 pub struct BrewingScreenHandler {

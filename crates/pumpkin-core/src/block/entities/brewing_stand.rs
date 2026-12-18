@@ -10,7 +10,6 @@ use pumpkin_data::data_component_impl::{BrewingFuelImpl, PotionContentsImpl};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::potion::Potion;
-use pumpkin_data::potion_brewing::BREWING_RECIPES;
 use pumpkin_data::world::WorldEvent;
 use pumpkin_inventory::{Inventory, sync_read_items_from_nbt, sync_write_items_to_nbt};
 use pumpkin_nbt::compound::NbtCompound;
@@ -126,7 +125,7 @@ impl BrewingStandBlockEntity {
         let potion_id = input
             .get_data_component::<PotionContentsImpl>()
             .and_then(|pc| pc.potion_id);
-        for recipe in &BREWING_RECIPES {
+        for recipe in pumpkin_inventory::brewing::recipes::built_in_recipes() {
             if input.get_item().id == recipe.from_item().id
                 && reagent.get_item().id == recipe.ingredient().id
                 && potion_id == Some(recipe.from_potion().id as i32)
@@ -257,10 +256,34 @@ impl BrewingStandBlockEntity {
             return false;
         }
 
+        // Vanilla `getUses` / `getSpeedMultiplier`: the fuel stack's `brewing_fuel` component, its references
+        // resolved through the data pack's context providers (defaults: 20 uses, speed 1.0).
+        let (uses, speed) = {
+            let fuel = self
+                .items
+                .read()
+                .ok()
+                .and_then(|items| items[Self::FUEL_SLOT].get_data_component::<BrewingFuelImpl>().cloned());
+            match (fuel, world.server.upgrade()) {
+                (Some(fuel), Some(server)) => (
+                    crate::data::datapack::context_number::resolve_int(
+                        &server.datapack_manager,
+                        &fuel.uses,
+                    )
+                    .unwrap_or(Self::DEFAULT_FUEL_USES),
+                    crate::data::datapack::context_number::resolve_float(
+                        &server.datapack_manager,
+                        &fuel.speed_multiplier,
+                    )
+                    .unwrap_or(1.0),
+                ),
+                _ => (Self::DEFAULT_FUEL_USES, 1.0),
+            }
+        };
         let fuel_power = if let Some(server) = world.server.upgrade() {
             let mut fuel_event = crate::plugin::api::events::inventory::brewing_stand_fuel::BrewingStandFuelEvent::new(
                 self.position,
-                Self::DEFAULT_FUEL_USES as u16,
+                uses.clamp(0, i32::from(u16::MAX)) as u16,
             );
             server
                 .plugin_manager
@@ -286,8 +309,7 @@ impl BrewingStandBlockEntity {
             }
             self.fuel.store(fuel_power, Ordering::Relaxed);
             self.total_fuel.store(fuel_power, Ordering::Relaxed);
-            self.speed_multiplier
-                .store(1.0f32.to_bits(), Ordering::Relaxed);
+            self.speed_multiplier.store(speed.to_bits(), Ordering::Relaxed);
             let remainder = slot.item.crafting_remainder;
             slot.decrement(1);
             if let Some(remainder) = remainder {
