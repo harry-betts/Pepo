@@ -3126,6 +3126,7 @@ pub trait Mob: EntityBase + Send + Sync {
             T::ENDERMAN.id,
             T::ENDERMITE.id,
             T::EVOKER.id,
+            T::FROSTBITE.id,
             T::GIANT.id,
             T::GUARDIAN.id,
             T::HUSK.id,
