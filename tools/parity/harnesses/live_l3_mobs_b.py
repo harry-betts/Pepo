@@ -88,6 +88,11 @@ D_STEP = ("D122: the vanilla warden's first step after a new brain walk target c
           "sonic boom particle count; Pumpkin's path starts 3 ticks after the target at a fixed phase")
 WARDEN_EV = [("entity.warden.step", D_STEP), ("level_particles", D_STEP), ("entity.warden.listening_angry", D1_SNIFF), ("entity.warden.sniff", D1_SNIFF), ("entity.warden.angry", D1_AMBIENT), ("entity.warden.agitated", D1_AMBIENT),
              ("entity.warden.ambient", D1_AMBIENT)]
+D1_MELEE = ("D1: the summoned warden of `mob14g` spawns on a random cell within 5 blocks of the shrieker (20 attempts) and melees the bot only "
+            "when the end-of-sniff anger reaches it (bot within 6 blocks of the cell): two vanilla samples of the identical scenario "
+            "hit at ticks 305..628 (every 19) and at 306..458 + 686..920; a warden's impact sound (volume 10) is also heard by the "
+            "bots of the other scenarios of the same world")
+WARDEN_EV.append(("entity.warden.attack_impact", D1_MELEE))
 WARDEN_BRAIN = 'Brain:{memories:{"minecraft:dig_cooldown":{value:{},ttl:1200L}}}'
 
 
