@@ -676,6 +676,11 @@ impl ChunkSections {
         {
             section.set(relative_x, relative_y, relative_z, biome_id);
         }
+        // a changed noise cell is zoomed again: the block resolution copy would be stale
+        *self
+            .block_biomes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
     #[must_use]
