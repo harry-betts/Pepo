@@ -1,4 +1,5 @@
 pub mod predicate;
+pub mod item_components;
 pub mod trigger;
 mod visibility_evaluator;
 

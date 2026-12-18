@@ -333,6 +333,8 @@ impl Player {
                     enchants: Vec<(&'static str, u32)>,
                     damage: Option<(i32, i32)>,
                     custom_name: Option<String>,
+                    /// the stack, kept only while a loaded criterion has item component checks
+                    stack: Option<pumpkin_data::item_stack::ItemStack>,
                 }
                 fn snap_of(stack: &pumpkin_data::item_stack::ItemStack) -> Snap {
                     let mut enchants = Vec::new();
@@ -353,6 +355,9 @@ impl Player {
                         custom_name: stack
                             .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
                             .map(|n| n.name.clone().get_text()),
+                        stack: predicate::COMPONENT_CHECKS_PARSED
+                            .load(std::sync::atomic::Ordering::Relaxed)
+                            .then(|| stack.clone()),
                     }
                 }
                 let mut snaps: Vec<Snap> = Vec::new();
@@ -435,6 +440,7 @@ impl Player {
                         enchants: s.enchants.as_slice(),
                         damage: s.damage,
                         custom_name: s.custom_name.clone(),
+                        stack: s.stack.as_ref(),
                     })
                     .collect();
 
