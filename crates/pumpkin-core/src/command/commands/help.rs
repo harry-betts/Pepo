@@ -202,6 +202,23 @@ impl HelpCommandExecutor {
         Ok(commands_available as i32)
     }
 
+    /// Vanilla `/help` without arguments: one plain chat line per command the source may use (its smart usage).
+    fn all(context: &CommandContext) -> CommandExecutorResult {
+        let server = context.server();
+
+        let dispatcher = server.command_dispatcher.load();
+        let commands = dispatcher.get_all_permitted_commands_usage(&context.source);
+
+        let commands_available = commands.len();
+        for (_, (_, usage)) in commands {
+            context
+                .source
+                .send_message(TextComponent::text(usage.into_string()));
+        }
+
+        Ok(commands_available as i32)
+    }
+
     fn command(context: &CommandContext, command: &str) -> CommandExecutorResult {
         let dispatcher = context.server().command_dispatcher.load();
 
@@ -346,11 +363,10 @@ impl HelpCommandExecutor {
 struct HelpCommandExecutor;
 impl CommandExecutor for HelpCommandExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
-        let arg = context.get_argument(ARG).unwrap_or(&HelpArgument::Page(1));
-
-        match arg {
-            HelpArgument::CommandOrPlugin(input) => Self::command_or_plugin(context, input),
-            HelpArgument::Page(page_number) => Self::page(context, *page_number),
+        match context.get_argument::<HelpArgument>(ARG).ok() {
+            None => Self::all(context),
+            Some(HelpArgument::CommandOrPlugin(input)) => Self::command_or_plugin(context, input),
+            Some(HelpArgument::Page(page_number)) => Self::page(context, *page_number),
         }
     }
 }
