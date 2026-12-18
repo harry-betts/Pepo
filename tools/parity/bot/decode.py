@@ -49,7 +49,8 @@ _COLOR_PARTICLES = {"entity_effect", "tinted_leaves"}
 _PLAIN_PARTICLES = {"angry_villager", "happy_villager", "heart", "smoke", "flame", "witch", "poof", "crit", "note",
                     "portal", "enchant", "cloud", "end_rod", "bubble", "splash", "large_smoke", "explosion",
                     "explosion_emitter", "firework", "fishing", "lava", "mycelium", "rain", "soul", "squid_ink",
-                    "glow_squid_ink", "totem_of_undying", "white_ash", "ash", "dripping_water", "falling_water"}
+                    "glow_squid_ink", "totem_of_undying", "white_ash", "ash", "dripping_water", "falling_water",
+                    "freezing", "infested", "item_slime", "item_cobweb", "small_gust", "trial_omen", "raid_omen"}
 
 
 def _particle_list(b):
@@ -63,7 +64,8 @@ def _particle_list(b):
             out.append(name)
         else:
             raise ValueError(f"particle {name} options not decoded")
-    return tuple(out)
+    # vanilla builds the list from a `HashMap<Holder, MobEffectInstance>` (identity hashes): its order is random per run
+    return tuple(sorted(out, key=str))
 
 
 def _meta_value(b, t):

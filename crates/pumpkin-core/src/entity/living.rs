@@ -179,13 +179,18 @@ pub struct LivingEntity {
 #[derive(Clone)]
 struct EffectParticle {
     particle_id: VarInt,
+    /// The ARGB colour option of a coloured `entity_effect` particle; `None` for an effect with a particle of its own.
     color: Option<i32>,
+    /// The effect's own ARGB colour: what a client of a version without that particle gets instead.
+    fallback_color: i32,
 }
 
 #[derive(Clone)]
 struct EffectParticles(Vec<EffectParticle>);
 
 impl MetadataSerializer for EffectParticles {
+    /// Layout read by `Metadata::write_for_entity` (it maps the ids and the particles a version lacks): count, then per
+    /// entry the particle id, a flag byte (1: the colour option follows), the colour option and the effect colour.
     fn write_metadata(
         &self,
         writer: &mut impl std::io::Write,
@@ -197,8 +202,12 @@ impl MetadataSerializer for EffectParticles {
         for particle in &self.0 {
             writer.write_var_int(&particle.particle_id)?;
             if let Some(color) = particle.color {
+                writer.write_u8(1)?;
                 writer.write_i32(color)?;
+            } else {
+                writer.write_u8(0)?;
             }
+            writer.write_i32(particle.fallback_color)?;
         }
         Ok(())
     }
@@ -219,18 +228,19 @@ impl EffectParticle {
         .find_map(|(effect_type, particle)| {
             (effect.effect_type == effect_type).then_some(particle)
         });
+        let argb = |alpha: u32| ((alpha << 24) | effect.effect_type.color as u32) as i32;
+        let alpha = if effect.ambient { 38 } else { 255 };
 
         own_particle.map_or_else(
             || Self {
                 particle_id: VarInt(Particle::EntityEffect as i32),
-                color: Some(
-                    (((if effect.ambient { 38 } else { 255 }) as u32) << 24
-                        | effect.effect_type.color as u32) as i32,
-                ),
+                color: Some(argb(alpha)),
+                fallback_color: argb(alpha),
             },
             |particle| Self {
                 particle_id: VarInt(particle as i32),
                 color: None,
+                fallback_color: argb(alpha),
             },
         )
     }
@@ -527,6 +537,14 @@ impl LivingEntity {
         this.entity
             .synched_data
             .define(tracked_data::living_entity::DATA_HEALTH_ID, 1.0f32);
+        // Vanilla defines the effect particle list (empty) and the ambience flag (false): an empty list is never sent.
+        this.entity.synched_data.define(
+            tracked_data::living_entity::EFFECT_PARTICLES,
+            EffectParticles(Vec::new()),
+        );
+        this.entity
+            .synched_data
+            .define(tracked_data::living_entity::EFFECT_AMBIENCE_ID, false);
         this.entity
             .set_synced_data(tracked_data::living_entity::DATA_HEALTH_ID, max_health);
         this.entity.synched_data.clear_dirty();
@@ -3968,9 +3986,8 @@ impl LivingEntity {
             EquipmentSlot::CHEST,
             EquipmentSlot::LEGS,
             EquipmentSlot::FEET,
-            EquipmentSlot::MAIN_HAND,
-            EquipmentSlot::OFF_HAND,
         ] {
+            // thorns.json: `slots: [armor]`
             let stack = self
                 .entity_equipment
                 .lock()

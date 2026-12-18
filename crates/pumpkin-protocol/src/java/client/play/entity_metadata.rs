@@ -201,28 +201,61 @@ impl<T> Metadata<T> {
         }
 
         if self.r#type == MetaDataType::PARTICLES {
+            // The value serializes each effect particle as: particle id (current numbering), a flag byte, the ARGB colour of an
+            // `entity_effect` particle when the flag is 1, then the effect's own ARGB colour. An effect with a particle of its own
+            // (freezing, infested, ...) has no colour option; a client whose version has no such particle gets the coloured
+            // `entity_effect` particle of that version's server instead.
             let mut serialized_value = Vec::new();
             self.value.write_metadata(&mut serialized_value, version)?;
 
+            let truncated = || WritingError::Message("Truncated effect particle list".into());
             let mut cursor = Cursor::new(serialized_value);
             let count = VarInt::decode(&mut cursor).map_err(|e| {
                 WritingError::Message(format!("Failed to decode effect particle count: {e}"))
             })?;
-            writer.write_var_int(&count)?;
+            let mut entries: Vec<(i32, Option<[u8; 4]>)> = Vec::new();
             for _ in 0..count.0 {
                 let particle_id = VarInt::decode(&mut cursor).map_err(|e| {
                     WritingError::Message(format!("Failed to decode effect particle id: {e}"))
                 })?;
-                writer.write_var_int(&particle_id)?;
-                let remainder_start = cursor.position() as usize;
+                let position = cursor.position() as usize;
                 let inner = cursor.get_ref();
-                if remainder_start + 4 > inner.len() {
-                    return Err(WritingError::Message(
-                        "Truncated effect particle color".into(),
-                    ));
+                let flag = *inner.get(position).ok_or_else(truncated)?;
+                let (colour, fallback_start) = if flag == 1 {
+                    let colour: [u8; 4] = inner
+                        .get(position + 1..position + 5)
+                        .and_then(|bytes| bytes.try_into().ok())
+                        .ok_or_else(truncated)?;
+                    (Some(colour), position + 5)
+                } else {
+                    (None, position + 1)
+                };
+                let fallback: [u8; 4] = inner
+                    .get(fallback_start..fallback_start + 4)
+                    .and_then(|bytes| bytes.try_into().ok())
+                    .ok_or_else(truncated)?;
+                cursor.set_position((fallback_start + 4) as u64);
+                let mapped = crate::java::multiversion::registry(*version, "particle_type", particle_id.0);
+                match colour {
+                    Some(colour) => entries.push((mapped, Some(colour))),
+                    None if mapped >= 0 => entries.push((mapped, None)),
+                    None => {
+                        // Not a particle of that version: its servers show the effect colour (`entity_effect`).
+                        let entity_effect = crate::java::multiversion::registry(
+                            *version,
+                            "particle_type",
+                            pumpkin_data::particle::Particle::EntityEffect as i32,
+                        );
+                        entries.push((entity_effect, Some(fallback)));
+                    }
                 }
-                writer.write_slice(&inner[remainder_start..remainder_start + 4])?;
-                cursor.set_position((remainder_start + 4) as u64);
+            }
+            writer.write_var_int(&VarInt(entries.len() as i32))?;
+            for (id, colour) in entries {
+                writer.write_var_int(&VarInt(id))?;
+                if let Some(colour) = colour {
+                    writer.write_slice(&colour)?;
+                }
             }
             return Ok(());
         }
