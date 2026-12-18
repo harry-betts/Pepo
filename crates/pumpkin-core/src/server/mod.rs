@@ -731,15 +731,13 @@ impl Server {
                 info.day_time = time.time_of_day;
                 info.game_time = time.world_age;
             }
-            let weather = world
-                .weather
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            info.clear_weather_time = weather.clear_weather_time;
-            info.raining = weather.raining;
-            info.rain_time = weather.rain_time;
-            info.thundering = weather.thundering;
-            info.thunder_time = weather.thunder_time;
+            world.with_weather_data(|weather| {
+                info.clear_weather_time = weather.clear_weather_time;
+                info.raining = weather.raining;
+                info.rain_time = weather.rain_time;
+                info.thundering = weather.thundering;
+                info.thunder_time = weather.thunder_time;
+            });
         }
         Arc::new(info)
     }
