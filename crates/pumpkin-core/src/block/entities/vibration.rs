@@ -312,7 +312,7 @@ fn is_valid_vibration(
         }
         if source.is_stepping_carefully()
             && tag::GameEvent::MINECRAFT_IGNORE_VIBRATIONS_SNEAKING
-                .0
+                .names()
                 .contains(&event.name())
         {
             if can_trigger_avoid_vibration && let Some(player) = source.get_player() {

@@ -183,9 +183,9 @@ impl TryFrom<usize> for ChunkHeightmapType {
 
 /// Bitmap over block registry ids of a block tag (one lookup per block instead of a scan of the tag list).
 fn tag_bitmap(tag: &'static pumpkin_data::tag::Tag) -> Box<[u64]> {
-    let max = tag.1.iter().copied().max().map_or(0, usize::from);
+    let max = tag.ids().iter().copied().max().map_or(0, usize::from);
     let mut bits = vec![0u64; max / 64 + 1];
-    for &id in tag.1 {
+    for &id in tag.ids() {
         bits[usize::from(id) / 64] |= 1 << (id % 64);
     }
     bits.into_boxed_slice()

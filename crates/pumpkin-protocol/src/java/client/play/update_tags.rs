@@ -92,7 +92,7 @@ impl ClientPacket for CUpdateTagsPlay<'_> {
                 write.write_var_int(&VarInt(values.len() as i32))?;
                 for (tag_name, tag_val) in values.entries() {
                     write.write_string_bounded(tag_name, u16::MAX as usize)?;
-                    write.write_list(tag_val.1, |p, &id| p.write_var_int(&VarInt::from(id)))?;
+                    write.write_list(tag_val.ids(), |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 }
             }
             return Ok(());
@@ -138,14 +138,14 @@ impl ClientPacket for CUpdateTagsPlay<'_> {
                 p.write_string_bounded(key, u16::MAX as usize)?;
                 if let Some(t) = old_tables {
                     let ids: Vec<u16> = values
-                        .1
+                        .ids()
                         .iter()
                         .filter_map(|&id| crate::java::multiversion::tag_entry(t, registry_key, id))
                         .collect();
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 } else {
                     let ids =
-                        crate::java::multiversion::current_tag_ids(*version, registry_key, values.1);
+                        crate::java::multiversion::current_tag_ids(*version, registry_key, values.ids());
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 }
             }

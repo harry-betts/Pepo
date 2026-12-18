@@ -127,7 +127,7 @@ impl CoralFeature {
         tag: tag::Tag,
         random: &mut RandomGenerator,
     ) -> &'static Block {
-        let values = tag.1;
+        let values = tag.ids();
         let value = values[random.next_bounded_i32(values.len() as i32) as usize];
         let id = BlockId::new(value).unwrap_or(BlockId::AIR);
         id.to_block()

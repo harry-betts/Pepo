@@ -143,9 +143,15 @@ fn load_datapack_registry_ids(dir: &std::path::Path) -> BTreeMap<String, u16> {
     id_map
 }
 
-fn load_datapack_tags(
-    data_dir: &std::path::Path,
-) -> BTreeMap<String, BTreeMap<String, Vec<String>>> {
+/// Flattened tags per registry, plus the unflattened definitions of the tags that reference other tags
+/// (`category -> tag -> raw values`), which the run-time data pack overlay needs to re-flatten parents of an
+/// overridden tag.
+type TagTables = (
+    BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    BTreeMap<String, BTreeMap<String, Vec<String>>>,
+);
+
+fn load_datapack_tags(data_dir: &std::path::Path) -> TagTables {
     let mut raw_categories: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
 
     fn walk_namespace_tags(
@@ -234,6 +240,18 @@ fn load_datapack_tags(
         }
     }
 
+    let mut raw_refs: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
+    for (cat, tag_map) in &raw_categories {
+        for (name, values) in tag_map {
+            if values.iter().any(|v| v.starts_with('#')) {
+                raw_refs
+                    .entry(cat.clone())
+                    .or_default()
+                    .insert(name.clone(), values.clone());
+            }
+        }
+    }
+
     // Recursively resolve references for each category
     let mut resolved_categories: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
 
@@ -284,7 +302,7 @@ fn load_datapack_tags(
         resolved_categories.insert(cat.clone(), cat_resolved);
     }
 
-    resolved_categories
+    (resolved_categories, raw_refs)
 }
 
 /// Generates the `TokenStream` for the `Tag` type, `RegistryKey` enum, tag
@@ -363,6 +381,8 @@ pub(crate) fn build() -> TokenStream {
     let mut datapack_id_maps: BTreeMap<String, BTreeMap<String, u16>> = BTreeMap::new();
     let mut all_registry_keys = HashSet::new();
 
+    let mut tag_ref_entries = Vec::new();
+    let mut tag_slot: u16 = 0;
     let mut latest_tag_modules = Vec::new();
     let mut latest_match_arms = Vec::new();
     let mut all_version_code = Vec::new();
@@ -372,8 +392,16 @@ pub(crate) fn build() -> TokenStream {
         let datapack_data_dir = std::path::Path::new("../../assets/datapack/data");
         let datapack_base = datapack_data_dir.join("minecraft");
 
-        let tags = load_datapack_tags(&datapack_data_dir);
+        let (tags, raw_refs) = load_datapack_tags(&datapack_data_dir);
         let is_latest = ver_folder == "26_4";
+        if is_latest {
+            for (cat, map) in &raw_refs {
+                let key_pascal = format_ident!("{}", cat.to_pascal_case());
+                for (name, values) in map {
+                    tag_ref_entries.push(quote! { (RegistryKey::#key_pascal, #name, &[#(#values),*]) });
+                }
+            }
+        }
 
         let mut ver_cat_match_arms = Vec::new();
         let fn_name = format_ident!("get_tags_{}", ver_ident_str);
@@ -434,12 +462,14 @@ pub(crate) fn build() -> TokenStream {
                 );
 
                 if is_latest {
+                    let slot = tag_slot;
+                    tag_slot += 1;
                     tag_entries.push(quote! {
-                        pub const #tag_const_name: Tag = (&[#(#values),*], &[#(#ids),*]);
+                        pub const #tag_const_name: Tag = Tag { static_names: &[#(#values),*], static_ids: &[#(#ids),*], slot: #slot };
                     });
                     tag_map_entries.push(quote! { #tag_name => &#key_pascal::#tag_const_name });
                 } else {
-                    tag_map_entries.push(quote! { #tag_name => &(&[#(#values),*], &[#(#ids),*]) });
+                    tag_map_entries.push(quote! { #tag_name => &Tag { static_names: &[#(#values),*], static_ids: &[#(#ids),*], slot: u16::MAX } });
                 }
             }
 
@@ -502,7 +532,52 @@ pub(crate) fn build() -> TokenStream {
     quote! {
         use pumpkin_util::version::JavaMinecraftVersion;
 
-        pub type Tag = (&'static [&'static str], &'static [u16]);
+        /// A flattened tag. The `static_*` members are the compiled-in vanilla content; always read a tag through
+        /// `names()` / `ids()` / `contains()`, which see a data pack's override of it (one relaxed load while no
+        /// data pack changed a tag).
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub struct Tag {
+            pub static_names: &'static [&'static str],
+            pub static_ids: &'static [u16],
+            /// Index into the data pack override table (`dynamic_tags`).
+            pub slot: u16,
+        }
+
+        impl Tag {
+            /// Registry ids of the members, honouring a data pack override.
+            #[inline]
+            #[must_use]
+            pub fn ids(&self) -> &'static [u16] {
+                if crate::dynamic_tags::is_active()
+                    && let Some(e) = crate::dynamic_tags::override_of(self.slot)
+                {
+                    return e.1;
+                }
+                self.static_ids
+            }
+
+            /// Member names (bare for `minecraft:`), honouring a data pack override.
+            #[inline]
+            #[must_use]
+            pub fn names(&self) -> &'static [&'static str] {
+                if crate::dynamic_tags::is_active()
+                    && let Some(e) = crate::dynamic_tags::override_of(self.slot)
+                {
+                    return e.0;
+                }
+                self.static_names
+            }
+
+            #[inline]
+            #[must_use]
+            pub fn contains(&self, id: u16) -> bool {
+                self.ids().contains(&id)
+            }
+        }
+
+        /// Unflattened definitions (`registry, tag id, raw values`) of the vanilla tags that reference other tags;
+        /// used only to re-flatten them when a data pack changes a tag they include.
+        pub static TAG_REFS: &[(RegistryKey, &str, &[&str])] = &[#(#tag_ref_entries,)*];
 
         #registry_key_enum
 
@@ -519,12 +594,18 @@ pub(crate) fn build() -> TokenStream {
 
         #[must_use]
         pub fn get_tag_values(tag_category: RegistryKey, tag: &str) -> Option<&'static [&'static str]> {
-            get_latest_map(tag_category).get(tag).map(|t| t.0).or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.0))
+            if let Some(e) = crate::dynamic_tags::lookup(tag_category as usize, tag) {
+                return Some(e.0);
+            }
+            get_latest_map(tag_category).get(tag).map(|t| t.static_names)
         }
 
         #[must_use]
         pub fn get_tag_ids(tag_category: RegistryKey, tag: &str) -> Option<&'static [u16]> {
-            get_latest_map(tag_category).get(tag).map(|t| t.1).or_else(|| crate::dynamic_tags::lookup(tag_category as usize, tag).map(|e| e.1))
+            if let Some(e) = crate::dynamic_tags::lookup(tag_category as usize, tag) {
+                return Some(e.1);
+            }
+            get_latest_map(tag_category).get(tag).map(|t| t.static_ids)
         }
 
         #[must_use]
@@ -561,7 +642,7 @@ pub(crate) fn build() -> TokenStream {
 
             #[must_use]
             fn has_tag(&self, tag: &'static Tag) -> bool {
-                tag.1.contains(&self.registry_id())
+                tag.contains(self.registry_id())
             }
 
             #[must_use]

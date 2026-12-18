@@ -82,13 +82,13 @@ fn wolf_armor_cracks(armor: &ItemStack) -> CrackinessLevel {
 /// `pale` is the priority 0 fallback. No biome matches two variants, so the pick is deterministic.
 fn wolf_variant_for_biome(biome_name: &str) -> WolfVariant {
     let bare = biome_name.strip_prefix("minecraft:").unwrap_or(biome_name);
-    if tag::WorldgenBiome::MINECRAFT_IS_JUNGLE.0.contains(&bare) {
+    if tag::WorldgenBiome::MINECRAFT_IS_JUNGLE.names().contains(&bare) {
         return WolfVariant::Rusty;
     }
-    if tag::WorldgenBiome::MINECRAFT_IS_SAVANNA.0.contains(&bare) {
+    if tag::WorldgenBiome::MINECRAFT_IS_SAVANNA.names().contains(&bare) {
         return WolfVariant::Spotted;
     }
-    if tag::WorldgenBiome::MINECRAFT_IS_BADLANDS.0.contains(&bare) {
+    if tag::WorldgenBiome::MINECRAFT_IS_BADLANDS.names().contains(&bare) {
         return WolfVariant::Striped;
     }
     match bare {

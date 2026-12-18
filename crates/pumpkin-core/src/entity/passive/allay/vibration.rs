@@ -219,14 +219,14 @@ impl GameEventListener for VibrationListener<'_> {
 
 fn is_valid_vibration(event: GameEvent, context: &GameEventContext<'_>) -> bool {
     if !tag::GameEvent::MINECRAFT_ALLAY_CAN_LISTEN
-        .0
+        .names()
         .contains(&event.name())
     {
         return false;
     }
     if let Some(source) = context.source_entity {
         let ignored_while_sneaking = tag::GameEvent::MINECRAFT_IGNORE_VIBRATIONS_SNEAKING
-            .0
+            .names()
             .contains(&event.name());
         if source.is_spectator()
             || (source.is_stepping_carefully() && ignored_while_sneaking)

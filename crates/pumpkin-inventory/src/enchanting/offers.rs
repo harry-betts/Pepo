@@ -45,7 +45,7 @@ pub fn enchantment_cost(random: &mut LegacyRand, slot: i32, bookshelves: i32, it
 /// Enchantments the table may pick from, in the order of the `in_enchanting_table` tag.
 fn table_enchantments() -> impl Iterator<Item = &'static Enchantment> {
     EnchantmentTag::MINECRAFT_IN_ENCHANTING_TABLE
-        .0
+        .names()
         .iter()
         .filter_map(|name| Enchantment::from_name(name))
 }

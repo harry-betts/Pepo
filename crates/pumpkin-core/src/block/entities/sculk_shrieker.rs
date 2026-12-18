@@ -107,7 +107,7 @@ impl GameEventListener for SculkShriekerBlockEntity {
             event,
             context,
             source_position,
-            tag::GameEvent::MINECRAFT_SHRIEKER_CAN_LISTEN.0,
+            tag::GameEvent::MINECRAFT_SHRIEKER_CAN_LISTEN.names(),
             false,
             || {
                 let (block, state_id) = world.get_block_and_state_id(&self.position);

@@ -626,7 +626,7 @@ impl pumpkin::plugin::world::Host for PluginHostState {
         Ok(
             pumpkin_data::tag::get_latest_map(pumpkin_data::tag::RegistryKey::Block)
                 .entries()
-                .filter(|(_, tag)| tag.1.contains(&block_id))
+                .filter(|(_, tag)| tag.ids().contains(&block_id))
                 .map(|(name, _)| (*name).to_string())
                 .collect(),
         )
@@ -665,7 +665,7 @@ impl pumpkin::plugin::world::Host for PluginHostState {
         Ok(
             pumpkin_data::tag::get_latest_map(pumpkin_data::tag::RegistryKey::EntityType)
                 .entries()
-                .filter(|(_, tag)| tag.1.contains(&entity_id))
+                .filter(|(_, tag)| tag.ids().contains(&entity_id))
                 .map(|(tag_name, _)| (*tag_name).to_string())
                 .collect(),
         )

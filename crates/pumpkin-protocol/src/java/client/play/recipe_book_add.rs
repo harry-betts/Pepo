@@ -169,7 +169,7 @@ pub(crate) fn resolve_item_tag(tag: &str, version: JavaMinecraftVersion) -> Opti
     let item_names =
         pumpkin_data::tag::get_registry_key_tags(version, pumpkin_data::tag::RegistryKey::Item)
             .and_then(|map| map.get(full_tag.as_ref()))
-            .map(|t| t.0)
+            .map(|t| t.names())
             .or_else(|| {
                 pumpkin_data::tag::get_tag_values(
                     pumpkin_data::tag::RegistryKey::Item,

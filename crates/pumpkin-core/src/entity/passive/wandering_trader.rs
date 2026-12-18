@@ -94,7 +94,7 @@ fn add_offers_from_dynamic_trades(
             DynamicTradeModifier::RandomDyes => apply_random_dye(rng, &mut output),
             DynamicTradeModifier::RandomPotion => {
                 if let Some(potion_name) =
-                    pumpkin_data::tag::Potion::MINECRAFT_TRADEABLE.0.choose(rng)
+                    pumpkin_data::tag::Potion::MINECRAFT_TRADEABLE.names().choose(rng)
                 {
                     apply_potion(&mut output, potion_name);
                 }

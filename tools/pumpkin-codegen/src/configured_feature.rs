@@ -1496,7 +1496,7 @@ fn value_to_block_state_provider(v: &Value) -> TokenStream {
                         |t| format!("MINECRAFT_{}", t.replace('/', "_").to_uppercase()),
                     );
                     let tag = format_ident!("{}", tag);
-                    quote! { pumpkin_data::tag::Block::#tag.1 }
+                    quote! { pumpkin_data::tag::Block::#tag.static_ids }
                 } else {
                     let block = name.strip_prefix("minecraft:").unwrap_or(name);
                     let block = format_ident!("{}", block.to_uppercase());
@@ -1889,7 +1889,7 @@ fn value_to_block_list(v: &Value) -> TokenStream {
             tag.strip_prefix("minecraft:").unwrap_or(tag).to_uppercase()
         );
         let ident = syn::Ident::new(&name, proc_macro2::Span::call_site());
-        return quote! { &pumpkin_data::tag::Block::#ident.1 };
+        return quote! { &pumpkin_data::tag::Block::#ident.static_ids };
     }
     let mut blocks = Vec::new();
     if let Some(arr) = v.as_array() {
