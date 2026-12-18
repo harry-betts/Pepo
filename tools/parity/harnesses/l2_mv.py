@@ -22,7 +22,7 @@ import lab  # noqa: E402
 NAME = "l2_mv"
 AREA = "older-protocol sessions (26.2, 26.1.2, 1.21.11): login, configuration and play packets, vanilla vs Pumpkin"
 
-VERSIONS = [("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
+VERSIONS = [("26.3", "i"), ("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
 CORE = ["login", "player_position", "level_chunk_with_light", "block_update", "system_chat", "game_event",
         "player_info_update", "set_default_spawn_position", "set_time"]
 

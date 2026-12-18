@@ -55,11 +55,11 @@ for _n in ("EVP_EncryptInit_ex", "EVP_DecryptInit_ex", "EVP_EncryptUpdate", "EVP
 
 
 class Cfb8:
-    def __init__(self, key, enc):
+    def __init__(self, key, enc, iv=None):
         self.ctx = ctypes.c_void_p(_lib.EVP_CIPHER_CTX_new())
         self.enc = enc
         init = _lib.EVP_EncryptInit_ex if enc else _lib.EVP_DecryptInit_ex
-        init(self.ctx, ctypes.c_void_p(_lib.EVP_aes_128_cfb8()), None, key, key)
+        init(self.ctx, ctypes.c_void_p(_lib.EVP_aes_128_cfb8()), None, key, key if iv is None else iv)
 
     def update(self, data):
         out = ctypes.create_string_buffer(len(data) + 16)
@@ -107,6 +107,78 @@ def server_hash(server_id, secret, pub):
     d = hashlib.sha1(server_id.encode() + secret + pub).digest()
     v = int.from_bytes(d, "big", signed=True)
     return format(v, "x") if v >= 0 else "-" + format(-v, "x")
+
+
+# ----------------------------------------------------------------------------------------------- 26.4 key exchange (X25519, HKDF, HMAC)
+# Vanilla 26.4 `SessionKeyExchange`: the server's `key` packet carries a salt and an X.509 X25519 public key; the client answers with its
+# own public key and an HMAC over the connection parameters; both derive the two AES-128-CFB8 stream keys, their IVs (from `java.util.Random`
+# seeded by the signature) and the session-server digest with HKDF-SHA256. (Vectors: crates/pumpkin-core/src/server/session_key_exchange.rs.)
+KEX_SALT = [3_195_254_534_265_565_831, 8_302_438_179_253_405_948, 6_794_457_759_077_931_664]
+X509_X25519 = bytes.fromhex("302a300506032b656e032100")
+FLAG_ENCRYPTION, FLAG_COMPRESSION = 1, 2
+
+
+def x25519(scalar, u):
+    p, a24 = 2**255 - 19, 121665
+    k = bytearray(scalar)
+    k[0] &= 248
+    k[31] &= 127
+    k[31] |= 64
+    k = int.from_bytes(k, "little")
+    x1 = int.from_bytes(u, "little") & ((1 << 255) - 1)
+    x2, z2, x3, z3, swap = 1, 0, x1, 1, 0
+    for t in reversed(range(255)):
+        kt = (k >> t) & 1
+        swap ^= kt
+        if swap:
+            x2, x3, z2, z3 = x3, x2, z3, z2
+        swap = kt
+        a, b = (x2 + z2) % p, (x2 - z2) % p
+        aa, bb = a * a % p, b * b % p
+        e = (aa - bb) % p
+        c, d = (x3 + z3) % p, (x3 - z3) % p
+        da, cb = d * a % p, c * b % p
+        x3, z3 = (da + cb) ** 2 % p, x1 * ((da - cb) ** 2) % p
+        x2, z2 = aa * bb % p, e * (aa + a24 * e) % p
+    if swap:
+        x2, x3, z2, z3 = x3, x2, z3, z2
+    return (x2 * pow(z2, p - 2, p) % p).to_bytes(32, "little")
+
+
+def _java_iv(rnd):
+    out = b""
+    for _ in range(4):
+        rnd[0] = (rnd[0] * 0x5DEECE66D + 0xB) & ((1 << 48) - 1)
+        v = rnd[0] >> 16
+        out += (v & 0xFFFFFFFF).to_bytes(4, "little")
+    return out
+
+
+def kex(server_key, salt, protocol, name, authenticate, client_private):
+    """-> (client X.509 key, signature, session-server digest, (decrypt key, decrypt iv), (encrypt key, encrypt iv))."""
+    import hmac
+    sha = hashlib.sha256
+    base = (9).to_bytes(32, "little")
+    client_key = X509_X25519 + x25519(client_private, base)
+    shared = x25519(client_private, server_key[len(X509_X25519):])
+    s8 = lambda v: v.to_bytes(8, "big", signed=True)  # noqa: E731
+    prk = hmac.new(s8(salt) + b"".join(s8(x) for x in KEX_SALT), shared, sha).digest()
+    expand = lambda label, params, n: hmac.new(prk, f"{label};{params}".encode() + b"\x01", sha).digest()[:n]  # noqa: E731
+    auth_params = f"a=server;b={name}"
+    conn = f"{auth_params};protocol={protocol}"
+    a_to_b, b_to_a = expand("a_to_b", conn, 16), expand("b_to_a", conn, 16)
+    auth_sig, integrity = expand("authenticate", auth_params, 32), expand("verify", auth_params, 32)
+    sep = b"+"
+    signature = hmac.new(integrity, sep.join([protocol.to_bytes(4, "big", signed=True), s8(salt), bytes([1 if authenticate else 2]), b"server",
+                                              server_key, name.encode(), client_key]), sha).digest()
+    digest = base64.b32hexencode(hmac.new(auth_sig, server_key + sep + client_key, sha).digest()[:25]).decode().rstrip("=")
+    h = 1
+    for b in signature:
+        h = (h * 31 + (b - 256 if b > 127 else b)) & 0xFFFFFFFF
+    seed = h - (1 << 32) if h >= 1 << 31 else h
+    rnd = [(seed ^ 0x5DEECE66D) & ((1 << 48) - 1)]
+    server_to_client, client_to_server = _java_iv(rnd), _java_iv(rnd)
+    return client_key, signature, digest, (a_to_b, server_to_client), (b_to_a, client_to_server)
 
 
 def vi(n):
@@ -315,7 +387,8 @@ def uuid_hex(name):
 
 
 def login_case(port, stub, name, mode):
-    """Run one login; -> dict of what was observed."""
+    """Run one 26.4 login; -> dict of what was observed. Packets: hello (serverbound 0), key (clientbound 1 / serverbound 1), login_finished (2),
+    setup_compression (3), apply_options (6, clientbound), options_applied (5, serverbound)."""
     r = {}
     stub.queries.clear()
     c = Conn(port)
@@ -323,12 +396,6 @@ def login_case(port, stub, name, mode):
         c.send(0, vi(PROTOCOL) + mcs("127.0.0.1") + struct.pack(">H", port) + vi(2))
         c.send(0, mcs(name) + bytes(16))
         p = c.recv()
-        while p is not None and p[0] == 3:      # D186: Pumpkin sends the compression threshold before the encryption request
-            c.threshold = Rd(p[1]).vi()
-            r["_thr"] = c.threshold
-            r["_compression_first"] = True
-            c.compress = True
-            p = c.recv()
         if p is None:
             r["hello"] = "none"
             return r
@@ -337,35 +404,32 @@ def login_case(port, stub, name, mode):
             r["text"] = Rd(p[1]).str()
             return r
         rd = Rd(p[1])
+        salt = struct.unpack(">q", rd.bytes(8))[0]
         sid = rd.str()
         pub = rd.bytes(rd.vi())
-        tok = rd.bytes(rd.vi())
         auth = rd.byte()
-        r["hello"] = {"id": p[0], "server_id": sid, "key_len": len(pub), "key_prefix": pub[:12].hex(), "token_len": len(tok), "auth": auth}
+        r["hello"] = {"id": p[0], "server_id": sid, "key_len": len(pub), "key_prefix": pub[:12].hex(), "auth": auth}
         if mode == "no_key_after_hello":
             c.send(0, mcs(name) + bytes(16))
             q = c.recv(5.0)
             r["after"] = "closed" if q is None else {"id": q[0], "text": Rd(q[1]).str() if q[0] == 0 else ""}
             return r
-        secret = os.urandom(16)
-        h = server_hash(sid, secret, pub)
+        client_key, signature, digest, (dec_key, dec_iv), (enc_key, enc_iv) = kex(pub, salt, PROTOCOL, name, bool(auth), os.urandom(32))
         if mode in ("ok", "profile_name", "profile_props", "profile_bad_textures", "proxy_ip", "bad_token", "bad_secret"):
-            stub.joined[name] = h
+            stub.joined[name] = digest
             props = ([{"name": "textures", "value": TEXTURES_OK}, {"name": "extra", "value": "eA=="}] if mode == "profile_props"
                      else [{"name": "textures", "value": "dGVzdA=="}] if mode == "profile_bad_textures" else [])
             stub.profiles[name] = (uuid_hex(name), "Aliased" if mode == "profile_name" else name, props)
         elif mode == "wrong_hash":
-            stub.joined[name] = server_hash("other", secret, pub)
+            stub.joined[name] = kex(pub, salt, PROTOCOL, "Other" + name, bool(auth), os.urandom(32))[2]
             stub.profiles[name] = (uuid_hex(name), name, [])
         elif mode == "stub_500":
-            stub.joined[name] = h
-        enc_secret = rsa_encrypt(pub, secret if mode != "bad_secret" else b"x" * 3)
-        enc_tok = rsa_encrypt(pub, tok if mode != "bad_token" else bytes(x ^ 0xFF for x in tok))
-        c.send(1, vi(len(enc_secret)) + enc_secret + vi(len(enc_tok)) + enc_tok)
-        if mode not in ("bad_token", "bad_secret"):
-            # a refused key exchange leaves the server side in plaintext: decrypting its answer with a random secret would only
-            # produce per-run garbage (packet ids differed on every run), so the disconnect text is read as plain bytes
-            c.enc, c.dec = Cfb8(secret, True), Cfb8(secret, False)
+            stub.joined[name] = digest
+        if mode == "bad_token":          # 26.4 has no verify token: a signature that does not match
+            signature = bytes([signature[0] ^ 0xFF]) + signature[1:]
+        if mode == "bad_secret":         # a client key that is not an X25519 public key
+            client_key = b"x" * len(client_key)
+        c.send(1, vi(len(client_key)) + client_key + signature)
         names = []
         while True:
             q = c.recv(8.0)
@@ -377,11 +441,16 @@ def login_case(port, stub, name, mode):
                 names.append("disconnect")
                 r["text"] = Rd(body).str()
                 break
+            if pid == 6:                 # apply_options: the keys are verified; encryption starts after our answer
+                names.append("apply_options")
+                if body[0] & FLAG_ENCRYPTION:
+                    c.send(5)
+                    c.enc, c.dec = Cfb8(enc_key, True, enc_iv), Cfb8(dec_key, False, dec_iv)
+                continue
             if pid == 3:
                 rd = Rd(body)
                 c.threshold = rd.vi()
                 r["_thr"] = c.threshold
-                c.compress = True
                 continue
             if pid == 2:
                 rd = Rd(body)
@@ -395,8 +464,10 @@ def login_case(port, stub, name, mode):
                     if rd.byte():
                         rd.str()
                     props.append(pn)
+                rd.bytes(16)             # session id
+                options = rd.byte()
                 names.append("login_finished")
-                r["profile"] = {"uuid_matches_stub": uid == uuid_hex(name), "name": nm, "props": props}
+                r["profile"] = {"uuid_matches_stub": uid == uuid_hex(name), "name": nm, "props": props, "compression_option": bool(options & FLAG_COMPRESSION)}
                 break
             names.append(f"id{pid}")
         r["packets"] = names
