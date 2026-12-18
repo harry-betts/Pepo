@@ -3028,34 +3028,39 @@ mod tests {
 
         let mut counts = super::PackContentCounts::default();
         super::load_pack_contents(&datapack_path, &mut acc, &mut counts);
-        let recipe_files = {
-            fn count(dir: &std::path::Path) -> usize {
-                std::fs::read_dir(dir).map_or(0, |entries| {
-                    entries
-                        .flatten()
-                        .map(|entry| {
-                            let path = entry.path();
-                            if path.is_dir() {
-                                count(&path)
-                            } else {
-                                usize::from(path.extension().is_some_and(|ext| ext == "json"))
-                            }
-                        })
-                        .sum()
-                })
-            }
-            count(&datapack_path.join("data/minecraft/recipe"))
-        };
+        fn count_files(dir: &std::path::Path, extension: &str) -> usize {
+            std::fs::read_dir(dir).map_or(0, |entries| {
+                entries
+                    .flatten()
+                    .map(|entry| {
+                        let path = entry.path();
+                        if path.is_dir() {
+                            count_files(&path, extension)
+                        } else {
+                            usize::from(path.extension().is_some_and(|ext| ext == extension))
+                        }
+                    })
+                    .sum()
+            })
+        }
+        let minecraft = datapack_path.join("data/minecraft");
+        let recipe_files = count_files(&minecraft.join("recipe"), "json");
+        let loot_table_files = count_files(&minecraft.join("loot_table"), "json");
+        let advancement_files = count_files(&minecraft.join("advancement"), "json");
+        let structure_files = count_files(&minecraft.join("structure"), "nbt");
         assert_eq!(counts.recipes, recipe_files, "all vanilla recipes must load");
         assert_eq!(
-            counts.loot_tables, 1473,
+            counts.loot_tables, loot_table_files,
             "all vanilla loot tables must load"
         );
         assert_eq!(
-            counts.advancements, 1919,
+            counts.advancements, advancement_files,
             "all vanilla advancements must load"
         );
-        assert_eq!(counts.structures, 1511, "all vanilla structures must load");
+        assert_eq!(
+            counts.structures, structure_files,
+            "all vanilla structures must load"
+        );
         assert_eq!(
             counts.template_pools, 245,
             "all vanilla template pools must load"
