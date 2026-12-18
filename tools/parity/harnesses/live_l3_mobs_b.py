@@ -92,7 +92,7 @@ D1_MELEE = ("D1: the summoned warden of `mob14g` spawns on a random cell within 
             "when the end-of-sniff anger reaches it (bot within 6 blocks of the cell): two vanilla samples of the identical scenario "
             "hit at ticks 305..628 (every 19) and at 306..458 + 686..920; a warden's impact sound (volume 10) is also heard by the "
             "bots of the other scenarios of the same world")
-WARDEN_EV.append(("entity.warden.attack_impact", D1_MELEE))
+WARDEN_EV_MELEE = WARDEN_EV + [("entity.warden.attack_impact", D1_MELEE)]   # only where a foreign or randomly placed warden is heard
 WARDEN_BRAIN = 'Brain:{memories:{"minecraft:dig_cooldown":{value:{},ttl:1200L}}}'
 
 
@@ -109,7 +109,7 @@ def mob14d_warden_sonic_boom_trace(S):
     S.cmd("effect give {bot:Sb} resistance 3000 1 true", tick=1)
     wd = S.summon("warden", 0.5, 0, 10.5, f"{P},{FACE},{WARDEN_BRAIN}")
     S.cmd(f"damage {dash(wd)} 1 minecraft:player_attack by {{bot:Sb}}", tick=8)
-    S.watch(bot, None, "health", events=("sound", "entity_event", "level_particles", "damage_event"), event_known=WARDEN_EV, **SND)
+    S.watch(bot, None, "health", events=("sound", "entity_event", "level_particles", "damage_event"), event_known=WARDEN_EV_MELEE, **SND)
     S.watch(bot, wd, "meta.DATA_POSE", known=D1_SNIFF, **SND)
     S.record(wd, "@target", mode="seq")
 
@@ -199,7 +199,7 @@ def mob14g_shrieker_summons_warden_trace(S):
         S.at(10 + i * 40, lambda T, X=X, Y=Y, Z=Z: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5),
                                                       T.bot(bot).use_item_on(X, Y, Z, face=1)))
     # the bot's block placement lands one tick apart between the servers (D2: client driven), which moves the whole chain
-    S.watch(bot, None, "effects.darkness", mode="shift", shift=2, events=("sound",), event_shift=3, event_known=WARDEN_EV + [("entity.warden.listening", "D1: the warden spawns on a random cell within 5 blocks of the shrieker (20 attempts); the end-of-sniff anger needs the bot within 6 blocks of it")], **SND)
+    S.watch(bot, None, "effects.darkness", mode="shift", shift=2, events=("sound",), event_shift=3, event_known=WARDEN_EV_MELEE + [("entity.warden.listening", "D1: the warden spawns on a random cell within 5 blocks of the shrieker (20 attempts); the end-of-sniff anger needs the bot within 6 blocks of it")], **SND)
     S.watch(bot, "warden#1", "present", mode="shift", shift=2)
     S.watch(bot, "warden#1", "meta.DATA_POSE", mode="shift", shift=2, known=D1_SNIFF)
 
