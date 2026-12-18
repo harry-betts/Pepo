@@ -89,8 +89,21 @@ impl CommandExecutor for FillBiomeExecutor {
                 let chunk_pos = Vector2::new(chunk_x, chunk_z);
                 // the map guard is dropped before the resolver reads the neighbours out of the same map
                 let loaded = world.level.loaded_chunks.get(&chunk_pos).map(|c| c.value().clone());
+                // a chunk that has no block resolution biomes yet is derived from its neighbours' noise cells, which a fill
+                // changes: give the neighbours theirs first so the result does not depend on the order of the fills
+                for neighbour_z in (chunk_z - 1)..=(chunk_z + 1) {
+                    for neighbour_x in (chunk_x - 1)..=(chunk_x + 1) {
+                        let neighbour = world
+                            .level
+                            .loaded_chunks
+                            .get(&Vector2::new(neighbour_x, neighbour_z))
+                            .map(|c| c.value().clone());
+                        if let Some(neighbour) = neighbour {
+                            ensure_block_biomes(&neighbour, &world.level.loaded_chunks, zoom_seed);
+                        }
+                    }
+                }
                 let result = loaded.as_ref().map(|chunk| {
-                    ensure_block_biomes(chunk, &world.level.loaded_chunks, zoom_seed);
                     let chunk_min_y = chunk.section.min_y;
                     let chunk_max_y = chunk_min_y + (chunk.section.count as i32) * 16 - 1;
                     let (x0, x1) = (min_x.max(chunk_x << 4), max_x.min((chunk_x << 4) + 15));
