@@ -1928,4 +1928,101 @@ mod tests {
                 .id
         );
     }
+
+    fn chunk_with_ticks() -> crate::chunk::ChunkData {
+        use crate::chunk::ChunkData;
+        use crate::tick::{ScheduledTick, TickPriority};
+
+        let bytes = test_chunk(vec![test_section(0, "minecraft:stone", true)]).write();
+        let chunk = ChunkData::from_bytes(&bytes, Vector2::new(0, 0)).expect("chunk parses");
+        for (delay, x) in [(5u32, 1), (4000, 2)] {
+            chunk.block_ticks.schedule_tick(
+                &ScheduledTick {
+                    delay,
+                    priority: TickPriority::Normal,
+                    position: BlockPos::new(x, 3, 4),
+                    value: &Block::STONE,
+                },
+                0,
+            );
+        }
+        chunk.fluid_ticks.schedule_tick(
+            &ScheduledTick {
+                delay: 70_000,
+                priority: TickPriority::High,
+                position: BlockPos::new(5, 6, 7),
+                value: &Fluid::WATER,
+            },
+            0,
+        );
+        chunk
+    }
+
+    fn tick_summary<T: std::hash::Hash + Eq>(
+        ticks: Vec<crate::tick::ScheduledTick<&T>>,
+    ) -> Vec<(u32, i32, i32, i32)> {
+        ticks
+            .iter()
+            .map(|t| (t.delay, t.position.0.x, t.position.0.y, t.position.0.z))
+            .collect()
+    }
+
+    #[test]
+    fn pump_chunk_v2_round_trips_long_tick_delays() {
+        use crate::chunk::ChunkData;
+
+        let chunk = chunk_with_ticks();
+        let bytes = chunk.internal_to_pump_bytes();
+        assert_eq!(bytes[4], 2, "writer emits pump chunk version 2");
+        let loaded = ChunkData::internal_from_pump_bytes(&bytes, Vector2::new(0, 0))
+            .expect("v2 pump chunk loads");
+        assert_eq!(
+            tick_summary(loaded.block_ticks.to_vec()),
+            vec![(5, 1, 3, 4), (4000, 2, 3, 4)]
+        );
+        assert_eq!(
+            tick_summary(loaded.fluid_ticks.to_vec()),
+            vec![(70_000, 5, 6, 7)]
+        );
+    }
+
+    #[test]
+    fn pump_chunk_v1_with_u8_tick_delays_still_loads() {
+        use crate::chunk::ChunkData;
+
+        // a v1 chunk only differs in the tick records (u8 delay), so rewrite the v2 records of a short-delay chunk
+        let bytes = test_chunk(vec![test_section(0, "minecraft:stone", true)]).write();
+        let chunk = ChunkData::from_bytes(&bytes, Vector2::new(0, 0)).expect("chunk parses");
+        chunk.block_ticks.schedule_tick(
+            &crate::tick::ScheduledTick {
+                delay: 7,
+                priority: crate::tick::TickPriority::Normal,
+                position: BlockPos::new(1, 2, 3),
+                value: &Block::STONE,
+            },
+            0,
+        );
+        let v2 = chunk.internal_to_pump_bytes().to_vec();
+        // block tick count (1) + position (1, 2, 3) + delay u32 (7)
+        let mut needle = Vec::new();
+        for v in [1u32, 1, 2, 3, 7] {
+            needle.extend_from_slice(&v.to_be_bytes());
+        }
+        let at = v2
+            .windows(needle.len())
+            .position(|w| w == needle.as_slice())
+            .expect("tick record found");
+        let delay_at = at + 16;
+        let mut v1 = v2[..delay_at].to_vec();
+        v1.push(7);
+        v1.extend_from_slice(&v2[delay_at + 4..]);
+        v1[4] = 1;
+        let loaded = ChunkData::internal_from_pump_bytes(&v1, Vector2::new(0, 0))
+            .expect("v1 pump chunk loads");
+        assert_eq!(tick_summary(loaded.block_ticks.to_vec()), vec![(7, 1, 2, 3)]);
+        assert_eq!(
+            loaded.section.get_block_absolute_y(0, 0, 0),
+            Some(Block::STONE.default_state.id)
+        );
+    }
 }
