@@ -172,7 +172,7 @@ def save04_light_after_reload(S):
     S.bot("Sl", 0.5, 0, 0.5)
     X, Y, Z = S.abs(0, 0, 100)
     S.setup.append(f"forceload add {X} {Z}")
-    S.setup.append(f"forceload add {X + 8} {Z}")  # spots dx >= 8 are in the next chunk: vanilla counts the border ring of a forced chunk as loaded, Pumpkin only holds the forced chunks (D20)
+    S.setup.append(f"forceload add {X + 8} {Z}")  # spots dx >= 8 are in the next chunk: the border ring of a forced chunk counts as loaded on both servers (D20, `forceload_ring`)
     S.cmd(f"fill {X - 2} {Y - 1} {Z - 2} {X + 18} {Y - 1} {Z + 6} minecraft:stone", tick=0)
     S.cmd(f"fill {X - 2} {Y} {Z - 2} {X + 18} {Y + 6} {Z + 6} minecraft:air", tick=0)
     S.cmd(f"setblock {X} {Y} {Z} minecraft:torch", tick=1)
