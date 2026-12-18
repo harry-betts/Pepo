@@ -24,8 +24,9 @@ impl<S: CommandSource> ArgumentType<S> for TemplateNameArgumentType {
         builder: SuggestionsBuilder,
     ) -> Suggestions {
         let names = pumpkin_world::generation::structure::template::all_template_names();
+        // The templates of Pumpkin's own `pumpkin-unit-test` pack are not offered (vanilla has none, D54).
         builder
-            .filter_and_suggest_iter(names.iter().map(|n| {
+            .filter_and_suggest_iter(names.iter().filter(|n| !n.starts_with("pumpkin:")).map(|n| {
                 if n.contains(':') {
                     (*n).to_string()
                 } else {
