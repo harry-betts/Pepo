@@ -41,13 +41,13 @@ def root_list(case):
 
 
 # Narrow documented exclusions (DEVIATIONS D131, D132), counted in every run: the oracle stub's recipe manager lacks the 24 isSpecial recipes
-# and its predicate registry parse; `max_minecart_speed` is only a feature-flagged rule of the all-flags oracle (D32).
+# and its predicate registry parse, and its feature flags are all on (`datapack enable ` lists the three experimental feature packs a real server hides); `max_minecart_speed` is only a feature-flagged rule of the all-flags oracle (D32).
 # The live equivalents (`live_l1_extra3` `cmd03c_recipe_predicate_suggestions`, CMD-03c) compare these against a real vanilla server.
 
 
 def stub_limited(case):
     import re
-    return re.fullmatch(r"(recipe (give|take) @s( \S*)?|execute (if|unless) predicate foo:bar |gamerule( \S*)?)", case.lstrip("/")) is not None
+    return re.fullmatch(r"(recipe (give|take) (@s|1)( \S*)?|datapack enable |execute (if|unless) predicate foo:bar |gamerule( \S*)?)", case.lstrip("/")) is not None
 
 
 def excluded(case):
