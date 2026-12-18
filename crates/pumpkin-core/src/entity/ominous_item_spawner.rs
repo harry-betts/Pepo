@@ -55,15 +55,23 @@ impl OminousItemSpawnerEntity {
         if item.is_empty() {
             return;
         }
-        let item_entity = Arc::new(ItemEntity::new(
-            Entity::new(
-                world.clone(),
-                self.entity.pos.load(),
-                &pumpkin_data::entity::EntityType::ITEM,
-            ),
-            item,
-        ));
-        world.spawn_entity(item_entity);
+        // Vanilla `spawnItem`: a projectile item is shot (`spawnProjectile`), anything else dropped as an item entity.
+        if !crate::block::blocks::redstone::dispenser::shoot_projectile_item_down(
+            &world,
+            &item,
+            self.entity.pos.load(),
+            &self.entity,
+        ) {
+            let item_entity = Arc::new(ItemEntity::new(
+                Entity::new(
+                    world.clone(),
+                    self.entity.pos.load(),
+                    &pumpkin_data::entity::EntityType::ITEM,
+                ),
+                item,
+            ));
+            world.spawn_entity(item_entity);
+        }
         world.sync_world_event(
             WorldEvent::ParticlesTrialSpawnerSpawnItem,
             self.entity.block_pos.load(),

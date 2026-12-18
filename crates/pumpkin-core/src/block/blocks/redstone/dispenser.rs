@@ -127,6 +127,163 @@ pub fn spawn_item_like_dispenser(world: &Arc<World>, stack: ItemStack, speed: f6
     world.spawn_entity(Arc::new(ItemEntity::new_with_velocity(entity, stack, velocity, 0)));
 }
 
+/// Vanilla `OminousItemSpawner.spawnProjectile` (`ProjectileItem.asProjectile` at `position`, then
+/// `Projectile.spawnProjectileUsingShoot` straight down with the item's `shoot_projectile` power and uncertainty): shoots a projectile item
+/// owned by `owner`, playing the behaviour's own launch sound at `position` (the default sound belongs to dispensers only).
+/// Returns false when the item is no projectile item.
+pub fn shoot_projectile_item_down(
+    world: &Arc<World>,
+    item: &ItemStack,
+    position: Vector3<f64>,
+    owner: &Entity,
+) -> bool {
+    let down = Vector3::new(0.0, -1.0, 0.0);
+    let id = item.item.id;
+    let one = item.copy_with_count(1);
+    let new_entity = |entity_type: &'static EntityType| Entity::new(world.clone(), position, entity_type);
+    let fire_direction = || {
+        Vector3::new(
+            triangle(&mut rng(), down.x, 0.114_850_000_000_000_01),
+            triangle(&mut rng(), down.y, 0.114_850_000_000_000_01),
+            triangle(&mut rng(), down.z, 0.114_850_000_000_000_01),
+        )
+        .normalize()
+    };
+    let behavior;
+    let projectile: Arc<dyn EntityBase>;
+    let config = |name: &str| shoot_projectile(name).unwrap_or(&DEFAULT_PROJECTILE);
+    if [Item::ARROW.id, Item::TIPPED_ARROW.id, Item::SPECTRAL_ARROW.id].contains(&id) {
+        behavior = "default_projectile";
+        let arrow = ArrowEntity::new_with_item(
+            new_entity(ArrowEntity::entity_type_for_item(one.item)),
+            Some(owner),
+            &one,
+            ArrowPickup::Allowed,
+        );
+        let c = config(behavior);
+        arrow.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(arrow);
+    } else if id == Item::SNOWBALL.id {
+        behavior = "default_projectile";
+        let snowball = SnowballEntity::new(new_entity(&EntityType::SNOWBALL));
+        snowball.thrown.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        snowball.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(snowball);
+    } else if id == Item::ICE_BALL.id {
+        behavior = "default_projectile";
+        let ice_ball = IceBallEntity::new(new_entity(&EntityType::ICE_BALL));
+        ice_ball.set_item_stack(one);
+        ice_ball.thrown.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        ice_ball.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(ice_ball);
+    } else if [Item::EGG.id, Item::BLUE_EGG.id, Item::BROWN_EGG.id].contains(&id) {
+        behavior = "default_projectile";
+        let egg = EggEntity::new(new_entity(&EntityType::EGG));
+        egg.set_item_stack(one);
+        egg.thrown.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        egg.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(egg);
+    } else if id == Item::SPLASH_POTION.id {
+        behavior = "thrown_potion";
+        let potion = SplashPotionEntity::new(new_entity(&EntityType::SPLASH_POTION));
+        potion.set_item_stack(one);
+        potion.thrown.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        potion.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(potion);
+    } else if id == Item::LINGERING_POTION.id {
+        behavior = "thrown_potion";
+        let potion = LingeringPotionEntity::new(new_entity(&EntityType::LINGERING_POTION));
+        potion.set_item_stack(one);
+        potion.thrown.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        potion.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(potion);
+    } else if id == Item::EXPERIENCE_BOTTLE.id {
+        behavior = "thrown_potion";
+        let bottle = ExperienceBottleEntity::new(new_entity(&EntityType::EXPERIENCE_BOTTLE));
+        bottle.set_item_stack(one);
+        bottle.thrown.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        bottle.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(bottle);
+    } else if id == Item::FIRE_CHARGE.id {
+        behavior = "fire_charge";
+        let fireball = SmallFireballEntity::new(new_entity(&EntityType::SMALL_FIREBALL));
+        fireball.thrown.owner.set_owner(Some(owner));
+        let dir = fire_direction();
+        fireball.get_entity().set_velocity(dir);
+        fireball.get_entity().set_rotation(
+            dir.x.atan2(dir.z) as f32 * 57.295_776,
+            dir.y.atan2(dir.horizontal_length()) as f32 * 57.295_776,
+        );
+        projectile = Arc::new(fireball);
+    } else if id == Item::WIND_CHARGE.id {
+        behavior = "wind_charge";
+        let thrown = ThrownItemEntity {
+            entity: new_entity(&EntityType::WIND_CHARGE),
+            owner: ProjectileOwner::new(Some(owner)),
+            collides_with_projectiles: false,
+            has_hit: AtomicBool::new(false),
+            gravity: WIND_CHARGE_GRAVITY,
+        };
+        let c = config(behavior);
+        thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(WindChargeEntity::new_normal(thrown));
+    } else if id == Item::FIREWORK_ROCKET.id {
+        behavior = "firework_rocket";
+        let rocket = FireworkRocketEntity::new_with_stack(new_entity(&EntityType::FIREWORK_ROCKET), one);
+        rocket.set_shot_at_angle(true);
+        rocket.entity.owner.set_owner(Some(owner));
+        let c = config(behavior);
+        let deviation = 0.017_227_5 * f64::from(c.uncertainty);
+        let velocity = down
+            .normalize()
+            .add_raw(
+                triangle(&mut rng(), 0.0, deviation),
+                triangle(&mut rng(), 0.0, deviation),
+                triangle(&mut rng(), 0.0, deviation),
+            )
+            .multiply(f64::from(c.power), f64::from(c.power), f64::from(c.power));
+        rocket.get_entity().set_velocity(velocity);
+        rocket.get_entity().set_rotation(
+            velocity.x.atan2(velocity.z) as f32 * 57.295_776,
+            velocity.y.atan2(velocity.horizontal_length()) as f32 * 57.295_776,
+        );
+        projectile = Arc::new(rocket);
+    } else if id == Item::TRIDENT.id {
+        behavior = "default_projectile";
+        let trident = crate::entity::projectile::trident::TridentEntity::new(new_entity(&EntityType::TRIDENT), Some(owner));
+        *trident
+            .item_stack
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = one;
+        trident
+            .pickup
+            .store(ArrowPickup::Allowed.to_byte(), std::sync::atomic::Ordering::Relaxed);
+        let c = config(behavior);
+        trident.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
+        projectile = Arc::new(trident);
+    } else {
+        return false;
+    }
+    if let Some(sound) = config(behavior).sound.as_ref() {
+        let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
+        world.play_sound_fine(
+            sound.sound,
+            SoundCategory::Neutral,
+            &position,
+            sound.volume.get(&mut random),
+            sound.pitch.get(&mut random),
+        );
+    }
+    world.spawn_entity(projectile);
+    true
+}
+
 struct DispenseContext<'a> {
     world: &'a Arc<World>,
     position: &'a BlockPos,
