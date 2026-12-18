@@ -196,6 +196,27 @@ fn get_chest_comparator_output(args: &GetComparatorOutputArgs<'_>) -> Option<u8>
     }
 }
 
+/// Vanilla `DoubleBlockCombiner.combineWithNeigbour`: the neighbour of the chest (`props`) at `pos` towards `direction` is its other
+/// half when it is the same block, not single, of the other type, facing the same way, and has a block entity.
+pub(crate) fn is_double_chest_partner(
+    world: &World,
+    block: &Block,
+    pos: &BlockPos,
+    props: &ChestLikeProperties,
+    direction: HorizontalFacing,
+) -> bool {
+    let neighbor_pos = pos.offset(direction.to_offset());
+    let neighbor_state = world.get_block_state_id(&neighbor_pos);
+    if Block::from_state_id(neighbor_state).id != block.id {
+        return false;
+    }
+    let neighbor = ChestLikeProperties::from_state_id(neighbor_state);
+    neighbor.r#type != ChestType::Single
+        && neighbor.r#type != props.r#type
+        && neighbor.facing == props.facing
+        && world.get_block_entity(&neighbor_pos).is_some()
+}
+
 /// Returns a screen handler factory for opening a chest or double chest inventory.
 ///
 /// Vanilla order (`ChestBlock.getMenuProvider` / `ChestBlock$2$1.createMenu`): a blocked half yields no menu at all,
@@ -215,6 +236,11 @@ fn get_chest_screen_handler_factory(
         ChestType::Left => Some(chest_props.facing.rotate_clockwise()),
         ChestType::Right => Some(chest_props.facing.rotate_counter_clockwise()),
     };
+
+    // Vanilla `DoubleBlockCombiner.combineWithNeigbour`: a half whose neighbour is no valid partner is a single chest.
+    let connected_towards = connected_towards.filter(|direction| {
+        is_double_chest_partner(args.world, args.block, args.position, &chest_props, *direction)
+    });
 
     let first_inventory = first_chest.clone().and_then(BlockEntity::get_inventory)?;
 

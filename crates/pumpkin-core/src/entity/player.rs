@@ -4669,7 +4669,9 @@ impl Player {
             ChestType::Left => props.facing.rotate_clockwise(),
             ChestType::Right => props.facing.rotate_counter_clockwise(),
         };
-        Some(pos.offset(towards.to_offset()))
+        let block = world.get_block(pos);
+        crate::block::blocks::chests::is_double_chest_partner(&world, block, pos, &props, towards)
+            .then(|| pos.offset(towards.to_offset()))
     }
 
     /// Vanilla `ContainerEntity.isChestVehicleStillValid`: not removed and within the entity
