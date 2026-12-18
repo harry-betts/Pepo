@@ -65,6 +65,16 @@ impl ArgumentType<CommandSource> for ResourceKeyArgument {
                 TextComponent::text(self.0.to_string()),
             ));
         }
+        if self.0 == ADVANCEMENT_REGISTRY
+            && !pumpkin_command::resource_lookup::resource_known("advancement", &identifier.to_string())
+        {
+            // 26.4 reads advancements with a `ResourceArgument`: unknown ids fail at parse time
+            return Err(ERROR_RESOURCE_NOT_FOUND.create(
+                reader,
+                TextComponent::text(identifier.to_string()),
+                TextComponent::text(self.0.to_string()),
+            ));
+        }
         Ok(ResourceKey::new(self.0.clone(), identifier))
     }
 

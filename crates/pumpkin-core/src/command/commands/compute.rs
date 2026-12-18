@@ -72,6 +72,11 @@ impl TargetType {
     }
 }
 
+const ERROR_NO_SUCH_PROVIDER: CommandErrorType<2> = CommandErrorType::new(
+    translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+    translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+);
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ProviderArg {
     Number(f64),
@@ -79,7 +84,9 @@ pub enum ProviderArg {
     Id(Identifier),
 }
 
-pub struct ProviderArgumentType;
+/// A number provider: an id of the context int (`false`) or float (`true`) provider registry, or an inline SNBT
+/// definition. Vanilla's `ResourceOrIdArgument` rejects an id the registry lacks (a bare number included) while parsing.
+pub struct ProviderArgumentType(pub bool);
 
 impl ArgumentType<CommandSource> for ProviderArgumentType {
     type Item = ProviderArg;
@@ -93,18 +100,15 @@ impl ArgumentType<CommandSource> for ProviderArgumentType {
             }
         }
 
-        let start = reader.cursor();
-        if let Ok(num) = reader.read_double() {
-            let is_word = reader
-                .peek()
-                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == ':');
-            if !is_word {
-                return Ok(ProviderArg::Number(num));
-            }
-        }
-        reader.set_cursor(start);
-
         let id = Identifier::from_reader(reader)?;
+        let registry = if self.0 { "context_float_provider" } else { "context_int_provider" };
+        if !pumpkin_command::resource_lookup::resource_known(registry, &id.to_string()) {
+            return Err(ERROR_NO_SUCH_PROVIDER.create(
+                reader,
+                TextComponent::text(id.to_string()),
+                TextComponent::text(format!("minecraft:{registry}")),
+            ));
+        }
         Ok(ProviderArg::Id(id))
     }
 
@@ -1204,7 +1208,7 @@ where
                 argument(
                     ARG_INT_PROVIDER,
                     ClientParsed::new(
-                        ProviderArgumentType,
+                        ProviderArgumentType(false),
                         JavaClientArgumentType::ContextIntProvider {
                             context: target_type.context_key_set(),
                         },
@@ -1219,7 +1223,7 @@ where
                 argument(
                     ARG_FLOAT_PROVIDER,
                     ClientParsed::new(
-                        ProviderArgumentType,
+                        ProviderArgumentType(true),
                         JavaClientArgumentType::ContextFloatProvider {
                             context: target_type.context_key_set(),
                         },
@@ -1238,7 +1242,7 @@ fn add_provider_nodes<B: ArgumentBuilder>(builder: B, target_type: TargetType) -
                 argument(
                     ARG_INT_PROVIDER,
                     ClientParsed::new(
-                        ProviderArgumentType,
+                        ProviderArgumentType(false),
                         JavaClientArgumentType::ContextIntProvider {
                             context: target_type.context_key_set(),
                         },
@@ -1253,7 +1257,7 @@ fn add_provider_nodes<B: ArgumentBuilder>(builder: B, target_type: TargetType) -
                 argument(
                     ARG_FLOAT_PROVIDER,
                     ClientParsed::new(
-                        ProviderArgumentType,
+                        ProviderArgumentType(true),
                         JavaClientArgumentType::ContextFloatProvider {
                             context: target_type.context_key_set(),
                         },

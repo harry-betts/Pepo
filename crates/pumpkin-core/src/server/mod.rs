@@ -431,6 +431,10 @@ impl Server {
             available_update: std::sync::OnceLock::new(),
         };
         let server = Arc::new(server);
+        crate::command::registry_lookup::install(
+            server.datapack_manager.clone(),
+            server.recipe_manager.clone(),
+        );
 
         // Fetch / generate keys in background tasks to avoid blocking startup
         let server_clone = server.clone();

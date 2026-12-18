@@ -91,7 +91,7 @@ fn finish_take(context: &CommandContext, tracker: RecipeTracker) -> CommandExecu
     )
 }
 
-fn get_recipe_id(recipe: &DynamicRecipe) -> String {
+pub(crate) fn get_recipe_id(recipe: &DynamicRecipe) -> String {
     recipe.recipe_id().map_or_else(
         || match recipe {
             DynamicRecipe::Crafting(
@@ -438,7 +438,8 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             "recipe",
                             RegistryIdArgumentType::resource_key(Identifier::vanilla_static(
                                 "recipe",
-                            )),
+                            ))
+                            .checked("recipe", false),
                         )
                         .suggests(RecipeSuggestionProvider)
                         .executes(RecipeGiveExecutor { all: false }),
@@ -454,7 +455,8 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                             "recipe",
                             RegistryIdArgumentType::resource_key(Identifier::vanilla_static(
                                 "recipe",
-                            )),
+                            ))
+                            .checked("recipe", false),
                         )
                         .suggests(RecipeSuggestionProvider)
                         .executes(RecipeTakeExecutor { all: false }),

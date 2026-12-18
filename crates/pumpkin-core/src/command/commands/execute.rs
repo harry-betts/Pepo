@@ -19,7 +19,7 @@ use crate::command::argument_builder::{
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
 use crate::command::argument_types::block_predicate::BlockPredicateArgumentType;
 use crate::command::argument_types::client_parsed::{
-    ClientParsed, EnumNameArgumentType, IdStringArgumentType, ResourceOrIdStringArgumentType,
+    ClientParsed, EnumNameArgumentType, IdStringArgumentType, CheckedResourceOrIdArgumentType,
 };
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::rotation::RotationArgumentType;
@@ -1711,7 +1711,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         argument(
                             "predicate",
                             ClientParsed::new(
-                                ResourceOrIdStringArgumentType,
+                                CheckedResourceOrIdArgumentType("predicate"),
                                 JavaClientArgumentType::LootPredicate {
                                     context: pumpkin_data::command_registry::context_key_set::COMMAND_PREDICATE,
                                 },
@@ -2031,7 +2031,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                         argument(
                             "predicate",
                             ClientParsed::new(
-                                ResourceOrIdStringArgumentType,
+                                CheckedResourceOrIdArgumentType("predicate"),
                                 JavaClientArgumentType::LootPredicate {
                                     context: pumpkin_data::command_registry::context_key_set::COMMAND_PREDICATE,
                                 },

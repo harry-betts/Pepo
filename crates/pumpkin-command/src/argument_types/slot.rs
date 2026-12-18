@@ -20,6 +20,11 @@ pub const ONLY_SINGLE_SLOT_ALLOWED_ERROR_TYPE: CommandErrorType<1> = CommandErro
     translation::java::SLOT_ONLY_SINGLE_ALLOWED,
 );
 
+static ERROR_UNKNOWN_SLOT_SOURCE: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMAND_EXCEPTION,
+    translation::java::COMMAND_EXCEPTION,
+);
+
 pub struct SlotArgumentType;
 
 impl<S: crate::source::CommandSource> ArgumentType<S> for SlotArgumentType {
@@ -84,6 +89,17 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for SlotsArgumentType {
         if reader.peek().is_some_and(is_identifier_char) {
             while reader.peek().is_some_and(is_identifier_char) {
                 reader.skip();
+            }
+            // vanilla resolves the id against the slot source registry while parsing
+            let id = &reader.string()[start..reader.cursor()];
+            let id = if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") };
+            if !crate::resource_lookup::resource_known("slot_source", &id) {
+                return Err(ERROR_UNKNOWN_SLOT_SOURCE.create(
+                    reader,
+                    TextComponent::text(format!(
+                        "Unknown element {id} in registry minecraft:slot_source"
+                    )),
+                ));
             }
             return Ok(&[]);
         }

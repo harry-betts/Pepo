@@ -13,7 +13,7 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, ResourceOrIdStringArgumentType};
+use crate::command::argument_types::client_parsed::{ClientParsed, CheckedResourceOrIdArgumentType};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
@@ -1011,7 +1011,7 @@ fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgu
         argument(
             "modifier",
             ClientParsed::new(
-                ResourceOrIdStringArgumentType,
+                CheckedResourceOrIdArgumentType("item_modifier"),
                 JavaClientArgumentType::LootModifier {
                 context: context_key_set::COMMAND_MODIFIER,
             },
@@ -1045,7 +1045,7 @@ fn item_modifier_argument(target_entity: bool) -> RequiredArgumentBuilder {
     argument(
         "modifier",
         ClientParsed::new(
-            ResourceOrIdStringArgumentType,
+            CheckedResourceOrIdArgumentType("item_modifier"),
             JavaClientArgumentType::LootModifier {
                 context: context_key_set::COMMAND_MODIFIER,
             },
@@ -1105,7 +1105,7 @@ fn item_set_from_node(
         argument(
             "modifier",
             ClientParsed::new(
-                ResourceOrIdStringArgumentType,
+                CheckedResourceOrIdArgumentType("item_modifier"),
                 JavaClientArgumentType::LootModifier {
                 context: context_key_set::COMMAND_MODIFIER,
             },

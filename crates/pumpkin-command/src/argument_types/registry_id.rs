@@ -28,6 +28,8 @@ pub struct RegistryIdArgumentType {
     known: Option<(&'static str, &'static [&'static str])>,
     /// Validate against `names()` with `argument.resource_or_id.no_such_element` (vanilla `ResourceOrIdArgument`).
     strict_names: Option<&'static str>,
+    /// Registry checked through the server's installed lookup (see [`crate::resource_lookup`]) and the error to raise.
+    lookup: Option<(&'static str, bool)>,
 }
 
 static ERROR_NO_SUCH_ELEMENT: CommandErrorType<2> = CommandErrorType::new(
@@ -44,6 +46,7 @@ impl RegistryIdArgumentType {
             examples: &["foo", "foo:bar"],
             known: None,
             strict_names: None,
+            lookup: None,
         }
     }
 
@@ -55,6 +58,14 @@ impl RegistryIdArgumentType {
         ids: &'static [&'static str],
     ) -> Self {
         self.known = Some((registry, ids));
+        self
+    }
+
+    /// Reject ids the server's registry lookup does not know at parse time: `argument.resource.not_found`
+    /// (`ResourceArgument`), or `argument.resource_or_id.no_such_element` when `or_id`.
+    #[must_use]
+    pub const fn checked(mut self, registry: &'static str, or_id: bool) -> Self {
+        self.lookup = Some((registry, or_id));
         self
     }
 
@@ -78,6 +89,7 @@ impl RegistryIdArgumentType {
             examples,
             known: None,
             strict_names: None,
+            lookup: None,
         }
     }
 
@@ -112,6 +124,7 @@ impl RegistryIdArgumentType {
             },
             &["minecraft:village_plains", "minecraft:ancient_city"],
         )
+        .checked("worldgen/structure", false)
     }
 
     /// Configured features, as `/place feature` takes them.
@@ -143,6 +156,16 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for RegistryIdArgumentType
                 reader,
                 pumpkin_util::text::TextComponent::text(id.to_string()),
                 pumpkin_util::text::TextComponent::text(registry),
+            ));
+        }
+        if let Some((registry, or_id)) = self.lookup
+            && !crate::resource_lookup::resource_known(registry, &id.to_string())
+        {
+            let error = if or_id { &ERROR_NO_SUCH_ELEMENT } else { &ERROR_UNKNOWN_RESOURCE };
+            return Err(error.create(
+                reader,
+                pumpkin_util::text::TextComponent::text(id.to_string()),
+                pumpkin_util::text::TextComponent::text(format!("minecraft:{registry}")),
             ));
         }
         if let (Some(registry), Some(names)) = (self.strict_names, self.names)

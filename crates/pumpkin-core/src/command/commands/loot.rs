@@ -17,7 +17,7 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, ResourceOrIdStringArgumentType};
+use crate::command::argument_types::client_parsed::{ClientParsed, CheckedResourceOrIdArgumentType};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
@@ -670,7 +670,7 @@ fn add_sources(target: Target) -> Vec<LiteralArgumentBuilder> {
             argument(
                 "loot_table",
                 ClientParsed::new(
-                    ResourceOrIdStringArgumentType,
+                    CheckedResourceOrIdArgumentType("loot_table"),
                     JavaClientArgumentType::LootTable {
                         context: context_key_set::FISHING,
                     },
@@ -711,7 +711,7 @@ fn add_sources(target: Target) -> Vec<LiteralArgumentBuilder> {
             argument(
                 "loot_table",
                 ClientParsed::new(
-                    ResourceOrIdStringArgumentType,
+                    CheckedResourceOrIdArgumentType("loot_table"),
                     JavaClientArgumentType::LootTable {
                         context: context_key_set::CHEST,
                     },
