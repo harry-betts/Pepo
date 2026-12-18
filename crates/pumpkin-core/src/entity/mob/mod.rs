@@ -2031,6 +2031,11 @@ pub trait Mob: EntityBase + Send + Sync {
         true
     }
 
+    /// Vanilla `Entity.ignoreExplosion` of a mob (`Warden`: while digging or emerging).
+    fn mob_ignores_explosion(&self) -> bool {
+        false
+    }
+
     fn pushes_entities(&self) -> bool {
         true
     }
@@ -3191,6 +3196,10 @@ impl<T: Mob + Send + 'static> EntityBase for T {
 
     fn is_pushed_by_fluids(&self) -> bool {
         self.mob_is_pushed_by_fluids()
+    }
+
+    fn is_immune_to_explosion(&self) -> bool {
+        self.mob_ignores_explosion()
     }
 
     fn sound_source(&self) -> SoundCategory {
