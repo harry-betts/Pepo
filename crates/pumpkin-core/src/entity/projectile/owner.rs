@@ -119,9 +119,20 @@ pub struct ProjectileOwner {
     has_been_shot: AtomicBool,
     /// Vanilla `Projectile.lastDeflectedBy`: entity id of the last deflector.
     last_deflected_by: AtomicCell<Option<i32>>,
+    /// Vanilla `Projectile.canBreak`: the adventure mode block predicate in the entity data (`can_break`), kept as raw NBT.
+    can_break: Mutex<Option<pumpkin_nbt::tag::NbtTag>>,
 }
 
 impl ProjectileOwner {
+    /// The `can_break` block predicate of the projectile's entity data.
+    #[must_use]
+    pub fn can_break(&self) -> Option<pumpkin_nbt::tag::NbtTag> {
+        self.can_break
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     #[must_use]
     pub const fn none() -> Self {
         Self {
@@ -129,6 +140,7 @@ impl ProjectileOwner {
             left_owner: AtomicBool::new(false),
             has_been_shot: AtomicBool::new(false),
             last_deflected_by: AtomicCell::new(None),
+            can_break: Mutex::new(None),
         }
     }
 
@@ -139,6 +151,7 @@ impl ProjectileOwner {
             left_owner: AtomicBool::new(false),
             has_been_shot: AtomicBool::new(false),
             last_deflected_by: AtomicCell::new(None),
+            can_break: Mutex::new(None),
         }
     }
 
@@ -232,6 +245,14 @@ impl ProjectileOwner {
         }
         // vanilla `Projectile.addAdditionalSaveData`: `HasBeenShot` is always written
         nbt.put_bool("HasBeenShot", self.has_been_shot.load(Relaxed));
+        if let Some(can_break) = self.can_break() {
+            // `AdventureModePredicate.CODEC` writes a single predicate as a compound, several as a list
+            let written = match can_break {
+                pumpkin_nbt::tag::NbtTag::List(mut list) if list.len() == 1 => list.remove(0),
+                other => other,
+            };
+            nbt.put("can_break", written);
+        }
     }
 
     /// Updates only the keys present, so a partial read keeps the rest.
@@ -244,6 +265,9 @@ impl ProjectileOwner {
         if let Some(shot) = nbt.get_bool("HasBeenShot") {
             self.has_been_shot.store(shot, Relaxed);
         }
+        if let Some(can_break) = nbt.get("can_break") {
+            *self.can_break.lock().unwrap_or_else(PoisonError::into_inner) = Some(can_break.clone());
+        }
     }
 
     /// Resets the removed keys to vanilla's defaults.
@@ -253,6 +277,7 @@ impl ProjectileOwner {
                 "Owner" => self.owner.clear(),
                 "LeftOwner" => self.left_owner.store(false, Relaxed),
                 "HasBeenShot" => self.has_been_shot.store(false, Relaxed),
+                "can_break" => *self.can_break.lock().unwrap_or_else(PoisonError::into_inner) = None,
                 _ => {}
             }
         }

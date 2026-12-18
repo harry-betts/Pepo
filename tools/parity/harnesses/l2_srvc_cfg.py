@@ -600,9 +600,11 @@ ROWS = {"SRVC-02": ("opl1.", "misc.levelname"), "SRVC-03": ("opl1.", "opl2.", "o
 
 
 def _help_line(v):
-    """A `/help` usage line with its alternatives sorted: vanilla lists them in registration order, and for `/gamerule` in the order of a
-    `HashMap` (different on every run: the three vanilla boots here disagree with each other), so only the set of alternatives is compared."""
-    return re.sub(r"[(\[]([^()\[\]]*\|[^()\[\]]*)[)\]]", lambda m: m.group(0)[0] + "|".join(sorted(m.group(1).split("|"))) + m.group(0)[-1], v)
+    """A `/help` usage line; the alternatives of `/gamerule` are sorted, because vanilla lists them in the order of a `HashMap` that changes
+    on every run (the three vanilla boots here disagree with each other). Every other line is compared as it is."""
+    if v.startswith('"/gamerule'):
+        return re.sub(r"[(\[]([^()\[\]]*\|[^()\[\]]*)[)\]]", lambda m: m.group(0)[0] + "|".join(sorted(m.group(1).split("|"))) + m.group(0)[-1], v)
+    return v
 
 
 def _norm(v):

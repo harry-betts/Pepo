@@ -84,12 +84,31 @@ impl FallingEntity {
         Self::replace_spawn_hurting(world, position, block_state, None);
     }
 
+    /// [`Self::replace_spawn`] for `BrushableBlock.tick`: vanilla `disableDrop()`, the landed block breaks instead of being placed.
+    pub fn replace_spawn_without_drop(
+        world: &Arc<World>,
+        position: BlockPos,
+        block_state: BlockStateId,
+    ) {
+        Self::replace_spawn_with(world, position, block_state, None, true);
+    }
+
     /// [`Self::replace_spawn`] with vanilla `setHurtsEntities(perDistance, max)` (falling pointed dripstone tip).
     pub fn replace_spawn_hurting(
         world: &Arc<World>,
         position: BlockPos,
         block_state: BlockStateId,
         hurts: Option<(f32, i32)>,
+    ) {
+        Self::replace_spawn_with(world, position, block_state, hurts, false);
+    }
+
+    fn replace_spawn_with(
+        world: &Arc<World>,
+        position: BlockPos,
+        block_state: BlockStateId,
+        hurts: Option<(f32, i32)>,
+        cancel_drop: bool,
     ) {
         // vanilla `FallingBlockEntity.fall`: the cell becomes the block's fluid (a waterlogged block leaves water)
         let leftover = if world.get_block_state(&position).is_waterlogged() {
@@ -111,6 +130,12 @@ impl FallingEntity {
             .store(i32::from(block_state.as_u16()), Ordering::Relaxed);
         let entity = Self::new(entity, block_state);
         entity.from_block.store(true, Ordering::Relaxed);
+        // `BrushableBlock.tick` is the only vanilla spawner of these two: it always calls `disableDrop()`
+        let brushable = matches!(
+            Block::from_state_id(block_state),
+            b if b == &Block::SUSPICIOUS_SAND || b == &Block::SUSPICIOUS_GRAVEL
+        );
+        entity.cancel_drop.store(cancel_drop || brushable, Ordering::Relaxed);
         if let Some((per_distance, max)) = hurts {
             entity
                 .stalactite_damage
@@ -216,12 +241,18 @@ impl EntityBase for FallingEntity {
 
     /// Vanilla `FallingBlockEntity.readAdditionalSaveData`.
     fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
-        if let Some(state) = nbt
+        // `BlockState.CODEC` of 26.4: a bare id string or a compound with `id` (and `properties`); anything else (the old `Name`
+        // compound included) is unreadable and the entity falls back to sand (`DEFAULT_BLOCK_STATE`).
+        let state = nbt
             .get("BlockState")
+            .filter(|tag| match tag {
+                pumpkin_nbt::tag::NbtTag::Compound(compound) => compound.get("id").is_some(),
+                pumpkin_nbt::tag::NbtTag::String(_) => true,
+                _ => false,
+            })
             .and_then(pumpkin_world::block::BlockStateCodec::state_from_tag)
-        {
-            self.block_state_id.store(state.as_u16(), Ordering::Relaxed);
-        }
+            .unwrap_or(Block::SAND.default_state.id);
+        self.block_state_id.store(state.as_u16(), Ordering::Relaxed);
         self.time.store(nbt.get_int("Time").unwrap_or(0), Ordering::Relaxed);
         let is_anvil = Block::from_state_id(BlockStateId::new_or_air(
             self.block_state_id.load(Ordering::Relaxed),
@@ -278,38 +309,35 @@ impl EntityBase for FallingEntity {
                 let block = Block::from_state_id(state_id);
                 // Vanilla `BrushableBlock.tick` disables the drop, and the landed suspicious sand/gravel
                 // breaks (`onBrokenAfterFall`): nothing is placed and nothing drops.
-                // A block that `BrushableBlock.tick` made fall (`disableDrop`) breaks with the destroy event; one with `CancelDrop` that
-                // was not made by the block breaks without it (`/summon` cannot make one: 26.4 reads `BlockState` back as sand).
+                // `cancelDrop` (set by `BrushableBlock.tick` through `disableDrop`, or by `CancelDrop` in the entity data): the falling block
+                // breaks, `callOnBrokenAfterFall` runs `BrushableBlock.onBrokenAfterFall`.
                 if (block == &Block::SUSPICIOUS_SAND || block == &Block::SUSPICIOUS_GRAVEL)
-                    && (self.from_block.load(Ordering::Relaxed)
-                        || self.cancel_drop.load(Ordering::Relaxed))
+                    && self.cancel_drop.load(Ordering::Relaxed)
                 {
-                    if self.from_block.load(Ordering::Relaxed) {
-                        // Vanilla `BrushableBlock.onBrokenAfterFall`: the destroy event at the entity's box centre (particles
-                        // only when the entity is silent: `LevelEvent.playParticlesAndSoundDestroyBlock`) and `BLOCK_DESTROY`.
-                        let bounding_box = entity.bounding_box.load();
-                        let center = Vector3::new(
-                            f64::midpoint(bounding_box.min.x, bounding_box.max.x),
-                            f64::midpoint(bounding_box.min.y, bounding_box.max.y),
-                            f64::midpoint(bounding_box.min.z, bounding_box.max.z),
-                        );
-                        world.sync_world_event(
-                            if entity.is_silent() {
-                                pumpkin_data::world::WorldEvent::ParticlesDestroyBlock
-                            } else {
-                                pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyBlock
-                            },
-                            BlockPos::floored_v(center),
-                            i32::from(state_id.as_u16()),
-                        );
-                        world.emit_game_event_with_context(
-                            pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
-                            center,
-                            &crate::world::game_event::GameEventContext {
-                                source_entity: Some(caller),
-                            },
-                        );
-                    }
+                    // Vanilla `BrushableBlock.onBrokenAfterFall`: the destroy event at the entity's box centre (particles
+                    // only when the entity is silent: `LevelEvent.playParticlesAndSoundDestroyBlock`) and `BLOCK_DESTROY`.
+                    let bounding_box = entity.bounding_box.load();
+                    let center = Vector3::new(
+                        f64::midpoint(bounding_box.min.x, bounding_box.max.x),
+                        f64::midpoint(bounding_box.min.y, bounding_box.max.y),
+                        f64::midpoint(bounding_box.min.z, bounding_box.max.z),
+                    );
+                    world.sync_world_event(
+                        if entity.is_silent() {
+                            pumpkin_data::world::WorldEvent::ParticlesDestroyBlock
+                        } else {
+                            pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyBlock
+                        },
+                        BlockPos::floored_v(center),
+                        i32::from(state_id.as_u16()),
+                    );
+                    world.emit_game_event_with_context(
+                        pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+                        center,
+                        &crate::world::game_event::GameEventContext {
+                            source_entity: Some(caller),
+                        },
+                    );
                     self.entity.remove();
                     return;
                 }

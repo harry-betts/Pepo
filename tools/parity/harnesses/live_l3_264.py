@@ -128,11 +128,13 @@ def _may_break(S, griefing):
     bot = S.bot("Mb", 0.5, 0, -6.5, yaw=0, gamemode="survival")
     S.cmd("effect give {bot:Mb} resistance 120 4 true", tick=1)
     mob = S.summon("skeleton", 20.5, 0.0, 12.5, NOAI + ",Invulnerable:1b")
-    cells = _pots(S, ("none", "mob", "player"))
-    owners = ("", _owner(mob) + ",", _owner(bot) + ",")
+    cells = _pots(S, ("none", "mob", "player", "mob with can_break"))
+    owners = ("", _owner(mob) + ",", _owner(bot) + ",", _owner(mob) + ',can_break:[{blocks:"minecraft:decorated_pot"}],')
     for i, owner in enumerate(owners):
         x = -8 + 8 * i
-        S.summon("arrow", x + 0.5, 0.5, 1.5, owner + "NoGravity:1b,Motion:[0.0,0.0,1.2],pickup:0b", tick=3)
+        a = S.summon("arrow", x + 0.5, 0.5, 1.5, owner + "NoGravity:1b,Motion:[0.0,0.0,1.2],pickup:0b", tick=3)
+        if i == 3:
+            S.record(a, "can_break", "Pos", mode="final", window=(4, 5))
     S.watch(bot, None, *cells, events=("level_event", "sound"), event_ignore=("pitch",), event_known=[('"event": 2001', M.D46)])
 
 
@@ -166,9 +168,9 @@ def dispenser_shears_sulfur_cube_primed(S):
 
 def suspicious_block_break_effects(S):
     """BrushableBlock.onBrokenAfterFall (26.4: the destroy event is particles only when the falling entity is silent, plus the BLOCK_DESTROY
-    game event). Suspicious sand and gravel placed over air fall (`BrushableBlock.tick` disables the drop) and break on landing: the
-    block cells and the level events, sounds and entity removals the bot sees. (A `/summon`ed falling_block cannot be used: 26.4 reads
-    its `BlockState` back as sand.)"""
+    game event). Suspicious sand and gravel placed over air fall (`BrushableBlock.tick` disables the drop) and break on landing; summoned
+    suspicious falling blocks with every combination of `CancelDrop`, `DropItem` and `Silent`: a cancelled one breaks (event 2001, 2014 when
+    silent), the others land as a block. The block cells and the level events, sounds and entity removals the bot sees."""
     S.rules(**RULES)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -8, 30, -1, 20, "stone")
@@ -178,7 +180,27 @@ def suspicious_block_break_effects(S):
         x = -15 + 6 * i
         S.block(x, 3, 8, blk)
         cells += [S.blk(x, 3, 8), S.blk(x, 0, 8)]
+    combos = [(c, d, si) for c in (1, 0) for d in (1, 0) for si in (0, 1)]
+    for i, (cancel, drop, silent) in enumerate(combos):
+        x = -20 + 5 * i
+        blk = "suspicious_gravel" if i == 5 else "suspicious_sand"
+        S.summon("falling_block", x + 0.5, 3.0, 4.5, 'BlockState:{id:"minecraft:%s"},CancelDrop:%db,DropItem:%db%s' % (blk, cancel, drop, ",Silent:1b" if silent else ""), tick=2)
+        cells.append(S.blk(x, 0, 4))
     S.watch(bot, None, *cells, events=("level_event", "sound", "game_event", "remove_entities"), event_ignore=EV_IGN)
+
+
+def falling_block_state_nbt(S):
+    """The `BlockState` tag of a summoned falling_block: which forms the entity accepts (an unreadable one falls back to sand) and what
+    `data get` shows afterwards. A bare id, a compound with `Name` (and `Properties`), an id with a property list."""
+    S.rules(**RULES)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-30, -1, -8, 30, -1, 20, "stone")
+    S.bot("Fs", 0.5, 0, -6.5, yaw=0, gamemode="creative")
+    forms = ('"minecraft:red_sand"', '{id:"minecraft:gravel"}', '{id:"minecraft:anvil",properties:{facing:"north"}}', '{Name:"minecraft:anvil"}',
+             '{id:"minecraft:suspicious_sand",properties:{dusted:"2"}}', '{id:"minecraft:suspicious_gravel"}')
+    for i, form in enumerate(forms):
+        fb = S.summon("falling_block", -12 + 5 * i + 0.5, 3.0, 4.5, "BlockState:%s,NoGravity:1b" % form, tick=2)
+        S.record(fb, "BlockState", window=(3, 4))
 
 
 def jukebox_chest_menu(S):
@@ -204,6 +226,32 @@ def jukebox_chest_menu(S):
             event_ignore=("state",))
 
 
+def dispenser_launch_sounds(S):
+    """The launch sound of dispensed projectiles (26.4 `ShootProjectileDispenseBehavior.playSuccessSound`): `block.dispenser.launch` at 1.0 /
+    1.2 played at the front face of the dispenser for arrows, snowballs, eggs, potions and the others (position, pitch and volume compared
+    exactly), the wind charge and the fire charge with their own sound whose pitch is a random draw (the rest of those sounds compared)."""
+    S.rules(**RULES)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-30, -1, -8, 30, 6, 20, "air")
+    S.fill(-30, -1, -8, 30, -1, 20, "stone")
+    bot = S.bot("Dl", 0.5, 0, -6.5, yaw=0, gamemode="creative")
+    items = ("arrow", "spectral_arrow", "snowball", "egg", "splash_potion", "experience_bottle", "firework_rocket", "ice_ball", "wind_charge",
+             "fire_charge")
+    for i, item in enumerate(items):
+        x = -22 + 5 * i
+        facing = "up" if i % 2 else "south"
+        S.block(x, 1, 2, 'dispenser[facing=%s]{Items:[{Slot:0b,id:"minecraft:%s",count:1}]}' % (facing, item))
+        M.cmd_at(S, 4, "setblock ~%d ~2 ~2 redstone_block" % x)
+    S.watch(bot, None, events=("sound", "level_event"), event_ignore=("seed",),
+            event_known=[("entity.wind_charge.throw", "D1: the wind charge sound's pitch is a random draw"),
+                         ("entity.blaze.shoot", "D1: the fire charge sound's pitch is a random draw"),
+                         ("entity.firework_rocket", "D1: the firework's flight sound (position after a random uncertainty)"),
+                         ("entity.ice_ball.break", "D1: where a dispensed projectile lands is a random draw"),
+                         ("entity.arrow.hit", "D1: where a dispensed projectile lands is a random draw"),
+                         ('"event": 2002', "D1: where a dispensed potion lands is a random draw"),
+                         ('"event": 1053', "D1: where a dispensed potion lands is a random draw")])
+
+
 def ominous_item_spawner_shoot(S):
     """OminousItemSpawner.spawnProjectile: a projectile item (arrow, snowball, splash potion, wind charge) is shot with the item's dispense
     behaviour `shoot_config` (offset, scale, power, uncertainty), other items are dropped. Spawn position, entity types and counts."""
@@ -223,7 +271,7 @@ def ominous_item_spawner_shoot(S):
 
 def fluid_jump_out(S):
     """LivingEntity.jumpOutOfFluid (26.4: only while jumping, swimming or with a controlling passenger): zombies in a 2 deep pool chase a
-    survival bot standing on the ledge beside it and climb out; a NoAI zombie floats. Final positions and the zombie targets."""
+    survival bot standing on the ledge beside it and climb out (their jump goal sets the jumping flag; the non-jumping case is covered by the bytecode only). The zombies' height and distance to the ledge and their targets."""
     S.rules(**RULES)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -8, 30, 1, 20, "stone")
@@ -232,14 +280,14 @@ def fluid_jump_out(S):
     S.cmd("effect give {bot:Fj} resistance 120 4 true", tick=1)
     for i, x in enumerate((-4, 0, 4)):
         z = S.summon("zombie", x + 0.5, 0.0, 6.5, "PersistenceRequired:1b,Silent:1b,CanPickUpLoot:0b")
-        S.record(z, "Pos[1]", "Pos[2]", tol=0.8, window=(60, 120))
+        S.record(z, "Pos[1]", mode="final", tol=0.6, window=(100, 130))
         S.record(z, "@target", mode="seq")
 
 
 def frostbite_freezing_conversion(S):
     """Zombie.convertsWhenFreezing (26.4): a zombie in powder snow converts to a frostbite (`FreezingTime`, `FrostbiteConversionTime`
-    30), a husk, a drowned and a zombie villager next to it, a zombie out of the snow with a preset conversion time stays, and the
-    ice ball of a frostbite hits the bot (Freezing effect, health): the conversion counters, the replaced mobs and the bot's effects."""
+    30), a husk, a drowned and a zombie villager next to it, a zombie out of the snow
+    with a preset conversion time stays (the ice ball is `ice_ball_hits_player`): the conversion counters and the replaced mobs."""
     S.rules(**RULES)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -8, 30, -1, 20, "stone")
@@ -278,6 +326,22 @@ def explosion_passenger_not_pushed(S):
         pass
 
 
+def ice_ball_hits_player(S):
+    """A frostbite's ice ball hitting a survival bot (damage, `Freezing` effect, knockback, hit sound) and a polar bear and a stray (immune to
+    freezing: the damage only). The bot's health, effects and the damage events."""
+    S.rules(**{**RULES, "natural_health_regeneration": False})
+    bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
+    shooter = S.summon("frostbite", 0.5, 0.0, 9.5, NOAI)
+    S.summon("ice_ball", 0.5, 1.2, 4.5, '%s,NoGravity:1b,Motion:[0.0,-0.1,-0.7]' % _owner(shooter), tick=3)
+    for i, kind in enumerate(("polar_bear", "stray")):
+        x = 8 + 8 * i
+        v = S.summon(kind, x + 0.5, 0.0, 6.5, NOAI + ",Invulnerable:0b")
+        S.summon("ice_ball", x + 0.5, 1.2, 1.5, '%s,NoGravity:1b,Motion:[0.0,0.0,0.7]' % _owner(shooter), tick=3)
+        S.record(v, "Health", "active_effects", mode="final")
+    S.watch(bot, None, "health", "effects", events=("damage_event", "sound"), event_ignore=("seed",),
+            event_known=[("entity.ice_ball.break", "D1: the break sound's pitch is a random draw")])
+
+
 def weather_from_the_nether(S):
     """`/weather` run in the Nether or the End changes the overworld's weather (vanilla keeps one `WeatherData` for the server): rain, then thunder
     and clear from `execute in the_nether` / `execute in the_end` while the bot stays in the overworld. The game events and the
@@ -289,8 +353,7 @@ def weather_from_the_nether(S):
     S.cmd("execute in minecraft:the_nether run weather rain", tick=4)
     S.cmd("execute in minecraft:the_end run weather thunder 100", tick=44)
     S.cmd("execute in minecraft:the_nether run weather clear", tick=84)
-    S.watch(bot, None, events=("game_event",),
-            event_known=("game_event", "D47: START/STOP_RAINING go to the players of the dimension whose rain level crossed 0.2 in Pumpkin, vanilla broadcasts them to every player"))
+    S.watch(bot, None, events=("game_event",))
 
 
 def double_position_packet_kick(S):
@@ -324,11 +387,14 @@ SCENARIOS = [
     ("may_break_mob_griefing_on", may_break_mob_griefing_on, 20),
     ("dispenser_shears_sulfur_cube_primed", dispenser_shears_sulfur_cube_primed, 24),
     ("suspicious_block_break_effects", suspicious_block_break_effects, 40),
+    ("falling_block_state_nbt", falling_block_state_nbt, 6),
     ("jukebox_chest_menu", jukebox_chest_menu, 50),
+    ("dispenser_launch_sounds", dispenser_launch_sounds, 14),
     ("ominous_item_spawner_shoot", ominous_item_spawner_shoot, 24),
     ("fluid_jump_out", fluid_jump_out, 130),
     ("frostbite_freezing_conversion", frostbite_freezing_conversion, 100),
     ("explosion_passenger_not_pushed", explosion_passenger_not_pushed, 14),
+    ("ice_ball_hits_player", ice_ball_hits_player, 30),
     ("weather_from_the_nether", weather_from_the_nether, 140),
     ("double_position_packet_kick", double_position_packet_kick, 12),
 ]
