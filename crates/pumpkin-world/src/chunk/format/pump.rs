@@ -1,6 +1,6 @@
 use std::{
     fs::{File, OpenOptions},
-    io::Read,
+    io::{Read, Write},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -8,10 +8,7 @@ use std::{
 use bytes::{Buf, BufMut, Bytes};
 use pumpkin_util::math::vector2::Vector2;
 use rustc_hash::FxHashMap;
-use ruzstd::{
-    decoding::StreamingDecoder,
-    encoding::{CompressionLevel, compress_to_vec},
-};
+use ruzstd::decoding::StreamingDecoder;
 use tracing::warn;
 use xxhash_rust::xxh64::xxh64;
 
@@ -26,6 +23,12 @@ const SIGNATURE: [u8; 8] = *b"PUMP\x00\x00\x00\x01";
 
 /// Magic prefix for a native `.pump` binary chunk payload.
 pub const PUMP_CHUNK_MAGIC: [u8; 4] = *b"PCHK";
+
+/// First bytes of a zstd frame: chunk frames written by older versions carry one (new ones are zlib streams).
+const ZSTD_MAGIC: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
+
+/// zlib level of new chunk frames (see `encode_chunk`).
+const ZLIB_LEVEL: u32 = 4;
 
 /// Per-chunk frame header: `u32` uncompressed byte length + `u64` `XXH64` checksum.
 const CHUNK_FRAME_HEADER_BYTES: usize = 12;
@@ -349,12 +352,20 @@ impl RegionFile for PumpFile {
             )));
         }
 
-        let mut decoder = StreamingDecoder::new(&raw[CHUNK_FRAME_HEADER_BYTES..])
-            .map_err(|e| ChunkReadingError::IoError(std::io::Error::other(e.to_string())))?;
+        let body = &raw[CHUNK_FRAME_HEADER_BYTES..];
         let mut decompressed = Vec::with_capacity(uncompressed_len);
-        decoder
-            .read_to_end(&mut decompressed)
-            .map_err(ChunkReadingError::IoError)?;
+        if body.starts_with(&ZSTD_MAGIC) {
+            // chunks written before the zlib codec (ruzstd's Fastest level)
+            let mut decoder = StreamingDecoder::new(body)
+                .map_err(|e| ChunkReadingError::IoError(std::io::Error::other(e.to_string())))?;
+            decoder
+                .read_to_end(&mut decompressed)
+                .map_err(ChunkReadingError::IoError)?;
+        } else {
+            flate2::read::ZlibDecoder::new(body)
+                .read_to_end(&mut decompressed)
+                .map_err(ChunkReadingError::IoError)?;
+        }
         if decompressed.len() != uncompressed_len || xxh64(&decompressed, 0) != expected_checksum {
             return Err(ChunkReadingError::IoError(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
@@ -372,11 +383,17 @@ impl RegionFile for PumpFile {
             ))
         })?;
         let checksum = xxh64(&nbt, 0);
-        let compressed = compress_to_vec(&nbt[..], CompressionLevel::Fastest);
-        let mut out = Vec::with_capacity(CHUNK_FRAME_HEADER_BYTES + compressed.len());
+        // zlib level 4: about a quarter of the size of ruzstd's Fastest level (which only finds trivial matches and
+        // leaves the chunk light arrays almost raw) at about the same speed; smaller than vanilla's zlib Anvil saves
+        let mut out = Vec::with_capacity(CHUNK_FRAME_HEADER_BYTES + nbt.len() / 6);
         out.put_u32(uncompressed_len);
         out.put_u64(checksum);
-        out.extend_from_slice(&compressed);
+        let mut encoder =
+            flate2::write::ZlibEncoder::new(out, flate2::Compression::new(ZLIB_LEVEL));
+        encoder
+            .write_all(&nbt)
+            .map_err(ChunkWritingError::IoError)?;
+        let out = encoder.finish().map_err(ChunkWritingError::IoError)?;
         Ok(out.into())
     }
 
@@ -446,6 +463,21 @@ mod tests {
         let raw = read_file.read_chunk(0).unwrap().unwrap();
         assert_eq!(PumpFile::decode_chunk(raw).unwrap(), nbt);
         assert!(read_file.read_chunk(1).unwrap().is_none());
+    }
+
+    #[test]
+    fn zstd_frames_of_older_versions_still_decode() {
+        let payload = noise(11, 5000);
+        let compressed = ruzstd::encoding::compress_to_vec(
+            &payload[..],
+            ruzstd::encoding::CompressionLevel::Fastest,
+        );
+        let mut frame = Vec::new();
+        frame.put_u32(payload.len() as u32);
+        frame.put_u64(xxh64(&payload, 0));
+        frame.extend_from_slice(&compressed);
+        let decoded = PumpFile::decode_chunk(frame.into()).expect("old zstd chunk frame decodes");
+        assert_eq!(decoded, payload);
     }
 
     #[test]
