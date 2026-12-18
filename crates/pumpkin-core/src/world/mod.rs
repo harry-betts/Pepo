@@ -3222,39 +3222,67 @@ impl World {
                     }
                 }
             }
-            let Some((section_count, min_y)) = self
+            let Some(chunk) = self
                 .level
                 .loaded_chunks
                 .get(&pos)
-                .map(|c| (c.section.count, c.section.min_y))
+                .map(|c| c.value().clone())
             else {
                 continue;
             };
-            for i in 0..section_count {
-                let ticking = self.level.loaded_chunks.get(&pos).is_some_and(|c| {
-                    c.section
+            let (section_count, min_y) = (chunk.section.count, chunk.section.min_y);
+            let mask = chunk
+                .section
+                .randomly_ticking_mask
+                .load(std::sync::atomic::Ordering::Relaxed);
+            if mask == 0 {
+                continue;
+            }
+            if sequential {
+                for i in 0..section_count {
+                    // vanilla reads `isRandomlyTicking()` of each section as it gets there (a callback can change it)
+                    let live = chunk
+                        .section
                         .randomly_ticking_mask
-                        .load(std::sync::atomic::Ordering::Relaxed)
-                        & (1 << i)
-                        != 0
-                });
-                if !ticking {
-                    continue;
-                }
-                let y_base = min_y + (i as i32 * 16);
-                for _ in 0..speed {
-                    let (x, y, z) = self
-                        .world_random()
-                        .block_random_pos(chunk_x, y_base, chunk_z, 15);
-                    let block_pos = BlockPos::new(x, y, z);
-                    let state = self.get_block_state_id(&block_pos);
-                    if pumpkin_data::block_properties::has_random_ticks(state)
-                        || pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
-                    {
-                        if sequential {
+                        .load(std::sync::atomic::Ordering::Relaxed);
+                    if live & (1 << i) == 0 {
+                        continue;
+                    }
+                    let y_base = min_y + (i as i32 * 16);
+                    for _ in 0..speed {
+                        let (x, y, z) = self
+                            .world_random()
+                            .block_random_pos(chunk_x, y_base, chunk_z, 15);
+                        let block_pos = BlockPos::new(x, y, z);
+                        let state = self.get_block_state_id(&block_pos);
+                        if pumpkin_data::block_properties::has_random_ticks(state)
+                            || pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
+                        {
                             self.run_random_tick(&block_pos);
-                        } else {
-                            deferred.push(block_pos);
+                        }
+                    }
+                }
+            } else {
+                // production: one chunk handle and one lock of the stream for all picks of the chunk (the callbacks run
+                // afterwards, so nothing draws from the stream in between)
+                let mut wr = self.world_random();
+                for i in 0..section_count {
+                    if mask & (1 << i) == 0 {
+                        continue;
+                    }
+                    let y_base = min_y + (i as i32 * 16);
+                    for _ in 0..speed {
+                        let (x, y, z) = wr.block_random_pos(chunk_x, y_base, chunk_z, 15);
+                        let Some(state) = chunk
+                            .section
+                            .get_block_absolute_y((x & 15) as usize, y, (z & 15) as usize)
+                        else {
+                            continue;
+                        };
+                        if pumpkin_data::block_properties::has_random_ticks(state)
+                            || pumpkin_world::chunk::palette::has_random_ticking_fluid(state)
+                        {
+                            deferred.push(BlockPos::new(x, y, z));
                         }
                     }
                 }

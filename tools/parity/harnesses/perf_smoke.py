@@ -87,13 +87,17 @@ def sprint(s, n, timeout=PHASE_TIMEOUT):
 def mspt_query(s):
     """Mean ms per tick from `tick query` after the 100-tick window has refilled with steady-state ticks."""
     settle(s, 6)
-    q = s.tick_query()
+    q = s.tick_query(windows=5)
     return q[0] if q else None
 
 
 def measure_tick(s, n):
-    """(sprint ms/tick, tick-query mean). Sprint is the primary number; the query value is kept as info."""
-    sp = sprint(s, n)
+    """(sprint ms/tick, tick-query mean). Sprint is the primary number; the query value is kept as info. The sprint is the median
+    of three runs of `n` ticks (one run on a shared machine is whatever the scheduler did to it: the same workload measured
+    1.9 .. 6.0 ms/tick on vanilla in consecutive harness runs)."""
+    runs = [sprint(s, n) for _ in range(3)]
+    runs = sorted(r for r in runs if r is not None)
+    sp = runs[len(runs) // 2] if runs else None
     settle(s, 1)
     return sp, mspt_query(s)
 
