@@ -46,12 +46,15 @@ pub fn install(tags: Vec<(RegistryKey, String, Vec<String>, Vec<u16>)>) {
             &*Box::leak(names.into_boxed_slice()),
             &*Box::leak(ids.into_boxed_slice()),
         );
-        match crate::tag::get_latest_map(key).get(id.as_str()) {
-            Some(tag) => by_slot.push((tag.slot, entry)),
-            None => {
-                let leaked_id: &'static str = Box::leak(id.clone().into_boxed_str());
-                extras[registry].push((leaked_id, entry.1));
-            }
+        let compiled_in = crate::tag::get_latest_map(key).get(id.as_str());
+        if let Some(tag) = compiled_in {
+            by_slot.push((tag.slot, entry));
+        }
+        // The packet writer sends the compiled-in `minecraft:` tags itself (through `Tag::ids`); every other overlay tag,
+        // including a data pack's change of a compiled-in `c:` tag, is an extra.
+        if compiled_in.is_none() || !id.starts_with("minecraft:") {
+            let leaked_id: &'static str = Box::leak(id.clone().into_boxed_str());
+            extras[registry].push((leaked_id, entry.1));
         }
         by_name[registry].insert(id, entry);
     }
