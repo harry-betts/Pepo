@@ -291,6 +291,10 @@ impl EntityBase for TridentEntity {
         Some(&self.owner)
     }
 
+    fn get_projectile_item(&self) -> Option<ItemStack> {
+        self.item_stack.lock().ok().map(|stack| stack.clone())
+    }
+
     fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
         let mut item = pumpkin_nbt::compound::NbtCompound::new();
         self.item_stack

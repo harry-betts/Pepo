@@ -290,8 +290,7 @@ impl EntityBase for FireballEntity {
 
     fn on_hit(&self, hit: ProjectileHit) {
         if let ProjectileHit::Entity { ref entity, .. } = hit {
-            entity.get_entity().set_on_fire_for(5.0);
-            // vanilla `LargeFireball.onHitEntity`: `damageSources().fireball(this, owner)`
+            // vanilla `LargeFireball.onHitEntity` (no ignition: only the explosion sets fire, to blocks): `damageSources().fireball(this, owner)`
             let owner = self.get_owner_entity();
             let _ = entity.damage_with_context(
                 entity.as_ref(),

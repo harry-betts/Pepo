@@ -506,6 +506,10 @@ impl EntityBase for ArrowEntity {
         Some(&self.owner)
     }
 
+    fn get_projectile_item(&self) -> Option<ItemStack> {
+        self.item_stack.read().ok().map(|stack| stack.clone())
+    }
+
     fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
         let item_stack = self
             .item_stack

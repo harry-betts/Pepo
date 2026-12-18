@@ -689,8 +689,14 @@ pub fn calculate_comparator_output(inventory: &dyn pumpkin_inventory::Inventory)
     output.floor() as u8
 }
 
-/// Vanilla `Projectile.mayInteract && Projectile.mayBreak`, for blocks that a projectile shatters.
-pub(crate) fn projectile_may_break(world: &World, projectile: &dyn EntityBase) -> bool {
+/// Vanilla `Projectile.mayBreak`: an impact projectile with `projectilesCanBreakBlocks` on whose owner may break the
+/// block (`ownerCanBreakBlock`: the projectile's `can_break` predicate, else no owner -> the server's default game mode
+/// is not adventure, a player owner -> not in adventure mode, any other owner -> `mobGriefing`).
+pub(crate) fn projectile_may_break(
+    world: &World,
+    projectile: &dyn EntityBase,
+    pos: &BlockPos,
+) -> bool {
     let rules = world.level_info.load();
     if !projectile
         .get_entity()
@@ -700,9 +706,25 @@ pub(crate) fn projectile_may_break(world: &World, projectile: &dyn EntityBase) -
     {
         return false;
     }
-    projectile
-        .get_owner_entity()
-        .is_none_or(|owner| owner.get_player().is_some() || rules.game_rules.mob_griefing)
+    if projectile
+        .get_projectile_item()
+        .and_then(|stack| {
+            stack
+                .get_data_component::<pumpkin_data::data_component_impl::CanBreakImpl>()
+                .map(|can_break| can_break.matches_block(world.get_block(pos)))
+        })
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    match projectile.get_owner_entity() {
+        None => world.server.upgrade().is_none_or(|server| {
+            server.basic_config.default_gamemode != pumpkin_util::GameMode::Adventure
+        }),
+        Some(owner) => owner.get_player().map_or(rules.game_rules.mob_griefing, |player| {
+            player.gamemode.load() != pumpkin_util::GameMode::Adventure
+        }),
+    }
 }
 
 pub fn push_entities_up(

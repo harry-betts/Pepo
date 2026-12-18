@@ -131,18 +131,26 @@ impl EnchantmentHelper {
         );
     }
 
-    /// Vanilla `EnchantmentHelper.doPostAttackEffectsWithItemSource`.
+    /// Vanilla `EnchantmentHelper.doPostAttackEffectsWithItemSource`: the victim's equipment effects (Thorns hurts the
+    /// attacker) and the item source's effects, run for the attacker's main hand; `direct_entity` is the damage source's
+    /// direct entity (`is_direct` requirements: Fire Aspect and Bane of Arthropods only act when it is the attacker itself).
     pub fn on_post_attack_with_item_source(
         victim: &dyn crate::entity::EntityBase,
         weapon: Option<&ItemStack>,
         attacker: Option<&dyn crate::entity::EntityBase>,
-        _direct_entity: Option<&dyn crate::entity::EntityBase>,
+        direct_entity: Option<&dyn crate::entity::EntityBase>,
         _damage_type: pumpkin_data::damage::DamageType,
     ) {
+        if let (Some(victim_living), Some(attacker)) = (victim.get_living_entity(), attacker) {
+            victim_living.do_post_attack_thorns(victim, attacker);
+        }
         if let (Some(attacker), Some(weapon)) = (attacker, weapon)
             && attacker.get_living_entity().is_some()
         {
-            Self::on_post_attack(attacker, victim.get_entity(), weapon);
+            let is_direct = direct_entity.is_none_or(|direct| {
+                direct.get_entity().entity_id == attacker.get_entity().entity_id
+            });
+            Self::on_post_attack_checked(attacker, victim.get_entity(), weapon, is_direct);
         }
     }
 
@@ -157,6 +165,16 @@ impl EnchantmentHelper {
         victim: &Entity,
         weapon: &ItemStack,
     ) {
+        Self::on_post_attack_checked(attacker, victim, weapon, true);
+    }
+
+    /// [`Self::on_post_attack`] with the damage source's `is_direct` property (the attacker hit with its own hand).
+    fn on_post_attack_checked(
+        attacker: &dyn crate::entity::EntityBase,
+        victim: &Entity,
+        weapon: &ItemStack,
+        is_direct: bool,
+    ) {
         let attacker_entity = attacker.get_entity();
         let world = attacker_entity.world.load_full();
         let owner = attacker
@@ -168,6 +186,10 @@ impl EnchantmentHelper {
                     && targeted_effect.affected == Some(EnchantmentTarget::Victim)
                     && let EnchantmentEntityEffect::Ignite { duration } = &targeted_effect.effect
                 {
+                    // `fire_aspect`: `damage_source_properties is_direct`
+                    if !is_direct {
+                        continue;
+                    }
                     victim.set_on_fire_for_ticks((duration.calculate(level) * 20.0) as u32);
                 } else if targeted_effect.enchanted == Some(EnchantmentTarget::Attacker)
                     && targeted_effect.affected == Some(EnchantmentTarget::Victim)
@@ -176,6 +198,7 @@ impl EnchantmentHelper {
                         EnchantmentEntityEffect::ApplyMobEffect { .. }
                     )
                     && enchantment.registry_key == "bane_of_arthropods"
+                    && is_direct
                     && victim
                         .entity_type
                         .has_tag(&pumpkin_data::tag::EntityType::MINECRAFT_SENSITIVE_TO_BANE_OF_ARTHROPODS)

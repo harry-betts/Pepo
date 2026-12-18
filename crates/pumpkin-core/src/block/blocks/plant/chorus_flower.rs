@@ -58,7 +58,7 @@ impl BlockBehaviour for ChorusFlowerBlock {
     }
 
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
-        if crate::block::projectile_may_break(args.world, args.projectile) {
+        if crate::block::projectile_may_break(args.world, args.projectile, args.position) {
             args.world
                 .break_block(args.position, None, BlockFlags::NOTIFY_ALL);
         }
