@@ -460,7 +460,7 @@ def dimn04_bed_explodes_in_nether(S):
     bed and explodes it (power 5, fire): the bot (resistance IV) takes the damage, the explosion packet is sent (block
     list ignored: random rays, see m_respawn_anchor), the bed state seen by the bot goes to air. Also compared: Health
     every tick, system_chat (the bed message) and sounds."""
-    S.rules(**{**RULES, "time": 18105, "fire_damage": False})
+    S.rules(**{**RULES, "time": 18105, "fire_damage": False, "block_drops": False})   # drops: whether a stack lands in reach is random (D1)
     S.near_any = True
     bot = S.bot("Pd", 0.5, 0, 0.5)
     nx, nz = nether_xz(S, 0.0, 0.0)
