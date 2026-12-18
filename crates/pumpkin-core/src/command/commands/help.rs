@@ -30,6 +30,25 @@ const ARG: &str = "command";
 
 const COMMANDS_PER_PAGE: usize = 7;
 
+/// The order vanilla registers its root commands in: Brigadier's `/help` lists them like this (`LinkedHashMap` children).
+const VANILLA_ROOT_ORDER: &[&str] = &[
+    "advancement", "attribute", "execute", "bossbar", "clear", "clone", "compute", "damage",
+    "data", "datapack", "debug", "defaultgamemode", "dialog", "difficulty", "effect", "me",
+    "enchant", "experience", "xp", "fill", "fillbiome", "forceload", "function", "gamemode",
+    "gamerule", "give", "help", "item", "kick", "kill", "list", "locate", "loot", "msg", "tell",
+    "w", "swing", "particle", "place", "playsound", "posteffect", "random", "reload", "recipe",
+    "fetchprofile", "return", "ride", "rotate", "say", "schedule", "scoreboard", "seed",
+    "version", "setblock", "spawnpoint", "setworldspawn", "spectate", "spreadplayers",
+    "stopsound", "stopwatch", "summon", "tag", "team", "teammsg", "tm", "teleport", "tp",
+    "tellraw", "test", "tick", "time", "title", "trigger", "waypoint", "weather", "worldborder",
+    "jfr", "ban-ip", "banlist", "ban", "deop", "op", "pardon", "pardon-ip", "perf", "save-all",
+    "save-off", "save-on", "setidletimeout", "stop", "transfer", "whitelist",
+];
+
+/// Pumpkin-only built-in commands: registered and usable, but vanilla's `/help` has no such lines.
+const NOT_LISTED_BY_HELP: &[&str] = &["pumpkin", "plugin", "plugins", "raid", "tps"];
+
+
 enum HelpArgument {
     CommandOrPlugin(String),
     Page(usize),
@@ -207,12 +226,24 @@ impl HelpCommandExecutor {
         Ok(commands_available as i32)
     }
 
-    /// Vanilla `/help` without arguments: one plain chat line per command the source may use (its smart usage).
+    /// Vanilla `/help` without arguments: one plain chat line per command the source may use (its smart usage), in
+    /// the order the commands were registered. Commands Pumpkin adds to the vanilla set stay out of the list.
     fn all(context: &CommandContext) -> CommandExecutorResult {
         let server = context.server();
 
         let dispatcher = server.command_dispatcher.load();
-        let commands = dispatcher.get_all_permitted_commands_usage(&context.source);
+        let mut commands: Vec<_> = dispatcher
+            .get_all_permitted_commands_usage(&context.source)
+            .into_iter()
+            .filter(|(name, _)| !NOT_LISTED_BY_HELP.contains(name))
+            .collect();
+        // Vanilla commands first in vanilla's registration order, then plugin commands by name.
+        commands.sort_by_key(|(name, _)| {
+            VANILLA_ROOT_ORDER
+                .iter()
+                .position(|vanilla| vanilla == name)
+                .unwrap_or(usize::MAX)
+        });
 
         let commands_available = commands.len();
         for (_, (_, usage)) in commands {

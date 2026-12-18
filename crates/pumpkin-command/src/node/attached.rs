@@ -10,7 +10,7 @@ use crate::node::{
 use crate::source::{CommandSource, DummySource};
 use crate::string_reader::StringReader;
 use pumpkin_util::text::TextComponent;
-use rustc_hash::FxHashMap;
+use crate::node::ChildMap;
 use std::num::NonZero;
 
 /// Represents the unique integral number
@@ -73,7 +73,7 @@ impl From<ArgumentNodeId> for NodeId {
 #[derive(Clone)]
 pub struct RootAttachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, NodeId>,
+    pub children: ChildMap<NodeId>,
 }
 
 impl<S: CommandSource> Default for RootAttachedNode<S> {
@@ -93,7 +93,7 @@ impl<S: CommandSource> RootAttachedNode<S> {
                 forks: false,
                 command: None,
             },
-            children: FxHashMap::default(),
+            children: ChildMap::default(),
         }
     }
 }
@@ -103,7 +103,7 @@ impl<S: CommandSource> RootAttachedNode<S> {
 #[derive(Clone)]
 pub struct LiteralAttachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, NodeId>,
+    pub children: ChildMap<NodeId>,
     pub redirect: Option<Redirection>,
     pub meta: LiteralNodeMetadata,
 }
@@ -113,7 +113,7 @@ pub struct LiteralAttachedNode<S: CommandSource = DummySource> {
 #[derive(Clone)]
 pub struct CommandAttachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, NodeId>,
+    pub children: ChildMap<NodeId>,
     pub redirect: Option<Redirection>,
     pub meta: CommandNodeMetadata,
 }
@@ -123,7 +123,7 @@ pub struct CommandAttachedNode<S: CommandSource = DummySource> {
 #[derive(Clone)]
 pub struct ArgumentAttachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, NodeId>,
+    pub children: ChildMap<NodeId>,
     pub redirect: Option<Redirection>,
     pub meta: ArgumentNodeMetadata<S>,
 }
@@ -155,7 +155,7 @@ impl<S: CommandSource> AttachedNode<S> {
     #[must_use]
     pub fn from_parts(
         owned: OwnedNodeData<S>,
-        children: FxHashMap<String, NodeId>,
+        children: ChildMap<NodeId>,
         redirect: Option<Redirection>,
         meta: NodeMetadata<S>,
     ) -> Self {
@@ -223,7 +223,7 @@ impl<S: CommandSource> AttachedNode<S> {
 
     /// Gets a reference to the children IDs of this node.
     #[must_use]
-    pub const fn children_ref(&self) -> &FxHashMap<String, NodeId> {
+    pub const fn children_ref(&self) -> &ChildMap<NodeId> {
         match self {
             Self::Root(node) => &node.children,
             Self::Literal(node) => &node.children,
@@ -233,7 +233,7 @@ impl<S: CommandSource> AttachedNode<S> {
     }
 
     /// Gets a mutable reference to the children IDs of this node.
-    pub const fn children_mut_ref(&mut self) -> &mut FxHashMap<String, NodeId> {
+    pub const fn children_mut_ref(&mut self) -> &mut ChildMap<NodeId> {
         match self {
             Self::Root(node) => &mut node.children,
             Self::Literal(node) => &mut node.children,

@@ -21,6 +21,8 @@ use crate::server::Server;
 
 const DESCRIPTION: &str = "Controls loaded data packs.";
 const PERMISSION: &str = "minecraft:command.datapack";
+/// Vanilla `datapack create` needs `LEVEL_OWNERS` (4) while the other subcommands need `LEVEL_GAMEMASTERS` (2).
+const CREATE_PERMISSION: &str = "minecraft:command.datapack.create";
 
 static ERROR_UNKNOWN_DATAPACK: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_DATAPACK_UNKNOWN,
@@ -519,6 +521,11 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
         DESCRIPTION,
         PermissionDefault::Op(PermissionLvl::Two),
     ));
+    registry.register_permission_or_panic(Permission::new(
+        CREATE_PERMISSION,
+        "Creates an empty data pack.",
+        PermissionDefault::Op(PermissionLvl::Four),
+    ));
 
     let list_builder = literal("list")
         .then(literal("available").executes(DatapackListExecutor(ListFilter::Available)))
@@ -553,7 +560,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
             .executes(DatapackDisableExecutor),
     );
 
-    let create_builder = literal("create").then(
+    let create_builder = literal("create").requires(CREATE_PERMISSION).then(
         // `datapack create <id> <description>`: both required, as vanilla.
         argument("id", StringArgumentType::QuotablePhrase)
             .then(argument("description", ComponentArgumentType).executes(DatapackCreateExecutor)),

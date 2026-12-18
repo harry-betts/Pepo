@@ -149,7 +149,8 @@ impl<S: CommandSource> Tree<S> {
         let node = node.decompose();
 
         // Add its children to this tree.
-        let mut children = FxHashMap::with_capacity_and_hasher(node.children.len(), FxBuildHasher);
+        let mut children =
+            super::ChildMap::with_capacity_and_hasher(node.children.len(), FxBuildHasher);
         for (child_name, child) in node.children {
             let child_id = self.attach(child);
             children.insert(child_name, child_id);

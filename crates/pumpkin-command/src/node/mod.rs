@@ -1,3 +1,7 @@
+/// A node's children in registration order (vanilla Brigadier keeps a `LinkedHashMap`): `/help` and the command tree list
+/// alternatives in the order the commands were registered.
+pub type ChildMap<V> = indexmap::IndexMap<String, V, rustc_hash::FxBuildHasher>;
+
 pub mod attached;
 pub mod detached;
 pub mod dispatcher;

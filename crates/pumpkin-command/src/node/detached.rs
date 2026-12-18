@@ -5,7 +5,7 @@ use crate::node::{
 };
 use crate::source::{CommandSource, DummySource};
 use crate::suggestion::provider::SuggestionProvider;
-use rustc_hash::FxHashMap;
+use crate::node::ChildMap;
 use std::borrow::Cow;
 use std::num::NonZero;
 use std::sync::Arc;
@@ -47,7 +47,7 @@ impl Default for GlobalNodeId {
 #[derive(Clone)]
 pub struct LiteralDetachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, DetachedNode<S>>,
+    pub children: ChildMap<DetachedNode<S>>,
     pub redirect: Option<Redirection>,
     pub meta: LiteralNodeMetadata,
 }
@@ -75,7 +75,7 @@ impl<S: CommandSource> LiteralDetachedNode<S> {
                 forks,
                 command,
             },
-            children: FxHashMap::default(),
+            children: ChildMap::default(),
             redirect,
             meta: LiteralNodeMetadata::new(literal),
         }
@@ -91,7 +91,7 @@ impl<S: CommandSource> LiteralDetachedNode<S> {
 #[derive(Clone)]
 pub struct CommandDetachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, DetachedNode<S>>,
+    pub children: ChildMap<DetachedNode<S>>,
     pub redirect: Option<Redirection>,
     pub meta: CommandNodeMetadata,
 }
@@ -121,7 +121,7 @@ impl<S: CommandSource> CommandDetachedNode<S> {
                 forks,
                 command,
             },
-            children: FxHashMap::default(),
+            children: ChildMap::default(),
             redirect,
             meta: CommandNodeMetadata::new(literal, description),
         }
@@ -134,7 +134,7 @@ impl<S: CommandSource> CommandDetachedNode<S> {
 #[derive(Clone)]
 pub struct ArgumentDetachedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, DetachedNode<S>>,
+    pub children: ChildMap<DetachedNode<S>>,
     pub redirect: Option<Redirection>,
     pub meta: ArgumentNodeMetadata<S>,
 }
@@ -165,7 +165,7 @@ impl<S: CommandSource> ArgumentDetachedNode<S> {
                 forks,
                 command,
             },
-            children: FxHashMap::default(),
+            children: ChildMap::default(),
             redirect,
             meta: ArgumentNodeMetadata::new(name, argument_type, suggestion_provider),
         }
@@ -185,7 +185,7 @@ pub enum DetachedNode<S: CommandSource = DummySource> {
 /// into a new `AttachedNode`.
 pub struct DecomposedNode<S: CommandSource = DummySource> {
     pub owned: OwnedNodeData<S>,
-    pub children: FxHashMap<String, DetachedNode<S>>,
+    pub children: ChildMap<DetachedNode<S>>,
     pub redirect: Option<Redirection>,
     pub meta: NodeMetadata<S>,
 }
