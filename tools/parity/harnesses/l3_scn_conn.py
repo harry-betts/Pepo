@@ -24,7 +24,7 @@ from proto import Buf, Framer, W, offline_uuid  # noqa: E402
 
 NAME = "l3_scn_conn"
 AREA = "older protocols: kick messages, configuration without the core pack, play remaps (vanilla vs Pumpkin)"
-VERSIONS = [("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
+VERSIONS = [("26.3", "i"), ("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
 KICK = [47, 340, 753, 754, 773, 778, 100000]
 CLIENT = "scncli"
 

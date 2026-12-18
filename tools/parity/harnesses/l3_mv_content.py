@@ -32,7 +32,7 @@ AREA = "older-protocol fallbacks: blocks, items, entity types and sounds a clien
 MV = lab.ROOT / "tools" / "multiversion"
 sys.path.insert(0, str(MV))
 PROBE = Path(os.environ.get("CARGO_TARGET_DIR", lab.ROOT / "target")) / "parity" / "pumpkin-parity"
-VERSIONS = ["26.2", "26.1.2", "1.21.11"]
+VERSIONS = ["26.3", "26.2", "26.1.2", "1.21.11"]
 AIR_LIKE = {"air", "cave_air", "void_air"}
 
 # Reviewed fallbacks (2026-12-11): current name -> the name the client of that version sees. Reviewed against the
