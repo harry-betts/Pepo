@@ -254,25 +254,6 @@ fn copper_weather_state(block: &Block) -> WeatherState {
     }
 }
 
-/// Whether a copper chest block is waxed.
-fn is_waxed_chest(block: &Block) -> bool {
-    block.name.starts_with("waxed_")
-}
-
-/// Vanilla `WeatheringCopper.WeatherState` ordinal of a (waxed) copper chest.
-fn chest_weather_rank(block: &Block) -> u8 {
-    let name = block.name.strip_prefix("waxed_").unwrap_or(block.name);
-    if name.starts_with("exposed") {
-        1
-    } else if name.starts_with("weathered") {
-        2
-    } else if name.starts_with("oxidized") {
-        3
-    } else {
-        0
-    }
-}
-
 /// Vanilla `CopperChestBlock.getFromCopperBlock`: the chest for the copper block with its chest type from a copper chest
 /// of the same facing beside it (`getChestType`), then `getLeastOxidizedChestOfConnectedBlocks` for a double chest.
 fn copper_chest_state(
@@ -306,34 +287,7 @@ fn copper_chest_state(
     if chest_type == ChestType::Single {
         return Some(state_id);
     }
-    let connected = if chest_type == ChestType::Left {
-        facing.rotate_clockwise()
-    } else {
-        facing.rotate_counter_clockwise()
-    };
-    let neighbor = world.get_block(&pos.offset(connected.to_offset()));
-    if !neighbor.has_tag(&pumpkin_data::tag::Block::MINECRAFT_COPPER_CHESTS) {
-        return Some(state_id);
-    }
-    // a waxed and an unwaxed chest compare by their unwaxed blocks
-    let unwax = |block: &'static Block| -> &'static Block {
-        block
-            .name
-            .strip_prefix("waxed_")
-            .and_then(Block::from_name)
-            .unwrap_or(block)
-    };
-    let (mut own, mut other) = (chest, neighbor);
-    if is_waxed_chest(own) != is_waxed_chest(other) {
-        own = unwax(own);
-        other = unwax(other);
-    }
-    let least_oxidized = if chest_weather_rank(own) <= chest_weather_rank(other) {
-        own
-    } else {
-        other
-    };
-    Some(least_oxidized.with_properties_of(chest, state_id))
+    Some(super::chests::least_oxidized_connected_chest(world, chest, state_id, pos))
 }
 
 fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {
