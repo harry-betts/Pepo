@@ -291,7 +291,8 @@ impl EnchantmentEntityEffectExt for EnchantmentEntityEffect {
                     position,
                 );
             }
-            Self::Other => {}
+            // the attribute effect of `location_changed` is applied as a transient modifier by `LivingEntity::run_soul_speed`
+            Self::Attribute(_) | Self::Other => {}
         }
     }
 }

@@ -157,6 +157,8 @@ pub struct LivingEntity {
 
     /// The last block position the entity occupied, used to trigger location changed effects.
     pub last_block_pos: AtomicCell<Option<BlockPos>>,
+    /// Position at the previous `tick_soul_speed_effects` run (soul speed's particles follow the horizontal movement).
+    pub soul_prev_pos: AtomicCell<Vector3<f64>>,
 
     /// Vanilla `currentImpulseImpactPos` (persisted as `current_explosion_impact_pos`).
     pub current_impulse_impact_pos: AtomicCell<Option<Vector3<f64>>>,
@@ -514,6 +516,7 @@ impl LivingEntity {
             speed: AtomicCell::new(0.0),
             water_movement_speed_multiplier,
             last_block_pos: AtomicCell::new(None),
+            soul_prev_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
             current_impulse_impact_pos: AtomicCell::new(None),
             current_impulse_context_reset_grace_time: AtomicI32::new(0),
             equipment_attribute_modifier_ids: std::sync::Mutex::new(FxHashMap::default()),
@@ -726,6 +729,8 @@ impl LivingEntity {
                     &boots,
                     pos_f64,
                 );
+                // the soul speed modifiers; the boots' durability loss is a player-only side effect here
+                let _ = self.run_soul_speed(&boots, false);
             }
             if let Some(mob) = caller.get_mob() {
                 mob.on_changed_block(pos);
@@ -1046,10 +1051,67 @@ impl LivingEntity {
         }
     }
 
+    /// Vanilla soul speed `minecraft:tick` effects (every 5th `tickCount`, on the ground, not flying, moving horizontally, on a
+    /// `#soul_speed_blocks` block): a `soul` particle with the reversed movement as velocity and `particle.soul_escape` (volume 0.6,
+    /// pitch uniform 0.6..1.0, `random_chance` 0.35). Players and mobs wearing the boots (D117).
+    pub fn tick_soul_speed_effects(
+        &self,
+        boots: impl FnOnce() -> ItemStack,
+        flying: impl FnOnce() -> bool,
+    ) {
+        let pos = self.entity.pos.load();
+        let prev = self.soul_prev_pos.swap(pos);
+        // the cheap checks first: nearly every entity ends here
+        if self.entity.tick_count.load(Ordering::Relaxed).wrapping_sub(1) % 5 != 0
+            || !self.entity.on_ground.load(Ordering::Relaxed)
+        {
+            return;
+        }
+        let boots = boots();
+        if boots.is_empty()
+            || boots.get_enchantment_level(&Enchantment::SOUL_SPEED) <= 0
+            || flying()
+        {
+            return;
+        }
+        let movement = pos - prev;
+        if movement.x.hypot(movement.z) < 9.999_999_747_378_752e-6 {
+            return;
+        }
+        let world = self.entity.world.load();
+        let below = world.get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
+        if !below.has_tag(&pumpkin_data::tag::Block::MINECRAFT_SOUL_SPEED_BLOCKS) {
+            return;
+        }
+        let bbox = self.entity.bounding_box.load();
+        let x = bbox.min.x + rand::random::<f64>() * (bbox.max.x - bbox.min.x);
+        let z = bbox.min.z + rand::random::<f64>() * (bbox.max.z - bbox.min.z);
+        world.spawn_particle(
+            Vector3::new(x, pos.y + 0.1, z),
+            Vector3::new((movement.x * -0.2) as f32, 0.1, (movement.z * -0.2) as f32),
+            1.0,
+            0,
+            pumpkin_data::particle::Particle::Soul,
+        );
+        if rand::random::<f32>() >= 0.35 {
+            return;
+        }
+        let pitch = 0.6 + rand::random::<f32>() * 0.4;
+        world.play_sound_fine(
+            pumpkin_data::sound::Sound::ParticleSoulEscape,
+            pumpkin_data::sound::SoundCategory::Players,
+            &pos,
+            0.6,
+            pitch,
+        );
+    }
+
     /// Vanilla soul speed (`minecraft:location_changed`): while the boots' enchantment is active and the entity stands on (or
-    /// is airborne above) soul sand / soul soil, `movement_speed` +0.0405 (+0.0105 per extra level) and `movement_efficiency`
-    /// +1.0 apply as transient modifiers; an inactive enchantment starts only on a soul speed block; riding or flying
-    /// stops it. The boots lose one durability with chance 0.04 * level per run while standing on such a block.
+    /// is airborne above) a `#soul_speed_blocks` block, the `minecraft:attribute` effects of the enchantment's JSON (movement
+    /// speed +0.0405 (+0.0105 per extra level) and movement efficiency +1.0 for the built-in one) apply as transient modifiers
+    /// with id `<effect id>/feet`; an inactive enchantment starts only on a soul speed block; riding or flying stops it. The
+    /// boots lose one durability with chance 0.04 * level per run while standing on such a block. The conditions are those of
+    /// soul speed's requirements, evaluated by code; the modifiers (attribute, amount, operation, id) come from the data.
     pub fn run_soul_speed(&self, boots: &ItemStack, is_flying: bool) -> bool {
         if boots.is_empty() {
             return false;
@@ -1058,21 +1120,34 @@ impl LivingEntity {
         if level <= 0 {
             return false;
         }
-        let id = "minecraft:enchantment.soul_speed/feet";
+        let effects = pumpkin_data::dynamic_enchantments::location_changed_attribute_effects(
+            &Enchantment::SOUL_SPEED,
+        );
+        let resolved: Vec<(&'static Attributes, String, &pumpkin_data::enchantment::EnchantmentAttributeEffect)> = effects
+            .iter()
+            .filter_map(|e| {
+                enchantment_attribute(e).map(|a| (a, format!("{}/{}", e.id, EquipmentSlot::FEET.to_name()), *e))
+            })
+            .collect();
         let pos = self.entity.pos.load();
         let below =
             self.entity
                 .world
                 .load()
                 .get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
-        let on_block = below == &Block::SOUL_SAND || below == &Block::SOUL_SOIL;
+        let on_block = below.has_tag(&pumpkin_data::tag::Block::MINECRAFT_SOUL_SPEED_BLOCKS);
         let on_ground = self.entity.on_ground.load(Ordering::Relaxed);
-        let active = self
-            .attributes
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&Attributes::MOVEMENT_SPEED.id)
-            .is_some_and(|inst| inst.modifiers.iter().any(|m| m.id == id));
+        let active = {
+            let attributes = self
+                .attributes
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            resolved.iter().any(|(attribute, id, _)| {
+                attributes
+                    .get(&attribute.id)
+                    .is_some_and(|inst| inst.modifiers.iter().any(|m| &m.id == id))
+            })
+        };
         let riding = self
             .entity
             .vehicle
@@ -1087,46 +1162,37 @@ impl LivingEntity {
                 on_block
             };
         let slot = EquipmentSlot::FEET;
+        let touched: Vec<Attributes> = resolved.iter().map(|(a, _, _)| (*a).clone()).collect();
         if run {
-            if !active {
-                let speed = 0.0405_f32 + 0.0105_f32 * (level - 1) as f32;
-                self.update_attribute(&Attributes::MOVEMENT_SPEED, |inst| {
-                    inst.add_or_replace_modifier(Modifier {
-                        id: id.to_string(),
-                        amount: f64::from(speed),
-                        operation: ModifierOperation::Add,
+            if !active && !resolved.is_empty() {
+                for (attribute, id, effect) in &resolved {
+                    let amount = f64::from(effect.amount.calculate(level));
+                    let operation = enchantment_operation(effect.operation);
+                    self.update_attribute(attribute, |inst| {
+                        inst.add_or_replace_modifier(Modifier {
+                            id: id.clone(),
+                            amount,
+                            operation,
+                        });
                     });
-                });
-                self.update_attribute(&Attributes::MOVEMENT_EFFICIENCY, |inst| {
-                    inst.add_or_replace_modifier(Modifier {
-                        id: id.to_string(),
-                        amount: 1.0,
-                        operation: ModifierOperation::Add,
-                    });
-                });
+                }
                 {
                     let mut map = self
                         .equipment_attribute_modifier_ids
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     let entry = map.entry(slot).or_default();
-                    entry.push((Attributes::MOVEMENT_SPEED.id, id.to_string()));
-                    entry.push((Attributes::MOVEMENT_EFFICIENCY.id, id.to_string()));
+                    for (attribute, id, _) in &resolved {
+                        entry.push((attribute.id, id.clone()));
+                    }
                 }
-                crate::entity::attributes::send_attribute_updates_deferred(
-                    self,
-                    vec![Attributes::MOVEMENT_SPEED, Attributes::MOVEMENT_EFFICIENCY],
-                );
+                crate::entity::attributes::send_attribute_updates_deferred(self, touched);
             }
         } else if active {
-            self.update_attribute(&Attributes::MOVEMENT_SPEED, |inst| inst.remove_modifier(id));
-            self.update_attribute(&Attributes::MOVEMENT_EFFICIENCY, |inst| {
-                inst.remove_modifier(id);
-            });
-            crate::entity::attributes::send_attribute_updates_deferred(
-                self,
-                vec![Attributes::MOVEMENT_SPEED, Attributes::MOVEMENT_EFFICIENCY],
-            );
+            for (attribute, id, _) in &resolved {
+                self.update_attribute(attribute, |inst| inst.remove_modifier(id));
+            }
+            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
         }
         // the `change_item_damage` effect: chance 0.04 * level while grounded on a soul speed block
         if on_block && on_ground {
@@ -1159,74 +1225,33 @@ impl LivingEntity {
             {
                 continue;
             }
-            let lvl = *level;
-            let step = (lvl - 1) as f32;
-            let (attribute, amount, operation, id, player_only) = match enchantment.registry_key {
-                "depth_strider" => (
-                    &Attributes::WATER_MOVEMENT_EFFICIENCY,
-                    0.333_333_34_f32 + 0.333_333_34_f32 * step,
-                    ModifierOperation::Add,
-                    "minecraft:enchantment.depth_strider",
-                    false,
-                ),
-                "swift_sneak" => (
-                    &Attributes::SNEAKING_SPEED,
-                    0.15_f32 + 0.15_f32 * step,
-                    ModifierOperation::Add,
-                    "minecraft:enchantment.swift_sneak",
-                    true,
-                ),
-                "respiration" => (
-                    &Attributes::OXYGEN_BONUS,
-                    1.0_f32 + 1.0_f32 * step,
-                    ModifierOperation::Add,
-                    "minecraft:enchantment.respiration",
-                    false,
-                ),
-                "aqua_affinity" => (
-                    &Attributes::SUBMERGED_MINING_SPEED,
-                    4.0_f32 + 4.0_f32 * step,
-                    ModifierOperation::MultiplyTotal,
-                    "minecraft:enchantment.aqua_affinity",
-                    true,
-                ),
-                "blast_protection" => (
-                    &Attributes::EXPLOSION_KNOCKBACK_RESISTANCE,
-                    0.15_f32 + 0.15_f32 * step,
-                    ModifierOperation::Add,
-                    "minecraft:enchantment.blast_protection",
-                    false,
-                ),
-                "fire_protection" => (
-                    &Attributes::BURNING_TIME,
-                    -0.15_f32 + -0.15_f32 * step,
-                    ModifierOperation::MultiplyBase,
-                    "minecraft:enchantment.fire_protection",
-                    false,
-                ),
-                "sweeping_edge" => (
-                    &Attributes::SWEEPING_DAMAGE_RATIO,
-                    (1.0_f32 + step) / (2.0_f32 + step),
-                    ModifierOperation::Add,
-                    "minecraft:enchantment.sweeping_edge",
-                    true,
-                ),
-                _ => continue,
-            };
-            // Vanilla skips modifiers for attributes the entity has no instance of (player-only attributes on mobs)
-            if player_only && !is_player {
-                continue;
-            }
-            let modifier_id = format!("{id}/{}", slot.to_name());
-            self.update_attribute(attribute, |inst| {
-                inst.add_or_replace_modifier(Modifier {
-                    id: modifier_id.clone(),
-                    amount: f64::from(amount),
-                    operation,
+            for effect in pumpkin_data::dynamic_enchantments::attribute_effects(enchantment) {
+                let Some(attribute) = enchantment_attribute(effect) else {
+                    continue;
+                };
+                // efficiency's `mining_efficiency` follows the held item only: `Player::sync_mining_efficiency`
+                if enchantment.id == Enchantment::EFFICIENCY.id
+                    && attribute.id == Attributes::MINING_EFFICIENCY.id
+                {
+                    continue;
+                }
+                // Vanilla skips modifiers for attributes the entity has no instance of (player-only attributes on mobs)
+                if is_player_only_attribute(attribute) && !is_player {
+                    continue;
+                }
+                let amount = effect.amount.calculate(*level);
+                let modifier_id = format!("{}/{}", effect.id, slot.to_name());
+                let operation = enchantment_operation(effect.operation);
+                self.update_attribute(attribute, |inst| {
+                    inst.add_or_replace_modifier(Modifier {
+                        id: modifier_id.clone(),
+                        amount: f64::from(amount),
+                        operation,
+                    });
                 });
-            });
-            applied.push((attribute.id, modifier_id));
-            push_unique_attribute(touched, attribute);
+                applied.push((attribute.id, modifier_id));
+                push_unique_attribute(touched, attribute);
+            }
         }
     }
 
@@ -5507,6 +5532,17 @@ impl EntityBase for LivingEntity {
         }
 
         self.tick_effects();
+        if !is_player {
+            self.tick_soul_speed_effects(
+                || {
+                    self.entity_equipment
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .get(&EquipmentSlot::FEET)
+                },
+                || false,
+            );
+        }
 
         let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
         if remaining_use_ticks > 0 {
@@ -6289,6 +6325,45 @@ fn random_teleport_coordinate(center: f64, diameter: f32, random: f64) -> f64 {
 
 pub(crate) fn attributes_by_id(id: u8) -> Option<&'static Attributes> {
     Attributes::ALL.iter().find(|attr| attr.id == id)
+}
+
+/// The attribute an enchantment effect names (`minecraft:` prefix optional).
+fn enchantment_attribute(
+    effect: &pumpkin_data::enchantment::EnchantmentAttributeEffect,
+) -> Option<&'static Attributes> {
+    let name = effect.attribute.strip_prefix("minecraft:").unwrap_or(effect.attribute);
+    Attributes::ALL
+        .iter()
+        .find(|a| a.name.strip_prefix("minecraft:").unwrap_or(a.name) == name)
+}
+
+const fn enchantment_operation(
+    operation: pumpkin_data::enchantment::EnchantmentAttributeOperation,
+) -> ModifierOperation {
+    use pumpkin_data::enchantment::EnchantmentAttributeOperation as Op;
+    match operation {
+        Op::AddValue => ModifierOperation::Add,
+        Op::AddMultipliedBase => ModifierOperation::MultiplyBase,
+        Op::AddMultipliedTotal => ModifierOperation::MultiplyTotal,
+    }
+}
+
+/// Attributes of `Player.createAttributes` that `LivingEntity.createLivingAttributes` lacks; vanilla skips enchantment
+/// modifiers for them on mobs.
+fn is_player_only_attribute(attr: &Attributes) -> bool {
+    [
+        &Attributes::SNEAKING_SPEED,
+        &Attributes::SUBMERGED_MINING_SPEED,
+        &Attributes::SWEEPING_DAMAGE_RATIO,
+        &Attributes::MINING_EFFICIENCY,
+        &Attributes::BLOCK_BREAK_SPEED,
+        &Attributes::BLOCK_INTERACTION_RANGE,
+        &Attributes::WAYPOINT_RECEIVE_RANGE,
+        &Attributes::LUCK,
+        &Attributes::ATTACK_SPEED,
+    ]
+    .iter()
+    .any(|p| p.id == attr.id)
 }
 
 fn push_unique_attribute(touched: &mut Vec<Attributes>, attr: &Attributes) {

@@ -670,8 +670,6 @@ pub struct Player {
     pub start_mining_time: AtomicI32,
     /// Vanilla `destroyDirection`: the face of the block being mined (the `destroy progress` level event carries its ordinal).
     pub mining_face: std::sync::atomic::AtomicU8,
-    /// Position at the end of the previous tick (the movement of the soul speed `tick` effect predicate).
-    pub soul_prev_pos: AtomicCell<Vector3<f64>>,
     pub tick_counter: AtomicI32,
     /// Vanilla `awaitingTeleportTime`: the connection tick of the last teleport or accepted move packet.
     pub awaiting_teleport_time: AtomicI32,
@@ -1037,7 +1035,6 @@ impl Player {
             tick_counter: AtomicI32::new(0),
             start_mining_time: AtomicI32::new(0),
             mining_face: std::sync::atomic::AtomicU8::new(0),
-            soul_prev_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
             last_input: AtomicI8::new(0),
             carried_item: Mutex::new(None),
             experience_pick_up_delay: Mutex::new(0),
@@ -4102,56 +4099,16 @@ impl Player {
         }
     }
 
-    /// Vanilla soul speed `minecraft:tick` effects (every 5th `tickCount`, on the ground, not flying, moving horizontally, on a
-    /// `#soul_speed_blocks` block): a `soul` particle with the reversed movement as velocity and `particle.soul_escape` (volume 0.6,
-    /// pitch uniform 0.6..1.0). Players only (mobs with enchanted boots do not run it, D117).
+    /// Soul speed's `minecraft:tick` effects of the boots worn (`LivingEntity::tick_soul_speed_effects`).
     fn tick_soul_speed_effects(&self) {
-        let pos = self.living_entity.entity.pos.load();
-        let prev = self.soul_prev_pos.swap(pos);
-        let boots = self.inventory.get_slot(36);
-        if boots.is_empty()
-            || boots.get_enchantment_level(&pumpkin_data::Enchantment::SOUL_SPEED) <= 0
-            // vanilla evaluates `tickCount % 5` before the tick's increment (Pumpkin increments at the start of the tick)
-            || self.living_entity.entity.tick_count.load(Ordering::Relaxed).wrapping_sub(1) % 5 != 0
-            || !self.living_entity.entity.on_ground.load(Ordering::Relaxed)
-            || self
-                .abilities
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .flying
-        {
-            return;
-        }
-        let movement = pos - prev;
-        if movement.x.hypot(movement.z) < 9.999_999_747_378_752e-6 {
-            return;
-        }
-        let world = self.world();
-        let below = world.get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
-        if below != &Block::SOUL_SAND && below != &Block::SOUL_SOIL {
-            return;
-        }
-        let bbox = self.living_entity.entity.bounding_box.load();
-        let x = bbox.min.x + rand::random::<f64>() * (bbox.max.x - bbox.min.x);
-        let z = bbox.min.z + rand::random::<f64>() * (bbox.max.z - bbox.min.z);
-        world.spawn_particle(
-            Vector3::new(x, pos.y + 0.1, z),
-            Vector3::new((movement.x * -0.2) as f32, 0.1, (movement.z * -0.2) as f32),
-            1.0,
-            0,
-            pumpkin_data::particle::Particle::Soul,
-        );
-        // the sound entry has `random_chance` 0.35
-        if rand::random::<f32>() >= 0.35 {
-            return;
-        }
-        let pitch = 0.6 + rand::random::<f32>() * 0.4;
-        world.play_sound_fine(
-            Sound::ParticleSoulEscape,
-            SoundCategory::Players,
-            &pos,
-            0.6,
-            pitch,
+        self.living_entity.tick_soul_speed_effects(
+            || self.inventory.get_slot(36),
+            || {
+                self.abilities
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .flying
+            },
         );
     }
 
@@ -7137,6 +7094,13 @@ impl Player {
     const EFFICIENCY_ATTRIBUTE_MODIFIER_ID: &'static str = "minecraft:enchantment.efficiency";
 
     fn sync_mining_efficiency(&self) {
+        /// The `mining_efficiency` effect of the efficiency enchantment's JSON (`level^2 + 1` for the built-in one).
+        fn efficiency_amount(level: i32) -> f32 {
+            pumpkin_data::dynamic_enchantments::attribute_effects(&Enchantment::EFFICIENCY)
+                .iter()
+                .find(|e| e.attribute.ends_with("mining_efficiency"))
+                .map_or_else(|| (level * level + 1) as f32, |e| e.amount.calculate(level))
+        }
         let level = self
             .inventory()
             .held_item()
@@ -7153,7 +7117,7 @@ impl Player {
                 if level > 0 {
                     inst.add_or_replace_modifier(Modifier {
                         id: Self::EFFICIENCY_ATTRIBUTE_MODIFIER_ID.to_string(),
-                        amount: f64::from(level * level + 1),
+                        amount: f64::from(efficiency_amount(level)),
                         operation: ModifierOperation::Add,
                     });
                 } else {
