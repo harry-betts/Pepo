@@ -50,6 +50,7 @@ def conn04_join_digests(S):
     S.cmd("xp set {bot:Jd} 7 levels", tick=1)
     S.cmd("scoreboard objectives add jn dummy", tick=1)
     S.cmd("scoreboard players set {bot:Jd} jn 3", tick=1)
+    S.record(bot, "recipeBook", mode="final")   # the recipes the held stone and iron helmet unlocked (what the join packet lists)
     S.cmd("scoreboard objectives setdisplay sidebar jn", tick=2)
     S.cmd("team add jt", tick=2)
     S.cmd("team join jt {bot:Jd}", tick=2)
@@ -57,7 +58,7 @@ def conn04_join_digests(S):
     S.watch(bot, None, events=tuple("raw:" + n for n in DIGEST) + ("join_order", "join_core", "join_fields", "config_order"),
             event_known=[("raw:login", "D194: dimension order (D188) and the secure chat flag"),
                          ("raw:commands", "D194: Pumpkin-only root commands in the player's tree (D5)"),
-                         ("raw:recipe_book_add", "D195: Pumpkin lists every recipe, vanilla the player's known ones"),
+                         ("raw:recipe_book_add", "D195: the entries are the known recipes only (as vanilla), but their display ids are Pumpkin's table positions, vanilla numbers them in its recipe load order"),
                          ("raw:set_entity_data", "D196: own player metadata set (health / ambience / defaults)"),
                          ("raw:set_equipment", "D196: other lab bots are paired at join on Pumpkin (tracker timing)"),
                          ("raw:player_info_update", "D196: own tab entry sent once more on Pumpkin"),

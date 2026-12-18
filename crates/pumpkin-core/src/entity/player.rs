@@ -6948,6 +6948,28 @@ impl Player {
                 }
             }
         }
+        if !added.is_empty() {
+            // vanilla `ServerRecipeBook.addRecipes`: one `ClientboundRecipeBookAdd` (replace = false) with the new ones
+            let known: rustc_hash::FxHashSet<String> = added
+                .iter()
+                .map(|id| {
+                    if id.contains(':') {
+                        id.clone()
+                    } else {
+                        format!("minecraft:{id}")
+                    }
+                })
+                .collect();
+            if let Some(server) = self.world().server.upgrade() {
+                let dynamic_recipes = server.recipe_manager.get_dynamic_recipes_internal();
+                let filter = recipe_book::recipe_filter(&known, &known);
+                self.try_send_client_packet(&pumpkin_protocol::java::client::play::CRecipeBookAdd::filtered(
+                    false,
+                    &dynamic_recipes,
+                    &filter,
+                ));
+            }
+        }
         for id in &added {
             self.trigger_advancement(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::RecipeUnlocked {

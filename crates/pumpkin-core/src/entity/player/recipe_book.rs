@@ -87,6 +87,12 @@ impl RecipeBook {
         self.highlight.retain(|highlighted| *highlighted != id);
     }
 
+    /// The known ids and the ids still to be highlighted, for the packet that lists the whole book.
+    #[must_use]
+    pub fn join_sets(&self) -> (FxHashSet<String>, FxHashSet<String>) {
+        (self.known_set.clone(), self.highlight.iter().cloned().collect())
+    }
+
     /// `[open, filtering]` per book type (crafting, furnace, blast furnace, smoker), for `CRecipeBookSettings`.
     #[must_use]
     pub const fn settings(&self) -> [[bool; 2]; 4] {
@@ -152,5 +158,16 @@ impl RecipeBook {
                 .collect(),
         );
         nbt.put_compound("recipeBook", book);
+    }
+}
+
+/// The filter of `CRecipeBookAdd::filtered`: a recipe is listed when `known` has it, highlighted when `highlight` has it.
+pub fn recipe_filter<'a>(
+    known: &'a FxHashSet<String>,
+    highlight: &'a FxHashSet<String>,
+) -> impl Fn(&str) -> Option<bool> + Sync + 'a {
+    move |id| {
+        let id = normalize(id);
+        known.contains(&id).then(|| highlight.contains(&id))
     }
 }
