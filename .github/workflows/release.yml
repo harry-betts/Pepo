@@ -1,0 +1,91 @@
+name: Release
+
+# Builds Pepo for Linux, Windows and macOS and attaches the downloads to a GitHub release.
+# Push a tag like v0.1.0 to publish a release, or run this workflow by hand to just test the builds.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also create a release (needs a tag name below)"
+        type: boolean
+        default: false
+      tag_name:
+        description: "Tag for the release, for example v0.1.0"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # Thin LTO keeps the build to a reasonable time with only a small speed difference.
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: windows-x86_64, os: windows-latest }
+          - { name: macos-arm64, os: macos-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.name }}
+      - name: Build
+        run: cargo build --release -p pumpkin
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist/pepo-${{ matrix.name }}
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp target/release/pepo.exe dist/pepo-${{ matrix.name }}/
+          else
+            cp target/release/pepo dist/pepo-${{ matrix.name }}/
+          fi
+          cp README.md LICENSE dist/pepo-${{ matrix.name }}/
+          cd dist
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a -tzip pepo-${{ matrix.name }}.zip pepo-${{ matrix.name }} > /dev/null
+          else
+            tar czf pepo-${{ matrix.name }}.tar.gz pepo-${{ matrix.name }}
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pepo-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag_name != '')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag_name || github.ref_name }}
+        run: |
+          gh release create "$TAG" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Pepo $TAG" \
+            --generate-notes
