@@ -61,6 +61,7 @@ pub fn run(args: &[String]) {
             .weather
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = pumpkin_core::world::weather::Weather::new();
+        world.with_weather_data(|data| *data = pumpkin_core::world::weather::WeatherData::default());
         server.tick_rate_manager.set_externally_stepped(true);
         let source = pumpkin_core::command::CommandSender::Console.into_source(&server);
         println!("\u{1}READY");
