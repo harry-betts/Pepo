@@ -249,7 +249,14 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
         }
     }
     bot.send("player_loaded", Vec::new()).await?;
-    bot.pump_for(Duration::from_secs(3)).await?; // time for the driver to op us
+    // Time for the driver to op us. The bot never falls or moves on its own, so a server that finds it above the ground kicks it for
+    // floating after 80 ticks (4 s) unless it may fly: ask for creative mode twice, as soon as the op can have arrived and once more
+    // (the first one is lost when the op is late), long before that limit.
+    bot.pump_for(Duration::from_millis(1200)).await?;
+    bot.command("gamemode creative").await?;
+    bot.pump_for(Duration::from_millis(1200)).await?;
+    bot.command("gamemode creative").await?;
+    bot.pump_for(Duration::from_millis(600)).await?;
 
     // Walk two blocks east, a quarter block per step.
     let (x0, y0, z0) = bot.pos;

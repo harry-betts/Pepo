@@ -139,8 +139,9 @@ def main():
         server.stop()
     print(out.strip())
     bot_ok = bot.returncode == 0
+    # `Failed to flush ... Broken pipe`: the bot closes its socket when it has passed while the server still writes (the end of every run)
     errors = [l for l in server.log if re.search(r"\b(ERROR|error|panicked|WARN)\b", l)
-              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|A new version of Pumpkin is available|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed", l)]
+              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|A new version of Pumpkin is available|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed|Failed to flush packets for client [0-9]+: Writing packet failed: Broken pipe", l)]
     for l in errors[:20]:
         print("  server:", l.rstrip())
     results = wire.run(version, "check", str(dump), capture=True).splitlines()
