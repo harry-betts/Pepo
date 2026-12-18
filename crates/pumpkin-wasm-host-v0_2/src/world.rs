@@ -928,8 +928,7 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
 
     fn get_weather_duration(&mut self, world: Resource<World>) -> wasmtime::Result<i32> {
         let world_ref = self.get(&world)?;
-        let weather = world_ref.weather.lock_ignore_poison();
-        Ok(weather.rain_time)
+        Ok(world_ref.with_weather_data(|weather| weather.rain_time))
     }
 
     fn set_weather_duration(
@@ -938,15 +937,13 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
         duration: i32,
     ) -> wasmtime::Result<()> {
         let world_ref = self.get(&world)?;
-        let mut weather = world_ref.weather.lock_ignore_poison();
-        weather.rain_time = duration;
+        world_ref.with_weather_data(|weather| weather.rain_time = duration);
         Ok(())
     }
 
     fn get_thunder_duration(&mut self, world: Resource<World>) -> wasmtime::Result<i32> {
         let world_ref = self.get(&world)?;
-        let weather = world_ref.weather.lock_ignore_poison();
-        Ok(weather.thunder_time)
+        Ok(world_ref.with_weather_data(|weather| weather.thunder_time))
     }
 
     fn set_thunder_duration(
@@ -955,15 +952,13 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
         duration: i32,
     ) -> wasmtime::Result<()> {
         let world_ref = self.get(&world)?;
-        let mut weather = world_ref.weather.lock_ignore_poison();
-        weather.thunder_time = duration;
+        world_ref.with_weather_data(|weather| weather.thunder_time = duration);
         Ok(())
     }
 
     fn get_clear_weather_duration(&mut self, world: Resource<World>) -> wasmtime::Result<i32> {
         let world_ref = self.get(&world)?;
-        let weather = world_ref.weather.lock_ignore_poison();
-        Ok(weather.clear_weather_time)
+        Ok(world_ref.with_weather_data(|weather| weather.clear_weather_time))
     }
 
     fn set_clear_weather_duration(
@@ -972,8 +967,7 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
         duration: i32,
     ) -> wasmtime::Result<()> {
         let world_ref = self.get(&world)?;
-        let mut weather = world_ref.weather.lock_ignore_poison();
-        weather.clear_weather_time = duration;
+        world_ref.with_weather_data(|weather| weather.clear_weather_time = duration);
         Ok(())
     }
 

@@ -14,47 +14,22 @@ const THUNDER_DURATION_MAX: i32 = 15_600;
 
 const WEATHER_TRANSITION_SPEED: f32 = 0.01;
 
-pub struct Weather {
+/// Vanilla `WeatherData`: the flags and timers of the weather. There is one per server (the overworld holds it, see
+/// `World::with_weather_data`) and every dimension that can have weather advances it; the smoothed levels below are per dimension.
+#[derive(Clone, Default)]
+pub struct WeatherData {
     pub clear_weather_time: i32,
     pub raining: bool,
     pub rain_time: i32,
     pub thundering: bool,
     pub thunder_time: i32,
-
-    pub rain_level: f32,
-    pub old_rain_level: f32,
-    pub thunder_level: f32,
-    pub old_thunder_level: f32,
-
-    pub weather_cycle_enabled: bool,
 }
 
-impl Default for Weather {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Weather {
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            clear_weather_time: 0,
-            raining: false,
-            rain_time: 0,
-            thundering: false,
-            thunder_time: 0,
-            rain_level: 0.0,
-            old_rain_level: 0.0,
-            thunder_level: 0.0,
-            old_thunder_level: 0.0,
-            weather_cycle_enabled: true,
-        }
-    }
-
-    pub fn set_weather_parameters(
+impl WeatherData {
+    /// Vanilla `MinecraftServer.setWeatherParameters`: only flips the flags; START/STOP_RAINING follow from `rainLevel` crossing
+    /// 0.2 in `Weather::tick_weather`.
+    pub const fn set_weather_parameters(
         &mut self,
-        world: &World,
         clear_time: i32,
         rain_time: i32,
         raining: bool,
@@ -65,76 +40,14 @@ impl Weather {
         self.thunder_time = rain_time;
         self.raining = raining;
         self.thundering = thundering;
-        // Vanilla only flips the flags here; START/STOP_RAINING follow from `rainLevel` crossing 0.2 in `tick_weather`.
-        let _ = world;
     }
 
-    /// Vanilla `Level.isRaining()`: the smoothed rain level, not the raw flag.
-    #[must_use]
-    pub fn is_raining_level(&self) -> bool {
-        self.rain_level > 0.2
-    }
-
-    /// Vanilla `Level.isThundering()`: `thunderLevel * rainLevel > 0.9` (the smoothed levels, not the raw flag).
-    #[must_use]
-    pub fn is_thundering_level(&self) -> bool {
-        self.thunder_level * self.rain_level > 0.9
-    }
-
-    /// Vanilla `ServerLevel.advanceWeatherCycle` (only called for dimensions that can have weather).
-    pub fn tick_weather(&mut self, world: &World, advance_cycle: bool) {
-        let was_raining = self.is_raining_level();
-        if advance_cycle {
-            self.advance_weather_cycle();
-        }
-
-        // Update visual transitions
-        self.old_rain_level = self.rain_level;
-        self.old_thunder_level = self.thunder_level;
-
-        if self.raining {
-            self.rain_level += WEATHER_TRANSITION_SPEED;
-        } else {
-            self.rain_level -= WEATHER_TRANSITION_SPEED;
-        }
-        self.rain_level = self.rain_level.clamp(0.0, 1.0);
-
-        if self.thundering {
-            self.thunder_level += WEATHER_TRANSITION_SPEED;
-        } else {
-            self.thunder_level -= WEATHER_TRANSITION_SPEED;
-        }
-        self.thunder_level = self.thunder_level.clamp(0.0, 1.0);
-
-        if self.old_rain_level != self.rain_level {
-            world.broadcast_packet_all(&CGameEvent::new(
-                GameEvent::RainLevelChange,
-                self.rain_level,
-            ));
-        }
-        if self.old_thunder_level != self.thunder_level {
-            world.broadcast_packet_all(&CGameEvent::new(
-                GameEvent::ThunderLevelChange,
-                self.thunder_level,
-            ));
-        }
-
-        let now_raining = self.is_raining_level();
-        if was_raining != now_raining {
-            if was_raining {
-                world.broadcast_packet_all(&CGameEvent::new(GameEvent::EndRaining, 0.0));
-            } else {
-                world.broadcast_packet_all(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
-            }
-            world.broadcast_packet_all(&CGameEvent::new(
-                GameEvent::RainLevelChange,
-                self.rain_level,
-            ));
-            world.broadcast_packet_all(&CGameEvent::new(
-                GameEvent::ThunderLevelChange,
-                self.thunder_level,
-            ));
-        }
+    /// Vanilla `ServerLevel.resetWeatherCycle`.
+    pub const fn reset_weather_cycle(&mut self) {
+        self.rain_time = 0;
+        self.raining = false;
+        self.thunder_time = 0;
+        self.thundering = false;
     }
 
     fn advance_weather_cycle(&mut self) {
@@ -172,20 +85,108 @@ impl Weather {
             }
         }
     }
+}
 
-    pub fn reset_weather_cycle(&mut self, world: &World) {
-        self.set_weather_parameters(world, 0, 0, false, false);
+pub struct Weather {
+    pub rain_level: f32,
+    pub old_rain_level: f32,
+    pub thunder_level: f32,
+    pub old_thunder_level: f32,
+
+    pub weather_cycle_enabled: bool,
+}
+
+impl Default for Weather {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Weather {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            rain_level: 0.0,
+            old_rain_level: 0.0,
+            thunder_level: 0.0,
+            old_thunder_level: 0.0,
+            weather_cycle_enabled: true,
+        }
+    }
+
+    /// Vanilla `Level.isRaining()`: the smoothed rain level, not the raw flag.
+    #[must_use]
+    pub fn is_raining_level(&self) -> bool {
+        self.rain_level > 0.2
+    }
+
+    /// Vanilla `Level.isThundering()`: `thunderLevel * rainLevel > 0.9` (the smoothed levels, not the raw flag).
+    #[must_use]
+    pub fn is_thundering_level(&self) -> bool {
+        self.thunder_level * self.rain_level > 0.9
+    }
+
+    /// Vanilla `ServerLevel.advanceWeatherCycle` (only called for dimensions that can have weather).
+    pub fn tick_weather(&mut self, world: &World, data: &mut WeatherData, advance_cycle: bool) {
+        let was_raining = self.is_raining_level();
+        if advance_cycle {
+            data.advance_weather_cycle();
+        }
+        let (raining, thundering) = (data.raining, data.thundering);
+
+        // Update visual transitions
+        self.old_rain_level = self.rain_level;
+        self.old_thunder_level = self.thunder_level;
+
+        if raining {
+            self.rain_level += WEATHER_TRANSITION_SPEED;
+        } else {
+            self.rain_level -= WEATHER_TRANSITION_SPEED;
+        }
+        self.rain_level = self.rain_level.clamp(0.0, 1.0);
+
+        if thundering {
+            self.thunder_level += WEATHER_TRANSITION_SPEED;
+        } else {
+            self.thunder_level -= WEATHER_TRANSITION_SPEED;
+        }
+        self.thunder_level = self.thunder_level.clamp(0.0, 1.0);
+
+        if self.old_rain_level != self.rain_level {
+            world.broadcast_packet_all(&CGameEvent::new(
+                GameEvent::RainLevelChange,
+                self.rain_level,
+            ));
+        }
+        if self.old_thunder_level != self.thunder_level {
+            world.broadcast_packet_all(&CGameEvent::new(
+                GameEvent::ThunderLevelChange,
+                self.thunder_level,
+            ));
+        }
+
+        let now_raining = self.is_raining_level();
+        if was_raining != now_raining {
+            if was_raining {
+                world.broadcast_packet_all(&CGameEvent::new(GameEvent::EndRaining, 0.0));
+            } else {
+                world.broadcast_packet_all(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
+            }
+            world.broadcast_packet_all(&CGameEvent::new(
+                GameEvent::RainLevelChange,
+                self.rain_level,
+            ));
+            world.broadcast_packet_all(&CGameEvent::new(
+                GameEvent::ThunderLevelChange,
+                self.thunder_level,
+            ));
+        }
     }
 }
 
 impl Clone for Weather {
     fn clone(&self) -> Self {
         Self {
-            clear_weather_time: self.clear_weather_time,
-            raining: self.raining,
-            rain_time: self.rain_time,
-            thundering: self.thundering,
-            thunder_time: self.thunder_time,
             rain_level: self.rain_level,
             old_rain_level: self.old_rain_level,
             thunder_level: self.thunder_level,

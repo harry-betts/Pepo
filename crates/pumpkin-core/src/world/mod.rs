@@ -267,8 +267,11 @@ pub struct World {
     pub dimension: Dimension,
     pub sea_level: i32,
     pub min_y: i32,
-    /// The world's weather, including rain and thunder levels.
+    /// The dimension's smoothed rain and thunder levels (vanilla `Level.rainLevel` / `thunderLevel`).
     pub weather: std::sync::Mutex<Weather>,
+    /// The weather flags and timers (vanilla `WeatherData`): one per server, held by the overworld; read and written through
+    /// [`Self::with_weather_data`]. Lock order: `weather`, then the data.
+    weather_data: std::sync::Mutex<weather::WeatherData>,
     /// Vanilla `SleepStatus`: active players (high 16 bits) and sleeping players (low 16 bits) at the last update.
     sleep_status: std::sync::atomic::AtomicU32,
     /// Block Behaviour
@@ -529,6 +532,7 @@ impl World {
             world_random: std::sync::Mutex::new(world_random::WorldRandom::new(&dimension)),
             dimension,
             weather: std::sync::Mutex::new(Weather::new()),
+            weather_data: std::sync::Mutex::new(weather::WeatherData::default()),
             sleep_status: std::sync::atomic::AtomicU32::new(0),
             block_registry,
             sea_level,
@@ -577,15 +581,21 @@ impl World {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .load_from(info.day_time, info.game_time);
+            {
+                let mut data = world
+                    .weather_data
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                data.clear_weather_time = info.clear_weather_time.max(0);
+                data.raining = info.raining;
+                data.rain_time = info.rain_time;
+                data.thundering = info.thundering;
+                data.thunder_time = info.thunder_time;
+            }
             let mut weather = world
                 .weather
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            weather.clear_weather_time = info.clear_weather_time.max(0);
-            weather.raining = info.raining;
-            weather.rain_time = info.rain_time;
-            weather.thundering = info.thundering;
-            weather.thunder_time = info.thunder_time;
             if info.raining {
                 weather.rain_level = 1.0;
                 weather.old_rain_level = 1.0;
@@ -2912,10 +2922,11 @@ impl World {
             && self.dimension.minecraft_name != Dimension::THE_END.minecraft_name
         {
             let advance = self.level_info.load().game_rules.advance_weather;
-            self.weather
+            let mut levels = self
+                .weather
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .tick_weather(self, advance);
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            self.with_weather_data(|data| levels.tick_weather(self, data, advance));
         }
 
         self.update_sleeping_player_list();
@@ -2954,10 +2965,7 @@ impl World {
         }
 
         if advance_weather && self.is_raining() {
-            self.weather
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .reset_weather_cycle(self);
+            self.with_weather_data(weather::WeatherData::reset_weather_cycle);
         }
     }
 
@@ -3958,6 +3966,25 @@ impl World {
         level_time.send_time(self);
     }
 
+    /// Runs `f` on the server's weather flags and timers (vanilla `MinecraftServer.getWeatherData`, shared by every dimension; the
+    /// overworld holds them, so `/weather` run in the Nether or the End changes the overworld's weather like vanilla).
+    pub fn with_weather_data<R>(&self, f: impl FnOnce(&mut weather::WeatherData) -> R) -> R {
+        let holder = self.server.upgrade().and_then(|server| {
+            server
+                .worlds
+                .load()
+                .iter()
+                .find(|world| world.dimension.minecraft_name == Dimension::OVERWORLD.minecraft_name)
+                .cloned()
+        });
+        let world = holder.as_deref().unwrap_or(self);
+        let mut data = world
+            .weather_data
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        f(&mut data)
+    }
+
     pub fn is_raining(&self) -> bool {
         self.weather
             .lock()
@@ -3991,14 +4018,12 @@ impl World {
                 return;
             }
         }
-        let mut weather = self
-            .weather
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if weather.raining != raining {
-            let thunder = weather.thundering;
-            weather.set_weather_parameters(self, 0, 0, raining, thunder);
-        }
+        self.with_weather_data(|data| {
+            if data.raining != raining {
+                let thundering = data.thundering;
+                data.set_weather_parameters(0, 0, raining, thundering);
+            }
+        });
     }
 
     /// Vanilla `Level.isThundering()` (smoothed levels). The raw `weather thunder` flag is `Weather::thundering`.
@@ -4021,14 +4046,12 @@ impl World {
                 return;
             }
         }
-        let mut weather = self
-            .weather
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if weather.thundering != thundering {
-            let raining = weather.raining;
-            weather.set_weather_parameters(self, 0, 0, raining, thundering);
-        }
+        self.with_weather_data(|data| {
+            if data.thundering != thundering {
+                let raining = data.raining;
+                data.set_weather_parameters(0, 0, raining, thundering);
+            }
+        });
     }
 
     /// Gets the y position of the first non air block from the top down
