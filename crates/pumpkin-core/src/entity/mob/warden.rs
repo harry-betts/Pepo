@@ -1397,6 +1397,11 @@ impl crate::entity::custom_sound::CustomSound for WardenEntity {
 }
 
 impl Mob for WardenEntity {
+    /// Vanilla `Warden.ignoreExplosion`: `isDiggingOrEmerging()`.
+    fn mob_ignores_explosion(&self) -> bool {
+        self.is_digging_or_emerging()
+    }
+
     fn as_custom_sound(&self) -> Option<&dyn crate::entity::custom_sound::CustomSound> {
         Some(self)
     }
