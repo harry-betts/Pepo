@@ -6,8 +6,8 @@ It started as a fork of [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin), and mo
 
 ## Status
 
-- Works with Minecraft **26.3**. Clients on 1.21.11, 26.1 and 26.2 can join too.
-- 26.4 support is on the way.
+- Works with Minecraft **26.4**.
+- Clients on 1.21.11, 26.1, 26.2 and 26.3 can also join, but those are less tested than 26.4.
 - It's still young. Back up your worlds before opening them in Pepo, especially worlds from older Minecraft versions.
 
 ## Running it
@@ -48,8 +48,8 @@ Most things behave the same. The main differences:
 
 - Players move on their own side (the server trusts the client), like most fast servers.
 - Same seed gives the same terrain and biomes, but small details like trees and ores can land in slightly different spots.
-- No RCON yet.
 - Old worlds aren't upgraded on load.
+- RCON is there but off by default. Turn it on under `[networking.rcon]` in `pumpkin.toml` and set a password.
 
 ## Tests
 
