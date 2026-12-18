@@ -233,7 +233,7 @@ pub struct BasicConfiguration {
     #[serde(alias = "status-contact-details")]
     pub status_contact_details: String,
     /// Whether survival players may stay airborne (`allow-flight`). When off, a player or the
-    /// vehicle it controls is kicked after floating for about 80 ticks, as in vanilla. Defaults to on (D175).
+    /// vehicle it controls is kicked after floating for about 80 ticks, as in vanilla. Defaults to off like vanilla.
     #[serde(alias = "allow-flight")]
     pub allow_flight: bool,
     /// Milliseconds a single tick may take before the watchdog considers the server crashed
@@ -282,7 +282,7 @@ impl Default for BasicConfiguration {
             accepts_transfers: false,
             spawn_protection: 16,
             status_contact_details: String::new(),
-            allow_flight: true,
+            allow_flight: false,
             max_tick_time: 60_000,
             pause_when_empty_seconds: 60,
             level_type: "minecraft:normal".to_string(),
