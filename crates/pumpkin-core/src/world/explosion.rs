@@ -1057,26 +1057,420 @@ impl StackCollector {
     }
 }
 
-/// Order of `java.util.HashSet<BlockPos>` iteration (`Vec3i.hashCode`, table doubled at 75% load from 16 buckets, insertion
-/// order inside a bucket). Treeified bins (8+ collisions in a 64+ table) keep insertion order here, which differs from Java only
-/// in the root-first rule.
+/// Order of `java.util.HashSet<BlockPos>` iteration: a simulation of `java.util.HashMap` (`Vec3i.hashCode`, the table doubled at 75% load
+/// from 16 buckets with order-preserving splits, a bin of 9 or more nodes turned into a red-black tree when the table has 64 or more buckets
+/// and into a bigger table otherwise, tree bins listed root first). `BlockPos` is not `Comparable<BlockPos>` for the map, so equal hashes
+/// are ordered by `System.identityHashCode`, which is random per run: those (positions 31 or more apart along a hash-colliding line) go left.
 fn java_hash_set_order(order: Vec<BlockPos>) -> Vec<BlockPos> {
     if order.len() < 2 {
         return order;
     }
-    let mut capacity: usize = 16;
-    while order.len() > capacity / 4 * 3 {
-        capacity *= 2;
+    let mut set = JavaHashSet::default();
+    for pos in order {
+        set.insert(pos);
     }
-    let bucket = |p: &BlockPos| {
-        let h = (p.0.y.wrapping_add(p.0.z.wrapping_mul(31)))
+    set.iterate()
+}
+
+const TREEIFY_THRESHOLD: usize = 8;
+const UNTREEIFY_THRESHOLD: usize = 6;
+const MIN_TREEIFY_CAPACITY: usize = 64;
+
+struct JavaNode {
+    hash: u32,
+    pos: BlockPos,
+    next: Option<usize>,
+    prev: Option<usize>,
+    parent: Option<usize>,
+    left: Option<usize>,
+    right: Option<usize>,
+    red: bool,
+    is_tree: bool,
+}
+
+/// `java.util.HashMap` bins and tree bins, by node index (`Vec3i.hashCode` keys; nothing is ever removed).
+#[derive(Default)]
+struct JavaHashSet {
+    nodes: Vec<JavaNode>,
+    table: Vec<Option<usize>>,
+    size: usize,
+    threshold: usize,
+}
+
+impl JavaHashSet {
+    fn spread_hash(pos: &BlockPos) -> u32 {
+        let h = (pos.0.y.wrapping_add(pos.0.z.wrapping_mul(31)))
             .wrapping_mul(31)
-            .wrapping_add(p.0.x) as u32;
-        ((h ^ (h >> 16)) as usize) & (capacity - 1)
-    };
-    let mut keyed: Vec<(usize, BlockPos)> = order.into_iter().map(|p| (bucket(&p), p)).collect();
-    keyed.sort_by_key(|(b, _)| *b);
-    keyed.into_iter().map(|(_, p)| p).collect()
+            .wrapping_add(pos.0.x) as u32;
+        h ^ (h >> 16)
+    }
+
+    fn insert(&mut self, pos: BlockPos) {
+        let hash = Self::spread_hash(&pos);
+        if self.table.is_empty() {
+            self.resize();
+        }
+        let index = (self.table.len() - 1) & hash as usize;
+        let new = self.nodes.len();
+        self.nodes.push(JavaNode {
+            hash,
+            pos,
+            next: None,
+            prev: None,
+            parent: None,
+            left: None,
+            right: None,
+            red: false,
+            is_tree: false,
+        });
+        match self.table[index] {
+            None => self.table[index] = Some(new),
+            Some(first) if self.nodes[first].is_tree => self.put_tree_val(first, new),
+            Some(first) => {
+                let mut p = first;
+                let mut bin_count = 0;
+                while let Some(e) = self.nodes[p].next {
+                    p = e;
+                    bin_count += 1;
+                }
+                self.nodes[p].next = Some(new);
+                if bin_count >= TREEIFY_THRESHOLD - 1 {
+                    self.treeify_bin(hash);
+                }
+            }
+        }
+        self.size += 1;
+        if self.size > self.threshold {
+            self.resize();
+        }
+    }
+
+    fn iterate(&self) -> Vec<BlockPos> {
+        let mut out = Vec::with_capacity(self.size);
+        for head in &self.table {
+            let mut cursor = *head;
+            while let Some(node) = cursor {
+                out.push(self.nodes[node].pos);
+                cursor = self.nodes[node].next;
+            }
+        }
+        out
+    }
+
+    fn resize(&mut self) {
+        let old_cap = self.table.len();
+        let new_cap = if old_cap == 0 { 16 } else { old_cap * 2 };
+        self.threshold = new_cap / 4 * 3;
+        let old = std::mem::replace(&mut self.table, vec![None; new_cap]);
+        for (j, head) in old.into_iter().enumerate() {
+            let Some(head) = head else { continue };
+            if self.nodes[head].next.is_none() {
+                let slot = self.nodes[head].hash as usize & (new_cap - 1);
+                self.table[slot] = Some(head);
+            } else if self.nodes[head].is_tree {
+                self.split_tree(head, j, old_cap);
+            } else {
+                let (mut lo, mut hi): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+                let mut cursor = Some(head);
+                while let Some(e) = cursor {
+                    cursor = self.nodes[e].next;
+                    if self.nodes[e].hash as usize & old_cap == 0 {
+                        lo.push(e);
+                    } else {
+                        hi.push(e);
+                    }
+                }
+                self.table[j] = self.link_list(&lo);
+                self.table[j + old_cap] = self.link_list(&hi);
+            }
+        }
+    }
+
+    /// Links `members` through `next` in order; returns the head.
+    fn link_list(&mut self, members: &[usize]) -> Option<usize> {
+        for pair in members.windows(2) {
+            self.nodes[pair[0]].next = Some(pair[1]);
+        }
+        if let Some(&last) = members.last() {
+            self.nodes[last].next = None;
+        }
+        members.first().copied()
+    }
+
+    /// `TreeNode.split`: the bin splits in `next` order; a half of at most 6 nodes becomes a plain list again, a bigger half is
+    /// re-treeified unless the other half is empty (then the tree stays as it is).
+    fn split_tree(&mut self, head: usize, index: usize, bit: usize) {
+        let (mut lo, mut hi): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+        let mut cursor = Some(head);
+        while let Some(e) = cursor {
+            cursor = self.nodes[e].next;
+            if self.nodes[e].hash as usize & bit == 0 {
+                lo.push(e);
+            } else {
+                hi.push(e);
+            }
+        }
+        for (members, slot, other_empty) in [
+            (&lo, index, hi.is_empty()),
+            (&hi, index + bit, lo.is_empty()),
+        ] {
+            let Some(list_head) = self.link_list(members) else {
+                continue;
+            };
+            for (k, &member) in members.iter().enumerate() {
+                self.nodes[member].prev = if k == 0 { None } else { Some(members[k - 1]) };
+            }
+            self.table[slot] = Some(list_head);
+            if members.len() <= UNTREEIFY_THRESHOLD {
+                for &member in members {
+                    let node = &mut self.nodes[member];
+                    node.is_tree = false;
+                    node.prev = None;
+                    node.parent = None;
+                    node.left = None;
+                    node.right = None;
+                }
+            } else if !other_empty {
+                self.treeify(list_head);
+            }
+        }
+    }
+
+    fn treeify_bin(&mut self, hash: u32) {
+        if self.table.len() < MIN_TREEIFY_CAPACITY {
+            self.resize();
+            return;
+        }
+        let index = (self.table.len() - 1) & hash as usize;
+        let Some(head) = self.table[index] else { return };
+        let mut previous: Option<usize> = None;
+        let mut cursor = Some(head);
+        while let Some(node) = cursor {
+            self.nodes[node].is_tree = true;
+            self.nodes[node].prev = previous;
+            previous = Some(node);
+            cursor = self.nodes[node].next;
+        }
+        self.treeify(head);
+    }
+
+    /// `TreeNode.treeify`: builds the red-black tree from the bin in `next` order, then moves the root to the front of the bin.
+    fn treeify(&mut self, head: usize) {
+        let mut root: Option<usize> = None;
+        let mut cursor = Some(head);
+        while let Some(x) = cursor {
+            cursor = self.nodes[x].next;
+            self.nodes[x].left = None;
+            self.nodes[x].right = None;
+            let Some(mut p) = root else {
+                self.nodes[x].parent = None;
+                self.nodes[x].red = false;
+                root = Some(x);
+                continue;
+            };
+            let h = self.nodes[x].hash;
+            loop {
+                let dir = Self::direction(h, self.nodes[p].hash);
+                let xp = p;
+                let child = if dir <= 0 { self.nodes[p].left } else { self.nodes[p].right };
+                match child {
+                    Some(c) => p = c,
+                    None => {
+                        self.nodes[x].parent = Some(xp);
+                        if dir <= 0 {
+                            self.nodes[xp].left = Some(x);
+                        } else {
+                            self.nodes[xp].right = Some(x);
+                        }
+                        root = Some(self.balance_insertion(root.unwrap_or(x), x));
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(root) = root {
+            self.move_root_to_front(root);
+        }
+    }
+
+    /// The order of the hashes; equal hashes (`tieBreakOrder`: identity hash codes, random per run) go left.
+    const fn direction(h: u32, other: u32) -> i32 {
+        if other > h {
+            -1
+        } else if other < h {
+            1
+        } else {
+            -1
+        }
+    }
+
+    /// `TreeNode.putTreeVal` for a key that is not in the tree.
+    fn put_tree_val(&mut self, root: usize, x: usize) {
+        let h = self.nodes[x].hash;
+        let mut p = root;
+        loop {
+            let dir = Self::direction(h, self.nodes[p].hash);
+            let xp = p;
+            let child = if dir <= 0 { self.nodes[p].left } else { self.nodes[p].right };
+            match child {
+                Some(c) => p = c,
+                None => {
+                    let xpn = self.nodes[xp].next;
+                    self.nodes[x].next = xpn;
+                    if dir <= 0 {
+                        self.nodes[xp].left = Some(x);
+                    } else {
+                        self.nodes[xp].right = Some(x);
+                    }
+                    self.nodes[xp].next = Some(x);
+                    self.nodes[x].parent = Some(xp);
+                    self.nodes[x].prev = Some(xp);
+                    self.nodes[x].is_tree = true;
+                    if let Some(xpn) = xpn {
+                        self.nodes[xpn].prev = Some(x);
+                    }
+                    let new_root = self.balance_insertion(root, x);
+                    self.move_root_to_front(new_root);
+                    return;
+                }
+            }
+        }
+    }
+
+    fn move_root_to_front(&mut self, root: usize) {
+        let index = (self.table.len() - 1) & self.nodes[root].hash as usize;
+        let first = self.table[index];
+        if first != Some(root) {
+            self.table[index] = Some(root);
+            let root_prev = self.nodes[root].prev;
+            let root_next = self.nodes[root].next;
+            if let Some(rn) = root_next {
+                self.nodes[rn].prev = root_prev;
+            }
+            if let Some(rp) = root_prev {
+                self.nodes[rp].next = root_next;
+            }
+            if let Some(first) = first {
+                self.nodes[first].prev = Some(root);
+            }
+            self.nodes[root].next = first;
+            self.nodes[root].prev = None;
+        }
+    }
+
+    fn rotate_left(&mut self, mut root: usize, p: usize) -> usize {
+        if let Some(r) = self.nodes[p].right {
+            let rl = self.nodes[r].left;
+            self.nodes[p].right = rl;
+            if let Some(rl) = rl {
+                self.nodes[rl].parent = Some(p);
+            }
+            let pp = self.nodes[p].parent;
+            self.nodes[r].parent = pp;
+            match pp {
+                None => {
+                    root = r;
+                    self.nodes[r].red = false;
+                }
+                Some(pp) if self.nodes[pp].left == Some(p) => self.nodes[pp].left = Some(r),
+                Some(pp) => self.nodes[pp].right = Some(r),
+            }
+            self.nodes[r].left = Some(p);
+            self.nodes[p].parent = Some(r);
+        }
+        root
+    }
+
+    fn rotate_right(&mut self, mut root: usize, p: usize) -> usize {
+        if let Some(l) = self.nodes[p].left {
+            let lr = self.nodes[l].right;
+            self.nodes[p].left = lr;
+            if let Some(lr) = lr {
+                self.nodes[lr].parent = Some(p);
+            }
+            let pp = self.nodes[p].parent;
+            self.nodes[l].parent = pp;
+            match pp {
+                None => {
+                    root = l;
+                    self.nodes[l].red = false;
+                }
+                Some(pp) if self.nodes[pp].right == Some(p) => self.nodes[pp].right = Some(l),
+                Some(pp) => self.nodes[pp].left = Some(l),
+            }
+            self.nodes[l].right = Some(p);
+            self.nodes[p].parent = Some(l);
+        }
+        root
+    }
+
+    /// `TreeNode.balanceInsertion`.
+    fn balance_insertion(&mut self, mut root: usize, mut x: usize) -> usize {
+        self.nodes[x].red = true;
+        loop {
+            let Some(mut xp) = self.nodes[x].parent else {
+                self.nodes[x].red = false;
+                return x;
+            };
+            if !self.nodes[xp].red {
+                return root;
+            }
+            let Some(mut xpp) = self.nodes[xp].parent else {
+                return root;
+            };
+            let xppl = self.nodes[xpp].left;
+            if Some(xp) == xppl {
+                let xppr = self.nodes[xpp].right;
+                if let Some(xppr) = xppr.filter(|&n| self.nodes[n].red) {
+                    self.nodes[xppr].red = false;
+                    self.nodes[xp].red = false;
+                    self.nodes[xpp].red = true;
+                    x = xpp;
+                } else {
+                    let mut xp_opt = Some(xp);
+                    let mut xpp_opt = Some(xpp);
+                    if Some(x) == self.nodes[xp].right {
+                        x = xp;
+                        root = self.rotate_left(root, x);
+                        xp_opt = self.nodes[x].parent;
+                        xpp_opt = xp_opt.and_then(|n| self.nodes[n].parent);
+                    }
+                    if let Some(xp_node) = xp_opt {
+                        xp = xp_node;
+                        self.nodes[xp].red = false;
+                        if let Some(xpp_node) = xpp_opt {
+                            xpp = xpp_node;
+                            self.nodes[xpp].red = true;
+                            root = self.rotate_right(root, xpp);
+                        }
+                    }
+                }
+            } else if let Some(xppl) = xppl.filter(|&n| self.nodes[n].red) {
+                self.nodes[xppl].red = false;
+                self.nodes[xp].red = false;
+                self.nodes[xpp].red = true;
+                x = xpp;
+            } else {
+                let mut xp_opt = Some(xp);
+                let mut xpp_opt = Some(xpp);
+                if Some(x) == self.nodes[xp].left {
+                    x = xp;
+                    root = self.rotate_right(root, x);
+                    xp_opt = self.nodes[x].parent;
+                    xpp_opt = xp_opt.and_then(|n| self.nodes[n].parent);
+                }
+                if let Some(xp_node) = xp_opt {
+                    xp = xp_node;
+                    self.nodes[xp].red = false;
+                    if let Some(xpp_node) = xpp_opt {
+                        xpp = xpp_node;
+                        self.nodes[xpp].red = true;
+                        root = self.rotate_left(root, xpp);
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1122,6 +1516,47 @@ mod tests {
                 sum = sum.wrapping_mul(1_000_003).wrapping_add(mix);
             }
             assert_eq!(sum, expected, "n = {n}");
+        }
+    }
+
+    /// Positions that all land in one bin of the 64 bucket table (they make `java.util.HashMap` tree the bin, split it when the table
+    /// grows and list tree bins root first); reference checksums printed by a Java `HashSet` with `Vec3i.hashCode` keys.
+    #[test]
+    fn java_hash_set_order_matches_java_for_treeified_bins() {
+        let cases: [(usize, u32, i64); 6] = [
+            (20, 5, -7_677_045_104_038_060_956),
+            (40, 5, 8_958_862_533_502_960_725),
+            (70, 5, -6_375_874_552_612_241_567),
+            (150, 5, -345_262_594_409_848_972),
+            (300, 9, -8_857_159_625_255_142_954),
+            (90, 63, -6_184_718_009_214_808_372),
+        ];
+        for (n, target, expected) in cases {
+            let mut s: i64 = 12345;
+            let mut seen = std::collections::HashSet::new();
+            let mut order = Vec::new();
+            while order.len() < n {
+                s = s
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                let x = ((s as u64 >> 40) % 31) as i32;
+                let y = ((s as u64 >> 20) % 31) as i32;
+                let z = ((s as u64 >> 3) % 3000) as i32;
+                let pos = BlockPos::new(x, y, z);
+                if super::JavaHashSet::spread_hash(&pos) & 63 == target
+                    && seen.insert((x, y, z))
+                {
+                    order.push(pos);
+                }
+            }
+            let mut sum: i64 = 0;
+            for p in super::java_hash_set_order(order) {
+                let mix = i64::from(p.0.x).wrapping_mul(73_856_093)
+                    ^ i64::from(p.0.y).wrapping_mul(19_349_663)
+                    ^ i64::from(p.0.z).wrapping_mul(83_492_791);
+                sum = sum.wrapping_mul(1_000_003).wrapping_add(mix);
+            }
+            assert_eq!(sum, expected, "n = {n}, bucket {target}");
         }
     }
 
