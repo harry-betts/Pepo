@@ -117339,7 +117339,7 @@ impl Item {
                     attribute_modifiers: Cow::Borrowed(&[]),
                 },
             ),
-            (BlocksAttacks, &BlocksAttacksImpl),
+            (BlocksAttacks, &BlocksAttacksImpl::SHIELD),
             (
                 Equippable,
                 &EquippableImpl {
@@ -131853,7 +131853,7 @@ impl Item {
                     attribute_modifiers: Cow::Borrowed(&[]),
                 },
             ),
-            (DeathProtection, &DeathProtectionImpl),
+            (DeathProtection, &DeathProtectionImpl::TOTEM),
             (
                 DispenseBehavior,
                 &DispenseBehaviorImpl {

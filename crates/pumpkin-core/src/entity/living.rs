@@ -1447,7 +1447,7 @@ impl LivingEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(item) = item_in_use.as_ref()
-            && item.get_data_component::<BlocksAttacksImpl>().is_some()
+            && let Some(blocks) = item.get_data_component::<BlocksAttacksImpl>()
         {
             let use_time = self.item_use_time.load(Ordering::Relaxed);
             let required_time = if let Some(dyn_self) = self
@@ -1464,7 +1464,7 @@ impl LivingEntity {
                 ) {
                 0
             } else {
-                5
+                blocks.block_delay_ticks()
             };
             return item.get_max_use_time() - use_time >= required_time;
         }
@@ -3873,6 +3873,7 @@ impl LivingEntity {
 
             // Clear the stack and use the totem of undying
             if stack.get_data_component::<DeathProtectionImpl>().is_some() {
+                let stack_for_effects = stack.clone();
                 let mut resurrect_event =
                     crate::plugin::api::events::entity::entity_resurrect::EntityResurrectEvent::new(
                         self.entity.entity_id,
@@ -3908,51 +3909,19 @@ impl LivingEntity {
                         .insert(slot, stack);
                 }
                 self.set_health(1.0);
-                // vanilla `DeathProtection`: clear all effects, then apply regeneration/absorption/fire resistance
-                let existing: Vec<&'static StatusEffect> = self
-                    .active_effects
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .keys()
-                    .copied()
-                    .collect();
-                for effect_type in existing {
-                    self.remove_effect(effect_type);
+                // vanilla `DeathProtection.applyEffects`: the item's own `death_effects` (the totem clears every effect,
+                // then applies regeneration, absorption and fire resistance)
+                let protection = stack_for_effects
+                    .get_data_component::<DeathProtectionImpl>()
+                    .map(|component| component.death_effects.clone());
+                if let Some(effects) = protection {
+                    self.apply_consume_effects(caller, &effects);
                 }
                 self.entity.world.load().send_entity_status(
                     &self.entity,
                     EntityStatus::ProtectedFromDeath,
                     ActorEventID::InstantDeath,
                 );
-
-                // Set Absorption, Regeneration, and Fire Resistance effects
-                self.add_effect(Effect {
-                    effect_type: &StatusEffect::ABSORPTION,
-                    duration: 100,
-                    amplifier: 1,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                    blend: false,
-                });
-                self.add_effect(Effect {
-                    effect_type: &StatusEffect::REGENERATION,
-                    duration: 900,
-                    amplifier: 1,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                    blend: false,
-                });
-                self.add_effect(Effect {
-                    effect_type: &StatusEffect::FIRE_RESISTANCE,
-                    duration: 800,
-                    amplifier: 0,
-                    ambient: false,
-                    show_particles: true,
-                    show_icon: true,
-                    blend: false,
-                });
 
                 return true;
             }
@@ -4782,23 +4751,37 @@ impl LivingEntity {
         // vanilla `BlocksAttacks.onBlocked` (the block sound) runs after the damage cooldown check: a blocked hit that the
         // cooldown ignores is silent
         let mut block_sound_at: Option<Vector3<f64>> = None;
-        if self.is_blocking()
-            && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_SHIELD)
+        let blocking_component = if self.is_blocking() {
+            self.item_in_use
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+                .and_then(|item| item.get_data_component::<BlocksAttacksImpl>().map(|c| c.clone()))
+        } else {
+            None
+        };
+        if let Some(blocks) = blocking_component.as_ref()
             && let Some(pos) = position.or_else(|| source.map(|s| s.get_entity().pos.load()))
         {
             let player_pos = self.entity.pos.load();
             let look_vec = Vector3::rotation_vector(0.0, self.entity.yaw.load() as f64);
-            let mut source_to_player = (player_pos - pos).normalize();
-            source_to_player.y = 0.0;
+            // vanilla `applyItemBlocking`: the angle between the view direction and the direction to the source
+            let mut to_source = (pos - player_pos).normalize();
+            to_source.y = 0.0;
+            let angle = to_source.dot(&look_vec).clamp(-1.0, 1.0).acos();
 
-            if source_to_player.dot(&look_vec) < 0.0 {
+            if let Some(blocked) = blocks
+                .resolve_blocked_damage(&damage_type, amount, angle)
+                .filter(|blocked| *blocked > 0.0)
+            {
                 block_sound_at = Some(player_pos);
+                let blocked_amount = blocked;
 
                 if let Some(player) = caller.get_player() {
                     player.increment_stat(
                         StatisticCategory::Custom,
                         CustomStatistic::DamageBlockedByShield as i32,
-                        (amount * 10.0).round() as i32,
+                        (blocked_amount * 10.0).round() as i32,
                     );
                     player.trigger_advancement(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::DeflectedDamage,
@@ -4817,8 +4800,7 @@ impl LivingEntity {
                     };
 
                     let mut blocking_item_key = None;
-                    let durability_damage =
-                        pumpkin_data::data_component_impl::BlocksAttacksImpl::item_damage(amount);
+                    let durability_damage = blocks.item_damage_for(blocked_amount);
                     if let Some(player) = caller.get_player() {
                         let hand_slot = if slot == EquipmentSlot::OFF_HAND {
                             Hand::Left
@@ -4859,7 +4841,9 @@ impl LivingEntity {
                         }
                     });
                     if disable_seconds > 0.0 {
-                        let cooldown_ticks = (disable_seconds * 20.0).round() as i32;
+                        // vanilla `disableBlockingForTicks`: `(int) (seconds * 20 * disableCooldownScale)`
+                        let cooldown_ticks =
+                            (disable_seconds * 20.0 * blocks.disable_cooldown_scale) as i32;
                         if cooldown_ticks > 0 {
                             if let Some(player) = caller.get_player()
                                 && let Some(blocking_key) = blocking_item_key
@@ -4867,14 +4851,28 @@ impl LivingEntity {
                                 player.start_cooldown(blocking_key, cooldown_ticks);
                             }
                             self.clear_active_hand();
-                            world.play_sound_raw(
-                                Sound::ItemShieldBreak as u16,
-                                SoundCategory::Players,
-                                &player_pos,
-                                0.8,
-                                0.8 + rand::random::<f32>() * 0.4,
-                            );
-                            world.play_bedrock_level_sound("item.shield.break", &player_pos, 0);
+                            match &blocks.disable_sound {
+                                Some(pumpkin_data::data_component_impl::IdOr::Id(sound)) => {
+                                    world.play_sound_raw(
+                                        *sound as u16,
+                                        SoundCategory::Players,
+                                        &player_pos,
+                                        0.8,
+                                        0.8 + rand::random::<f32>() * 0.4,
+                                    );
+                                    if *sound == Sound::ItemShieldBreak {
+                                        world.play_bedrock_level_sound("item.shield.break", &player_pos, 0);
+                                    }
+                                }
+                                Some(sound) => world.play_sound_event_fine(
+                                    sound,
+                                    SoundCategory::Players,
+                                    &player_pos,
+                                    0.8,
+                                    0.8 + rand::random::<f32>() * 0.4,
+                                ),
+                                None => {}
+                            }
                         }
                     }
                 }
@@ -4885,8 +4883,8 @@ impl LivingEntity {
                 {
                     mob.blocked_by_shield(caller);
                 }
-                amount = 0.0;
-                fully_blocked = true;
+                amount = (amount - blocked_amount).max(0.0);
+                fully_blocked = amount <= 0.0;
             }
         }
 
@@ -4923,8 +4921,27 @@ impl LivingEntity {
             (amount, true)
         };
         if let Some(player_pos) = block_sound_at {
-            world.play_sound(Sound::ItemShieldBlock, SoundCategory::Players, &player_pos);
-            world.play_bedrock_level_sound("item.shield.block", &player_pos, 0);
+            match blocking_component
+                .as_ref()
+                .and_then(|blocks| blocks.block_sound.as_ref())
+            {
+                Some(pumpkin_data::data_component_impl::IdOr::Id(sound)) => {
+                    world.play_sound(*sound, SoundCategory::Players, &player_pos);
+                    if *sound == Sound::ItemShieldBlock {
+                        world.play_bedrock_level_sound("item.shield.block", &player_pos, 0);
+                    }
+                }
+                Some(sound) => {
+                    world.play_sound_event_fine(
+                        sound,
+                        SoundCategory::Players,
+                        &player_pos,
+                        1.0,
+                        0.8 + rand::random::<f32>() * 0.4,
+                    );
+                }
+                None => {}
+            }
         }
         self.last_damage_taken.store(amount);
 
@@ -5976,8 +5993,12 @@ impl LivingEntity {
         let Some(consumable) = item.get_data_component::<ConsumableImpl>() else {
             return;
         };
+        self.apply_consume_effects(caller, &consumable.effects);
+    }
 
-        for consume_effect in consumable.effects.iter() {
+    /// Vanilla `ConsumeEffect.apply` for every effect of a list (`Consumable.onConsume`, `DeathProtection`).
+    fn apply_consume_effects(&self, caller: &dyn EntityBase, effects: &[ConsumeEffect]) {
+        for consume_effect in effects.iter() {
             match consume_effect {
                 ConsumeEffect::ApplyEffects((effects, probability)) => {
                     if !consume_effect_probability_applies(*probability, rand::random()) {

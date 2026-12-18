@@ -555,11 +555,11 @@ impl ToTokens for ItemComponents {
         }
 
         if self.blocks_attacks.is_some() {
-            tokens.extend(quote! { (BlocksAttacks, &BlocksAttacksImpl), });
+            tokens.extend(quote! { (BlocksAttacks, &BlocksAttacksImpl::SHIELD), });
         }
 
         if self.death_protection.is_some() {
-            tokens.extend(quote! { (DeathProtection, &DeathProtectionImpl), });
+            tokens.extend(quote! { (DeathProtection, &DeathProtectionImpl::TOTEM), });
         }
 
         if let Some(weapon) = &self.weapon {
