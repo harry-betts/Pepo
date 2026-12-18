@@ -167,16 +167,22 @@ impl Weather {
 
         let now_raining = self.is_raining_level();
         if was_raining != now_raining {
+            // Vanilla sends the four crossing packets to every player of the server (`PlayerList.broadcastAll(packet)`), the level
+            // changes of the ticks before only to the players of the dimension.
+            let everywhere = |packet: &CGameEvent| match world.server.upgrade() {
+                Some(server) => server.broadcast_packet_all(packet),
+                None => world.broadcast_packet_all(packet),
+            };
             if was_raining {
-                world.broadcast_packet_all(&CGameEvent::new(GameEvent::EndRaining, 0.0));
+                everywhere(&CGameEvent::new(GameEvent::EndRaining, 0.0));
             } else {
-                world.broadcast_packet_all(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
+                everywhere(&CGameEvent::new(GameEvent::BeginRaining, 0.0));
             }
-            world.broadcast_packet_all(&CGameEvent::new(
+            everywhere(&CGameEvent::new(
                 GameEvent::RainLevelChange,
                 self.rain_level,
             ));
-            world.broadcast_packet_all(&CGameEvent::new(
+            everywhere(&CGameEvent::new(
                 GameEvent::ThunderLevelChange,
                 self.thunder_level,
             ));

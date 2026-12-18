@@ -475,11 +475,10 @@ fn execute_if_loaded_modifier(
 ) -> crate::command::node::RedirectModifierResult {
     let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
 
-    // vanilla `if loaded`: `ServerLevel.hasChunk(x >> 4, z >> 4)`, the height does not matter
+    // 26.4 `ExecuteCommand.isChunkLoaded`: the chunk is loaded, `ENTITY_TICKING` and its entities are loaded (forced or within a player's
+    // simulation distance, not the rings of loaded border chunks), the height does not matter
     if let Some(ref world) = context.source.world
-        && world
-            .level
-            .is_chunk_loaded(&pumpkin_util::math::vector2::Vector2::new(pos.0.x >> 4, pos.0.z >> 4))
+        && world.is_position_entity_ticking(&BlockPos::new(pos.0.x, 0, pos.0.z))
     {
         return Ok(vec![context.source.clone()]);
     }
@@ -492,10 +491,7 @@ fn execute_unless_loaded_modifier(
     let pos = BlockPosArgumentType::get_block_pos(context, "pos")?;
 
     if let Some(ref world) = context.source.world {
-        if !world
-            .level
-            .is_chunk_loaded(&pumpkin_util::math::vector2::Vector2::new(pos.0.x >> 4, pos.0.z >> 4))
-        {
+        if !world.is_position_entity_ticking(&BlockPos::new(pos.0.x, 0, pos.0.z)) {
             return Ok(vec![context.source.clone()]);
         }
     } else {

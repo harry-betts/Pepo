@@ -224,8 +224,7 @@ def world16_weather_and_daylight(S):
     p = probe(S, 9)
     S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=215)
     S.record(p, "AbsorptionAmount", mode="final")
-    S.watch(bot, None, events=("game_event",),
-            event_known=("game_event", "D47: KNOWN_ISSUES (l2 round 2 follow-up): vanilla broadcasts weather crossings once per weather-capable dimension (the private world has a second one), Pumpkin once"))
+    S.watch(bot, None, events=("game_event",))
 
 
 # ================================================================================================ WORLD-12
@@ -258,6 +257,30 @@ def world12_forceload_lifecycle(S):
     mask_probe(S, probe(S, 8), 40, checks, known=unl)
     S.record(near_item, "Age", mode="final", tol=1)
     S.record(far_item, "Age", known=unl)
+
+
+def world12_forceload_ring(S):
+    """WORLD-12 / D20. A forced chunk 200 blocks south of the bot and which positions count as loaded: `if loaded` along x and z at 0..3
+    chunks from the forced chunk (26.4: true only for the entity ticking forced chunk, not for its rings) and a `fill` of one block at
+    1..3 chunks east and west (vanilla: the forced chunk is entity ticking, the next ring block ticking, the one after `FULL`, the
+    third only partly generated, so a fill 1 and 2 chunks away works and 3 does not). Probed before the ticket, after it and when
+    generation has settled."""
+    S.rules(**RULES)
+    S.bot("Wr", 0.5, 0, 0.5)
+    mask_init(S)
+    X, Y, Z = S.abs(0, 0, 200)
+    cells = [(dx, 0) for dx in (0, 16, 32, 48, -16, -32, -48)] + [(0, dz) for dz in (16, 32, 48, -16, -32, -48)]
+    def checks(n):
+        # `if loaded` is true for an ENTITY_TICKING chunk in 26.4 (the forced chunk only); `fill` needs the chunks of its corners
+        # loaded (the rings count); every probe fills at its own height so that it changes a block again
+        c = [("", f"if loaded {X + dx} {Y} {Z + dz}") for dx, dz in cells]
+        c += [("", f"run fill {X + dx} {Y + 10 * n} {Z} {X + dx} {Y + 10 * n} {Z} minecraft:stone") for dx in (16, 32, 48, -16, -32, -48)]
+        return c
+    mask_probe(S, probe(S, 0), 1, checks(0))
+    S.cmd(f"forceload add {X} {Z}", tick=2)
+    gen = "the ring chunks of a new ticket are generated asynchronously (a few ticks after the command) where vanilla has them within the tick"
+    for n, t in ((1, 8), (2, 60), (3, 120)):
+        mask_probe(S, probe(S, n), t, checks(n), **({"known": gen} if n == 1 else {}))
 
 
 def world12_player_tickets(S):
@@ -617,6 +640,7 @@ SCENARIOS = [
     ("world16_border_lerp_and_damage", world16_border_lerp_and_damage, 90),
     ("world16_weather_and_daylight", world16_weather_and_daylight, 260),
     ("world12_forceload_lifecycle", world12_forceload_lifecycle, 45),
+    ("world12_forceload_ring", world12_forceload_ring, 130),
     ("world12_player_tickets", world12_player_tickets, 410),
     ("world13_light_propagation_and_updates", world13_light_propagation_and_updates, 40),
     ("world13_partial_face_light", world13_partial_face_light, 34),

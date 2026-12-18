@@ -419,6 +419,26 @@ impl<S: CommandSource> Tree<S> {
         self.command_node_mappings.get(name).copied()
     }
 
+    /// Reorders the children of the node reached from the command `path[0]` through the children `path[1..]`: the names in `order` come
+    /// first in that order, all others keep their relative order after them. Brigadier keeps children in registration order
+    /// (`/help` lists a usage's alternatives that way), so a registration that differs from vanilla's order is fixed here.
+    pub fn set_child_order(&mut self, path: &[&str], order: &[&str]) {
+        let Some(command) = path.first().and_then(|name| self.get(name)) else {
+            return;
+        };
+        let mut node: NodeId = command.into();
+        for name in &path[1..] {
+            match self[node].children_ref().get(*name).copied() {
+                Some(child) => node = child,
+                None => return,
+            }
+        }
+        self[node].children_mut_ref().sort_by(|a, _, b, _| {
+            let rank = |name: &str| order.iter().position(|&o| o == name).unwrap_or(usize::MAX);
+            rank(a).cmp(&rank(b))
+        });
+    }
+
     /// Returns an iterator to all the nodes of this tree.
     pub fn iter(&self) -> std::slice::Iter<'_, AttachedNode<S>> {
         self.nodes.iter()

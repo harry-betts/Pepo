@@ -738,6 +738,11 @@ impl<S: CommandSource> CommandDispatcher<S> {
         self.get_completion_suggestions_at_end(parsed)
     }
 
+    /// Reorders the children of a node of the tree, see [`Tree::set_child_order`].
+    pub fn set_child_order(&mut self, path: &[&str], order: &[&str]) {
+        self.tree.set_child_order(path, order);
+    }
+
     /// Gets all the commands usable in this dispatcher, sorted.
     /// The map returned has the key as the command name
     /// and the value as the command's description.

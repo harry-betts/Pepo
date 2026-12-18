@@ -689,7 +689,7 @@ pub fn calculate_comparator_output(inventory: &dyn pumpkin_inventory::Inventory)
     output.floor() as u8
 }
 
-/// Vanilla `Projectile.mayBreak`: an impact projectile with `projectilesCanBreakBlocks` on whose owner may break the
+/// Vanilla `Projectile.mayInteract` and `Projectile.mayBreak`: an impact projectile with `projectilesCanBreakBlocks` on whose owner may break the
 /// block (`ownerCanBreakBlock`: the projectile's `can_break` predicate, else no owner -> the server's default game mode
 /// is not adventure, a player owner -> not in adventure mode, any other owner -> `mobGriefing`).
 pub(crate) fn projectile_may_break(
@@ -706,15 +706,27 @@ pub(crate) fn projectile_may_break(
     {
         return false;
     }
+    // `Projectile.mayInteract` (every caller asks it together with `mayBreak`): an owner that is not a player needs `mobGriefing`
     if projectile
-        .get_projectile_item()
-        .and_then(|stack| {
-            stack
-                .get_data_component::<pumpkin_data::data_component_impl::CanBreakImpl>()
-                .map(|can_break| can_break.matches_block(world.get_block(pos)))
-        })
-        .unwrap_or(false)
+        .get_owner_entity()
+        .is_some_and(|owner| owner.get_player().is_none())
+        && !rules.game_rules.mob_griefing
     {
+        return false;
+    }
+    // `Projectile.canBreak`: from the entity data (`can_break`) or the `can_break` of the item it was made from
+    let block = world.get_block(pos);
+    let from_entity_data = projectile
+        .get_projectile_owner()
+        .and_then(crate::entity::projectile::owner::ProjectileOwner::can_break)
+        .and_then(|tag| pumpkin_data::data_component_impl::CanBreakImpl::read_data(&tag))
+        .is_some_and(|can_break| can_break.matches_block(block));
+    let from_item = projectile.get_projectile_item().is_some_and(|stack| {
+        stack
+            .get_data_component::<pumpkin_data::data_component_impl::CanBreakImpl>()
+            .is_some_and(|can_break| can_break.matches_block(block))
+    });
+    if from_entity_data || from_item {
         return true;
     }
     match projectile.get_owner_entity() {

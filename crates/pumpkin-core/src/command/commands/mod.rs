@@ -204,9 +204,49 @@ pub fn default_dispatcher(
     pardonip::register(&mut dispatcher, registry);
     whitelist::register(&mut dispatcher, registry);
 
+    apply_vanilla_child_order(&mut dispatcher);
     apply_command_overrides(&mut dispatcher, registry, commands_config);
 
     dispatcher
+}
+
+/// Vanilla registers the subcommands of these commands in this order (Brigadier keeps children in registration order, so `/help` and the
+/// command tree list them like that); the nodes here are registered in a different order.
+fn apply_vanilla_child_order(dispatcher: &mut CommandDispatcher) {
+    const ORDER: &[(&[&str], &[&str])] = &[
+        (
+            &["execute"],
+            &[
+                "run", "if", "unless", "as", "at", "store", "positioned", "rotated", "facing", "align",
+                "anchored", "in", "summon", "on",
+            ],
+        ),
+        (&["bossbar"], &["add", "remove", "list", "set", "get"]),
+        (&["datapack"], &["enable", "disable", "list", "create"]),
+        (&["dialog"], &["show", "clear"]),
+        (&["item"], &["replace", "fill", "override", "modify"]),
+        (&["loot"], &["replace", "insert", "give", "spawn"]),
+        (&["place"], &["feature", "jigsaw", "structure", "template"]),
+        (
+            &["stopsound", "targets"],
+            &[
+                "*", "master", "music", "record", "weather", "block", "hostile", "neutral", "player",
+                "ambient", "voice", "ui",
+            ],
+        ),
+        (&["tag", "targets"], &["add", "remove", "list"]),
+        (
+            &["team"],
+            &["list", "add", "remove", "empty", "join", "leave", "modify"],
+        ),
+        (
+            &["tick"],
+            &["query", "rate", "step", "sprint", "unfreeze", "freeze"],
+        ),
+    ];
+    for (path, order) in ORDER {
+        dispatcher.set_child_order(path, order);
+    }
 }
 
 /// Applies the per-command settings from the server configuration on top of the

@@ -1258,9 +1258,9 @@ def e2ex_03b(c):
     c.cmd("kill @e[type=!player]")
     c.cmd("effect give Rex instant_health 1 10")
     # --- trade: farmer with two offers (the second one exhausted)
-    # the killed zombie drops 0-2 rotten flesh (a random draw) that the bot picks up 0.5 s later: wait for the pickup so the `clear`
-    # removes them on both servers (a sample without the wait had the flesh in the inventory on one server only)
-    time.sleep(2.0)
+    # the killed zombie drops 0-2 rotten flesh (a random draw) that the bot would pick up later and that the next `clear` may or may not catch:
+    # remove the drops before they can be picked up
+    c.cmd("kill @e[type=item]")
     c.cmd("clear Rex")
     es.give(c, "Rex", "emerald", 6)
     b.hotbar(0)
