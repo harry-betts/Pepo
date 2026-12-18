@@ -4121,8 +4121,10 @@ impl LivingEntity {
             EquipmentSlot::CHEST,
             EquipmentSlot::LEGS,
             EquipmentSlot::FEET,
+            EquipmentSlot::MAIN_HAND,
+            EquipmentSlot::OFF_HAND,
         ] {
-            // thorns.json: `slots: [armor]`
+            // thorns.json: `slots: [any]`
             let stack = self
                 .entity_equipment
                 .lock()
