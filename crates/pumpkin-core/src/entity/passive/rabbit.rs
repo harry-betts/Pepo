@@ -758,7 +758,11 @@ impl RaidGardenGoal {
                     },
                 );
                 world.sync_world_event(
-                    WorldEvent::ParticlesAndSoundDestroyBlock,
+                    if entity.is_silent() {
+                        WorldEvent::ParticlesDestroyBlock
+                    } else {
+                        WorldEvent::ParticlesAndSoundDestroyBlock
+                    },
                     crops_pos,
                     i32::from(state_id.as_u16()),
                 );
