@@ -205,7 +205,8 @@ impl OreFeature {
                             &ore_pos,
                         )
                     {
-                        chunk.set_block_state(&ore_pos.0, target.state);
+                        // vanilla writes ores through `BulkSectionAccess`, which reaches the sections of a finished neighbour chunk
+                        chunk.set_block_state_bulk_section(&ore_pos.0, target.state);
                         placed += 1;
                     }
                 }

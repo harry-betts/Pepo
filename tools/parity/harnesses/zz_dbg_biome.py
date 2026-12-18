@@ -52,6 +52,37 @@ def dbg2(S):
     C.run_all(S, items, 3, C.P6)
 
 
+def dbg4(S):
+    S.rules(**RULES)
+    S.bot("Cw", 0.5, 0, 0.5)
+    S.extent = (-32, -32, 32, 32)
+    items = []
+    for dx in (0, 4):
+        for dy in (0, 4):
+            for dz in (0, 4):
+                items.append((f"run fillbiome ~{dx} ~{dy} ~{dz} ~{dx+3} ~{dy+3} ~{dz+3} minecraft:desert", "result"))
+    C.run_all(S, items, 3, C.P6)
+
+
+def dbg7(S):
+    S.rules(**RULES)
+    S.bot("Cw", 0.5, 0, 0.5)
+    S.extent = (-32, -32, 32, 32)
+    S.setup.append("setblock ~ ~ ~ stone")
+
+
+def dbg8(S):
+    S.rules(**RULES)
+    S.bot("Cw", 0.5, 0, 0.5)
+    S.extent = (-32, -32, 32, 32)
+    items = [("run fillbiome ~0 ~0 ~0 ~3 ~3 ~3 minecraft:desert", "result"),
+             ("run fillbiome ~0 ~0 ~4 ~3 ~3 ~4 minecraft:desert", "result"),
+             ("run fillbiome ~0 ~0 ~5 ~3 ~3 ~7 minecraft:desert", "result"),
+             ("run fillbiome ~4 ~0 ~4 ~7 ~3 ~7 minecraft:desert", "result"),
+             ("run fillbiome ~4 ~4 ~4 ~7 ~7 ~7 minecraft:desert", "result")]
+    C.run_all(S, items, 3, C.P6)
+
+
 def dbg3(S):
     S.rules(**RULES)
     S.bot("Cw", 0.5, 0, 0.5)
@@ -64,7 +95,7 @@ def dbg3(S):
     C.run_all(S, items, 3, C.P6)
 
 
-SCENARIOS = [("zz_dbg2", dbg2, 60), ("zz_dbg3", dbg3, 40), ("zz_dbg", dbg, 40)]
+SCENARIOS = [("zz_dbg8", dbg8, 40), ("zz_dbg7", dbg7, 40), ("zz_dbg4", dbg4, 40), ("zz_dbg2", dbg2, 60), ("zz_dbg3", dbg3, 40), ("zz_dbg", dbg, 40)]
 
 
 def run(lab, fresh=False, show=8):
