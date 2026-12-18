@@ -12,8 +12,8 @@ impl JavaClient {
         if !player.has_client_loaded() {
             return;
         }
-        // Vanilla `handleMovePlayer`: a second position packet in one client tick is an invalid packet.
-        if self.sends_client_tick_end.load(Ordering::Relaxed)
+        // Vanilla 26.3+ `handleMovePlayer`: a second position packet in one client tick is an invalid packet.
+        if self.enforces_one_position_per_tick()
             && self.received_position_this_tick.swap(true, Ordering::Relaxed)
         {
             player.kick_invalid_movement();
@@ -48,8 +48,8 @@ impl JavaClient {
         if !player.has_client_loaded() {
             return;
         }
-        // Vanilla `handleMovePlayer`: a second position packet in one client tick is an invalid packet.
-        if self.sends_client_tick_end.load(Ordering::Relaxed)
+        // Vanilla 26.3+ `handleMovePlayer`: a second position packet in one client tick is an invalid packet.
+        if self.enforces_one_position_per_tick()
             && self.received_position_this_tick.swap(true, Ordering::Relaxed)
         {
             player.kick_invalid_movement();
