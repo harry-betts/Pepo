@@ -60,7 +60,7 @@ class Client:
     """Offline login and configuration; in play only keep-alive, ping, teleport and chunk batch are answered."""
 
     def __init__(self, port, data, core=True):
-        self.p, self.core = data["packets"], core
+        self.p, self.core, self.protocol = data["packets"], core, data["protocol"]
         self.log = []
         self.state = "login"
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=60)
@@ -81,11 +81,11 @@ class Client:
                 self.log.append((state, name, payload))
                 if name in ("login_compression", "setup_compression"):
                     pending_threshold = varint(payload)
-                    if self.p["version"] < 778:   # 26.4: compression starts after login_acknowledged
+                    if self.protocol < 778:   # 26.4: compression starts after login_acknowledged
                         self.f.threshold = pending_threshold
                 elif name == "login_finished":
                     self.send("login_acknowledged")
-                    if self.p["version"] >= 778:
+                    if self.protocol >= 778:
                         if payload[-1] & 2:
                             self.f.threshold = pending_threshold
                     self.state = "configuration"
