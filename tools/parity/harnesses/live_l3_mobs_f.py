@@ -170,6 +170,34 @@ def mob26e_golem_build_zoo(S):
     _golem_probe(S, "iron_golem", x, 0, Z, "ig14")
 
 
+def mob26e_copper_golem_double_chest(S):
+    """MOB-26e (D160): a copper golem built beside a copper chest of the same facing joins it into a double chest
+    (`CopperChestBlock.getFromCopperBlock`: the chest type from the neighbour, the least oxidized of the pair). Settings 6 blocks apart:
+    (0) a plain copper block with an exposed chest on its north side, (1) a waxed weathered copper block with an unwaxed oxidized chest
+    on its south side, (2) a copper block with a chest of another facing beside it (stays single), (3) chests on both sides. Compared:
+    the three cells of the row and the pumpkin cell each tick, and the golem `Pos` / `weather_state`."""
+    S.rules(difficulty="normal", time=DAY)
+    S.extent = (-40, -40, 40, 40)
+    S.fill(-40, -1, -10, 40, -1, 16, "stone")
+    w = watcher(S, 0.5, -8.5, "Gb")
+    Z = 6
+    cases = [
+        ("copper_block", [("exposed_copper_chest[facing=west,type=single]", -1)]),
+        ("waxed_weathered_copper", [("oxidized_copper_chest[facing=west,type=single]", 1)]),
+        ("copper_block", [("exposed_copper_chest[facing=north,type=single]", -1)]),
+        ("copper_block", [("weathered_copper_chest[facing=west,type=single]", -1), ("waxed_copper_chest[facing=west,type=single]", 1)]),
+    ]
+    for i, (body, chests) in enumerate(cases):
+        x = -18 + 12 * i
+        S.block(x, 0, Z, body)
+        for chest, dz in chests:
+            S.block(x, 0, Z + dz, chest)
+        S.cmd("setblock %d %d %d carved_pumpkin[facing=west]" % S.abs(x, 1, Z), tick=T_PLACE)
+        for c in [(x, 0, Z - 1), (x, 0, Z), (x, 0, Z + 1), (x, 1, Z)]:
+            S.watch(w, None, S.blk(*c))
+        _golem_probe(S, "copper_golem", x, 1, Z, "cd%d" % i)
+
+
 def mob17f_guardian_target_rules(S):
     """MOB-17f: the guardian target selector (`GuardianAttackSelector`: a player, squid or axolotl more than 3 blocks away). (a) a guardian
     and a NoAI squid in a 2 x 2 pool never are more than 3 blocks apart: no target is ever chosen, (b) the same with an elder guardian and
@@ -209,6 +237,7 @@ def mob17f_guardian_target_rules(S):
 SCENARIOS = [
     ("mob17f_guardian_target_rules", mob17f_guardian_target_rules, 400),
     ("mob26e_golem_build_zoo", mob26e_golem_build_zoo, 40),
+    ("mob26e_copper_golem_double_chest", mob26e_copper_golem_double_chest, 40),
 ]
 
 
