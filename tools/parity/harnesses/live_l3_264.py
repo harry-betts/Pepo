@@ -278,6 +278,21 @@ def explosion_passenger_not_pushed(S):
         pass
 
 
+def weather_from_the_nether(S):
+    """`/weather` run in the Nether or the End changes the overworld's weather (vanilla keeps one `WeatherData` for the server): rain, then thunder
+    and clear from `execute in the_nether` / `execute in the_end` while the bot stays in the overworld. The game events and the
+    `weather` query the bot sees."""
+    S.rules(**RULES)
+    S.extent = (-40, -40, 40, 40)
+    bot = S.bot("Wn", 0.5, 0, 0.5, yaw=0, gamemode="creative")
+    S.cmd("weather clear", tick=1)
+    S.cmd("execute in minecraft:the_nether run weather rain", tick=4)
+    S.cmd("execute in minecraft:the_end run weather thunder 100", tick=44)
+    S.cmd("execute in minecraft:the_nether run weather clear", tick=84)
+    S.watch(bot, None, events=("game_event",),
+            event_known=("game_event", "D47: START/STOP_RAINING go to the players of the dimension whose rain level crossed 0.2 in Pumpkin, vanilla broadcasts them to every player"))
+
+
 def double_position_packet_kick(S):
     """26.3+ `receivedPositionThisTick`: a second position packet before the next client tick end disconnects the player
     (`multiplayer.disconnect.invalid_player_movement`); one position per tick is fine."""
@@ -314,6 +329,7 @@ SCENARIOS = [
     ("fluid_jump_out", fluid_jump_out, 130),
     ("frostbite_freezing_conversion", frostbite_freezing_conversion, 100),
     ("explosion_passenger_not_pushed", explosion_passenger_not_pushed, 14),
+    ("weather_from_the_nether", weather_from_the_nether, 140),
     ("double_position_packet_kick", double_position_packet_kick, 12),
 ]
 
