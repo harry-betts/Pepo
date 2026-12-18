@@ -207,6 +207,20 @@ def cmb01d_axe_shield(S):
         S.watch(d, None, events=("sound",), event_ignore=("pitch", "seed"))
 
 
+# ------------------------------------------------------------------------------------------------ CMB-01k
+def cmb01k_player_knockback_velocity(S):
+    """CMB-01k (D2): a bot hits another bot with its fist (tick 40) and with a sprint hit (tick 70, knockback bonus): the `set_entity_motion` packets
+    the victim receives for itself (the knockback velocity after the server tick order: vanilla sends 0.275 / -0.218 for the plain hit) and its Health."""
+    S.rules(difficulty="normal", **NIGHT)
+    cx = lane(0, 1, 4)
+    a = S.bot("Kn0", cx + 0.6, 0, 1.6, yaw=150)
+    d = S.bot("Kd0", cx, 0, 0.5, yaw=0)
+    S.at(40, lambda T: T.bot(a).attack(T.bot(d).entity_id))
+    S.at(70, lambda T: (T.bot(a).sprint(True), T.bot(a).attack(T.bot(d).entity_id)))
+    S.record(d, "Health")
+    S.watch(d, None, events=("set_entity_motion",), event_self=True)
+
+
 # ------------------------------------------------------------------------------------------------ CMB-01e
 def cmb01e_hurt_time_window(S):
     """CMB-01e: damage immunity frames: a wooden sword hit (tick 20) followed by a hotbar switch to a netherite sword and a
@@ -917,6 +931,7 @@ SCENARIOS = [
     ("cmb02_arrow_states", cmb02_arrow_states, 30),
     ("cmb03_crossbow_states", cmb03_crossbow_states, 300),
     ("cmb04_trident_states", cmb04_trident_states, 70),
+    ("cmb01k_player_knockback_velocity", cmb01k_player_knockback_velocity, 80),
     ("cmb05_mace_matrix", cmb05_mace_matrix, 60),
     ("cmb06_spear_matrix", cmb06_spear_matrix, 60),
     ("cmb07_shield_matrix", cmb07_shield_matrix, 60),

@@ -2874,10 +2874,19 @@ impl Entity {
         let var8 = Vector3::new(x, 0.0, z).normalize() * strength;
 
         let velocity = self.velocity.load();
+        let on_ground = self.on_ground.load(Relaxed);
+        // Vanilla's server ticks a grounded player's `travel` too, so its delta movement rests at one gravity step
+        // (`(0 - 0.08) * 0.98`) while Pumpkin keeps client-reported players at 0: knockback halves that old value
+        // (`LivingEntity.knockback`), which is why vanilla sends 0.3608 instead of 0.4 for a plain hit (D2).
+        let old_y = if on_ground && self.entity_type == &EntityType::PLAYER {
+            velocity.y.min(-0.0784)
+        } else {
+            velocity.y
+        };
         let target = Vector3::new(
             velocity.x / 2.0 - var8.x,
-            if self.on_ground.load(Relaxed) {
-                (velocity.y / 2.0 + strength).min(0.4)
+            if on_ground {
+                (old_y / 2.0 + strength).min(0.4)
             } else {
                 velocity.y
             },
