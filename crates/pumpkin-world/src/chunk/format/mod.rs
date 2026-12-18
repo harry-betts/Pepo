@@ -223,7 +223,40 @@ where
     })
 }
 
+/// Sets `references = 1` on the starts a chunk read from disk saved as used (vanilla `StructureStart.references >= 1`),
+/// so that re-saving the chunk keeps them (the side file of the level only knows the starts maps used since).
+fn merge_referenced_starts(mut structures: NbtCompound, referenced: Vec<String>) -> NbtCompound {
+    if referenced.is_empty() {
+        return structures;
+    }
+    if let Some(NbtTag::Compound(starts)) = structures.child_tags.get_mut("starts") {
+        for name in referenced {
+            if let Some(NbtTag::Compound(start)) = starts.child_tags.get_mut(name.as_str()) {
+                start.put_int("references", 1);
+            }
+        }
+    }
+    structures
+}
+
 impl ChunkData {
+    /// The names (`minecraft:village_plains`) of the starts whose saved `references` were >= 1 when the chunk was read.
+    fn referenced_start_names(&self) -> Vec<String> {
+        match self.get_custom_data(
+            crate::chunk::save_context::REFERENCED_NAMESPACE,
+            crate::chunk::save_context::REFERENCED_KEY,
+        ) {
+            Some(NbtTag::List(list)) => list
+                .iter()
+                .filter_map(|tag| match tag {
+                    NbtTag::String(name) => Some(name.to_string()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
     #[allow(clippy::too_many_lines)]
     pub fn internal_from_bytes(
         chunk_data: &[u8],
@@ -718,6 +751,7 @@ impl ChunkData {
             },
             |ctx| ctx.structures(self.x, self.z, self.status),
         );
+        let structures = merge_referenced_starts(structures, self.referenced_start_names());
         root_compound.put_compound("structures", structures);
         if let Some(ctx) = ctx {
             root_compound.put_long("LastUpdate", ctx.last_update());
@@ -1858,6 +1892,28 @@ mod tests {
             NbtTag::List(sections.into_iter().map(NbtTag::Compound).collect()),
         );
         pumpkin_nbt::Nbt::new(String::new(), root)
+    }
+
+    #[test]
+    fn references_of_a_start_read_from_disk_survive_a_re_save() {
+        use pumpkin_nbt::tag::NbtTag;
+        // a chunk saved by vanilla with a used start (`references: 1`), loaded and written again with a context that
+        // derives the same start with `references: 0` (the side file of this level does not know it)
+        let mut start = NbtCompound::new();
+        start.put_int("ChunkX", 4);
+        start.put_int("ChunkZ", 5);
+        start.put_int("references", 0);
+        let mut starts = NbtCompound::new();
+        starts.put_compound("minecraft:village_plains", start.clone());
+        starts.put_compound("minecraft:mineshaft", start);
+        let mut structures = NbtCompound::new();
+        structures.put_compound("starts", starts);
+        let merged = merge_referenced_starts(structures, vec!["minecraft:village_plains".to_owned()]);
+        let starts = merged.get_compound("starts").unwrap();
+        let references = |name: &str| starts.get_compound(name).unwrap().get_int("references");
+        assert_eq!(references("minecraft:village_plains"), Some(1));
+        assert_eq!(references("minecraft:mineshaft"), Some(0));
+        let _ = NbtTag::End;
     }
 
     #[test]
