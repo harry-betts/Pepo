@@ -124,6 +124,9 @@ impl PendingConnection {
                 .await;
                 return;
             };
+            // Registries 26.4 still synchronises but the table of an older version does not list (26.3 syncs
+            // `block_transformer` and `worldgen/block_state_provider` too): their ids come from the capture.
+            let core_extra = captured.is_none().then(|| captured_registry_data(tables.name)).flatten();
             for reg in &synced {
                 let name = reg
                     .registry_id
@@ -141,10 +144,7 @@ impl PendingConnection {
                             data: Some(nbt.clone()),
                         })
                         .collect()
-                } else {
-                    let Some(entries) = tables.data_registry(name) else {
-                        continue;
-                    };
+                } else if let Some(entries) = tables.data_registry(name) {
                     entries
                         .iter()
                         .map(|entry| RegistryEntryData {
@@ -152,6 +152,19 @@ impl PendingConnection {
                             data: None,
                         })
                         .collect()
+                } else if let Some((_, entries)) = core_extra
+                    .as_ref()
+                    .and_then(|all| all.iter().find(|(id, _)| *id == reg.registry_id))
+                {
+                    entries
+                        .iter()
+                        .map(|(entry, _)| RegistryEntryData {
+                            entry_id: entry.clone(),
+                            data: None,
+                        })
+                        .collect()
+                } else {
+                    continue;
                 };
                 // Server-added entries (not in vanilla) follow with their data, in server order.
                 let vanilla_now = pumpkin_data::multiversion::current_data_registry(name);
@@ -161,6 +174,7 @@ impl PendingConnection {
                     .filter(|e| {
                         let id = e.entry_id.strip_prefix("minecraft:").unwrap_or(&e.entry_id);
                         !vanilla_now.is_some_and(|v| v.contains(&id))
+                            && !entries.iter().any(|known| known.entry_id == e.entry_id)
                     })
                     .cloned()
                     .collect();
