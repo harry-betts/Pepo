@@ -2013,7 +2013,6 @@ impl ProtoChunk {
 
     /// Every `wanted` structure start, from this chunk or up to 8 chunks away, that reaches
     /// into the chunk at `chunk_x`, `chunk_z`.
-    #[expect(clippy::too_many_lines)]
     pub(crate) fn structure_references_in_chunk(
         generator: &super::generator::VanillaGenerator,
         chunk_x: i32,
@@ -2022,6 +2021,29 @@ impl ProtoChunk {
         chunk_height: u16,
         wanted: impl Fn(StructureKeys) -> bool,
     ) -> Vec<(StructureKeys, Arc<Mutex<StructurePiecesCollector>>)> {
+        Self::structure_references_with_positions(
+            generator,
+            chunk_x,
+            chunk_z,
+            chunk_min_y,
+            chunk_height,
+            wanted,
+        )
+        .into_iter()
+        .map(|(key, (_, collector))| (key, collector))
+        .collect()
+    }
+
+    /// Like [`Self::structure_references_in_chunk`], with the chunk each start belongs to.
+    #[expect(clippy::too_many_lines)]
+    pub(crate) fn structure_references_with_positions(
+        generator: &super::generator::VanillaGenerator,
+        chunk_x: i32,
+        chunk_z: i32,
+        chunk_min_y: i32,
+        chunk_height: u16,
+        wanted: impl Fn(StructureKeys) -> bool,
+    ) -> Vec<(StructureKeys, ((i32, i32), Arc<Mutex<StructurePiecesCollector>>))> {
         let random_config = &generator.random_config;
         let settings = generator.settings;
         let noise_router = &generator.base_router;
@@ -2164,7 +2186,10 @@ impl ProtoChunk {
                             references.push((
                                 entry.structure,
                                 (candidate_chunk_x, candidate_chunk_z),
-                                start_data.collector,
+                                (
+                                    (candidate_chunk_x, candidate_chunk_z),
+                                    start_data.collector,
+                                ),
                             ));
                         }
                         break;
@@ -2231,6 +2256,138 @@ impl ProtoChunk {
                 .iter()
                 .zip(b.pieces.iter())
                 .all(|(x, y)| x.get_structure_piece().bounding_box == y.get_structure_piece().bounding_box)
+    }
+
+    /// Vanilla `structures` compound (`starts`, `References`) of chunk `(chunk_x, chunk_z)` saved at `status`, derived
+    /// from the seed through the start memo instead of being kept with the chunk (D45). `referenced` says which starts an
+    /// explorer map already used (vanilla `StructureStart.references`).
+    ///
+    /// `Children` (the piece list) stays empty: vanilla then logs `Structure ... had no pieces` and drops the start, but
+    /// `StructureCheck` (`/locate`, explorer maps, `skip_existing_chunks`) only reads `references`.
+    #[must_use]
+    pub fn derive_structures_nbt(
+        generator: &super::generator::VanillaGenerator,
+        chunk_x: i32,
+        chunk_z: i32,
+        status: pumpkin_data::chunk::ChunkStatus,
+        referenced: &dyn Fn(StructureKeys, i32, i32) -> bool,
+    ) -> NbtCompound {
+        use pumpkin_data::chunk::ChunkStatus;
+        use pumpkin_nbt::tag::NbtTag;
+
+        let mut structures = NbtCompound::new();
+        let mut starts_nbt = NbtCompound::new();
+        let mut references_nbt = NbtCompound::new();
+
+        let dimension = &generator.dimension;
+        let dim_height = dimension.height as u16;
+        let dim_bottom = dimension.min_y as i8;
+        let shape = generator
+            .settings
+            .shape
+            .trim_height(dim_bottom, (dimension.min_y + dimension.height) as u16);
+        let min_y = i32::from(shape.min_y).max(i32::from(dim_bottom));
+        let height = shape.height.min(dim_height);
+
+        if status as u8 >= ChunkStatus::StructureStarts as u8 {
+            let seed = generator.random_config.seed;
+            let global_cache = &generator.global_structure_cache;
+            let mut height_sampler = None;
+            let mut multi_noise_sampler = None;
+            for (index, set) in StructureSet::ALL.iter().enumerate() {
+                if !generator.enabled_structure_sets.contains(&index)
+                    || !should_generate_structure(
+                        &set.placement,
+                        &generator.structure_calculator,
+                        chunk_x,
+                        chunk_z,
+                        global_cache,
+                    )
+                {
+                    continue;
+                }
+                let entries = if set.structures.len() == 1 {
+                    set.structures.to_vec()
+                } else {
+                    Self::weighted_structure_order(set.structures, seed, chunk_x, chunk_z)
+                };
+                for entry in entries {
+                    let start = global_cache.get_or_compute_structure_start(
+                        entry.structure,
+                        chunk_x,
+                        chunk_z,
+                        || {
+                            let hs = height_sampler.get_or_insert_with(|| {
+                                crate::generation::structure::height_sampler::NoiseHeightSampler::new(generator)
+                            });
+                            let mns = multi_noise_sampler.get_or_insert_with(|| {
+                                MultiNoiseSampler::generate(&generator.base_router.multi_noise)
+                            });
+                            let context = StructureGeneratorContext {
+                                seed: seed as i64,
+                                chunk_x,
+                                chunk_z,
+                                random: create_chunk_random(seed as i64, chunk_x, chunk_z),
+                                sea_level: generator.settings.sea_level,
+                                min_y,
+                                height,
+                                height_sampler: Some(hs),
+                                structure_key: Some(entry.structure),
+                            };
+                            lazily_generate_structure(
+                                &entry.structure,
+                                Structure::get(&entry.structure),
+                                context,
+                                &generator.biome_supplier,
+                                mns,
+                            )
+                        },
+                    );
+                    if start.is_none() {
+                        continue;
+                    }
+                    let mut start_nbt = NbtCompound::new();
+                    start_nbt.put_int("ChunkX", chunk_x);
+                    start_nbt.put_int("ChunkZ", chunk_z);
+                    start_nbt.put_int(
+                        "references",
+                        i32::from(referenced(entry.structure, chunk_x, chunk_z)),
+                    );
+                    start_nbt.put_list("Children", Vec::new());
+                    starts_nbt.put_compound(
+                        &format!("minecraft:{}", entry.structure.to_name()),
+                        start_nbt,
+                    );
+                    break;
+                }
+            }
+        }
+
+        if status as u8 >= ChunkStatus::StructureReferences as u8 {
+            let mut grouped: Vec<(StructureKeys, Vec<i64>)> = Vec::new();
+            for (key, ((x, z), _)) in Self::structure_references_with_positions(
+                generator,
+                chunk_x,
+                chunk_z,
+                min_y,
+                height,
+                |_| true,
+            ) {
+                let packed = (i64::from(z) << 32) | i64::from(x as u32);
+                if let Some((_, longs)) = grouped.iter_mut().find(|(k, _)| *k == key) {
+                    longs.push(packed);
+                } else {
+                    grouped.push((key, vec![packed]));
+                }
+            }
+            for (key, longs) in grouped {
+                references_nbt.put(&format!("minecraft:{}", key.to_name()), NbtTag::LongArray(longs));
+            }
+        }
+
+        structures.put_compound("References", references_nbt);
+        structures.put_compound("starts", starts_nbt);
+        structures
     }
 
     /// Adds references to nearby structure starts that intersect this chunk.

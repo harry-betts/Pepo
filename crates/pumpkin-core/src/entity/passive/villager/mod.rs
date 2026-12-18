@@ -568,19 +568,24 @@ impl VillagerEntity {
         use pumpkin_data::data_component::DataComponent;
         use pumpkin_data::data_component_impl::{DataComponentImpl, ItemNameImpl, MapIdImpl};
         use pumpkin_data::structures::StructureSet;
-        use pumpkin_world::generation::generator::structure_finder::find_nearest_structure_start;
+        use pumpkin_world::generation::generator::structure_finder::find_nearest_unknown_structure_start_in_sets;
 
         let (structure_set, structure, name, icon_type) = explorer_map_target(destination)?;
 
         let world = self.get_entity().world.load().clone();
         let generator = world.level.world_gen();
-        let (target, _) = find_nearest_structure_start(
+        // vanilla trades run `exploration_map` with `skip_existing_chunks` (default true): a structure an earlier map
+        // already points at is skipped and the chosen one is marked as used
+        let level = &world.level;
+        let set = StructureSet::get(structure_set)?;
+        let (target, found) = find_nearest_unknown_structure_start_in_sets(
             self.get_entity().block_pos.load(),
-            StructureSet::get(structure_set)?,
-            &[structure],
+            &[(set, &[structure][..])],
             100,
             &generator,
+            &|key, x, z| level.is_structure_start_referenced(key, x, z),
         )?;
+        level.add_structure_start_reference(found, target.0.x >> 4, target.0.z >> 4);
         let server = world.server.upgrade()?;
         let map_id = server.next_map_id();
         let map = server.map_manager.create_map(

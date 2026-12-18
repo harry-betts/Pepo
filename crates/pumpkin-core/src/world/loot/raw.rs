@@ -483,8 +483,25 @@ impl Generator<'_, '_> {
                     .and_then(Value::as_i64)
                     .and_then(|value| i32::try_from(value).ok())
                     .unwrap_or(50);
-                let Some((target, _)) = pumpkin_world::generation::generator::structure_finder::find_nearest_structure_start_in_sets(
-                    origin, &searches, radius, &generator) else { return true };
+                // vanilla `ExplorationMapFunction.skipKnownStructures` (default true): a start an earlier map already
+                // used (`StructureStart.references >= 1`) is skipped, and the start chosen is marked as used
+                let skip_known = p
+                    .get("skip_existing_chunks")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                let level = &world.level;
+                let found = if skip_known {
+                    pumpkin_world::generation::generator::structure_finder::find_nearest_unknown_structure_start_in_sets(
+                        origin, &searches, radius, &generator,
+                        &|key, x, z| level.is_structure_start_referenced(key, x, z))
+                } else {
+                    pumpkin_world::generation::generator::structure_finder::find_nearest_structure_start_in_sets(
+                        origin, &searches, radius, &generator)
+                };
+                let Some((target, structure)) = found else { return true };
+                if skip_known {
+                    level.add_structure_start_reference(structure, target.0.x >> 4, target.0.z >> 4);
+                }
                 let Some(server) = world.server.upgrade() else {
                     return true;
                 };

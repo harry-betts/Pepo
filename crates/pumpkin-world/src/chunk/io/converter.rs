@@ -7,6 +7,7 @@ use rayon::prelude::*;
 use thiserror::Error;
 use tracing::warn;
 
+use crate::chunk::save_context::ChunkSaveContext;
 use crate::chunk::{
     ChunkData, ChunkReadingError, ChunkWritingError,
     format::{
@@ -97,6 +98,7 @@ fn transcode_payload(
     payload: Bytes,
     chunk_pos: Vector2<i32>,
     dst_format: RegionFormat,
+    ctx: Option<&dyn ChunkSaveContext>,
 ) -> Result<Bytes, ChunkReadingError> {
     match dst_format {
         RegionFormat::Pump => {
@@ -110,7 +112,7 @@ fn transcode_payload(
             if payload.starts_with(&PUMP_CHUNK_MAGIC) {
                 let chunk = ChunkData::internal_from_pump_bytes(&payload, chunk_pos)
                     .map_err(ChunkReadingError::ParsingError)?;
-                return Ok(chunk.internal_to_bytes());
+                return Ok(chunk.internal_to_bytes_with(ctx));
             }
         }
     }
@@ -124,6 +126,7 @@ fn transcode_chunks<Src: RegionFile, Dst: RegionFile>(
     dst_format: RegionFormat,
     dst_config: &Dst::Config,
     src_overwrites_dst: bool,
+    ctx: Option<&dyn ChunkSaveContext>,
 ) -> Result<usize, ChunkConversionError> {
     let mut raw_chunks = Vec::new();
     for index in 0..CHUNK_COUNT {
@@ -143,7 +146,7 @@ fn transcode_chunks<Src: RegionFile, Dst: RegionFile>(
                 region.y * REGION_SIZE as i32 + (index / REGION_SIZE) as i32,
             );
             let decoded = Src::decode_chunk(raw)?;
-            let payload = transcode_payload(decoded, chunk_pos, dst_format)?;
+            let payload = transcode_payload(decoded, chunk_pos, dst_format, ctx)?;
             let encoded = Dst::encode_chunk(payload, dst_config)?;
             Ok((index, encoded))
         })
@@ -167,6 +170,7 @@ fn convert_into_dst<Dst: RegionFile>(
     region: Vector2<i32>,
     dst_config: &Dst::Config,
     remove_source: bool,
+    ctx: Option<&dyn ChunkSaveContext>,
 ) -> Result<usize, ChunkConversionError> {
     if src_path == dst_path {
         return Ok(0);
@@ -194,6 +198,7 @@ fn convert_into_dst<Dst: RegionFile>(
                 dst_format,
                 dst_config,
                 src_overwrites_dst,
+                ctx,
             )?
         }
         RegionFormat::Linear => {
@@ -205,6 +210,7 @@ fn convert_into_dst<Dst: RegionFile>(
                 dst_format,
                 dst_config,
                 src_overwrites_dst,
+                ctx,
             )?
         }
         RegionFormat::Pump => {
@@ -216,6 +222,7 @@ fn convert_into_dst<Dst: RegionFile>(
                 dst_format,
                 dst_config,
                 src_overwrites_dst,
+                ctx,
             )?
         }
     };
@@ -246,6 +253,18 @@ pub fn convert_region(
     target: &ChunkConfig,
     remove_source: bool,
 ) -> Result<usize, ChunkConversionError> {
+    convert_region_with(src_path, src_format, region, target, remove_source, None)
+}
+
+/// [`convert_region`] with the level data (structure starts, `LastUpdate`) vanilla chunks carry.
+pub fn convert_region_with(
+    src_path: &Path,
+    src_format: RegionFormat,
+    region: Vector2<i32>,
+    target: &ChunkConfig,
+    remove_source: bool,
+    ctx: Option<&dyn ChunkSaveContext>,
+) -> Result<usize, ChunkConversionError> {
     let dst_format = RegionFormat::from_config(target);
     if src_format == dst_format {
         return Ok(0);
@@ -260,6 +279,7 @@ pub fn convert_region(
             region,
             config,
             remove_source,
+            ctx,
         ),
         ChunkConfig::Linear => convert_into_dst::<LinearV2File>(
             src_path,
@@ -269,6 +289,7 @@ pub fn convert_region(
             region,
             &(),
             remove_source,
+            ctx,
         ),
         ChunkConfig::Pump => convert_into_dst::<PumpFile>(
             src_path,
@@ -278,6 +299,7 @@ pub fn convert_region(
             region,
             &(),
             remove_source,
+            ctx,
         ),
     }
 }
@@ -288,6 +310,16 @@ pub fn convert_folder(
     folder: &Path,
     target: &ChunkConfig,
     remove_source: bool,
+) -> Result<ConversionStats, ChunkConversionError> {
+    convert_folder_with(folder, target, remove_source, None)
+}
+
+/// [`convert_folder`] with the level data (structure starts, `LastUpdate`) vanilla chunks carry.
+pub fn convert_folder_with(
+    folder: &Path,
+    target: &ChunkConfig,
+    remove_source: bool,
+    ctx: Option<&dyn ChunkSaveContext>,
 ) -> Result<ConversionStats, ChunkConversionError> {
     let entries = match std::fs::read_dir(folder) {
         Ok(entries) => entries,
@@ -319,7 +351,7 @@ pub fn convert_folder(
     let results: Result<Vec<usize>, ChunkConversionError> = to_convert
         .into_par_iter()
         .map(|(path, region, src_format)| {
-            convert_region(&path, src_format, region, target, remove_source)
+            convert_region_with(&path, src_format, region, target, remove_source, ctx)
         })
         .collect();
     let counts = results?;
@@ -380,7 +412,8 @@ pub fn parse_chunk_config(format: &str, anvil_default: AnvilChunkConfig) -> Opti
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::chunk::save_context::ChunkSaveContext;
+use super::*;
     use bytes::Bytes;
     use tempfile::TempDir;
 
@@ -501,7 +534,7 @@ mod tests {
         let mca_path = region_dir.join(AnvilRegion::file_name(region_coords));
         let anvil_cfg = AnvilChunkConfig::default();
         let mut anvil = AnvilRegion::open(&mca_path, region_coords).unwrap();
-        let nbt_bytes = AnvilRegion::serialize_chunk(&chunk).unwrap();
+        let nbt_bytes = AnvilRegion::serialize_chunk(&chunk, None).unwrap();
         assert_eq!(nbt_bytes[0], 0x0A);
         anvil.stage_chunk(
             chunk_index,

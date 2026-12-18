@@ -52,6 +52,14 @@ impl SingleChunkDataSerializer for ChunkData {
     }
 
     #[inline]
+    fn to_bytes_with(
+        &self,
+        ctx: Option<&dyn crate::chunk::save_context::ChunkSaveContext>,
+    ) -> Result<Bytes, ChunkSerializingError> {
+        Ok(self.internal_to_bytes_with(ctx))
+    }
+
+    #[inline]
     fn position(&self) -> (i32, i32) {
         (self.x, self.z)
     }
@@ -556,6 +564,40 @@ impl ChunkData {
             }
         }
 
+        // vanilla `structures.starts.<id>.references >= 1`: an explorer map already used that start (kept as custom data,
+        // and only on the rare chunk that has one; the starts themselves are derived from the seed, see `save_context`)
+        if let Some(starts) = root_tag
+            .get_compound("structures")
+            .and_then(|structures| structures.get_compound("starts"))
+        {
+            let used: Vec<NbtTag> = starts
+                .child_tags
+                .iter()
+                .filter(|(_, start)| {
+                    matches!(start, NbtTag::Compound(start) if start.get_int("references").unwrap_or(0) >= 1)
+                })
+                .map(|(name, _)| NbtTag::String(name.to_string().into()))
+                .collect();
+            if !used.is_empty() {
+                let mut namespace = custom_data
+                    .child_tags
+                    .remove(crate::chunk::save_context::REFERENCED_NAMESPACE)
+                    .and_then(|tag| match tag {
+                        NbtTag::Compound(compound) => Some(compound),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                namespace.child_tags.insert(
+                    crate::chunk::save_context::REFERENCED_KEY.into(),
+                    NbtTag::List(used),
+                );
+                custom_data.child_tags.insert(
+                    crate::chunk::save_context::REFERENCED_NAMESPACE.into(),
+                    NbtTag::Compound(namespace),
+                );
+            }
+        }
+
         Ok(Self {
             section,
             heightmap: std::sync::Mutex::new(heightmaps),
@@ -578,8 +620,15 @@ impl ChunkData {
         })
     }
 
-    #[allow(clippy::too_many_lines)]
     pub fn internal_to_bytes(&self) -> Bytes {
+        self.internal_to_bytes_with(None)
+    }
+
+    #[allow(clippy::too_many_lines)]
+    pub fn internal_to_bytes_with(
+        &self,
+        ctx: Option<&dyn crate::chunk::save_context::ChunkSaveContext>,
+    ) -> Bytes {
         use pumpkin_nbt::tag::NbtTag;
 
         fn extract_light_ref(
@@ -658,6 +707,21 @@ impl ChunkData {
             heightmaps_compound.put("MOTION_BLOCKING_NO_LEAVES", NbtTag::LongArray(arr.to_vec()));
         }
         root_compound.put_compound("Heightmaps", heightmaps_compound);
+
+        // vanilla `structures` (starts and references) and `LastUpdate`: derived from the seed while writing (D45)
+        let structures = ctx.map_or_else(
+            || {
+                let mut empty = NbtCompound::new();
+                empty.put_compound("References", NbtCompound::new());
+                empty.put_compound("starts", NbtCompound::new());
+                empty
+            },
+            |ctx| ctx.structures(self.x, self.z, self.status),
+        );
+        root_compound.put_compound("structures", structures);
+        if let Some(ctx) = ctx {
+            root_compound.put_long("LastUpdate", ctx.last_update());
+        }
 
         let mut sections_list = Vec::new();
         for i in 0..self.section.count {
@@ -833,25 +897,27 @@ impl ChunkData {
                 crate::chunk::post_processing::VANILLA_KEY,
                 crate::chunk::post_processing::to_vanilla_nbt(entries, self.section.count),
             );
-            let mut custom_data = custom_data.clone();
-            if let Some(NbtTag::Compound(namespace)) = custom_data
+        }
+        // entries that have a vanilla form of their own are not written as Pumpkin custom data
+        let mut custom_data = custom_data.clone();
+        if let Some(NbtTag::Compound(namespace)) = custom_data
+            .child_tags
+            .get_mut(crate::chunk::post_processing::NAMESPACE)
+        {
+            namespace
                 .child_tags
-                .get_mut(crate::chunk::post_processing::NAMESPACE)
-            {
-                namespace
+                .remove(crate::chunk::post_processing::KEY);
+            namespace
+                .child_tags
+                .remove(crate::chunk::save_context::REFERENCED_KEY);
+            if namespace.is_empty() {
+                custom_data
                     .child_tags
-                    .remove(crate::chunk::post_processing::KEY);
-                if namespace.is_empty() {
-                    custom_data
-                        .child_tags
-                        .remove(crate::chunk::post_processing::NAMESPACE);
-                }
+                    .remove(crate::chunk::post_processing::NAMESPACE);
             }
-            if !custom_data.is_empty() {
-                root_compound.put_compound("PumpkinCustomData", custom_data);
-            }
-        } else if !custom_data.is_empty() {
-            root_compound.put_compound("PumpkinCustomData", custom_data.clone());
+        }
+        if !custom_data.is_empty() {
+            root_compound.put_compound("PumpkinCustomData", custom_data);
         }
 
         let nbt = pumpkin_nbt::Nbt::from(root_compound);
@@ -1376,6 +1442,22 @@ impl ChunkData {
             blending_data: None,
             inhabited_time: AtomicU64::new(inhabited_time),
             custom_data: std::sync::Mutex::new(custom_data),
+        })
+    }
+
+    /// Whether the start of `structure` in this chunk had `references >= 1` when the chunk was read from disk.
+    #[must_use]
+    pub fn has_referenced_start(&self, structure: pumpkin_data::structures::StructureKeys) -> bool {
+        let name = format!("minecraft:{}", structure.to_name());
+        self.get_custom_data(
+            crate::chunk::save_context::REFERENCED_NAMESPACE,
+            crate::chunk::save_context::REFERENCED_KEY,
+        )
+        .is_some_and(|tag| match tag {
+            pumpkin_nbt::tag::NbtTag::List(list) => list
+                .iter()
+                .any(|entry| matches!(entry, pumpkin_nbt::tag::NbtTag::String(s) if s.as_ref() == name)),
+            _ => false,
         })
     }
 

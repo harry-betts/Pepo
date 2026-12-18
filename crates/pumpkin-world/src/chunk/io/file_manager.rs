@@ -27,6 +27,7 @@ use crate::{
     level::LevelFolder,
 };
 
+use crate::chunk::save_context::ChunkSaveContext;
 use super::{FileIO, LoadedData, RegionFile, region_chunk_index, region_of, run_blocking};
 
 /// A region nobody touched for this long is closed, once its staged chunks are written.
@@ -155,7 +156,7 @@ impl<R: RegionFile, D: SingleChunkDataSerializer> RegionEntry<R, D> {
                 .into_par_iter()
                 .map(|(pos, chunk)| {
                     // Loading consumes entity and block-entity NBT; keep the retry source intact.
-                    let loaded = R::serialize_chunk(&*chunk)
+                    let loaded = R::serialize_chunk(&*chunk, None)
                         .map_err(|err| {
                             ChunkReadingError::IoError(std::io::Error::other(err.to_string()))
                         })
@@ -181,7 +182,11 @@ impl<R: RegionFile, D: SingleChunkDataSerializer> RegionEntry<R, D> {
         })
     }
 
-    async fn save_pending(self: &Arc<Self>, config: R::Config) -> Result<(), ChunkWritingError> {
+    async fn save_pending(
+        self: &Arc<Self>,
+        config: R::Config,
+        ctx: Option<Arc<dyn ChunkSaveContext>>,
+    ) -> Result<(), ChunkWritingError> {
         let _save = self.save_lock.lock().await;
         if self
             .pending
@@ -209,7 +214,7 @@ impl<R: RegionFile, D: SingleChunkDataSerializer> RegionEntry<R, D> {
                 .map(|(index, chunk)| {
                     // A mutation during serialization must mark the chunk dirty again.
                     chunk.mark_dirty(false);
-                    let nbt = R::serialize_chunk(&*chunk)
+                    let nbt = R::serialize_chunk(&*chunk, ctx.as_deref())
                         .map_err(|err| ChunkWritingError::ChunkSerializingError(err.to_string()))?;
                     let hash = xxh64(&nbt, 0);
                     if entry.hashes[index].load(Ordering::Relaxed) == hash {
@@ -282,6 +287,8 @@ pub struct ChunkFileManager<R: RegionFile, D> {
     regions: Mutex<RegionCache<R, D>>,
     config: R::Config,
     created: Instant,
+    /// Supplies the structure starts and `LastUpdate` of chunks written as vanilla NBT (set once by the level).
+    save_context: std::sync::OnceLock<Arc<dyn ChunkSaveContext>>,
 }
 
 type RegionCache<R, D> = FxHashMap<Vector2<i32>, Arc<RegionEntry<R, D>>>;
@@ -292,7 +299,12 @@ impl<R: RegionFile, D: SingleChunkDataSerializer> ChunkFileManager<R, D> {
             regions: Mutex::new(FxHashMap::default()),
             config,
             created: Instant::now(),
+            save_context: std::sync::OnceLock::new(),
         }
+    }
+
+    pub fn set_save_context(&self, ctx: Arc<dyn ChunkSaveContext>) {
+        let _ = self.save_context.set(ctx);
     }
 
     fn now(&self) -> u64 {
@@ -354,7 +366,7 @@ impl<R: RegionFile, D: SingleChunkDataSerializer> ChunkFileManager<R, D> {
     async fn flush_entries(&self, sync: bool, only_due: bool) {
         let entries = self.entries();
         join_all(entries.iter().map(|entry| async {
-            if let Err(err) = entry.save_pending(self.config.clone()).await {
+            if let Err(err) = entry.save_pending(self.config.clone(), self.save_context.get().cloned()).await {
                 error!("Failed saving pending chunks: {err}");
             }
         }))
@@ -500,7 +512,7 @@ where
         let results = join_all(
             entries
                 .values()
-                .map(|entry| entry.save_pending(self.config.clone())),
+                .map(|entry| entry.save_pending(self.config.clone(), self.save_context.get().cloned())),
         )
         .await;
         results.into_iter().find(Result::is_err).unwrap_or(Ok(()))
@@ -639,6 +651,17 @@ pub enum LevelFileIO<D> {
     Linear(ChunkFileManager<LinearV2File, D>),
     Anvil(ChunkFileManager<AnvilRegion, D>),
     Pump(ChunkFileManager<PumpFile, D>),
+}
+
+impl<D: SingleChunkDataSerializer> LevelFileIO<D> {
+    /// Gives the saver the level data a chunk written as vanilla NBT needs (structure starts, `LastUpdate`).
+    pub fn set_save_context(&self, ctx: Arc<dyn ChunkSaveContext>) {
+        match self {
+            Self::Linear(io) => io.set_save_context(ctx),
+            Self::Anvil(io) => io.set_save_context(ctx),
+            Self::Pump(io) => io.set_save_context(ctx),
+        }
+    }
 }
 
 impl<D> FileIO for LevelFileIO<D>

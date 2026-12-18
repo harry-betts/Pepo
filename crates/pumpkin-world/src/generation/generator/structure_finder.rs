@@ -130,6 +130,7 @@ pub fn find_nearest_structure_start(
         &[(structure_set, target_structures)],
         max_search_radius,
         generator,
+        None,
     )
 }
 
@@ -155,7 +156,23 @@ pub fn find_nearest_structure_start_in_sets(
     max_search_radius: i32,
     generator: &WorldGenerator,
 ) -> Option<(BlockPos, pumpkin_data::structures::StructureKeys)> {
-    search_structure_starts(origin, searches, max_search_radius, generator)
+    search_structure_starts(origin, searches, max_search_radius, generator, None)
+}
+
+/// A start that was already handed to an explorer map: `(structure, start chunk x, start chunk z)`.
+pub type KnownStart<'a> = &'a dyn Fn(pumpkin_data::structures::StructureKeys, i32, i32) -> bool;
+
+/// [`find_nearest_structure_start_in_sets`] for `exploration_map` with `skip_existing_chunks` (vanilla
+/// `findNearestMapStructure(.., skipKnownStructures = true)`): a start for which `known` is true counts as not present.
+#[must_use]
+pub fn find_nearest_unknown_structure_start_in_sets(
+    origin: BlockPos,
+    searches: &[(&StructureSet, &[pumpkin_data::structures::StructureKeys])],
+    max_search_radius: i32,
+    generator: &WorldGenerator,
+    known: KnownStart<'_>,
+) -> Option<(BlockPos, pumpkin_data::structures::StructureKeys)> {
+    search_structure_starts(origin, searches, max_search_radius, generator, Some(known))
 }
 
 #[expect(clippy::too_many_lines)]
@@ -164,6 +181,7 @@ fn search_structure_starts(
     searches: &[(&StructureSet, &[pumpkin_data::structures::StructureKeys])],
     max_search_radius: i32,
     generator: &WorldGenerator,
+    known: Option<KnownStart<'_>>,
 ) -> Option<(BlockPos, pumpkin_data::structures::StructureKeys)> {
     use crate::{
         biome::BiomeSupplier,
@@ -240,7 +258,7 @@ fn search_structure_starts(
                         )
                     },
                 );
-                if start.is_none() {
+                if start.is_none() || known.is_some_and(|known| known(key, chunk_x, chunk_z)) {
                     continue;
                 }
                 let position = BlockPos::new(chunk_x << 4, 0, chunk_z << 4);
@@ -362,6 +380,10 @@ fn search_structure_starts(
                         };
                         if !target_structures.contains(&key) {
                             // another structure of the set owns this chunk
+                            break;
+                        }
+                        if known.is_some_and(|known| known(key, chunk_x, chunk_z)) {
+                            // vanilla `checkStart(.., skipKnownStructures)`: a start with references is not present
                             break;
                         }
                         // Vanilla getLocatePos: chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ(), plus the
