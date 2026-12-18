@@ -971,14 +971,32 @@ impl JavaClient {
             }
             id if id == SChatCommandSigned::to_id(version) => {
                 let mut signed_payload = payload;
-                let cmd =
-                    if let Ok(signed) = SChatCommandSigned::read(&mut signed_payload, &version) {
-                        signed.command.to_string()
-                    } else {
+                let (cmd, signed) = if let Ok(signed) =
+                    SChatCommandSigned::read(&mut signed_payload, &version)
+                {
+                    (
+                        signed.command.to_string(),
+                        Some(play::chat_command::SignedCommandData {
+                            timestamp: signed.timestamp,
+                            salt: signed.salt,
+                            argument_signatures: signed
+                                .argument_signatures
+                                .iter()
+                                .map(|a| (a.name.to_string(), a.signature.to_vec()))
+                                .collect(),
+                            message_count: signed.message_count.0,
+                            acknowledged: signed.acknowledged.to_vec(),
+                            checksum: signed.checksum,
+                        }),
+                    )
+                } else {
+                    (
                         SChatCommand::read(&mut payload, &version)?
                             .command
-                            .to_string()
-                    };
+                            .to_string(),
+                        None,
+                    )
+                };
                 let client_platform = player.client.clone();
                 let player_c = player.clone();
                 let server_c = server.clone();
@@ -986,7 +1004,7 @@ impl JavaClient {
                     if let ClientPlatform::Java(client) = client_platform.as_ref() {
                         let packet = SChatCommand { command: &cmd };
                         client
-                            .handle_chat_command(&player_c, &server_c, &packet)
+                            .handle_chat_command_signed(&player_c, &server_c, &packet, signed)
                             .await;
                     }
                 });

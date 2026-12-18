@@ -428,3 +428,20 @@ impl OutgoingChatMessage {
         }
     }
 }
+
+/// Vanilla `MessageArgument.resolveChatMessage`: the verified signed message of the `message` argument `name` when the running
+/// command came in a verified `chat_command_signed` packet of the source player; `None` runs the command unsigned (the text
+/// then goes out as a disguised line).
+#[must_use]
+pub fn signed_command_message(
+    context: &crate::command::context::command_context::CommandContext,
+    name: &str,
+) -> Option<(Arc<Player>, PlayerChatMessage)> {
+    let player = context.source.as_player()?;
+    let arguments = player
+        .signed_command_arguments
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (text, message) = arguments.as_ref()?.get(name)?;
+    (context.argument_input(name) == Some(text.as_str())).then(|| (player.clone(), message.clone()))
+}

@@ -476,6 +476,34 @@ impl<'a, S: CommandSource> CommandContextBuilder<'a, S> {
         }
     }
 
+    /// Vanilla `SignableCommand.of`: the name and typed text of every argument of this chain (also the ones below
+    /// redirects) whose node argument type satisfies `is_signable`, in command order.
+    #[must_use]
+    pub fn signable_arguments(
+        &self,
+        input: &str,
+        is_signable: &impl Fn(&dyn crate::argument_types::argument_type::AnyArgumentType<S>) -> bool,
+    ) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let mut current = Some(self);
+        while let Some(builder) = current {
+            for parsed in &builder.nodes {
+                if let crate::node::attached::AttachedNode::Argument(node) =
+                    &builder.dispatcher.tree[parsed.node]
+                    && is_signable(node.meta.argument_type.as_ref())
+                    && let Some(argument) = builder.arguments.get(node.meta.name.as_ref())
+                {
+                    out.push((
+                        node.meta.name.to_string(),
+                        argument.range.substring_slice(input).to_owned(),
+                    ));
+                }
+            }
+            current = builder.child.as_deref();
+        }
+        out
+    }
+
     /// Mutates itself with the new source set.
     pub fn with_source(&mut self, source: Arc<S>) {
         self.source = source;

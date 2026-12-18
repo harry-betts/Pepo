@@ -4665,9 +4665,12 @@ impl World {
                     self.sea_level.into(),
                 ),
                 server.advanced_config.networking.java.online_mode,
-                // This should stay true even when reports are disabled.
-                // It prevents the annoying popup when joining the server.
-                true,
+                // `enforcesSecureChat`: vanilla sends `enforce-secure-profile && online-mode`. With signed chat on
+                // (`allow_chat_reports`, which needs online mode) that value is sent. With it off it stays true:
+                // it prevents the "chat messages can't be verified" popup when joining an unsigned server (D35).
+                !base_config.allow_chat_reports
+                    || (base_config.enforce_secure_profile
+                        && server.advanced_config.networking.java.online_mode),
             ))
             .await;
 

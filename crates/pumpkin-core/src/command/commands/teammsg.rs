@@ -52,6 +52,30 @@ impl CommandExecutor for TeamMsgCommandExecutor {
         let online_players = world.players.load();
         let mut recipients = 0;
 
+        if let Some((_, message)) = crate::net::chat::signed_command_message(context, ARG_MESSAGE) {
+            // signed `/teammsg`: `player_chat` lines of the team chat types, the team name as target name
+            let outgoing = crate::net::chat::OutgoingChatMessage::create(message);
+            for member in online_players.iter() {
+                if team.players.contains(&member.gameprofile.name) {
+                    let is_sender = member.gameprofile.name == sender_name;
+                    outgoing.send_to_player(
+                        member,
+                        !is_sender && member.is_text_filtering_enabled(),
+                        (if is_sender {
+                            pumpkin_data::world::TEAM_MSG_COMMAND_OUTGOING
+                        } else {
+                            pumpkin_data::world::TEAM_MSG_COMMAND_INCOMING
+                        } + 1)
+                            .into(),
+                        &sender_display_name,
+                        Some(&team_display_name),
+                    );
+                    recipients += 1;
+                }
+            }
+            return Ok(recipients);
+        }
+
         for player in online_players.iter() {
             if team.players.contains(&player.gameprofile.name) {
                 let msg = if player.gameprofile.name == sender_name {
