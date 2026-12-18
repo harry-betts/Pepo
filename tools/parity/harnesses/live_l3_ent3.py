@@ -112,7 +112,7 @@ def move09_cart_variants(S):
     cart, a hopper minecart that picks up the items lying on its rail, an activator rail that ejects a passenger, a cart pushed off its
     rails (derail: ground friction), a cart going down an ascending slope and a curve, a cart that picks up a mob standing on its rail (a
     rideable minecart takes the pig as passenger), a command block minecart on a powered activator rail (runs its command: a block
-    appears: D118, Pumpkin's command block minecart is inert) and a TNT minecart on a powered activator rail (fuse, explosion). The passengers of both carts (NBT) and the cart presence are compared."""
+    appears) and a TNT minecart on a powered activator rail (fuse, explosion). The passengers of both carts (NBT) and the cart presence are compared."""
     S.rules(difficulty="normal", **NIGHT)
     S.extent = (-40, -32, 40, 32)
     S.fill(-24, -1, -8, 24, -1, 30, "stone")
@@ -174,7 +174,7 @@ def move09_cart_variants(S):
         S.record(h, "Pos", "Motion", tol=1e-4)
     if tnt is not None:
         S.record(tnt, "fuse", tol=1e-9)
-    S.watch(obs, None, S.blk(16, 0, 21), known="D118: command block minecarts keep their saved state but never run their command (inert, as the spawner minecart)")
+    S.watch(obs, None, S.blk(16, 0, 21))
     S.watch(obs, None, events=("explode",))
     for h in carts:
         S.watch(obs, h, "present", mode="seq", known=D59)

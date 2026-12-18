@@ -28,6 +28,7 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 
 use crate::entity::vehicle::vehicle::VehicleEntity;
+use crate::block::entities::{BlockEntity, command_block::CommandBlockEntity, mob_spawner::MobSpawnerBlockEntity};
 use chest::ChestMinecart;
 use container::MinecartInventory;
 use furnace::FurnaceMinecart;
@@ -121,6 +122,10 @@ pub struct MinecartEntity {
     kind: MinecartKind,
     /// Vanilla `AbstractMinecart.onRails`, refreshed each tick.
     on_rails: std::sync::atomic::AtomicBool,
+    /// `MinecartCommandBlock.lastActivated`: the game time of the last activator rail run of the command.
+    last_activated: std::sync::atomic::AtomicI64,
+    /// The spawner logic of a spawner minecart (`MinecartSpawner.spawner`), built from `stored` when it first ticks.
+    spawner: std::sync::Mutex<Option<MobSpawnerBlockEntity>>,
 }
 
 enum MinecartKind {
@@ -182,6 +187,111 @@ impl MinecartEntity {
         if !entity.on_ground.load(Ordering::Relaxed) {
             let drag = f64::from(0.95_f32);
             entity.velocity.store(entity.velocity.load().multiply(drag, drag, drag));
+        }
+    }
+
+    /// `MinecartSpawner.tick` -> `BaseSpawner.serverTick(level, blockPosition())`.
+    fn tick_spawner(&self) {
+        let entity = &self.vehicle.entity;
+        let world = entity.world.load_full();
+        let pos = BlockPos::floored_v(entity.pos.load());
+        let Ok(mut guard) = self.spawner.lock() else {
+            return;
+        };
+        if guard.is_none() {
+            let stored = self
+                .stored
+                .lock()
+                .map(|stored| stored.clone())
+                .unwrap_or_default();
+            *guard = Some(MobSpawnerBlockEntity::from_nbt(&stored, pos));
+        }
+        if let Some(spawner) = guard.as_mut() {
+            spawner.position = pos;
+            spawner
+                .owner_entity_id
+                .store(entity.entity_id, Ordering::Relaxed);
+            spawner.tick(&world);
+        }
+    }
+
+    /// `MinecartCommandBlock.activateMinecart`: a powered activator rail runs the command, at most every 4 ticks.
+    fn activate_command_block(&self, world: &Arc<crate::world::World>) {
+        // vanilla compares the entity's own `tickCount`, so a fresh cart waits for its fourth tick
+        let now = i64::from(self.vehicle.entity.tick_count.load(Ordering::Relaxed));
+        if now - self.last_activated.load(Ordering::Relaxed) < 4 {
+            return;
+        }
+        self.last_activated.store(now, Ordering::Relaxed);
+        self.perform_command(world);
+    }
+
+    /// `BaseCommandBlock.performCommand` for the minecart: `SuccessCount` and `LastOutput` are updated.
+    fn perform_command(&self, world: &Arc<crate::world::World>) {
+        let (command, track_output) = {
+            let Ok(stored) = self.stored.lock() else {
+                return;
+            };
+            (
+                stored.get_string("Command").unwrap_or("").to_string(),
+                stored.get_bool("TrackOutput").unwrap_or(true),
+            )
+        };
+        let output = Arc::new(CommandBlockEntity::new(
+            BlockPos::floored_v(self.vehicle.entity.pos.load()),
+            track_output,
+            false,
+        ));
+        if world.level_info.load().game_rules.command_blocks_work
+            && !command.is_empty()
+            && let Some(server) = world.server.upgrade()
+        {
+            let entity = &self.vehicle.entity;
+            let name = (**entity.custom_name.load())
+                .clone()
+                .unwrap_or_else(|| pumpkin_util::text::TextComponent::text("@"));
+            let source = crate::command::CommandSource::new(
+                crate::command::CommandSender::CommandBlock(output.clone(), world.clone()),
+                world.clone(),
+                world.get_entity_by_id(entity.entity_id),
+                entity.pos.load(),
+                pumpkin_util::math::vector2::Vector2::new(
+                    entity.pitch.load(),
+                    entity.yaw.load(),
+                ),
+                name.clone().get_text(),
+                name,
+                server.clone(),
+            );
+            server
+                .command_dispatcher
+                .load()
+                .handle_command(&source, &command);
+        }
+        if let Ok(mut stored) = self.stored.lock() {
+            stored.put_int(
+                "SuccessCount",
+                output.success_count.load(Ordering::SeqCst).cast_signed(),
+            );
+            let last = output
+                .last_output
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            if track_output && !last.is_empty() {
+                stored.put_string("LastOutput", last);
+            }
+        }
+    }
+
+    /// `ServerboundSetCommandMinecartPacket`: the command and whether its output is tracked.
+    pub fn set_command(&self, command: &str, track_output: bool) {
+        if let Ok(mut stored) = self.stored.lock() {
+            stored.put_string("Command", command.to_string());
+            stored.put_bool("TrackOutput", track_output);
+            if !track_output {
+                stored.child_tags.remove("LastOutput");
+            }
         }
     }
 
@@ -473,6 +583,8 @@ impl MinecartEntity {
             vehicle: VehicleEntity::new(entity),
             kind,
             on_rails: std::sync::atomic::AtomicBool::new(false),
+            last_activated: std::sync::atomic::AtomicI64::new(0),
+            spawner: std::sync::Mutex::new(None),
         }
     }
 
@@ -542,6 +654,18 @@ impl EntityBase for MinecartEntity {
                         nbt.put_bool("UpdateLastExecution", true);
                     }
                 } else if id == EntityType::SPAWNER_MINECART.id {
+                    // the countdown and the chosen spawn data live in the spawner once it ticks
+                    if let Ok(spawner) = self.spawner.lock()
+                        && let Some(spawner) = spawner.as_ref()
+                    {
+                        nbt.put_short(
+                            "Delay",
+                            spawner.delay.load(Ordering::Relaxed) as i16,
+                        );
+                        if let Some(data) = spawner.current_spawn_data() {
+                            nbt.put_compound("SpawnData", data);
+                        }
+                    }
                     if !nbt.has("Delay") {
                         nbt.put_short("Delay", 20);
                     }
@@ -582,6 +706,10 @@ impl EntityBase for MinecartEntity {
                         }
                     }
                 }
+                // a changed spawner (`/data merge`) is rebuilt from the stored keys at its next tick
+                if let Ok(mut spawner) = self.spawner.lock() {
+                    *spawner = None;
+                }
             }
         }
     }
@@ -589,24 +717,8 @@ impl EntityBase for MinecartEntity {
     #[allow(clippy::too_many_lines)]
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         self.vehicle.tick();
-        if self.vehicle.entity.entity_type.id == EntityType::SPAWNER_MINECART.id
-            && let Ok(mut stored) = self.stored.lock()
-        {
-            // `BaseSpawner.serverTick`: the delay counts down one per tick (the spawn itself is not run, D118)
-            // and only while a non-spectator player is within `RequiredPlayerRange` (16) of it (`isNearPlayer`)
-            let delay = stored.get_short("Delay").unwrap_or(20);
-            let range = f64::from(stored.get_short("RequiredPlayerRange").unwrap_or(16));
-            let near_player = range > 0.0 && self
-                .vehicle
-                .entity
-                .world
-                .load()
-                .get_nearby_players(self.vehicle.entity.pos.load(), range)
-                .iter()
-                .any(|p| p.gamemode.load() != pumpkin_util::GameMode::Spectator);
-            if delay > 0 && near_player {
-                stored.put_short("Delay", delay - 1);
-            }
+        if self.vehicle.entity.entity_type.id == EntityType::SPAWNER_MINECART.id {
+            self.tick_spawner();
         }
         if let MinecartKind::Furnace(minecart) = &self.kind {
             minecart.tick(&self.vehicle.entity);
@@ -682,6 +794,12 @@ impl EntityBase for MinecartEntity {
                 && PoweredRailLikeProperties::from_state_id(state_id).powered
             {
                 self.activate_rideable();
+            }
+            if is_activator_rail
+                && self.vehicle.entity.entity_type.id == EntityType::COMMAND_BLOCK_MINECART.id
+                && PoweredRailLikeProperties::from_state_id(state_id).powered
+            {
+                self.activate_command_block(&world);
             }
         } else {
             self.come_off_track(caller);
