@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use pumpkin_data::tag::Taggable;
+use pumpkin_data::block_properties::HorizontalFacing;
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockStateId,
-    block_properties::{ChestLikeProperties, WallTorchLikeProperties},
+    block_properties::{ChestLikeProperties, ChestType, WallTorchLikeProperties},
     entity::EntityType,
     sound::Sound,
     world::WorldEvent,
@@ -253,6 +254,88 @@ fn copper_weather_state(block: &Block) -> WeatherState {
     }
 }
 
+/// Whether a copper chest block is waxed.
+fn is_waxed_chest(block: &Block) -> bool {
+    block.name.starts_with("waxed_")
+}
+
+/// Vanilla `WeatheringCopper.WeatherState` ordinal of a (waxed) copper chest.
+fn chest_weather_rank(block: &Block) -> u8 {
+    let name = block.name.strip_prefix("waxed_").unwrap_or(block.name);
+    if name.starts_with("exposed") {
+        1
+    } else if name.starts_with("weathered") {
+        2
+    } else if name.starts_with("oxidized") {
+        3
+    } else {
+        0
+    }
+}
+
+/// Vanilla `CopperChestBlock.getFromCopperBlock`: the chest for the copper block with its chest type from a copper chest
+/// of the same facing beside it (`getChestType`), then `getLeastOxidizedChestOfConnectedBlocks` for a double chest.
+fn copper_chest_state(
+    world: &Arc<World>,
+    copper_block: &Block,
+    facing: HorizontalFacing,
+    pos: &BlockPos,
+) -> Option<BlockStateId> {
+    let chest = copper_chest_for(copper_block).or_else(|| Block::from_name("copper_chest"))?;
+    // `candidatePartnerFacing`: the facing of a single copper chest in that direction
+    let partner = |direction: HorizontalFacing| -> Option<HorizontalFacing> {
+        let (neighbor, state_id) = world.get_block_and_state_id(&pos.offset(direction.to_offset()));
+        if !neighbor.has_tag(&pumpkin_data::tag::Block::MINECRAFT_COPPER_CHESTS) {
+            return None;
+        }
+        let props = ChestLikeProperties::from_state_id(state_id);
+        (props.r#type == ChestType::Single).then_some(props.facing)
+    };
+    let chest_type = if partner(facing.rotate_clockwise()) == Some(facing) {
+        ChestType::Left
+    } else if partner(facing.rotate_counter_clockwise()) == Some(facing) {
+        ChestType::Right
+    } else {
+        ChestType::Single
+    };
+
+    let mut props = ChestLikeProperties::default(chest);
+    props.facing = facing;
+    props.r#type = chest_type;
+    let state_id = props.to_state_id(chest);
+    if chest_type == ChestType::Single {
+        return Some(state_id);
+    }
+    let connected = if chest_type == ChestType::Left {
+        facing.rotate_clockwise()
+    } else {
+        facing.rotate_counter_clockwise()
+    };
+    let neighbor = world.get_block(&pos.offset(connected.to_offset()));
+    if !neighbor.has_tag(&pumpkin_data::tag::Block::MINECRAFT_COPPER_CHESTS) {
+        return Some(state_id);
+    }
+    // a waxed and an unwaxed chest compare by their unwaxed blocks
+    let unwax = |block: &'static Block| -> &'static Block {
+        block
+            .name
+            .strip_prefix("waxed_")
+            .and_then(Block::from_name)
+            .unwrap_or(block)
+    };
+    let (mut own, mut other) = (chest, neighbor);
+    if is_waxed_chest(own) != is_waxed_chest(other) {
+        own = unwax(own);
+        other = unwax(other);
+    }
+    let least_oxidized = if chest_weather_rank(own) <= chest_weather_rank(other) {
+        own
+    } else {
+        other
+    };
+    Some(least_oxidized.with_properties_of(chest, state_id))
+}
+
 fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {
     // the copper block and the pumpkin's facing are read before the pattern is cleared
     let copper = (pattern.golem == Golem::Copper).then(|| {
@@ -306,17 +389,11 @@ fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {
         world.update_neighbors(&pos, None);
     }
 
-    // `replaceCopperBlockWithChest` (a single chest: joining a neighbouring copper chest into a double chest is not
-    // done), then `CopperGolem.spawn(weatherState)`
+    // `replaceCopperBlockWithChest` (`CopperChestBlock.getFromCopperBlock`: joins a copper chest beside it into a double
+    // chest, keeping the least oxidized of the two), then `CopperGolem.spawn(weatherState)`
     if let (Some((body, block, facing)), Some(golem)) = (copper, copper_golem) {
-        if let Some(chest) = copper_chest_for(block) {
-            let mut props = ChestLikeProperties::default(chest);
-            props.facing = facing;
-            world.set_block_state(
-                &body,
-                props.to_state_id(chest),
-                BlockFlags::NOTIFY_LISTENERS,
-            );
+        if let Some(state_id) = copper_chest_state(world, block, facing, &body) {
+            world.set_block_state(&body, state_id, BlockFlags::NOTIFY_LISTENERS);
         }
         golem.set_weather_state(copper_weather_state(block));
         golem.get_entity().play_sound(Sound::EntityCopperGolemSpawn);
