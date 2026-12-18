@@ -1,4 +1,8 @@
-use std::{env, fs, path::Path, sync::RwLock};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    sync::RwLock,
+};
 
 use serde::{Deserialize, Serialize};
 use tracing::{debug, error, warn};
@@ -6,6 +10,18 @@ use tracing::{debug, error, warn};
 const DATA_FOLDER: &str = "data/";
 
 pub mod op;
+
+/// Path of one of the vanilla json files (`ops.json`, `whitelist.json`, bans, `usercache.json`). Vanilla keeps them in the
+/// server root; Pumpkin's own layout is `data/`. A file that exists in the root is used, otherwise the `data/` one.
+pub(crate) fn json_file_path(relative: &Path) -> PathBuf {
+    let root_dir = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let root_file = root_dir.join(relative);
+    if root_file.is_file() {
+        root_file
+    } else {
+        root_dir.join(DATA_FOLDER).join(relative)
+    }
+}
 
 pub mod advancement_data;
 pub mod banlist_serializer;
@@ -50,7 +66,7 @@ pub trait LoadJSONConfiguration {
             debug!("creating new data root folder");
             let _ = fs::create_dir(&data_dir);
         }
-        let path = data_dir.join(Self::get_path());
+        let path = json_file_path(Self::get_path());
 
         let config = if path.exists() {
             let file_content = match fs::read_to_string(&path) {
@@ -104,7 +120,7 @@ pub trait SaveJSONConfiguration: LoadJSONConfiguration {
             debug!("creating new data root folder");
             let _ = fs::create_dir(&data_dir);
         }
-        let path = data_dir.join(Self::get_path());
+        let path = json_file_path(Self::get_path());
 
         let content = match serde_json::to_string_pretty(self) {
             Ok(content) => content,
