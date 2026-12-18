@@ -97,8 +97,28 @@ impl PlayerDataStorage {
         };
 
         match pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file) {
-            Ok(nbt) => {
+            Ok(mut nbt) => {
                 debug!("Loaded player data for {uuid} from disk");
+                match nbt.get_int("DataVersion") {
+                    // newer data: refuse the player (nothing is written, the file stays as it is)
+                    Some(version) if version > crate::datafix::CURRENT_DATA_VERSION => {
+                        error!(
+                            "Refusing to load the player data of {uuid}: it was saved by a NEWER version of the game (DataVersion {version}, this server supports up to {})",
+                            crate::datafix::CURRENT_DATA_VERSION
+                        );
+                        return Err(PlayerDataError::Nbt(format!(
+                            "player data has DataVersion {version}, newer than {}",
+                            crate::datafix::CURRENT_DATA_VERSION
+                        )));
+                    }
+                    version => {
+                        let version = version.unwrap_or(0);
+                        if version < crate::datafix::CURRENT_DATA_VERSION {
+                            crate::datafix::warn_old_data(version, "player data");
+                            crate::datafix::upgrade_player(&mut nbt, version);
+                        }
+                    }
+                }
                 Ok((true, nbt))
             }
             Err(e) => {

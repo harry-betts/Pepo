@@ -239,7 +239,23 @@ impl ChunkData {
         }
         .map_err(|e| ChunkParsingError::ErrorDeserializingChunk(e.to_string()))?;
 
-        let root_tag = nbt.root_tag;
+        let mut root_tag = nbt.root_tag;
+
+        // DataVersion guard: refuse newer data, upgrade the block entities of older chunks
+        if let crate::datafix::VersionCheck::Older(version) =
+            crate::datafix::check_version(&root_tag, "a chunk")
+        {
+            crate::datafix::warn_old_data(version, "chunks");
+            if let Some(pumpkin_nbt::tag::NbtTag::List(entities)) =
+                root_tag.child_tags.get_mut("block_entities")
+            {
+                for entity in entities {
+                    if let pumpkin_nbt::tag::NbtTag::Compound(entity) = entity {
+                        crate::datafix::upgrade_items_in(entity, version);
+                    }
+                }
+            }
+        }
 
         let x_pos = root_tag.get_int("xPos").ok_or_else(|| {
             ChunkParsingError::ErrorDeserializingChunk("Missing xPos".to_string())
@@ -1058,7 +1074,10 @@ impl ChunkData {
 
         // scheduled tick record: 3 x i32 position, delay (u8 in version 1, u32 in version 2), i8 priority, u16 id
         let tick_record_len: usize = if version >= 2 { 19 } else { 16 };
-        let _data_version = buf.get_i32();
+        let data_version = buf.get_i32();
+        if data_version > crate::datafix::CURRENT_DATA_VERSION {
+            crate::datafix::refuse_newer(data_version, "a chunk");
+        }
         let x_pos = buf.get_i32();
         let z_pos = buf.get_i32();
         if x_pos != position.x || z_pos != position.y {
@@ -1478,6 +1497,14 @@ impl ChunkEntityData {
         }
         .map_err(|e| ChunkParsingError::ErrorDeserializingChunk(e.to_string()))?;
 
+        let data_version = match crate::datafix::check_version(&nbt, "an entity chunk") {
+            crate::datafix::VersionCheck::Older(version) => {
+                crate::datafix::warn_old_data(version, "entity chunks");
+                Some(version)
+            }
+            crate::datafix::VersionCheck::Current => None,
+        };
+
         let pos_array = match (nbt.get_int("Position-X"), nbt.get_int("Position-Z")) {
             (Some(x), Some(z)) => [x, z],
             _ => {
@@ -1504,7 +1531,13 @@ impl ChunkEntityData {
             Some(pumpkin_nbt::tag::NbtTag::List(list)) => list
                 .iter()
                 .filter_map(|t| match t {
-                    pumpkin_nbt::tag::NbtTag::Compound(c) => Some(c.clone()),
+                    pumpkin_nbt::tag::NbtTag::Compound(c) => {
+                        let mut c = c.clone();
+                        if let Some(version) = data_version {
+                            crate::datafix::upgrade_entity(&mut c, version);
+                        }
+                        Some(c)
+                    }
                     _ => None,
                 })
                 .collect(),
