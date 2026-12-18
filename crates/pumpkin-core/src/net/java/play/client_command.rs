@@ -8,6 +8,22 @@ impl JavaClient {
         player.update_last_action_time();
         match client_status.action_id.0 {
             SClientCommand::PERFORM_RESPAWN => {
+                // Vanilla: a player that won the game (End credits) is placed at its respawn point, keeping its data.
+                if player.won_game.load(std::sync::atomic::Ordering::Relaxed) {
+                    let player_c = player.clone();
+                    let Some(server) = player.world().server.upgrade() else {
+                        return;
+                    };
+                    let work = async move {
+                        crate::world::portal::finish_end_credits(&player_c).await;
+                    };
+                    if tokio::runtime::Handle::try_current().is_ok() {
+                        tokio::task::block_in_place(|| server.runtime.block_on(work));
+                    } else {
+                        server.runtime.block_on(work);
+                    }
+                    return;
+                }
                 // Perform respawn
                 if player.living_entity.health.load() > 0.0 {
                     return;

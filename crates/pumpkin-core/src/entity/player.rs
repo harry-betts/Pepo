@@ -770,6 +770,10 @@ pub struct Player {
     pub fishing_bobber: AtomicI32,
     pub bedrock_skin: arc_swap::ArcSwap<pumpkin_protocol::bedrock::client::Skin>,
     pub seen_credits: AtomicBool,
+    /// Vanilla `ServerPlayer.wonGame`: the End credits play, the player waits for `PERFORM_RESPAWN` (D100).
+    pub won_game: AtomicBool,
+    /// The next respawn packet is the one of the End credits respawn (attributes only, no portal cooldown).
+    pub credits_respawn: AtomicBool,
     pub warden_spawn_tracker: std::sync::Mutex<WardenSpawnTracker>,
     pub score: AtomicI32,
     /// `tick_count` of the last level-up sound (vanilla `lastLevelUpTime`).
@@ -1146,6 +1150,8 @@ impl Player {
             fishing_bobber: AtomicI32::new(-1),
             bedrock_skin: ArcSwap::new(Arc::new(bedrock_skin)),
             seen_credits: AtomicBool::new(false),
+            won_game: AtomicBool::new(false),
+            credits_respawn: AtomicBool::new(false),
             warden_spawn_tracker: std::sync::Mutex::new(WardenSpawnTracker::default()),
             score: AtomicI32::new(0),
             last_level_up_time: AtomicI32::new(0),
@@ -5750,6 +5756,7 @@ impl Player {
                     .clone();
                 match self.client.as_ref() {
                     ClientPlatform::Java(java) => {
+                        let credits_respawn = self.credits_respawn.swap(false, Ordering::Relaxed);
                         let packet = CRespawn::new(
                             PlayerSpawnData::new(
                                 new_world.network_dimension(),
@@ -5759,10 +5766,18 @@ impl Player {
                                 new_world.is_debug(),
                                 new_world.is_flat(),
                                 last_death_location,
-                                VarInt(self.get_entity().portal_cooldown.load(Ordering::Relaxed) as i32),
+                                VarInt(if credits_respawn {
+                                    0
+                                } else {
+                                    self.get_entity().portal_cooldown.load(Ordering::Relaxed) as i32
+                                }),
                                 new_world.sea_level.into(),
                             ),
-                            CRespawn::KEEP_ALL_DATA,
+                            if credits_respawn {
+                                CRespawn::KEEP_ATTRIBUTES
+                            } else {
+                                CRespawn::KEEP_ALL_DATA
+                            },
                         );
                         if let Ok(data) = java.serialize_packet(&packet) {
                             java.send_packet_now(data).await;

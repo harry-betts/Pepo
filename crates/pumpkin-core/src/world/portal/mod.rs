@@ -36,6 +36,61 @@ impl From<&PortalSearchResult> for SourcePortalInfo {
     }
 }
 
+/// Where a player goes when it leaves the End through the exit portal: its own respawn point (an anchor keeps its
+/// charge), else the world spawn of `overworld`.
+async fn end_exit_transition(
+    player: Option<&Arc<crate::entity::player::Player>>,
+    overworld: Arc<World>,
+) -> TeleportTransition {
+    if let Some(player) = player
+        && let Some(server) = overworld.server.upgrade()
+        && let Some(respawn) = player.find_respawn_point(false).await
+    {
+        return TeleportTransition {
+            new_world: server.get_world_from_dimension(&respawn.dimension),
+            position: respawn.position,
+            yaw: Some(respawn.yaw),
+            pitch: Some(respawn.pitch),
+        };
+    }
+    let info = overworld.level_info.load();
+    TeleportTransition {
+        position: Vector3::new(
+            f64::from(info.spawn_x) + 0.5,
+            f64::from(info.spawn_y),
+            f64::from(info.spawn_z) + 0.5,
+        ),
+        yaw: None,
+        pitch: None,
+        new_world: overworld.clone(),
+    }
+}
+
+/// Vanilla `ServerGamePacketListenerImpl.handleClientCommand(PERFORM_RESPAWN)` of a player that won the game: the
+/// credits ended, the player is placed at its respawn point keeping its data (`PlayerList.respawn(.., END_PORTAL)`).
+pub async fn finish_end_credits(player: &Arc<crate::entity::player::Player>) {
+    use std::sync::atomic::Ordering;
+    if !player.won_game.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    let Some(server) = player.world().server.upgrade() else {
+        return;
+    };
+    let overworld = server.get_world_from_dimension(&Dimension::OVERWORLD);
+    let transition = end_exit_transition(Some(player), overworld).await;
+    // the respawn packet of the credits respawn: attributes kept only, no portal cooldown (a new vanilla player instance)
+    player
+        .credits_respawn
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    crate::entity::EntityBase::teleport(
+        player.as_ref(),
+        transition.position,
+        transition.yaw,
+        transition.pitch,
+        transition.new_world,
+    );
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PortalType {
     Nether,
@@ -141,22 +196,33 @@ impl PortalType {
                             pitch: None,
                         })
                     } else {
-                        // Leaving the End through the exit portal: return to overworld spawn
+                        // Leaving the End through the exit portal: the credits, then the respawn point.
                         if let Some(player) =
                             current_level.get_player_by_id(caller.get_entity().entity_id)
                         {
                             match player.client.as_ref() {
                                 crate::net::ClientPlatform::Java(client) => {
-                                    // Vanilla `ServerPlayer.showEndCredits` always sends 0.0 (the client shows the
-                                    // credits whatever the value) and marks the credits as seen.
-                                    player
+                                    // the credits play: nothing happens until the client's `PERFORM_RESPAWN`
+                                    if player.won_game.load(std::sync::atomic::Ordering::Relaxed) {
+                                        return None;
+                                    }
+                                    // vanilla `EndPortalBlock.entityInside`: only a player that has not seen the credits yet gets
+                                    // them (`ServerPlayer.showEndCredits`), every later trip is a plain transition to the respawn point
+                                    if !player
                                         .seen_credits
-                                        .store(true, std::sync::atomic::Ordering::Relaxed);
-                                    if let Ok(data) = client.serialize_packet(&pumpkin_protocol::java::client::play::CGameEvent::new(
-                                        pumpkin_protocol::java::client::play::GameEvent::WinGame,
-                                        0.0,
-                                    )) {
-                                        client.try_enqueue_packet(data);
+                                        .swap(true, std::sync::atomic::Ordering::Relaxed)
+                                    {
+                                        player
+                                            .won_game
+                                            .store(true, std::sync::atomic::Ordering::Relaxed);
+                                        // vanilla sends 0.0 (the client shows the credits whatever the value)
+                                        if let Ok(data) = client.serialize_packet(&pumpkin_protocol::java::client::play::CGameEvent::new(
+                                            pumpkin_protocol::java::client::play::GameEvent::WinGame,
+                                            0.0,
+                                        )) {
+                                            client.try_enqueue_packet(data);
+                                        }
+                                        return None;
                                     }
                                 }
                                 crate::net::ClientPlatform::Bedrock(client) => {
@@ -174,31 +240,8 @@ impl PortalType {
                             }
                         }
 
-                        // vanilla: a player returns to the own respawn point, anchors keep their charge
-                        if let Some(player) =
-                            current_level.get_player_by_id(caller.get_entity().entity_id)
-                            && let Some(server) = dest_world.server.upgrade()
-                            && let Some(respawn) = player.find_respawn_point(false).await
-                        {
-                            return Some(TeleportTransition {
-                                new_world: server.get_world_from_dimension(&respawn.dimension),
-                                position: respawn.position,
-                                yaw: Some(respawn.yaw),
-                                pitch: Some(respawn.pitch),
-                            });
-                        }
-
-                        let info = dest_world.level_info.load();
-                        Some(TeleportTransition {
-                            new_world: dest_world,
-                            position: Vector3::new(
-                                f64::from(info.spawn_x) + 0.5,
-                                f64::from(info.spawn_y),
-                                f64::from(info.spawn_z) + 0.5,
-                            ),
-                            yaw: None,
-                            pitch: None,
-                        })
+                        let player = current_level.get_player_by_id(caller.get_entity().entity_id);
+                        Some(end_exit_transition(player.as_ref(), dest_world).await)
                     }
                 } else {
                     None

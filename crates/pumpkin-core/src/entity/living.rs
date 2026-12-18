@@ -4636,6 +4636,14 @@ impl LivingEntity {
         if invulnerable {
             return false;
         }
+        // a player watching the End credits is out of the world in vanilla (`wonGame`, D100): nothing hurts it
+        if caller
+            .get_player()
+            .is_some_and(|player| player.won_game.load(Relaxed))
+            && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY)
+        {
+            return false;
+        }
 
         // Vanilla `LivingEntity.isInvulnerableTo` -> `EnchantmentHelper.isImmuneToDamage`: Frost Walker's
         // `damage_immunity` covers `burn_from_stepping` (magma blocks and campfires).
