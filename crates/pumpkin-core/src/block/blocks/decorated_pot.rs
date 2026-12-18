@@ -56,7 +56,7 @@ impl BlockBehaviour for DecoratedPotBlock {
 
     /// Vanilla `DecoratedPotBlock.onProjectileHit`.
     fn on_projectile_hit(&self, args: OnProjectileHitArgs<'_>) {
-        if !crate::block::projectile_may_break(args.world, args.projectile) {
+        if !crate::block::projectile_may_break(args.world, args.projectile, args.position) {
             return;
         }
         let mut props = DecoratedPotLikeProperties::from_state_id(args.state.id);

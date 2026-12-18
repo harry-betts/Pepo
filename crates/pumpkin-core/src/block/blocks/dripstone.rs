@@ -37,7 +37,7 @@ impl BlockBehaviour for DripstoneBlock {
         let entity = args.projectile.get_entity();
         if entity.entity_type == &pumpkin_data::entity::EntityType::TRIDENT
             && entity.velocity.load().length() > 0.6
-            && crate::block::projectile_may_break(args.world, args.projectile)
+            && crate::block::projectile_may_break(args.world, args.projectile, args.position)
         {
             args.world
                 .break_block(args.position, None, BlockFlags::NOTIFY_ALL);

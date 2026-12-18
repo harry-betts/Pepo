@@ -373,6 +373,12 @@ pub trait EntityBase: Send + Sync + std::any::Any {
         None
     }
 
+    /// The item a projectile was made from (an arrow's pickup stack): vanilla `applyComponentsFromItemStack` copies its
+    /// `can_break` onto the projectile.
+    fn get_projectile_item(&self) -> Option<ItemStack> {
+        None
+    }
+
     /// Vanilla `Projectile.getOwner`.
     fn get_owner_entity(&self) -> Option<Arc<dyn EntityBase>> {
         self.get_projectile_owner()?
