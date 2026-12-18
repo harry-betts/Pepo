@@ -978,6 +978,12 @@ impl Level {
         let chunk_saver = self.chunk_saver.clone();
         let level_folder = self.level_folder.clone();
 
+        // vanilla saves a biome per block: derive it from the noise cells for chunks that have none yet
+        let seed = self.biome_zoom_seed();
+        for (_, chunk) in &chunks_to_write {
+            crate::biome::cached_chunk_resolver::ensure_block_biomes(chunk, &self.loaded_chunks, seed);
+        }
+
         trace!("Sending chunks to ChunkIO {:}", chunks_to_write.len());
         if let Err(error) = chunk_saver
             .save_chunks(&level_folder, chunks_to_write)
@@ -1029,7 +1035,7 @@ impl Level {
     pub fn get_rough_biome(&self, position: &BlockPos) -> &'static Biome {
         let (chunk_coordinate, relative) = position.chunk_and_chunk_relative_position();
         let id = self.read_chunk_sync(&chunk_coordinate, |chunk| {
-            chunk.section.get_rough_biome_absolute_y(
+            chunk.section.get_biome_absolute_y(
                 relative.x as usize,
                 relative.y,
                 relative.z as usize,

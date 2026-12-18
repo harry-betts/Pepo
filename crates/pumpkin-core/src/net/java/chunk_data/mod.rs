@@ -59,8 +59,30 @@ impl ClientPacket for CChunksBiomesData<'_> {
 
 #[must_use]
 pub fn section_biomes(chunk: &ChunkData, level: &Level) -> Box<[SectionBiomePalette]> {
-    CachedChunkBiomeResolver::new(chunk, &level.loaded_chunks, level.biome_zoom_seed())
-        .fill_sections()
+    section_biomes_from(chunk, &level.loaded_chunks, level.biome_zoom_seed())
+}
+
+/// The block resolution biomes of a chunk: the stored ones, else the zoom of its noise cells.
+#[must_use]
+pub fn section_biomes_from(
+    chunk: &ChunkData,
+    loaded_chunks: &dashmap::DashMap<
+        pumpkin_util::math::vector2::Vector2<i32>,
+        pumpkin_world::level::SyncChunk,
+        rustc_hash::FxBuildHasher,
+    >,
+    biome_zoom_seed: i64,
+) -> Box<[SectionBiomePalette]> {
+    if let Some(stored) = chunk
+        .section
+        .block_biomes
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+    {
+        return stored.clone();
+    }
+    CachedChunkBiomeResolver::new(chunk, loaded_chunks, biome_zoom_seed).fill_sections()
 }
 
 impl ClientPacket for CChunkData<'_> {

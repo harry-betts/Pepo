@@ -14,7 +14,7 @@ use pumpkin_util::PermissionLvl;
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
 use pumpkin_util::text::TextComponent;
-use rustc_hash::FxHashMap;
+use pumpkin_world::biome::cached_chunk_resolver::ensure_block_biomes;
 
 const DESCRIPTION: &str = "Changes biomes of an area.";
 const PERMISSION: &str = "minecraft:command.fillbiome";
@@ -38,20 +38,18 @@ impl CommandExecutor for FillBiomeExecutor {
         let from_pos = BlockPosArgumentType::get_loaded_block_pos(context, "from")?;
         let to_pos = BlockPosArgumentType::get_loaded_block_pos(context, "to")?;
 
-        // Vanilla `FillBiomeCommand` quantizes both corners to biome cells and works with that box
-        let quantize = |v: i32| (v >> 2) << 2;
-        let min_x = quantize(from_pos.0.x.min(to_pos.0.x));
-        let max_x = quantize(from_pos.0.x.max(to_pos.0.x));
-        let min_y = quantize(from_pos.0.y.min(to_pos.0.y));
-        let max_y = quantize(from_pos.0.y.max(to_pos.0.y));
-        let min_z = quantize(from_pos.0.z.min(to_pos.0.z));
-        let max_z = quantize(from_pos.0.z.max(to_pos.0.z));
+        // 26.4 `FillBiomeCommand` works on blocks: the box is the two corners as given
+        let min_x = from_pos.0.x.min(to_pos.0.x);
+        let max_x = from_pos.0.x.max(to_pos.0.x);
+        let min_y = from_pos.0.y.min(to_pos.0.y);
+        let max_y = from_pos.0.y.max(to_pos.0.y);
+        let min_z = from_pos.0.z.min(to_pos.0.z);
+        let max_z = from_pos.0.z.max(to_pos.0.z);
 
         let world = context.world();
-        // the limit is on the block volume of the quantized box
-        let volume = (i64::from(max_x - min_x) + 1)
-            * (i64::from(max_y - min_y) + 1)
-            * (i64::from(max_z - min_z) + 1);
+        let volume = (i64::from(max_x) - i64::from(min_x) + 1)
+            * (i64::from(max_y) - i64::from(min_y) + 1)
+            * (i64::from(max_z) - i64::from(min_z) + 1);
         let max_block_modifications = world.level_info.load().game_rules.max_block_modifications;
         if volume > max_block_modifications {
             return Err(ERROR_TOOBIG.create_without_context_args_slice(&[
@@ -59,13 +57,6 @@ impl CommandExecutor for FillBiomeExecutor {
                 TextComponent::text(volume.to_string()),
             ]));
         }
-
-        let biome_min_x = min_x >> 2;
-        let biome_max_x = max_x >> 2;
-        let biome_min_y = min_y >> 2;
-        let biome_max_y = max_y >> 2;
-        let biome_min_z = min_z >> 2;
-        let biome_max_z = max_z >> 2;
 
         // every chunk of the box has to be loaded before anything is changed
         for chunk_z in (min_z >> 4)..=(max_z >> 4) {
@@ -88,63 +79,84 @@ impl CommandExecutor for FillBiomeExecutor {
             None
         };
 
-        let mut chunk_modifications: FxHashMap<Vector2<i32>, Vec<(usize, usize, usize)>> =
-            FxHashMap::default();
-        for y in biome_min_y..=biome_max_y {
-            for z in biome_min_z..=biome_max_z {
-                for x in biome_min_x..=biome_max_x {
-                    let chunk_pos = Vector2::new(x >> 2, z >> 2);
-                    let rel_x = (x & 3) as usize;
-                    let rel_z = (z & 3) as usize;
-                    let rel_y = (y - (world.min_y >> 2)) as usize;
-                    chunk_modifications
-                        .entry(chunk_pos)
-                        .or_default()
-                        .push((rel_x, rel_y, rel_z));
-                }
-            }
-        }
-
         let target_biome_id = target_biome.id;
         let world = context.world().clone();
+        let zoom_seed = world.level.biome_zoom_seed();
 
         let mut changed_count = 0;
-        for (chunk_pos, mods) in chunk_modifications {
-            let result = world.level.read_chunk_sync(&chunk_pos, |chunk| {
-                let mut local_count = 0;
-                let mut modified = false;
-                for &(rel_x, rel_y, rel_z) in &mods {
-                    let section_index = rel_y / 4;
-                    let scale_y = rel_y % 4;
-                    if let Some(current_id) =
-                        chunk
-                            .section
-                            .get_noise_biome(section_index, rel_x, scale_y, rel_z)
-                        && replace_biomes
-                            .as_ref()
-                            .is_none_or(|replace| replace.contains(&current_id))
-                        // vanilla `makeResolver` counts (and the chunk is resent) only for cells whose biome
-                        // actually changes: repeating a fill is a `no_changes` failure
-                        && current_id != target_biome_id
-                    {
-                        chunk
-                            .section
-                            .set_relative_biome(rel_x, rel_y, rel_z, target_biome_id);
-                        local_count += 1;
-                        modified = true;
+        for chunk_z in (min_z >> 4)..=(max_z >> 4) {
+            for chunk_x in (min_x >> 4)..=(max_x >> 4) {
+                let chunk_pos = Vector2::new(chunk_x, chunk_z);
+                // the map guard is dropped before the resolver reads the neighbours out of the same map
+                let loaded = world.level.loaded_chunks.get(&chunk_pos).map(|c| c.value().clone());
+                let result = loaded.as_ref().map(|chunk| {
+                    ensure_block_biomes(chunk, &world.level.loaded_chunks, zoom_seed);
+                    let chunk_min_y = chunk.section.min_y;
+                    let chunk_max_y = chunk_min_y + (chunk.section.count as i32) * 16 - 1;
+                    let (x0, x1) = (min_x.max(chunk_x << 4), max_x.min((chunk_x << 4) + 15));
+                    let (z0, z1) = (min_z.max(chunk_z << 4), max_z.min((chunk_z << 4) + 15));
+                    let (y0, y1) = (min_y.max(chunk_min_y), max_y.min(chunk_max_y));
+                    // same lock order as the saver: noise cells, then block biomes
+                    let mut noise = chunk
+                        .section
+                        .biome_sections
+                        .write()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let mut blocks = chunk
+                        .section
+                        .block_biomes
+                        .write()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let Some(sections) = blocks.as_mut() else {
+                        return (0, false);
+                    };
+                    let mut local_count = 0;
+                    let mut touched = vec![false; sections.len()];
+                    for y in y0..=y1 {
+                        let rel_y = (y - chunk_min_y) as usize;
+                        let section_index = rel_y >> 4;
+                        for z in z0..=z1 {
+                            for x in x0..=x1 {
+                                let section = &mut sections[section_index];
+                                let (lx, ly, lz) =
+                                    ((x & 15) as usize, rel_y & 15, (z & 15) as usize);
+                                let current_id = section.get(lx, ly, lz);
+                                // vanilla `makeResolver` counts (and the chunk is resent) only for blocks whose biome
+                                // actually changes: repeating a fill is a `no_changes` failure
+                                if current_id != target_biome_id
+                                    && replace_biomes
+                                        .as_ref()
+                                        .is_none_or(|replace| replace.contains(&current_id))
+                                {
+                                    section.set(lx, ly, lz, target_biome_id);
+                                    touched[section_index] = true;
+                                    local_count += 1;
+                                }
+                            }
+                        }
                     }
-                }
-                (local_count, modified.then(|| chunk.clone()))
-            });
+                    for (index, touched) in touched.iter().enumerate() {
+                        if *touched {
+                            noise[index] = sections[index].downsample();
+                        }
+                    }
+                    if local_count > 0 {
+                        chunk
+                            .dirty
+                            .store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    (local_count, local_count > 0)
+                });
 
-            if let Some((count, Some(chunk))) = result {
-                changed_count += count;
-                let biomes = section_biomes(&chunk, &world.level);
-                world.broadcast_to_chunk_except(
-                    chunk_pos,
-                    &[],
-                    &CChunksBiomesData(&chunk, &biomes),
-                );
+                if let (Some((count, true)), Some(chunk)) = (result, loaded) {
+                    changed_count += count;
+                    let biomes = section_biomes(&chunk, &world.level);
+                    world.broadcast_to_chunk_except(
+                        chunk_pos,
+                        &[],
+                        &CChunksBiomesData(&chunk, &biomes),
+                    );
+                }
             }
         }
 

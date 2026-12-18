@@ -292,6 +292,7 @@ impl ChunkData {
         let mut sky_lights = vec![LightContainer::Empty(0); section_count];
         let mut block_palettes = vec![BlockPalette::default(); section_count];
         let mut biome_palettes = vec![BiomePalette::default(); section_count];
+        let mut block_biome_palettes: Vec<Option<SectionBiomePalette>> = vec![None; section_count];
 
         if let Some(sections_list) = root_tag.get_list("sections") {
             for section_tag in sections_list {
@@ -379,7 +380,10 @@ impl ChunkData {
                                 .as_ref()
                                 .is_some_and(|d| d.len() == 4096_usize.div_ceil(64 / bits));
                         biome_palettes[index] = if block_resolution {
-                            SectionBiomePalette::from_disk_nbt(&nbt).downsample()
+                            let blocks = SectionBiomePalette::from_disk_nbt(&nbt);
+                            let cells = blocks.downsample();
+                            block_biome_palettes[index] = Some(blocks);
+                            cells
                         } else {
                             BiomePalette::from_disk_nbt(nbt)
                         };
@@ -402,12 +406,28 @@ impl ChunkData {
         block_palettes.iter_mut().for_each(BlockPalette::compact);
         let (random_tick_sections, randomly_ticking_mask) =
             ChunkSections::build_random_tick_sections_cache(&block_palettes);
+        // a section without block resolution biomes (written while generating) is its noise cells repeated
+        let block_biomes = block_biome_palettes.iter().any(Option::is_some).then(|| {
+            block_biome_palettes
+                .iter()
+                .zip(biome_palettes.iter())
+                .map(|(blocks, cells)| {
+                    let mut blocks = blocks
+                        .clone()
+                        .unwrap_or_else(|| SectionBiomePalette::upsample(cells));
+                    blocks.compact();
+                    blocks
+                })
+                .collect::<Vec<_>>()
+                .into_boxed_slice()
+        });
         let section = ChunkSections {
             count: block_palettes.len(),
             block_sections: RwLock::new(block_palettes.into_boxed_slice()),
             random_tick_sections: RwLock::new(random_tick_sections),
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_palettes.into_boxed_slice()),
+            block_biomes: RwLock::new(block_biomes),
             min_y,
         };
 
@@ -582,6 +602,11 @@ impl ChunkData {
             .biome_sections
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let block_biome_lock = self
+            .section
+            .block_biomes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         let min_section_y = (self.section.min_y >> 4) as i8;
 
@@ -702,9 +727,16 @@ impl ChunkData {
                 b_comp.put_list("palette", biome_palette_tags);
                 b_comp
             };
-            let upsampled = SectionBiomePalette::upsample(&biome_lock[i]);
-            section_comp.put_compound("biomes", biome_compound(&upsampled.to_disk_nbt()));
-            if matches!(upsampled, SectionBiomePalette::Heterogeneous(_)) {
+            let stored = block_biome_lock.as_ref().and_then(|sections| sections.get(i));
+            let blocks = stored.map_or_else(
+                || SectionBiomePalette::upsample(&biome_lock[i]),
+                Clone::clone,
+            );
+            section_comp.put_compound("biomes", biome_compound(&blocks.to_disk_nbt()));
+            // vanilla keeps `noise_biomes` only on chunks that are still generating
+            if self.status != ChunkStatus::Full
+                && matches!(blocks, SectionBiomePalette::Heterogeneous(_))
+            {
                 section_comp.put_compound("noise_biomes", biome_compound(&biome_lock[i].to_disk_nbt()));
             }
 
@@ -1119,6 +1151,7 @@ impl ChunkData {
             random_tick_sections: RwLock::new(random_tick_sections),
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_palettes.into_boxed_slice()),
+            block_biomes: RwLock::new(None),
             min_y,
         };
         let mut light_engine = ChunkLight {

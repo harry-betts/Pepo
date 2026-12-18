@@ -219,3 +219,17 @@ impl CachedChunkBiomeResolver {
         (quart_x * SIZE + quart_z) * y_size + quart_y
     }
 }
+
+/// Gives a chunk its block resolution biomes (the zoom of its noise cells, like vanilla's `biomes` status) unless it has
+/// them already. Neighbours that are not loaded are replaced by the chunk's own edge.
+pub fn ensure_block_biomes(
+    chunk: &ChunkData,
+    loaded_chunks: &DashMap<Vector2<i32>, SyncChunk, FxBuildHasher>,
+    biome_zoom_seed: i64,
+) {
+    if chunk.section.has_block_biomes() {
+        return;
+    }
+    let sections = CachedChunkBiomeResolver::new(chunk, loaded_chunks, biome_zoom_seed).fill_sections();
+    chunk.section.set_block_biomes(sections);
+}

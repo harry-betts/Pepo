@@ -1,6 +1,6 @@
 use crate::chunk::format::LightContainer;
 use crate::tick::scheduler::ChunkTickScheduler;
-use palette::{BiomePalette, BlockPalette, has_random_ticking_fluid};
+use palette::{BiomePalette, BlockPalette, SectionBiomePalette, has_random_ticking_fluid};
 use pumpkin_data::block_properties::{has_random_ticks, is_air};
 use pumpkin_data::chunk::ChunkStatus;
 use pumpkin_data::fluid::Fluid;
@@ -112,6 +112,10 @@ pub struct ChunkSections {
     pub random_tick_sections: RwLock<Option<Box<[RandomTickSectionCache]>>>,
     pub randomly_ticking_mask: std::sync::atomic::AtomicU32,
     pub biome_sections: RwLock<Box<[BiomePalette]>>,
+    /// Block resolution biomes (vanilla 26.4 stores a biome per block). `None` while the section biomes are only the 4x4x4
+    /// noise cells (a freshly generated chunk: the zoom of the cells is the biome); set when a save is loaded or
+    /// `/fillbiome` changes single blocks. `biome_sections` always stays the noise cells (the generator reads them).
+    pub block_biomes: RwLock<Option<Box<[SectionBiomePalette]>>>,
     pub min_y: i32,
 }
 
@@ -378,6 +382,7 @@ impl ChunkSections {
             random_tick_sections: RwLock::new(random_tick_sections),
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_sections),
+            block_biomes: RwLock::new(None),
             min_y,
         }
     }
@@ -404,6 +409,7 @@ impl ChunkSections {
             random_tick_sections: RwLock::new(random_tick_sections),
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_sections),
+            block_biomes: RwLock::new(None),
             min_y,
         }
     }
@@ -598,6 +604,56 @@ impl ChunkSections {
             return Some(replaced_block_state_id);
         }
         None
+    }
+
+    /// Biome of one block when the chunk holds block resolution biomes (see `block_biomes`).
+    #[must_use]
+    pub fn get_block_biome_absolute_y(
+        &self,
+        relative_x: usize,
+        y: i32,
+        relative_z: usize,
+    ) -> Option<u8> {
+        let relative_y = usize::try_from(y - self.min_y).ok()?;
+        let guard = self
+            .block_biomes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let sections = guard.as_ref()?;
+        sections
+            .get(relative_y / SectionBiomePalette::SIZE)
+            .map(|section| {
+                section.get(
+                    relative_x & 15,
+                    relative_y % SectionBiomePalette::SIZE,
+                    relative_z & 15,
+                )
+            })
+    }
+
+    /// The biome of a block: the stored block resolution biome, else the noise cell it lies in.
+    #[must_use]
+    pub fn get_biome_absolute_y(&self, relative_x: usize, y: i32, relative_z: usize) -> Option<u8> {
+        self.get_block_biome_absolute_y(relative_x, y, relative_z)
+            .or_else(|| self.get_rough_biome_absolute_y(relative_x, y, relative_z))
+    }
+
+    /// Installs block resolution biomes; the noise cells stay as they are.
+    pub fn set_block_biomes(&self, mut sections: Box<[SectionBiomePalette]>) {
+        sections.iter_mut().for_each(SectionBiomePalette::compact);
+        *self
+            .block_biomes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(sections);
+    }
+
+    /// Whether the chunk holds block resolution biomes.
+    #[must_use]
+    pub fn has_block_biomes(&self) -> bool {
+        self.block_biomes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
     }
 
     pub fn set_relative_biome(

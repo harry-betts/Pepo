@@ -7923,6 +7923,21 @@ impl World {
 
     /// Vanilla `BiomeManager.getBiome`: the fuzzy zoom picks one of the eight surrounding biome cells.
     pub fn get_biome(&self, position: &BlockPos) -> &'static Biome {
+        // 26.4 reads the biome stored for the block; only a chunk that never got block resolution biomes is zoomed
+        if let Some(id) = self
+            .level
+            .loaded_chunks
+            .get(&Vector2::new(position.0.x >> 4, position.0.z >> 4))
+            .and_then(|chunk| {
+                chunk.section.get_block_biome_absolute_y(
+                    (position.0.x & 15) as usize,
+                    position.0.y,
+                    (position.0.z & 15) as usize,
+                )
+            })
+        {
+            return Biome::from_id(id).unwrap_or(&Biome::PLAINS);
+        }
         let seed = *self
             .biome_zoom_seed
             .get_or_init(|| pumpkin_world::biome::hash_seed(self.level.seed.0));
