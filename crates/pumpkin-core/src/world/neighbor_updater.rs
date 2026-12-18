@@ -29,6 +29,26 @@ enum UpdateKind {
 }
 
 impl UpdateKind {
+    fn describe(&self) -> String {
+        match self {
+            Self::Neighbor {
+                position,
+                source_position,
+                source_block,
+                ..
+            } => format!(
+                "neighbor update at {position} from {source_position} ({})",
+                source_block.to_block().name
+            ),
+            Self::Shape {
+                position,
+                direction,
+                neighbor_position,
+                ..
+            } => format!("shape update at {position} from {neighbor_position} ({direction:?})"),
+        }
+    }
+
     const fn position(&self) -> &BlockPos {
         match self {
             Self::Neighbor { position, .. } | Self::Shape { position, .. } => position,
@@ -41,12 +61,18 @@ struct QueuedUpdate<W> {
     kind: UpdateKind,
 }
 
+/// How many of the last executed updates the give-up message lists.
+const RECENT_UPDATES: usize = 6;
+
 struct UpdateStack<W> {
     remaining: Vec<QueuedUpdate<W>>,
     staged: Vec<QueuedUpdate<W>>,
     submitted: usize,
     limit: usize,
     gave_up: bool,
+    /// The update that started the cascade and the last executed ones, for the message when the limit is hit.
+    first: Option<UpdateKind>,
+    recent: std::collections::VecDeque<UpdateKind>,
 }
 
 impl<W: Clone> UpdateStack<W> {
@@ -57,6 +83,8 @@ impl<W: Clone> UpdateStack<W> {
             submitted: 0,
             limit,
             gave_up: false,
+            first: None,
+            recent: std::collections::VecDeque::new(),
         }
     }
 
@@ -66,12 +94,17 @@ impl<W: Clone> UpdateStack<W> {
                 if !self.gave_up {
                     self.gave_up = true;
                     error!(
-                        "block updates chained beyond {}, updates starting at {} have been skipped",
+                        "block updates chained beyond {}, updates starting at {} have been skipped; the cascade started with {}, the last executed were [{}]",
                         self.limit,
-                        kind.position()
+                        kind.position(),
+                        self.first.as_ref().map_or_else(|| "?".to_string(), UpdateKind::describe),
+                        self.recent.iter().map(UpdateKind::describe).collect::<Vec<_>>().join(", ")
                     );
                 }
                 return;
+            }
+            if self.first.is_none() {
+                self.first = Some(kind);
             }
             self.submitted += 1;
             self.staged.push(QueuedUpdate {
@@ -184,6 +217,14 @@ fn submit(world: &Arc<World>, updates: impl Iterator<Item = UpdateKind>) {
 
 fn run_cascade() {
     while let Some(update) = pop_update() {
+        PENDING_UPDATES.with(|pending| {
+            if let Some(stack) = pending.borrow_mut().as_mut() {
+                if stack.recent.len() >= RECENT_UPDATES {
+                    stack.recent.pop_front();
+                }
+                stack.recent.push_back(update.kind);
+            }
+        });
         execute(update);
         PENDING_UPDATES.with(|pending| {
             if let Some(stack) = pending.borrow_mut().as_mut() {
