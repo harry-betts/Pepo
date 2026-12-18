@@ -33,6 +33,8 @@ pub struct MobSpawnerBlockEntity {
     pub max_nearby_entities: i32,
     pub required_player_range: i32,
     pub entity_type: AtomicCell<Option<&'static EntityType>>,
+    /// The id of the spawner minecart that owns this spawner (`-1`: a spawner block).
+    pub owner_entity_id: AtomicI32,
     /// Keep the complete vanilla weighted spawn entries. They are selected when
     /// the spawner resets its delay and must survive subsequent saves.
     spawn_potentials: Vec<NbtTag>,
@@ -62,6 +64,7 @@ impl MobSpawnerBlockEntity {
             max_nearby_entities: Self::DEFAULT_MAX_NEARBY_ENTITIES,
             required_player_range: Self::DEFAULT_REQUIRED_PLAYER_RANGE,
             entity_type: AtomicCell::new(entity_type),
+            owner_entity_id: AtomicI32::new(-1),
             spawn_potentials: Vec::new(),
             spawn_data: Mutex::new(None),
         }
@@ -80,6 +83,12 @@ impl MobSpawnerBlockEntity {
         if let Some(spawn_data) = self.spawn_data_nbt() {
             nbt.put_compound("SpawnData", spawn_data);
         }
+    }
+
+    /// The spawn data (`SpawnData`) as it is saved, for the owners that keep only a part of the spawner state.
+    #[must_use]
+    pub fn current_spawn_data(&self) -> Option<NbtCompound> {
+        self.spawn_data_nbt()
     }
 
     fn spawn_data_nbt(&self) -> Option<NbtCompound> {
@@ -133,7 +142,19 @@ impl MobSpawnerBlockEntity {
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(entity_type.1);
             }
         }
-        world.add_synced_block_event(self.position, 1, 0);
+        let owner = self.owner_entity_id.load(Ordering::Relaxed);
+        if owner >= 0
+            && let Some(owner) = world.get_entity_by_id(owner)
+        {
+            // `MinecartSpawner`: `broadcastEntityEvent(minecart, 1)` instead of the block event
+            world.send_entity_status(
+                owner.get_entity(),
+                EntityStatus::Jump,
+                pumpkin_protocol::bedrock::server::ActorEventID::None,
+            );
+        } else {
+            world.add_synced_block_event(self.position, 1, 0);
+        }
     }
 
     pub fn set_entity_type(&self, entity_type: &'static EntityType) {
@@ -488,6 +509,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
             max_nearby_entities,
             required_player_range,
             entity_type: AtomicCell::new(entity_type),
+            owner_entity_id: AtomicI32::new(-1),
             spawn_potentials,
             spawn_data: Mutex::new(nbt.get_compound("SpawnData").cloned()),
         }

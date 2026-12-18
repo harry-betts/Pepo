@@ -11,6 +11,7 @@ from live_mobs import uuid_ints  # noqa: E402,F401
 from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, hit, poke, tough, watcher)  # noqa: E402,F401
 
 NAME = "live_l3_mobs_d"
+PUMPKIN_ENV = {"PARITY_MAX_PLAYERS": "50"}   # the vanilla lab runs max-players=50: a group of up to 48 bots must fit
 AREA = "L3 entity classes set D (round 6): spit, fangs, spawner, lightning, potion, stands, minecarts (live, bot)"
 D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
 SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
@@ -204,10 +205,11 @@ def mob28n_minecart_classes(S):
     """MOB-28n: a command block minecart on a powered activator rail runs its command (`setblock` of a gold block, `LastOutput`, `SuccessCount`)
     the tick it is activated and every 4 ticks while it stays (block states every tick); a furnace minecart pushed by a bot holding coal
     (`Fuel` 3600, `PushX`/`PushZ`, its position every tick on a rail line); a spawner minecart (spawner settings, RequiredPlayerRange 0:
-    no spawn, the delay is not counted down without a player in range, D118) keeps its keys: per-tick NBT of all three."""
+    no spawn, the delay is not counted down without a player in range) keeps its keys: per-tick NBT of all three."""
     S.rules(difficulty="normal", time=DAY)
     floor(S)
     b = S.bot("Mc", 8.5, 0, 0.5, yaw=0)
+    X_SP, Y_SP, Z_SP = S.abs(-32, 0, 0)
     tough(S, [b])
     S.cmd("item replace entity {bot:Mc} hotbar.0 with coal 4", tick=1)
     S.block(-6, 0, 3, "activator_rail[powered=true,shape=north_south]")
@@ -218,6 +220,13 @@ def mob28n_minecart_classes(S):
     fm = S.summon("furnace_minecart", 8.5, 0, 6.5, "")
     poke(S, b, fm, 6)
     sp = S.summon("spawner_minecart", 2.5, 0, 6.5, "RequiredPlayerRange:0s,SpawnCount:2s,MinSpawnDelay:20s,MaxSpawnDelay:40s,Delay:30s")
+    # a spawner minecart with the bot in range spawns its pigs (2 at the first spawn, 4 after the second), one with the bot out of range none
+    S.summon("spawner_minecart", 6.5, 0, 3.5, 'SpawnData:{entity:{id:"minecraft:pig",NoAI:1b,Silent:1b}},SpawnCount:2s,MaxNearbyEntities:12s,Delay:10s,MinSpawnDelay:14s,MaxSpawnDelay:15s,SpawnRange:2s')
+    S.summon("spawner_minecart", -30.5, 0, 3.5, 'RequiredPlayerRange:3s,SpawnData:{entity:{id:"minecraft:cow",NoAI:1b,Silent:1b}},SpawnCount:2s,Delay:10s,MinSpawnDelay:30s,MaxSpawnDelay:31s')
+    pr = probe(S, "sm")
+    for tick, kind in ((8, "pig"), (20, "pig"), (38, "pig"), (38, "cow")):
+        S.cmd(f"execute store result entity {dash(pr)} AbsorptionAmount float 1 if entity @e[type={kind},x={X_SP},y={Y_SP},z={Z_SP},dx=44,dy=4,dz=12]", tick=tick)
+        S.record(pr, "AbsorptionAmount", window=(tick, tick))
     w = watcher(S, 0.5, -6.5, "Mw")
     S.watch(w, None, S.blk(-6, 3, 3))
     S.record(cm, "Command", "LastOutput", "SuccessCount", "TrackOutput")
