@@ -174,6 +174,9 @@ impl PendingConnection {
                     .filter(|e| {
                         let id = e.entry_id.strip_prefix("minecraft:").unwrap_or(&e.entry_id);
                         !vanilla_now.is_some_and(|v| v.contains(&id))
+                            && !VANILLA_REGISTRIES
+                                .get(name)
+                                .is_some_and(|vanilla| vanilla.contains_key(id))
                             && !entries.iter().any(|known| {
                                 known.entry_id.strip_prefix("minecraft:").unwrap_or(&known.entry_id) == id
                             })

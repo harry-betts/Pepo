@@ -13,6 +13,9 @@ pub fn get_biome_blend(
     y: i32,
     z: i32,
 ) -> Vector3<i32> {
+    // 26.4 reads the stored biome of the block (`ChunkAccess.getBiome`), which clamps the height to the chunk first:
+    // a feature origin above the build limit sees the biome of the top block
+    let y = y.clamp(i32::from(bottom_y), i32::from(bottom_y) + i32::from(height) - 1);
     // This is the "left" side of the biome boundary
     let offset_x = x - 2;
     let offset_y = y - 2;

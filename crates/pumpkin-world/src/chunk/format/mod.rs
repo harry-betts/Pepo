@@ -906,6 +906,14 @@ impl ChunkData {
         if has_custom {
             flags |= 1 << 4;
         }
+        let block_biome_lock = self
+            .section
+            .block_biomes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if block_biome_lock.is_some() {
+            flags |= 1 << 5;
+        }
 
         let status_u8 = match self.status {
             ChunkStatus::Empty => 0,
@@ -1003,6 +1011,22 @@ impl ChunkData {
             let bytes = pumpkin_nbt::Nbt::new(String::new(), custom_data.clone()).write_unnamed();
             out.put_u32(bytes.len() as u32);
             out.extend_from_slice(&bytes);
+        }
+
+        // block resolution biomes (26.4): per section one id, or the 4096 ids in y, z, x order
+        if let Some(sections) = block_biome_lock.as_ref() {
+            for section in sections.iter() {
+                match section {
+                    SectionBiomePalette::Homogeneous(id) => {
+                        out.put_u8(0);
+                        out.put_u8(*id);
+                    }
+                    SectionBiomePalette::Heterogeneous(_) => {
+                        out.put_u8(1);
+                        out.extend(section.iter());
+                    }
+                }
+            }
         }
 
         out.into()
@@ -1290,6 +1314,33 @@ impl ChunkData {
         } else {
             NbtCompound::default()
         };
+
+        if (flags & (1 << 5)) != 0 {
+            let mut sections = Vec::with_capacity(section_count);
+            for _ in 0..section_count {
+                if !buf.has_remaining() {
+                    return Err(ChunkParsingError::ErrorDeserializingChunk(
+                        "Unexpected EOF reading block biomes".into(),
+                    ));
+                }
+                match buf.get_u8() {
+                    0 if buf.has_remaining() => {
+                        sections.push(SectionBiomePalette::Homogeneous(buf.get_u8()));
+                    }
+                    1 if buf.remaining() >= 4096 => {
+                        let cells = &buf[..4096];
+                        sections.push(SectionBiomePalette::from_fn(|x, y, z| cells[(y * 16 + z) * 16 + x]));
+                        buf.advance(4096);
+                    }
+                    _ => {
+                        return Err(ChunkParsingError::ErrorDeserializingChunk(
+                            "Invalid block biome section".into(),
+                        ));
+                    }
+                }
+            }
+            section.set_block_biomes(sections.into_boxed_slice());
+        }
 
         Ok(Self {
             section,
