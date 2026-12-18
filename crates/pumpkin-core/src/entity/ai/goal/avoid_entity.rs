@@ -321,8 +321,9 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn creeper_starts_fleeing_a_spawned_ocelot_within_vanilla_retry_window() -> TestResult {
+    /// Ticks until a creeper next to a spawned ocelot starts fleeing, with the mob's random draws seeded.
+    async fn creeper_flee_start_tick(seed: u64) -> Result<Option<i32>, Box<dyn std::error::Error>> {
+        crate::entity::mob::seed_mob_random_for_test(seed);
         let folder = tempfile::tempdir()?;
         let world = world(&folder);
         stone_floor(&world);
@@ -359,12 +360,23 @@ mod tests {
             }
         }
         world.level.shutdown().await;
+        Ok(started_at)
+    }
 
-        let started_at = started_at.ok_or("creeper never started fleeing the ocelot")?;
-        assert!(
-            started_at <= 20,
-            "flee started on tick {started_at}, later than vanilla's retry window"
-        );
+    /// The goal picks its flee spot with up to ten random tries (`LandRandomPos.getPosAway`) and is checked again every third tick, so
+    /// the start tick is a random draw: with the mob's generator seeded the ticks repeat, and each of these seeds starts within the
+    /// retry window (the first goal check, then up to six more).
+    #[tokio::test]
+    async fn creeper_starts_fleeing_a_spawned_ocelot_within_vanilla_retry_window() -> TestResult {
+        for seed in 1..=6 {
+            let started_at = creeper_flee_start_tick(seed)
+                .await?
+                .ok_or("creeper never started fleeing the ocelot")?;
+            assert!(
+                started_at <= 20,
+                "seed {seed}: flee started on tick {started_at}, later than vanilla's retry window"
+            );
+        }
         Ok(())
     }
 

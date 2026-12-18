@@ -1559,13 +1559,71 @@ impl MobEntity {
     }
 }
 
+/// The random source of a mob's goals ([`Mob::get_random`]): the thread's generator, or in tests a generator seeded with
+/// [`seed_mob_random_for_test`] so that a goal's random draws repeat.
+pub enum MobRng {
+    Thread(rand::rngs::ThreadRng),
+    Seeded(rand::rngs::StdRng),
+}
+
+impl rand::TryRng for MobRng {
+    type Error = std::convert::Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        Ok(match self {
+            Self::Thread(rng) => rand::Rng::next_u32(rng),
+            Self::Seeded(rng) => rand::Rng::next_u32(rng),
+        })
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        Ok(match self {
+            Self::Thread(rng) => rand::Rng::next_u64(rng),
+            Self::Seeded(rng) => rand::Rng::next_u64(rng),
+        })
+    }
+
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+        match self {
+            Self::Thread(rng) => rand::Rng::fill_bytes(rng, dst),
+            Self::Seeded(rng) => rand::Rng::fill_bytes(rng, dst),
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static MOB_RANDOM_TEST_SEED: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Makes every [`Mob::get_random`] call of this thread return a generator seeded from `seed` and the call number (tests only).
+#[cfg(test)]
+pub fn seed_mob_random_for_test(seed: u64) {
+    MOB_RANDOM_TEST_SEED.with(|cell| cell.set(Some((seed, 0))));
+}
+
+fn mob_random() -> MobRng {
+    #[cfg(test)]
+    {
+        use rand::SeedableRng;
+        if let Some((seed, calls)) = MOB_RANDOM_TEST_SEED.with(std::cell::Cell::get) {
+            MOB_RANDOM_TEST_SEED.with(|cell| cell.set(Some((seed, calls + 1))));
+            return MobRng::Seeded(rand::rngs::StdRng::seed_from_u64(
+                seed ^ calls.wrapping_mul(0x9E37_79B9_7F4A_7C15),
+            ));
+        }
+    }
+    MobRng::Thread(rand::rng())
+}
+
 pub trait Mob: EntityBase + Send + Sync {
     fn is_sensitive_to_water(&self) -> bool {
         false
     }
 
-    fn get_random(&self) -> rand::rngs::ThreadRng {
-        rand::rng()
+    fn get_random(&self) -> MobRng {
+        mob_random()
     }
 
     /// Vanilla `LivingEntity.onClimbable`. Override for spiders (always their climb
