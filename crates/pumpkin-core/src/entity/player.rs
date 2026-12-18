@@ -702,6 +702,10 @@ pub struct Player {
     /// `lastRecordedExperience` / `lastRecordedLevel`: a scoreboard criterion is only pushed when its value differs from the
     /// last one recorded, so an objective created later gets no score until the value changes.
     pub last_recorded_criteria: [AtomicI32; 6],
+    /// Vanilla removes a dead `ServerPlayer` from its level 20 ticks after death (`tickDeath`); Pumpkin keeps the object
+    /// and sets this flag instead: observers got the removal, level queries (box, nearby, `@e`) skip the player until
+    /// the respawn clears it (D80).
+    pub removed_from_level: AtomicBool,
     pub last_sent_food: AtomicU8,
     pub last_food_saturation: AtomicBool,
     /// The player's permission level.
@@ -1116,6 +1120,7 @@ impl Player {
                 AtomicI32::new(i32::MIN),
                 AtomicI32::new(i32::MIN),
             ],
+            removed_from_level: AtomicBool::new(false),
             last_sent_food: AtomicU8::new(0),
             last_food_saturation: AtomicBool::new(true),
             subscribed_debug_sample: AtomicBool::new(false),

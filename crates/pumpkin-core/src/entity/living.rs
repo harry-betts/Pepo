@@ -5867,8 +5867,22 @@ impl LivingEntity {
                         .load()
                         .despawn_dead_java_player_for_bedrock(&self.entity);
                 }
-                // Players remain part of the world until their client requests a
-                // respawn. Removing one here breaks reconnecting while dead.
+                // Vanilla `tickDeath` at 20: the poof event, then `remove(KILLED)`. Pumpkin keeps the player object (it owns the
+                // connection) and detaches it from the tracker and level queries until the respawn (D80).
+                if time >= 20 {
+                    let world = self.entity.world.load();
+                    if let Some(player) = world.get_player_by_id(self.entity.entity_id)
+                        && matches!(player.client.as_ref(), crate::net::ClientPlatform::Java(_))
+                        && !player.removed_from_level.swap(true, Ordering::Relaxed)
+                    {
+                        world.send_entity_status(
+                            &self.entity,
+                            EntityStatus::Poof,
+                            ActorEventID::GroundDust,
+                        );
+                        world.entity_tracker.remove_entity(player.as_ref(), &world);
+                    }
+                }
                 return;
             }
             // Vanilla `LivingEntity.tickDeath` sends the POOF (60) particle event

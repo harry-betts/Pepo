@@ -31,12 +31,9 @@ def cmb16_hardcore(S):
     S.cmd("damage {bot:%s} 4 minecraft:explosion" % n, tick=15)
     S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20)
     S.at(30, lambda T: T.bot(b).respawn())
-    # D80: vanilla removes the dead player entity at DeathTime 20, Pumpkin keeps it until the respawn
-    S.record(b, "Health", "DeathTime", "playerGameType", tol=1e-4, window=(0, 22))
-    S.record(b, "Health", "playerGameType", tol=1e-4, window=(34, 44))
+    S.record(b, "Health", "DeathTime", "playerGameType", tol=1e-4)
     S.exclude(b, "Pos", "respawn point search draws from the level random")
-    S.watch(b, None, "health", events=("damage_event", "game_event", "player_combat_kill"), event_self=True,
-            event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
+    S.watch(b, None, "health", events=("damage_event", "game_event", "player_combat_kill"), event_self=True)
 
 
 def cmb15_hardcore_kill_credit(S):
@@ -50,8 +47,7 @@ def cmb15_hardcore_kill_credit(S):
     n = bn(S, b)
     S.cmd("damage {bot:%s} 1 minecraft:mob_attack by %s" % (n, U(z)), tick=19)
     S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20)
-    S.watch(b, None, "health", events=("player_combat_kill",), event_self=True,
-            event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
+    S.watch(b, None, "health", events=("player_combat_kill",), event_self=True)
 
 
 SCENARIOS = [("cmb15_hardcore_kill_credit", cmb15_hardcore_kill_credit, 45), ("cmb16_hardcore", cmb16_hardcore, 45)]

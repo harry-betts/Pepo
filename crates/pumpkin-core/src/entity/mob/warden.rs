@@ -488,11 +488,9 @@ impl SniffGoal {
             .get_nearby_players(pos, 24.0)
             .into_iter()
             .filter(|p| {
-                // a dead player still counts until vanilla removes the player entity (about 19 ticks after death, measured against Pumpkin's `death_time`): the warden sniffs
-                // at the corpse of the bot it just killed and the sniff ends when the entity is gone
+                // vanilla `canBeSeenAsEnemy`: a dead player is no sniff target (the corpse stays in the level for 20 ticks)
                 matches!(p.gamemode.load(), GameMode::Survival | GameMode::Adventure)
-                    && (p.living_entity.health.load() > 0.0
-                        || p.living_entity.death_time.load(Ordering::Relaxed) < 22)
+                    && p.living_entity.health.load() > 0.0
             })
             .min_by(|a, b| {
                 a.position()

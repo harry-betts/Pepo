@@ -551,10 +551,7 @@ def cmb08_armor_durability(S):
         if dmg:
             for t in ((20, 40, 60) if k == "mob" else (20, 40) if k != "totem" and k != "nototem" else (20,)):
                 S.cmd(f"damage {{bot:Ad{i}}} {dmg}", tick=t)
-        if k == "nototem":      # D80: the dead player entity is gone from vanilla's world 19 ticks after death
-            S.record(b, "Health", "AbsorptionAmount", "equipment", "active_effects", "Inventory", window=(0, 38))
-        else:
-            S.record(b, "Health", "AbsorptionAmount", "equipment", "active_effects", "Inventory")
+        S.record(b, "Health", "AbsorptionAmount", "equipment", "active_effects", "Inventory")
         S.watch(b, None, "health", events=("player_combat_kill",))
         S.watch(b, None, events=("damage_event",), event_self=True)
 
@@ -842,9 +839,7 @@ def cmb15_death_messages(S):
             tail = f" by {U(z)}"
         S.cmd(f"damage {{bot:Dd{i}}} 100 {t}{tail}", tick=10)
         S.at(30, lambda T, b=b: T.bot(b).respawn())
-        # D80: vanilla removes the dead player entity at DeathTime 20 (tick 29), Pumpkin keeps it until the respawn
-        S.record(b, "Health", "DeathTime", "Inventory", window=(0, 28))
-        S.record(b, "Health", "DeathTime", "Inventory", window=(30, 40))
+        S.record(b, "Health", "DeathTime", "Inventory")
         S.exclude(b, "Pos", "respawn point search draws from the level random")
         S.watch(b, None, "health", events=("player_combat_kill",))
 
@@ -870,9 +865,7 @@ def cmb15_death_drops(S):
             S.cmd(f"xp set {{bot:Dr{i}}} 10 levels", tick=1)
         S.cmd(f"kill {{bot:Dr{i}}}", tick=10)
         S.at(30, lambda T, b=b: T.bot(b).respawn())
-        # D80: vanilla removes the dead player entity at DeathTime 20 (tick 29), Pumpkin keeps it until the respawn
-        S.record(b, "Inventory", "XpLevel", "XpTotal", "Score", "DeathTime", window=(0, 28))
-        S.record(b, "Inventory", "XpLevel", "XpTotal", "Score", "DeathTime", window=(30, 40))
+        S.record(b, "Inventory", "XpLevel", "XpTotal", "Score", "DeathTime")
         S.exclude(b, "Pos", "respawn point search draws from the level random")
         S.watch(b, None, "health", events=("player_combat_kill",))
 

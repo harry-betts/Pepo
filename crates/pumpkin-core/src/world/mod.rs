@@ -5651,6 +5651,8 @@ impl World {
             .clone();
 
         let data_kept = u8::from(alive);
+        // a player removed from the level 20 ticks after death (D80) is added back like vanilla's new `ServerPlayer`
+        let was_removed = player.removed_from_level.swap(false, Ordering::Relaxed);
 
         let server = self.server.upgrade();
         let default_world = server.as_ref().map_or_else(
@@ -5938,6 +5940,11 @@ impl World {
             target_world
                 .entity_tracker
                 .respawn_entity(&(player.clone() as Arc<dyn EntityBase>), &target_world);
+            if was_removed {
+                target_world
+                    .entity_tracker
+                    .repair_respawned_player(player, &target_world);
+            }
         } else {
             target_world.add_arriving_player(player);
             target_world
@@ -6287,6 +6294,9 @@ impl World {
                 players_guard
                     .iter()
                     .filter(move |player| {
+                        if player.removed_from_level.load(Ordering::Relaxed) {
+                            return false;
+                        }
                         let entity = player.get_entity();
                         let chunk_pos = entity.chunk_pos.load();
                         chunk_pos.x >= min_chunk_x
@@ -6332,6 +6342,9 @@ impl World {
         players_guard
             .iter()
             .filter(move |player| {
+                if player.removed_from_level.load(Ordering::Relaxed) {
+                    return false;
+                }
                 let entity = player.get_entity();
                 let chunk_pos = entity.chunk_pos.load();
                 chunk_pos.x >= min_chunk_x
@@ -6398,6 +6411,9 @@ impl World {
             .load()
             .iter()
             .filter_map(|player| {
+                if player.removed_from_level.load(Ordering::Relaxed) {
+                    return None;
+                }
                 let player_block_pos = player.get_entity().block_pos.load().0;
                 (position.0.x == player_block_pos.x
                     && position.0.y == player_block_pos.y
@@ -6422,6 +6438,9 @@ impl World {
             .load()
             .iter()
             .filter_map(|player| {
+                if player.removed_from_level.load(Ordering::Relaxed) {
+                    return None;
+                }
                 let player_pos = player.get_entity().pos.load();
                 (player_pos.squared_distance_to_vec(&pos) <= radius_squared).then(|| {
                     entity_islands::check_reached(player.entity_id());
@@ -6556,7 +6575,8 @@ impl World {
             return;
         }
         for player in self.players.load().iter() {
-            if bounding_box.intersects(&player.get_entity().bounding_box.load())
+            if !player.removed_from_level.load(Ordering::Relaxed)
+                && bounding_box.intersects(&player.get_entity().bounding_box.load())
                 && predicate(player.as_ref())
             {
                 entity_islands::check_reached(player.entity_id());
@@ -6599,7 +6619,7 @@ impl World {
         }
         // Loop the players.
         for player in self.players.load().iter() {
-            if !predicate(player.as_ref()) {
+            if player.removed_from_level.load(Ordering::Relaxed) || !predicate(player.as_ref()) {
                 continue;
             }
             entity_islands::check_reached(player.entity_id());
