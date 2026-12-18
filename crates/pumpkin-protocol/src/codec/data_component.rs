@@ -533,6 +533,100 @@ impl DataComponentCodec<Self> for ConsumableImpl {
     }
 }
 
+/// A sound the way clients before 26.4 read it: not optional (26.4 made `Consumable.sound` and the equippable sounds optional),
+/// with the client's own sound id. No sound becomes `minecraft:intentionally_empty`.
+fn write_required_sound(
+    version: pumpkin_util::version::JavaMinecraftVersion,
+    sound: Option<&IdOr<SoundEvent>>,
+    seq: &mut impl NetworkWriteExt,
+) -> Result<(), WritingError> {
+    let proto = sound.map_or_else(
+        || {
+            crate::IdOr::Value(crate::SoundEvent {
+                sound_name: "minecraft:intentionally_empty".to_string(),
+                range: None,
+            })
+        },
+        data_to_proto_sound,
+    );
+    let proto = crate::java::multiversion::sound_event(version, &proto);
+    crate::IdOr::<crate::SoundEvent>::write(&proto, seq, |w, e| {
+        w.write_string(&e.sound_name)?;
+        w.write_option(&e.range, |w2, r| w2.write_f32(*r))
+    })
+}
+
+/// `Consumable` for a client before 26.4 (see [`write_required_sound`]).
+pub fn serialize_consumable_before_26_4(
+    version: pumpkin_util::version::JavaMinecraftVersion,
+    consumable: &ConsumableImpl,
+    seq: &mut impl NetworkWriteExt,
+) -> Result<(), WritingError> {
+    seq.write_f32(consumable.consume_seconds)?;
+    seq.write_var_int(&VarInt(consumable.animation as i32))?;
+    write_required_sound(version, consumable.sound_event.as_ref(), seq)?;
+    seq.write_bool(consumable.consume_particles)?;
+    seq.write_var_int(&VarInt(consumable.effects.len() as i32))?;
+    for effect in consumable.effects.iter() {
+        serialize_consume_effect(effect, seq)?;
+    }
+    Ok(())
+}
+
+/// `Equippable` for a client before 26.4 (see [`write_required_sound`]); entity types the client lacks are left out of the
+/// allowed list.
+pub fn serialize_equippable_before_26_4(
+    version: pumpkin_util::version::JavaMinecraftVersion,
+    equippable: &EquippableImpl,
+    seq: &mut impl NetworkWriteExt,
+) -> Result<(), WritingError> {
+    seq.write_var_int(&VarInt(equippable.slot.get_slot_index()))?;
+    write_required_sound(version, equippable.equip_sound.as_ref(), seq)?;
+
+    seq.write_bool(equippable.asset_id.is_some())?;
+    if let Some(asset) = &equippable.asset_id {
+        seq.write_string(asset)?;
+    }
+
+    seq.write_bool(equippable.camera_overlay.is_some())?;
+    if let Some(overlay) = &equippable.camera_overlay {
+        seq.write_string(overlay)?;
+    }
+
+    seq.write_bool(equippable.allowed_entities.is_some())?;
+    match &equippable.allowed_entities {
+        Some(IDSet::Tag(tag)) => {
+            seq.write_var_int(&VarInt(0))?;
+            seq.write_string(tag)?;
+        }
+        Some(IDSet::IDs(elements)) => {
+            let ids: Vec<i32> = elements
+                .iter()
+                .map(|element| {
+                    crate::java::multiversion::registry(
+                        version,
+                        "entity_type",
+                        element.registry_id() as i32,
+                    )
+                })
+                .filter(|id| *id >= 0)
+                .collect();
+            seq.write_var_int(&VarInt(ids.len() as i32 + 1))?;
+            for id in ids {
+                seq.write_var_int(&VarInt(id))?;
+            }
+        }
+        None => {}
+    }
+
+    seq.write_bool(equippable.dispensable)?;
+    seq.write_bool(equippable.swappable)?;
+    seq.write_bool(equippable.damage_on_hurt)?;
+    seq.write_bool(equippable.equip_on_interact)?;
+    seq.write_bool(equippable.can_be_sheared)?;
+    write_required_sound(version, equippable.shearing_sound.as_ref(), seq)
+}
+
 fn write_optional_sound(
     sound: Option<&IdOr<SoundEvent>>,
     seq: &mut impl NetworkWriteExt,

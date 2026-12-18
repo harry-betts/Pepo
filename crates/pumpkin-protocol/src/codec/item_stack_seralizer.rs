@@ -74,6 +74,23 @@ fn write_patch(
                 for id in hidden {
                     write.put_var_int(&VarInt(id))?;
                 }
+            } else if *id == DataComponent::Consumable && version < JavaMinecraftVersion::V_26_4 {
+                // 26.4 made the sound optional
+                crate::codec::data_component::serialize_consumable_before_26_4(
+                    version,
+                    pumpkin_data::data_component_impl::get::<
+                        pumpkin_data::data_component_impl::ConsumableImpl,
+                    >(data.as_ref()),
+                    write,
+                )?;
+            } else if *id == DataComponent::Equippable && version < JavaMinecraftVersion::V_26_4 {
+                crate::codec::data_component::serialize_equippable_before_26_4(
+                    version,
+                    pumpkin_data::data_component_impl::get::<
+                        pumpkin_data::data_component_impl::EquippableImpl,
+                    >(data.as_ref()),
+                    write,
+                )?;
             } else {
                 serialize(*id, data.as_ref(), write)?;
             }

@@ -557,6 +557,64 @@ pub fn run(out: &mut impl Write) {
             .push((DataComponent::Unbreakable, Some(UnbreakableImpl.to_dyn())));
         stacks.push(("unbreakable", unbreakable));
 
+        // 26.4 made the sounds of these two optional; clients before it read them as required
+        {
+            use pumpkin_data::data_component_impl::{ConsumableImpl, ConsumeAnimation, EquippableImpl, EquipmentSlot, IdOr};
+            let eat = pumpkin_data::sound::Sound::from_name("entity.generic.eat")
+                .map(IdOr::Id);
+            let mut apple = ItemStack::new(1, &Item::APPLE);
+            apple.patch.push((
+                DataComponent::Consumable,
+                Some(
+                    ConsumableImpl::new(
+                        1.6,
+                        ConsumeAnimation::Eat,
+                        eat.clone(),
+                        true,
+                        std::borrow::Cow::Borrowed(&[]),
+                    )
+                    .to_dyn(),
+                ),
+            ));
+            stacks.push(("consumable_sound", apple));
+            let mut silent = ItemStack::new(1, &Item::APPLE);
+            silent.patch.push((
+                DataComponent::Consumable,
+                Some(
+                    ConsumableImpl::new(
+                        1.6,
+                        ConsumeAnimation::Eat,
+                        None,
+                        false,
+                        std::borrow::Cow::Borrowed(&[]),
+                    )
+                    .to_dyn(),
+                ),
+            ));
+            stacks.push(("consumable_silent", silent));
+            let mut helmet = ItemStack::new(1, &Item::IRON_HELMET);
+            helmet.patch.push((
+                DataComponent::Equippable,
+                Some(
+                    EquippableImpl {
+                        slot: &EquipmentSlot::HEAD,
+                        equip_sound: eat.clone(),
+                        asset_id: None,
+                        camera_overlay: None,
+                        allowed_entities: None,
+                        dispensable: true,
+                        swappable: true,
+                        damage_on_hurt: true,
+                        equip_on_interact: false,
+                        can_be_sheared: false,
+                        shearing_sound: None,
+                    }
+                    .to_dyn(),
+                ),
+            ));
+            stacks.push(("equippable_sound", helmet));
+        }
+
         for (label, stack) in &stacks {
             let serializer = ItemStackSerializer(std::borrow::Cow::Owned(stack.clone()));
             emit(
