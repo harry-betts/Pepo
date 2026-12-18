@@ -49,7 +49,7 @@ pub struct OwnedRecipeResult {
     pub count: u8,
     /// The result's `components` object as written in the recipe file (component name -> value), when present.
     pub components: Option<serde_json::Value>,
-    /// The decoded components of `components` (removals are not representable and are dropped).
+    /// The decoded components of `components`; a removal (`"!minecraft:x"`) is a `RemovedComponent` marker.
     pub patch: StaticComponents,
 }
 

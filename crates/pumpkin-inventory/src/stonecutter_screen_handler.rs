@@ -143,8 +143,7 @@ impl StonecutterCore {
                 Item::from_registry_key(id).map(|item| {
                     let mut stack = ItemStack::new(recipe.count, item);
                     for (component, value) in recipe.patch.0 {
-                        stack.patch.retain(|(id, _)| id != component);
-                        stack.patch.push((*component, Some(value.clone_dyn())));
+                        stack.apply_static_component(*component, *value);
                     }
                     stack
                 })

@@ -347,10 +347,14 @@ fn parse_result_rest(
             let patch: Vec<_> = decoded
                 .patch
                 .iter()
-                .filter_map(|(id, v)| {
+                .map(|(id, v)| {
                     let v: &'static dyn pumpkin_data::data_component_impl::DataComponentImpl =
-                        Box::leak(v.as_ref()?.clone_dyn());
-                    Some((*id, v))
+                        match v {
+                            Some(v) => Box::leak(v.clone_dyn()),
+                            // `"!minecraft:x"`: the marker the crafting handlers turn into a removal
+                            None => &pumpkin_data::data_component_impl::REMOVED_COMPONENT,
+                        };
+                    (*id, v)
                 })
                 .collect();
             patch_out = StaticComponents(Box::leak(patch.into_boxed_slice()));

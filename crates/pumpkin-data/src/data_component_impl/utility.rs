@@ -329,6 +329,16 @@ impl DataComponentImpl for DispenseBehaviorImpl {
     default_impl!(DispenseBehavior);
 }
 
+/// Stands for a component removal (`"!minecraft:x"`) inside the `&'static` component lists of recipe results, which
+/// hold values only. Never stored on a stack: `ItemStack::apply_static_component` turns it into a patch removal.
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub struct RemovedComponent;
+impl DataComponentImpl for RemovedComponent {
+    default_impl!(CustomData);
+}
+/// The one instance referenced by recipe results.
+pub static REMOVED_COMPONENT: RemovedComponent = RemovedComponent;
+
 /// 26.3 `minecraft:brewing_fuel` marker. Presence identifies brewing-stand fuel.
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct BrewingFuelImpl;

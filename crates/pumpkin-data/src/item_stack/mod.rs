@@ -25,6 +25,26 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 mod categories;
 
+impl ItemStack {
+    /// Applies one entry of a recipe result's `&'static` component list (`ItemStackTemplate.apply`): a value
+    /// replaces the component, a `RemovedComponent` marker removes it (vanilla `"!minecraft:x"`).
+    pub fn apply_static_component(
+        &mut self,
+        component: DataComponent,
+        value: &dyn DataComponentImpl,
+    ) {
+        self.patch.retain(|(id, _)| *id != component);
+        if value
+            .as_any()
+            .is::<crate::data_component_impl::RemovedComponent>()
+        {
+            self.patch.push((component, None));
+        } else {
+            self.patch.push((component, Some(value.clone_dyn())));
+        }
+    }
+}
+
 /// The outcome of a [`ItemStack::damage_item`] call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DamageResult {
