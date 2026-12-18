@@ -115,10 +115,10 @@ def projectile_post_attack(S):
 
 def _pots(S, owners):
     for i, owner in enumerate(owners):
-        x = -8 + 8 * i
+        x = -9 + 6 * i      # within 16 blocks of the bot: vanilla's sound range, a farther pot would only differ in who hears the arrow (D46)
         S.block(x, 0, 6, "decorated_pot")
         S.block(x, 1, 6, "air")
-    return [S.blk(-8 + 8 * i, 0, 6) for i in range(len(owners))]
+    return [S.blk(-9 + 6 * i, 0, 6) for i in range(len(owners))]
 
 
 def _may_break(S, griefing):
@@ -131,7 +131,7 @@ def _may_break(S, griefing):
     cells = _pots(S, ("none", "mob", "player", "mob with can_break"))
     owners = ("", _owner(mob) + ",", _owner(bot) + ",", _owner(mob) + ',can_break:[{blocks:"minecraft:decorated_pot"}],')
     for i, owner in enumerate(owners):
-        x = -8 + 8 * i
+        x = -9 + 6 * i
         a = S.summon("arrow", x + 0.5, 0.5, 1.5, owner + "NoGravity:1b,Motion:[0.0,0.0,1.2],pickup:0b", tick=3)
         if i == 3:
             S.record(a, "can_break", "Pos", mode="final", window=(4, 5))
