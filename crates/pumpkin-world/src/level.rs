@@ -95,7 +95,12 @@ pub struct Level {
     >,
     entity_saver: Arc<EntitySaver>,
 
-    pub world_gen: ArcSwap<WorldGenerator>,
+    pub world_gen: Arc<ArcSwap<WorldGenerator>>,
+
+    /// Structure starts explorer maps already used (vanilla `StructureStart.references >= 1`), see `chunk::save_context`.
+    referenced_starts: Arc<crate::chunk::save_context::ReferencedStarts>,
+    /// The world's game time, for the `LastUpdate` of saved chunks.
+    game_time: Arc<std::sync::atomic::AtomicI64>,
 
     /// Handles runtime lighting updates
     pub light_engine: DynamicLightEngine,
@@ -347,10 +352,36 @@ impl Level {
             cache.ensure_strongholds_generated();
         }
 
+        let world_gen_cell = Arc::new(ArcSwap::new(world_gen));
+        let referenced_starts = Arc::new(crate::chunk::save_context::ReferencedStarts::load(Some(
+            level_folder
+                .dim_folder
+                .join("data")
+                .join("pumpkin_structure_references.txt"),
+        )));
+        let game_time = Arc::new(std::sync::atomic::AtomicI64::new(0));
+        let save_context: Arc<dyn crate::chunk::save_context::ChunkSaveContext> =
+            Arc::new(LevelSaveContext {
+                world_gen: world_gen_cell.clone(),
+                referenced: referenced_starts.clone(),
+                game_time: game_time.clone(),
+            });
+
         let target_format =
             crate::chunk::io::converter::RegionFormat::from_config(&level_config.chunk);
         for folder in [&level_folder.region_folder, &level_folder.entities_folder] {
-            match crate::chunk::io::converter::convert_folder(folder, &level_config.chunk, true) {
+            let ctx: Option<&dyn crate::chunk::save_context::ChunkSaveContext> =
+                if folder == &level_folder.region_folder {
+                    Some(save_context.as_ref())
+                } else {
+                    None
+                };
+            match crate::chunk::io::converter::convert_folder_with(
+                folder,
+                &level_config.chunk,
+                true,
+                ctx,
+            ) {
                 Ok(stats) if stats.regions_converted > 0 => {
                     info!(
                         "Converted {} region(s) ({} chunk(s)) in {} to {} format",
@@ -386,6 +417,8 @@ impl Level {
             ChunkConfig::Pump => Arc::new(EntitySaver::Pump(ChunkFileManager::new(()))),
         };
 
+        chunk_saver.set_save_context(save_context);
+
         let pending_entity_generations = Arc::new(DashMap::new());
         let level_channel = Arc::new(LevelChannel::new());
         let thread_tracker = Mutex::new(Vec::new());
@@ -398,7 +431,9 @@ impl Level {
         let level_ref = Arc::new(Self {
             seed,
             world_portal: ArcSwap::new(Arc::new(None)),
-            world_gen: ArcSwap::new(world_gen),
+            world_gen: world_gen_cell.clone(),
+            referenced_starts: referenced_starts.clone(),
+            game_time: game_time.clone(),
             level_folder,
             lighting_config: level_config.lighting,
             light_engine: DynamicLightEngine::new(dim_min_y, dim_min_y + dim_height),
@@ -453,6 +488,42 @@ impl Level {
         );
 
         level_ref
+    }
+
+    /// Records the world's game time (saved chunks carry it as `LastUpdate`).
+    pub fn set_game_time(&self, time: i64) {
+        self.game_time.store(time, Ordering::Relaxed);
+    }
+
+    /// Whether an explorer map already used the structure start of `structure` in chunk `(x, z)` (vanilla
+    /// `StructureStart.references >= 1`): remembered by this level, or read from the chunk when it was loaded.
+    #[must_use]
+    pub fn is_structure_start_referenced(
+        &self,
+        structure: pumpkin_data::structures::StructureKeys,
+        x: i32,
+        z: i32,
+    ) -> bool {
+        self.referenced_starts.contains(structure, x, z)
+            || self
+                .read_chunk_sync(&Vector2::new(x, z), |chunk| {
+                    chunk.has_referenced_start(structure)
+                })
+                .unwrap_or(false)
+    }
+
+    /// Vanilla `StructureStart.addReference` (`tryAddReference`): the start was handed to an explorer map. Returns
+    /// `false` when it had been used before.
+    pub fn add_structure_start_reference(
+        &self,
+        structure: pumpkin_data::structures::StructureKeys,
+        x: i32,
+        z: i32,
+    ) -> bool {
+        if self.is_structure_start_referenced(structure, x, z) {
+            return false;
+        }
+        self.referenced_starts.add(structure, x, z)
     }
 
     pub fn set_world_gen(&self, generator: Arc<WorldGenerator>) {
@@ -1228,5 +1299,46 @@ mod tests {
 
         let end_level = Level::from_root_folder(&config, root.clone(), 0, Dimension::THE_END);
         assert_eq!(end_level.level_folder.dim_folder, root.join("DIM1"));
+    }
+}
+
+/// The level data a chunk written as vanilla NBT needs (D45): structure starts and references derived from the seed
+/// while the chunk is serialised, the starts explorer maps used, and the game time for `LastUpdate`.
+struct LevelSaveContext {
+    world_gen: Arc<ArcSwap<WorldGenerator>>,
+    referenced: Arc<crate::chunk::save_context::ReferencedStarts>,
+    game_time: Arc<std::sync::atomic::AtomicI64>,
+}
+
+impl crate::chunk::save_context::ChunkSaveContext for LevelSaveContext {
+    fn structures(
+        &self,
+        x: i32,
+        z: i32,
+        status: pumpkin_data::chunk::ChunkStatus,
+    ) -> pumpkin_nbt::compound::NbtCompound {
+        let generator = self.world_gen.load();
+        match generator.as_ref() {
+            WorldGenerator::Noise(noise) => crate::generation::proto_chunk::ProtoChunk::derive_structures_nbt(
+                noise,
+                x,
+                z,
+                status,
+                &|key, cx, cz| self.referenced.contains(key, cx, cz),
+            ),
+            _ => {
+                let mut structures = pumpkin_nbt::compound::NbtCompound::new();
+                structures.put_compound("References", pumpkin_nbt::compound::NbtCompound::new());
+                structures.put_compound("starts", pumpkin_nbt::compound::NbtCompound::new());
+                structures
+            }
+        }
+    }
+
+    fn last_update(&self) -> i64 {
+        // one value per in-game day: a chunk saved again without a change keeps its serialised bytes (the writer skips
+        // chunks whose bytes hash the same as the last write)
+        let time = self.game_time.load(Ordering::Relaxed);
+        time - time.rem_euclid(24_000)
     }
 }

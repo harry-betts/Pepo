@@ -399,6 +399,7 @@ impl RegionFile for PumpFile {
 
     fn serialize_chunk<D: SingleChunkDataSerializer>(
         chunk: &D,
+        _ctx: Option<&dyn crate::chunk::save_context::ChunkSaveContext>,
     ) -> Result<Bytes, ChunkSerializingError> {
         chunk.to_pump_bytes()
     }

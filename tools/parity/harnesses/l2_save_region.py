@@ -15,6 +15,7 @@ A schema difference lists the first paths on each side. Not compared here: block
 Run: `python3 tools/parity/parity.py l2_save_region` (Pumpkin binary: `PUMPKIN_BIN`, default `target/parity/pumpkin`)."""
 import collections
 import json
+import re
 import shutil
 import os
 import sys
@@ -36,7 +37,7 @@ SEED = 424242
 # files) and stores only the Heightmaps it needs (`WORLD_SURFACE`, `MOTION_BLOCKING*`); the generation scheduler stops
 # neighbour chunks at a different (usually higher) status than vanilla's fixed dependency radii, so `Status` is compared only
 # for the chunks of the force-loaded rectangle.
-KNOWN_VANILLA_ONLY = ("/structures", "/LastUpdate", "/PostProcessing", "/entities", "/Heightmaps/OCEAN_FLOOR",
+KNOWN_VANILLA_ONLY = ("/PostProcessing", "/entities", "/Heightmaps/OCEAN_FLOOR",
                       "/Heightmaps/WORLD_SURFACE_WG")
 FORCED = {(-1, -1), (-1, 0), (0, -1), (0, 0)}
 
@@ -50,8 +51,12 @@ CONTENT = ("/block_ticks[]", "/fluid_ticks[]", "/block_entities[]", "/sections[]
            "/sections[]/biomes/palette[]/")
 
 
+# the piece list of a structure start (`Children`): Pumpkin writes the start (references) but no piece NBT (D45)
+_PIECES = re.compile(r"^/structures/starts/[^/]+/Children\[\]")
+
+
 def _norm(paths):
-    return {x for x in paths if not _known(x) and not any(x.startswith(p) for p in CONTENT)}
+    return {x for x in paths if not _known(x) and not _PIECES.match(x) and not any(x.startswith(p) for p in CONTENT)}
 
 
 def _tag(v):
@@ -329,7 +334,7 @@ def run(lab_, fresh=False, show=8):
         return {"cases": 1, "mismatches": 1}
     want = FORCED
     missing = {"vanilla": sorted(want - set(v))[:3], "pumpkin": sorted(want - set(p))[:3]}
-    bad = {"region_frame": int(bool(missing["vanilla"] or missing["pumpkin"])), "chunk_scalars": 0, "chunk_schema": 0, "section_schema": 0}
+    bad = {"region_frame": int(bool(missing["vanilla"] or missing["pumpkin"])), "chunk_scalars": 0, "chunk_schema": 0, "section_schema": 0, "structures": 0}
     print(f"  region_frame: " + ("ok" if not bad["region_frame"] else f"1 mismatch(es) missing vanilla {missing['vanilla']} pumpkin {missing['pumpkin']}")
           + f" ({len(v)} vanilla / {len(p)} pumpkin chunks)")
     common = sorted(set(v) & set(p))
@@ -365,6 +370,33 @@ def run(lab_, fresh=False, show=8):
                 keyset[("section only pumpkin", x)] += 1
     for (k, x), n in keyset.most_common(max(show, 12)):
         print(f"    {k}: {x} ({n} chunks)")
+    # D45: the structure starts (names, start chunk, references) and references of every chunk both servers saved far enough
+    order = ["minecraft:empty", "minecraft:structure_starts", "minecraft:structure_references"]
+    n_starts = n_refs = 0
+    for c in common:
+        a, b = v[c], p[c]
+        sta, stb = a.get("status"), b.get("status")
+        ia = order.index(sta) if sta in order else 99
+        ib = order.index(stb) if stb in order else 99
+        if ia >= 1 and ib >= 1:
+            n_starts += 1
+            ka = {n: (x.get("ChunkX"), x.get("ChunkZ"), x.get("references")) for n, x in (a.get("structures") or {}).get("starts", {}).items()}
+            kb = {n: (x.get("ChunkX"), x.get("ChunkZ"), x.get("references")) for n, x in (b.get("structures") or {}).get("starts", {}).items()}
+            if ka != kb:
+                bad["structures"] += 1
+                if shown["st"] < show:
+                    shown["st"] += 1
+                    print(f"    structure starts chunk {c}: vanilla={ka} pumpkin={kb}")
+        if ia >= 2 and ib >= 2:
+            n_refs += 1
+            ra = {n: sorted(x) for n, x in (a.get("structures") or {}).get("References", {}).items()}
+            rb = {n: sorted(x) for n, x in (b.get("structures") or {}).get("References", {}).items()}
+            if ra != rb:
+                bad["structures"] += 1
+                if shown["sr"] < show:
+                    shown["sr"] += 1
+                    print(f"    structure references chunk {c}: vanilla={ra} pumpkin={rb}")
+    print("  structures: " + ("ok" if not bad["structures"] else f"{bad['structures']} mismatch(es)") + f" ({n_starts} chunks with starts, {n_refs} with references)")
     for name in ("chunk_scalars", "chunk_schema", "section_schema"):
         print(f"  {name}: " + ("ok" if not bad[name] else f"{bad[name]} mismatch(es)") + f" ({len(common)} common chunks)")
     # compression variants (SAVE-01: region compression type byte 1 GZip / 2 ZLib / 4 LZ4): Pumpkin is run again with each other
@@ -389,4 +421,4 @@ def run(lab_, fresh=False, show=8):
         print(f"  compression_{name}: " + ("ok" if not bad[f"compression_{name}"] else f"1 mismatch(es) ({'no chunks' if not okv else str(diff) + ' forced chunks differ'})")
               + f" ({len(w or {})} chunks)")
     flat_bad = run_flat(out, show) if not os.environ.get("L2SAVE_NO_FLAT") else 0
-    return {"cases": 4 + variants + 7, "mismatches": sum(1 for x in bad.values() if x) + flat_bad}
+    return {"cases": 5 + variants + 7, "mismatches": sum(1 for x in bad.values() if x) + flat_bad}

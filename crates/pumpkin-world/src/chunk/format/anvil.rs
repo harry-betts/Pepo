@@ -820,6 +820,13 @@ pub trait SingleChunkDataSerializer: Send + Sync + Sized + Dirtiable + 'static {
     fn to_pump_bytes(&self) -> Result<Bytes, ChunkSerializingError> {
         self.to_bytes()
     }
+    /// `to_bytes` with the level-dependent data (structure starts, `LastUpdate`) a vanilla chunk carries.
+    fn to_bytes_with(
+        &self,
+        _ctx: Option<&dyn crate::chunk::save_context::ChunkSaveContext>,
+    ) -> Result<Bytes, ChunkSerializingError> {
+        self.to_bytes()
+    }
     fn position(&self) -> (i32, i32);
 }
 

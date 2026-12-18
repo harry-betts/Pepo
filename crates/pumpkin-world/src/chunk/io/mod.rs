@@ -134,8 +134,9 @@ pub trait RegionFile: Send + Sync + Sized + 'static {
 
     fn serialize_chunk<D: crate::chunk::format::anvil::SingleChunkDataSerializer>(
         chunk: &D,
+        ctx: Option<&dyn crate::chunk::save_context::ChunkSaveContext>,
     ) -> Result<Bytes, crate::chunk::ChunkSerializingError> {
-        chunk.to_bytes()
+        chunk.to_bytes_with(ctx)
     }
 
     fn encode_chunk(nbt: Bytes, config: &Self::Config) -> Result<Self::Encoded, ChunkWritingError>;

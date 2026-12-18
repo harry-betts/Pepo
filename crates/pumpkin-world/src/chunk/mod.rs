@@ -18,6 +18,7 @@ pub mod format;
 pub mod io;
 pub mod palette;
 pub mod post_processing;
+pub mod save_context;
 
 /// Chunk custom data marking a generated chunk whose creature spawning has not run yet.
 pub const PENDING_MOB_SPAWN_NAMESPACE: &str = "pumpkin";

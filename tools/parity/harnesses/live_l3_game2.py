@@ -160,7 +160,22 @@ def game09_exploration_map(S):
     S.ticks_override = 16
 
 
+def game09_exploration_map_skip(S):
+    """GAME-09 / D45: `skip_existing_chunks` (the default): each map consumes the structure start it points at (vanilla
+    `StructureStart.addReference`, `references` 0 -> 1), so three maps from the same table point at three different buried
+    treasures, nearest first. Compared: the map decorations of the three items."""
+    S.rules(**RULES)
+    a = S.bot("Me", 0.5, 0, 0.5, yaw=0)
+    table = ('{pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:map",functions:[{function:"minecraft:exploration_map",'
+             'destination:"minecraft:on_treasure_maps",decoration:"minecraft:red_x",zoom:1,search_radius:50}]}]}]}')
+    for t in (3, 6, 9):
+        S.cmd("loot give {bot:Me} loot " + table, tick=t)
+    S.record(a, "Inventory", mode="final")
+    S.ticks_override = 20
+
+
 SCENARIOS = [
+    ("game09_exploration_map_skip", game09_exploration_map_skip, 22),
     ("game13_click_actions", game13_click_actions, 30),
     ("game13_dialog_types", game13_dialog_types, 34),
     ("game09_map_decorations", game09_map_decorations, 68),
