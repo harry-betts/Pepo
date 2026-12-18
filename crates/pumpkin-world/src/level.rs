@@ -445,7 +445,11 @@ impl Level {
             loaded_chunk_changes: Arc::new(SegQueue::new()),
             loaded_entity_chunks: Arc::default(),
             chunks_with_scheduled_ticks: Arc::new(dashmap::DashSet::new()),
-            chunk_loading: Mutex::new(ChunkLoading::new(level_channel.clone())),
+            chunk_loading: Mutex::new({
+                let mut chunk_loading = ChunkLoading::new(level_channel.clone());
+                chunk_loading.force_ring = level_config.forceload_ring;
+                chunk_loading
+            }),
             chunk_watchers: Arc::new(DashMap::new()),
             tasks: TaskTracker::new(),
             rt_handle,

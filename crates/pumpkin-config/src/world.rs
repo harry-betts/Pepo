@@ -18,6 +18,11 @@ pub struct LevelConfig {
     /// Margins for ticking entities in parallel islands.
     #[serde(default)]
     pub entity_islands: EntityIslandsConfig,
+    /// Keep the two rings of chunks around every `/forceload`ed chunk loaded, as vanilla does (they count as loaded for
+    /// `/fill`, `/clone` and `@e`, and are not ticked). Costs the memory of up to 24 extra chunks per isolated forced chunk
+    /// (a forced area of n x m chunks adds 2 * (n + m + 4) * 2 chunks around it); `false` loads only the forced chunks.
+    #[serde(default = "default_forceload_ring")]
+    pub forceload_ring: bool,
     // TODO: More options
 }
 
@@ -70,6 +75,10 @@ impl Default for EntityIslandsConfig {
     }
 }
 
+const fn default_forceload_ring() -> bool {
+    true
+}
+
 const fn default_autosave_ticks() -> u64 {
     6000 // Default to 5 minutes at 20 TPS
 }
@@ -81,6 +90,7 @@ impl Default for LevelConfig {
             lighting: LightingEngineConfig::default(),
             autosave_ticks: default_autosave_ticks(),
             entity_islands: EntityIslandsConfig::default(),
+            forceload_ring: default_forceload_ring(),
         }
     }
 }
