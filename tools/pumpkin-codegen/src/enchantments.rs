@@ -550,6 +550,10 @@ pub(crate) fn parse_entity_effect(val: &serde_json::Value) -> TokenStream {
                     }
                 }
             }
+            "minecraft:attribute" => {
+                let effect = parse_attribute_effect(val);
+                quote! { EnchantmentEntityEffect::Attribute(#effect) }
+            }
             "minecraft:apply_exhaustion" => {
                 let amount =
                     parse_level_based_value(obj.get("amount").unwrap_or(&serde_json::Value::Null));
@@ -748,6 +752,39 @@ fn parse_value_effect(val: &serde_json::Value) -> TokenStream {
     } else {
         quote! { EnchantmentValueEffect::Other }
     }
+}
+
+/// The operation of an enchantment attribute effect (`add_value`, `add_multiplied_base`, `add_multiplied_total`).
+fn parse_attribute_operation(v: Option<&serde_json::Value>) -> TokenStream {
+    match v.and_then(|v| v.as_str()).unwrap_or("add_value") {
+        "add_multiplied_base" => quote! { EnchantmentAttributeOperation::AddMultipliedBase },
+        "add_multiplied_total" => quote! { EnchantmentAttributeOperation::AddMultipliedTotal },
+        _ => quote! { EnchantmentAttributeOperation::AddValue },
+    }
+}
+
+/// One `minecraft:attributes` entry / `minecraft:attribute` entity effect: modifier id, attribute, amount, operation.
+fn parse_attribute_effect(obj: &serde_json::Value) -> TokenStream {
+    let id = obj.get("id").and_then(|v| v.as_str()).unwrap_or("");
+    let attribute = obj.get("attribute").and_then(|v| v.as_str()).unwrap_or("");
+    let amount = parse_level_based_value(obj.get("amount").unwrap_or(&serde_json::Value::Null));
+    let operation = parse_attribute_operation(obj.get("operation"));
+    quote! {
+        EnchantmentAttributeEffect {
+            id: #id,
+            attribute: #attribute,
+            amount: #amount,
+            operation: #operation,
+        }
+    }
+}
+
+fn parse_attribute_effects(val: Option<&serde_json::Value>) -> TokenStream {
+    let effects: Vec<TokenStream> = val
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().map(parse_attribute_effect).collect())
+        .unwrap_or_default();
+    quote! { &[#(#effects),*] }
 }
 
 fn parse_conditional_entity_effects(val: Option<&serde_json::Value>) -> TokenStream {
@@ -1141,6 +1178,7 @@ pub fn build() -> TokenStream {
             parse_optional_value_effect(effects_map.get("minecraft:crossbow_charge_time"));
         let location_changed =
             parse_conditional_entity_effects(effects_map.get("minecraft:location_changed"));
+        let attributes = parse_attribute_effects(effects_map.get("minecraft:attributes"));
         let prevent_armor_change = effects_map.contains_key("minecraft:prevent_armor_change");
         let prevent_equipment_drop = effects_map.contains_key("minecraft:prevent_equipment_drop");
 
@@ -1169,6 +1207,7 @@ pub fn build() -> TokenStream {
                 trident_spin_attack_strength: #trident_spin_attack_strength,
                 crossbow_charge_time: #crossbow_charge_time,
                 location_changed: #location_changed,
+                attributes: #attributes,
                 prevent_armor_change: #prevent_armor_change,
                 prevent_equipment_drop: #prevent_equipment_drop,
             }
@@ -1418,6 +1457,8 @@ pub fn build() -> TokenStream {
             ApplyExhaustion {
                 amount: LevelBasedValue,
             },
+            /// `minecraft:attribute`: a transient attribute modifier while the effect's requirements hold.
+            Attribute(EnchantmentAttributeEffect),
             ApplyImpulse {
                 direction: pumpkin_util::math::vector3::Vector3<f64>,
                 coordinate_scale: pumpkin_util::math::vector3::Vector3<f64>,
@@ -1572,6 +1613,23 @@ pub fn build() -> TokenStream {
             }
         }
 
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum EnchantmentAttributeOperation {
+            AddValue,
+            AddMultipliedBase,
+            AddMultipliedTotal,
+        }
+
+        /// An entry of the `minecraft:attributes` effect: the modifier id (`<id>/<slot>` once applied), the attribute
+        /// (registry name), the amount by enchantment level and the operation.
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct EnchantmentAttributeEffect {
+            pub id: &'static str,
+            pub attribute: &'static str,
+            pub amount: LevelBasedValue,
+            pub operation: EnchantmentAttributeOperation,
+        }
+
         #[derive(Clone, Debug, PartialEq)]
         pub enum EnchantmentValueEffect {
             Add(LevelBasedValue),
@@ -1626,6 +1684,7 @@ pub fn build() -> TokenStream {
             pub trident_spin_attack_strength: Option<EnchantmentValueEffect>,
             pub crossbow_charge_time: Option<EnchantmentValueEffect>,
             pub location_changed: &'static [ConditionalEffect<EnchantmentEntityEffect>],
+            pub attributes: &'static [EnchantmentAttributeEffect],
             pub prevent_armor_change: bool,
             pub prevent_equipment_drop: bool,
         }

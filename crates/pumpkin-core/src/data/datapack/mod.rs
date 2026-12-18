@@ -13,6 +13,7 @@ pub mod registry_check;
 pub mod slot_source_loader;
 pub mod structure_loader;
 pub mod context_number;
+pub mod enchantment_overlay;
 pub mod tag_loader;
 pub mod test_loader;
 pub mod trade_loader;
@@ -438,6 +439,7 @@ impl DatapackManager {
             .loot_tables
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = all_loot_tables;
+        enchantment_overlay::install(&all_dynamic_registries);
         *self
             .dynamic_registries
             .write()

@@ -11,6 +11,7 @@
     clippy::panic
 )]
 
+pub mod dynamic_enchantments;
 pub mod dynamic_tags;
 
 #[rustfmt::skip]
