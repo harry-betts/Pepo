@@ -5,7 +5,7 @@ use crate::attributes::Attributes;
 use crate::damage::DamageType;
 use crate::data_component_impl::basic::SoundEvent;
 use crate::data_component_impl::{
-    DataComponentImpl, EquipmentSlot, IDSet, IdOr, get_f32_hash, get_i32_hash, get_idor,
+    ConsumeEffect, DataComponentImpl, StatusEffectInstance, EquipmentSlot, IDSet, IdOr, get_f32_hash, get_i32_hash, get_idor,
     get_idor_hash, get_idset_hash, get_optional_idor, get_str_hash, put_idor,
 };
 use crate::entity_type::EntityType;
@@ -966,36 +966,337 @@ impl DataComponentImpl for GliderImpl {
     default_impl!(Glider);
 }
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq)]
-pub struct DeathProtectionImpl;
+/// `DeathProtection`: the consume effects that run when the item saves its holder from dying.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DeathProtectionImpl {
+    pub death_effects: Cow<'static, [ConsumeEffect]>,
+}
+impl Hash for DeathProtectionImpl {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.death_effects.len().hash(state);
+    }
+}
 impl DeathProtectionImpl {
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
-        Some(Self)
+    /// The totem of undying: clear every effect, then regeneration II (900), absorption II (100) and fire resistance (800).
+    pub const TOTEM: Self = Self {
+        death_effects: Cow::Borrowed(&[
+            ConsumeEffect::ClearAllEffects,
+            ConsumeEffect::ApplyEffects((
+                Cow::Borrowed(&[
+                    StatusEffectInstance {
+                        effect_id: Cow::Borrowed("minecraft:regeneration"),
+                        amplifier: 1,
+                        duration: 900,
+                        ambient: false,
+                        show_particles: true,
+                        show_icon: true,
+                    },
+                    StatusEffectInstance {
+                        effect_id: Cow::Borrowed("minecraft:absorption"),
+                        amplifier: 1,
+                        duration: 100,
+                        ambient: false,
+                        show_particles: true,
+                        show_icon: true,
+                    },
+                    StatusEffectInstance {
+                        effect_id: Cow::Borrowed("minecraft:fire_resistance"),
+                        amplifier: 0,
+                        duration: 800,
+                        ambient: false,
+                        show_particles: true,
+                        show_icon: true,
+                    },
+                ]),
+                1.0,
+            )),
+        ]),
+    };
+
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        let compound = data.extract_compound()?;
+        let death_effects = compound
+            .get_list("death_effects")
+            .map(|list| list.iter().filter_map(ConsumeEffect::read_data).collect())
+            .unwrap_or_default();
+        Some(Self { death_effects })
     }
 }
 impl DataComponentImpl for DeathProtectionImpl {
+    fn write_data(&self) -> NbtTag {
+        let mut compound = NbtCompound::new();
+        if !self.death_effects.is_empty() {
+            compound.put_list(
+                "death_effects",
+                self.death_effects.iter().map(ConsumeEffect::as_nbt).collect(),
+            );
+        }
+        NbtTag::Compound(compound)
+    }
+    fn get_hash(&self) -> i32 {
+        let mut digest = Digest::new();
+        digest.update(&[2u8]);
+        for effect in self.death_effects.iter() {
+            digest.update(&effect.get_hash().to_le_bytes());
+        }
+        digest.update(&[3u8]);
+        digest.finalize() as i32
+    }
     default_impl!(DeathProtection);
 }
 
-#[derive(Clone, Debug, Hash, PartialEq, Eq)]
-pub struct BlocksAttacksImpl;
-impl BlocksAttacksImpl {
-    /// `BlocksAttacks.ItemDamageFunction.apply` with the shield's values (threshold 3, base 1, factor 1; the only
-    /// vanilla `blocks_attacks` item, the component's own fields are not parsed): damage below the threshold costs no
-    /// durability, otherwise `floor(base + factor * damage)`.
-    #[must_use]
-    pub fn item_damage(blocked_damage: f32) -> i32 {
-        if blocked_damage < 3.0 {
-            return 0;
+/// A set of damage types of a `blocks_attacks` reduction or bypass: a tag (without `#`) or damage type names.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DamageTypeSet {
+    Tag(Cow<'static, str>),
+    Names(Cow<'static, [Cow<'static, str>]>),
+}
+impl DamageTypeSet {
+    pub fn read(tag: &NbtTag) -> Option<Self> {
+        match tag {
+            NbtTag::String(name) => Some(name.strip_prefix('#').map_or_else(
+                || Self::Names(Cow::Owned(vec![Cow::Owned(name.to_string())])),
+                |tag| Self::Tag(Cow::Owned(tag.to_string())),
+            )),
+            NbtTag::List(list) => Some(Self::Names(Cow::Owned(
+                list.iter()
+                    .filter_map(|tag| match tag {
+                        NbtTag::String(name) => Some(Cow::Owned(name.to_string())),
+                        _ => None,
+                    })
+                    .collect(),
+            ))),
+            _ => None,
         }
-        (1.0f32 + 1.0f32 * blocked_damage).floor() as i32
     }
 
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
-        Some(Self)
+    #[must_use]
+    pub fn write(&self) -> NbtTag {
+        match self {
+            Self::Tag(tag) => NbtTag::String(format!("#{tag}").into_boxed_str()),
+            Self::Names(names) => NbtTag::List(
+                names
+                    .iter()
+                    .map(|name| NbtTag::String(name.to_string().into_boxed_str()))
+                    .collect(),
+            ),
+        }
+    }
+
+    #[must_use]
+    pub fn contains(&self, damage_type: &DamageType) -> bool {
+        match self {
+            Self::Tag(tag) => damage_type.is_tagged_with(tag).unwrap_or(false),
+            Self::Names(names) => names.iter().any(|name| {
+                name.strip_prefix("minecraft:").unwrap_or(name) == damage_type.message_id
+            }),
+        }
+    }
+}
+
+/// `BlocksAttacks.DamageReduction`
+#[derive(Clone, Debug, PartialEq)]
+pub struct DamageReduction {
+    pub horizontal_blocking_angle: f32,
+    /// `type`: the damage types it applies to, every type when absent.
+    pub damage_types: Option<DamageTypeSet>,
+    pub base: f32,
+    pub factor: f32,
+}
+impl DamageReduction {
+    /// `DamageReduction.resolve`: the blocked part of `damage` for a hit from `angle` radians off the view direction.
+    #[must_use]
+    pub fn resolve(&self, damage_type: &DamageType, damage: f32, angle: f64) -> f32 {
+        if angle.abs() > f64::from(self.horizontal_blocking_angle.to_radians()) {
+            return 0.0;
+        }
+        if let Some(types) = &self.damage_types
+            && !types.contains(damage_type)
+        {
+            return 0.0;
+        }
+        self.factor.mul_add(damage, self.base).clamp(0.0, damage)
+    }
+}
+
+/// The `blocks_attacks` component (the shield). Defaults are those of the codec: a 90 degree reduction of everything.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BlocksAttacksImpl {
+    pub block_delay_seconds: f32,
+    pub disable_cooldown_scale: f32,
+    pub damage_reductions: Cow<'static, [DamageReduction]>,
+    /// `ItemDamageFunction`: threshold, base, factor.
+    pub item_damage: (f32, f32, f32),
+    pub bypassed_by: Option<DamageTypeSet>,
+    pub block_sound: Option<IdOr<SoundEvent>>,
+    pub disable_sound: Option<IdOr<SoundEvent>>,
+}
+impl Hash for BlocksAttacksImpl {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.block_delay_seconds.to_bits().hash(state);
+        self.disable_cooldown_scale.to_bits().hash(state);
+    }
+}
+impl BlocksAttacksImpl {
+    const DEFAULT_REDUCTION: DamageReduction = DamageReduction {
+        horizontal_blocking_angle: 90.0,
+        damage_types: None,
+        base: 0.0,
+        factor: 1.0,
+    };
+
+    /// The shield: 0.25 s delay, the whole damage from the front (90 degrees) except `#minecraft:bypasses_shield`,
+    /// item damage from 3 on (`1 + damage`).
+    pub const SHIELD: Self = Self {
+        block_delay_seconds: 0.25,
+        disable_cooldown_scale: 1.0,
+        damage_reductions: Cow::Borrowed(&[Self::DEFAULT_REDUCTION]),
+        item_damage: (3.0, 1.0, 1.0),
+        bypassed_by: Some(DamageTypeSet::Tag(Cow::Borrowed("minecraft:bypasses_shield"))),
+        block_sound: Some(IdOr::Id(Sound::ItemShieldBlock)),
+        disable_sound: Some(IdOr::Id(Sound::ItemShieldBreak)),
+    };
+
+    /// `ItemDamageFunction.apply`: damage below the threshold costs no durability, otherwise `floor(base + factor * damage)`.
+    #[must_use]
+    pub fn item_damage_for(&self, blocked_damage: f32) -> i32 {
+        let (threshold, base, factor) = self.item_damage;
+        if blocked_damage < threshold {
+            return 0;
+        }
+        factor.mul_add(blocked_damage, base).floor() as i32
+    }
+
+    /// `resolveBlockedDamage`: `None` when the damage type bypasses the blocking item, else the blocked part of
+    /// `damage` (clamped to `0..=damage`) for a hit that comes `angle` radians off the view direction.
+    #[must_use]
+    pub fn resolve_blocked_damage(
+        &self,
+        damage_type: &DamageType,
+        damage: f32,
+        angle: f64,
+    ) -> Option<f32> {
+        if self
+            .bypassed_by
+            .as_ref()
+            .is_some_and(|bypass| bypass.contains(damage_type))
+        {
+            return None;
+        }
+        let blocked: f32 = self
+            .damage_reductions
+            .iter()
+            .map(|reduction| reduction.resolve(damage_type, damage, angle))
+            .sum();
+        Some(blocked.clamp(0.0, damage))
+    }
+
+    /// Ticks of use before the item blocks (`blockDelaySeconds * 20`, vanilla `ceil`ed through the use duration).
+    #[must_use]
+    pub fn block_delay_ticks(&self) -> i32 {
+        (self.block_delay_seconds * 20.0) as i32
+    }
+
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        let compound = data.extract_compound()?;
+        let damage_reductions = match compound.get_list("damage_reductions") {
+            Some(list) => list
+                .iter()
+                .filter_map(|tag| {
+                    let c = tag.extract_compound()?;
+                    Some(DamageReduction {
+                        horizontal_blocking_angle: c
+                            .get_numeric_float("horizontal_blocking_angle")
+                            .unwrap_or(90.0),
+                        damage_types: c.get("type").and_then(DamageTypeSet::read),
+                        base: c.get_numeric_float("base")?,
+                        factor: c.get_numeric_float("factor")?,
+                    })
+                })
+                .collect(),
+            None => Cow::Owned(vec![Self::DEFAULT_REDUCTION]),
+        };
+        let item_damage = compound.get_compound("item_damage").map_or((3.0, 1.0, 1.0), |c| {
+            (
+                c.get_numeric_float("threshold").unwrap_or(3.0),
+                c.get_numeric_float("base").unwrap_or(1.0),
+                c.get_numeric_float("factor").unwrap_or(1.0),
+            )
+        });
+        Some(Self {
+            block_delay_seconds: compound.get_numeric_float("block_delay_seconds").unwrap_or(0.0),
+            disable_cooldown_scale: compound
+                .get_numeric_float("disable_cooldown_scale")
+                .unwrap_or(1.0),
+            damage_reductions,
+            item_damage,
+            bypassed_by: compound.get("bypassed_by").and_then(DamageTypeSet::read),
+            block_sound: get_optional_idor(compound, "block_sound"),
+            disable_sound: get_optional_idor(compound, "disabled_sound"),
+        })
     }
 }
 impl DataComponentImpl for BlocksAttacksImpl {
+    fn write_data(&self) -> NbtTag {
+        let mut compound = NbtCompound::new();
+        if self.block_delay_seconds != 0.0 {
+            compound.put_float("block_delay_seconds", self.block_delay_seconds);
+        }
+        if self.disable_cooldown_scale != 1.0 {
+            compound.put_float("disable_cooldown_scale", self.disable_cooldown_scale);
+        }
+        if self.damage_reductions.as_ref() != [Self::DEFAULT_REDUCTION] {
+            compound.put_list(
+                "damage_reductions",
+                self.damage_reductions
+                    .iter()
+                    .map(|reduction| {
+                        let mut c = NbtCompound::new();
+                        if reduction.horizontal_blocking_angle != 90.0 {
+                            c.put_float("horizontal_blocking_angle", reduction.horizontal_blocking_angle);
+                        }
+                        if let Some(types) = &reduction.damage_types {
+                            c.put("type", types.write());
+                        }
+                        c.put_float("base", reduction.base);
+                        c.put_float("factor", reduction.factor);
+                        NbtTag::Compound(c)
+                    })
+                    .collect(),
+            );
+        }
+        if self.item_damage != (3.0, 1.0, 1.0) {
+            let mut c = NbtCompound::new();
+            c.put_float("threshold", self.item_damage.0);
+            c.put_float("base", self.item_damage.1);
+            c.put_float("factor", self.item_damage.2);
+            compound.put_compound("item_damage", c);
+        }
+        if let Some(bypass) = &self.bypassed_by {
+            compound.put("bypassed_by", bypass.write());
+        }
+        put_optional_idor(&mut compound, "block_sound", self.block_sound.as_ref());
+        put_optional_idor(&mut compound, "disabled_sound", self.disable_sound.as_ref());
+        NbtTag::Compound(compound)
+    }
+    fn get_hash(&self) -> i32 {
+        let mut digest = Digest::new();
+        digest.update(&[2u8]);
+        digest.update(&get_f32_hash(self.block_delay_seconds).to_le_bytes());
+        digest.update(&get_f32_hash(self.disable_cooldown_scale).to_le_bytes());
+        for reduction in self.damage_reductions.iter() {
+            digest.update(&get_f32_hash(reduction.horizontal_blocking_angle).to_le_bytes());
+            digest.update(&get_f32_hash(reduction.base).to_le_bytes());
+            digest.update(&get_f32_hash(reduction.factor).to_le_bytes());
+        }
+        digest.update(&get_f32_hash(self.item_damage.0).to_le_bytes());
+        digest.update(&get_f32_hash(self.item_damage.1).to_le_bytes());
+        digest.update(&get_f32_hash(self.item_damage.2).to_le_bytes());
+        update_optional_idor(&mut digest, self.block_sound.as_ref());
+        update_optional_idor(&mut digest, self.disable_sound.as_ref());
+        digest.update(&[3u8]);
+        digest.finalize() as i32
+    }
     default_impl!(BlocksAttacks);
 }
 

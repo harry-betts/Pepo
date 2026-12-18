@@ -2201,70 +2201,180 @@ impl DataComponentCodec<Self> for TooltipStyleImpl {
 
 impl DataComponentCodec<Self> for DeathProtectionImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_var_int(&VarInt(0))
+        seq.write_var_int(&VarInt(self.death_effects.len() as i32))?;
+        for effect in self.death_effects.iter() {
+            serialize_consume_effect(effect, seq)?;
+        }
+        Ok(())
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
         let len = seq.get_var_int()?.0 as usize;
-        for _ in 0..len {
-            let _ = deserialize_consume_effect(seq)?;
+        if len > MAX_STATUS_EFFECTS {
+            return Err(ReadingError::Message("Too many death effects".into()));
         }
-        Ok(Self)
+        let mut death_effects = Vec::with_capacity(len);
+        for _ in 0..len {
+            death_effects.push(deserialize_consume_effect(seq)?);
+        }
+        Ok(Self {
+            death_effects: Cow::Owned(death_effects),
+        })
     }
+}
+
+fn write_optional_holder_sound(
+    seq: &mut impl NetworkWriteExt,
+    sound: Option<&pumpkin_data::data_component_impl::IdOr<pumpkin_data::data_component_impl::SoundEvent>>,
+) -> Result<(), WritingError> {
+    match sound {
+        Some(sound) => {
+            seq.write_bool(true)?;
+            crate::IdOr::<crate::SoundEvent>::write(&data_to_proto_sound(sound), seq, |w, e| {
+                w.write_string(&e.sound_name)?;
+                w.write_option(&e.range, |w2, r| w2.write_f32(*r))
+            })
+        }
+        None => seq.write_bool(false),
+    }
+}
+
+fn read_optional_holder_sound(
+    seq: &mut impl NetworkReadExt,
+) -> Result<
+    Option<pumpkin_data::data_component_impl::IdOr<pumpkin_data::data_component_impl::SoundEvent>>,
+    ReadingError,
+> {
+    if !seq.get_bool()? {
+        return Ok(None);
+    }
+    let proto = crate::IdOr::<crate::SoundEvent>::read(seq, |r| {
+        let sound_name = r.get_str()?.to_string();
+        let range = r.get_option(NetworkReadExt::get_f32)?;
+        Ok(crate::SoundEvent { sound_name, range })
+    })
+    .map_err(|e| ReadingError::Message(format!("No sound: {e}")))?;
+    Ok(proto_to_data_sound(&proto))
+}
+
+/// `HolderSet<DamageType>`: `0` and the tag, or the entry count plus one and the registry ids.
+fn write_damage_type_set(
+    seq: &mut impl NetworkWriteExt,
+    set: &pumpkin_data::data_component_impl::DamageTypeSet,
+) -> Result<(), WritingError> {
+    match set {
+        pumpkin_data::data_component_impl::DamageTypeSet::Tag(tag) => {
+            seq.write_var_int(&VarInt(0))?;
+            seq.write_string(tag)
+        }
+        pumpkin_data::data_component_impl::DamageTypeSet::Names(names) => {
+            let ids: Vec<i32> = names
+                .iter()
+                .filter_map(|name| {
+                    pumpkin_data::damage::DamageType::from_name(
+                        name.strip_prefix("minecraft:").unwrap_or(name),
+                    )
+                })
+                .map(|damage_type| i32::from(damage_type.id))
+                .collect();
+            seq.write_var_int(&VarInt(ids.len() as i32 + 1))?;
+            for id in ids {
+                seq.write_var_int(&VarInt(id))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn read_damage_type_set(
+    seq: &mut impl NetworkReadExt,
+) -> Result<pumpkin_data::data_component_impl::DamageTypeSet, ReadingError> {
+    let kind = seq.get_var_int()?.0;
+    if kind == 0 {
+        return Ok(pumpkin_data::data_component_impl::DamageTypeSet::Tag(Cow::Owned(
+            seq.get_str()?.to_string(),
+        )));
+    }
+    if kind < 0 {
+        return Err(ReadingError::Message("Negative damage type set size".into()));
+    }
+    // registry ids of a client's stack are read but not mapped back to names (a rare creative-inventory edit)
+    for _ in 0..(kind - 1) {
+        let _ = seq.get_var_int()?;
+    }
+    Ok(pumpkin_data::data_component_impl::DamageTypeSet::Names(Cow::Owned(Vec::new())))
 }
 
 impl DataComponentCodec<Self> for BlocksAttacksImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_f32(0.0)?;
-        seq.write_f32(1.0)?;
-        seq.write_var_int(&VarInt(0))?;
-        seq.write_var_int(&VarInt(0))?;
-        seq.write_bool(false)?;
-        seq.write_bool(false)?;
-        seq.write_bool(false)
+        seq.write_f32(self.block_delay_seconds)?;
+        seq.write_f32(self.disable_cooldown_scale)?;
+        seq.write_var_int(&VarInt(self.damage_reductions.len() as i32))?;
+        for reduction in self.damage_reductions.iter() {
+            seq.write_f32(reduction.horizontal_blocking_angle)?;
+            match &reduction.damage_types {
+                Some(types) => {
+                    seq.write_bool(true)?;
+                    write_damage_type_set(seq, types)?;
+                }
+                None => seq.write_bool(false)?,
+            }
+            seq.write_f32(reduction.base)?;
+            seq.write_f32(reduction.factor)?;
+        }
+        seq.write_f32(self.item_damage.0)?;
+        seq.write_f32(self.item_damage.1)?;
+        seq.write_f32(self.item_damage.2)?;
+        match &self.bypassed_by {
+            Some(types) => {
+                seq.write_bool(true)?;
+                write_damage_type_set(seq, types)?;
+            }
+            None => seq.write_bool(false)?,
+        }
+        write_optional_holder_sound(seq, self.block_sound.as_ref())?;
+        write_optional_holder_sound(seq, self.disable_sound.as_ref())
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        let _block_delay = seq.get_f32()?;
-        let _disable_scale = seq.get_f32()?;
-        let red_len = seq.get_var_int()?.0 as usize;
-        for _ in 0..red_len {
-            let _ = seq.get_f32()?;
-            if seq.get_bool()? {
-                let id_type = seq.get_var_int()?.0;
-                if id_type == 0 {
-                    let _ = seq.get_str()?;
-                } else if id_type > 0 {
-                    for _ in 0..(id_type - 1) {
-                        let _ = seq.get_var_int()?;
-                    }
-                }
-            }
-            let _ = seq.get_f32()?;
-            let _ = seq.get_f32()?;
+        let block_delay_seconds = seq.get_f32()?;
+        let disable_cooldown_scale = seq.get_f32()?;
+        let reductions_len = seq.get_var_int()?.0 as usize;
+        if reductions_len > MAX_STATUS_EFFECTS {
+            return Err(ReadingError::Message("Too many damage reductions".into()));
         }
-        let item_damage_type = seq.get_var_int()?.0;
-        if item_damage_type == 1 {
-            let _ = seq.get_f32()?;
-            let _ = seq.get_f32()?;
+        let mut damage_reductions = Vec::with_capacity(reductions_len);
+        for _ in 0..reductions_len {
+            let horizontal_blocking_angle = seq.get_f32()?;
+            let damage_types = if seq.get_bool()? {
+                Some(read_damage_type_set(seq)?)
+            } else {
+                None
+            };
+            damage_reductions.push(pumpkin_data::data_component_impl::DamageReduction {
+                horizontal_blocking_angle,
+                damage_types,
+                base: seq.get_f32()?,
+                factor: seq.get_f32()?,
+            });
         }
-        if seq.get_bool()? {
-            let id_type = seq.get_var_int()?.0;
-            if id_type == 0 {
-                let _ = seq.get_str()?;
-            } else if id_type > 0 {
-                for _ in 0..(id_type - 1) {
-                    let _ = seq.get_var_int()?;
-                }
-            }
-        }
-        if seq.get_bool()? {
-            let _ = seq.get_var_int()?;
-        }
-        if seq.get_bool()? {
-            let _ = seq.get_var_int()?;
-        }
-        Ok(Self)
+        let item_damage = (seq.get_f32()?, seq.get_f32()?, seq.get_f32()?);
+        let bypassed_by = if seq.get_bool()? {
+            Some(read_damage_type_set(seq)?)
+        } else {
+            None
+        };
+        let block_sound = read_optional_holder_sound(seq)?;
+        let disable_sound = read_optional_holder_sound(seq)?;
+        Ok(Self {
+            block_delay_seconds,
+            disable_cooldown_scale,
+            damage_reductions: Cow::Owned(damage_reductions),
+            item_damage,
+            bypassed_by,
+            block_sound,
+            disable_sound,
+        })
     }
 }
 
