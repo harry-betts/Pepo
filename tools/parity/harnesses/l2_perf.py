@@ -47,7 +47,6 @@ CYCLES = int(os.environ.get("PERF_L2_CYCLES", "3"))
 
 # metric -> reason (must cite a KNOWN_ISSUES.md / DEVIATIONS.md entry). Empty until the first measured run is triaged.
 KNOWN = {
-    "world_size_mb": "D42: DEVIATIONS.md 'world size on disk (l2_perf)': the native .pump format compresses chunks with the pure-Rust ruzstd encoder, which only implements its Fastest level (roughly zstd 1, weaker than vanilla's zlib); chosen for save speed and RAM",
     "redstone_p99": "D43: DEVIATIONS.md 'entity tick p99 (l2_perf)': same single-worst-tick effect on the 100-tick redstone `tick query` window (p95 3.1 ms vs vanilla 4.3 ms, mean 0.0x vanilla); one 10.8 ms outlier tick",
     "entity_p99": "D43: DEVIATIONS.md 'entity tick p99 (l2_perf)': p99 of the 100-tick `tick query` window is its single worst tick; mean 2.5 ms and p95 3.0 ms are below vanilla, one 11 ms outlier tick (unattributed, not reproducible by the p95)",
 }
