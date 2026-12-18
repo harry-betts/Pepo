@@ -223,6 +223,10 @@ pub struct EnchantmentPredicate {
     pub max_level: Option<i64>,
 }
 
+/// Set once any item predicate with component checks was parsed: only then do snapshots of inventory stacks keep the stack.
+pub static COMPONENT_CHECKS_PARSED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Strongly-typed condition for item matching.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ItemPredicate {
@@ -234,12 +238,15 @@ pub struct ItemPredicate {
     pub damage: Option<IntBounds>,
     /// `components.minecraft:custom_name`: the plain text of the name.
     pub custom_name: Option<String>,
-    /// A `components` entry or `predicates` type this evaluator does not know (D105): such a predicate never matches.
+    /// A `components` entry or `predicates` type this evaluator does not know: such a predicate never matches.
     pub unsupported: bool,
+    /// Exact `components` values and the typed component predicates beyond `enchantments` / `damage`
+    /// (`custom_data`, `potion_contents`, `container`, `bundle_contents`, `attribute_modifiers`, `stored_enchantments`).
+    pub component_checks: Vec<super::item_components::ComponentCheck>,
 }
 
 /// What an item predicate looks at (vanilla `ItemStack`): registry key, count, enchantments, damage and max damage, custom name text.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct ItemFacts<'a> {
     pub key: &'a str,
     pub count: u32,
@@ -247,6 +254,8 @@ pub struct ItemFacts<'a> {
     /// `(damage, max_damage)` of a damageable stack.
     pub damage: Option<(i32, i32)>,
     pub custom_name: Option<String>,
+    /// The stack itself, for the component checks; without it they run against the item's default components.
+    pub stack: Option<&'a pumpkin_data::item_stack::ItemStack>,
 }
 
 impl ItemPredicate {
@@ -258,6 +267,33 @@ impl ItemPredicate {
             enchants: enchantments,
             damage: None,
             custom_name: None,
+            stack: None,
+        })
+    }
+
+    /// Matches a real stack (all of its components are visible to the component checks).
+    #[must_use]
+    pub fn matches_stack(&self, stack: &pumpkin_data::item_stack::ItemStack) -> bool {
+        let enchants: Vec<(&str, u32)> = stack
+            .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
+            .map(|e| {
+                e.enchantment
+                    .iter()
+                    .map(|(enchantment, level)| (enchantment.registry_key, (*level).max(0) as u32))
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.matches_facts(&ItemFacts {
+            key: stack.item.registry_key,
+            count: u32::from(stack.item_count),
+            enchants: &enchants,
+            damage: stack
+                .get_max_damage()
+                .map(|max| (stack.get_damage(), i32::from(max))),
+            custom_name: stack
+                .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
+                .map(|n| n.name.clone().get_text()),
+            stack: Some(stack),
         })
     }
 
@@ -299,6 +335,15 @@ impl ItemPredicate {
         {
             return false;
         }
+        if !self.component_checks.is_empty() {
+            // The checks need the stack: a trigger that only knows the item id cannot satisfy them.
+            let Some(stack) = facts.stack else {
+                return false;
+            };
+            if !self.component_checks.iter().all(|check| check.matches(stack)) {
+                return false;
+            }
+        }
         for target_ench in &self.enchantments {
             let matched = enchantments.iter().any(|(name, level)| {
                 matches_tag_or_id(RegistryKey::Enchantment, &target_ench.enchantment, name)
@@ -328,7 +373,8 @@ impl ItemPredicate {
         let mut durability = pred_map.get("durability").and_then(IntBounds::from_value);
         let mut damage = None;
         let mut custom_name = None;
-        let mut unsupported = false;
+        let unsupported = false;
+        let mut component_checks = Vec::new();
 
         let mut enchantments = Vec::new();
         if let Some(predicates) = pred_map.get("predicates").and_then(Value::as_object) {
@@ -356,7 +402,7 @@ impl ItemPredicate {
                             .and_then(IntBounds::from_value)
                             .or(durability);
                     }
-                    _ => unsupported = true,
+                    other => component_checks.push(super::item_components::parse_predicate(other, value)),
                 }
             }
         }
@@ -376,11 +422,16 @@ impl ItemPredicate {
                         };
                         custom_name = Some(text);
                     }
-                    _ => unsupported = true,
+                    _ => component_checks.extend(super::item_components::parse_components(
+                        &std::iter::once((key.clone(), value.clone())).collect(),
+                    )),
                 }
             }
         }
 
+        if !component_checks.is_empty() {
+            COMPONENT_CHECKS_PARSED.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         Self {
             items,
             count,
@@ -389,6 +440,7 @@ impl ItemPredicate {
             damage,
             custom_name,
             unsupported,
+            component_checks,
         }
     }
 }
@@ -425,6 +477,7 @@ impl InventoryChangedPredicate {
                 enchants,
                 damage: None,
                 custom_name: None,
+                stack: None,
             })
             .collect();
         self.matches_facts(&facts, slots_full, slots_empty, slots_occupied)
