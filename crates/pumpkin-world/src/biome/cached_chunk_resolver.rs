@@ -98,6 +98,48 @@ impl CachedChunkBiomeResolver {
         }
     }
 
+    /// A resolver over noise cells `noise(quart_x, quart_y, quart_z)` of the chunk and its one-cell margin: the margin
+    /// comes from the neighbours the generator holds, so the result does not depend on what is loaded.
+    #[must_use]
+    pub fn from_fn(
+        chunk_x: i32,
+        chunk_z: i32,
+        min_y: i32,
+        section_count: usize,
+        mut noise: impl FnMut(i32, i32, i32) -> u8,
+        biome_zoom_seed: i64,
+    ) -> Self {
+        let min_quart_x = (chunk_x << 2) - MARGIN;
+        let min_quart_y = (min_y >> 2) - MARGIN;
+        let min_quart_z = (chunk_z << 2) - MARGIN;
+        let y_size = section_count * QUART_PER_SECTION + 2 * MARGIN as usize;
+        let len = SIZE * y_size * SIZE;
+        let mut noise_biomes = vec![0u8; len].into_boxed_slice();
+        let mut fiddle = vec![[0.0; 3]; len].into_boxed_slice();
+        for x in 0..SIZE {
+            for z in 0..SIZE {
+                for y in 0..y_size {
+                    let index = Self::index(x, y, z, y_size);
+                    let (quart_x, quart_y, quart_z) = (
+                        min_quart_x + x as i32,
+                        min_quart_y + y as i32,
+                        min_quart_z + z as i32,
+                    );
+                    noise_biomes[index] = noise(quart_x, quart_y, quart_z);
+                    fiddle[index] = corner_offset(biome_zoom_seed, quart_x, quart_y, quart_z);
+                }
+            }
+        }
+        Self {
+            noise_biomes,
+            fiddle,
+            y_size,
+            min_quart_x,
+            min_quart_y,
+            min_quart_z,
+        }
+    }
+
     #[must_use]
     pub fn fill_sections(&self) -> Box<[SectionBiomePalette]> {
         let sections = (self.y_size - 2 * MARGIN as usize) / QUART_PER_SECTION;

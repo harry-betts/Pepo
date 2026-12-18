@@ -675,6 +675,40 @@ impl Cache {
         }
     }
 
+    /// The block resolution biomes of the centre chunk from the noise cells of it and its eight neighbours; `None` while
+    /// a neighbour is missing.
+    fn bake_block_biomes(
+        &self,
+        mid: usize,
+        biome_zoom_seed: i64,
+    ) -> Option<Box<[crate::chunk::palette::SectionBiomePalette]>> {
+        let center = self.chunks[mid].get_proto_chunk();
+        let mut neighborhood = SurfaceBiomeNeighborhood::new(center.x, center.z);
+        for chunk in &self.chunks {
+            neighborhood.push_chunk(chunk);
+        }
+        if !neighborhood.is_complete() {
+            return None;
+        }
+        let min_y = i32::from(center.bottom_y());
+        let section_count = usize::from(center.height()) / 16;
+        let min_quart_y = biome_coords::from_block(min_y);
+        let max_quart_y = min_quart_y + (section_count * 4) as i32 - 1;
+        let resolver = crate::biome::cached_chunk_resolver::CachedChunkBiomeResolver::from_fn(
+            center.x,
+            center.z,
+            min_y,
+            section_count,
+            |quart_x, quart_y, quart_z| {
+                neighborhood
+                    .get_biome_id(quart_x, quart_y.clamp(min_quart_y, max_quart_y), quart_z)
+                    .unwrap_or(0)
+            },
+            biome_zoom_seed,
+        );
+        Some(resolver.fill_sections())
+    }
+
     #[must_use]
     pub fn new(x: i32, z: i32, size: i32) -> Self {
         Self {
@@ -856,7 +890,12 @@ impl Cache {
                 let chunk = self.chunks[mid].get_proto_chunk_mut();
                 debug_assert_eq!(chunk.stage, StagedChunkEnum::Spawn);
                 chunk.stage = StagedChunkEnum::Full;
+                // vanilla's `biomes` status: the zoom of the noise cells, read with the neighbours' cells around it
+                let block_biomes = self.bake_block_biomes(mid, crate::biome::hash_seed(generator.seed()));
                 self.chunks[mid].upgrade_to_level_chunk(generator.dimension(), lighting_config);
+                if let (Some(block_biomes), Chunk::Level(data)) = (block_biomes, &self.chunks[mid]) {
+                    data.section.set_block_biomes(block_biomes);
+                }
             }
             StagedChunkEnum::None => {}
         }

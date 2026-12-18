@@ -108,7 +108,7 @@ def vanilla_server(version, workdir, port):
     workdir.mkdir(parents=True)
     (workdir / "eula.txt").write_text("eula=true\n")
     props = {"online-mode": "false", "server-port": str(port), "view-distance": "4", "spawn-protection": "0",
-             "level-seed": "12345", "enforce-secure-profile": "false", "allow-flight": "true", "pause-when-empty-seconds": "-1"}
+             "level-seed": "12345", "enforce-secure-profile": "false", "allow-flight": "true", "pause-when-empty-seconds": "-1", "white-list": "false"}
     (workdir / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in props.items()))
     s = Proc(["java", "-Xmx2G", "-jar", str(jar), "--nogui"], workdir)
     s.wait_for("Done (", 600)

@@ -25,10 +25,11 @@ static VANILLA_REGISTRIES: LazyLock<HashMap<&'static str, VanillaEntries>> = Laz
 });
 
 /// (version, gzipped capture) per older version; an asset file is added together with its line here.
-// TODO(26.4): capture `26.3.registry_data.json.gz` and `26.3.tags.bin.gz` with
-// `tools/multiversion/registry_capture.py 26.3` (it runs the official 26.3 server). Until then a 26.3 client without
-// its core pack is kicked, and 26.3 clients get the 26.4 tags translated to their ids instead of their own.
 const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[
+    (
+        "26.3",
+        include_bytes!("../../../../../../assets/multiversion/26.3.registry_data.json.gz"),
+    ),
     (
         "26.2",
         include_bytes!("../../../../../../assets/multiversion/26.2.registry_data.json.gz"),
@@ -47,6 +48,10 @@ const CAPTURED_REGISTRY_DATA: &[(&str, &[u8])] = &[
 /// tags in its own ids. Translating the 26.3 tags instead gives wrong contents (tags whose members changed between
 /// versions, e.g. `minecraft:boats`, `blocks_motion`).
 const CAPTURED_TAGS: &[(&str, &[u8])] = &[
+    (
+        "26.3",
+        include_bytes!("../../../../../../assets/multiversion/26.3.tags.bin.gz"),
+    ),
     (
         "26.2",
         include_bytes!("../../../../../../assets/multiversion/26.2.tags.bin.gz"),
