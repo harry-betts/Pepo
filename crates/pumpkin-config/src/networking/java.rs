@@ -17,6 +17,9 @@ pub struct JavaConfig {
     pub online_mode: bool,
     /// The maximum number of players allowed on the server. Specifying `0` disables the limit.
     pub max_players: u32,
+    /// Whether the status response leaves out the player count and sample (vanilla `hide-online-players`).
+    #[serde(alias = "hide-online-players")]
+    pub hide_online_players: bool,
     /// The maximum view distance for players.
     pub view_distance: NonZero<u8>,
     /// The maximum simulated view distance.
@@ -54,7 +57,8 @@ impl Default for JavaConfig {
             address,
             encryption: true,
             online_mode: true,
-            max_players: 1000,
+            max_players: 20,
+            hide_online_players: false,
             view_distance,
             simulation_distance,
             keep_alive_time: 15,

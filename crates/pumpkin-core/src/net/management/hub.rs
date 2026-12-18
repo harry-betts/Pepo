@@ -64,7 +64,7 @@ impl ManagementSettings {
             accept_transfers: AtomicBool::new(basic.accepts_transfers),
             status_heartbeat_interval: AtomicU64::new(management.status_heartbeat_interval.into()),
             operator_user_permission_level: AtomicU8::new(basic.op_permission_level as u8),
-            hide_online_players: AtomicBool::new(false),
+            hide_online_players: AtomicBool::new(advanced.networking.java.hide_online_players),
             status_replies: AtomicBool::new(true),
             entity_broadcast_range: AtomicU32::new(100),
         }
