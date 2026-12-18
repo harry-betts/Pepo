@@ -149,9 +149,9 @@ impl GoatEntity {
         let folded = (bits >> 64) as u64 ^ bits as u64;
         let hash = (folded >> 32) as i32 ^ folded as i32;
         let instruments = if self.is_screaming() {
-            tag::Instrument::MINECRAFT_SCREAMING_GOAT_HORNS.0
+            tag::Instrument::MINECRAFT_SCREAMING_GOAT_HORNS.names()
         } else {
-            tag::Instrument::MINECRAFT_REGULAR_GOAT_HORNS.0
+            tag::Instrument::MINECRAFT_REGULAR_GOAT_HORNS.names()
         };
         let mut random = LegacyRand::from_seed(i64::from(hash) as u64);
         let name = instruments[random.next_bounded_i32(instruments.len() as i32) as usize];

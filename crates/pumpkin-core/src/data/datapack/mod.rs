@@ -470,43 +470,90 @@ impl DatapackManager {
         self.install_tag_overlay();
     }
 
-    /// Resolves the data pack tags of non-`minecraft` namespaces (nested `#tag` references flattened, optional
-    /// unknown ids dropped) into the `pumpkin_data::dynamic_tags` overlay consulted by `get_tag_values`/`get_tag_ids`.
+    /// Resolves the data pack tags (nested `#tag` references flattened, optional unknown ids dropped) into the
+    /// `pumpkin_data::dynamic_tags` overlay consulted by `get_tag_values`/`get_tag_ids` and by every compiled-in
+    /// `Tag` constant. A pack file for a tag the build already has (`minecraft:` or `c:`) extends it, or replaces
+    /// it with `"replace": true`; built-in tags that include a changed tag are re-flattened from the unflattened
+    /// definitions in `pumpkin_data::tag::TAG_REFS`.
     fn install_tag_overlay(&self) {
         use pumpkin_data::tag::RegistryKey;
-        fn resolve(
+
+        struct Ctx<'a> {
             key: RegistryKey,
-            id: &str,
-            cat: &HashMap<String, tag_loader::DynamicTagEntry>,
-            visiting: &mut Vec<String>,
-            out: &mut Vec<String>,
-        ) {
+            pack: &'a HashMap<String, tag_loader::DynamicTagEntry>,
+            refs: HashMap<&'static str, &'static [&'static str]>,
+            memo: HashMap<String, (Vec<String>, bool)>,
+        }
+
+        fn normalise(id: &str) -> String {
+            if id.contains(':') {
+                id.to_owned()
+            } else {
+                format!("minecraft:{id}")
+            }
+        }
+
+        fn resolve(ctx: &mut Ctx, id: &str, visiting: &mut Vec<String>) -> (Vec<String>, bool) {
+            if let Some(done) = ctx.memo.get(id) {
+                return done.clone();
+            }
             if visiting.iter().any(|v| v == id) {
-                return;
+                return (Vec::new(), false);
             }
             visiting.push(id.to_owned());
-            if let Some(entry) = cat.get(id) {
-                for value in &entry.values {
-                    if let Some(nested) = value.strip_prefix('#') {
-                        let nested = if nested.contains(':') {
-                            nested.to_owned()
-                        } else {
-                            format!("minecraft:{nested}")
-                        };
-                        if cat.contains_key(&nested) {
-                            resolve(key, &nested, cat, visiting, out);
-                        } else if let Some(names) = pumpkin_data::tag::get_tag_values(key, &nested)
-                        {
-                            out.extend(names.iter().map(|n| (*n).to_owned()));
+            // Raw definition: the built-in one (kept with its `#` references), then the packs' values.
+            let mut raw: Vec<String> = Vec::new();
+            let pack_entry = ctx.pack.get(id);
+            if !pack_entry.is_some_and(|e| e.replace) {
+                if let Some(refs) = ctx.refs.get(id) {
+                    raw.extend(refs.iter().map(|v| (*v).to_owned()));
+                } else if let Some(names) = pumpkin_data::tag::get_latest_map(ctx.key)
+                    .get(id)
+                    .map(|t| t.static_names)
+                {
+                    raw.extend(names.iter().map(|n| (*n).to_owned()));
+                }
+            }
+            let mut touched = pack_entry.is_some();
+            if let Some(e) = pack_entry {
+                raw.extend(e.values.iter().cloned());
+            }
+            let mut out: Vec<String> = Vec::new();
+            for value in raw {
+                if let Some(nested) = value.strip_prefix('#') {
+                    let (names, t) = resolve(ctx, &normalise(nested), visiting);
+                    touched |= t;
+                    for n in names {
+                        if !out.contains(&n) {
+                            out.push(n);
                         }
-                    } else {
-                        let name = value.strip_prefix("minecraft:").unwrap_or(value);
-                        out.push(name.to_owned());
+                    }
+                } else {
+                    let name = value.strip_prefix("minecraft:").unwrap_or(&value).to_owned();
+                    if !out.contains(&name) {
+                        out.push(name);
                     }
                 }
             }
             visiting.pop();
+            ctx.memo.insert(id.to_owned(), (out.clone(), touched));
+            (out, touched)
         }
+
+        // Numeric ids of registries without a runtime name lookup: the compiled-in tags of the registry list
+        // names and ids side by side when every member resolved.
+        fn static_name_ids(key: RegistryKey) -> HashMap<&'static str, u16> {
+            let mut map = HashMap::new();
+            for tag in pumpkin_data::tag::get_latest_map(key).values() {
+                if tag.static_names.len() == tag.static_ids.len() {
+                    for (n, i) in tag.static_names.iter().zip(tag.static_ids) {
+                        map.insert(*n, *i);
+                    }
+                }
+            }
+            map
+        }
+
         if crate::parity_trace() {
             eprintln!("[PARITY_TRACE tag_overlay] install start");
         }
@@ -514,14 +561,38 @@ impl DatapackManager {
             .tags
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut installs: Vec<(usize, String, Vec<String>, Vec<u16>)> = Vec::new();
+        let mut installs: Vec<(RegistryKey, String, Vec<String>, Vec<u16>)> = Vec::new();
         for (category, cat) in guard.iter() {
             let Some(key) = RegistryKey::from_string(category) else {
                 continue;
             };
-            for id in cat.keys().filter(|id| !id.starts_with("minecraft:")) {
-                let mut names = Vec::new();
-                resolve(key, id, cat, &mut Vec::new(), &mut names);
+            let mut ctx = Ctx {
+                key,
+                pack: cat,
+                refs: pumpkin_data::tag::TAG_REFS
+                    .iter()
+                    .filter(|(k, _, _)| *k == key)
+                    .map(|(_, id, values)| (*id, *values))
+                    .collect(),
+                memo: HashMap::new(),
+            };
+            let fallback_ids = match key {
+                RegistryKey::Block
+                | RegistryKey::Item
+                | RegistryKey::EntityType
+                | RegistryKey::Fluid
+                | RegistryKey::Potion => HashMap::new(),
+                _ => static_name_ids(key),
+            };
+            let mut candidates: Vec<String> = cat.keys().cloned().collect();
+            candidates.extend(ctx.refs.keys().map(|id| (*id).to_owned()));
+            candidates.sort();
+            candidates.dedup();
+            for id in candidates {
+                let (names, touched) = resolve(&mut ctx, &id, &mut Vec::new());
+                if !touched {
+                    continue;
+                }
                 let mut ids: Vec<u16> = Vec::new();
                 let mut kept = Vec::new();
                 for name in names {
@@ -535,15 +606,41 @@ impl DatapackManager {
                         RegistryKey::EntityType => {
                             pumpkin_data::entity::EntityType::from_name(&name).map(|e| e.id)
                         }
-                        _ => None,
+                        RegistryKey::Fluid => {
+                            pumpkin_data::fluid::Fluid::from_registry_key(&name).map(|f| f.id)
+                        }
+                        RegistryKey::Potion => {
+                            pumpkin_data::potion::Potion::from_name(&name).map(|p| u16::from(p.id))
+                        }
+                        _ => fallback_ids.get(name.as_str()).copied(),
                     };
-                    match (key, numeric) {
-                        (RegistryKey::Block | RegistryKey::Item | RegistryKey::EntityType, None) => {}
-                        (_, n) => {
-                            if let Some(n) = n {
-                                ids.push(n);
-                            }
-                            kept.push(name);
+                    let numeric_registry = matches!(
+                        key,
+                        RegistryKey::Block
+                            | RegistryKey::Item
+                            | RegistryKey::EntityType
+                            | RegistryKey::Fluid
+                            | RegistryKey::Potion
+                    );
+                    if numeric_registry && numeric.is_none() {
+                        continue;
+                    }
+                    if let Some(n) = numeric {
+                        ids.push(n);
+                    }
+                    kept.push(name);
+                }
+                if key == RegistryKey::Fluid {
+                    // Pumpkin still tells the flowing fluids apart (26.4 merged them into `water` / `lava`).
+                    for (still, flowing) in [("water", "flowing_water"), ("lava", "flowing_lava")] {
+                        let id_of = |n: &str| {
+                            pumpkin_data::fluid::Fluid::from_registry_key(n).map(|f| f.id)
+                        };
+                        if let (Some(s), Some(f)) = (id_of(still), id_of(flowing))
+                            && ids.contains(&s)
+                            && !ids.contains(&f)
+                        {
+                            ids.push(f);
                         }
                     }
                 }
@@ -552,7 +649,7 @@ impl DatapackManager {
                 if crate::parity_trace() {
                     eprintln!("[PARITY_TRACE tag_overlay] {category}/{id}: names={kept:?} ids={ids:?}");
                 }
-                installs.push((key as usize, id.clone(), kept, ids));
+                installs.push((key, id, kept, ids));
             }
         }
         drop(guard);

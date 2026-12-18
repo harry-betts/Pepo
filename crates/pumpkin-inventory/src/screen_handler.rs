@@ -1382,7 +1382,7 @@ fn quick_craft_place_count(slot_count: usize, drag_type: u8, stack: &ItemStack) 
 /// `BundleItem` (the stack is one of the `#bundles` items).
 fn is_bundle_item(stack: &ItemStack) -> bool {
     !stack.is_empty()
-        && pumpkin_data::tag::Item::MINECRAFT_BUNDLES.1.contains(&stack.item.id)
+        && pumpkin_data::tag::Item::MINECRAFT_BUNDLES.contains(stack.item.id)
         && stack.get_data_component::<BundleContentsImpl>().is_some()
 }
 

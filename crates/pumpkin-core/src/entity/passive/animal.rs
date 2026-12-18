@@ -161,7 +161,7 @@ fn find_color_mix_in_recipes(
 ) -> Option<DyeColor> {
     let dye_items = |color: DyeColor| {
         tag::Item::C_DYES
-            .1
+            .ids()
             .iter()
             .filter_map(|id| Item::from_id(*id))
             .filter(move |item| get_dye_color_from_item(item) == Some(color.id()))

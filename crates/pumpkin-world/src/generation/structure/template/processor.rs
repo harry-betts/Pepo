@@ -1285,7 +1285,7 @@ fn convert_static_rule_test(rule: &StaticRuleTest) -> RuleTest {
             },
             probability: *probability,
         },
-        StaticRuleTest::TagMatch(tag) => RuleTest::TagMatch(BlockTagFilter::Static(tag.1)),
+        StaticRuleTest::TagMatch(tag) => RuleTest::TagMatch(BlockTagFilter::Static(tag.ids())),
     }
 }
 
@@ -1371,7 +1371,7 @@ impl StructureProcessor {
                 integrity: *integrity,
                 rottable_blocks: rottable_blocks.as_ref().map(|r| match r {
                     StaticRottableBlocks::Tag(t) => {
-                        RottableBlocks::Tag(BlockTagFilter::Static(t.1))
+                        RottableBlocks::Tag(BlockTagFilter::Static(t.ids()))
                     }
                     StaticRottableBlocks::Block(b) => RottableBlocks::Block(*b),
                     StaticRottableBlocks::List(l) => RottableBlocks::List(l.to_vec()),
@@ -1403,7 +1403,7 @@ impl StructureProcessor {
                 offset: *offset,
             },
             StaticProcessor::ProtectedBlocks(tag) => {
-                Self::ProtectedBlocks(BlockTagFilter::Static(tag.1))
+                Self::ProtectedBlocks(BlockTagFilter::Static(tag.ids()))
             }
             StaticProcessor::BlackstoneReplace => Self::BlackstoneReplace,
             StaticProcessor::JigsawReplacement => Self::JigsawReplacement,

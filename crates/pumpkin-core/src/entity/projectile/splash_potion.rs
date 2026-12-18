@@ -67,8 +67,8 @@ impl SplashPotionEntity {
         else {
             return false;
         };
-        let (names, ids) = pumpkin_data::tag::Potion::MINECRAFT_HURTS_WATER_SENSITIVE_ENTITIES;
-        names.contains(&potion.name) || ids.contains(&u16::from(potion.id))
+        let tag = pumpkin_data::tag::Potion::MINECRAFT_HURTS_WATER_SENSITIVE_ENTITIES;
+        tag.names().contains(&potion.name) || tag.contains(u16::from(potion.id))
     }
 }
 

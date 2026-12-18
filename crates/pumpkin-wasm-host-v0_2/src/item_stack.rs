@@ -101,7 +101,7 @@ impl ItemStackInterfaceHost for PluginHostState {
         Ok(
             pumpkin_data::tag::get_latest_map(pumpkin_data::tag::RegistryKey::Item)
                 .entries()
-                .filter(|(_, tag)| tag.1.contains(&item_id))
+                .filter(|(_, tag)| tag.ids().contains(&item_id))
                 .map(|(name, _)| (*name).to_string())
                 .collect(),
         )
@@ -289,7 +289,7 @@ impl HostItemStackWithStore<PluginHostState> for HasSelf<PluginHostState> {
         Ok(
             pumpkin_data::tag::get_latest_map(pumpkin_data::tag::RegistryKey::Item)
                 .entries()
-                .filter(|(_, tag)| tag.1.contains(&item_id))
+                .filter(|(_, tag)| tag.ids().contains(&item_id))
                 .map(|(name, _)| (*name).to_string())
                 .collect(),
         )

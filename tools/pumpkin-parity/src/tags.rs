@@ -11,7 +11,7 @@ pub fn run(out: &mut impl Write) {
         };
         let reg = format!("{key:?}");
         for (name, tag) in map.entries() {
-            let ids: String = tag.1.iter().map(|i| format!("{i},")).collect();
+            let ids: String = tag.ids().iter().map(|i| format!("{i},")).collect();
             lines.push(format!("{reg}|{name}|{ids}"));
         }
     }

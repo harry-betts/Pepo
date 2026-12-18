@@ -81,14 +81,14 @@ impl ClientPacket for CUpdateTags<'_> {
                 p.write_string_bounded(key, u16::MAX as usize)?;
                 if let Some(t) = old_tables {
                     let ids: Vec<u16> = values
-                        .1
+                        .ids()
                         .iter()
                         .filter_map(|&id| crate::java::multiversion::tag_entry(t, registry_key, id))
                         .collect();
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 } else {
                     let ids =
-                        crate::java::multiversion::current_tag_ids(*version, registry_key, values.1);
+                        crate::java::multiversion::current_tag_ids(*version, registry_key, values.ids());
                     p.write_list(&ids, |p, &id| p.write_var_int(&VarInt::from(id)))?;
                 }
             }

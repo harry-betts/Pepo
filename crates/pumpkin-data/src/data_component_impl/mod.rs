@@ -577,7 +577,7 @@ impl std::hash::Hash for EntityTypeOrTag {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         match self {
             Self::Tag(tag) => {
-                for x in tag.0 {
+                for x in tag.static_names {
                     x.hash(state);
                 }
             }

@@ -93,7 +93,7 @@ impl GameEventListener for SculkSensorBlockEntity {
             event,
             context,
             source_position,
-            tag::GameEvent::MINECRAFT_VIBRATIONS.0,
+            tag::GameEvent::MINECRAFT_VIBRATIONS.names(),
             true,
             || {
                 SculkSensorBlock::can_receive_vibration(

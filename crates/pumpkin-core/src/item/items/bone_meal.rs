@@ -96,13 +96,13 @@ impl BoneMealItem {
             {
                 let horizontal = face.to_horizontal_facing();
                 if i == 0 && horizontal.is_some() {
-                    if let Some(coral) = random_block_of(tag::Block::MINECRAFT_WALL_CORALS.1) {
+                    if let Some(coral) = random_block_of(tag::Block::MINECRAFT_WALL_CORALS.ids()) {
                         block = coral;
                         wall_facing = horizontal;
                     }
                 } else if random.random_range(0..4) == 0
                     && let Some(plant) =
-                        random_block_of(tag::Block::MINECRAFT_UNDERWATER_BONEMEALS.1)
+                        random_block_of(tag::Block::MINECRAFT_UNDERWATER_BONEMEALS.ids())
                 {
                     block = plant;
                     state_id = block.default_state.id;
