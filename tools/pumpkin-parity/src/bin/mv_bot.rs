@@ -260,6 +260,10 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
         }
         p.push(1); // on ground
         bot.send("move_player_pos", p).await?;
+        if bot.protocol >= 777 {
+            // 26.3 kicks a second position packet until the client reports the end of its tick
+            bot.send("client_tick_end", Vec::new()).await?;
+        }
         bot.pump_for(Duration::from_millis(100)).await?;
     }
     let (bx, by, bz) = ((x0 + 2.0).floor() as i32, y0.floor() as i32, z0.floor() as i32);

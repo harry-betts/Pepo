@@ -111,12 +111,9 @@ class Client:
                         self.send("player_loaded")
                     # Like a real client, report the position it now stands at: vanilla moves the player's chunk
                     # tracking (and so sends the chunks around a teleport target) only from client movement.
-                    if self.protocol >= 777:     # 26.3 kicks a second position packet in the same server tick
-                        wait = getattr(self, "_last_pos", 0.0) + 0.06 - time.time()
-                        if wait > 0:
-                            time.sleep(wait)
-                        self._last_pos = time.time()
                     self.send("move_player_pos_rot", W().f64(x).f64(y).f64(z).f32(0.0).f32(0.0).u8(0).bytes())
+                    if self.protocol >= 777:     # 26.3 kicks a second position packet until the client ends its tick
+                        self.send("client_tick_end")
                 elif name == "chunk_batch_finished":
                     self.send("chunk_batch_received", W().f32(25.0).bytes())
         except Exception as e:  # noqa: BLE001
