@@ -8,6 +8,7 @@ use pumpkin_data::HorizontalFacingExt;
 use pumpkin_data::block_properties::{ChestLikeProperties, ChestType, HorizontalFacing};
 use pumpkin_data::entity::EntityPose;
 use pumpkin_data::sound::Sound;
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockDirection, translation};
 use pumpkin_inventory::Inventory;
 use pumpkin_inventory::double::DoubleInventory;
@@ -360,7 +361,65 @@ fn broken_chest_impl(args: &BrokenArgs<'_>) {
     }
 }
 
-/// Vanilla `ChestBlock.updateShape`: a half pairs with / unpairs from an adjacent chest of the same block.
+/// Vanilla `chestCanConnectTo`: a chest pairs with a chest of its own block; copper chests pair with any copper chest
+/// (`CopperChestBlock.chestCanConnectTo`, whatever the oxidation or wax).
+fn chest_can_connect(block: &Block, other: &Block) -> bool {
+    if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_COPPER_CHESTS) {
+        other.has_tag(&pumpkin_data::tag::Block::MINECRAFT_COPPER_CHESTS)
+    } else {
+        other == block
+    }
+}
+
+/// Vanilla `CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks`: of a double copper chest half and its partner, the block
+/// of the least oxidized one (a waxed and an unwaxed chest compare by their unwaxed blocks), with the half's own properties.
+pub(crate) fn least_oxidized_connected_chest<'a>(
+    world: &World,
+    block: &'a Block,
+    state_id: BlockStateId,
+    pos: &BlockPos,
+) -> BlockStateId {
+    let props = ChestLikeProperties::from_state_id(state_id);
+    if props.r#type == ChestType::Single {
+        return state_id;
+    }
+    let connected = match props.r#type {
+        ChestType::Left => props.facing.rotate_clockwise(),
+        _ => props.facing.rotate_counter_clockwise(),
+    };
+    let neighbor = world.get_block(&pos.offset(connected.to_offset()));
+    if !chest_can_connect(block, neighbor) {
+        return state_id;
+    }
+    let waxed = |b: &Block| b.name.starts_with("waxed_");
+    let unwax = |b: &'a Block| -> &'a Block {
+        b.name
+            .strip_prefix("waxed_")
+            .and_then(Block::from_name)
+            .unwrap_or(b)
+    };
+    let rank = |b: &Block| -> u8 {
+        let name = b.name.strip_prefix("waxed_").unwrap_or(b.name);
+        if name.starts_with("exposed") {
+            1
+        } else if name.starts_with("weathered") {
+            2
+        } else if name.starts_with("oxidized") {
+            3
+        } else {
+            0
+        }
+    };
+    let (mut own, mut other) = (block, neighbor);
+    if waxed(own) != waxed(other) {
+        own = unwax(own);
+        other = unwax(other);
+    }
+    let least = if rank(own) <= rank(other) { own } else { other };
+    least.with_properties_of(block, state_id)
+}
+
+/// Vanilla `ChestBlock.updateShape`: a half pairs with / unpairs from an adjacent chest it can connect to.
 fn chest_update_shape(args: &GetStateForNeighborUpdateArgs<'_>) -> BlockStateId {
     let mut props = ChestLikeProperties::from_state_id(args.state_id);
     if props.waterlogged {
@@ -376,7 +435,7 @@ fn chest_update_shape(args: &GetStateForNeighborUpdateArgs<'_>) -> BlockStateId 
         _ => p.facing.rotate_counter_clockwise().to_block_direction(),
     };
     let horizontal = !matches!(args.direction, BlockDirection::Up | BlockDirection::Down);
-    if args.neighbor_state_id.to_block() == args.block && horizontal {
+    if chest_can_connect(args.block, args.neighbor_state_id.to_block()) && horizontal {
         let neighbor = ChestLikeProperties::from_state_id(args.neighbor_state_id);
         if props.r#type == ChestType::Single
             && neighbor.r#type != ChestType::Single
@@ -401,11 +460,27 @@ impl BlockBehaviour for ChestBlock {
         &self,
         args: GetStateForNeighborUpdateArgs<'_>,
     ) -> BlockStateId {
-        chest_update_shape(&args)
+        // vanilla `CopperChestBlock.updateShape`: a half that just paired takes the block of the chest it joined
+        let result = chest_update_shape(&args);
+        let props = ChestLikeProperties::from_state_id(result);
+        let neighbor = args.neighbor_state_id.to_block();
+        let connected = match props.r#type {
+            ChestType::Left => props.facing.rotate_clockwise(),
+            _ => props.facing.rotate_counter_clockwise(),
+        };
+        if chest_can_connect(args.block, neighbor)
+            && props.r#type != ChestType::Single
+            && connected.to_block_direction() == args.direction
+        {
+            return neighbor.with_properties_of(args.block, result);
+        }
+        result
     }
 
     fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
-        on_place_chest_impl(&args)
+        // vanilla `getStateForPlacement` ends with `getLeastOxidizedChestOfConnectedBlocks`
+        let state_id = on_place_chest_impl(&args);
+        least_oxidized_connected_chest(args.world, args.block, state_id, args.position)
     }
 
     fn on_synced_block_event(&self, args: OnSyncedBlockEventArgs<'_>) -> bool {
@@ -668,7 +743,7 @@ fn compute_chest_props(
         let (clicked_block, clicked_block_state) =
             world.get_block_and_state_id(&block_pos.offset(face.to_offset()));
 
-        if clicked_block == block {
+        if chest_can_connect(block, clicked_block) {
             let clicked_props = ChestLikeProperties::from_state_id(clicked_block_state);
 
             if clicked_props.r#type != ChestType::Single {
@@ -723,7 +798,7 @@ fn get_chest_properties_if_can_connect(
     let (neighbor_block, neighbor_block_state) =
         world.get_block_and_state_id(&block_pos.offset(direction.to_offset()));
 
-    if neighbor_block != block {
+    if !chest_can_connect(block, neighbor_block) {
         return None;
     }
 
