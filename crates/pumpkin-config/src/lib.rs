@@ -217,6 +217,10 @@ pub struct BasicConfiguration {
     pub default_level_name: String,
     /// Whether chat messages should be signed or not.
     pub allow_chat_reports: bool,
+    /// Vanilla `enforce-secure-profile`: sent as `enforcesSecureChat` (login and status) when `allow_chat_reports` is on.
+    /// With reports off the flag is always sent as true (it hides the client's "can't be verified" popup).
+    #[serde(alias = "enforce-secure-profile")]
+    pub enforce_secure_profile: bool,
     /// Whether to enable the whitelist.
     pub white_list: bool,
     /// Whether to enforce the whitelist.
@@ -277,6 +281,7 @@ impl Default for BasicConfiguration {
             favicon_path: None,
             default_level_name: "world".to_string(),
             allow_chat_reports: false,
+            enforce_secure_profile: true,
             white_list: false,
             enforce_whitelist: false,
             accepts_transfers: false,

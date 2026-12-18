@@ -303,19 +303,44 @@ class OnlineBot(Bot):
     profile_name = None
 
     def _handle(self, pid, payload):
-        if self.state == "login" and CB_NAME["login"].get(pid) == "hello":
+        name = CB_NAME["login"].get(pid) if self.state == "login" else None
+        if name == "hello":
+            # 26.4: the `key` packet carries a salt, the server id and an X25519 public key; the answer is our key and an HMAC
             b = Buf(payload)
-            sid = b.string()
+            salt = struct.unpack(">q", b.take(8))[0]
+            b.string()
             pub = b.take(b.varint())
-            tok = b.take(b.varint())
-            secret = os.urandom(16)
-            self.stub.joined[self.name] = server_hash(sid, secret, pub)
+            auth = b.u8()
+            client_key, signature, digest, dec, enc = kex(pub, salt, PROTOCOL, self.name, bool(auth), os.urandom(32))
+            self.stub.joined[self.name] = digest
             self.stub.profiles[self.name] = (uuid_hex(self.name), self.profile_name or self.name, [])
-            es, et = rsa_encrypt(pub, secret), rsa_encrypt(pub, tok)
-            self.f.write(SB["login"]["key"], vi(len(es)) + es + vi(len(et)) + et)
-            self.f.sock = EncSock(self.f.sock, secret)
+            self._kex_ciphers = (enc, dec)
+            self.f.write(SB["login"]["key"], vi(len(client_key)) + client_key + signature)
+            return
+        if name == "apply_options":
+            self.f.write(SB["login"]["options_applied"], b"")
+            if payload[0] & FLAG_ENCRYPTION:
+                (ek, eiv), (dk, div) = self._kex_ciphers
+                self.f.sock = KexSock(self.f.sock, Cfb8(ek, True, eiv), Cfb8(dk, False, div))
             return
         super()._handle(pid, payload)
+
+
+class KexSock:
+    """A socket whose bytes go through the two AES-128-CFB8 streams of the 26.4 key exchange."""
+
+    def __init__(self, sock, enc, dec):
+        self.s, self.e, self.d = sock, enc, dec
+
+    def sendall(self, b):
+        self.s.sendall(self.e.update(b))
+
+    def recv(self, n):
+        d = self.s.recv(n)
+        return self.d.update(d) if d else d
+
+    def __getattr__(self, k):
+        return getattr(self.s, k)
 
 
 # ----------------------------------------------------------------------------------------------- the fake session server

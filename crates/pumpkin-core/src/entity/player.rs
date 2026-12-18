@@ -590,6 +590,10 @@ pub enum SpamType {
 /// Center chunk and levels of the view and simulation tickets a player holds.
 pub type HeldChunkTickets = (Vector2<i32>, Option<i8>, Option<i8>);
 
+/// Verified signed `message` arguments of a command: name -> (typed text, signed message).
+pub type SignedCommandArguments =
+    rustc_hash::FxHashMap<String, (String, crate::net::chat::PlayerChatMessage)>;
+
 #[repr(C)]
 pub struct Player {
     /// The underlying living entity object that represents the player.
@@ -706,6 +710,9 @@ pub struct Player {
     /// and sets this flag instead: observers got the removal, level queries (box, nearby, `@e`) skip the player until
     /// the respawn clears it (D80).
     pub removed_from_level: AtomicBool,
+    /// Vanilla `CommandSigningContext.SignedArguments`: the verified signed `message` arguments (name -> typed text and
+    /// message) of the `chat_command_signed` packet being executed; empty outside of it.
+    pub signed_command_arguments: Mutex<Option<SignedCommandArguments>>,
     pub last_sent_food: AtomicU8,
     pub last_food_saturation: AtomicBool,
     /// The player's permission level.
@@ -1121,6 +1128,7 @@ impl Player {
                 AtomicI32::new(i32::MIN),
             ],
             removed_from_level: AtomicBool::new(false),
+            signed_command_arguments: Mutex::new(None),
             last_sent_food: AtomicU8::new(0),
             last_food_saturation: AtomicBool::new(true),
             subscribed_debug_sample: AtomicBool::new(false),

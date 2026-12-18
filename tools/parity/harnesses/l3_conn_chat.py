@@ -18,6 +18,9 @@ CASES (each in a fresh pair of logins; recorded: the observer's `player_chat` pa
   cert_forged           the session key's certificate is signed by another key
   no_session_unsigned   no session at all, an unsigned chat packet
   signed_command        `msg <observer> hi` as `chat_command_signed` with one argument signature
+  signed_command_then_chat  the same, then a signed chat message (message index 1: the chain advanced over the command argument)
+  command_bad_signature / command_no_signature  a flipped argument signature / none at all
+  signed_me / signed_me_then_command  `me waves` signed (broadcast with the emote chat type), then a signed `msg`
 
 Run: python3 tools/parity/parity.py l3_conn_chat   (vanilla cached by jar + harness source, --fresh reruns)"""
 import base64
@@ -201,11 +204,30 @@ def case(keys, stub, port, mode):
             send_chat(keys, a, "playerA", "hello", 0, T0)
         elif mode == "no_session_unsigned":
             send_chat(keys, a, "playerA", "hello", 0, T0, sign=False)
-        elif mode == "signed_command":
-            cmd = "msg Sb hi"
-            sig = keys.sign("playerA", "sha256", body_bytes(0, "Sa", "hi", T0, SALT, []))
-            w = W().string(cmd).i64(T0).i64(SALT).varint(1).string("message").raw(sig).varint(0).raw(b"\x00\x00\x00").u8(0)
+        elif mode in ("signed_command", "signed_command_then_chat", "command_bad_signature", "command_no_signature", "signed_me", "signed_me_then_command"):
+            cmd, arg = {"signed_me": ("me waves", "action"), "signed_me_then_command": ("me waves", "action")}.get(mode, ("msg Sb hi", "message"))
+            text = cmd.split(" ", 1)[1] if arg == "action" else "hi"
+            if mode == "signed_command_then_chat" or mode == "signed_me_then_command":
+                pass
+            sig = keys.sign("playerA", "sha256", body_bytes(0, "Sa", text, T0, SALT, []))
+            if mode == "command_bad_signature":
+                sig = bytes([sig[0] ^ 1]) + sig[1:]
+            w = W().string(cmd).i64(T0).i64(SALT)
+            if mode == "command_no_signature":
+                w.varint(0)
+            else:
+                w.varint(1).string(arg).raw(sig)
+            w.varint(0).raw(b"\x00\x00\x00").u8(0)
             a.send("chat_command_signed", w.bytes())
+            if mode == "signed_command_then_chat":
+                time.sleep(0.5)
+                send_chat(keys, a, "playerA", "after", 1, T0 + 1000)
+            elif mode == "signed_me_then_command":
+                time.sleep(0.5)
+                text2 = "again"
+                sig2 = keys.sign("playerA", "sha256", body_bytes(1, "Sa", text2, T0 + 1000, SALT, []))
+                w2 = W().string("msg Sb again").i64(T0 + 1000).i64(SALT).varint(1).string("message").raw(sig2).varint(0).raw(b"\x00\x00\x00").u8(0)
+                a.send("chat_command_signed", w2.bytes())
         time.sleep(2.5)
         r["observer_chats"] = [h for h in player_chats(b)]
         r["observer_other"] = [e[1] for e in b.log[n0:] if e[1] in ("system_chat", "disguised_chat")]
@@ -228,7 +250,8 @@ def case(keys, stub, port, mode):
 
 
 MODES = ["signed_one", "signed_two", "unsigned_with_session", "bad_signature", "index_skipped", "timestamp_old", "cert_expired", "cert_forged",
-         "no_session_unsigned", "signed_command"]
+         "no_session_unsigned", "signed_command", "signed_command_then_chat", "command_bad_signature", "command_no_signature", "signed_me",
+         "signed_me_then_command"]
 
 
 def run_side(lab, perf, kind, base, keys):
@@ -278,7 +301,7 @@ def run_side(lab, perf, kind, base, keys):
     return r
 
 
-DOCUMENTED = {"signed_command": "D249: signed command arguments are not relayed as signed chat"}
+DOCUMENTED = {}
 
 
 def conn09_signed_chat_matrix():

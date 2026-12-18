@@ -39,33 +39,7 @@ impl JavaClient {
         let decoded = match self.validate_chat_message(server, player, &chat_message) {
             Ok(decoded) => decoded,
             Err(err) => {
-                if let Some(key) = err.decode_failure_key() {
-                    // vanilla `ServerGamePacketListenerImpl.handleMessageDecodeFailure`: warn, tell the sender in red, drop the message
-                    let text = TextComponent::translate_cross(key, key, []);
-                    warn!(
-                        "Failed to update secure chat state for {}: '{}'",
-                        gameprofile.name,
-                        text.clone().get_text()
-                    );
-                    player.send_system_message(
-                        &text.color_named(pumpkin_util::text::color::NamedColor::Red),
-                    );
-                    return;
-                }
-                log_at_level!(
-                    err.severity(),
-                    "{} (uuid {}) {}",
-                    gameprofile.name,
-                    gameprofile.id,
-                    err
-                );
-                if err.is_kick() {
-                    if let Some(component) = err.kick_component() {
-                        self.kick(component).await;
-                    } else if let Some(reason) = err.client_kick_reason() {
-                        self.kick(TextComponent::text(reason)).await;
-                    }
-                }
+                self.report_chat_error(player, &err).await;
                 return;
             }
         };
@@ -127,6 +101,37 @@ impl JavaClient {
         }}
     }
 
+    /// Vanilla `handleMessageDecodeFailure` / the kicks of `handleChat`: a decode failure only tells the sender in red, other
+    /// errors are logged and may kick.
+    pub(super) async fn report_chat_error(&self, player: &Arc<Player>, err: &ChatError) {
+        let gameprofile = &player.gameprofile;
+        if let Some(key) = err.decode_failure_key() {
+            // vanilla `ServerGamePacketListenerImpl.handleMessageDecodeFailure`: warn, tell the sender in red, drop the message
+            let text = TextComponent::translate_cross(key, key, []);
+            warn!(
+                "Failed to update secure chat state for {}: '{}'",
+                gameprofile.name,
+                text.clone().get_text()
+            );
+            player.send_system_message(&text.color_named(pumpkin_util::text::color::NamedColor::Red));
+            return;
+        }
+        log_at_level!(
+            err.severity(),
+            "{} (uuid {}) {}",
+            gameprofile.name,
+            gameprofile.id,
+            err
+        );
+        if err.is_kick() {
+            if let Some(component) = err.kick_component() {
+                self.kick(component).await;
+            } else if let Some(reason) = err.client_kick_reason() {
+                self.kick(TextComponent::text(reason)).await;
+            }
+        }
+    }
+
     /// Vanilla `tryHandleChat`: a client with chat hidden may not chat or run commands.
     pub(super) fn refuses_hidden_chat(&self, player: &Player) -> bool {
         if !matches!(player.config.load().chat_mode, ChatMode::Hidden) {
@@ -173,62 +178,88 @@ impl JavaClient {
         };
         // These checks are only run in secure chat mode
         if server.basic_config.allow_chat_reports {
-            let offset = chat_message.message_count.0;
-            if offset < 0 {
-                return Err(ChatError::ChatValidationFailed);
-            }
+            decoded.last_seen = Self::apply_last_seen(
+                player,
+                chat_message.message_count.0,
+                chat_message.acknowledged,
+                chat_message.checksum,
+            )?;
 
-            {
-                let mut cache = player
-                    .signature_cache
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if !chat_message.acknowledged.is_empty() {
-                    match cache
-                        .last_seen_validator
-                        .apply_update(offset as usize, chat_message.acknowledged)
-                    {
-                        Ok(seen) => decoded.last_seen = seen,
-                        Err(_) => return Err(ChatError::ChatValidationFailed),
-                    }
-                } else if cache
-                    .last_seen_validator
-                    .apply_offset(offset as usize)
-                    .is_err()
-                {
-                    return Err(ChatError::ChatValidationFailed);
-                }
-
-                if cache.last_seen_validator.tracked_messages_count() > 4096 {
-                    return Err(ChatError::TooManyPendingChats);
-                }
-            }
-
-            // Validate previous signature checksum (new in 1.21.5)
-            // The client can bypass this check by sending 0
-            if chat_message.checksum != 0 {
-                let checksum = polynomial_rolling_hash(
-                    player
-                        .signature_cache
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .last_seen
-                        .as_ref(),
-                );
-                if checksum != chat_message.checksum {
-                    return Err(ChatError::ChatValidationFailed);
-                }
-            }
-
-            decoded.index = Self::decode_signed_chain(player, chat_message, &decoded.last_seen)?;
+            decoded.index = Self::decode_signed_chain(
+                player,
+                chat_message.message,
+                chat_message.timestamp,
+                chat_message.salt,
+                chat_message.signature,
+                &decoded.last_seen,
+            )?;
         }
         Ok(decoded)
     }
 
-    /// Vanilla `SignedMessageChain.Decoder.unpack` of a player's chat session: returns the message index of the verified message.
-    fn decode_signed_chain(
+    /// The `lastSeenMessages` update of a chat or command packet (`ServerGamePacketListenerImpl.unpackAndApplyLastSeen`,
+    /// the checksum is the 1.21.5 addition): returns the signatures the sender acknowledged.
+    pub(super) fn apply_last_seen(
         player: &Arc<Player>,
-        chat_message: &SChatMessage<'_>,
+        offset: i32,
+        acknowledged: &[u8],
+        checksum_in: u8,
+    ) -> Result<Vec<Box<[u8]>>, ChatError> {
+        let mut last_seen = Vec::new();
+        if offset < 0 {
+            return Err(ChatError::ChatValidationFailed);
+        }
+        {
+            let mut cache = player
+                .signature_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !acknowledged.is_empty() {
+                match cache
+                    .last_seen_validator
+                    .apply_update(offset as usize, acknowledged)
+                {
+                    Ok(seen) => last_seen = seen,
+                    Err(_) => return Err(ChatError::ChatValidationFailed),
+                }
+            } else if cache
+                .last_seen_validator
+                .apply_offset(offset as usize)
+                .is_err()
+            {
+                return Err(ChatError::ChatValidationFailed);
+            }
+
+            if cache.last_seen_validator.tracked_messages_count() > 4096 {
+                return Err(ChatError::TooManyPendingChats);
+            }
+        }
+
+        // Validate previous signature checksum (new in 1.21.5)
+        // The client can bypass this check by sending 0
+        if checksum_in != 0 {
+            let checksum = polynomial_rolling_hash(
+                player
+                    .signature_cache
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .last_seen
+                    .as_ref(),
+            );
+            if checksum != checksum_in {
+                return Err(ChatError::ChatValidationFailed);
+            }
+        }
+        Ok(last_seen)
+    }
+
+    /// Vanilla `SignedMessageChain.Decoder.unpack` of a player's chat session: returns the message index of the verified message.
+    pub(super) fn decode_signed_chain(
+        player: &Arc<Player>,
+        message: &str,
+        timestamp: i64,
+        salt: i64,
+        signature: Option<&[u8]>,
         last_seen: &[Box<[u8]>],
     ) -> Result<i32, ChatError> {
         let mut session = player
@@ -238,9 +269,7 @@ impl JavaClient {
         let Some(key) = session.verifying_key.clone() else {
             return Err(ChatError::MissingProfileKey);
         };
-        let Some(signature) = chat_message
-            .signature
-            .and_then(|s| RsaPkcs1v15Signature::try_from(s).ok())
+        let Some(signature) = signature.and_then(|s| RsaPkcs1v15Signature::try_from(s).ok())
         else {
             return Err(ChatError::MissingProfileKey);
         };
@@ -254,23 +283,23 @@ impl JavaClient {
         if session.chain_broken {
             return Err(ChatError::ChainBroken);
         }
-        if chat_message.timestamp < session.last_timestamp {
+        if timestamp < session.last_timestamp {
             session.chain_broken = true;
             return Err(ChatError::OutOfOrderChat);
         }
-        session.last_timestamp = chat_message.timestamp;
+        session.last_timestamp = timestamp;
 
         // `PlayerChatMessage.updateSignature`: int 1, the message link (sender, session, index), the body (salt, seconds, content, last seen)
         let mut signable =
-            Vec::with_capacity(96 + chat_message.message.len() + last_seen.len() * 256);
+            Vec::with_capacity(96 + message.len() + last_seen.len() * 256);
         signable.extend_from_slice(&1i32.to_be_bytes());
         signable.extend_from_slice(player.gameprofile.id.as_bytes());
         signable.extend_from_slice(session.session_id.as_bytes());
         signable.extend_from_slice(&session.messages_sent.to_be_bytes());
-        signable.extend_from_slice(&chat_message.salt.to_be_bytes());
-        signable.extend_from_slice(&(chat_message.timestamp.div_euclid(1000)).to_be_bytes());
-        signable.extend_from_slice(&(chat_message.message.len() as i32).to_be_bytes());
-        signable.extend_from_slice(chat_message.message.as_bytes());
+        signable.extend_from_slice(&salt.to_be_bytes());
+        signable.extend_from_slice(&(timestamp.div_euclid(1000)).to_be_bytes());
+        signable.extend_from_slice(&(message.len() as i32).to_be_bytes());
+        signable.extend_from_slice(message.as_bytes());
         signable.extend_from_slice(&(last_seen.len() as i32).to_be_bytes());
         for seen in last_seen {
             signable.extend_from_slice(seen);
