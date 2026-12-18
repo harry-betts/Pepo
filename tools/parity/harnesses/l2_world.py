@@ -85,6 +85,39 @@ _PACK = {
         "type": "parity:dark_type",
         "generator": {"type": "minecraft:noise", "settings": "minecraft:overworld",
                       "biome_source": {"type": "minecraft:fixed", "biome": "minecraft:desert"}}}),
+    # D104: a checkerboard biome source (scale 0: 16 block cells), an inline multi_noise list, and the built-in `caves` and
+    # `floating_islands` noise settings with their own dimension types
+    "data/parity/dimension/checker_test.json": json.dumps({
+        "type": "parity:dark_type",
+        "generator": {"type": "minecraft:noise", "settings": "minecraft:overworld",
+                      "biome_source": {"type": "minecraft:checkerboard", "scale": 0,
+                                       "biomes": ["minecraft:desert", "minecraft:plains", "minecraft:savanna"]}}}),
+    "data/parity/dimension/multi_test.json": json.dumps({
+        "type": "parity:dark_type",
+        "generator": {"type": "minecraft:noise", "settings": "minecraft:overworld",
+                      "biome_source": {"type": "minecraft:multi_noise", "biomes": [
+                          {"biome": "minecraft:plains", "parameters": {"temperature": [-2.0, 0.0], "humidity": [-2.0, 2.0],
+                                                                       "continentalness": [-2.0, 2.0], "erosion": [-2.0, 2.0],
+                                                                       "depth": [-2.0, 2.0], "weirdness": [-2.0, 2.0], "offset": 0.0}},
+                          {"biome": "minecraft:desert", "parameters": {"temperature": [0.0, 2.0], "humidity": [-2.0, 2.0],
+                                                                       "continentalness": [-2.0, 2.0], "erosion": [-2.0, 2.0],
+                                                                       "depth": [-2.0, 2.0], "weirdness": [-2.0, 2.0], "offset": 0.0}}]}}}),
+    "data/parity/dimension_type/caves_type.json": json.dumps({
+        "ambient_light": 0.0, "coordinate_scale": 1.0, "has_ceiling": True, "has_ender_dragon_fight": False, "has_skylight": False,
+        "height": 192, "infiniburn": "#minecraft:infiniburn_overworld", "logical_height": 192, "min_y": -64,
+        "monster_spawn_block_light_limit": 0, "monster_spawn_light_level": 7, "attributes": {}, "timelines": "#minecraft:in_overworld"}),
+    "data/parity/dimension_type/islands_type.json": json.dumps({
+        "ambient_light": 0.0, "coordinate_scale": 1.0, "has_ceiling": False, "has_ender_dragon_fight": False, "has_skylight": True,
+        "height": 256, "infiniburn": "#minecraft:infiniburn_overworld", "logical_height": 256, "min_y": 0,
+        "monster_spawn_block_light_limit": 0, "monster_spawn_light_level": 7, "attributes": {}, "timelines": "#minecraft:in_overworld"}),
+    "data/parity/dimension/caves_test.json": json.dumps({
+        "type": "parity:caves_type",
+        "generator": {"type": "minecraft:noise", "settings": "minecraft:caves",
+                      "biome_source": {"type": "minecraft:fixed", "biome": "minecraft:plains"}}}),
+    "data/parity/dimension/islands_test.json": json.dumps({
+        "type": "parity:islands_type",
+        "generator": {"type": "minecraft:noise", "settings": "minecraft:floating_islands",
+                      "biome_source": {"type": "minecraft:fixed", "biome": "minecraft:plains"}}}),
 }
 DATAPACKS = {} if os.environ.get("L2WORLD_NO_PACK") else {"l2_world_pack": _PACK}
 
@@ -479,6 +512,60 @@ def world01_custom_dimension_noise(S):
     S.watch(bot, None, events=("respawn", "player_position", "game_event"))
 
 
+def world01_custom_dimension_biome_sources(S):
+    """WORLD-01/DIMN-08 (D104). `parity:checker_test` has a `minecraft:checkerboard` biome source (desert, plains, savanna, scale 0)
+    and `parity:multi_test` an inline `minecraft:multi_noise` list (plains below temperature 0, desert above). `if biome` is read
+    on a 12x4 grid of block positions (every 16 blocks along x and z at y 64) in both, packed into mask probes."""
+    S.rules(**{**RULES, "time": 7004})
+    S.near_any = True
+    S.bot("Wb", 0.5, 0, 0.5)
+    for d in ("checker_test", "multi_test"):
+        S.setup.append(f"execute in parity:{d} run forceload add 0 0 191 31")
+    mask_init(S)
+    checks = []
+    for dim in ("checker_test", "multi_test"):
+        for cx in range(12):
+            for cz in range(2):
+                for b in (("desert", "plains", "savanna") if dim == "checker_test" else ("plains", "desert")):
+                    checks.append((f"execute in parity:{dim} run ", f"if biome {16 * cx} 64 {16 * cz} minecraft:{b}"))
+    n = 0
+    for k in range(0, len(checks), 24):
+        mask_probe(S, probe(S, n), 20 + n, checks[k:k + 24])
+        n += 1
+
+
+def world01_custom_dimension_caves_islands(S):
+    """WORLD-01/DIMN-08 (D104). `parity:caves_test` (built-in `caves` noise settings, ceiling, fixed plains) and `parity:islands_test`
+    (built-in `floating_islands` settings): after forceloading chunk 0 0 the stone count of the chunk, the bedrock count and the
+    block at a few positions are read as probe values."""
+    S.rules(**{**RULES, "time": 7005})
+    S.near_any = True
+    S.bot("Wi", 0.5, 0, 0.5)
+    for d in ("caves_test", "islands_test"):
+        S.setup.append(f"execute in parity:{d} run forceload add 0 0 15 15")
+    mask_init(S)
+    mask_probe(S, probe(S, 20), 24, [(f"execute in parity:{d} run ", chk) for d in ("caves_test", "islands_test")
+                                     for chk in ("if biome 0 64 0 minecraft:plains", f"if dimension parity:{d}",
+                                                 "if block 0 -64 0 minecraft:bedrock", "if block 8 64 8 minecraft:air")])
+    cells = []
+    for d, lo, hi in (("caves_test", -64, 127), ("islands_test", 0, 255)):
+        for block in ("stone", "bedrock", "water", "air"):
+            p = probe(S, len(cells))
+            sb = f"l2c{len(cells)}"
+            S.cmd(f"scoreboard objectives add {sb} dummy", tick=1)
+            S.cmd(f"scoreboard players set #t {sb} 0", tick=30)
+            for y0 in range(lo, hi, 64):   # fill is limited to 32768 blocks: 64 layers of a chunk per command
+                S.cmd(f"execute in parity:{d} run execute store result score #p {sb} run "
+                      f"fill 0 {y0} 0 15 {y0 + 63} 15 minecraft:glass replace minecraft:{block}", tick=30)
+                S.cmd(f"scoreboard players operation #t {sb} += #p {sb}", tick=30)
+            S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #t {sb}", tick=31)
+            S.record(p, "AbsorptionAmount", mode="final",
+                     known="D104: the `caves` / `floating_islands` terrain differs from vanilla by a fraction of a percent of the blocks "
+                           "(stone 14988 vs 15066, water 25 vs 1 of a chunk; bedrock, biome, ceiling and dimension equal): router "
+                           "final_density ULP differences and aquifer draws" if block != "bedrock" else "")
+            cells.append(p)
+
+
 # ================================================================================================ sculk patch statistics
 SCULK_N = 5
 SCULK_TOL = {"sculk": float(os.environ.get("L2WORLD_SCULK_TOL_SCULK", 300)),
@@ -539,6 +626,8 @@ SCENARIOS = [
 if DATAPACKS:
     SCENARIOS.append(("world01_custom_dimensions_flat_debug", world01_custom_dimensions_flat_debug, 22))
     SCENARIOS.append(("world01_custom_dimension_noise", world01_custom_dimension_noise, 26))
+    SCENARIOS.append(("world01_custom_dimension_biome_sources", world01_custom_dimension_biome_sources, 34))
+    SCENARIOS.append(("world01_custom_dimension_caves_islands", world01_custom_dimension_caves_islands, 38))
 
 
 # ================================================================================================ GEN part

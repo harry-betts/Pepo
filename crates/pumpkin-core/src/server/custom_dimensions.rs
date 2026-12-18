@@ -45,14 +45,15 @@ const BUILT_IN_LEVELS: [&str; 3] = [
     "minecraft:the_end",
 ];
 
-/// Noise settings references with both a `NoiseSettings` and a `BaseNoiseRouters` entry (`caves` and
-/// `floating_islands` have settings but no router, so they would run on the wrong router).
-const SUPPORTED_NOISE_SETTINGS: [&str; 5] = [
+/// Noise settings references with a `NoiseSettings`, a `BaseNoiseRouters` and a surface rule entry.
+const SUPPORTED_NOISE_SETTINGS: [&str; 7] = [
     "minecraft:overworld",
     "minecraft:large_biomes",
     "minecraft:amplified",
     "minecraft:nether",
     "minecraft:end",
+    "minecraft:caves",
+    "minecraft:floating_islands",
 ];
 
 fn full_id(id: &str) -> String {
@@ -234,7 +235,11 @@ fn generator_supported(generator: &Generator) -> bool {
                     if SUPPORTED_NOISE_SETTINGS.contains(&full_id(name).as_str())
             );
             let biomes_ok = match &generator.biome_source {
-                Some(BiomeSource::WithPreset { .. } | BiomeSource::Fixed { .. }) => true,
+                Some(
+                    BiomeSource::WithPreset { .. }
+                    | BiomeSource::Fixed { .. }
+                    | BiomeSource::Inline { .. },
+                ) => true,
                 Some(BiomeSource::Simple { biome_type }) => {
                     full_id(biome_type) == "minecraft:the_end"
                 }

@@ -33775,6 +33775,222 @@ pub const END_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
         vein_gap: 0usize,
     },
 };
+pub const CAVES_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
+    noise: BaseNoiseRouter {
+        full_component_stack: &[
+            BaseNoiseFunctionComponent::Constant { value: 0f32 },
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: -72i32,
+                    to_coordinate: -40i32,
+                    from_value: 0f32,
+                    to_value: 1f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 2.5f32 },
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: 104i32,
+                    to_coordinate: 128i32,
+                    from_value: 1f32,
+                    to_value: 0f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 0.9375f32 },
+            BaseNoiseFunctionComponent::InterpolatedNoiseSampler {
+                data: &InterpolatedNoiseSamplerData {
+                    xz_scale: 0.25f64,
+                    y_scale: 0.375f64,
+                    xz_factor: 80f64,
+                    y_factor: 60f64,
+                    smear_scale_multiplier: 8f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Lerp {
+                alpha_index: 3usize,
+                first_index: 4usize,
+                second_index: 5usize,
+            },
+            BaseNoiseFunctionComponent::Lerp {
+                alpha_index: 1usize,
+                first_index: 2usize,
+                second_index: 6usize,
+            },
+            BaseNoiseFunctionComponent::BlendDensity {
+                input_index: 7usize,
+            },
+            BaseNoiseFunctionComponent::Linear {
+                input_index: 8usize,
+                data: &LinearData {
+                    operation: LinearOperation::Mul,
+                    argument: 0.64f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 9usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 10usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Squeeze,
+                },
+            },
+            BaseNoiseFunctionComponent::Beardifier,
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 11usize,
+                argument2_index: 12usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Add,
+                },
+            },
+        ],
+        barrier_noise: 0usize,
+        fluid_level_floodedness_noise: 0usize,
+        fluid_level_spread_noise: 0usize,
+        lava_noise: 0usize,
+        erosion: 0usize,
+        depth: 0usize,
+        final_density: 13usize,
+        vein_toggle: 0usize,
+        vein_ridged: 0usize,
+        vein_gap: 0usize,
+    },
+    surface_estimator: BaseSurfaceEstimator {
+        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
+    },
+    multi_noise: BaseMultiNoiseRouter {
+        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
+        temperature: 0usize,
+        vegetation: 0usize,
+        continents: 0usize,
+        erosion: 0usize,
+        depth: 0usize,
+        ridges: 0usize,
+    },
+    vein: BaseVeinRouter {
+        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
+        vein_toggle: 0usize,
+        vein_ridged: 0usize,
+        vein_gap: 0usize,
+    },
+};
+pub const FLOATING_ISLANDS_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
+    noise: BaseNoiseRouter {
+        full_component_stack: &[
+            BaseNoiseFunctionComponent::Constant { value: 0f32 },
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: 4i32,
+                    to_coordinate: 32i32,
+                    from_value: 0f32,
+                    to_value: 1f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant {
+                value: -0.234375f32,
+            },
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: 184i32,
+                    to_coordinate: 440i32,
+                    from_value: 1f32,
+                    to_value: 0f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: -23.4375f32 },
+            BaseNoiseFunctionComponent::InterpolatedNoiseSampler {
+                data: &InterpolatedNoiseSamplerData {
+                    xz_scale: 0.25f64,
+                    y_scale: 0.25f64,
+                    xz_factor: 80f64,
+                    y_factor: 160f64,
+                    smear_scale_multiplier: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Lerp {
+                alpha_index: 3usize,
+                first_index: 4usize,
+                second_index: 5usize,
+            },
+            BaseNoiseFunctionComponent::Lerp {
+                alpha_index: 1usize,
+                first_index: 2usize,
+                second_index: 6usize,
+            },
+            BaseNoiseFunctionComponent::BlendDensity {
+                input_index: 7usize,
+            },
+            BaseNoiseFunctionComponent::Linear {
+                input_index: 8usize,
+                data: &LinearData {
+                    operation: LinearOperation::Mul,
+                    argument: 0.64f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 9usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 8i32,
+                    cell_size_y: 4i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 10usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Squeeze,
+                },
+            },
+            BaseNoiseFunctionComponent::Beardifier,
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 11usize,
+                argument2_index: 12usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Add,
+                },
+            },
+        ],
+        barrier_noise: 0usize,
+        fluid_level_floodedness_noise: 0usize,
+        fluid_level_spread_noise: 0usize,
+        lava_noise: 0usize,
+        erosion: 0usize,
+        depth: 0usize,
+        final_density: 13usize,
+        vein_toggle: 0usize,
+        vein_ridged: 0usize,
+        vein_gap: 0usize,
+    },
+    surface_estimator: BaseSurfaceEstimator {
+        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
+    },
+    multi_noise: BaseMultiNoiseRouter {
+        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
+        temperature: 0usize,
+        vegetation: 0usize,
+        continents: 0usize,
+        erosion: 0usize,
+        depth: 0usize,
+        ridges: 0usize,
+    },
+    vein: BaseVeinRouter {
+        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
+        vein_toggle: 0usize,
+        vein_ridged: 0usize,
+        vein_gap: 0usize,
+    },
+};
 impl BaseNoiseRouters {
     #[must_use]
     pub fn from_name(name: &str) -> Option<&'static Self> {
@@ -33785,6 +34001,8 @@ impl BaseNoiseRouters {
             "large_biomes" => Some(&LARGE_BIOMES_BASE_NOISE_ROUTER),
             "nether" => Some(&NETHER_BASE_NOISE_ROUTER),
             "end" => Some(&END_BASE_NOISE_ROUTER),
+            "caves" => Some(&CAVES_BASE_NOISE_ROUTER),
+            "floating_islands" => Some(&FLOATING_ISLANDS_BASE_NOISE_ROUTER),
             _ => None,
         }
     }

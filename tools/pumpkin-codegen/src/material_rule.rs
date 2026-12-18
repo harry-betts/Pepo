@@ -679,8 +679,10 @@ pub fn build() -> TokenStream {
                     "end" => Some(&END),
                     "bedrock_floor" => Some(&BEDROCK_FLOOR),
                     "bedrock_roof" => Some(&BEDROCK_ROOF),
-                    "overworld_caves" => Some(&OVERWORLD_CAVES),
-                    "overworld_floating_islands" => Some(&OVERWORLD_FLOATING_ISLANDS),
+                    "overworld_caves" | "caves" => Some(&OVERWORLD_CAVES),
+                    "overworld_floating_islands" | "floating_islands" => {
+                        Some(&OVERWORLD_FLOATING_ISLANDS)
+                    }
                     _ => None,
                 }
             }
