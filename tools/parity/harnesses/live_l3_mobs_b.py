@@ -86,7 +86,7 @@ D1_AMBIENT = "D1: warden ambient sounds (`entity.warden.angry/agitated/ambient`)
 D_STEP = ("D122: the vanilla warden's first step after a new brain walk target comes 17 or 18 ticks after the hit (identical scenario, two "
           "runs: steps at 17/21/25 and 18/22), and its final position differs by float noise (z 14.4999 vs 14.5) which moves the `floor` of the "
           "sonic boom particle count; Pumpkin's path starts 3 ticks after the target at a fixed phase")
-WARDEN_EV = [("entity.warden.step", D_STEP), ("level_particles", D_STEP), ("entity.warden.listening_angry", D1_SNIFF), ("entity.warden.sniff", D1_SNIFF), ("entity.warden.angry", D1_AMBIENT), ("entity.warden.agitated", D1_AMBIENT),
+WARDEN_EV = [("entity.warden.step", D_STEP), ("level_particles", D_STEP), ("entity.warden.listening", D1_SNIFF), ("entity.warden.listening_angry", D1_SNIFF), ("entity.warden.sniff", D1_SNIFF), ("entity.warden.angry", D1_AMBIENT), ("entity.warden.agitated", D1_AMBIENT),
              ("entity.warden.ambient", D1_AMBIENT)]
 D1_MELEE = ("D1: the summoned warden of `mob14g` spawns on a random cell within 5 blocks of the shrieker (20 attempts) and melees the bot only "
             "when the end-of-sniff anger reaches it (bot within 6 blocks of the cell): two vanilla samples of the identical scenario "
