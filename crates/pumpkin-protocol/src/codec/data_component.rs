@@ -3801,24 +3801,44 @@ impl DataComponentCodec<Self> for CookingFuelImpl {
 
 impl DataComponentCodec<Self> for BrewingFuelImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
-        seq.write_bool(false)?;
-        seq.write_string("minecraft:brewing/uses_default")?;
-        seq.write_bool(false)?;
-        seq.write_string("minecraft:brewing/speed_default")
+        // `Either<Constant, Reference>`: true + the constant, false + the resource key
+        match &self.uses {
+            ResolvableInt::Constant(v) => {
+                seq.write_bool(true)?;
+                seq.write_i32_be(*v)?;
+            }
+            ResolvableInt::Reference(key) => {
+                seq.write_bool(false)?;
+                seq.write_string(key)?;
+            }
+        }
+        match &self.speed_multiplier {
+            ResolvableFloat::Constant(bits) => {
+                seq.write_bool(true)?;
+                seq.write_f32_be(f32::from_bits(*bits))
+            }
+            ResolvableFloat::Reference(key) => {
+                seq.write_bool(false)?;
+                seq.write_string(key)
+            }
+        }
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        if seq.get_bool()? {
-            let _uses = seq.get_i32()?;
+        let uses = if seq.get_bool()? {
+            ResolvableInt::Constant(seq.get_i32_be()?)
         } else {
-            let _uses_key = seq.get_str()?;
-        }
-        if seq.get_bool()? {
-            let _speed = seq.get_f32()?;
+            ResolvableInt::Reference(seq.get_str()?.to_string().into())
+        };
+        let speed_multiplier = if seq.get_bool()? {
+            ResolvableFloat::constant(seq.get_f32_be()?)
         } else {
-            let _speed_key = seq.get_str()?;
-        }
-        Ok(Self)
+            ResolvableFloat::Reference(seq.get_str()?.to_string().into())
+        };
+        Ok(Self {
+            uses,
+            speed_multiplier,
+        })
     }
 }
 

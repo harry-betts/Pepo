@@ -12,6 +12,7 @@ pub mod recipe_loader;
 pub mod registry_check;
 pub mod slot_source_loader;
 pub mod structure_loader;
+pub mod context_number;
 pub mod tag_loader;
 pub mod test_loader;
 pub mod trade_loader;

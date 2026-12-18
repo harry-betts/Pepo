@@ -339,17 +339,108 @@ impl DataComponentImpl for RemovedComponent {
 /// The one instance referenced by recipe results.
 pub static REMOVED_COMPONENT: RemovedComponent = RemovedComponent;
 
-/// 26.3 `minecraft:brewing_fuel` marker. Presence identifies brewing-stand fuel.
+/// Vanilla `ResolvableInt`: an integer constant, or a reference (resource key) to a `context_int_provider`.
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
-pub struct BrewingFuelImpl;
+pub enum ResolvableInt {
+    Constant(i32),
+    Reference(std::borrow::Cow<'static, str>),
+}
+
+/// Vanilla `ResolvableFloat`: a float constant (kept as bits so the type is `Eq`/`Hash`), or a reference to a
+/// `context_float_provider`.
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub enum ResolvableFloat {
+    Constant(u32),
+    Reference(std::borrow::Cow<'static, str>),
+}
+
+impl ResolvableInt {
+    #[must_use]
+    pub fn read(tag: &NbtTag) -> Option<Self> {
+        match tag {
+            NbtTag::String(s) => Some(Self::Reference(s.to_string().into())),
+            other => other.extract_int().map(Self::Constant),
+        }
+    }
+    #[must_use]
+    pub fn write(&self) -> NbtTag {
+        match self {
+            Self::Constant(v) => NbtTag::Int(*v),
+            Self::Reference(key) => NbtTag::String(key.to_string().into()),
+        }
+    }
+}
+
+impl ResolvableFloat {
+    #[must_use]
+    pub fn constant(v: f32) -> Self {
+        Self::Constant(v.to_bits())
+    }
+    #[must_use]
+    pub fn read(tag: &NbtTag) -> Option<Self> {
+        match tag {
+            NbtTag::String(s) => Some(Self::Reference(s.to_string().into())),
+            other => other
+                .extract_float()
+                .or_else(|| other.extract_double().map(|d| d as f32))
+                .or_else(|| other.extract_int().map(|i| i as f32))
+                .map(Self::constant),
+        }
+    }
+    #[must_use]
+    pub fn write(&self) -> NbtTag {
+        match self {
+            Self::Constant(bits) => NbtTag::Float(f32::from_bits(*bits)),
+            Self::Reference(key) => NbtTag::String(key.to_string().into()),
+        }
+    }
+}
+
+/// 26.4 `minecraft:brewing_fuel`: charges (`uses`) and brewing speed (`speed_multiplier`) of a brewing stand
+/// fuel, each a constant or a reference to a context provider (blaze powder: `brewing/uses_default` = 20,
+/// `brewing/speed_default` = 1.0).
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub struct BrewingFuelImpl {
+    pub uses: ResolvableInt,
+    pub speed_multiplier: ResolvableFloat,
+}
 impl BrewingFuelImpl {
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
-        Some(Self)
+    /// The values of blaze powder.
+    pub const DEFAULT: Self = Self {
+        uses: ResolvableInt::Reference(std::borrow::Cow::Borrowed("minecraft:brewing/uses_default")),
+        speed_multiplier: ResolvableFloat::Reference(std::borrow::Cow::Borrowed(
+            "minecraft:brewing/speed_default",
+        )),
+    };
+
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        let compound = data.extract_compound()?;
+        Some(Self {
+            uses: ResolvableInt::read(compound.get("uses")?)?,
+            speed_multiplier: ResolvableFloat::read(compound.get("speed_multiplier")?)?,
+        })
     }
 }
 impl DataComponentImpl for BrewingFuelImpl {
     fn write_data(&self) -> NbtTag {
-        NbtTag::Compound(NbtCompound::new())
+        let mut compound = NbtCompound::new();
+        compound.put("uses", self.uses.write());
+        compound.put("speed_multiplier", self.speed_multiplier.write());
+        NbtTag::Compound(compound)
+    }
+    fn get_hash(&self) -> i32 {
+        let mut digest = Digest::new();
+        match &self.uses {
+            ResolvableInt::Constant(v) => digest.update(&get_i32_hash(*v).to_le_bytes()),
+            ResolvableInt::Reference(k) => digest.update(&get_str_hash(k).to_le_bytes()),
+        }
+        match &self.speed_multiplier {
+            ResolvableFloat::Constant(b) => {
+                digest.update(&get_f32_hash(f32::from_bits(*b)).to_le_bytes());
+            }
+            ResolvableFloat::Reference(k) => digest.update(&get_str_hash(k).to_le_bytes()),
+        }
+        digest.finalize() as i32
     }
     default_impl!(BrewingFuel);
 }

@@ -958,7 +958,7 @@ mod tests {
             IntangibleProjectileImpl,
             IntangibleProjectileImpl::read_data,
         );
-        assert_round_trip(BrewingFuelImpl, BrewingFuelImpl::read_data);
+        assert_round_trip(BrewingFuelImpl::DEFAULT, BrewingFuelImpl::read_data);
         assert_round_trip(WaxedImpl, WaxedImpl::read_data);
         assert_round_trip(
             CookingFuelImpl {

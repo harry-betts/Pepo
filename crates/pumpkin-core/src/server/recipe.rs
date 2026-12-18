@@ -31,6 +31,7 @@ impl RecipeManager {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         cooking::add_data_pack_recipe(&recipe);
+        pumpkin_inventory::brewing::recipes::add_data_pack_recipe(&recipe);
         recipes.push(recipe);
     }
 
@@ -41,6 +42,7 @@ impl RecipeManager {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         for recipe in new_recipes {
             cooking::add_data_pack_recipe(&recipe);
+            pumpkin_inventory::brewing::recipes::add_data_pack_recipe(&recipe);
             recipes.push(recipe);
         }
     }
@@ -51,6 +53,7 @@ impl RecipeManager {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         cooking::set_data_pack_recipes(&new_recipes);
+        pumpkin_inventory::brewing::recipes::set_data_pack_recipes(&new_recipes);
         *recipes = new_recipes;
     }
 
@@ -61,6 +64,7 @@ impl RecipeManager {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         recipes.clear();
         cooking::set_data_pack_recipes(&[]);
+        pumpkin_inventory::brewing::recipes::set_data_pack_recipes(&[]);
     }
 
     pub fn get_dynamic_recipes_internal(&self) -> Vec<DynamicRecipe> {

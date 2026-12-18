@@ -11203,7 +11203,17 @@ impl Item {
                     sound: IdOr::Id(Sound::EntityItemBreak),
                 },
             ),
-            (BrewingFuel, &BrewingFuelImpl),
+            (
+                BrewingFuel,
+                &BrewingFuelImpl {
+                    uses: crate::data_component_impl::ResolvableInt::Reference(
+                        std::borrow::Cow::Borrowed("minecraft:brewing/uses_default"),
+                    ),
+                    speed_multiplier: crate::data_component_impl::ResolvableFloat::Reference(
+                        std::borrow::Cow::Borrowed("minecraft:brewing/speed_default"),
+                    ),
+                },
+            ),
             (
                 Enchantments,
                 &EnchantmentsImpl {
