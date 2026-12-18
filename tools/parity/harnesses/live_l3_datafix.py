@@ -36,9 +36,9 @@ OLD = {
     "horse": P + ',Tame:1b,Variant:259,ArmorItem:{id:"minecraft:iron_horse_armor",Count:1b},SaddleItem:{id:"minecraft:saddle",Count:1b}',
 }
 TYPES = list(OLD)
-KNOWN = "D171: Pumpkin has no DataFixer chain, an entity saved by an older version keeps its old key forms (a documented deviation; the current-format round trip is exact in live_l3_zoo / live_l3_unload)"
-# keys the fixers of 3465 -> 26.3 rewrite (and the values that follow from them: Health from the fixed max_health attribute, Fire of a zombie that now wears a helmet, load-tick phase of Age / LastGossipDecay)
-FIXED_KEYS = {"CustomName", "Fire", "Health", "active_effects", "attributes", "drop_chances", "equipment", "LastGossipDecay", "Offers", "Age", "Item", "HurtTime"}
+KNOWN = "load-tick phase: a chunk-loaded entity has ticked two more times in Pumpkin than in vanilla when the probe runs (Age, effect duration, gossip decay), and an armor stand loaded with Fire:-1s reads back 0, and the helmet of the zombie that burns in daylight loses a random amount of durability (none of these is a data fixer difference)"
+# keys that still differ after the load-time upgrade (pumpkin-world `datafix`): only tick phase, see KNOWN
+FIXED_KEYS = {"Fire", "active_effects", "LastGossipDecay", "Age", "equipment"}
 # keys that only an entity with the old-format content has (the zoo keys are those of a fresh entity)
 EXTRA_KEYS = {
     "zombie": ["equipment", "CustomName", "active_effects", "Tags", "drop_chances", "CanBreakDoors", "attributes", "Health"],
