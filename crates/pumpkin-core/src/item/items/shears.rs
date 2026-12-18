@@ -120,7 +120,8 @@ pub(crate) fn shear_shearable(
         }
         golem.shear(category);
     } else if let Some(cube) = any.downcast_ref::<SulfurCubeEntity>() {
-        if !cube.has_body_item() {
+        // Vanilla `SulfurCube.readyForShearing`: a body item and not primed.
+        if !cube.has_body_item() || cube.is_primed() {
             return false;
         }
         cube.shear();

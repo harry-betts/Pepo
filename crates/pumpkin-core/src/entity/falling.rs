@@ -9,6 +9,7 @@ use pumpkin_data::tag::{self, Taggable};
 use pumpkin_protocol::bedrock::client::CUpdateBlock;
 use pumpkin_protocol::java::client::play::CBlockUpdate;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::world::BlockFlags;
 use std::sync::{
     Arc,
@@ -277,7 +278,38 @@ impl EntityBase for FallingEntity {
                 let block = Block::from_state_id(state_id);
                 // Vanilla `BrushableBlock.tick` disables the drop, and the landed suspicious sand/gravel
                 // breaks (`onBrokenAfterFall`): nothing is placed and nothing drops.
-                if block == &Block::SUSPICIOUS_SAND || block == &Block::SUSPICIOUS_GRAVEL {
+                // A block that `BrushableBlock.tick` made fall (`disableDrop`) breaks with the destroy event; one with `CancelDrop` that
+                // was not made by the block breaks without it (`/summon` cannot make one: 26.4 reads `BlockState` back as sand).
+                if (block == &Block::SUSPICIOUS_SAND || block == &Block::SUSPICIOUS_GRAVEL)
+                    && (self.from_block.load(Ordering::Relaxed)
+                        || self.cancel_drop.load(Ordering::Relaxed))
+                {
+                    if self.from_block.load(Ordering::Relaxed) {
+                        // Vanilla `BrushableBlock.onBrokenAfterFall`: the destroy event at the entity's box centre (particles
+                        // only when the entity is silent: `LevelEvent.playParticlesAndSoundDestroyBlock`) and `BLOCK_DESTROY`.
+                        let bounding_box = entity.bounding_box.load();
+                        let center = Vector3::new(
+                            f64::midpoint(bounding_box.min.x, bounding_box.max.x),
+                            f64::midpoint(bounding_box.min.y, bounding_box.max.y),
+                            f64::midpoint(bounding_box.min.z, bounding_box.max.z),
+                        );
+                        world.sync_world_event(
+                            if entity.is_silent() {
+                                pumpkin_data::world::WorldEvent::ParticlesDestroyBlock
+                            } else {
+                                pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyBlock
+                            },
+                            BlockPos::floored_v(center),
+                            i32::from(state_id.as_u16()),
+                        );
+                        world.emit_game_event_with_context(
+                            pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+                            center,
+                            &crate::world::game_event::GameEventContext {
+                                source_entity: Some(caller),
+                            },
+                        );
+                    }
                     self.entity.remove();
                     return;
                 }

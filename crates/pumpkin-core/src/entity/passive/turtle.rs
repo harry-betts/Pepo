@@ -379,7 +379,11 @@ impl Mob for TurtleEntity {
             if TurtleEggBlock::on_sand(world.as_ref(), &pos) {
                 let below = world.get_block_state_id(&pos.down());
                 world.sync_world_event(
-                    WorldEvent::ParticlesAndSoundDestroyBlock,
+                    if entity.is_silent() {
+                        WorldEvent::ParticlesDestroyBlock
+                    } else {
+                        WorldEvent::ParticlesAndSoundDestroyBlock
+                    },
                     pos,
                     i32::from(below.as_u16()),
                 );
