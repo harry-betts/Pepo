@@ -3028,7 +3028,25 @@ mod tests {
 
         let mut counts = super::PackContentCounts::default();
         super::load_pack_contents(&datapack_path, &mut acc, &mut counts);
-        assert_eq!(counts.recipes, 2107, "all vanilla recipes must load");
+        let recipe_files = {
+            fn count(dir: &std::path::Path) -> usize {
+                std::fs::read_dir(dir).map_or(0, |entries| {
+                    entries
+                        .flatten()
+                        .map(|entry| {
+                            let path = entry.path();
+                            if path.is_dir() {
+                                count(&path)
+                            } else {
+                                usize::from(path.extension().is_some_and(|ext| ext == "json"))
+                            }
+                        })
+                        .sum()
+                })
+            }
+            count(&datapack_path.join("data/minecraft/recipe"))
+        };
+        assert_eq!(counts.recipes, recipe_files, "all vanilla recipes must load");
         assert_eq!(
             counts.loot_tables, 1473,
             "all vanilla loot tables must load"
