@@ -121,6 +121,43 @@ impl<S: CommandSource> ArgumentType<S> for ResourceOrIdStringArgumentType {
     }
 }
 
+static ERROR_NO_SUCH_ELEMENT: crate::errors::error_types::CommandErrorType<2> =
+    crate::errors::error_types::CommandErrorType::new(
+        pumpkin_data::translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+        pumpkin_data::translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
+    );
+
+/// [`ResourceOrIdStringArgumentType`] over a registry: an id the server's registry lookup does not know fails at parse time
+/// with `argument.resource_or_id.no_such_element` (the cursor after the id), like vanilla's `ResourceOrIdArgument`.
+pub struct CheckedResourceOrIdArgumentType(pub &'static str);
+
+impl<S: CommandSource> ArgumentType<S> for CheckedResourceOrIdArgumentType {
+    type Item = String;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<String, CommandSyntaxError> {
+        let value = <ResourceOrIdStringArgumentType as ArgumentType<S>>::parse(
+            &ResourceOrIdStringArgumentType,
+            reader,
+        )?;
+        if !value.starts_with('{') && !crate::resource_lookup::resource_known(self.0, &value) {
+            return Err(ERROR_NO_SUCH_ELEMENT.create(
+                reader,
+                pumpkin_util::text::TextComponent::text(value),
+                pumpkin_util::text::TextComponent::text(format!("minecraft:{}", self.0)),
+            ));
+        }
+        Ok(value)
+    }
+
+    fn client_side_parser(&self) -> JavaClientArgumentType {
+        JavaClientArgumentType::ResourceLocation
+    }
+
+    fn examples(&self) -> Vec<String> {
+        examples!("foo", "foo:bar", "{}")
+    }
+}
+
 static ERROR_INVALID_ENUM: crate::errors::error_types::CommandErrorType<1> =
     crate::errors::error_types::CommandErrorType::new(
         pumpkin_data::translation::java::ARGUMENT_ENUM_INVALID,

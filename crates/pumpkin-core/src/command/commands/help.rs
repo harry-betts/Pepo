@@ -43,7 +43,7 @@ impl ArgumentType<CommandSource> for HelpArgumentType {
         let reader_start = reader.cursor();
 
         match reader.read_int() {
-            Ok(integer) => {
+            Ok(integer) if !reader.can_read_byte() => {
                 if integer < 1 {
                     reader.set_cursor(reader_start);
                     Err(INTEGER_TOO_LOW.create(
@@ -62,7 +62,10 @@ impl ArgumentType<CommandSource> for HelpArgumentType {
                     ))
                 }
             }
-            Err(error) => {
+            result => {
+                // a number followed by more text is the start of a command (vanilla reads `help` greedily)
+                let error = result.err();
+                reader.set_cursor(reader_start);
                 // Hacky way to greedily parse the remaining text.
                 // This can never fail.
                 //
@@ -85,7 +88,9 @@ impl ArgumentType<CommandSource> for HelpArgumentType {
                         // Instead of parsing it as a command,
                         // we act like we parsed it like an integer.
                         reader.set_cursor(reader_start);
-                        return Err(error);
+                        if let Some(error) = error {
+                            return Err(error);
+                        }
                     }
                 }
 

@@ -197,7 +197,19 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagKeyArgume
     type Item = ResourceOrTag;
 
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
-        ResourceOrTag::from_string_reader(reader)
+        let value = ResourceOrTag::from_string_reader(reader)?;
+        // 26.4 rejects an unknown structure id while parsing (the registry lookup knows the structures)
+        if let ResourceOrTag::Resource(id) = &value
+            && self.0.path() == "worldgen/structure"
+            && !crate::resource_lookup::resource_known("worldgen/structure", &id.to_string())
+        {
+            return Err(ERROR_UNKNOWN_RESOURCE.create(
+                reader,
+                TextComponent::text(id.to_string()),
+                TextComponent::text(self.0.to_string()),
+            ));
+        }
+        Ok(value)
     }
 
     fn list_suggestions(

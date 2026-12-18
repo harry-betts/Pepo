@@ -7,6 +7,7 @@ pub mod dispatcher;
 pub mod errors;
 pub mod node;
 pub mod parser;
+pub mod resource_lookup;
 pub mod snbt;
 pub mod source;
 pub mod string_reader;

@@ -83,29 +83,6 @@ impl ArgumentType<CommandSource> for TestInstanceArgumentType {
         Ok(reader.string()[start..reader.cursor()].to_string())
     }
 
-    fn parse_with_source(
-        &self,
-        reader: &mut StringReader,
-        source: &CommandSource,
-    ) -> Result<Self::Item, CommandSyntaxError> {
-        let selector = self.parse(reader)?;
-        // Vanilla `ResourceSelectorArgument` resolves the selector against the registry at parse time.
-        if let Some(server) = source.server.as_ref()
-            && !server
-                .datapack_manager
-                .get_test_instance_names()
-                .iter()
-                .any(|name| resource_selector_matches(&selector, name))
-        {
-            return Err(TEST_NOT_FOUND_ERROR.create(
-                reader,
-                TextComponent::text(selector),
-                TextComponent::text(TEST_INSTANCE_REGISTRY.to_string()),
-            ));
-        }
-        Ok(selector)
-    }
-
     fn list_suggestions(
         &self,
         context: &CommandContext,

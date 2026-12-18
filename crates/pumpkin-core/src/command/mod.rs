@@ -32,6 +32,7 @@ pub mod commands;
 pub mod component_resolver;
 pub mod context;
 pub mod node;
+pub mod registry_lookup;
 
 pub mod dispatcher {
     pub use pumpkin_command::dispatcher::*;

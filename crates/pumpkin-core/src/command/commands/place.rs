@@ -1084,7 +1084,8 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                                     .collect()
                             },
                             &["minecraft:village/plains/houses"],
-                        ),
+                        )
+                        .checked("worldgen/template_pool", false),
                     )
                     .then(
                         argument("target", IdentifierArgumentType).then(
