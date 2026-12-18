@@ -223,13 +223,14 @@ def mob17f_guardian_target_rules(S):
     S.record(eg, "@target", mode="seq")
     S.record(ax, "Health", mode="changed")
     pool(4, 4, 4, 14, depth=3)
-    # a guardian swims about at random (`GuardianMoveControl` / `RandomStrollGoal`): coming within 3 blocks of the squid drops the target
-    # (`GuardianAttackSelector`), going away picks it again, so the number of target changes is a random draw on both servers. It
-    # stays where it is with a zero movement speed: the target is then acquired once and kept.
-    eg2 = S.summon("elder_guardian", 4.5, 1, 5.5, P + ',attributes:[{id:"minecraft:movement_speed",base:0.0d}]')
+    eg2 = S.summon("elder_guardian", 4.5, 1, 5.5, P)
     sq2 = S.summon("squid", 4.5, 1, 12.5, f"{P},NoAI:1b")
-    S.record(eg2, "@target", mode="seq")
-    S.record(sq2, "Health", mode="changed")
+    # Only the first attack is compared (window 0..140: it ends by about tick 130 whenever the squid is picked up within the first 60
+    # ticks, and a second attack cannot end before tick 149): the pick-up delay is a random draw (vanilla's is fixed by the mob's seeded
+    # random, Pumpkin's varies), and when the first attack ends the guardian drifts (a wobble of its move control), the 3 block rule of the
+    # selector then decides at random whether and when it picks the squid again, so what follows is a random walk on both servers.
+    S.record(eg2, "@target", mode="ever", window=(0, 140))
+    S.record(sq2, "Health", mode="final", window=(0, 140))
     pool(14, 4, 15, 5)
     g3 = S.summon("guardian", 14.5, 0.5, 4.5, P)
     gs = S.summon("glow_squid", 14.5, 0.5, 5.0, f"{P},NoAI:1b")
