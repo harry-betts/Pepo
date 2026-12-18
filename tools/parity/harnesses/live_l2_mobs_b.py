@@ -243,8 +243,7 @@ def mob14b_warden_anger_hit(S):
     wd = S.summon("warden", 0.5, 0, 4.5, f'{P},{FACE},Brain:{{memories:{{"minecraft:dig_cooldown":{{value:{{}},ttl:1200L}}}}}}')
     hit(S, bot, wd, 8)
     S.record(wd, "@target", mode="shift", shift=30)
-    S.watch(bot, wd, "meta.DATA_POSE", mode="shift", shift=2,
-            known="D80: the warden's tick for tick sequences now agree (hits 21/40/59/78, target lost with the bot's death at 78, SNIFFING at 80); the second pose change of the series is the observing bot disappearing from vanilla's world 19 ticks after its death while Pumpkin keeps the dead player entity")
+    S.watch(bot, wd, "meta.DATA_POSE", mode="shift", shift=2)
     S.watch(bot, None, "health", mode="ever")
 
 

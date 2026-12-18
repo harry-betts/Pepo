@@ -114,7 +114,10 @@ impl EntitySelector {
                     return Ok(vec![entity]);
                 }
                 // Vanilla `level.getEntity(uuid)` also finds players, in whichever dimension they are.
-                if let Some(player) = world.get_player_by_uuid(*uuid) {
+                if let Some(player) = world
+                    .get_player_by_uuid(*uuid)
+                    .filter(|p| !p.removed_from_level.load(std::sync::atomic::Ordering::Relaxed))
+                {
                     return Ok(vec![player as Arc<dyn EntityBase>]);
                 }
             }
@@ -213,7 +216,7 @@ impl EntitySelector {
                 let mut list = Vec::new();
                 if limit > 0 {
                     if self.is_world_limited {
-                        Self::add_players_from_world(source.world(), &mut list, &predicate, limit);
+                        Self::add_players_from_world(source.world(), &mut list, &predicate, limit, true);
                     } else {
                         for world in source.server().worlds.load().iter() {
                             Self::add_players_from_world(
@@ -221,6 +224,7 @@ impl EntitySelector {
                                 &mut list,
                                 &predicate,
                                 limit,
+                                false,
                             );
                         }
                     }
@@ -236,9 +240,17 @@ impl EntitySelector {
         list: &mut Vec<Arc<Player>>,
         predicate: &EntitySelectorPredicate,
         limit: usize,
+        level_only: bool,
     ) {
         for player in world.players.load().iter() {
-            if predicate.test(player.as_ref()) {
+            // vanilla `level.getPlayers` (world limited selectors): a player removed after its death is not part of the
+            // level; the unlimited `@a` walks the player list, which still holds it
+            if !(level_only
+                && player
+                    .removed_from_level
+                    .load(std::sync::atomic::Ordering::Relaxed))
+                && predicate.test(player.as_ref())
+            {
                 list.push(player.clone());
                 if list.len() >= limit {
                     return;

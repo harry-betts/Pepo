@@ -139,7 +139,11 @@ pub fn run(args: &[String]) {
                         let mut nbt = NbtCompound::new();
                         // every dimension: a player or entity that left the overworld is still queried (`data get entity`)
                         let worlds = server.worlds.load();
+                        // vanilla `level.getEntity(uuid)`: a dead player removed from its level (D80) is not found
                         let eid = if let Some(p) = worlds.iter().find_map(|w| w.get_player_by_uuid(id)) {
+                            if p.removed_from_level.load(std::sync::atomic::Ordering::Relaxed) {
+                                continue;
+                            }
                             use pumpkin_core::entity::EntityBase;
                             p.write_nbt(&mut nbt);
                             p.entity_id()

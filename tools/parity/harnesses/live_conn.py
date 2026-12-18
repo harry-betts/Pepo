@@ -320,6 +320,48 @@ def conn_kick_reconnect(S):
     S.watch(obs, None, events=("system_chat",))
 
 
+def conn_dead_disconnect(S):
+    """D80/D257: a player that is dead for more than 20 ticks (removed from the level on vanilla and Pumpkin) leaves while dead
+    (kick at tick 34) and logs in again at tick 40. The observer sees the corpse vanish (tick ~29), the leave message and the
+    join; Health of the new login is compared."""
+    S.rules(**RULES, keep_inventory=True, respawn_radius=0)
+    obs = S.bot("Do2", 4.5, 0, 0.5)
+    bot = S.bot("Dd", 0.5, 0, 0.5)
+    S.cmd("damage {bot:Dd} 100 minecraft:generic", tick=4)
+
+    def kick(T):
+        tolerant(T.bot(bot))
+        T.cmd("kick {bot:Dd} parity kick")
+    S.at(34, kick)
+    S.at(40, lambda T: rejoin(T, bot))
+    S.record(bot, "Health", "DeathTime", window=(41, 48))
+    S.watch(bot, None, events=("disconnect", "login_finished"))
+    S.watch(obs, bot, "present")
+    S.watch(obs, None, events=("system_chat",))
+
+
+def conn_dead_reconnect(S):
+    """D80/D257: a player that leaves while the death screen is up before the 20 death ticks passed (kick at tick 10) logs in
+    again at tick 14: the saved player is still dead, its DeathTime goes on and the observer sees it leave the level 20 death
+    ticks after the death like vanilla. A reloaded player's DeathTime is one tick behind vanilla's (the login tick), hence the
+    1 tick shift of the presence and the excluded DeathTime."""
+    S.rules(**RULES, keep_inventory=True, respawn_radius=0)
+    obs = S.bot("Dq", 4.5, 0, 0.5)
+    bot = S.bot("Dr", 0.5, 0, 0.5)
+    S.cmd("damage {bot:Dr} 100 minecraft:generic", tick=4)
+
+    def kick(T):
+        tolerant(T.bot(bot))
+        T.cmd("kick {bot:Dr} parity kick")
+    S.at(10, kick)
+    S.at(14, lambda T: rejoin(T, bot))
+    S.record(bot, "Health", mode="shift", shift=1)
+    S.exclude(bot, "DeathTime", "a reloaded player's DeathTime is one tick behind vanilla's (the login tick)")
+    S.watch(bot, None, events=("disconnect", "login_finished"))
+    S.watch(obs, bot, "present", mode="shift", shift=1)
+    S.watch(obs, None, events=("system_chat",))
+
+
 def conn_duplicate_login(S):
     """CONN-02/CONN-05/NET-06: a second connection with the name of a logged-in player: the old connection is disconnected
     (duplicate-login reason), the new one logs in with the same uuid and takes over the player."""
@@ -463,6 +505,8 @@ SCENARIOS = [
     ("conn_join_order", conn_join_order, 12),
     ("conn_keepalive_wrong_id", conn_keepalive_wrong_id, 16),
     ("conn_kick_reconnect", conn_kick_reconnect, 16),
+    ("conn_dead_disconnect", conn_dead_disconnect, 50),
+    ("conn_dead_reconnect", conn_dead_reconnect, 34),
     ("conn_duplicate_login", conn_duplicate_login, 12),
     ("conn_block_batching", conn_block_batching, 16),
     ("conn_plugin_channels", conn_plugin_channels, 14),

@@ -185,13 +185,9 @@ def cmb15_totem_keep_inventory(S):
     z = S.summon("zombie", 0.5, 0, 6.5, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:stone",count:1},offhand:{id:"minecraft:totem_of_undying",count:1}}')
     S.cmd("damage %s 100 minecraft:generic" % U(z), tick=5)
     for b in bots + [cb]:
-        # D80: vanilla removes a dead player entity at DeathTime 20, Pumpkin keeps it until the respawn: compare up to tick 22 and after the respawn
-        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4, window=(0, 22))
-        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4, window=(33, 44))
-        S.watch(b, None, "health", "effects", events=("damage_event", "entity_event", "sound", "update_mob_effect"), event_ignore=("pitch", "seed", "pos"), event_self=True,
-                event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20 (death poof, entity event 60), Pumpkin keeps it until the respawn"))
-    S.record(kb, "Health", "XpLevel", "Inventory", "DeathTime", tol=1e-4, window=(0, 22))
-    S.record(kb, "Health", "XpLevel", "Inventory", tol=1e-4, window=(33, 44))
+        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4)
+        S.watch(b, None, "health", "effects", events=("damage_event", "entity_event", "sound", "update_mob_effect"), event_ignore=("pitch", "seed", "pos"), event_self=True)
+    S.record(kb, "Health", "XpLevel", "Inventory", "DeathTime", tol=1e-4)
     for b in bots + [kb]:
         S.exclude(b, "Pos", "respawn point search draws from the level random")
     S.record(z, "Health", "active_effects", "equipment", tol=1e-4)
@@ -228,13 +224,9 @@ def cmb15_totem_keep_inventory(S):
     z = S.summon("zombie", 0.5, 0, 6.5, 'PersistenceRequired:1b,NoAI:1b,Silent:1b,equipment:{head:{id:"minecraft:stone",count:1},offhand:{id:"minecraft:totem_of_undying",count:1}}')
     S.cmd("damage %s 100 minecraft:generic" % U(z), tick=5)
     for b in bots + [cb]:
-        # D80: vanilla removes a dead player entity at DeathTime 20, Pumpkin keeps it until the respawn: compare up to tick 22 and after the respawn
-        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4, window=(0, 22))
-        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4, window=(33, 44))
-        S.watch(b, None, "health", "effects", events=("damage_event", "entity_event", "sound", "update_mob_effect"), event_ignore=("pitch", "seed", "pos"), event_self=True,
-                event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20 (death poof, entity event 60), Pumpkin keeps it until the respawn"))
-    S.record(kb, "Health", "XpLevel", "Inventory", "DeathTime", tol=1e-4, window=(0, 22))
-    S.record(kb, "Health", "XpLevel", "Inventory", tol=1e-4, window=(33, 44))
+        S.record(b, "Health", "active_effects", "Inventory", tol=1e-4)
+        S.watch(b, None, "health", "effects", events=("damage_event", "entity_event", "sound", "update_mob_effect"), event_ignore=("pitch", "seed", "pos"), event_self=True)
+    S.record(kb, "Health", "XpLevel", "Inventory", "DeathTime", tol=1e-4)
     for b in bots + [kb]:
         S.exclude(b, "Pos", "respawn point search draws from the level random")
     S.record(z, "Health", "active_effects", "equipment", tol=1e-4)
@@ -307,8 +299,7 @@ def cmb15_kill_credit_message(S):
         if i == 1:
             S.cmd("damage {bot:%s} 1 minecraft:thorns by %s" % (n, U(z)), tick=19)
         S.cmd("damage {bot:%s} 100 minecraft:generic" % n, tick=20 if i < 3 else 140)
-        S.watch(b, None, "health", events=("player_combat_kill",), event_self=True,
-                event_known=('"event": 60', "D80: vanilla removes the dead player entity at DeathTime 20"))
+        S.watch(b, None, "health", events=("player_combat_kill",), event_self=True)
 
 
 def cmb06_riding_charge(S):
