@@ -1,4 +1,4 @@
-//! Load-generating protocol bots for the PERF rig (tools/parity/bench_players.py). Joins any 26.3 Java server (vanilla or
+//! Load-generating protocol bots for the PERF rig (tools/parity/bench_players.py). Joins any 26.4 Java server (vanilla or
 //! Pumpkin, offline mode), answers keep-alives / chunk batches / teleports, and flies outward in a straight line (spectator
 //! mode is set by the driver over the server console) so the server keeps loading and sending new terrain.
 //! Usage: bench_bots <host:port> <count> <view_distance> <seconds> [blocks_per_tick=0 (0 = the driver moves the bots with /tp; client move packets were rejected by vanilla)]
@@ -86,20 +86,29 @@ async fn bot(addr: String, name: String, vd: i8, secs: u64, speed: f64, angle: f
     let t = Duration::from_secs(60);
     send(&mut w, &SHandShake { protocol_version: VarInt(CURRENT_MC_VERSION.protocol_version()), server_address: "127.0.0.1".into(), server_port: port, next_state: pumpkin_protocol::ConnectionState::Login }).await?;
     send(&mut w, &SLoginStart { name: name.as_str().into(), uuid: Uuid::new_v4() }).await?;
+    // 26.4 starts compression after `login_acknowledged` when the `login_finished` options ask for it
+    let mut pending_threshold: Option<usize> = None;
+    let mut login_options = 0u8;
     loop {
         let p = timeout(t, r.get_raw_packet()).await.map_err(|_| "login timeout")?.map_err(|e| e.to_string())?;
         if std::env::var("BOT_DEBUG").is_ok() { eprintln!("login pkt id {} len {} {:?}", p.id, p.payload.len(), String::from_utf8_lossy(&p.payload[..p.payload.len().min(120)])); }
         if p.id == CSetCompression::to_id(CURRENT_MC_VERSION) {
             let c = CSetCompression::read(&mut &p.payload[..], &CURRENT_MC_VERSION).map_err(|e| format!("{e:?}"))?;
             if c.threshold.0 >= 0 {
-                r.set_compression(c.threshold.0 as usize);
-                w.set_compression((c.threshold.0 as usize, 4));
+                pending_threshold = Some(c.threshold.0 as usize);
             }
         } else if p.id == CLoginSuccess::to_id(CURRENT_MC_VERSION) {
+            login_options = p.payload.last().copied().unwrap_or(0);
             break;
         }
     }
     send(&mut w, &SLoginAcknowledged).await?;
+    if login_options & 2 != 0 {
+        if let Some(threshold) = pending_threshold {
+            r.set_compression(threshold);
+            w.set_compression((threshold, 4));
+        }
+    }
     send(&mut w, &SClientInformationConfig { locale: "en_us", view_distance: vd, chat_mode: VarInt(0), chat_colors: true, skin_parts: 0x7F, main_hand: VarInt(1), text_filtering: false, server_listing: true, particle_status: VarInt(0) }).await?;
     loop {
         let p = timeout(t, r.get_raw_packet()).await.map_err(|_| "config timeout")?.map_err(|e| e.to_string())?;
