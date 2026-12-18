@@ -47,8 +47,9 @@ CYCLES = int(os.environ.get("PERF_L2_CYCLES", "3"))
 
 # metric -> reason (must cite a KNOWN_ISSUES.md / DEVIATIONS.md entry). Empty until the first measured run is triaged.
 KNOWN = {
-    "redstone_p99": "D43: DEVIATIONS.md 'entity tick p99 (l2_perf)': same single-worst-tick effect on the 100-tick redstone `tick query` window (p95 3.1 ms vs vanilla 4.3 ms, mean 0.0x vanilla); one 10.8 ms outlier tick",
-    "entity_p99": "D43: DEVIATIONS.md 'entity tick p99 (l2_perf)': p99 of the 100-tick `tick query` window is its single worst tick; mean 2.5 ms and p95 3.0 ms are below vanilla, one 11 ms outlier tick (unattributed, not reproducible by the p95)",
+    "redstone_p99": "D43: DEVIATIONS.md 'tail latency rows of l2_perf': p99 of the 100-tick window is its worst tick, which on a busy host is whatever the scheduler did to one tick (vanilla's own p99 varies 3.8..15.8 ms between runs); median of five windows, p95 and the mean are judged next to it",
+    "entity_p99": "D43: DEVIATIONS.md 'tail latency rows of l2_perf': p99 of the 100-tick window is its worst tick, which on a busy host is whatever the scheduler did to one tick (vanilla's own p99 varies 3.8..15.8 ms between runs); median of five windows, p95 and the mean are judged next to it",
+    "hopper_p99": "D43: DEVIATIONS.md 'tail latency rows of l2_perf': p99 of the 100-tick window is its worst tick, which on a busy host is whatever the scheduler did to one tick (vanilla's own p99 varies 3.8..15.8 ms between runs); median of five windows, p95 and the mean are judged next to it",
 }
 
 # Extra derived / percentile metrics: (row, name, unit, direction, kind) kind = 'time' | 'mem'
@@ -181,8 +182,8 @@ def run(lab, fresh, show):
     else:
         orig = perf.Server.tick_query
 
-        def rec(self, tries=3):
-            r = orig(self, tries)
+        def rec(self, tries=3, windows=1):
+            r = orig(self, tries, windows)
             if r:
                 pct.setdefault(self.kind, []).append(r)
             return r

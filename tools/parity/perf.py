@@ -167,8 +167,24 @@ class Server(vanilla_world.Server):
     def cpu(self):
         return cpu_seconds(self.p.pid)
 
-    def tick_query(self, tries=3):
-        """Return (avg_ms, p50, p95, p99, sample) from `tick query`."""
+    def tick_query(self, tries=3, windows=1):
+        """Return (avg_ms, p50, p95, p99, sample) from `tick query`. With `windows` > 1 the query is repeated on consecutive, disjoint
+        100-tick windows (5.2 s apart) and every value is the median of them: the p99 of one window is its single worst tick, which on a
+        shared machine is whatever the scheduler did to one tick (measured on both servers the same way)."""
+        if windows > 1:
+            runs = []
+            for i in range(windows):
+                if i:
+                    time.sleep(5.2)
+                q = self._tick_query_once(tries)
+                if q:
+                    runs.append(q)
+            if not runs:
+                return None
+            return tuple(sorted(r[k] for r in runs)[len(runs) // 2] for k in range(4)) + (runs[0][4],)
+        return self._tick_query_once(tries)
+
+    def _tick_query_once(self, tries=3):
         for _ in range(tries):
             self.drain()
             self.cmd("tick query")
