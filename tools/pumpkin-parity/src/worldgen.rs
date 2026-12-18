@@ -47,9 +47,8 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         if let Ok(v) = std::env::var("PARITY_MOTD") {
             adv.networking.java.motd = v;
         }
-        if let Some(v) = std::env::var("PARITY_MAX_PLAYERS").ok().and_then(|v| v.parse().ok()) {
-            adv.networking.java.max_players = v;
-        }
+        // the vanilla driver runs `max-players=50` (live_lib.VanillaDriver): a group of up to 48 bots must fit
+        adv.networking.java.max_players = std::env::var("PARITY_MAX_PLAYERS").ok().and_then(|v| v.parse().ok()).unwrap_or(50);
         if let Ok(v) = std::env::var("PARITY_RESOURCE_PACK") {
             // url|sha1|prompt|force
             let mut it = v.split('|');
