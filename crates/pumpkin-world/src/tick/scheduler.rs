@@ -225,3 +225,61 @@ impl<T> Default for ChunkTickScheduler<T> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tick::TickPriority;
+
+    static A: u32 = 1;
+    static B: u32 = 2;
+    static C: u32 = 3;
+
+    fn tick(delay: u32, x: i32, value: &'static u32) -> ScheduledTick<&'static u32> {
+        ScheduledTick {
+            delay,
+            priority: TickPriority::Normal,
+            position: BlockPos::new(x, 0, 0),
+            value,
+        }
+    }
+
+    /// Steps the scheduler and returns, per step number (1 = first step), the positions' x that fired.
+    fn run(scheduler: &ChunkTickScheduler<&'static u32>, steps: u32) -> Vec<(u32, i32)> {
+        let mut fired = Vec::new();
+        for step in 1..=steps {
+            for t in scheduler.step_tick() {
+                fired.push((step, t.position.0.x));
+            }
+        }
+        fired
+    }
+
+    #[test]
+    fn far_ticks_fire_exactly_at_their_delay_and_in_order() {
+        let scheduler = ChunkTickScheduler::default();
+        // the ring holds 256 steps: around the boundary, plus a sniffer-egg sized delay
+        scheduler.schedule_tick(&tick(4000, 7, &C), 2);
+        scheduler.schedule_tick(&tick(256, 1, &A), 0);
+        scheduler.schedule_tick(&tick(257, 2, &B), 1);
+        scheduler.schedule_tick(&tick(3, 3, &A), 3);
+        scheduler.schedule_tick(&tick(600, 4, &B), 4);
+        assert!(scheduler.is_scheduled(BlockPos::new(7, 0, 0), &C));
+        let fired = run(&scheduler, 4100);
+        assert_eq!(fired, vec![(3, 3), (256, 1), (257, 2), (600, 4), (4000, 7)]);
+        assert!(!scheduler.is_scheduled(BlockPos::new(7, 0, 0), &C));
+    }
+
+    #[test]
+    fn far_ticks_survive_a_to_vec_round_trip() {
+        let scheduler = ChunkTickScheduler::default();
+        scheduler.schedule_tick(&tick(1000, 1, &A), 0);
+        scheduler.schedule_tick(&tick(10, 2, &B), 1);
+        let _ = run(&scheduler, 100);
+        let saved = scheduler.to_vec();
+        let delays: Vec<u32> = saved.iter().map(|t| t.delay).collect();
+        assert_eq!(delays, vec![900]);
+        let reloaded: ChunkTickScheduler<&'static u32> = saved.into_iter().collect();
+        assert_eq!(run(&reloaded, 1000), vec![(900, 1)]);
+    }
+}
