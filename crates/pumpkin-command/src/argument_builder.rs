@@ -8,7 +8,7 @@ use crate::node::{
 };
 use crate::source::{CommandSource, DummySource};
 use crate::suggestion::provider::SuggestionProvider;
-use rustc_hash::FxHashMap;
+use crate::node::ChildMap;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ use std::sync::Arc;
 /// This is an implementation detail.
 struct CommonArgumentBuilder<S: CommandSource = DummySource> {
     pub global_id: GlobalNodeId,
-    pub arguments: FxHashMap<String, DetachedNode<S>>,
+    pub arguments: ChildMap<DetachedNode<S>>,
     pub command: Option<Command<S>>,
     pub requirements: Requirements<S>,
     pub target: Option<Redirection>,
@@ -32,7 +32,7 @@ impl<S: CommandSource> CommonArgumentBuilder<S> {
     fn new() -> Self {
         Self {
             global_id: GlobalNodeId::new(),
-            arguments: FxHashMap::default(),
+            arguments: ChildMap::default(),
             command: None,
             requirements: Requirements::new(),
             target: None,
@@ -196,7 +196,7 @@ pub trait ArgumentBuilder<
 
     /// Gets a reference to the arguments of the node to be built.
     #[must_use]
-    fn arguments(&self) -> &FxHashMap<String, DetachedNode<S>>;
+    fn arguments(&self) -> &ChildMap<DetachedNode<S>>;
 
     /// Gets the node to which the node being built by this [`ArgumentBuilder`] redirects.
     #[must_use]
@@ -311,7 +311,7 @@ macro_rules! impl_boilerplate_argument_builder {
             self
         }
 
-        fn arguments(&self) -> &FxHashMap<String, DetachedNode<$S>> {
+        fn arguments(&self) -> &ChildMap<DetachedNode<$S>> {
             &self.common.arguments
         }
 

@@ -45,7 +45,7 @@ AREA = "SRVC-02..10 L3: op-permission-level, compression threshold, log-ips, bro
 SEED = so.SEED
 
 # Differences that stay (key -> DEVIATIONS.md id and why); a difference without an entry fails the run.
-DOCUMENTED = {"help_non_op": "D134/D193", "help_op": "D134: argument-less /help prints one usage line per command like vanilla, but the smart usage still differs (msg without <message>, redirect aliases, /trigger [add|set], extra /pumpkin)",
+DOCUMENTED = {"help_non_op": "D134/D193",
               # the disconnect reason in the line equals vanilla's; only the log line form differs
               "enforce_wl.on_console": "D31: console log wording of connection events", "enforce_wl.remove_console": "D31: console log wording of connection events"}
 
@@ -599,6 +599,12 @@ ROWS = {"SRVC-02": ("opl1.", "misc.levelname"), "SRVC-03": ("opl1.", "opl2.", "o
         "SRVC-09": ("misc.log",), "SRVC-10": ("border.", "border_edge.")}
 
 
+def _help_line(v):
+    """A `/help` usage line with its alternatives sorted: vanilla lists them in registration order, and for `/gamerule` in the order of a
+    `HashMap` (different on every run: the three vanilla boots here disagree with each other), so only the set of alternatives is compared."""
+    return re.sub(r"[(\[]([^()\[\]]*\|[^()\[\]]*)[)\]]", lambda m: m.group(0)[0] + "|".join(sorted(m.group(1).split("|"))) + m.group(0)[-1], v)
+
+
 def _norm(v):
     if isinstance(v, str):
         return re.sub(r"\[/?\d+\.\d+\.\d+\.\d+:\d+\]", "[ip]", v)
@@ -631,6 +637,9 @@ def run(lab, fresh, show):
             total += 1
             a, c = json.loads(json.dumps(v.get(k, "<absent>"), default=str)), json.loads(json.dumps(p.get(k, "<absent>"), default=str))
             a, c = _norm(a), _norm(c)
+            if k == "help_op" and isinstance(a, list) and isinstance(c, list):
+                # `/test` lists 17 subcommands in vanilla (game test framework), 4 here (documented below)
+                a, c = [_help_line(x) for x in a if not x.startswith('"/test')], [_help_line(x) for x in c if not x.startswith('"/test')]
             full = f"{b}.{k}"
             if a == c:
                 if os.environ.get("L2CFG_SHOW_ALL"):

@@ -909,20 +909,12 @@ impl<S: CommandSource> CommandDispatcher<S> {
         });
         let child_optional = self.tree[node].command().is_some();
 
+        // Brigadier `CommandDispatcher.getSmartUsage`.
         if !deep {
             if let Some(redirect) = self.tree[node].redirect() {
                 if let Some(target) = self.tree.resolve(redirect) {
-                    let target_usage = if target == node {
+                    let target_usage = if target == node || target == ROOT_NODE_ID {
                         "...".to_string()
-                    } else if self.tree.is_command_node(node) && self.tree.is_command_node(target) {
-                        // Show the target's usage under the alias name, not as a redirect.
-                        return self.get_usage_recursive(
-                            target,
-                            source,
-                            is_optional,
-                            deep,
-                            Some(usage_text),
-                        );
                     } else {
                         format!("-> {}", self.tree[target].usage_text())
                     };
@@ -937,16 +929,20 @@ impl<S: CommandSource> CommandDispatcher<S> {
                 }
 
                 if children.len() == 1 {
+                    // `getSmartUsage(child, source, childOptional, childOptional)`
                     let child = children[0];
-                    if let Some(child_usage_text) =
-                        self.get_usage_recursive(child, source, child_optional, true, None)
-                    {
+                    if let Some(child_usage_text) = self.get_usage_recursive(
+                        child,
+                        source,
+                        child_optional,
+                        child_optional,
+                        None,
+                    ) {
                         return Some(format!("{usage_text}{ARG_SEPARATOR}{child_usage_text}"));
                     }
                 } else if !children.is_empty() {
-                    let mut child_usages = Vec::new();
-                    // TODO: Optimize this set algorithm while keeping insertion order.
-                    for child in children {
+                    let mut child_usages: Vec<String> = Vec::new();
+                    for &child in &children {
                         if let Some(child_usage_text) =
                             self.get_usage_recursive(child, source, child_optional, true, None)
                             && !child_usages.contains(&child_usage_text)
@@ -956,7 +952,7 @@ impl<S: CommandSource> CommandDispatcher<S> {
                     }
                     if child_usages.len() == 1 {
                         let mut child_usage = child_usages.pop().unwrap_or_default();
-                        if is_optional {
+                        if child_optional {
                             child_usage =
                                 format!("{USAGE_OPTIONAL_OPEN}{child_usage}{USAGE_OPTIONAL_CLOSE}");
                         }
@@ -971,13 +967,11 @@ impl<S: CommandSource> CommandDispatcher<S> {
                         let mut result_usage = usage_text;
                         result_usage += ARG_SEPARATOR;
                         result_usage += open;
-                        let mut first = true;
-                        for child_usage in child_usages {
-                            if !first {
+                        for (index, child) in children.iter().enumerate() {
+                            if index > 0 {
                                 result_usage += USAGE_OR;
                             }
-                            result_usage += &*child_usage;
-                            first = false;
+                            result_usage += &self.tree[*child].usage_text();
                         }
                         result_usage += close;
                         return Some(result_usage);
