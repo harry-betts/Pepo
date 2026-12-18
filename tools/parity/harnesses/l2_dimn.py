@@ -392,12 +392,13 @@ def dimn02_end_exit_portal_return_and_credits(S):
     S.cmd(f"{END}tp {{bot:Px}} 1.5 100 1.5", tick=30)
     S.every(31, 32, lambda T: T.bot(bot).move(dx=0.0))
     S.at(38, lambda T: T.bot(bot).respawn())
-    K = ("D100: vanilla `showEndCredits` takes the player out of the level until the client's PERFORM_RESPAWN (no entity data, the "
-         "WIN_GAME packet in the exit tick); Pumpkin teleports it to the respawn spot one tick later and ignores the credits respawn request")
+    K = ("D100: vanilla `showEndCredits` takes the player out of the level until the client's PERFORM_RESPAWN (no entity data while the "
+         "credits play); Pumpkin keeps the invulnerable player in the End until the respawn request, then moves it to the respawn spot")
+    K2 = "D100 / portal contact: Pumpkin checks the portal block one tick after the teleport into it (credits and the second trip's respawn packets are one tick later)"
     S.record(bot, "Dimension", "Health", known=K)
     S.record(bot, "Pos", "Rotation", tol=1e-3, known=K)
     S.record(bot, "seenCredits", mode="final")
-    S.watch(bot, None, events=("game_event", "respawn", "player_position", "set_default_spawn_position"), known=K)
+    S.watch(bot, None, events=("game_event", "respawn", "player_position", "set_default_spawn_position"), known=K2)
 
 
 def dimn02_dragon_kill_exit_portal_gateway_egg(S):
