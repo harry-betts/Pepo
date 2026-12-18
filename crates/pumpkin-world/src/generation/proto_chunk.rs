@@ -576,7 +576,7 @@ impl ProtoChunk {
         delay: u8,
     ) {
         self.block_ticks.push(ScheduledTick {
-            delay,
+            delay: u32::from(delay),
             priority: TickPriority::Normal,
             position: BlockPos::new(x, y, z),
             value: block,
