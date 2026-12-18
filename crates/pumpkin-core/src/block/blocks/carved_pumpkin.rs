@@ -393,7 +393,12 @@ fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {
     // chest, keeping the least oxidized of the two), then `CopperGolem.spawn(weatherState)`
     if let (Some((body, block, facing)), Some(golem)) = (copper, copper_golem) {
         if let Some(state_id) = copper_chest_state(world, block, facing, &body) {
-            world.set_block_state(&body, state_id, BlockFlags::NOTIFY_LISTENERS);
+            // flags 3 like vanilla: the neighbouring chest of the double chest is updated to its other half
+            world.set_block_state(
+                &body,
+                state_id,
+                BlockFlags::NOTIFY_NEIGHBORS | BlockFlags::NOTIFY_LISTENERS,
+            );
         }
         golem.set_weather_state(copper_weather_state(block));
         golem.get_entity().play_sound(Sound::EntityCopperGolemSpawn);

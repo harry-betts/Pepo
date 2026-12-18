@@ -45,7 +45,7 @@ AREA = "SRVC-02..10 L3: op-permission-level, compression threshold, log-ips, bro
 SEED = so.SEED
 
 # Differences that stay (key -> DEVIATIONS.md id and why); a difference without an entry fails the run.
-DOCUMENTED = {"help_non_op": "D134/D193", "help_op": "D134",
+DOCUMENTED = {"help_non_op": "D134/D193", "help_op": "D134: argument-less /help prints one usage line per command like vanilla, but the smart usage still differs (msg without <message>, redirect aliases, /trigger [add|set], extra /pumpkin)",
               # the disconnect reason in the line equals vanilla's; only the log line form differs
               "enforce_wl.on_console": "D31: console log wording of connection events", "enforce_wl.remove_console": "D31: console log wording of connection events"}
 
