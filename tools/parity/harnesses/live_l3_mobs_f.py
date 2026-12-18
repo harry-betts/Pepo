@@ -223,7 +223,10 @@ def mob17f_guardian_target_rules(S):
     S.record(eg, "@target", mode="seq")
     S.record(ax, "Health", mode="changed")
     pool(4, 4, 4, 14, depth=3)
-    eg2 = S.summon("elder_guardian", 4.5, 1, 5.5, P)
+    # a guardian swims about at random (`GuardianMoveControl` / `RandomStrollGoal`): coming within 3 blocks of the squid drops the target
+    # (`GuardianAttackSelector`), going away picks it again, so the number of target changes is a random draw on both servers. It
+    # stays where it is with a zero movement speed: the target is then acquired once and kept.
+    eg2 = S.summon("elder_guardian", 4.5, 1, 5.5, P + ',attributes:[{id:"minecraft:movement_speed",base:0.0d}]')
     sq2 = S.summon("squid", 4.5, 1, 12.5, f"{P},NoAI:1b")
     S.record(eg2, "@target", mode="seq")
     S.record(sq2, "Health", mode="changed")
