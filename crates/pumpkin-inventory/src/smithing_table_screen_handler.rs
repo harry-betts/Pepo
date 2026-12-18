@@ -294,8 +294,7 @@ impl SmithingTableScreenHandler {
                     result.item_count = count;
                     // `ItemStackTemplate.apply(count, base patch)`: the template's components override the base's
                     for (component, value) in patch.0 {
-                        result.patch.retain(|(id, _)| id != component);
-                        result.patch.push((*component, Some(value.clone_dyn())));
+                        result.apply_static_component(*component, *value);
                     }
                     self.output_inventory.set_stack(0, result);
                 } else {

@@ -45,13 +45,9 @@ pub(crate) fn cooking_recipe_output(recipe: &CookingRecipe) -> Option<ItemStack>
             .unwrap_or(recipe.result.id),
     )?;
     let mut output = ItemStack::new(recipe.result.count, item);
-    output.patch.extend(
-        recipe
-            .result
-            .components
-            .iter()
-            .map(|(component, value)| (*component, Some(value.clone_dyn()))),
-    );
+    for (component, value) in recipe.result.components {
+        output.apply_static_component(*component, *value);
+    }
     Some(output)
 }
 

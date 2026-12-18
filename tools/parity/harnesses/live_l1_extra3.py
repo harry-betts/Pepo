@@ -20,7 +20,12 @@ RULES = dict(difficulty="normal", time=6000)
 DATAPACKS = {"l1_recipe": {"pack.mcmeta": json.dumps({"pack": {"description": "l1_recipe", "min_format": 121, "max_format": 121}}),
                            "data/minecraft/recipe/crafting_table.json": json.dumps(
                                {"type": "minecraft:crafting_shapeless", "category": "misc",
-                                "ingredients": ["minecraft:stick"], "result": {"id": "minecraft:crafting_table", "count": 3}})}}
+                                "ingredients": ["minecraft:stick"], "result": {"id": "minecraft:crafting_table", "count": 3}}),
+                           # ITEM-08h: a result with a component value and a component removal ("!" = remove the item's default)
+                           "data/l1/recipe/stripped_sword.json": json.dumps(
+                               {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": ["minecraft:coal"],
+                                "result": {"id": "minecraft:iron_sword",
+                                           "components": {"!minecraft:attribute_modifiers": {}, "minecraft:damage": 7}}})}}
 
 SUGGEST = ["time set ", "time set n", "time of minecraft:overworld set ", "time query ",
            "time of minecraft:overworld query ", "place template minecraft:vil"]  # the full template list has 1514 ids in Pumpkin vs 1511 in vanilla (KNOWN_ISSUES)
@@ -137,7 +142,24 @@ def item08g_datapack_recipe_override(S):
     S.record(bot, "recipeBook", mode="final")
 
 
-SCENARIOS = [("cmd03d_time_place_suggestions", cmd03d_time_place_suggestions, 40),
+def item08h_recipe_result_component_removal(S):
+    """ITEM-08h. The data pack recipe `l1:stripped_sword` (coal -> iron sword with `damage` 7 and the default
+    `attribute_modifiers` removed by `"!minecraft:attribute_modifiers"`): a bot lays a coal into the 2x2 grid; the result
+    slot (0) holds the sword as vanilla builds it (the removal is part of the item's component patch), then takes the
+    result. Slot values and `container_set_slot` packets per tick. Deterministic."""
+    S.rules(**RULES)
+    bot = S.bot("Rr", 0.5, 0, 0.5)
+    M3.give(S, bot, "hotbar.0", "coal", tick=1)
+    M3.click(S, bot, 4, 36)             # pick up the coal
+    M3.click(S, bot, 5, 1)              # into grid slot 1: the result appears
+    M3.click(S, bot, 8, 0)              # take the result onto the cursor
+    M3.click(S, bot, 10, 37)            # and into the hotbar
+    S.watch(bot, None, *[f"slot.{n}" for n in range(0, 5)], "slot.36", "slot.37", mode="tick",
+            events=("container_set_slot",), event_ignore=("state",), event_shift=1)
+
+
+SCENARIOS = [("item08h_recipe_result_component_removal", item08h_recipe_result_component_removal, 20),
+             ("cmd03d_time_place_suggestions", cmd03d_time_place_suggestions, 40),
              ("cmd03c_recipe_predicate_suggestions", cmd03c_recipe_predicate_suggestions, 45),
              ("cmd11d_nbt_selector_predicates", cmd11d_nbt_selector_predicates, 30),
              ("item09j_campfire_water", item09j_campfire_water, 70),

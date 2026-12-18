@@ -96,8 +96,7 @@ impl RecipeResult {
             stack.patch.clone_from(&source.patch);
         }
         for (component, value) in self.components {
-            stack.patch.retain(|(id, _)| id != component);
-            stack.patch.push((*component, Some(value.clone_dyn())));
+            stack.apply_static_component(*component, *value);
         }
         if let Some(sherds) = self.pot_decorations {
             let sherd_names = sherds
