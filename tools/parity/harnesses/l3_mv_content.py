@@ -809,6 +809,14 @@ NOT_SENT = {
     '1.21.11': {'cushion': None},
 }
 
+# 26.4 additions (calcite and packed ice families, snow bricks, brittle ice, icicles, ice items): the fallbacks Pumpkin's tables give
+# every older client, reviewed 2026-12-18 against the block kind (slab/stairs/wall shapes keep their shape, cubes stay cubes, never air).
+_NEW_BLOCKS_26_4 = {'brittle_ice': 'frosted_ice', 'calcite_pillar': 'purpur_pillar', 'calcite_slab': 'oak_slab', 'calcite_stairs': 'oak_stairs', 'calcite_wall': 'tuff_wall', 'chiseled_packed_ice': 'packed_ice', 'chiseled_soulshale': 'chiseled_tuff', 'ice_crystal': 'ladder', 'icicle': 'stone', 'packed_ice_brick_slab': 'brick_slab', 'packed_ice_brick_stairs': 'brick_stairs', 'packed_ice_brick_wall': 'brick_wall', 'packed_ice_bricks': 'bricks', 'polished_calcite': 'calcite', 'polished_calcite_brick_slab': 'polished_blackstone_brick_slab', 'polished_calcite_brick_stairs': 'polished_blackstone_brick_stairs', 'polished_calcite_brick_wall': 'polished_blackstone_brick_wall', 'polished_calcite_bricks': 'polished_blackstone_bricks', 'polished_calcite_slab': 'polished_tuff_slab', 'polished_calcite_stairs': 'polished_tuff_stairs', 'polished_calcite_wall': 'polished_tuff_wall', 'snow_brick_slab': 'brick_slab', 'snow_brick_stairs': 'brick_stairs', 'snow_brick_wall': 'brick_wall', 'snow_bricks': 'bricks'}
+_NEW_ITEMS_26_4 = {'brittle_ice': 'ice', 'calcite_pillar': 'purpur_pillar', 'calcite_slab': 'oak_slab', 'calcite_stairs': 'oak_stairs', 'calcite_wall': 'tuff_wall', 'chiseled_packed_ice': 'packed_ice', 'chiseled_soulshale': 'chiseled_tuff', 'frostbite_spawn_egg': 'vex_spawn_egg', 'ice_ball': 'clay_ball', 'ice_crystal': 'ladder', 'icicle': 'stone', 'music_disc_flurry': 'stone', 'packed_ice_brick_slab': 'brick_slab', 'packed_ice_brick_stairs': 'brick_stairs', 'packed_ice_brick_wall': 'brick_wall', 'packed_ice_bricks': 'bricks', 'polished_calcite': 'calcite', 'polished_calcite_brick_slab': 'polished_blackstone_brick_slab', 'polished_calcite_brick_stairs': 'polished_blackstone_brick_stairs', 'polished_calcite_brick_wall': 'polished_blackstone_brick_wall', 'polished_calcite_bricks': 'polished_blackstone_bricks', 'polished_calcite_slab': 'polished_tuff_slab', 'polished_calcite_stairs': 'polished_tuff_stairs', 'polished_calcite_wall': 'polished_tuff_wall', 'snow_brick_slab': 'brick_slab', 'snow_brick_stairs': 'brick_stairs', 'snow_brick_wall': 'brick_wall', 'snow_bricks': 'bricks'}
+for _v in ('26.3', '26.2', '26.1.2', '1.21.11'):
+    FALLBACK_BLOCKS.setdefault(_v, {}).update(_NEW_BLOCKS_26_4)
+    FALLBACK_ITEMS.setdefault(_v, {}).update(_NEW_ITEMS_26_4)
+
 
 def data(v):
     return json.loads(gzip.open(lab.ROOT / "assets" / "multiversion" / f"{v}.json.gz").read())
@@ -1043,7 +1051,27 @@ def conn12h_1_21_11_sounds():
     return _case("1.21.11", "sound")
 
 
-CASES = [conn12h_26_2_blocks, conn12h_26_2_items, conn12h_26_2_entities, conn12h_26_2_sounds,
+def conn12h_26_3_blocks():
+    """CONN-12h: every 26.4 block state as a 26.3 client sees it (same block and properties, or the reviewed fallback)."""
+    return _case("26.3", "block")
+
+
+def conn12h_26_3_items():
+    """CONN-12h: every 26.4 item as a 26.3 client sees it (itself or the reviewed fallback)."""
+    return _case("26.3", "item")
+
+
+def conn12h_26_3_entities():
+    """CONN-12h: every 26.4 entity type as a 26.3 client spawns it (itself, the reviewed stand-in, or not sent)."""
+    return _case("26.3", "entity")
+
+
+def conn12h_26_3_sounds():
+    """CONN-12h: every 26.4 sound event as a 26.3 client gets it (by id, or by name when it lacks it)."""
+    return _case("26.3", "sound")
+
+
+CASES = [conn12h_26_3_blocks, conn12h_26_3_items, conn12h_26_3_entities, conn12h_26_3_sounds, conn12h_26_2_blocks, conn12h_26_2_items, conn12h_26_2_entities, conn12h_26_2_sounds,
          conn12h_26_1_2_blocks, conn12h_26_1_2_items, conn12h_26_1_2_entities, conn12h_26_1_2_sounds,
          conn12h_1_21_11_blocks, conn12h_1_21_11_items, conn12h_1_21_11_entities, conn12h_1_21_11_sounds]
 

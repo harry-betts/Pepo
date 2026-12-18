@@ -102,7 +102,11 @@ class Client:
                     b = Buf(payload)
                     tid = b.varint()
                     x, y, z = b.f64(), b.f64(), b.f64()
-                    self.send("accept_teleportation", W().varint(tid).bytes())
+                    reply = W().varint(tid)
+                    if self.protocol >= 777:     # 26.3 clients echo the position and rotation they accepted
+                        b.f64(), b.f64(), b.f64()
+                        reply = reply.f64(x).f64(y).f64(z).f32(b.f32()).f32(b.f32())
+                    self.send("accept_teleportation", reply.bytes())
                     if "player_loaded" in self.p["serverbound"]["play"]:
                         self.send("player_loaded")
                     # Like a real client, report the position it now stands at: vanilla moves the player's chunk
