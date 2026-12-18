@@ -279,7 +279,7 @@ impl Default for BasicConfiguration {
             allow_chat_reports: false,
             white_list: false,
             enforce_whitelist: false,
-            accepts_transfers: true,
+            accepts_transfers: false,
             spawn_protection: 16,
             status_contact_details: String::new(),
             allow_flight: true,
@@ -485,17 +485,17 @@ mod tests {
     use super::BasicConfiguration;
 
     #[test]
-    fn accepts_transfers_defaults_to_true() {
+    fn accepts_transfers_defaults_to_false() {
         let config: BasicConfiguration = BasicConfiguration::default();
-        assert!(config.accepts_transfers);
+        assert!(!config.accepts_transfers);
     }
 
     #[test]
     fn accepts_transfers_reads_vanilla_aliases() {
-        let config: BasicConfiguration = from_str("accepts-transfers = false").unwrap();
-        assert!(!config.accepts_transfers);
+        let config: BasicConfiguration = from_str("accepts-transfers = true").unwrap();
+        assert!(config.accepts_transfers);
 
-        let config: BasicConfiguration = from_str("accepts_transfers = false").unwrap();
-        assert!(!config.accepts_transfers);
+        let config: BasicConfiguration = from_str("accepts_transfers = true").unwrap();
+        assert!(config.accepts_transfers);
     }
 }
