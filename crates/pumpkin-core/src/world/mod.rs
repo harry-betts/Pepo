@@ -4896,8 +4896,15 @@ impl World {
             if let Ok(data) = java_client.serialize_packet(&settings_packet) {
                 java_client.send_packet_now(data).await;
             }
+            // vanilla `ServerRecipeBook.sendInitialRecipeBook`: only the recipes the player knows
             let dynamic_recipes = server.recipe_manager.get_dynamic_recipes();
-            let add_packet = CRecipeBookAdd::new(true, &dynamic_recipes);
+            let (known, highlight) = player
+                .recipe_book
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .join_sets();
+            let filter = crate::entity::player::recipe_book::recipe_filter(&known, &highlight);
+            let add_packet = CRecipeBookAdd::filtered(true, &dynamic_recipes, &filter);
             if let Ok(data) = java_client.serialize_packet(&add_packet) {
                 java_client.send_packet_now(data).await;
             }

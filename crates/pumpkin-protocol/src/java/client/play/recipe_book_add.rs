@@ -2,7 +2,7 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::packet::clientbound::play::RECIPE_BOOK_ADD;
 use pumpkin_data::recipes::{
-    CookingRecipeType, CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING, RecipeCategoryTypes,
+    CRAFTING_RECIPE_IDS, CookingRecipeType, CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING, RecipeCategoryTypes,
     RecipeIngredientTypes, RecipeResultStruct,
 };
 use pumpkin_macros::java_packet;
@@ -55,7 +55,15 @@ use crate::codec::recipe::DynamicRecipe;
 pub struct CRecipeBookAdd<'a> {
     pub replace: bool,
     pub dynamic_recipes: &'a [DynamicRecipe],
+    /// Which recipes to list: `None` lists the whole table (static recipes and every dynamic recipe given); with a
+    /// filter only the recipes it knows are written, and the answer says whether the entry is highlighted. The display
+    /// ids of the entries stay the ones of the whole table (`place_recipe` resolves them by table position), so a
+    /// filtered packet must be given the same `dynamic_recipes` list as the unfiltered one.
+    pub filter: Option<&'a RecipeFilter<'a>>,
 }
+
+/// A recipe id (with namespace) to `Some(highlight)` when the recipe is listed, `None` when it is left out.
+pub type RecipeFilter<'a> = dyn Fn(&str) -> Option<bool> + Sync + 'a;
 
 impl<'a> CRecipeBookAdd<'a> {
     #[must_use]
@@ -63,8 +71,48 @@ impl<'a> CRecipeBookAdd<'a> {
         Self {
             replace,
             dynamic_recipes,
+            filter: None,
         }
     }
+
+    /// The packet of vanilla `ServerRecipeBook`: only the recipes `filter` lists.
+    #[must_use]
+    pub const fn filtered(
+        replace: bool,
+        dynamic_recipes: &'a [DynamicRecipe],
+        filter: &'a RecipeFilter<'a>,
+    ) -> Self {
+        Self {
+            replace,
+            dynamic_recipes,
+            filter: Some(filter),
+        }
+    }
+
+    /// Entry flags of a recipe, `None` when the filter leaves it out.
+    fn flags_for(&self, id: Option<&str>, notification: bool) -> Option<u8> {
+        let Some(filter) = self.filter else {
+            return Some(entry_flags(self.replace, notification, !self.replace));
+        };
+        let highlight = filter(id?)?;
+        Some(if self.replace {
+            // `sendInitialRecipeBook`: no toast, highlighted when still to be displayed
+            if highlight { ENTRY_FLAG_HIGHLIGHT } else { 0 }
+        } else {
+            entry_flags(false, notification, true)
+        })
+    }
+}
+
+/// The recipe id of a dynamic (data pack) recipe, as the recipe book knows it.
+fn dynamic_recipe_id(recipe: &DynamicRecipe) -> Option<&str> {
+    recipe.recipe_id().or(match recipe {
+        DynamicRecipe::Crafting(
+            crate::codec::recipe::OwnedCraftingRecipe::Shaped { result, .. }
+            | crate::codec::recipe::OwnedCraftingRecipe::Shapeless { result, .. },
+        ) => Some(result.item_id.as_str()),
+        _ => None,
+    })
 }
 
 fn write_item_slot_display(
@@ -504,22 +552,34 @@ impl ClientPacket for CRecipeBookAdd<'_> {
             .ok_or_else(|| WritingError::Message("campfire item must exist".into()))?;
 
         // First pass - count and skip CraftingSpecial and CraftingDecoratedPot entries.
+        let listed = |id: Option<&str>| {
+            self.filter
+                .is_none_or(|filter| id.is_some_and(|id| filter(id).is_some()))
+        };
         let crafting_count: usize = RECIPES_CRAFTING
             .iter()
-            .filter(|r| {
+            .enumerate()
+            .filter(|(idx, r)| {
                 !matches!(
                     r,
                     CraftingRecipeTypes::CraftingSpecial
                         | CraftingRecipeTypes::CraftingDecoratedPot { .. }
-                )
+                ) && listed(CRAFTING_RECIPE_IDS.get(*idx).copied())
             })
+            .count();
+        let cooking_count = RECIPES_COOKING
+            .iter()
+            .filter(|r| listed(Some(cooking_recipe_id(r))))
             .count();
         let dynamic_count = self
             .dynamic_recipes
             .iter()
-            .filter(|r| matches!(r, DynamicRecipe::Crafting(_) | DynamicRecipe::Cooking(_)))
+            .filter(|r| {
+                matches!(r, DynamicRecipe::Crafting(_) | DynamicRecipe::Cooking(_))
+                    && listed(dynamic_recipe_id(r))
+            })
             .count();
-        let total = crafting_count + RECIPES_COOKING.len() + dynamic_count;
+        let total = crafting_count + cooking_count + dynamic_count;
 
         // Entry count (VarInt)
         write.write_var_int(&VarInt(total as i32))?;
@@ -527,10 +587,9 @@ impl ClientPacket for CRecipeBookAdd<'_> {
         let mut display_id: i32 = 0;
         let mut group_ids: HashMap<Cow<'_, str>, i32> = HashMap::new();
         let mut next_group_id: i32 = 0;
-        let highlight = !self.replace;
 
         // Write crafting recipes
-        for recipe in RECIPES_CRAFTING {
+        for (idx, recipe) in RECIPES_CRAFTING.iter().enumerate() {
             let (group, notification) = match recipe {
                 CraftingRecipeTypes::CraftingShaped {
                     group,
@@ -545,7 +604,20 @@ impl ClientPacket for CRecipeBookAdd<'_> {
                 | CraftingRecipeTypes::CraftingSpecial => (None, true),
             };
             let group_id = resolve_group_id_owned(&mut group_ids, &mut next_group_id, group);
-            let flags = entry_flags(self.replace, notification, highlight);
+            let displayable = !matches!(
+                recipe,
+                CraftingRecipeTypes::CraftingSpecial
+                    | CraftingRecipeTypes::CraftingDecoratedPot { .. }
+            );
+            let Some(flags) =
+                self.flags_for(CRAFTING_RECIPE_IDS.get(idx).copied(), notification)
+            else {
+                // left out, but it keeps its display id
+                if displayable {
+                    display_id += 1;
+                }
+                continue;
+            };
             let written = write_entry(
                 &mut write,
                 display_id,
@@ -591,7 +663,10 @@ impl ClientPacket for CRecipeBookAdd<'_> {
                 &mut next_group_id,
                 group.map(Cow::Borrowed),
             );
-            let flags = entry_flags(self.replace, true, highlight);
+            let Some(flags) = self.flags_for(Some(cooking_recipe_id(recipe)), true) else {
+                display_id += 1;
+                continue;
+            };
             write_entry(
                 &mut write,
                 display_id,
@@ -613,22 +688,23 @@ impl ClientPacket for CRecipeBookAdd<'_> {
         for recipe in self.dynamic_recipes {
             match recipe {
                 DynamicRecipe::Crafting(crafting) => {
-                    let (group, flags) = match crafting {
+                    let (group, notification) = match crafting {
                         crate::codec::recipe::OwnedCraftingRecipe::Shaped {
                             group,
                             show_notification,
                             ..
-                        } => (
-                            group.as_deref().map(Cow::Borrowed),
-                            entry_flags(self.replace, *show_notification, highlight),
-                        ),
-                        crate::codec::recipe::OwnedCraftingRecipe::Shapeless { group, .. } => (
-                            group.as_deref().map(Cow::Borrowed),
-                            entry_flags(self.replace, true, highlight),
-                        ),
+                        } => (group.as_deref().map(Cow::Borrowed), *show_notification),
+                        crate::codec::recipe::OwnedCraftingRecipe::Shapeless { group, .. } => {
+                            (group.as_deref().map(Cow::Borrowed), true)
+                        }
                     };
                     let group_id =
                         resolve_group_id_owned(&mut group_ids, &mut next_group_id, group);
+                    let Some(flags) = self.flags_for(dynamic_recipe_id(recipe), notification)
+                    else {
+                        display_id += 1;
+                        continue;
+                    };
                     write_dynamic_crafting_entry(
                         &mut write,
                         display_id,
@@ -678,7 +754,10 @@ impl ClientPacket for CRecipeBookAdd<'_> {
 
                     let group_id =
                         resolve_group_id_owned(&mut group_ids, &mut next_group_id, group);
-                    let flags = entry_flags(self.replace, true, highlight);
+                    let Some(flags) = self.flags_for(dynamic_recipe_id(recipe), true) else {
+                        display_id += 1;
+                        continue;
+                    };
                     write_dynamic_cooking_entry(
                         &mut write,
                         display_id,
@@ -707,6 +786,15 @@ impl ClientPacket for CRecipeBookAdd<'_> {
         // replace flag
         write.write_bool(self.replace)?;
         Ok(())
+    }
+}
+
+fn cooking_recipe_id(recipe: &CookingRecipeType) -> &'static str {
+    match recipe {
+        CookingRecipeType::Smelting(r)
+        | CookingRecipeType::Blasting(r)
+        | CookingRecipeType::Smoking(r)
+        | CookingRecipeType::CampfireCooking(r) => r.recipe_id,
     }
 }
 

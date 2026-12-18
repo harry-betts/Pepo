@@ -737,6 +737,7 @@ pub fn serialize_java_packet(
             let p = pumpkin_protocol::java::client::play::CRecipeBookAdd {
                 replace: data.replace.try_into().unwrap(),
                 dynamic_recipes: &[],
+                filter: None,
             };
             let mut buf = Vec::new();
             pumpkin_core::net::java::JavaClient::write_packet_for_version(&p, version, &mut buf)

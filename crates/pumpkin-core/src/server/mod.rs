@@ -842,9 +842,17 @@ impl Server {
         let dynamic_recipes = self.recipe_manager.get_dynamic_recipes_internal();
         for player in self.get_all_players() {
             if let crate::net::ClientPlatform::Java(java_client) = player.client.as_ref() {
-                let add_packet = pumpkin_protocol::java::client::play::CRecipeBookAdd::new(
+                let (known, highlight) = player
+                    .recipe_book
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .join_sets();
+                let filter =
+                    crate::entity::player::recipe_book::recipe_filter(&known, &highlight);
+                let add_packet = pumpkin_protocol::java::client::play::CRecipeBookAdd::filtered(
                     true,
                     &dynamic_recipes,
+                    &filter,
                 );
                 if let Ok(data) = java_client.serialize_packet(&add_packet) {
                     java_client.try_enqueue_packet(data);

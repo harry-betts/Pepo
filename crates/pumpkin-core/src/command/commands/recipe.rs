@@ -16,7 +16,7 @@ use pumpkin_data::recipes::{CraftingRecipeTypes, RECIPE_IDS, RECIPES_COOKING, RE
 use pumpkin_data::translation;
 use pumpkin_protocol::codec::recipe::DynamicRecipe;
 use pumpkin_protocol::codec::var_int::VarInt;
-use pumpkin_protocol::java::client::play::{CRecipeBookAdd, CRecipeBookRemove};
+use pumpkin_protocol::java::client::play::CRecipeBookRemove;
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::identifier::Identifier;
 use pumpkin_util::permission::{Permission, PermissionDefault, PermissionRegistry};
@@ -267,12 +267,6 @@ impl CommandExecutor for RecipeGiveExecutor {
                 );
                 player.award_recipes(fresh);
             }
-            if tracker.players > 0 {
-                let packet = CRecipeBookAdd::new(false, &matching_recipes);
-                for player in &targets {
-                    player.try_send_client_packet(&packet);
-                }
-            }
             return finish_give(context, tracker);
         }
 
@@ -284,12 +278,6 @@ impl CommandExecutor for RecipeGiveExecutor {
         let mut tracker = RecipeTracker::default();
         for player in &targets {
             tracker.track(player, player.award_recipes(ids.iter().map(String::as_str)));
-        }
-        if tracker.players > 0 {
-            let packet = CRecipeBookAdd::new(false, &matching_recipes);
-            for player in &targets {
-                player.try_send_client_packet(&packet);
-            }
         }
         finish_give(context, tracker)
     }
