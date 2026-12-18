@@ -2,7 +2,6 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering};
 use std::sync::{Arc, Weak};
 use uuid::Uuid;
 
-use pumpkin_data::Enchantment;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::item::{Item, JavaToBedrockItemMapping};
@@ -71,7 +70,7 @@ fn enchanted_book_offer_items(
     use std::borrow::Cow;
 
     let enchantment_id = *EnchantmentTag::MINECRAFT_TRADEABLE.ids().choose(rng)? as u8;
-    let enchantment = Enchantment::from_id(enchantment_id)?;
+    let enchantment = pumpkin_data::dynamic_enchantments::from_internal_id(enchantment_id)?;
     let level = rng.random_range(1..=enchantment.max_level);
     let mut emeralds = 2 + rng.random_range(0..5 + level * 10) + 3 * level;
     if enchantment.has_tag(&EnchantmentTag::MINECRAFT_DOUBLE_TRADE_PRICE) {
@@ -120,7 +119,7 @@ fn enchant_trade_item(
     let mut available = EnchantmentTag::MINECRAFT_ON_TRADED_EQUIPMENT
         .ids()
         .iter()
-        .filter_map(|id| Enchantment::from_id(*id as u8))
+        .filter_map(|id| pumpkin_data::dynamic_enchantments::from_internal_id(*id as u8))
         .filter(|enchantment| enchantment.can_enchant(item))
         .filter_map(|enchantment| {
             (1..=enchantment.max_level)

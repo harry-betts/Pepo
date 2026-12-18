@@ -726,13 +726,9 @@ impl LivingEntity {
                     &boots,
                     pos_f64,
                 );
-                let flying = player
-                    .abilities
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .flying;
-                if self.run_soul_speed(&boots, flying) {
-                    player.damage_item_in_slot(&EquipmentSlot::FEET, 1);
+                let durability = self.run_location_changed_effects(&boots);
+                if durability > 0 {
+                    player.damage_item_in_slot(&EquipmentSlot::FEET, durability);
                 }
             }
         } else {
@@ -748,7 +744,7 @@ impl LivingEntity {
                     pos_f64,
                 );
                 // the soul speed modifiers; the boots' durability loss is a player-only side effect here
-                let _ = self.run_soul_speed(&boots, false);
+                let _ = self.run_location_changed_effects(&boots);
             }
             if let Some(mob) = caller.get_mob() {
                 mob.on_changed_block(pos);
@@ -788,7 +784,7 @@ impl LivingEntity {
                         stack,
                         pos_f64,
                     );
-                    let _ = self.run_soul_speed(stack, false);
+                    let _ = self.run_location_changed_effects(stack);
                 }
             }
         }
@@ -1069,155 +1065,294 @@ impl LivingEntity {
         }
     }
 
-    /// Vanilla soul speed `minecraft:tick` effects (every 5th `tickCount`, on the ground, not flying, moving horizontally, on a
-    /// `#soul_speed_blocks` block): a `soul` particle with the reversed movement as velocity and `particle.soul_escape` (volume 0.6,
-    /// pitch uniform 0.6..1.0, `random_chance` 0.35). Players and mobs wearing the boots (D117).
-    pub fn tick_soul_speed_effects(
-        &self,
-        boots: impl FnOnce() -> ItemStack,
-        flying: impl FnOnce() -> bool,
-    ) {
+    /// The enchantments of `stack` (worn in `slot`) that have conditional effects in the `minecraft:location_changed` or
+    /// `minecraft:tick` list of their JSON, with their level.
+    fn conditional_enchantments(
+        stack: &ItemStack,
+        slot: &EquipmentSlot,
+        tick: bool,
+    ) -> Vec<(i32, std::sync::Arc<crate::enchantment::conditions::EnchantmentConditions>)> {
+        let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>() else {
+            return Vec::new();
+        };
+        enchantments
+            .enchantment
+            .iter()
+            .filter(|(enchantment, _)| {
+                enchantment
+                    .slots
+                    .iter()
+                    .any(|s| attribute_modifier_slot_matches(s, slot))
+            })
+            .filter_map(|(enchantment, level)| {
+                let conditions = crate::enchantment::conditions::conditions_of(enchantment)?;
+                let present = if tick {
+                    !conditions.tick.is_empty()
+                } else {
+                    !conditions.location_changed.is_empty()
+                };
+                present.then_some((*level, conditions))
+            })
+            .collect()
+    }
+
+    /// Vanilla `minecraft:tick` enchantment effects (soul speed's `soul` particle and `particle.soul_escape`) of the
+    /// boots worn: every entry of the enchantment JSON runs when its own `requirements` hold (vanilla `periodic_tick`,
+    /// on the ground, not flying, moved, on a `#soul_speed_blocks` block, `random_chance`), evaluated by the loot predicate
+    /// evaluator. Players and mobs wearing the boots (D117).
+    pub fn tick_soul_speed_effects(&self, boots: impl FnOnce() -> ItemStack) {
         let pos = self.entity.pos.load();
         let prev = self.soul_prev_pos.swap(pos);
-        // the cheap checks first: nearly every entity ends here
-        if self.entity.tick_count.load(Ordering::Relaxed).wrapping_sub(1) % 5 != 0
-            || !self.entity.on_ground.load(Ordering::Relaxed)
-        {
+        // the cheap check first: nearly every entity ends here (a `periodic_tick` period shared by all tick effects)
+        let period = crate::enchantment::conditions::tick_period();
+        let tick_count = self.entity.tick_count.load(Ordering::Relaxed);
+        // Pumpkin counts the tick before this runs, vanilla afterwards
+        let vanilla_tick_count = tick_count.wrapping_sub(1);
+        if period == 0 || vanilla_tick_count.rem_euclid(period as i32) != 0 {
             return;
         }
         let boots = boots();
-        if boots.is_empty()
-            || boots.get_enchantment_level(&Enchantment::SOUL_SPEED) <= 0
-            || flying()
-        {
+        if boots.is_empty() {
             return;
         }
-        let movement = pos - prev;
-        if movement.x.hypot(movement.z) < 9.999_999_747_378_752e-6 {
+        let candidates = Self::conditional_enchantments(&boots, &EquipmentSlot::FEET, true);
+        if candidates.is_empty() {
             return;
         }
         let world = self.entity.world.load();
-        let below = world.get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
-        if !below.has_tag(&pumpkin_data::tag::Block::MINECRAFT_SOUL_SPEED_BLOCKS) {
+        let Some(this) = world.get_entity_by_id(self.entity.entity_id) else {
             return;
+        };
+        let movement = pos - prev;
+        for (level, conditions) in candidates {
+            for entry in &conditions.tick {
+                let params = crate::world::loot::LootContextParameters {
+                    world: Some(&world),
+                    this_entity: Some(this.as_ref()),
+                    position: Some(pos),
+                    enchantment_level: Some(level),
+                    enchantment_active: Some(false),
+                    known_movement: Some(movement),
+                    known_tick_count: Some(vanilla_tick_count),
+                    ..Default::default()
+                };
+                if !entry.requirements.as_ref().is_none_or(|requirements| {
+                    crate::world::loot::evaluate_predicate_value(requirements, &params)
+                }) {
+                    continue;
+                }
+                match entry.kind() {
+                    "spawn_particles" => self.run_spawn_particles_effect(&world, &entry.effect, movement),
+                    "play_sound" => self.run_play_sound_effect(&world, &entry.effect),
+                    _ => {}
+                }
+            }
         }
+    }
+
+    /// Vanilla `SpawnParticlesEffect`: `horizontal_position` / `vertical_position` (`entity_position` or
+    /// `in_bounding_box`, with an `offset`), `horizontal_velocity` / `vertical_velocity` (`movement_scale` times the
+    /// movement plus `base`), `speed` and the `particle` (a `Particle` without options).
+    fn run_spawn_particles_effect(
+        &self,
+        world: &crate::world::World,
+        effect: &serde_json::Value,
+        movement: Vector3<f64>,
+    ) {
+        let name = effect
+            .pointer("/particle/type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let Some(particle) =
+            pumpkin_data::particle::Particle::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
+        else {
+            return;
+        };
+        let number = |value: Option<&serde_json::Value>, key: &str| {
+            value
+                .and_then(|v| v.get(key))
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or(0.0)
+        };
+        let pos = self.entity.pos.load();
         let bbox = self.entity.bounding_box.load();
-        let x = bbox.min.x + rand::random::<f64>() * (bbox.max.x - bbox.min.x);
-        let z = bbox.min.z + rand::random::<f64>() * (bbox.max.z - bbox.min.z);
-        world.spawn_particle(
-            Vector3::new(x, pos.y + 0.1, z),
-            Vector3::new((movement.x * -0.2) as f32, 0.1, (movement.z * -0.2) as f32),
-            1.0,
-            0,
-            pumpkin_data::particle::Particle::Soul,
+        let source = |source: Option<&serde_json::Value>, center: f64, min: f64, max: f64| {
+            let offset = number(source, "offset");
+            let kind = source
+                .and_then(|s| s.get("type"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("entity_position");
+            if kind.strip_prefix("minecraft:").unwrap_or(kind) == "in_bounding_box" {
+                min + rand::random::<f64>() * (max - min) + offset
+            } else {
+                center + offset
+            }
+        };
+        let horizontal = effect.get("horizontal_position");
+        let vertical = effect.get("vertical_position");
+        let x = source(horizontal, pos.x, bbox.min.x, bbox.max.x);
+        let z = source(horizontal, pos.z, bbox.min.z, bbox.max.z);
+        let y = source(vertical, pos.y, bbox.min.y, bbox.max.y);
+        let horizontal_velocity = effect.get("horizontal_velocity");
+        let vertical_velocity = effect.get("vertical_velocity");
+        let scale_h = number(horizontal_velocity, "movement_scale");
+        let base_h = number(horizontal_velocity, "base");
+        let velocity = Vector3::new(
+            (movement.x * scale_h + base_h) as f32,
+            (movement.y * number(vertical_velocity, "movement_scale") + number(vertical_velocity, "base")) as f32,
+            (movement.z * scale_h + base_h) as f32,
         );
-        if rand::random::<f32>() >= 0.35 {
+        let speed = effect
+            .get("speed")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(1.0) as f32;
+        world.spawn_particle(Vector3::new(x, y, z), velocity, speed, 0, particle);
+    }
+
+    /// Vanilla `PlaySound` effect: the `sound` at the entity with a `volume` and a `pitch` (a constant or a `uniform`
+    /// float provider).
+    fn run_play_sound_effect(&self, world: &crate::world::World, effect: &serde_json::Value) {
+        let name = effect
+            .get("sound")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let Some(sound) =
+            pumpkin_data::sound::Sound::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
+        else {
             return;
-        }
-        let pitch = 0.6 + rand::random::<f32>() * 0.4;
+        };
+        let provider = |value: Option<&serde_json::Value>, default: f32| -> f32 {
+            let Some(value) = value else { return default };
+            if let Some(number) = value.as_f64() {
+                return number as f32;
+            }
+            let min = value
+                .get("min_inclusive")
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or(0.0) as f32;
+            let max = value
+                .get("max_exclusive")
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or(f64::from(min)) as f32;
+            min + rand::random::<f32>() * (max - min)
+        };
+        let volume = provider(effect.get("volume"), 1.0);
+        let pitch = provider(effect.get("pitch"), 1.0);
         world.play_sound_fine(
-            pumpkin_data::sound::Sound::ParticleSoulEscape,
+            sound,
             pumpkin_data::sound::SoundCategory::Players,
-            &pos,
-            0.6,
+            &self.entity.pos.load(),
+            volume,
             pitch,
         );
     }
 
-    /// Vanilla soul speed (`minecraft:location_changed`): while the boots' enchantment is active and the entity stands on (or
-    /// is airborne above) a `#soul_speed_blocks` block, the `minecraft:attribute` effects of the enchantment's JSON (movement
-    /// speed +0.0405 (+0.0105 per extra level) and movement efficiency +1.0 for the built-in one) apply as transient modifiers
-    /// with id `<effect id>/feet`; an inactive enchantment starts only on a soul speed block; riding or flying stops it. The
-    /// boots lose one durability with chance 0.04 * level per run while standing on such a block. The conditions are those of
-    /// soul speed's requirements, evaluated by code; the modifiers (attribute, amount, operation, id) come from the data.
-    pub fn run_soul_speed(&self, boots: &ItemStack, is_flying: bool) -> bool {
+    /// Vanilla `Enchantment.runLocationChangedEffects` for the enchantments of the boots whose JSON has a
+    /// `minecraft:location_changed` list (soul speed): an entry whose `requirements` hold starts its effect (a transient
+    /// attribute modifier with id `<effect id>/feet`, or `change_item_damage`), an entry whose requirements stopped
+    /// holding ends the modifiers it started. The requirements are evaluated by the loot predicate evaluator in a context
+    /// that knows the level and whether the effect is already in force (`enchantment_active_check`). Returns the
+    /// durability the boots lose.
+    pub fn run_location_changed_effects(&self, boots: &ItemStack) -> i32 {
         if boots.is_empty() {
-            return false;
+            return 0;
         }
-        let level = boots.get_enchantment_level(&Enchantment::SOUL_SPEED);
-        if level <= 0 {
-            return false;
+        let candidates = Self::conditional_enchantments(boots, &EquipmentSlot::FEET, false);
+        if candidates.is_empty() {
+            return 0;
         }
-        let effects = pumpkin_data::dynamic_enchantments::location_changed_attribute_effects(
-            &Enchantment::SOUL_SPEED,
-        );
-        let resolved: Vec<(&'static Attributes, String, &pumpkin_data::enchantment::EnchantmentAttributeEffect)> = effects
-            .iter()
-            .filter_map(|e| {
-                enchantment_attribute(e).map(|a| (a, format!("{}/{}", e.id, EquipmentSlot::FEET.to_name()), *e))
-            })
-            .collect();
-        let pos = self.entity.pos.load();
-        let below =
-            self.entity
-                .world
-                .load()
-                .get_block(&BlockPos::floored(pos.x, pos.y - 0.500_01, pos.z));
-        let on_block = below.has_tag(&pumpkin_data::tag::Block::MINECRAFT_SOUL_SPEED_BLOCKS);
-        let on_ground = self.entity.on_ground.load(Ordering::Relaxed);
-        let active = {
-            let attributes = self
-                .attributes
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            resolved.iter().any(|(attribute, id, _)| {
-                attributes
-                    .get(&attribute.id)
-                    .is_some_and(|inst| inst.modifiers.iter().any(|m| &m.id == id))
-            })
+        let world = self.entity.world.load();
+        let Some(this) = world.get_entity_by_id(self.entity.entity_id) else {
+            return 0;
         };
-        let riding = self
-            .entity
-            .vehicle
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_some();
-        let run = !riding
-            && !is_flying
-            && if active {
-                on_block || !on_ground
-            } else {
-                on_block
-            };
         let slot = EquipmentSlot::FEET;
-        let touched: Vec<Attributes> = resolved.iter().map(|(a, _, _)| (*a).clone()).collect();
-        if run {
-            if !active && !resolved.is_empty() {
-                for (attribute, id, effect) in &resolved {
-                    let amount = f64::from(effect.amount.calculate(level));
-                    let operation = enchantment_operation(effect.operation);
-                    self.update_attribute(attribute, |inst| {
-                        inst.add_or_replace_modifier(Modifier {
-                            id: id.clone(),
-                            amount,
-                            operation,
-                        });
-                    });
-                }
-                {
-                    let mut map = self
-                        .equipment_attribute_modifier_ids
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    let entry = map.entry(slot).or_default();
-                    for (attribute, id, _) in &resolved {
-                        entry.push((attribute.id, id.clone()));
+        let mut durability = 0;
+        for (level, conditions) in candidates {
+            for entry in &conditions.location_changed {
+                match entry.kind() {
+                    "attribute" | "all_of" => {
+                        let resolved: Vec<(&'static Attributes, String, &serde_json::Value, ModifierOperation)> =
+                            attribute_effects_of(&entry.effect)
+                                .into_iter()
+                                .filter_map(|effect| {
+                                    let name = effect.get("attribute")?.as_str()?;
+                                    let name = name.strip_prefix("minecraft:").unwrap_or(name);
+                                    let attribute = Attributes::ALL.iter().find(|a| {
+                                        a.name.strip_prefix("minecraft:").unwrap_or(a.name) == name
+                                    })?;
+                                    let id = format!("{}/{}", effect.get("id")?.as_str()?, slot.to_name());
+                                    let operation = match effect
+                                        .get("operation")
+                                        .and_then(serde_json::Value::as_str)
+                                        .unwrap_or("add_value")
+                                    {
+                                        "add_multiplied_base" => ModifierOperation::MultiplyBase,
+                                        "add_multiplied_total" => ModifierOperation::MultiplyTotal,
+                                        _ => ModifierOperation::Add,
+                                    };
+                                    Some((attribute, id, effect.get("amount")?, operation))
+                                })
+                                .collect();
+                        if resolved.is_empty() {
+                            continue;
+                        }
+                        let active = {
+                            let attributes = self
+                                .attributes
+                                .read()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                            resolved.iter().any(|(attribute, id, _, _)| {
+                                attributes
+                                    .get(&attribute.id)
+                                    .is_some_and(|inst| inst.modifiers.iter().any(|m| &m.id == id))
+                            })
+                        };
+                        let holds = entry.matches(this.as_ref(), &world, level, active, None);
+                        let touched: Vec<Attributes> =
+                            resolved.iter().map(|(a, _, _, _)| (*a).clone()).collect();
+                        if holds && !active {
+                            for (attribute, id, amount, operation) in &resolved {
+                                let amount = f64::from(crate::world::loot::level_based_value(amount, level));
+                                self.update_attribute(attribute, |inst| {
+                                    inst.add_or_replace_modifier(Modifier {
+                                        id: id.clone(),
+                                        amount,
+                                        operation: *operation,
+                                    });
+                                });
+                            }
+                            {
+                                let mut map = self
+                                    .equipment_attribute_modifier_ids
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                                let entry = map.entry(slot.clone()).or_default();
+                                for (attribute, id, _, _) in &resolved {
+                                    entry.push((attribute.id, id.clone()));
+                                }
+                            }
+                            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+                        } else if !holds && active {
+                            for (attribute, id, _, _) in &resolved {
+                                self.update_attribute(attribute, |inst| inst.remove_modifier(id));
+                            }
+                            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+                        }
                     }
+                    "change_item_damage" => {
+                        if entry.matches(this.as_ref(), &world, level, false, None) {
+                            let amount = entry
+                                .effect
+                                .get("amount")
+                                .map_or(0.0, |amount| crate::world::loot::level_based_value(amount, level));
+                            durability += amount.floor() as i32;
+                        }
+                    }
+                    _ => {}
                 }
-                crate::entity::attributes::send_attribute_updates_deferred(self, touched);
             }
-        } else if active {
-            for (attribute, id, _) in &resolved {
-                self.update_attribute(attribute, |inst| inst.remove_modifier(id));
-            }
-            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
         }
-        // the `change_item_damage` effect: chance 0.04 * level while grounded on a soul speed block
-        if on_block && on_ground {
-            use rand::RngExt;
-            return rand::rng().random::<f32>() < 0.04 * level as f32;
-        }
-        false
+        durability
     }
 
     /// Vanilla `Enchantment.EnchantmentAttributeEffect` (the `minecraft:attributes` enchantment effect component) for the
@@ -5550,15 +5685,12 @@ impl EntityBase for LivingEntity {
 
         self.tick_effects();
         if !is_player {
-            self.tick_soul_speed_effects(
-                || {
-                    self.entity_equipment
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .get(&EquipmentSlot::FEET)
-                },
-                || false,
-            );
+            self.tick_soul_speed_effects(|| {
+                self.entity_equipment
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(&EquipmentSlot::FEET)
+            });
         }
 
         let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
@@ -6356,6 +6488,24 @@ fn random_teleport_coordinate(center: f64, diameter: f32, random: f64) -> f64 {
 
 pub(crate) fn attributes_by_id(id: u8) -> Option<&'static Attributes> {
     Attributes::ALL.iter().find(|attr| attr.id == id)
+}
+
+/// The `minecraft:attribute` effects of a location changed effect (itself one or an `all_of` of them).
+fn attribute_effects_of(effect: &serde_json::Value) -> Vec<&serde_json::Value> {
+    let kind = effect
+        .get("type")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    match kind.strip_prefix("minecraft:").unwrap_or(kind) {
+        "attribute" => vec![effect],
+        "all_of" => effect
+            .get("effects")
+            .and_then(serde_json::Value::as_array)
+            .map_or_else(Vec::new, |effects| {
+                effects.iter().flat_map(attribute_effects_of).collect()
+            }),
+        _ => Vec::new(),
+    }
 }
 
 /// The attribute an enchantment effect names (`minecraft:` prefix optional).

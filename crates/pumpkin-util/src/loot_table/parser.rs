@@ -319,6 +319,10 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
         Some(match kind(value) {
             "survives_explosion" => Condition::SurvivesExplosion,
             "killed_by_player" => Condition::KilledByPlayer,
+            // a number provider (`{"type": "minecraft:enchantment_level", ..}`) is drawn when the condition is checked
+            "random_chance" if value.get("chance").is_some_and(|chance| !chance.is_number()) => {
+                Condition::Other(value.clone())
+            }
             "random_chance" => Condition::RandomChance {
                 chance: value.get("chance").and_then(Value::as_f64).unwrap_or(0.0) as f32,
             },

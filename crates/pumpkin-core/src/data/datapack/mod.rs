@@ -439,7 +439,7 @@ impl DatapackManager {
             .loot_tables
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = all_loot_tables;
-        enchantment_overlay::install(&all_dynamic_registries);
+        enchantment_overlay::declare(&all_dynamic_registries);
         *self
             .dynamic_registries
             .write()
@@ -471,6 +471,17 @@ impl DatapackManager {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = all_tags;
         self.install_tag_overlay();
+        // the enchantments with new ids need the tags (supported items, exclusive sets) resolved
+        let registry_order = self
+            .dynamic_registry_manager
+            .get_all_entry_ids("minecraft:enchantment");
+        enchantment_overlay::install(
+            &self
+                .dynamic_registries
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            &registry_order,
+        );
     }
 
     /// Resolves the data pack tags (nested `#tag` references flattened, optional unknown ids dropped) into the
@@ -615,6 +626,13 @@ impl DatapackManager {
                         RegistryKey::Potion => {
                             pumpkin_data::potion::Potion::from_name(&name).map(|p| u16::from(p.id))
                         }
+                        RegistryKey::Enchantment => fallback_ids
+                            .get(name.as_str())
+                            .copied()
+                            .or_else(|| {
+                                pumpkin_data::dynamic_enchantments::declared_id(&name)
+                                    .map(u16::from)
+                            }),
                         _ => fallback_ids.get(name.as_str()).copied(),
                     };
                     let numeric_registry = matches!(

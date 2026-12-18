@@ -357,6 +357,10 @@ pub(super) fn float(
         "from_int" => value
             .get("input")
             .map_or(0.0, |input| int(input, params, rng) as f32),
+        // vanilla `EnchantmentLevelProvider`: a level based value of the enchantment being evaluated
+        "enchantment_level" => value.get("amount").map_or(0.0, |amount| {
+            level_based_value(amount, params.enchantment_level.unwrap_or(0))
+        }),
         "storage" => storage_number(value, params)
             .map_or_else(|| side("fallback", rng), |number| number as f32),
         kind @ ("conditional" | "number_dispatcher" | "weighted_list") => {
@@ -368,6 +372,54 @@ pub(super) fn float(
         }
     };
     if result.is_finite() { result } else { 0.0 }
+}
+
+/// Vanilla `LevelBasedValue` (a constant or one of the typed objects) at `level`.
+pub(crate) fn level_based_value(value: &Value, level: i32) -> f32 {
+    if let Some(number) = value.as_f64() {
+        return number as f32;
+    }
+    let field = |name: &str| value.get(name).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+    let level_f = level as f32;
+    match type_name(value) {
+        "linear" => field("base") + field("per_level_above_first") * (level_f - 1.0),
+        "levels_squared" => field("added") + level_f * level_f,
+        "clamped" => value
+            .get("value")
+            .map_or(0.0, |inner| level_based_value(inner, level))
+            .clamp(field("min"), field("max")),
+        "fraction" => {
+            let numerator = value
+                .get("numerator")
+                .map_or(0.0, |inner| level_based_value(inner, level));
+            let denominator = value
+                .get("denominator")
+                .map_or(0.0, |inner| level_based_value(inner, level));
+            if denominator == 0.0 {
+                0.0
+            } else {
+                numerator / denominator
+            }
+        }
+        "lookup" => usize::try_from(level - 1)
+            .ok()
+            .and_then(|index| {
+                value
+                    .get("values")
+                    .and_then(Value::as_array)
+                    .and_then(|values| values.get(index))
+                    .and_then(Value::as_f64)
+            })
+            .map_or_else(
+                || {
+                    value
+                        .get("fallback")
+                        .map_or(0.0, |inner| level_based_value(inner, level))
+                },
+                |v| v as f32,
+            ),
+        _ => 0.0,
+    }
 }
 
 /// `IntRangePredicate` / `FloatRangePredicate`: an exact value or `{min, max}` of providers.
@@ -395,8 +447,9 @@ fn in_range(
         && range.get("max").is_none_or(|max| actual <= resolve(max))
 }
 
-/// `entity_scores`, `int_value_check`, `float_value_check`. `enchantment_active_check` and
-/// `environment_attribute_check` need contexts a loot table does not have here and fail.
+/// `entity_scores`, `int_value_check`, `float_value_check`, `random_chance` with a provider and
+/// `enchantment_active_check` (an enchantment effect context). `environment_attribute_check` needs a context a loot
+/// table does not have here and fails.
 pub(super) fn matches_other(
     condition: &Value,
     params: &LootContextParameters<'_>,
@@ -423,6 +476,19 @@ pub(super) fn matches_other(
                 params,
                 rng,
             )
+        }
+        // vanilla `RandomChance`: `chance` is a float provider
+        "random_chance" => {
+            let chance = condition.get("chance").map_or(0.0, |v| float(v, params, rng));
+            rng.next_f32() < chance
+        }
+        // vanilla `EnchantmentActiveCheck`: the effect is in force exactly when the context says so
+        "enchantment_active_check" => {
+            let expected = condition
+                .get("active")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            params.enchantment_active == Some(expected)
         }
         "entity_scores" => {
             let Some(holder) = condition

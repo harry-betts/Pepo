@@ -106,7 +106,7 @@ fn in_range(range: (Option<f64>, Option<f64>), v: f64) -> bool {
 
 fn enchantment_ref_ok(tag: &NbtTag) -> bool {
     matches!(tag, NbtTag::String(s) if s.starts_with('#')
-        || pumpkin_data::enchantment::Enchantment::from_name(s.strip_prefix("minecraft:").unwrap_or(s)).is_some())
+        || pumpkin_data::dynamic_enchantments::lookup(s).is_some())
 }
 
 fn enchantment_set_ok(tag: &NbtTag) -> bool {
