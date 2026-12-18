@@ -154,7 +154,7 @@ impl Generator<'_, '_> {
                 if let Some(Value::Object(m)) = p.get("enchantments") {
                     for (name, v) in m {
                         let level = provider(v).map_or(0, |pr| self.number_int(pr));
-                        if let Some(e) = Enchantment::from_name(strip(name)) {
+                        if let Some(e) = pumpkin_data::dynamic_enchantments::lookup(name) {
                             levels.push((e, level));
                         }
                     }
@@ -185,9 +185,9 @@ impl Generator<'_, '_> {
                 let names: Vec<&'static Enchantment> = match p.get("options") {
                     Some(o) => holder_set(o, RegistryKey::Enchantment)
                         .iter()
-                        .filter_map(|n| Enchantment::from_name(strip(n)))
+                        .filter_map(|n| pumpkin_data::dynamic_enchantments::lookup(n))
                         .collect(),
-                    None => (0..=u8::MAX).map_while(Enchantment::from_id).collect(),
+                    None => pumpkin_data::dynamic_enchantments::all(),
                 };
                 let list: Vec<_> = names
                     .into_iter()
@@ -219,9 +219,9 @@ impl Generator<'_, '_> {
                 let candidates: Vec<&'static Enchantment> = match p.get("options") {
                     Some(o) => holder_set(o, RegistryKey::Enchantment)
                         .iter()
-                        .filter_map(|n| Enchantment::from_name(strip(n)))
+                        .filter_map(|n| pumpkin_data::dynamic_enchantments::lookup(n))
                         .collect(),
-                    None => (0..=u8::MAX).map_while(Enchantment::from_id).collect(),
+                    None => pumpkin_data::dynamic_enchantments::all(),
                 };
                 let mut template = ItemStack::new(1, stack.item);
                 template.patch = stack

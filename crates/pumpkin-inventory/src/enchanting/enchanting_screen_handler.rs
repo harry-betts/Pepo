@@ -185,7 +185,7 @@ impl EnchantingTableScreenHandler {
             for i in 0..3 {
                 self.level_requirements[i] = offers.costs[i];
                 if let Some((e, l)) = offers.clues[i] {
-                    self.enchantment_id[i] = e.id as i32;
+                    self.enchantment_id[i] = pumpkin_data::dynamic_enchantments::network_id(e) as i32;
                     self.enchantment_level[i] = l;
                 } else {
                     self.enchantment_id[i] = -1;

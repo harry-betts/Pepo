@@ -47,7 +47,7 @@ fn table_enchantments() -> impl Iterator<Item = &'static Enchantment> {
     EnchantmentTag::MINECRAFT_IN_ENCHANTING_TABLE
         .names()
         .iter()
-        .filter_map(|name| Enchantment::from_name(name))
+        .filter_map(|name| pumpkin_data::dynamic_enchantments::lookup(name))
 }
 
 /// `EnchantmentHelper.getAvailableEnchantmentResults` over the enchanting table candidates.

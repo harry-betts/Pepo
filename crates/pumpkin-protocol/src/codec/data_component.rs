@@ -4,7 +4,6 @@ use std::borrow::Cow;
 
 use crate::codec::var_int::VarInt;
 use crate::ser::{NetworkReadExt, NetworkWriteExt, ReadingError, WritingError};
-use pumpkin_data::Enchantment;
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::*;
 
@@ -278,7 +277,7 @@ impl DataComponentCodec<Self> for EnchantmentsImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
         seq.write_var_int(&VarInt::from(self.enchantment.len() as i32))?;
         for (enc, level) in self.enchantment.iter() {
-            seq.write_var_int(&VarInt::from(enc.id))?;
+            seq.write_var_int(&VarInt::from(pumpkin_data::dynamic_enchantments::network_id(enc) as i32))?;
             seq.write_var_int(&VarInt::from(*level))?;
         }
         Ok(())
@@ -292,7 +291,7 @@ impl DataComponentCodec<Self> for EnchantmentsImpl {
         }
         let mut enc = Vec::with_capacity(len);
         for _ in 0..len {
-            let id = seq.get_var_int()?.0 as u8;
+            let id = u32::try_from(seq.get_var_int()?.0).unwrap_or(u32::MAX);
             let level = seq.get_var_int()?.0;
             if !(1..=MAX_ENCHANTMENT_LEVEL).contains(&level) {
                 return Err(ReadingError::Message(format!(
@@ -300,7 +299,7 @@ impl DataComponentCodec<Self> for EnchantmentsImpl {
                 )));
             }
             enc.push((
-                Enchantment::from_id(id).ok_or(ReadingError::Message(
+                pumpkin_data::dynamic_enchantments::from_network_id(id).ok_or(ReadingError::Message(
                     "EnchantmentsImpl Enchantment VarInt Incorrect!".into(),
                 ))?,
                 level,
@@ -946,7 +945,7 @@ impl DataComponentCodec<Self> for StoredEnchantmentsImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
         seq.write_var_int(&VarInt::from(self.enchantment.len() as i32))?;
         for (enc, level) in self.enchantment.iter() {
-            seq.write_var_int(&VarInt::from(enc.id))?;
+            seq.write_var_int(&VarInt::from(pumpkin_data::dynamic_enchantments::network_id(enc) as i32))?;
             seq.write_var_int(&VarInt::from(*level))?;
         }
         Ok(())
@@ -963,7 +962,7 @@ impl DataComponentCodec<Self> for StoredEnchantmentsImpl {
 
         let mut stored_enchantments = Vec::with_capacity(len);
         for _ in 0..len {
-            let id = seq.get_var_int()?.0 as u8;
+            let id = u32::try_from(seq.get_var_int()?.0).unwrap_or(u32::MAX);
             let level = seq.get_var_int()?.0;
             if !(1..=MAX_ENCHANTMENT_LEVEL).contains(&level) {
                 return Err(ReadingError::Message(format!(
@@ -971,7 +970,7 @@ impl DataComponentCodec<Self> for StoredEnchantmentsImpl {
                 )));
             }
             stored_enchantments.push((
-                Enchantment::from_id(id).ok_or(ReadingError::Message(
+                pumpkin_data::dynamic_enchantments::from_network_id(id).ok_or(ReadingError::Message(
                     "StoredEnchantmentsImpl Enchantment VarInt Incorrect!".into(),
                 ))?,
                 level,
@@ -3855,6 +3854,7 @@ impl DataComponentCodec<Self> for WaxedImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pumpkin_data::Enchantment;
 
     fn textured_profile() -> ProfileImpl {
         ProfileImpl {

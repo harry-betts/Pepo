@@ -19,6 +19,7 @@ mod components;
 mod functions;
 mod generation;
 mod numbers;
+pub(crate) use numbers::level_based_value;
 mod predicates;
 mod raw;
 
@@ -42,6 +43,18 @@ pub struct LootContextParameters<'a> {
     /// Computed from `Entity.fire_ticks > 0`.
     pub is_on_fire: Option<bool>,
     pub direct_attacker_weapon: Option<ItemStack>,
+    /// Vanilla `LootContextParams.ENCHANTMENT_LEVEL`: the level of the enchantment whose effect is evaluated
+    /// (`enchantment_level` number provider).
+    pub enchantment_level: Option<i32>,
+    /// Vanilla `LootContextParams.ENCHANTMENT_ACTIVE`: whether a location based effect is already in force
+    /// (`enchantment_active_check` condition).
+    pub enchantment_active: Option<bool>,
+    /// The movement the `minecraft:movement` entity predicate sees (vanilla `Entity.getKnownMovement`); the entity's
+    /// own velocity when unset. A player moves by client packets, so its velocity says nothing about its walking.
+    pub known_movement: Option<pumpkin_util::math::vector3::Vector3<f64>>,
+    /// The `tickCount` the `minecraft:periodic_tick` entity predicate sees; the entity's own when unset (Pumpkin
+    /// counts a tick before vanilla does at some call sites).
+    pub known_tick_count: Option<i32>,
     /// Components of the broken block's block entity (source of `copy_components`).
     pub block_entity_components: Option<
         std::sync::Arc<

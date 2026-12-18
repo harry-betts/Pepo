@@ -4114,15 +4114,8 @@ impl Player {
 
     /// Soul speed's `minecraft:tick` effects of the boots worn (`LivingEntity::tick_soul_speed_effects`).
     fn tick_soul_speed_effects(&self) {
-        self.living_entity.tick_soul_speed_effects(
-            || self.inventory.get_slot(36),
-            || {
-                self.abilities
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .flying
-            },
-        );
+        self.living_entity
+            .tick_soul_speed_effects(|| self.inventory.get_slot(36));
     }
 
     fn continue_mining(

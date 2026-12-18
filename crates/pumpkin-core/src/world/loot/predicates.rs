@@ -78,10 +78,15 @@ fn entity_matches(
                         })
                 })
             }
+            // vanilla `MovementPredicate`: the known movement in blocks per second (`getKnownMovement().scale(20)`)
             "movement" => {
-                let vel = entity.get_entity().velocity.load();
+                let vel = params
+                    .known_movement
+                    .unwrap_or_else(|| entity.get_entity().velocity.load())
+                    * 20.0;
                 let horiz = vel.x.hypot(vel.z);
                 let vert = vel.y.abs();
+                let speed = (vel.x * vel.x + vel.y * vel.y + vel.z * vel.z).sqrt();
                 let fall = f64::from(
                     entity
                         .get_living_entity()
@@ -94,8 +99,9 @@ fn entity_matches(
                             "x" => float_matches(vel.x, v),
                             "y" => float_matches(vel.y, v),
                             "z" => float_matches(vel.z, v),
-                            "horizontal" => float_matches(horiz, v),
-                            "vertical" => float_matches(vert, v),
+                            "speed" => float_matches(speed, v),
+                            "horizontal_speed" | "horizontal" => float_matches(horiz, v),
+                            "vertical_speed" | "vertical" => float_matches(vert, v),
                             "fall_distance" => float_matches(fall, v),
                             _ => true,
                         })
@@ -174,7 +180,11 @@ fn entity_matches(
             }
             "periodic_tick" => expected.as_i64().is_some_and(|period| {
                 period > 0
-                    && i64::from(entity.get_entity().tick_count.load(Ordering::Relaxed)) % period
+                    && i64::from(
+                        params
+                            .known_tick_count
+                            .unwrap_or_else(|| entity.get_entity().tick_count.load(Ordering::Relaxed)),
+                    ) % period
                         == 0
             }),
             "entity_tags" => {
