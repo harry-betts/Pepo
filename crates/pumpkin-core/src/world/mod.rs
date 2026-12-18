@@ -6745,6 +6745,14 @@ impl World {
             // so the chunk of the old world is not recorded in the new world's sender
             if player.chunk_send_epoch.load(Ordering::Relaxed) == epoch {
                 sender.mark_sent_out_of_band(center_chunk);
+                drop(sender);
+                // The entities of this chunk were not ready for the pairing at join (and the chunk is no part of a
+                // batch that pairs): pair them now, else an entity that stands in the centre chunk and stays still
+                // is never shown to the joiner (depending on whether its entity chunk arrived before this mark).
+                if let Some(player) = self.get_player_by_uuid(player.gameprofile.id) {
+                    self.entity_tracker
+                        .update_player_chunks(&player, self, &[center_chunk]);
+                }
             }
         }
     }
