@@ -1980,6 +1980,7 @@ struct NoiseRouterReprs {
     end: NoiseRouterRepr,
     #[serde(rename(deserialize = "floating_islands"))]
     end_islands: NoiseRouterRepr,
+    caves: NoiseRouterRepr,
 }
 
 /// Deserialized noise router for a single dimension, containing all density function roots.
@@ -3025,6 +3026,7 @@ fn load_vanilla_noise_routers() -> NoiseRouterReprs {
     let nether = load_vanilla_noise_router(base_ns_dir, base_df_dir, "nether");
     let end = load_vanilla_noise_router(base_ns_dir, base_df_dir, "end");
     let end_islands = load_vanilla_noise_router(base_ns_dir, base_df_dir, "floating_islands");
+    let caves = load_vanilla_noise_router(base_ns_dir, base_df_dir, "caves");
 
     NoiseRouterReprs {
         overworld,
@@ -3033,6 +3035,7 @@ fn load_vanilla_noise_routers() -> NoiseRouterReprs {
         nether,
         end,
         end_islands,
+        caves,
     }
 }
 
@@ -3040,7 +3043,6 @@ fn load_vanilla_noise_routers() -> NoiseRouterReprs {
 pub fn build() -> TokenStream {
     let mut reprs: NoiseRouterReprs = load_vanilla_noise_routers();
 
-    let _ = reprs.end_islands;
 
     let (overworld_router, overworld_compiled) =
         reprs.overworld.into_token_stream_compiled("overworld");
@@ -3052,6 +3054,11 @@ pub fn build() -> TokenStream {
         .into_token_stream_compiled("large_biomes");
     let (nether_router, nether_compiled) = reprs.nether.into_token_stream_compiled("nether");
     let (end_router, end_compiled) = reprs.end.into_token_stream_compiled("end");
+    // The `caves` and `floating_islands` noise settings (usable by data pack dimensions) only need the data tree.
+    let (caves_router, _) = reprs.caves.into_token_stream_compiled("caves");
+    let (floating_islands_router, _) = reprs
+        .end_islands
+        .into_token_stream_compiled("floating_islands");
 
     quote! {
         use crate::chunk::DoublePerlinNoiseParameters;
@@ -3449,6 +3456,8 @@ pub fn build() -> TokenStream {
         pub const LARGE_BIOMES_BASE_NOISE_ROUTER: BaseNoiseRouters = #large_biomes_router;
         pub const NETHER_BASE_NOISE_ROUTER: BaseNoiseRouters = #nether_router;
         pub const END_BASE_NOISE_ROUTER: BaseNoiseRouters = #end_router;
+        pub const CAVES_BASE_NOISE_ROUTER: BaseNoiseRouters = #caves_router;
+        pub const FLOATING_ISLANDS_BASE_NOISE_ROUTER: BaseNoiseRouters = #floating_islands_router;
 
         impl BaseNoiseRouters {
             #[must_use]
@@ -3460,6 +3469,8 @@ pub fn build() -> TokenStream {
                     "large_biomes" => Some(&LARGE_BIOMES_BASE_NOISE_ROUTER),
                     "nether" => Some(&NETHER_BASE_NOISE_ROUTER),
                     "end" => Some(&END_BASE_NOISE_ROUTER),
+                    "caves" => Some(&CAVES_BASE_NOISE_ROUTER),
+                    "floating_islands" => Some(&FLOATING_ISLANDS_BASE_NOISE_ROUTER),
                     _ => None,
                 }
             }

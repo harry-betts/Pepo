@@ -259,6 +259,15 @@ pub enum BiomeSource {
         #[serde(rename = "type")]
         biome_type: String,
     },
+    /// `minecraft:checkerboard` (`biomes` is an id, a `#tag` or a list; `scale` defaults to 2) or `minecraft:multi_noise` with an
+    /// inline `biomes` list of `{biome, parameters}` entries.
+    Inline {
+        #[serde(rename = "type")]
+        biome_type: String,
+        biomes: serde_json::Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scale: Option<i32>,
+    },
     Simple {
         #[serde(rename = "type")]
         biome_type: String,

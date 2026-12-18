@@ -208,6 +208,8 @@ impl FlatBiomeTree {
 enum FlatTreeKind {
     Overworld,
     Nether,
+    /// An inline `multi_noise` biome list of a data pack dimension (unique per list).
+    Custom(u32),
 }
 
 static OVERWORLD_FLAT_TREE: LazyLock<FlatBiomeTree> =
@@ -238,6 +240,8 @@ pub trait BiomeSupplier {
 pub struct MultiNoiseBiomeSupplier {
     source: &'static BiomeTree,
     flat_kind: FlatTreeKind,
+    /// The flattened search tree of an inline biome list (the built-in kinds use the static ones).
+    custom: Option<&'static FlatBiomeTree>,
 }
 
 impl MultiNoiseBiomeSupplier {
@@ -255,7 +259,82 @@ impl MultiNoiseBiomeSupplier {
     }
 
     const fn new(source: &'static BiomeTree, flat_kind: FlatTreeKind) -> Self {
-        Self { source, flat_kind }
+        Self {
+            source,
+            flat_kind,
+            custom: None,
+        }
+    }
+
+    /// A `minecraft:multi_noise` biome source with an inline `biomes` list (`[{biome, parameters: {temperature, humidity,
+    /// continentalness, erosion, depth, weirdness, offset}}]`, each parameter a number or `[min, max]`). The entries are
+    /// searched as one level of leaves; like vanilla's tree for up to six entries they are ordered by the sum of the absolute
+    /// parameter midpoints (stable), which decides ties. Larger lists keep the file order for ties (vanilla's splitting
+    /// of big lists is not reproduced). `None` for an unusable list.
+    #[must_use]
+    pub fn from_inline(biomes: &serde_json::Value) -> Option<Self> {
+        static NEXT_KIND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        fn range(value: Option<&serde_json::Value>) -> Option<ParameterRange> {
+            let q = |v: &serde_json::Value| v.as_f64().map(|f| quantize_coord(f as f32));
+            match value? {
+                serde_json::Value::Array(pair) if pair.len() == 2 => {
+                    Some(ParameterRange::new(q(&pair[0])?, q(&pair[1])?))
+                }
+                single => q(single).map(|v| ParameterRange::new(v, v)),
+            }
+        }
+        let entries = biomes.as_array()?;
+        let mut leaves: Vec<BiomeTree> = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let name = entry.get("biome")?.as_str()?;
+            let biome = Biome::from_name(name.strip_prefix("minecraft:").unwrap_or(name))?;
+            let p = entry.get("parameters")?;
+            let parameters = [
+                range(p.get("temperature"))?,
+                range(p.get("humidity"))?,
+                range(p.get("continentalness"))?,
+                range(p.get("erosion"))?,
+                range(p.get("depth"))?,
+                range(p.get("weirdness"))?,
+                range(p.get("offset"))?,
+            ];
+            leaves.push(BiomeTree::Leaf { parameters, biome });
+        }
+        if leaves.is_empty() {
+            return None;
+        }
+        if leaves.len() <= 6 {
+            let cost = |leaf: &BiomeTree| match leaf {
+                BiomeTree::Leaf { parameters, .. } | BiomeTree::Branch { parameters, .. } => {
+                    parameters.iter().map(|r| ((r.min + r.max) / 2).abs()).sum::<i64>()
+                }
+            };
+            leaves.sort_by_key(cost);
+        }
+        let bound = |d: usize| {
+            let mut lo = i64::MAX;
+            let mut hi = i64::MIN;
+            for leaf in &leaves {
+                if let BiomeTree::Leaf { parameters, .. } = leaf {
+                    lo = lo.min(parameters[d].min);
+                    hi = hi.max(parameters[d].max);
+                }
+            }
+            ParameterRange::new(lo, hi)
+        };
+        let parameters = [bound(0), bound(1), bound(2), bound(3), bound(4), bound(5), bound(6)];
+        let source: &'static BiomeTree = Box::leak(Box::new(BiomeTree::Branch {
+            parameters,
+            nodes: Box::leak(leaves.into_boxed_slice()),
+        }));
+        let flat: &'static FlatBiomeTree = Box::leak(Box::new(FlatBiomeTree::from_tree(source)));
+        Some(Self {
+            source,
+            flat_kind: FlatTreeKind::Custom(
+                NEXT_KIND.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            ),
+            custom: Some(flat),
+        })
     }
 }
 
@@ -264,9 +343,11 @@ impl MultiNoiseBiomeSupplier {
     #[must_use]
     pub fn biome_for_point(&self, point: &TargetPoint) -> &'static Biome {
         let point_list = point.convert_to_list();
-        let flat_tree = match self.flat_kind {
-            FlatTreeKind::Overworld => &*OVERWORLD_FLAT_TREE,
-            FlatTreeKind::Nether => &*NETHER_FLAT_TREE,
+        let flat_tree = match (self.flat_kind, self.custom) {
+            (_, Some(custom)) => custom,
+            (FlatTreeKind::Overworld, None) => &*OVERWORLD_FLAT_TREE,
+            (FlatTreeKind::Nether, None) => &*NETHER_FLAT_TREE,
+            (FlatTreeKind::Custom(_), None) => unreachable!("a custom kind carries its tree"),
         };
         LAST_FLAT_LEAF
             .with_borrow_mut(|last_result| flat_tree.get(self.flat_kind, &point_list, last_result))
@@ -277,6 +358,46 @@ impl BiomeSupplier for MultiNoiseBiomeSupplier {
     fn biome(&self, x: i32, y: i32, z: i32, noise: &mut MultiNoiseSampler<'_>) -> &'static Biome {
         let point = noise.sample(x, y, z);
         self.biome_for_point(&point)
+    }
+}
+
+/// Vanilla `CheckerboardColumnBiomeSource`: `biomes[floorMod((x >> (scale + 2)) + (z >> (scale + 2)), n)]` over the quart
+/// coordinates, the same biome for the whole column.
+#[derive(Clone, Copy)]
+pub struct CheckerboardBiomeSupplier {
+    biomes: &'static [&'static Biome],
+    shift: u32,
+}
+
+impl CheckerboardBiomeSupplier {
+    /// `None` for an empty biome list.
+    #[must_use]
+    pub fn new(biomes: Vec<&'static Biome>, scale: i32) -> Option<Self> {
+        if biomes.is_empty() {
+            return None;
+        }
+        Some(Self {
+            biomes: Vec::leak(biomes),
+            shift: (scale.clamp(0, 62) + 2) as u32,
+        })
+    }
+
+    #[must_use]
+    pub fn possible_biomes(&self) -> impl Iterator<Item = &'static Biome> + '_ {
+        self.biomes.iter().copied()
+    }
+}
+
+impl BiomeSupplier for CheckerboardBiomeSupplier {
+    fn biome(
+        &self,
+        x: i32,
+        _y: i32,
+        z: i32,
+        _noise: &mut MultiNoiseSampler<'_>,
+    ) -> &'static Biome {
+        let index = ((x >> self.shift) + (z >> self.shift)).rem_euclid(self.biomes.len() as i32);
+        self.biomes[index as usize]
     }
 }
 
@@ -307,6 +428,7 @@ impl BiomeSupplier for FixedBiomeSupplier {
 #[derive(Clone, Copy)]
 pub enum ActiveBiomeSupplier {
     MultiNoise(MultiNoiseBiomeSupplier),
+    Checkerboard(CheckerboardBiomeSupplier),
     End(end::TheEndBiomeSupplier),
     Fixed(FixedBiomeSupplier),
 }
@@ -315,6 +437,7 @@ impl BiomeSupplier for ActiveBiomeSupplier {
     fn biome(&self, x: i32, y: i32, z: i32, noise: &mut MultiNoiseSampler<'_>) -> &'static Biome {
         match self {
             Self::MultiNoise(supplier) => supplier.biome(x, y, z, noise),
+            Self::Checkerboard(supplier) => supplier.biome(x, y, z, noise),
             Self::End(supplier) => supplier.biome(x, y, z, noise),
             Self::Fixed(supplier) => supplier.biome(x, y, z, noise),
         }
@@ -343,6 +466,10 @@ impl ActiveBiomeSupplier {
                 collect(supplier.source, &mut biomes);
                 biomes
             }
+            Self::Checkerboard(supplier) => supplier
+                .possible_biomes()
+                .map(|biome| u16::from(biome.id))
+                .collect(),
             Self::End(_) => end::TheEndBiomeSupplier::POSSIBLE_BIOMES
                 .iter()
                 .map(|biome| u16::from(biome.id))
@@ -370,6 +497,25 @@ impl ActiveBiomeSupplier {
                 } else {
                     Self::MultiNoise(MultiNoiseBiomeSupplier::OVERWORLD)
                 }
+            }
+            Some(crate::world_info::BiomeSource::Inline {
+                biome_type,
+                biomes,
+                scale,
+            }) => {
+                let clean = biome_type.strip_prefix("minecraft:").unwrap_or(biome_type);
+                match clean {
+                    "checkerboard" => CheckerboardBiomeSupplier::new(
+                        resolve_biome_holder_set(biomes),
+                        scale.unwrap_or(2),
+                    )
+                    .map(Self::Checkerboard),
+                    "multi_noise" => {
+                        MultiNoiseBiomeSupplier::from_inline(biomes).map(Self::MultiNoise)
+                    }
+                    _ => None,
+                }
+                .unwrap_or_else(|| Self::from_dimension(dimension))
             }
             Some(crate::world_info::BiomeSource::Simple { biome_type }) => {
                 let clean = biome_type.strip_prefix("minecraft:").unwrap_or(biome_type);
@@ -555,5 +701,32 @@ mod test {
             leaked.is_empty(),
             "non-Nether biomes generated in a Nether chunk: {leaked:?}"
         );
+    }
+}
+
+/// A biome `HolderSet` as data packs write it: one id, a `#tag`, or a list of ids (tags inside a list are not allowed).
+fn resolve_biome_holder_set(value: &serde_json::Value) -> Vec<&'static Biome> {
+    let one = |name: &str| -> Vec<&'static Biome> {
+        if let Some(tag) = name.strip_prefix('#') {
+            let tag = tag.strip_prefix("minecraft:").unwrap_or(tag);
+            return pumpkin_data::tag::get_tag_values(
+                pumpkin_data::tag::RegistryKey::WorldgenBiome,
+                &format!("minecraft:{tag}"),
+            )
+            .map(|names| names.iter().filter_map(|n| Biome::from_name(n)).collect())
+            .unwrap_or_default();
+        }
+        Biome::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
+            .into_iter()
+            .collect()
+    };
+    match value {
+        serde_json::Value::String(name) => one(name),
+        serde_json::Value::Array(list) => list
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .flat_map(one)
+            .collect(),
+        _ => Vec::new(),
     }
 }
