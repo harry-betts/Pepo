@@ -71,6 +71,8 @@ pub struct Level {
     pub world_portal: ArcSwap<Option<Arc<dyn WorldPortalExt>>>,
     pub level_folder: Arc<LevelFolder>,
     pub lighting_config: LightingEngineConfig,
+    /// `world.decoration_passes` of the configuration (1 or 2).
+    pub decoration_passes: u8,
 
     /// Counts the number of ticks that have been scheduled for this world
     schedule_tick_counts: AtomicU64,
@@ -294,63 +296,11 @@ impl Level {
             poi_folder,
         });
 
-        let mut is_flat = false;
-        let mut flat_layers = Vec::new();
-        let mut flat_biome = "minecraft:plains".to_string();
-        let mut generator_settings_name: Option<String> = None;
-        let mut biome_source: Option<crate::world_info::BiomeSource> = None;
-        let mut structure_overrides: Option<Vec<String>> = None;
-        let mut is_debug = false;
-
-        if let Some(generator) = generator {
-            biome_source.clone_from(&generator.biome_source);
-
-            if generator.generator_type == "minecraft:debug" {
-                is_debug = true;
-            } else if generator.generator_type == "minecraft:flat" {
-                is_flat = true;
-                let flat_settings = generator
-                    .settings
-                    .as_ref()
-                    .and_then(crate::world_info::GeneratorSettings::as_flat_settings)
-                    .or_else(|| {
-                        crate::world_info::FlatLevelGeneratorPreset::from_name("classic_flat")
-                            .map(|p| p.settings)
-                    });
-                if let Some(flat_settings) = flat_settings {
-                    flat_layers = flat_settings.to_flat_layers();
-                    structure_overrides = flat_settings.structure_overrides_vec();
-                    flat_biome = flat_settings.biome;
-                }
-            } else if let Some(crate::world_info::GeneratorSettings::Reference(s)) =
-                &generator.settings
-            {
-                generator_settings_name = Some(s.clone());
-            }
-        }
-
         let dim_min_y = dimension.min_y;
         let dim_height = dimension.height;
-        let seed = Seed(seed as u64);
-        let world_gen: Arc<WorldGenerator> = if is_debug {
-            Arc::new(WorldGenerator::Custom(Arc::new(
-                crate::generation::generator::debug::DebugGenerator::new(seed, dimension),
-            )))
-        } else {
-            Arc::from(get_world_gen_with_all_settings(
-                seed,
-                dimension,
-                is_flat,
-                flat_layers,
-                flat_biome,
-                generator_settings_name.as_deref(),
-                biome_source.as_ref(),
-                structure_overrides.as_deref(),
-            ))
-        };
-        if let Some(cache) = world_gen.global_structure_cache() {
-            cache.ensure_strongholds_generated();
-        }
+        let seed_value = seed;
+        let world_gen = build_world_gen(generator, seed_value, dimension);
+        let seed = Seed(seed_value as u64);
 
         let world_gen_cell = Arc::new(ArcSwap::new(world_gen));
         let referenced_starts = Arc::new(crate::chunk::save_context::ReferencedStarts::load(Some(
@@ -436,6 +386,7 @@ impl Level {
             game_time: game_time.clone(),
             level_folder,
             lighting_config: level_config.lighting,
+            decoration_passes: level_config.decoration_passes,
             light_engine: DynamicLightEngine::new(dim_min_y, dim_min_y + dim_height),
             chunk_saver,
             old_chunk_cache: DashMap::default(),
@@ -1304,6 +1255,163 @@ mod tests {
         let end_level = Level::from_root_folder(&config, root.clone(), 0, Dimension::THE_END);
         assert_eq!(end_level.level_folder.dim_folder, root.join("DIM1"));
     }
+}
+
+
+/// The generator of a dimension (`generator` is its `level.dat` entry, `None` the default noise generator).
+fn build_world_gen(
+    generator: Option<&crate::world_info::Generator>,
+    seed: i64,
+    dimension: Dimension,
+) -> Arc<WorldGenerator> {
+    let mut is_flat = false;
+    let mut flat_layers = Vec::new();
+    let mut flat_biome = "minecraft:plains".to_string();
+    let mut generator_settings_name: Option<String> = None;
+    let mut biome_source: Option<crate::world_info::BiomeSource> = None;
+    let mut structure_overrides: Option<Vec<String>> = None;
+    let mut is_debug = false;
+
+    if let Some(generator) = generator {
+        biome_source.clone_from(&generator.biome_source);
+
+        if generator.generator_type == "minecraft:debug" {
+            is_debug = true;
+        } else if generator.generator_type == "minecraft:flat" {
+            is_flat = true;
+            let flat_settings = generator
+                .settings
+                .as_ref()
+                .and_then(crate::world_info::GeneratorSettings::as_flat_settings)
+                .or_else(|| {
+                    crate::world_info::FlatLevelGeneratorPreset::from_name("classic_flat")
+                        .map(|p| p.settings)
+                });
+            if let Some(flat_settings) = flat_settings {
+                flat_layers = flat_settings.to_flat_layers();
+                structure_overrides = flat_settings.structure_overrides_vec();
+                flat_biome = flat_settings.biome;
+            }
+        } else if let Some(crate::world_info::GeneratorSettings::Reference(s)) =
+            &generator.settings
+        {
+            generator_settings_name = Some(s.clone());
+        }
+    }
+    let seed = Seed(seed as u64);
+    let world_gen: Arc<WorldGenerator> = if is_debug {
+        Arc::new(WorldGenerator::Custom(Arc::new(
+            crate::generation::generator::debug::DebugGenerator::new(seed, dimension),
+        )))
+    } else {
+        Arc::from(get_world_gen_with_all_settings(
+            seed,
+            dimension,
+            is_flat,
+            flat_layers,
+            flat_biome,
+            generator_settings_name.as_deref(),
+            biome_source.as_ref(),
+            structure_overrides.as_deref(),
+        ))
+    };
+    if let Some(cache) = world_gen.global_structure_cache() {
+        cache.ensure_strongholds_generated();
+    }
+    world_gen
+}
+
+impl Level {
+    /// Vanilla `StructureManager.getStructureWithPieceAt(pos, structures)`: whether a piece of a structure `wanted`
+    /// accepts (a registry name such as `minecraft:village_plains`) contains the block `(x, y, z)`. The starts that
+    /// reach the chunk and their pieces are derived from the seed like the saved form of the chunk is (D45), so nothing
+    /// is kept in memory for this.
+    #[must_use]
+    pub fn structure_with_piece_at(&self, x: i32, y: i32, z: i32, wanted: &dyn Fn(&str) -> bool) -> bool {
+        use pumpkin_data::chunk::ChunkStatus;
+        let context = LevelSaveContext {
+            world_gen: self.world_gen.clone(),
+            referenced: self.referenced_starts.clone(),
+            game_time: self.game_time.clone(),
+        };
+        let (chunk_x, chunk_z) = (x >> 4, z >> 4);
+        let structures = crate::chunk::save_context::ChunkSaveContext::structures(
+            &context,
+            chunk_x,
+            chunk_z,
+            ChunkStatus::Full,
+        );
+        let Some(references) = structures.get_compound("References") else {
+            return false;
+        };
+        for (name, starts) in &references.child_tags {
+            if !wanted(name) {
+                continue;
+            }
+            let pumpkin_nbt::tag::NbtTag::LongArray(starts) = starts else {
+                continue;
+            };
+            for packed in starts.iter() {
+                let (start_x, start_z) = (*packed as i32, (*packed >> 32) as i32);
+                let owner = crate::chunk::save_context::ChunkSaveContext::structures(
+                    &context,
+                    start_x,
+                    start_z,
+                    ChunkStatus::Full,
+                );
+                let Some(start) = owner
+                    .get_compound("starts")
+                    .and_then(|starts| starts.get_compound(name))
+                else {
+                    continue;
+                };
+                let hit = start.get_list("Children").is_some_and(|children| {
+                    children.iter().any(|child| {
+                        child
+                            .extract_compound()
+                            .and_then(|c| c.get_int_array("BB"))
+                            .is_some_and(|b| {
+                                b.len() >= 6
+                                    && x >= b[0]
+                                    && x <= b[3]
+                                    && y >= b[1]
+                                    && y <= b[4]
+                                    && z >= b[2]
+                                    && z <= b[5]
+                            })
+                    })
+                });
+                if hit {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// The save context `--convert-world` gives a dimension folder: the starts a vanilla chunk file carries are derived from the
+/// seed exactly like the level does while it saves (the world is not loaded, so `LastUpdate` is the current time of day 0).
+#[must_use]
+pub fn conversion_save_context(
+    root_folder: &std::path::Path,
+    dimension: Dimension,
+    dim_folder: &std::path::Path,
+    seed: i64,
+) -> Arc<dyn crate::chunk::save_context::ChunkSaveContext> {
+    let generator = crate::world_info::data_files::read_world_gen_settings(root_folder).and_then(|wgs| {
+        wgs.dimensions
+            .get(dimension.minecraft_name)
+            .map(|d| d.generator.clone())
+    });
+    let world_gen = build_world_gen(generator.as_ref(), seed, dimension);
+    Arc::new(LevelSaveContext {
+        world_gen: Arc::new(ArcSwap::new(world_gen)),
+        referenced: Arc::new(crate::chunk::save_context::ReferencedStarts::load(Some(
+            dim_folder.join("data").join("pumpkin_structure_references.txt"),
+        ))),
+        game_time: Arc::new(std::sync::atomic::AtomicI64::new(0)),
+    })
 }
 
 /// The level data a chunk written as vanilla NBT needs (D45): structure starts and references derived from the seed

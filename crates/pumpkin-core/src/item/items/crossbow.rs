@@ -6,7 +6,7 @@ use crate::entity::player::Player;
 use crate::item::items::projectile_weapon::ProjectileWeaponItem;
 use crate::item::{ItemBehaviour, ItemMetadata};
 use pumpkin_data::data_component::DataComponent;
-use pumpkin_data::data_component_impl::{ChargedProjectilesImpl, EnchantmentsImpl, EquipmentSlot};
+use pumpkin_data::data_component_impl::{ChargedProjectilesImpl, EquipmentSlot};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
@@ -76,13 +76,12 @@ impl ItemBehaviour for CrossbowItem {
         let prev_percent = (use_ticks - 1) as f32 / charge_time as f32;
         let tick_percent = use_ticks as f32 / charge_time as f32;
 
-        if prev_percent < 0.2 && tick_percent >= 0.2 {
-            let start_sound = match Self::quick_charge_level(&stack) {
-                1 => Sound::ItemCrossbowQuickCharge1,
-                2 => Sound::ItemCrossbowQuickCharge2,
-                3.. => Sound::ItemCrossbowQuickCharge3,
-                _ => Sound::ItemCrossbowLoadingStart,
-            };
+        // vanilla `CrossbowItem.getChargingSounds`: the sounds of the enchantment with the highest level, else the defaults
+        let sounds = Self::charging_sounds(&stack);
+        if prev_percent < 0.2
+            && tick_percent >= 0.2
+            && let Some(start_sound) = sounds.0
+        {
             player.world().play_sound_fine(
                 start_sound,
                 SoundCategory::Players,
@@ -92,9 +91,12 @@ impl ItemBehaviour for CrossbowItem {
             );
         }
 
-        if prev_percent < 0.5 && tick_percent >= 0.5 && Self::quick_charge_level(&stack) == 0 {
+        if prev_percent < 0.5
+            && tick_percent >= 0.5
+            && let Some(mid_sound) = sounds.1
+        {
             player.world().play_sound_fine(
-                Sound::ItemCrossbowLoadingMiddle,
+                mid_sound,
                 SoundCategory::Players,
                 &player.position(),
                 0.5,
@@ -107,7 +109,7 @@ impl ItemBehaviour for CrossbowItem {
             && Self::try_load_projectiles(player, hand, &mut stack)
         {
             player.world().play_sound_fine(
-                Sound::ItemCrossbowLoadingEnd,
+                Self::charging_sounds(&stack).2.unwrap_or(Sound::ItemCrossbowLoadingEnd),
                 SoundCategory::Players,
                 &player.position(),
                 1.0,
@@ -136,7 +138,7 @@ impl ItemBehaviour for CrossbowItem {
             && Self::try_load_projectiles(player, hand, &mut stack)
         {
             player.world().play_sound(
-                Sound::ItemCrossbowLoadingEnd,
+                Self::charging_sounds(&stack).2.unwrap_or(Sound::ItemCrossbowLoadingEnd),
                 SoundCategory::Players,
                 &player.position(),
             );
@@ -165,17 +167,13 @@ impl CrossbowItem {
             .is_some_and(|charged| !charged.projectiles.is_empty())
     }
 
-    fn quick_charge_level(stack: &ItemStack) -> i32 {
-        stack
-            .get_data_component::<EnchantmentsImpl>()
-            .and_then(|enchantments| {
-                enchantments
-                    .enchantment
-                    .iter()
-                    .find(|(e, _)| **e == pumpkin_data::Enchantment::QUICK_CHARGE)
-                    .map(|(_, level)| *level)
-            })
-            .unwrap_or(0)
+    /// Vanilla `CrossbowItem.getChargingSounds` (`start`, `mid`, `end`).
+    fn charging_sounds(stack: &ItemStack) -> (Option<Sound>, Option<Sound>, Option<Sound>) {
+        crate::enchantment::engine::crossbow_charging_sounds(stack).unwrap_or((
+            Some(Sound::ItemCrossbowLoadingStart),
+            Some(Sound::ItemCrossbowLoadingMiddle),
+            Some(Sound::ItemCrossbowLoadingEnd),
+        ))
     }
 
     fn try_load_projectiles(player: &Player, hand: Hand, stack: &mut ItemStack) -> bool {
@@ -192,7 +190,7 @@ impl CrossbowItem {
             |slot| player.inventory().get_slot(slot).copy_with_count(1),
         );
 
-        let drawn = ProjectileWeaponItem::draw(stack, &projectile, is_creative);
+        let drawn = ProjectileWeaponItem::draw(stack, &projectile, is_creative, &player.living_entity.entity);
         if drawn.is_empty() {
             return false;
         }
@@ -269,10 +267,12 @@ impl CrossbowItem {
                     is_creative,
                 );
 
-                player.trigger_advancement(
+                player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::ShotCrossbow {
                         item_id: held.item.registry_key.to_string(),
                     },
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .item("item", held.clone()),
                 );
 
                 let durability_use: i32 = projectiles

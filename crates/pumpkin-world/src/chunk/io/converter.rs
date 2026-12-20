@@ -362,6 +362,11 @@ pub fn convert_folder_with(
     })
 }
 
+/// Whether chunks written in this format carry vanilla's chunk NBT (anvil, linear) rather than the `.pump` payload.
+const fn target_writes_anvil_nbt(target: &ChunkConfig) -> bool {
+    !matches!(target, ChunkConfig::Pump)
+}
+
 /// Discovers all dimension folders under `root_folder` (both 26.2 `dimensions/<ns>/<name>` and
 /// legacy root/`DIM-1`/`DIM1`) and converts their `region/` and `entities/` directories to
 /// `target`.
@@ -387,12 +392,33 @@ pub fn convert_world(
         }
     }
 
+    // a vanilla chunk file carries its structure starts: derive them from the seed like the level does while it saves (D45)
+    let seed = crate::world_info::data_files::read_world_gen_settings(root_folder).map(|settings| settings.seed);
     let mut total = ConversionStats::default();
     for dim_folder in dim_folders {
+        let dimension = if dim_folder == root_folder
+            || dim_folder.ends_with("minecraft/overworld")
+        {
+            Some(pumpkin_data::dimension::Dimension::OVERWORLD)
+        } else if dim_folder.ends_with("DIM-1") || dim_folder.ends_with("minecraft/the_nether") {
+            Some(pumpkin_data::dimension::Dimension::THE_NETHER)
+        } else if dim_folder.ends_with("DIM1") || dim_folder.ends_with("minecraft/the_end") {
+            Some(pumpkin_data::dimension::Dimension::THE_END)
+        } else {
+            None
+        };
+        let region_folder = dim_folder.join("region");
+        let ctx = (target_writes_anvil_nbt(target) && region_folder.is_dir())
+            .then(|| seed.zip(dimension))
+            .flatten()
+            .map(|(seed, dimension)| {
+                crate::level::conversion_save_context(root_folder, dimension, &dim_folder, seed)
+            });
         for subfolder in ["region", "entities"] {
             let folder = dim_folder.join(subfolder);
             if folder.is_dir() {
-                total.add(convert_folder(&folder, target, remove_source)?);
+                let ctx = if subfolder == "region" { ctx.as_deref() } else { None };
+                total.add(convert_folder_with(&folder, target, remove_source, ctx)?);
             }
         }
     }

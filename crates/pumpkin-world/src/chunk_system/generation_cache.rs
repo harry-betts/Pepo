@@ -2,6 +2,8 @@ use super::chunk_state::{Chunk, StagedChunkEnum};
 use crate::ProtoChunk;
 use crate::chunk::{ChunkData, ChunkHeightmapType};
 use crate::generation::biome_coords;
+use crate::generation::decoration::{self, ChunkMark, Decoration};
+use std::sync::Arc;
 use crate::generation::generator;
 use crate::generation::height_limit::HeightLimitView;
 use crate::generation::proto_chunk::GenerationCache;
@@ -42,6 +44,15 @@ pub struct Cache {
     pub size: i32,
     pub chunks: Vec<Chunk>,
     surface_biomes: Option<Box<SurfaceBiomeNeighborhood>>,
+    /// `Decorate` stage of a one chunk cache: the eight neighbours of the centre (clones, `(dx + 1) * 3 + dz + 1`
+    /// order, the centre's slot is empty).
+    decorate_neighbours: Option<Box<[Option<Chunk>; 9]>>,
+    /// Output of the `Decorate` stage.
+    pub decoration: Option<Arc<Decoration>>,
+    /// Input of the `Features` stage of a one chunk cache: the decorations of the 3x3 area (any order).
+    pub decoration_sources: Vec<Arc<Decoration>>,
+    /// Run the second decoration pass in the `Refine` stage (`world.decoration_passes = 2`).
+    pub second_pass: bool,
 }
 
 struct SurfaceBiomePalette {
@@ -678,15 +689,21 @@ impl Cache {
     /// The block resolution biomes of the centre chunk from the noise cells of it and its eight neighbours; `None` while
     /// a neighbour is missing.
     fn bake_block_biomes(
-        &self,
+        &mut self,
         mid: usize,
         biome_zoom_seed: i64,
-    ) -> Option<Box<[crate::chunk::palette::SectionBiomePalette]>> {
+    ) -> Option<Box<[u8]>> {
+        let taken = self.surface_biomes.take();
         let center = self.chunks[mid].get_proto_chunk();
-        let mut neighborhood = SurfaceBiomeNeighborhood::new(center.x, center.z);
-        for chunk in &self.chunks {
-            neighborhood.push_chunk(chunk);
-        }
+        let neighborhood = if let Some(neighborhood) = taken {
+            *neighborhood
+        } else {
+            let mut neighborhood = SurfaceBiomeNeighborhood::new(center.x, center.z);
+            for chunk in &self.chunks {
+                neighborhood.push_chunk(chunk);
+            }
+            neighborhood
+        };
         if !neighborhood.is_complete() {
             return None;
         }
@@ -694,7 +711,8 @@ impl Cache {
         let section_count = usize::from(center.height()) / 16;
         let min_quart_y = biome_coords::from_block(min_y);
         let max_quart_y = min_quart_y + (section_count * 4) as i32 - 1;
-        let resolver = crate::biome::cached_chunk_resolver::CachedChunkBiomeResolver::from_fn(
+        let _ = biome_zoom_seed;
+        Some(crate::biome::cached_chunk_resolver::CachedChunkBiomeResolver::halo_from_fn(
             center.x,
             center.z,
             min_y,
@@ -704,9 +722,165 @@ impl Cache {
                     .get_biome_id(quart_x, quart_y.clamp(min_quart_y, max_quart_y), quart_z)
                     .unwrap_or(0)
             },
-            biome_zoom_seed,
-        );
-        Some(resolver.fill_sections())
+        ))
+    }
+
+    /// Hands the `Decorate` stage of a one chunk cache the eight neighbours it reads (clones of the chunks as the
+    /// carvers left them), in `(dx + 1) * 3 + dz + 1` order with `None` in the centre's slot.
+    pub(crate) fn set_decorate_neighbours(&mut self, neighbours: Box<[Option<Chunk>; 9]>) {
+        self.decorate_neighbours = Some(neighbours);
+    }
+
+    /// Runs the features and structure pieces of the centre chunk on private copies of the 3x3 area and returns what
+    /// they changed. The chunks of this cache are not modified.
+    fn decorate(
+        &mut self,
+        block_registry: &dyn WorldPortalExt,
+        random_config: &crate::generation::GlobalRandomConfig,
+        second_pass: bool,
+    ) -> Decoration {
+        let mid = ((self.size * self.size) >> 1) as usize;
+        let (cx, cz) = {
+            let c = self.chunks[mid].get_proto_chunk();
+            (c.x, c.z)
+        };
+        let started = std::time::Instant::now();
+        let mut work = Cache::new(cx - 1, cz - 1, 3);
+        let mut neighbours = self.decorate_neighbours.take();
+        for dx in -1..=1i32 {
+            for dz in -1..=1i32 {
+                let chunk = if dx == 0 && dz == 0 {
+                    Some(Chunk::Proto(Box::new(
+                        self.chunks[mid].get_proto_chunk().clone_for_decoration(),
+                    )))
+                } else if let Some(n) = neighbours.as_mut() {
+                    n[((dx + 1) * 3 + dz + 1) as usize].take()
+                } else {
+                    // a bigger cache (single chunk generation, harness): the neighbours are part of it
+                    let ddx = cx + dx - self.x;
+                    let ddz = cz + dz - self.z;
+                    if ddx < 0 || ddz < 0 || ddx >= self.size || ddz >= self.size {
+                        None
+                    } else {
+                        Some(match &self.chunks[(ddx * self.size + ddz) as usize] {
+                            Chunk::Proto(p) => Chunk::Proto(Box::new(p.clone_for_decoration())),
+                            Chunk::Level(l) => Chunk::Level(l.clone()),
+                        })
+                    }
+                };
+                work.chunks.push(chunk.expect("decoration needs the 3x3 area around the chunk"));
+            }
+        }
+        let trace = std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some();
+        let input_hashes: Vec<Vec<u64>> = if trace {
+            work.chunks
+                .iter()
+                .map(|c| match c {
+                    Chunk::Proto(p) => p.debug_hash_parts(),
+                    Chunk::Level(_) => vec![1],
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let pristine = Arc::new(crate::generation::proto_chunk::PristineHeights::new(
+            cx,
+            cz,
+            std::array::from_fn(|i| match &work.chunks[i] {
+                Chunk::Proto(p) => Some(&**p),
+                Chunk::Level(_) => None,
+            }),
+        ));
+        let mut own_pre = Vec::new();
+        if second_pass {
+            // the first-pass writes of the chunks that come before this one in the fixed order are already in the area
+            // the features run on (what a sequential order would have given them)
+            let sources = std::mem::take(&mut self.decoration_sources);
+            let mut ordered: Vec<&Arc<Decoration>> = sources.iter().collect();
+            ordered.sort_by_key(|d| (d.x, d.z));
+            for source in ordered {
+                if (source.x, source.z) == (cx, cz) {
+                    own_pre = source.pre.clone();
+                    continue;
+                }
+                if (source.x, source.z) > (cx, cz) {
+                    continue;
+                }
+                for target in &source.pre {
+                    let (tx, tz) = (source.x + i32::from(target.dx), source.z + i32::from(target.dz));
+                    if (tx - cx).abs() > 1 || (tz - cz).abs() > 1 {
+                        continue;
+                    }
+                    if let Chunk::Proto(chunk) = &mut work.chunks[((tx - cx + 1) * 3 + (tz - cz + 1)) as usize] {
+                        chunk.apply_delta(target);
+                    }
+                }
+            }
+        }
+        let marks: [Option<ChunkMark>; 9] = std::array::from_fn(|i| match &work.chunks[i] {
+            Chunk::Proto(p) => Some(ChunkMark::of(p)),
+            Chunk::Level(_) => None,
+        });
+        work.chunks[4].get_proto_chunk_mut().pristine_heights = Some(pristine);
+        let run_started = std::time::Instant::now();
+        decoration::STATS_NS[3].fetch_add((run_started - started).as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        ProtoChunk::generate_features_and_structure(&mut work, block_registry, random_config);
+        decoration::STATS_NS[0].fetch_add(run_started.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        let collect_started = std::time::Instant::now();
+        let after: [Option<&ProtoChunk>; 9] = std::array::from_fn(|i| match &work.chunks[i] {
+            Chunk::Proto(p) => Some(&**p),
+            Chunk::Level(_) => None,
+        });
+        let mut result = decoration::collect(cx, cz, &after, &marks);
+        if second_pass {
+            result.pre = own_pre;
+        } else {
+            result.pre = std::mem::take(&mut result.targets);
+        }
+        decoration::STATS_NS[1].fetch_add(collect_started.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        decoration::STATS_COUNT[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if trace {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            use std::hash::{Hash, Hasher};
+            for t in result.targets.iter().chain(result.pre.iter()) {
+                (t.dx, t.dz, t.blocks.len()).hash(&mut h);
+                for (i, s) in &t.blocks {
+                    (i, s.as_u16()).hash(&mut h);
+                }
+            }
+            eprintln!("decoration trace: decorate ({cx},{cz}) in {input_hashes:x?} out {:x}", h.finish());
+        }
+        result
+    }
+
+    /// The `Features` stage of the noise generator: applies the decorations aimed at the centre chunk, in a fixed
+    /// order. A one chunk cache gets them in `decoration_sources`; a bigger cache (single chunk generation, the
+    /// isolated parity harness) only holds the centre's own decoration and applies it to every chunk it reaches.
+    fn merge_decorations(&mut self) {
+        let mid = ((self.size * self.size) >> 1) as usize;
+        let started = std::time::Instant::now();
+        let _stats = defer_stats(started);
+        if self.size == 1 || !self.decoration_sources.is_empty() {
+            let sources = std::mem::take(&mut self.decoration_sources);
+            let center = self.chunks[mid].get_proto_chunk_mut();
+            decoration::merge_into(center, &sources);
+        } else if let Some(own) = self.decoration.clone() {
+            let (cx, cz) = {
+                let c = self.chunks[mid].get_proto_chunk();
+                (c.x, c.z)
+            };
+            for target in &own.targets {
+                let ddx = cx + i32::from(target.dx) - self.x;
+                let ddz = cz + i32::from(target.dz) - self.z;
+                if ddx < 0 || ddz < 0 || ddx >= self.size || ddz >= self.size {
+                    continue;
+                }
+                if let Chunk::Proto(chunk) = &mut self.chunks[(ddx * self.size + ddz) as usize] {
+                    chunk.apply_delta(target);
+                }
+            }
+        }
+        self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Features;
     }
 
     #[must_use]
@@ -717,6 +891,10 @@ impl Cache {
             size,
             chunks: Vec::with_capacity((size * size) as usize),
             surface_biomes: None,
+            decorate_neighbours: None,
+            decoration: None,
+            decoration_sources: Vec::new(),
+            second_pass: false,
         }
     }
 
@@ -849,14 +1027,54 @@ impl Cache {
                     custom_gen.step_to_carvers(self.chunks[mid].get_proto_chunk_mut());
                 }
             },
-            StagedChunkEnum::Features => match generator {
+            StagedChunkEnum::Decorate => match generator {
                 generator::WorldGenerator::Noise(noise_gen) => {
-                    ProtoChunk::generate_features_and_structure(
-                        self,
-                        block_registry,
-                        &noise_gen.random_config,
-                    );
+                    let decoration =
+                        self.decorate(block_registry, &noise_gen.random_config, false);
+                    self.decoration = Some(Arc::new(decoration));
+                    self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Decorate;
                 }
+                generator::WorldGenerator::Flat(_) | generator::WorldGenerator::Custom(_) => {
+                    self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Decorate;
+                }
+            },
+            StagedChunkEnum::Refine => match generator {
+                generator::WorldGenerator::Noise(noise_gen) => {
+                    if (self.size == 1 || !self.decoration_sources.is_empty()) && self.second_pass {
+                        let decoration =
+                            self.decorate(block_registry, &noise_gen.random_config, true);
+                        self.decoration = Some(Arc::new(decoration));
+                    } else {
+                        // one pass (the default), or a cache that holds no decorated neighbours (the isolated harness):
+                        // the first pass is the result
+                        let (cx, cz) = {
+                            let c = self.chunks[mid].get_proto_chunk();
+                            (c.x, c.z)
+                        };
+                        let first = self
+                            .decoration_sources
+                            .iter()
+                            .find(|d| (d.x, d.z) == (cx, cz))
+                            .cloned()
+                            .or_else(|| self.decoration.take());
+                        self.decoration_sources.clear();
+                        if let Some(first) = first {
+                            self.decoration = Some(Arc::new(Decoration {
+                                x: first.x,
+                                z: first.z,
+                                targets: first.pre.clone(),
+                                pre: Vec::new(),
+                            }));
+                        }
+                    }
+                    self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Refine;
+                }
+                generator::WorldGenerator::Flat(_) | generator::WorldGenerator::Custom(_) => {
+                    self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Refine;
+                }
+            },
+            StagedChunkEnum::Features => match generator {
+                generator::WorldGenerator::Noise(_) => self.merge_decorations(),
                 generator::WorldGenerator::Flat(_) => {
                     self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Features;
                 }
@@ -891,10 +1109,10 @@ impl Cache {
                 debug_assert_eq!(chunk.stage, StagedChunkEnum::Spawn);
                 chunk.stage = StagedChunkEnum::Full;
                 // vanilla's `biomes` status: the zoom of the noise cells, read with the neighbours' cells around it
-                let block_biomes = self.bake_block_biomes(mid, crate::biome::hash_seed(generator.seed()));
+                let halo = self.bake_block_biomes(mid, crate::biome::hash_seed(generator.seed()));
                 self.chunks[mid].upgrade_to_level_chunk(generator.dimension(), lighting_config);
-                if let (Some(block_biomes), Chunk::Level(data)) = (block_biomes, &self.chunks[mid]) {
-                    data.section.set_block_biomes(block_biomes);
+                if let (Some(halo), Chunk::Level(data)) = (halo, &self.chunks[mid]) {
+                    data.section.set_biome_halo(halo);
                 }
             }
             StagedChunkEnum::None => {}
@@ -921,4 +1139,16 @@ mod tests {
         );
         assert_eq!(neighborhood.get_biome_id(13 * 4, -16, -4 * 4), None);
     }
+}
+
+/// Adds the time since `started` to the merge counter when dropped.
+fn defer_stats(started: std::time::Instant) -> impl Drop {
+    struct Guard(std::time::Instant);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            decoration::STATS_NS[2].fetch_add(self.0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+            decoration::STATS_COUNT[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    Guard(started)
 }

@@ -11,7 +11,6 @@ use crate::data_component_impl::{
 use crate::item::Item;
 use crate::recipes::RecipeResultStruct;
 use crate::tag::Taggable;
-use crate::enchantment::EnchantmentValueEffect;
 use crate::{Block, Enchantment};
 use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 use pumpkin_nbt::compound::NbtCompound;
@@ -458,52 +457,15 @@ impl ItemStack {
         repaired
     }
 
-    /// Vanilla `RemoveBinomial.process`: how many of `value` units are removed (as a float result `value - removed`).
-    /// Small counts draw one `nextFloat` per unit, large ones use the normal approximation (one `nextGaussian`).
-    fn remove_binomial<R: RandomImpl>(chance: f32, random: &mut R, value: f32) -> f32 {
-        let removed: i32 = if value <= 128.0
-            || value * chance < 20.0
-            || value * (1.0 - chance) < 20.0
-        {
-            let mut removed = 0;
-            let mut i = 0i32;
-            while (i as f32) < value {
-                if random.next_f32() < chance {
-                    removed += 1;
-                }
-                i += 1;
-            }
-            removed
-        } else {
-            let mean = f64::from(value * chance).floor();
-            let sd = f64::from(value * chance * (1.0 - chance)).sqrt();
-            let x = mean + random.next_gaussian() * sd;
-            // Java `Math.round(double)`: floor(x + 0.5) computed exactly, saturating, NaN -> 0
-            let f = x.floor();
-            let rounded = if x - f >= 0.5 { f + 1.0 } else { f };
-            let rounded = if rounded.is_nan() { 0 } else { rounded as i64 };
-            // Math.clamp(long, 0, (int) value)
-            rounded.clamp(0, i64::from(value as i32)) as i32
-        };
-        value - removed as f32
-    }
-
-    /// Vanilla `EnchantmentHelper.processDurabilityChange` (`ITEM_DAMAGE` effects, i.e. Unbreaking).
+    /// Vanilla `EnchantmentHelper.processDurabilityChange` (`ITEM_DAMAGE` effects, i.e. Unbreaking): the effects of the
+    /// enchantments on the stack, through the engine `pumpkin-core` installs.
     fn process_durability_change<R: RandomImpl>(&self, amount: i32, random: &mut R) -> i32 {
         let mut change = amount as f32;
-        let level = self.get_enchantment_level(&Enchantment::UNBREAKING);
-        if level > 0 {
-            let effects = Enchantment::UNBREAKING.effects.item_damage;
-            // effect 0 requires the item to be in #enchantable/armor, effect 1 requires it not to be
-            let effect = if self.is_armor() {
-                effects.first()
-            } else {
-                effects.get(1)
-            };
-            if let Some(effect) = effect
-                && let EnchantmentValueEffect::RemoveBinomial(chance) = &effect.effect
-            {
-                change = Self::remove_binomial(chance.calculate(level), random, change);
+        if self.has_enchantments()
+            && let Some(effects) = crate::value_effect::ITEM_DAMAGE_EFFECTS.get()
+        {
+            for (level, effect) in effects(self) {
+                change = effect.process(level, random, change);
             }
         }
         change as i32
@@ -1724,6 +1686,19 @@ mod tests {
 
     /// Helper: iron sword with Unbreaking at `level`.
     fn with_unbreaking(item: &'static Item, level: i32) -> ItemStack {
+        // the engine of `pumpkin-core` installs the real hook; here Unbreaking's two `item_damage` entries stand in for it
+        fn unbreaking(stack: &ItemStack) -> Vec<(i32, &'static crate::value_effect::ValueEffect)> {
+            let level = stack.get_enchantment_level(&Enchantment::UNBREAKING);
+            let effects = Enchantment::UNBREAKING.effects.item_damage;
+            let effect = if stack.is_armor() { effects.first() } else { effects.get(1) };
+            let Some(crate::enchantment::EnchantmentValueEffect::RemoveBinomial(chance)) = effect.map(|e| &e.effect) else {
+                return Vec::new();
+            };
+            let leaked: &'static crate::value_effect::ValueEffect =
+                Box::leak(Box::new(crate::value_effect::ValueEffect::RemoveBinomial(chance.clone())));
+            vec![(level, leaked)]
+        }
+        let _ = crate::value_effect::ITEM_DAMAGE_EFFECTS.set(unbreaking);
         let mut s = ItemStack::new(1, item);
         s.patch.push((
             DataComponent::Enchantments,

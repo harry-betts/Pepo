@@ -1,6 +1,8 @@
 use super::chunk_state::{Chunk, StagedChunkEnum};
 use super::dag::{EdgeKey, NodeKey};
+use crate::generation::decoration::Decoration;
 use slotmap::Key;
+use std::sync::Arc;
 
 pub struct ChunkHolder {
     pub target_stage: StagedChunkEnum,
@@ -14,6 +16,9 @@ pub struct ChunkHolder {
     pub occupied: NodeKey,
     pub occupied_by: EdgeKey,
     pub public: bool,
+    /// What decorating this chunk changed in its 3x3 area, kept until all nine chunks that can receive it have
+    /// applied it (see `crate::generation::decoration`).
+    pub decoration: Option<Arc<Decoration>>,
     pub tasks: [NodeKey; StagedChunkEnum::COUNT],
 }
 
@@ -27,6 +32,7 @@ impl Default for ChunkHolder {
             occupied: NodeKey::null(),
             occupied_by: EdgeKey::null(),
             public: false,
+            decoration: None,
             tasks: [NodeKey::null(); StagedChunkEnum::COUNT],
         }
     }

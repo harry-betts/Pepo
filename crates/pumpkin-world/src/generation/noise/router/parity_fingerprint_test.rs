@@ -48,7 +48,10 @@ fn overworld_density_fingerprint_is_stable() {
 
     let hash = fnv1a_hash_f32(results.into_iter());
     assert_eq!(
-        hash, 5_613_412_631_650_999_873,
+        // changed 2026-12-19 on purpose: the cell interpolation now uses vanilla 26.4's `Upscaler` arithmetic (weights
+        // `(1 - t, t)`, `c1 * a + c2 * b`, x then z then y), which made the `router` harness 19,200 / 0 (was 498 last-bit
+        // differences in `final_density`)
+        hash, 2_394_732_274_407_580_563,
         "Overworld density fingerprint changed"
     );
 }

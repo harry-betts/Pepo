@@ -220,6 +220,11 @@ pub async fn io_write_work(
             }
             let seed = level_for_upgrade.biome_zoom_seed();
             for (_, chunk) in &vec {
+                // only a finished chunk has block resolution biomes: for a chunk that is still being generated the
+                // zoom depends on which neighbours happen to be loaded, and what is saved is read back as its noise cells
+                if chunk.status != ChunkStatus::Full {
+                    continue;
+                }
                 crate::biome::cached_chunk_resolver::ensure_block_biomes(
                     chunk,
                     &level_for_upgrade.loaded_chunks,

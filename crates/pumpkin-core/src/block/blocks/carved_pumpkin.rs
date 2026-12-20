@@ -400,10 +400,12 @@ impl BlockBehaviour for CarvedPumpkinBlock {
             .and_then(|mut last| last.take())
             .filter(|(pos, _)| pos == args.position);
         if let Some((_, name)) = spawned {
-            args.player.trigger_advancement(
+            args.player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::SummonedEntity {
                     entity_type: format!("minecraft:{name}"),
                 },
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .latest_of_type("entity", args.world, name),
             );
         }
     }

@@ -98,6 +98,79 @@ impl CachedChunkBiomeResolver {
         }
     }
 
+    /// The noise cells of the chunk and its one-cell margin (6 x `y_size` x 6, see [`Self::from_halo`]).
+    #[must_use]
+    pub fn into_halo(self) -> Box<[u8]> {
+        self.noise_biomes
+    }
+
+    /// The halo of the chunk `(chunk_x, chunk_z)` from the noise cells `noise(quart_x, quart_y, quart_z)` of the area.
+    pub fn halo_from_fn(
+        chunk_x: i32,
+        chunk_z: i32,
+        min_y: i32,
+        section_count: usize,
+        mut noise: impl FnMut(i32, i32, i32) -> u8,
+    ) -> Box<[u8]> {
+        let min_quart_x = (chunk_x << 2) - MARGIN;
+        let min_quart_y = (min_y >> 2) - MARGIN;
+        let min_quart_z = (chunk_z << 2) - MARGIN;
+        let y_size = section_count * QUART_PER_SECTION + 2 * MARGIN as usize;
+        let mut halo = vec![0u8; SIZE * y_size * SIZE].into_boxed_slice();
+        for x in 0..SIZE {
+            for z in 0..SIZE {
+                for y in 0..y_size {
+                    halo[Self::index(x, y, z, y_size)] = noise(
+                        min_quart_x + x as i32,
+                        min_quart_y + y as i32,
+                        min_quart_z + z as i32,
+                    );
+                }
+            }
+        }
+        halo
+    }
+
+    /// A resolver over a halo made by [`Self::into_halo`] of the chunk `(chunk_x, chunk_z)`.
+    #[must_use]
+    pub fn from_halo(
+        chunk_x: i32,
+        chunk_z: i32,
+        min_y: i32,
+        section_count: usize,
+        halo: Box<[u8]>,
+        biome_zoom_seed: i64,
+    ) -> Option<Self> {
+        let min_quart_x = (chunk_x << 2) - MARGIN;
+        let min_quart_y = (min_y >> 2) - MARGIN;
+        let min_quart_z = (chunk_z << 2) - MARGIN;
+        let y_size = section_count * QUART_PER_SECTION + 2 * MARGIN as usize;
+        if halo.len() != SIZE * y_size * SIZE {
+            return None;
+        }
+        let mut fiddle = vec![[0.0; 3]; halo.len()].into_boxed_slice();
+        for x in 0..SIZE {
+            for z in 0..SIZE {
+                for y in 0..y_size {
+                    fiddle[Self::index(x, y, z, y_size)] = corner_offset(
+                        biome_zoom_seed,
+                        min_quart_x + x as i32,
+                        min_quart_y + y as i32,
+                        min_quart_z + z as i32,
+                    );
+                }
+            }
+        }
+        Some(Self {
+            noise_biomes: halo,
+            fiddle,
+            y_size,
+            min_quart_x,
+            min_quart_y,
+            min_quart_z,
+        })
+    }
+
     /// A resolver over noise cells `noise(quart_x, quart_y, quart_z)` of the chunk and its one-cell margin: the margin
     /// comes from the neighbours the generator holds, so the result does not depend on what is loaded.
     #[must_use]
@@ -270,6 +343,20 @@ pub fn ensure_block_biomes(
     biome_zoom_seed: i64,
 ) {
     if chunk.section.has_block_biomes() {
+        return;
+    }
+    // a chunk generated in this session kept the cells around it: the zoom does not depend on what is loaded
+    if let Some(halo) = chunk.section.take_biome_halo()
+        && let Some(resolver) = CachedChunkBiomeResolver::from_halo(
+            chunk.x,
+            chunk.z,
+            chunk.section.min_y,
+            chunk.section.count,
+            halo,
+            biome_zoom_seed,
+        )
+    {
+        chunk.section.set_block_biomes(resolver.fill_sections());
         return;
     }
     let sections = CachedChunkBiomeResolver::new(chunk, loaded_chunks, biome_zoom_seed).fill_sections();

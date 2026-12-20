@@ -562,27 +562,32 @@ pub fn drop_loot(
         }
     }
 
-    let has_silk_touch = params.tool.as_ref().is_some_and(|tool| {
-        pumpkin_data::Enchantment::from_name("silk_touch")
-            .is_some_and(|e| tool.get_enchantment_level(e) > 0)
+    // vanilla `InfestedBlock.spawnAfterBreak`: `!EnchantmentHelper.hasTag(tool, PREVENTS_INFESTED_SPAWNS)`, part of every
+    // `dropResources` (player, command, explosion)
+    let prevents_infested = params.tool.as_ref().is_some_and(|tool| {
+        crate::enchantment::EnchantmentHelper::has_tag(
+            tool,
+            &pumpkin_data::tag::Enchantment::MINECRAFT_PREVENTS_INFESTED_SPAWNS,
+        )
     });
-
-    // Vanilla `InfestedBlock.spawnAfterBreak`, part of every `dropResources` (player, command, explosion).
-    // Silk touch is the only `prevents_infested_spawns` enchantment.
     if blocks::infested::is_infested(block)
         && world.level_info.load().game_rules.block_drops
-        && !has_silk_touch
+        && !prevents_infested
     {
         blocks::infested::spawn_infestation(world, pos);
     }
 
     if experience
         && drops_enabled
-        && !has_silk_touch
         && let Some(experience) = &block.experience
     {
         let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
-        let amount = experience.experience.get(&mut random);
+        let mut amount = experience.experience.get(&mut random);
+        // vanilla `EnchantmentHelper.processBlockExperience`: the tool's `block_experience` effects (Silk Touch sets 0)
+        if let Some(tool) = params.tool.as_ref() {
+            amount = crate::enchantment::engine::modify_block_experience(tool, Some(world), amount as f32)
+                .max(0.0) as i32;
+        }
         if amount > 0 {
             let mut event = crate::plugin::block::block_exp::BlockExpEvent {
                 block_pos: *pos,
@@ -706,13 +711,22 @@ pub(crate) fn projectile_may_break(
     {
         return false;
     }
-    // `Projectile.mayInteract` (every caller asks it together with `mayBreak`): an owner that is not a player needs `mobGriefing`
-    if projectile
-        .get_owner_entity()
-        .is_some_and(|owner| owner.get_player().is_none())
-        && !rules.game_rules.mob_griefing
-    {
-        return false;
+    // `Projectile.mayInteract` (every caller asks it together with `mayBreak`): a player owner needs
+    // `Player.mayInteract` (outside spawn protection), any other owner `mobGriefing`
+    if let Some(owner) = projectile.get_owner_entity() {
+        if let Some(player) = owner.get_player() {
+            if world.is_in_spawn_protection(player, pos)
+                || !world
+                    .worldborder
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .contains_block(pos.0.x, pos.0.z)
+            {
+                return false;
+            }
+        } else if !rules.game_rules.mob_griefing {
+            return false;
+        }
     }
     // `Projectile.canBreak`: from the entity data (`can_break`) or the `can_break` of the item it was made from
     let block = world.get_block(pos);

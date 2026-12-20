@@ -22,7 +22,7 @@ use crate::{
 pub struct SpiralStaircasePiece {
     pub piece: StrongholdPiece,
     orientation: BlockDirection,
-    is_structure_start: bool,
+    pub(crate) is_structure_start: bool,
     // Start-specific fields
     pub last_piece_data_idx: Option<usize>,
     pub portal_room_exists: bool,

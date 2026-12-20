@@ -86,6 +86,8 @@ fn setup_cache(
         StagedChunkEnum::Noise,
         StagedChunkEnum::Surface,
         StagedChunkEnum::Carvers,
+        StagedChunkEnum::Decorate,
+        StagedChunkEnum::Refine,
         StagedChunkEnum::Features,
         StagedChunkEnum::Lighting,
         StagedChunkEnum::Spawn,

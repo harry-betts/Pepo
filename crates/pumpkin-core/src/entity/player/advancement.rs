@@ -1,6 +1,7 @@
 pub mod predicate;
 pub mod item_components;
 pub mod trigger;
+pub mod context;
 mod visibility_evaluator;
 
 use crate::data::advancement_data::AdvancementManager;
@@ -66,7 +67,7 @@ impl AdvancementProgress {
     }
 
     /// Check if a criterion his mark has complete
-    fn is_criterion_done(&self, criterion: &str) -> bool {
+    pub(crate) fn is_criterion_done(&self, criterion: &str) -> bool {
         self.criteria
             .get(criterion)
             .is_some_and(CriterionProgress::is_done)
@@ -206,6 +207,10 @@ pub struct ActiveCriterionListener {
     pub advancement: &'static Advancement,
     pub criterion: &'static str,
     pub conditions: Arc<predicate::CriterionConditions>,
+    /// The `conditions` JSON of a data pack criterion: its `player` predicate and the entity / item / location /
+    /// damage fields of the triggers that hand the real objects over are evaluated against the server state
+    /// (`advancement::context`). `None` for the built-in advancements.
+    pub raw: Option<Arc<serde_json::Value>>,
 }
 
 impl std::fmt::Debug for ActiveCriterionListener {
@@ -240,6 +245,8 @@ static VANILLA_CONDITIONS_CACHE: std::sync::LazyLock<
 pub struct DynamicAdvancement {
     pub advancement: &'static Advancement,
     pub conditions: HashMap<&'static str, Arc<predicate::CriterionConditions>>,
+    /// The `conditions` JSON of every criterion.
+    pub raw: HashMap<&'static str, Arc<serde_json::Value>>,
     /// `rewards.loot` (loot table ids) and `rewards.function`: the static `AdvancementReward` only carries experience
     /// and recipes.
     pub loot: Vec<String>,
@@ -351,9 +358,20 @@ fn build_dynamic_advancement(
     let criteria: Vec<&'static str> = names.iter().map(|n| leak_str(n)).collect();
     let mut criteria_definitions = Vec::new();
     let mut conditions = HashMap::new();
+    let mut raw = HashMap::new();
     for name in &names {
         let (trigger, parsed) = &def.criteria[*name];
         let name: &'static str = leak_str(name);
+        raw.insert(
+            name,
+            Arc::new(
+                val.get("criteria")
+                    .and_then(|c| c.get(name))
+                    .and_then(|c| c.get("conditions"))
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!({})),
+            ),
+        );
         criteria_definitions.push(AdvancementCriterion {
             name,
             trigger: leak_str(trigger),
@@ -414,6 +432,7 @@ fn build_dynamic_advancement(
     Some(DynamicAdvancement {
         advancement,
         conditions,
+        raw,
         loot,
         function,
     })
@@ -483,6 +502,42 @@ fn find_advancement(id: &str) -> Option<&'static Advancement> {
     })
 }
 
+/// Vanilla `PlayerPredicate.advancements`: advancement id -> `true`/`false` (the advancement is done or not) or a
+/// map of criterion name -> done. An advancement the server does not know is skipped. Takes the player's advancement lock,
+/// so it must not be called while that lock is held.
+#[must_use]
+pub fn player_advancements_match(player: &Player, expected: &serde_json::Value) -> bool {
+    let Some(entries) = expected.as_object() else {
+        return false;
+    };
+    let Some(tracker) = player.lock_advancements() else {
+        return false;
+    };
+    entries.iter().all(|(id, wanted)| {
+        let full = if id.contains(':') {
+            id.clone()
+        } else {
+            format!("minecraft:{id}")
+        };
+        let Some(advancement) = find_advancement(&full) else {
+            return true;
+        };
+        let progress = tracker.progress.map.get(advancement);
+        match wanted {
+            serde_json::Value::Bool(done) => {
+                progress.is_some_and(AdvancementProgress::is_done) == *done
+            }
+            serde_json::Value::Object(criteria) => criteria.iter().all(|(name, done)| {
+                advancement.get_criterion(name).is_some()
+                    && done.as_bool().is_some_and(|done| {
+                        progress.is_some_and(|p| p.is_criterion_done(name)) == done
+                    })
+            }),
+            _ => false,
+        }
+    })
+}
+
 /// Parsed conditions of a criterion: the cached vanilla ones, a data pack's, or a conversion of the static value.
 fn criterion_conditions(
     advancement: &'static Advancement,
@@ -503,6 +558,19 @@ fn criterion_conditions(
     Arc::new(predicate::CriterionConditions::from(
         criterion_def.conditions,
     ))
+}
+
+/// The `conditions` JSON of a data pack criterion.
+fn criterion_raw(
+    advancement: &'static Advancement,
+    criterion_def: &pumpkin_data::advancement_data::AdvancementCriterion,
+) -> Option<Arc<serde_json::Value>> {
+    DYNAMIC_ADVANCEMENTS
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .find(|d| d.advancement == advancement)
+        .and_then(|d| d.raw.get(criterion_def.name).cloned())
 }
 
 /// Manages a player's collection of advancements.
@@ -610,6 +678,7 @@ impl PlayerAdvancement {
                                 advancement,
                                 criterion: criterion_def.name,
                                 conditions,
+                                raw: criterion_raw(advancement, criterion_def),
                             });
                     }
                 }
@@ -625,6 +694,7 @@ impl PlayerAdvancement {
                         advancement,
                         criterion: criterion_def.name,
                         conditions,
+                        raw: criterion_raw(advancement, criterion_def),
                     });
             }
         }
@@ -681,6 +751,25 @@ impl PlayerAdvancement {
         self.is_first_packet = true;
         self.last_selected_tab = None;
         self.load()
+    }
+
+    /// Vanilla `PlayerList.reloadResources` -> `PlayerAdvancements.reload`: the advancement tree and the criterion
+    /// listeners are rebuilt from the reloaded data (progress is kept) and the whole state is sent again as a first packet.
+    pub fn resync_after_reload(&mut self, player: &Player) {
+        if !self.manager.enabled {
+            return;
+        }
+        for node in &ADVANCEMENT_TREE.nodes_vector {
+            if node.parent.is_none() {
+                self.roots_to_update.insert(node);
+            }
+        }
+        let known: Vec<&'static Advancement> = self.progress.map.keys().copied().collect();
+        self.progress_changed.extend(known);
+        self.visible.clear();
+        self.is_first_packet = true;
+        self.register_all_listeners();
+        self.flush_dirty(player, true);
     }
 
     /// Saves the player's advancement progress to disk as JSON.
@@ -1133,7 +1222,16 @@ impl PlayerAdvancement {
                 ],
             );
 
-            player.world().broadcast_editioned(&je_packet, &be_packet);
+            // vanilla `PlayerList.broadcastSystemMessage`: every player of the server, in whichever dimension
+            let world = player.world();
+            world.broadcast_editioned(&je_packet, &be_packet);
+            if let Some(server) = world.server.upgrade() {
+                for other in server.worlds.load().iter() {
+                    if !std::ptr::eq(other.as_ref(), world.as_ref()) {
+                        other.broadcast_editioned(&je_packet, &be_packet);
+                    }
+                }
+            }
         }
     }
 

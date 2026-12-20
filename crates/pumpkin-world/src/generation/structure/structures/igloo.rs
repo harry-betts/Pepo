@@ -132,7 +132,7 @@ impl StructureGenerator for IglooGenerator {
         add_pieces(&mut collector, block_pos, rotation, &mut context.random);
 
         Some(StructurePosition {
-            start_pos: BlockPos::new(block_pos.x, block_pos.y, block_pos.z),
+            start_pos: context.top_of_chunk_center(false, block_pos.y),
             collector: Arc::new(collector.into()),
         })
     }

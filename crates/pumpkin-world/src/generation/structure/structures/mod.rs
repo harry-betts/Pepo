@@ -711,6 +711,9 @@ impl StructurePieceBase for StructurePiece {
 #[derive(Default)]
 pub struct StructurePiecesCollector {
     pub pieces: Vec<Box<dyn StructurePieceBase>>,
+    /// Vanilla `Structure.afterPlace` work (the woodland mansion's foundation): placed after every piece, but not a piece
+    /// of the start (not counted, not saved, not part of its bounding box).
+    pub after_place: Vec<Box<dyn StructurePieceBase>>,
     cached_box: Option<BlockBox>,
 }
 
@@ -719,6 +722,7 @@ impl StructurePiecesCollector {
     pub fn new() -> Self {
         Self {
             pieces: Vec::new(),
+            after_place: Vec::new(),
             cached_box: None,
         }
     }
@@ -765,6 +769,11 @@ impl StructurePiecesCollector {
                 piece.place(chunk, block_registry, random, seed, &chunk_box);
             }
         }
+        for piece in &mut self.after_place {
+            if piece.bounding_box().intersects(&chunk_box) {
+                piece.place(chunk, block_registry, random, seed, &chunk_box);
+            }
+        }
     }
 
     /// Like [`Self::generate_in_chunk`], but gives pieces access to the whole generation region so that
@@ -794,7 +803,7 @@ impl StructurePiecesCollector {
             chunk_z + 15,
         );
 
-        for piece in &mut self.pieces {
+        for piece in self.pieces.iter_mut().chain(self.after_place.iter_mut()) {
             if piece.bounding_box().intersects(&chunk_box)
                 && !piece.place_in_region(cache, block_registry, random, seed, &chunk_box)
             {
@@ -970,6 +979,18 @@ impl StructureGeneratorContext<'_> {
     /// Vanilla `SinglePieceStructure.findGenerationPoint`: the structure is rejected when the lowest of the four corner
     /// heights of its `width` x `depth` footprint from the chunk's minimum corner (`Structure.getCornerHeights`: highest
     /// occupied block at `WORLD_SURFACE_WG`) is below sea level. Without a height sampler nothing is rejected.
+    /// Vanilla `Structure.onTopOfChunkCenter`: the chunk middle on the first occupied block (heightmap height - 1) of
+    /// `WORLD_SURFACE_WG`, or `OCEAN_FLOOR_WG`; the biome of a structure start is checked there. `fallback_y` stands in
+    /// when there is no height sampler.
+    pub fn top_of_chunk_center(&mut self, ocean_floor: bool, fallback_y: i32) -> BlockPos {
+        let x = self.chunk_x * 16 + 8;
+        let z = self.chunk_z * 16 + 8;
+        let y = self.height_sampler.as_deref_mut().map_or(fallback_y, |s| {
+            (if ocean_floor { s.estimate_ocean_floor_height(x, z) } else { s.estimate_height(x, z) }) - 1
+        });
+        BlockPos::new(x, y, z)
+    }
+
     pub fn single_piece_too_low(&mut self, width: i32, depth: i32) -> bool {
         let x = self.chunk_x * 16;
         let z = self.chunk_z * 16;
@@ -990,6 +1011,47 @@ impl StructureGeneratorContext<'_> {
     }
 }
 
+/// Box of the chunk that holds the centre column of `bb`, with the vertical range of `like`.
+///
+/// Several pieces fix their height in the first chunk that places them, from that chunk's columns (vanilla
+/// `ScatteredFeaturePiece.updateAverageGroundHeight`). Which chunk is first depends on thread timing, so the outcome
+/// is defined as if this chunk, which is within one chunk of every chunk the piece reaches, was first.
+#[must_use]
+pub fn canonical_chunk_box(bb: &BlockBox, like: &BlockBox) -> BlockBox {
+    let cx = ((bb.min.x + bb.max.x) >> 1) >> 4;
+    let cz = ((bb.min.z + bb.max.z) >> 1) >> 4;
+    BlockBox::new(cx << 4, like.min.y, cz << 4, (cx << 4) + 15, like.max.y, (cz << 4) + 15)
+}
+
+thread_local! {
+    /// (structure index, step) of the structure placement running on this thread, set by the structure step.
+    static PLACEMENT_STREAM: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Marks the structure kind (`index` in its `step`) whose starts are placed next on this thread.
+pub fn set_placement_stream(stream: Option<(u64, u64)>) {
+    PLACEMENT_STREAM.with(|s| s.set(stream));
+}
+
+/// A random for decisions of a piece that must not depend on the chunk that happens to place it first. Vanilla draws
+/// them from the stream of the first chunk that places the piece (the stream `setFeatureSeed` gives that chunk for this
+/// structure kind), which depends on the order chunks are generated in: the chunk holding the centre of the box stands
+/// in for it, with the very stream vanilla would give it, so the draws follow vanilla's distribution (and its values
+/// whenever that chunk is the one that places first).
+#[must_use]
+pub fn canonical_random(seed: i64, bb: &BlockBox, salt: i64) -> RandomGenerator {
+    if let Some((index, step)) = PLACEMENT_STREAM.with(std::cell::Cell::get) {
+        let cx = ((bb.min.x + bb.max.x) >> 1) >> 4;
+        let cz = ((bb.min.z + bb.max.z) >> 1) >> 4;
+        let population = pumpkin_util::random::worldgen_random::WorldgenRandom::get_population_seed(seed as u64, cx << 4, cz << 4);
+        return RandomGenerator::Worldgen(pumpkin_util::random::worldgen_random::WorldgenRandom::from_seed(pumpkin_util::random::get_decorator_seed(
+            population, index, step,
+        )));
+    }
+    let key = pumpkin_util::random::hash_block_pos(bb.min.x, 0, bb.min.z);
+    RandomGenerator::Legacy(LegacyRand::from_seed((seed ^ key ^ salt.wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64)) as u64))
+}
+
 #[must_use]
 pub fn create_chunk_random(seed: i64, chunk_x: i32, chunk_z: i32) -> RandomGenerator {
     let mut seeder = LegacyRand::from_seed(seed as u64);
@@ -1001,6 +1063,7 @@ pub fn create_chunk_random(seed: i64, chunk_x: i32, chunk_z: i32) -> RandomGener
     RandomGenerator::Legacy(LegacyRand::from_seed(structure_seed as u64))
 }
 
+#[derive(Clone)]
 pub enum StructureInstance {
     /// This chunk is the "owner" of the structure.
     Start(StructurePosition),

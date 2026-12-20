@@ -147,7 +147,7 @@ impl JavaClient {
                                     crate::entity::mob::piglin_ai::PiglinAi::is_wearing_safe_armor(
                                         &player.living_entity,
                                     );
-                                player.trigger_advancement(
+                                player.trigger_advancement_with(
                                     crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerInteractedWithEntity {
                                         entity_type: format!(
                                             "minecraft:{}",
@@ -157,6 +157,10 @@ impl JavaClient {
                                         is_baby,
                                         player_wearing_safe_armor,
                                     },
+                                    // vanilla `PlayerInteractTrigger`: the `item` used and the `entity` interacted with
+                                    crate::entity::player::advancement::context::TriggerContext::complete()
+                                        .item("item", before.clone())
+                                        .entity("entity", event.target.clone()),
                                 );
                             }
                             if native_interaction.is_none() && !stack.are_equal(&before) {

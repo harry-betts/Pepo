@@ -57,11 +57,8 @@ def _is(line, prefixes):
 
 
 def _mansion_count(line):
-    """Pumpkin adds the foundation as one extra piece of the mansion (vanilla builds it in `Structure.afterPlace`): its start
-    reports one piece more; the last field of a `mansion ...` start line is the piece count."""
-    if line.startswith("mansion ") and line.rsplit(" ", 1)[-1].isdigit():
-        head, n = line.rsplit(" ", 1)
-        return f"{head} {int(n) - 1}"
+    """The mansion foundation is no longer a piece of the start (it is the `Structure.afterPlace` step, like vanilla), so
+    the piece counts are compared as they are."""
     return line
 
 

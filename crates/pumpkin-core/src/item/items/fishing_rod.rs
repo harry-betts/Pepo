@@ -44,9 +44,8 @@ impl ItemBehaviour for FishingRodItem {
             );
 
             let time_reduction =
-                (crate::enchantment::helper::EnchantmentHelper::modify_fishing_time_reduction(
-                    &rod, 0.0,
-                ) * 20.0) as i32;
+                (crate::enchantment::engine::fishing_time_reduction(&rod, player, 0.0) * 20.0)
+                    as i32;
             let player_pos = player.position();
             let y_angle = -yaw.to_radians() - std::f32::consts::PI;
             let x_angle = -pitch.to_radians();

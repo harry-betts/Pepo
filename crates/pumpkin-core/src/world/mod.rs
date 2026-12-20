@@ -1577,6 +1577,26 @@ impl World {
         );
     }
 
+    /// Every world's players, this world's first: vanilla's `PlayerList.broadcastSystemMessage` reaches all of them.
+    fn players_of_all_worlds(&self) -> Vec<Arc<Player>> {
+        let mut all: Vec<Arc<Player>> = self.players.load().iter().cloned().collect();
+        if let Some(server) = self.server.upgrade() {
+            for world in server.worlds.load().iter() {
+                if !std::ptr::eq(world.as_ref(), self) {
+                    all.extend(world.players.load().iter().cloned());
+                }
+            }
+        }
+        all
+    }
+
+    /// A system message for the players of every world (join, leave and advancement messages are server wide).
+    pub fn broadcast_system_message_all_worlds(&self, message: &TextComponent) {
+        for player in self.players_of_all_worlds() {
+            player.send_system_message(message);
+        }
+    }
+
     pub fn broadcast_system_message(&self, message: &TextComponent, overlay: bool) {
         let je_packet = CSystemChatMessage::new(message, overlay);
         let be_packet = Self::component_to_bedrock_text(message);
@@ -1586,7 +1606,7 @@ impl World {
     /// Vanilla `PlayerList.placeNewPlayer` broadcasts the join message before the new player is in the player list, so
     /// the joining player itself never receives it.
     pub fn broadcast_system_message_except(&self, message: &TextComponent, except: uuid::Uuid) {
-        for player in self.players.load().iter() {
+        for player in self.players_of_all_worlds() {
             if player.gameprofile.id != except {
                 player.send_system_message(message);
             }
@@ -4627,7 +4647,7 @@ impl World {
         server.plugin_manager.fire(server, &mut event).await;
 
         if !event.cancelled {
-            self.broadcast_system_message(&event.join_message, false);
+            self.broadcast_system_message_all_worlds(&event.join_message);
             info!("{}", event.join_message.to_pretty_console());
         }
         server.notify_update_if_op(&player);
@@ -6895,9 +6915,7 @@ impl World {
                     server.plugin_manager.fire(&server, &mut event).await;
 
                     if !event.cancelled {
-                        for player in self.players.load().iter() {
-                            player.send_system_message(&event.leave_message);
-                        }
+                        self.broadcast_system_message_all_worlds(&event.leave_message);
                         info!("{}", event.leave_message.to_pretty_console());
                     }
                 }

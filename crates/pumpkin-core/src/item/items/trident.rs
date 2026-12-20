@@ -6,7 +6,7 @@ use crate::entity::projectile::arrow::ArrowPickup;
 use crate::entity::projectile::trident::TridentEntity;
 use crate::entity::{Entity, EntityBase};
 use crate::item::{ItemBehaviour, ItemMetadata};
-use pumpkin_data::data_component_impl::{EnchantmentsImpl, EquipmentSlot};
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
@@ -24,17 +24,9 @@ impl ItemMetadata for TridentItem {
 }
 
 impl TridentItem {
-    fn riptide_level(stack: &ItemStack) -> u32 {
-        stack
-            .get_data_component::<EnchantmentsImpl>()
-            .and_then(|enchantments| {
-                enchantments
-                    .enchantment
-                    .iter()
-                    .find(|(e, _)| **e == pumpkin_data::Enchantment::RIPTIDE)
-                    .map(|(_, level)| *level as u32)
-            })
-            .unwrap_or(0)
+    /// Vanilla `EnchantmentHelper.getTridentSpinAttackStrength`: the `trident_spin_attack_strength` effects (Riptide).
+    fn spin_strength(stack: &ItemStack) -> f32 {
+        crate::enchantment::engine::trident_spin_attack_strength(stack, 0.0)
     }
 
     fn next_damage_will_break(stack: &ItemStack) -> bool {
@@ -44,7 +36,7 @@ impl TridentItem {
                 .is_some_and(|max| stack.get_damage() >= max - 1)
     }
 
-    fn perform_riptide(player: &Player, hand: Hand, riptide_level: u32) {
+    fn perform_riptide(player: &Player, hand: Hand, stack: &ItemStack, strength: f32) {
         if !player.get_entity().is_in_water_or_rain() || player.get_entity().has_vehicle() {
             player.living_entity.clear_active_hand();
             return;
@@ -69,7 +61,7 @@ impl TridentItem {
 
         player.increment_stat(StatisticCategory::Used, i32::from(Item::TRIDENT.id), 1);
 
-        let riptide_strength = f64::from(0.75 * riptide_level as f32 + 0.75);
+        let riptide_strength = f64::from(strength);
         let (yaw, pitch) = player.rotation();
         let f_yaw = f32::to_radians(yaw);
         let f_pitch = f32::to_radians(pitch);
@@ -101,11 +93,8 @@ impl TridentItem {
         }
         player.release_shoulders();
 
-        let sound = match riptide_level {
-            1 => Sound::ItemTridentRiptide1,
-            2 => Sound::ItemTridentRiptide2,
-            _ => Sound::ItemTridentRiptide3,
-        };
+        // vanilla `pickHighestLevel(stack, TRIDENT_SOUND).orElse(TRIDENT_THROW)`
+        let sound = crate::enchantment::engine::trident_sound(stack).unwrap_or(Sound::ItemTridentThrow);
         // `Level.playSound(null, player, ..)`: an entity bound sound
         world.play_sound_at_entity(sound, SoundCategory::Players, player.get_entity(), 1.0, 1.0);
 
@@ -132,7 +121,7 @@ impl ItemBehaviour for TridentItem {
         if Self::next_damage_will_break(&stack) {
             return;
         }
-        if Self::riptide_level(&stack) > 0 && !player.get_entity().is_in_water_or_rain() {
+        if Self::spin_strength(&stack) > 0.0 && !player.get_entity().is_in_water_or_rain() {
             return;
         }
 
@@ -164,10 +153,10 @@ impl ItemBehaviour for TridentItem {
             return;
         }
 
-        let riptide_level = Self::riptide_level(&stack_guard);
+        let spin_strength = Self::spin_strength(&stack_guard);
 
-        if riptide_level > 0 {
-            Self::perform_riptide(player, hand, riptide_level);
+        if spin_strength > 0.0 {
+            Self::perform_riptide(player, hand, &stack_guard, spin_strength);
             return;
         }
 

@@ -23,7 +23,7 @@ use crate::{
             piece::StructurePieceType,
             structures::{
                 StructureGenerator, StructureGeneratorContext, StructurePiece, StructurePieceBase,
-                StructurePiecesCollector, StructurePosition, WorldPortalExt,
+                StructurePiecesCollector, StructurePosition, WorldPortalExt, canonical_chunk_box,
             },
         },
     },
@@ -59,6 +59,7 @@ impl StructureGenerator for JungleTempleGenerator {
         collector.add_piece(Box::new(JungleTemplePiece {
             piece,
             height_adjusted: false,
+            h_pos: -1,
             placed_main_chest: false,
             placed_hidden_chest: false,
             placed_trap_1: false,
@@ -66,19 +67,21 @@ impl StructureGenerator for JungleTempleGenerator {
         }));
 
         Some(StructurePosition {
-            start_pos: BlockPos::new(x + (WIDTH / 2), 64, z + (DEPTH / 2)),
+            start_pos: context.top_of_chunk_center(false, 64),
             collector: Arc::new(collector.into()),
         })
     }
 }
 pub struct JungleTemplePiece {
     // Composition: Rust uses a base struct to mimic the ScatteredFeaturePiece inheritance
-    piece: StructurePiece,
-    height_adjusted: bool,
-    placed_main_chest: bool,
-    placed_hidden_chest: bool,
-    placed_trap_1: bool,
-    placed_trap_2: bool,
+    pub(crate) piece: StructurePiece,
+    pub(crate) height_adjusted: bool,
+    /// Vanilla `ScatteredFeaturePiece.heightPosition` (`-1` until the piece has been placed once).
+    pub(crate) h_pos: i32,
+    pub(crate) placed_main_chest: bool,
+    pub(crate) placed_hidden_chest: bool,
+    pub(crate) placed_trap_1: bool,
+    pub(crate) placed_trap_2: bool,
 }
 impl StructurePieceBase for JungleTemplePiece {
     fn as_any(&self) -> &dyn std::any::Any {
@@ -101,7 +104,9 @@ impl StructurePieceBase for JungleTemplePiece {
         _seed: i64,
         chunk_box: &BlockBox,
     ) {
-        if !self.adjust_height(chunk, random) {
+        self.placed_main_chest = false;
+        self.placed_hidden_chest = false;
+        if !self.adjust_height(chunk, chunk_box) {
             return;
         }
         let bb = chunk_box;
@@ -770,28 +775,30 @@ const fn set_side_dir(props: &mut RedstoneWireLikeProperties, facing: Horizontal
     }
 }
 impl JungleTemplePiece {
-    fn adjust_height(&mut self, chunk: &ProtoChunk, random: &mut RandomGenerator) -> bool {
+    /// Vanilla `ScatteredFeaturePiece.updateAverageGroundHeight(level, chunkBB, 0)`: the mean
+    /// `MOTION_BLOCKING_NO_LEAVES` height of the box columns inside the first chunk that places the piece (no random
+    /// is drawn). The first chunk depends on thread timing, so the chunk with the box centre stands in for it.
+    fn adjust_height(&mut self, chunk: &ProtoChunk, chunk_box: &BlockBox) -> bool {
         if self.height_adjusted {
             return true;
         }
-
-        let ground_offset = -(random.next_bounded_i32(3));
+        let first = canonical_chunk_box(&self.piece.bounding_box, chunk_box);
         let bb = self.piece.bounding_box;
-        let mut lowest = i32::MAX;
-
+        let (mut sum, mut count) = (0, 0);
         for z in bb.min.z..=bb.max.z {
             for x in bb.min.x..=bb.max.x {
-                let y = chunk.get_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
-                lowest = lowest.min(y);
+                if first.contains(x, 64, z) {
+                    sum += chunk.pristine_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
+                    count += 1;
+                }
             }
         }
-
-        if lowest == i32::MAX {
+        if count == 0 {
             return false;
         }
-
-        let shift_y = lowest - self.piece.bounding_box.min.y + ground_offset;
+        let shift_y = sum / count - self.piece.bounding_box.min.y;
         self.piece.bounding_box.move_pos(0, shift_y, 0);
+        self.h_pos = sum / count;
         self.height_adjusted = true;
         true
     }

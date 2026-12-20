@@ -894,12 +894,23 @@ impl EntityBase for ItemEntity {
                         .load()
                         .and_then(|uuid| self.entity.world.load().get_entity_by_uuid(uuid))
                 {
-                    player.trigger_advancement(AdvancementTrigger::ThrownItemPickedUpByPlayer {
-                        thrower_type: format!(
-                            "minecraft:{}",
-                            thrower.get_entity().entity_type.resource_name
-                        ),
-                    });
+                    // vanilla `PickedUpItemTrigger`: the picked up `item` and the thrower `entity`
+                    let picked_up = self
+                        .item_stack
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .clone();
+                    player.trigger_advancement_with(
+                        AdvancementTrigger::ThrownItemPickedUpByPlayer {
+                            thrower_type: format!(
+                                "minecraft:{}",
+                                thrower.get_entity().entity_type.resource_name
+                            ),
+                        },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .item("item", picked_up)
+                            .entity("entity", thrower.clone()),
+                    );
                 }
                 player.increment_stat(
                     StatisticCategory::PickedUp,

@@ -411,8 +411,10 @@ pub fn load_dynamic_registries_from_ns<
 /// Synced registries whose data-pack entries are placed in vanilla's registry order instead of after the vanilla
 /// entries. `minecraft:dimension_type` ids are sent in the login / respawn packets and looked up by key
 /// (`Server::dimension_type_network_id`). The other registries keep appending: Pumpkin uses generated vanilla ids for
-/// them (biomes in chunk data, ...), which a data-pack entry sorted in front would shift.
-pub const VANILLA_ORDERED_REGISTRIES: [&str; 1] = ["minecraft:dimension_type"];
+/// them (biomes in chunk data, ...), which a data-pack entry sorted in front would shift. `minecraft:enchantment` is
+/// ordered like vanilla too: the ids of the enchantments in item components are their registry indices, which
+/// `pumpkin_data::dynamic_enchantments` takes from this order.
+pub const VANILLA_ORDERED_REGISTRIES: [&str; 2] = ["minecraft:dimension_type", "minecraft:enchantment"];
 
 /// Vanilla `ResourceManagerRegistryLoadTask` registers a registry's elements sorted by their file `Identifier`, whose
 /// `compareTo` compares the path first, then the namespace; the file path ends in `.json`.

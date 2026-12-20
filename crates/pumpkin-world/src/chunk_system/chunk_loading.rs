@@ -22,7 +22,7 @@ pub struct ChunkLoading {
 impl ChunkLoading {
     // pub const FULL_CHUNK_LEVEL: i8 = 33;
     pub const FULL_CHUNK_LEVEL: i8 = 43;
-    pub const MAX_LEVEL: i8 = 49; // level 49 will be unloaded.
+    pub const MAX_LEVEL: i8 = 51; // level 51 will be unloaded.
     /// Chunks around a forced chunk that vanilla keeps `FULL` (levels 32 and 33 around the entity ticking level 31).
     pub const FORCE_RING_RADIUS: i8 = 2;
     fn debug_check_error(&self) -> bool {

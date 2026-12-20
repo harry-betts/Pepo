@@ -303,18 +303,28 @@ impl FishingBobberEntity {
                 .add_velocity((player_pos - bobber_pos).multiply(0.1, 0.1, 0.1));
             // vanilla `FishingHook.retrieve`: `fishing_rod_hooked` also fires for a hooked entity (no loot); an item
             // condition is then tested against a hooked item entity
-            let item_id = hooked
+            let hooked_stack = hooked
                 .cast_any()
                 .downcast_ref::<ItemEntity>()
-                .map_or_else(String::new, |item| {
-                    let stack = item
-                        .get_item_stack()
+                .map(|item| {
+                    item.get_item_stack()
                         .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner);
-                    format!("minecraft:{}", stack.item.registry_key)
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .clone()
                 });
-            player.trigger_advancement(
+            let item_id = hooked_stack.as_ref().map_or_else(String::new, |stack| {
+                format!("minecraft:{}", stack.item.registry_key)
+            });
+            // vanilla `FishingRodHookedTrigger`: the `rod`, the hooked `entity` and the `item`
+            let mut context = crate::entity::player::advancement::context::TriggerContext::complete()
+                .item("rod", rod.clone())
+                .entity("entity", hooked.clone());
+            if let Some(stack) = hooked_stack {
+                context = context.item("item", stack);
+            }
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::FishedItem { item_id },
+                context,
             );
             world.send_entity_status(
                 &self.entity,
@@ -328,7 +338,7 @@ impl FishingBobberEntity {
             };
         } else if self.bite_countdown.load(Ordering::Relaxed) > 0 {
             let luck =
-                crate::enchantment::helper::EnchantmentHelper::modify_fishing_luck_bonus(rod, 0.0)
+                crate::enchantment::engine::fishing_luck_bonus(rod, player, 0.0)
                     + player.living_entity.get_attribute_value(&Attributes::LUCK) as f32;
             let bobber_pos = self.entity.pos.load();
             let player_pos = player.get_entity().pos.load();
@@ -368,10 +378,15 @@ impl FishingBobberEntity {
                         1,
                     );
                 }
-                player.trigger_advancement(
+                player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::FishedItem {
                         item_id: format!("minecraft:{}", item_stack.item.registry_key),
                     },
+                    // no hooked entity: an `entity` predicate with conditions cannot hold
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .item("rod", rod.clone())
+                        .item("item", item_stack.clone())
+                        .without_entity("entity"),
                 );
                 let item_entity = ItemEntity::new_with_velocity(
                     Entity::new(world.clone(), bobber_pos, &EntityType::ITEM),

@@ -80,6 +80,32 @@ impl EnchantmentEntityEffectExt for EnchantmentEntityEffect {
                     position,
                 );
             }
+            Self::PlaySoundList {
+                sounds,
+                volume,
+                pitch,
+            } => {
+                // vanilla `PlaySoundEffect`: the sound of the level (clamped into the list), a sampled volume and pitch
+                if let Some(sound) = sounds
+                    .get((enchantment_level.max(1) as usize - 1).min(sounds.len().saturating_sub(1)))
+                    .and_then(|name| pumpkin_data::sound::Sound::from_name(name))
+                {
+                    let mut random = pumpkin_util::random::RandomGenerator::Xoroshiro(
+                        pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(
+                            pumpkin_util::random::get_seed(),
+                        ),
+                    );
+                    let volume = volume.get(&mut random);
+                    let pitch = pitch.get(&mut random);
+                    world.play_sound_fine(
+                        sound,
+                        pumpkin_data::sound::SoundCategory::Players,
+                        &position,
+                        volume,
+                        pitch,
+                    );
+                }
+            }
             Self::ReplaceBlock {
                 offset_x,
                 offset_y,

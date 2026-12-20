@@ -329,7 +329,13 @@ impl ZombieVillagerEntity {
                 if let Some(starter) = self.conversion_starter.load()
                     && let Some(player) = world.get_player_by_uuid(starter)
                 {
-                    player.trigger_advancement(AdvancementTrigger::CuredZombieVillager);
+                    // vanilla `CuredZombieVillagerTrigger`: `zombie` and the cured `villager`
+                    player.trigger_advancement_with(
+                        AdvancementTrigger::CuredZombieVillager,
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .entity_by_id("zombie", &world, self.get_entity().entity_id)
+                            .entity_by_id("villager", &world, villager.get_entity().entity_id),
+                    );
                     villager.on_reputation_event_from(
                         ReputationEventType::ZombieVillagerCured,
                         starter,
@@ -358,14 +364,7 @@ impl ZombieVillagerEntity {
 }
 
 fn prevents_armor_change(stack: &ItemStack) -> bool {
-    stack
-        .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
-        .is_some_and(|enchantments| {
-            enchantments
-                .enchantment
-                .iter()
-                .any(|(enchantment, level)| *level > 0 && enchantment.effects.prevent_armor_change)
-        })
+    crate::entity::living::prevents_armor_change(stack)
 }
 
 impl CustomSound for ZombieVillagerEntity {

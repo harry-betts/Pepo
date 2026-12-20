@@ -1416,6 +1416,10 @@ impl StructurePieceBase for MineShaftCorridor {
         let air = Block::CAVE_AIR.default_state;
         let length = self.num_sections * 5 - 1;
         let planks = self.shaft_type.planks();
+        // vanilla keeps `hasPlacedSpider` on the piece, so the first chunk to place the spawner stops the draw (and the
+        // spawner) in the chunks placed after it. Which chunk is first depends on thread timing: the flag is kept per
+        // placement here, so a corridor that crosses a chunk border can hold one cave spider spawner per chunk.
+        let mut placed_spider_here = false;
 
         self.piece
             .fill(chunk, chunk_box, 0, 0, 0, 2, 1, length, air);
@@ -1484,13 +1488,13 @@ impl StructurePieceBase for MineShaftCorridor {
                 );
             }
 
-            if self.spider_corridor && !self.has_placed_spider {
+            if self.spider_corridor && !placed_spider_here {
                 let spawner_z = z - 1 + random.next_bounded_i32(3);
                 let spawner_pos = self.piece.offset_pos(1, 0, spawner_z);
                 if chunk_box.contains_pos(&spawner_pos)
                     && self.is_interior(chunk, 1, 0, spawner_z, chunk_box)
                 {
-                    self.has_placed_spider = true;
+                    placed_spider_here = true;
                     chunk.set_block_state(
                         spawner_pos.x,
                         spawner_pos.y,

@@ -137,8 +137,26 @@ impl GameEventListener for SculkCatalystBlockEntity {
             if let Some(attacker) = living.get_last_hurt_by_mob()
                 && let Some(player) = attacker.get_player()
             {
-                player.trigger_advancement(
+                // vanilla `KilledTrigger.KILL_MOB_NEAR_SCULK_CATALYST.trigger(player, entity, damageSource)`
+                let mut context =
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .entity_of("entity", source);
+                if let Some((damage_type, _)) = living.get_last_damage_source() {
+                    context = context.damage(
+                        "killing_blow",
+                        crate::entity::player::advancement::context::DamageSlot::new(
+                            damage_type,
+                            Some(attacker.as_ref()),
+                            Some(attacker.as_ref()),
+                            0.0,
+                            0.0,
+                            false,
+                        ),
+                    );
+                }
+                player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::KillMobNearSculkCatalyst,
+                    context,
                 );
             }
         }

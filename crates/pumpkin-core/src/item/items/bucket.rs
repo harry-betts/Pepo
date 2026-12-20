@@ -110,10 +110,12 @@ fn give_filled_bucket_stack(
     filled: ItemStack,
     limit_creative_stack_size: bool,
 ) {
-    player.trigger_advancement(
+    player.trigger_advancement_with(
         crate::entity::player::advancement::trigger::AdvancementTrigger::FilledBucket {
             item_id: filled.item.registry_key.to_string(),
         },
+        crate::entity::player::advancement::context::TriggerContext::complete()
+            .item("item", filled.clone()),
     );
     create_filled_result(stack, player, filled, limit_creative_stack_size);
 }

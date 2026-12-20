@@ -5,7 +5,10 @@ use pumpkin_util::{
 
 use crate::{
     ProtoChunk,
-    generation::structure::{piece::StructurePieceType, structures::StructurePiece},
+    generation::structure::{
+        piece::StructurePieceType,
+        structures::{StructurePiece, canonical_chunk_box},
+    },
 };
 
 pub const DEFAULT_H_POS: i32 = -1;
@@ -18,6 +21,12 @@ pub struct ShiftableStructurePiece {
 }
 
 impl ShiftableStructurePiece {
+    /// Vanilla `ScatteredFeaturePiece.heightPosition`: `-1` until the piece has been placed once.
+    #[must_use]
+    pub const fn h_pos(&self) -> i32 {
+        self.h_pos
+    }
+
     #[expect(clippy::too_many_arguments)]
     #[must_use]
     pub fn new(
@@ -51,15 +60,18 @@ impl ShiftableStructurePiece {
             return true;
         }
 
+        // The first chunk that places the piece depends on thread timing: the chunk with the box centre stands in
+        // for it, reading the heights the carvers left.
+        let first = canonical_chunk_box(&bounding_box, chunk_box);
         let mut sum_y = 0;
         let mut count = 0;
 
         for z in bounding_box.min.z..=bounding_box.max.z {
             for x in bounding_box.min.x..=bounding_box.max.x {
-                if !chunk_box.contains(x, 64, z) {
+                if !first.contains(x, 64, z) {
                     continue;
                 }
-                let y = chunk.get_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
+                let y = chunk.pristine_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
                 sum_y += y;
                 count += 1;
             }

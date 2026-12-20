@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use pumpkin_util::math::{block_box::BlockBox, lerp, vector3::Vector3};
+use pumpkin_util::math::{block_box::BlockBox, vector3::Vector3};
 
 use super::{
     chunk_noise_router::{ChunkNoiseFunctionComponent, MutableChunkNoiseFunctionComponentImpl},
@@ -259,8 +259,6 @@ pub struct Interpolated {
     pub(crate) input_index: usize,
     cell_size_xz: i32,
     cell_size_y: i32,
-    cell_size_xz_inv: f32,
-    cell_size_y_inv: f32,
     min_value: f32,
     max_value: f32,
 }
@@ -278,8 +276,6 @@ impl Interpolated {
             input_index,
             cell_size_xz,
             cell_size_y,
-            cell_size_xz_inv: 1.0 / cell_size_xz as f32,
-            cell_size_y_inv: 1.0 / cell_size_y as f32,
             min_value,
             max_value,
         }
@@ -382,27 +378,48 @@ impl Interpolated {
         let y1 = self.cell_size_y.min(volume.size_y as i32 - cell_out_y) - 1;
         let z1 = self.cell_size_xz.min(volume.size_z as i32 - cell_out_z) - 1;
 
-        for z in z0..=z1 {
-            let alpha_z = z as f32 * self.cell_size_xz_inv;
-            let out_z = (cell_out_z + z) as usize;
-            let v00 = lerp(alpha_z, v000, v001);
-            let v01 = lerp(alpha_z, v010, v011);
-            let v10 = lerp(alpha_z, v100, v101);
-            let v11 = lerp(alpha_z, v110, v111);
-            for x in x0..=x1 {
-                let alpha_x = x as f32 * self.cell_size_xz_inv;
-                let out_x = (cell_out_x + x) as usize;
-                let v_0 = lerp(alpha_x, v00, v10);
-                let v_1 = lerp(alpha_x, v01, v11);
-                let value_step = (v_1 - v_0) * self.cell_size_y_inv;
-                let mut value = v_0 + value_step * y0 as f32;
+        // vanilla `Upscaler` (linear): the weights of offset `i` of a cell are `(1 - t, t)` with `t = i / cellSize` in
+        // float, and a value is `c1 * a + c2 * b`, applied along x, then z, then y (no lerp form and no stepping:
+        // either rounds differently in the last bit)
+        let mut wy = [(0.0f32, 0.0f32); 64];
+        let wy_len = (y1 - y0 + 1) as usize;
+        let small_y = wy_len <= wy.len();
+        if small_y {
+            for (k, slot) in wy.iter_mut().take(wy_len).enumerate() {
+                *slot = Self::weights(y0 + k as i32, self.cell_size_y);
+            }
+        }
+        for x in x0..=x1 {
+            let (x1w, x2w) = Self::weights(x, self.cell_size_xz);
+            let out_x = (cell_out_x + x) as usize;
+            // the four corners of the cell's x column: (y, z)
+            let c00 = x1w * v000 + x2w * v100;
+            let c01 = x1w * v001 + x2w * v101;
+            let c10 = x1w * v010 + x2w * v110;
+            let c11 = x1w * v011 + x2w * v111;
+            for z in z0..=z1 {
+                let (z1w, z2w) = Self::weights(z, self.cell_size_xz);
+                let out_z = (cell_out_z + z) as usize;
+                let lo = z1w * c00 + z2w * c01;
+                let hi = z1w * c10 + z2w * c11;
                 let start = volume.index_unchecked(out_x, (cell_out_y + y0) as usize, out_z);
-                for slot in &mut buffer[start..start + (y1 - y0 + 1) as usize] {
-                    *slot = value;
-                    value += value_step;
+                for (k, slot) in buffer[start..start + wy_len].iter_mut().enumerate() {
+                    let (y1w, y2w) = if small_y {
+                        wy[k]
+                    } else {
+                        Self::weights(y0 + k as i32, self.cell_size_y)
+                    };
+                    *slot = y1w * lo + y2w * hi;
                 }
             }
         }
+    }
+
+    /// The weights of the block at offset `i` of a cell of `cell` blocks.
+    #[inline]
+    fn weights(i: i32, cell: i32) -> (f32, f32) {
+        let t = i as f32 / cell as f32;
+        (1.0 - t, t)
     }
 }
 
@@ -451,22 +468,13 @@ impl MutableChunkNoiseFunctionComponentImpl for Interpolated {
             &cell_volume,
         );
         let corner = |x: usize, y: usize, z: usize| corners[cell_volume.index_unchecked(x, y, z)];
-        let delta_x = x_in_cell as f32 / self.cell_size_xz as f32;
-        let delta_y = y_in_cell as f32 / self.cell_size_y as f32;
-        let delta_z = z_in_cell as f32 / self.cell_size_xz as f32;
-        lerp(
-            delta_z,
-            lerp(
-                delta_y,
-                lerp(delta_x, corner(0, 0, 0), corner(1, 0, 0)),
-                lerp(delta_x, corner(0, 1, 0), corner(1, 1, 0)),
-            ),
-            lerp(
-                delta_y,
-                lerp(delta_x, corner(0, 0, 1), corner(1, 0, 1)),
-                lerp(delta_x, corner(0, 1, 1), corner(1, 1, 1)),
-            ),
-        )
+        // see `fill_cell`: vanilla's linear `Upscaler`, x then z then y
+        let (x1w, x2w) = Self::weights(x_in_cell, self.cell_size_xz);
+        let (z1w, z2w) = Self::weights(z_in_cell, self.cell_size_xz);
+        let (y1w, y2w) = Self::weights(y_in_cell, self.cell_size_y);
+        let along_x = |y: usize, z: usize| x1w * corner(0, y, z) + x2w * corner(1, y, z);
+        let along_z = |y: usize| z1w * along_x(y, 0) + z2w * along_x(y, 1);
+        y1w * along_z(0) + y2w * along_z(1)
     }
 
     fn sample_volume(

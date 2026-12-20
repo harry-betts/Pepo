@@ -74,7 +74,6 @@ DOCUMENTED = {
     ("E2EX-01", "death_packet_names"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
     ("E2EX-01", "respawn_packets"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
     ("E2EX-05", "tp_to_player_feedback"): "D40: vanilla movement log noise (l2_e2e): vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
-    ("E2EX-07", "advancement_revoke"): "D36: advancement command and data pack advancements (l2_e2e): /advancement only addresses the built-in advancements",
 }
 
 NO_ANSWER = re.compile(r"Unknown or incomplete|Incorrect argument|Unknown (command|rule|item|block|entity)|Expected|Invalid|Unrecognised|Unrecognized", re.I)
@@ -794,6 +793,9 @@ def e2ex_07(c):
     c.s.drain()   # the parse error of the selector above reaches vanilla's console late and must not leak into the next reply
     out["advancement_reward_score"] = q(c, "scoreboard players get #adv calc")
     out["advancement_revoke"] = q(c, "advancement revoke Kai only l2:tick")
+    out["advancement_grant"] = q(c, "advancement grant Kai only l2:tick")
+    out["advancement_grant_again"] = q(c, "advancement grant Kai only l2:tick")
+    out["advancement_revoke_through"] = q(c, "advancement revoke Kai through l2:tick")
     out["function_unknown"] = q(c, "function l2:nope")
     c.cmd("scoreboard players set #cb calc 0")
     c.cmd(f"setblock 36 {Y} 30 command_block[facing=up]{{Command:\"scoreboard players add #cb calc 1\",auto:0b}}")

@@ -839,6 +839,9 @@ impl Server {
 
         let dynamic_recipes = self.recipe_manager.get_dynamic_recipes_internal();
         for player in self.get_all_players() {
+            if let Ok(mut advancements) = player.advancements.lock() {
+                advancements.resync_after_reload(&player);
+            }
             if let crate::net::ClientPlatform::Java(java_client) = player.client.as_ref() {
                 let (known, highlight) = player
                     .recipe_book

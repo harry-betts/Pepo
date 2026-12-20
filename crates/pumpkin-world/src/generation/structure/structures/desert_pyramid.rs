@@ -20,7 +20,7 @@ use crate::{
         structure::{
             piece::StructurePieceType,
             structures::{
-                StructureGenerator, StructureGeneratorContext, StructurePiece, StructurePieceBase,
+                canonical_random, StructureGenerator, StructureGeneratorContext, StructurePiece, StructurePieceBase,
                 StructurePiecesCollector, StructurePosition,
             },
         },
@@ -53,24 +53,44 @@ impl StructureGenerator for DesertPyramidGenerator {
         );
         piece.set_facing(Some(facing));
 
+        // The 21x21 footprint can reach two chunks past the chunk that places the piece, so the ground height it is
+        // fitted to cannot be read from the chunks around that chunk: it is estimated from the noise here (vanilla
+        // reads the finished heightmap, in whichever chunk places the piece first).
+        let bb = piece.bounding_box;
+        let start_lowest = context.height_sampler.as_deref_mut().map(|sampler| {
+            let mut lowest = i32::MAX;
+            for z in bb.min.z..=bb.max.z {
+                for x in bb.min.x..=bb.max.x {
+                    lowest = lowest.min(sampler.estimate_height(x, z));
+                }
+            }
+            lowest
+        });
+
         let mut collector = StructurePiecesCollector::default();
         collector.add_piece(Box::new(DesertPyramidPiece {
             piece,
             height_adjusted: false,
             has_placed_chest: [false; 4],
+            start_lowest,
+            h_pos: -1,
         }));
 
         Some(StructurePosition {
-            start_pos: BlockPos::new(x + (WIDTH / 2), 64, z + (DEPTH / 2)),
+            start_pos: context.top_of_chunk_center(false, 64),
             collector: Arc::new(collector.into()),
         })
     }
 }
 
 pub struct DesertPyramidPiece {
-    piece: StructurePiece,
-    height_adjusted: bool,
-    has_placed_chest: [bool; 4],
+    pub(crate) piece: StructurePiece,
+    pub(crate) height_adjusted: bool,
+    pub(crate) has_placed_chest: [bool; 4],
+    /// Lowest ground height under the footprint, estimated when the structure start was made.
+    start_lowest: Option<i32>,
+    /// Vanilla `ScatteredFeaturePiece.heightPosition` (`-1` until the piece has been placed once).
+    pub(crate) h_pos: i32,
 }
 
 impl DesertPyramidPiece {
@@ -80,19 +100,31 @@ impl DesertPyramidPiece {
         BlockState::from_id(props.to_state_id(&Block::SANDSTONE_STAIRS))
     }
 
-    fn adjust_height(&mut self, chunk: &ProtoChunk, random: &mut RandomGenerator) -> bool {
+    /// Vanilla `postProcess` draws `nextInt(3)` for the height offset on every call (the argument is evaluated before
+    /// `updateHeightPositionToLowestGroundHeight` looks at `heightPosition`), so the draw happens in every chunk that
+    /// places the piece; the first chunk's value is what is used. That chunk depends on thread timing, so here the
+    /// offset comes from a random of the piece and the heights are the carved ones.
+    fn adjust_height(&mut self, chunk: &ProtoChunk, random: &mut RandomGenerator, seed: i64) -> bool {
+        let drawn = random.next_bounded_i32(3);
         if self.height_adjusted {
             return true;
         }
 
-        let ground_offset = -(random.next_bounded_i32(3));
+        // a single placement (`/place structure`) has no first chunk to agree on: it keeps the draw it made, as vanilla does
+        let ground_offset = if chunk.pristine_heights.is_some() {
+            -canonical_random(seed, &self.piece.bounding_box, 0x6465_7365_7274).next_bounded_i32(3)
+        } else {
+            -drawn
+        };
         let bb = self.piece.bounding_box;
-        let mut lowest = i32::MAX;
+        let mut lowest = self.start_lowest.unwrap_or(i32::MAX);
 
-        for z in bb.min.z..=bb.max.z {
-            for x in bb.min.x..=bb.max.x {
-                let y = chunk.get_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
-                lowest = lowest.min(y);
+        if self.start_lowest.is_none() {
+            for z in bb.min.z..=bb.max.z {
+                for x in bb.min.x..=bb.max.x {
+                    let y = chunk.pristine_top_y(&HeightMap::MotionBlockingNoLeaves, x, z);
+                    lowest = lowest.min(y);
+                }
             }
         }
 
@@ -102,6 +134,7 @@ impl DesertPyramidPiece {
 
         let shift_y = lowest - self.piece.bounding_box.min.y + ground_offset;
         self.piece.bounding_box.move_pos(0, shift_y, 0);
+        self.h_pos = lowest;
         self.height_adjusted = true;
         true
     }
@@ -554,7 +587,9 @@ impl StructurePieceBase for DesertPyramidPiece {
     ) {
         use pumpkin_util::random::xoroshiro128::Xoroshiro;
 
-        if !self.adjust_height(chunk, random) {
+        // the flags only stop a chest from being placed twice within one placement (the chest lies in one chunk)
+        self.has_placed_chest = [false; 4];
+        if !self.adjust_height(chunk, random, seed) {
             return;
         }
 

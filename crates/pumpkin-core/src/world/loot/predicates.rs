@@ -4,7 +4,7 @@ use pumpkin_data::{
     data_component::DataComponent,
     data_component_impl::{
         BundleContentsImpl, ContainerImpl, DataComponentImpl, EnchantmentsImpl, EquipmentSlot,
-        JukeboxPlayableImpl, PotionContentsImpl,
+        JukeboxPlayableImpl,
         basic::{CustomDataImpl, DamageImpl},
         combat::StoredEnchantmentsImpl,
         read_data,
@@ -208,13 +208,12 @@ fn entity_matches(
                     item_matches(&stack, item_pred)
                 })
             }),
+            // vanilla `SlotsPredicate`: slot range name -> item predicate, any slot of the range may match
             "slots" => expected.as_object().is_some_and(|slots| {
-                slots.iter().all(|(slot_name, item_pred)| {
-                    let stack = get_entity_equipment_stack(
-                        entity,
-                        slot_name.strip_prefix("minecraft:").unwrap_or(slot_name),
-                    );
-                    item_matches(&stack, item_pred)
+                slots.iter().all(|(range, item_pred)| {
+                    slot_range_stacks(entity, range.strip_prefix("minecraft:").unwrap_or(range))
+                        .iter()
+                        .any(|stack| item_matches(stack, item_pred))
                 })
             }),
             "location" => {
@@ -271,13 +270,19 @@ fn entity_matches(
                     .get_team_name()
                     .is_some_and(|actual| actual == name.strip_prefix("minecraft:").unwrap_or(name))
             }),
+            // vanilla `NbtPredicate`: an SNBT string (or a compound), `NbtUtils.compareNbt` against the entity's saved data
             "nbt" => {
-                let Some(expected_tag) = json_to_nbt(expected) else {
+                let Some(expected_tag) =
+                    crate::entity::player::advancement::item_components::nbt_predicate(expected)
+                else {
                     return false;
                 };
                 let mut actual_nbt = NbtCompound::new();
                 entity.write_nbt(&mut actual_nbt);
-                matches_nbt(&expected_tag, &NbtTag::Compound(actual_nbt))
+                crate::entity::player::advancement::item_components::compare_nbt(
+                    &expected_tag,
+                    &NbtTag::Compound(actual_nbt),
+                )
             }
             "components" => expected.as_object().is_some_and(|components| {
                 components.iter().all(|(key, expected)| {
@@ -350,17 +355,25 @@ fn match_type_specific(
             let Some(player) = entity.get_player() else {
                 return false;
             };
-            let gm_ok = obj
-                .get("gamemode")
-                .and_then(Value::as_str)
-                .is_none_or(|gm| {
-                    player.gamemode.load().name() == gm.strip_prefix("minecraft:").unwrap_or(gm)
-                });
+            // `GameTypePredicate`: a list of game modes (a single name is read as a one element list)
+            let gm_ok = obj.get("gamemode").is_none_or(|gm| {
+                let names: Vec<&str> = match gm {
+                    Value::Array(list) => list.iter().filter_map(Value::as_str).collect(),
+                    Value::String(name) => vec![name.as_str()],
+                    _ => return false,
+                };
+                let actual = player.gamemode.load().name();
+                names.is_empty()
+                    || names
+                        .iter()
+                        .any(|gm| gm.strip_prefix("minecraft:").unwrap_or(gm) == actual)
+            });
             let lvl_ok = obj.get("level").is_none_or(|lvl| {
                 integer_matches(player.experience_level.load(Ordering::Relaxed), lvl)
             });
+            // vanilla looks 100 blocks along the view vector for an entity
             let look_ok = obj.get("looking_at").is_none_or(|look_pred| {
-                let target = player.get_target_entity(&player.world(), 64.0);
+                let target = player.get_target_entity(&player.world(), 100.0);
                 target.is_some_and(|t| entity_matches(t.as_ref(), look_pred, params))
             });
             let food_ok = obj.get("food").is_none_or(|food| {
@@ -390,13 +403,123 @@ fn match_type_specific(
                             .is_some_and(|value| integer_matches(value, range))
                     })
                 });
-            gm_ok && lvl_ok && look_ok && food_ok && stats_ok
+            // `recipes`: recipe id -> whether the recipe book has to contain it
+            let recipes_ok = obj.get("recipes").is_none_or(|recipes| {
+                recipes.as_object().is_some_and(|recipes| {
+                    let book = player
+                        .recipe_book
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    recipes.iter().all(|(id, wanted)| {
+                        let id = id.strip_prefix("minecraft:").unwrap_or(id);
+                        wanted.as_bool().is_some_and(|wanted| {
+                            (book.contains(id) || book.contains(&format!("minecraft:{id}")))
+                                == wanted
+                        })
+                    })
+                })
+            });
+            let advancements_ok = obj.get("advancements").is_none_or(|advancements| {
+                crate::entity::player::advancement::player_advancements_match(player, advancements)
+            });
+            // `InputPredicate`: the last input the client sent
+            let input_ok = obj.get("input").is_none_or(|input| {
+                use pumpkin_protocol::java::server::play::SPlayerInput;
+                let flags = player.last_input.load(Ordering::Relaxed);
+                input.as_object().is_some_and(|input| {
+                    input.iter().all(|(key, wanted)| {
+                        let mask = match key.as_str() {
+                            "forward" => SPlayerInput::FORWARD,
+                            "backward" => SPlayerInput::BACKWARD,
+                            "left" => SPlayerInput::LEFT,
+                            "right" => SPlayerInput::RIGHT,
+                            "jump" => SPlayerInput::JUMP,
+                            "sneak" => SPlayerInput::SNEAK,
+                            "sprint" => SPlayerInput::SPRINT,
+                            _ => return true,
+                        };
+                        wanted
+                            .as_bool()
+                            .is_none_or(|wanted| (flags & mask != 0) == wanted)
+                    })
+                })
+            });
+            gm_ok && lvl_ok && look_ok && food_ok && stats_ok && recipes_ok && advancements_ok && input_ok
         }
-        "lightning" => obj
-            .get("blocks_set_on_fire")
-            .is_none_or(|b| integer_matches(0, b)),
+        "lightning" => {
+            let Some(bolt) = entity
+                .cast_any()
+                .downcast_ref::<crate::entity::lightning::LightningBoltEntity>()
+            else {
+                return false;
+            };
+            obj.get("blocks_set_on_fire")
+                .is_none_or(|b| integer_matches(bolt.get_blocks_set_on_fire(), b))
+                && obj.get("entity_struck").is_none_or(|struck| {
+                    let world_arc = entity.get_entity().world.load();
+                    let world = params.world.unwrap_or(&world_arc);
+                    bolt.get_hit_entity_ids().into_iter().any(|id| {
+                        world
+                            .get_entity_by_id(id)
+                            .is_some_and(|e| entity_matches(e.as_ref(), struck, params))
+                    })
+                })
+        }
         _ => true,
     }
+}
+
+/// The stacks of a `SlotRanges` name (`container.3`, `hotbar.*`, `armor.head`, `weapon.mainhand`, `enderchest.*`, ...).
+fn slot_range_stacks(entity: &dyn EntityBase, range: &str) -> Vec<ItemStack> {
+    let (group, index) = range.split_once('.').map_or((range, None), |(g, i)| (g, Some(i)));
+    let numbered = |len: usize, offset: usize, wildcard_ok: bool| -> Vec<usize> {
+        match index {
+            Some("*") if wildcard_ok => (offset..offset + len).collect(),
+            Some(n) => n
+                .parse::<usize>()
+                .ok()
+                .filter(|n| *n < len)
+                .map(|n| vec![offset + n])
+                .unwrap_or_default(),
+            None => Vec::new(),
+        }
+    };
+    if let Some(player) = entity.get_player() {
+        let main = |indices: Vec<usize>| -> Vec<ItemStack> {
+            let inventory = player
+                .inventory
+                .main_inventory
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            indices.into_iter().map(|i| inventory[i].clone()).collect()
+        };
+        match group {
+            "container" => return main(numbered(36, 0, true)),
+            "hotbar" => return main(numbered(9, 0, true)),
+            "inventory" => return main(numbered(27, 9, true)),
+            "enderchest" => {
+                let chest = player
+                    .ender_chest_inventory
+                    .items
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                return numbered(27, 0, true)
+                    .into_iter()
+                    .filter_map(|i| chest.get(i).cloned())
+                    .collect();
+            }
+            _ => {}
+        }
+    }
+    let names: &[&str] = match range {
+        "armor.*" => &["armor.head", "armor.chest", "armor.legs", "armor.feet"],
+        "weapon.*" | "weapon" => &["weapon.mainhand", "weapon.offhand"],
+        other => return vec![get_entity_equipment_stack(entity, other)],
+    };
+    names
+        .iter()
+        .map(|name| get_entity_equipment_stack(entity, name))
+        .collect()
 }
 
 fn get_entity_equipment_stack(entity: &dyn EntityBase, slot: &str) -> ItemStack {
@@ -409,6 +532,7 @@ fn get_entity_equipment_stack(entity: &dyn EntityBase, slot: &str) -> ItemStack 
         "mainhand" | "weapon" | "weapon.mainhand" => EquipmentSlot::MAIN_HAND,
         "offhand" | "weapon.offhand" => EquipmentSlot::OFF_HAND,
         "body" => EquipmentSlot::BODY,
+        "saddle" => EquipmentSlot::SADDLE,
         _ => return ItemStack::EMPTY.clone(),
     };
 
@@ -703,8 +827,18 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
                     "enchantments" => match_enchantments(tool, requirements, false),
                     "stored_enchantments" => match_enchantments(tool, requirements, true),
                     "damage" => match_damage(tool, requirements),
-                    "custom_data" => match_custom_data(tool, requirements),
-                    "potion_contents" => match_potion(tool, requirements),
+                    "custom_data" => {
+                        crate::entity::player::advancement::item_components::parse_predicate(
+                            key, requirements,
+                        )
+                        .matches(tool)
+                    }
+                    "potion_contents" => {
+                        crate::entity::player::advancement::item_components::parse_predicate(
+                            key, requirements,
+                        )
+                        .matches(tool)
+                    }
                     "container" => match_collection(
                         &tool
                             .get_data_component::<ContainerImpl>()
@@ -730,14 +864,22 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
                                 })
                             })
                         }),
-                    // an empty predicate on any other component type is a presence check
                     other => {
-                        requirements
-                            .as_object()
-                            .is_some_and(serde_json::Map::is_empty)
-                            && DataComponent::try_from_name(other).is_some_and(|component| {
-                                get_item_data_component(tool, component).is_some()
-                            })
+                        use crate::entity::player::advancement::item_components::{
+                            ComponentCheck, parse_predicate,
+                        };
+                        match parse_predicate(other, requirements) {
+                            // an empty predicate on any other component type is a presence check
+                            ComponentCheck::Unsupported => {
+                                requirements
+                                    .as_object()
+                                    .is_some_and(serde_json::Map::is_empty)
+                                    && DataComponent::try_from_name(other).is_some_and(|component| {
+                                        get_item_data_component(tool, component).is_some()
+                                    })
+                            }
+                            check => check.matches(tool),
+                        }
                     }
                 }
             })
@@ -745,34 +887,6 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
         // The vanilla `ItemPredicate` codec ignores unknown fields.
         _ => true,
     })
-}
-
-/// `PotionsPredicate`: a holder set of potions.
-fn match_potion(tool: &ItemStack, requirements: &Value) -> bool {
-    let Some(potion) = tool
-        .get_data_component::<PotionContentsImpl>()
-        .and_then(|contents| contents.potion_id)
-        .and_then(|id| u8::try_from(id).ok())
-        .and_then(pumpkin_data::potion::Potion::from_id)
-    else {
-        return false;
-    };
-    holder_set_matches(
-        requirements.get("potions").unwrap_or(requirements),
-        |name| {
-            name.strip_prefix('#').map_or_else(
-                || potion.name == name.strip_prefix("minecraft:").unwrap_or(name),
-                |tag| {
-                    pumpkin_data::tag::get_tag_values(pumpkin_data::tag::RegistryKey::Potion, tag)
-                        .is_some_and(|values| {
-                            values.iter().any(|value| {
-                                value.strip_prefix("minecraft:").unwrap_or(value) == potion.name
-                            })
-                        })
-                },
-            )
-        },
-    )
 }
 
 /// `ContainerPredicate` / `BundlePredicate`: `{items: CollectionPredicate<ItemPredicate>}`.
@@ -969,19 +1083,6 @@ fn match_damage(tool: &ItemStack, requirements: &Value) -> bool {
         })
 }
 
-fn match_custom_data(tool: &ItemStack, requirements: &Value) -> bool {
-    if tool.is_empty() {
-        return false;
-    }
-    let Some(expected_tag) = json_to_nbt(requirements) else {
-        return false;
-    };
-    let Some(custom_data) = tool.get_data_component::<CustomDataImpl>() else {
-        return false;
-    };
-    matches_nbt(&expected_tag, &NbtTag::Compound(custom_data.data.clone()))
-}
-
 #[allow(clippy::too_many_lines)]
 pub(super) fn matches_location(
     offset: [i32; 3],
@@ -1042,19 +1143,88 @@ pub(super) fn matches_location(
                 if !loaded {
                     return false;
                 }
-                let state = world.get_block_state(&position);
-                let block = state.id.to_block();
+                let (family, state) = world.get_fluid_and_fluid_state(&position);
+                // vanilla 26.4's fluid registry holds `empty`, `water` and `lava` (a flowing state is the same fluid with
+                // `level` / `falling`): name the fluid of the state by its family
+                let fluid: &pumpkin_data::fluid::Fluid = if state.is_empty {
+                    &pumpkin_data::fluid::Fluid::EMPTY
+                } else if family.matches_type(&pumpkin_data::fluid::Fluid::WATER) {
+                    &pumpkin_data::fluid::Fluid::WATER
+                } else if family.matches_type(&pumpkin_data::fluid::Fluid::LAVA) {
+                    &pumpkin_data::fluid::Fluid::LAVA
+                } else {
+                    family
+                };
                 expected.as_object().is_some_and(|fpred| {
                     fpred
                         .iter()
                         .all(|(k, v)| match k.strip_prefix("minecraft:").unwrap_or(k) {
                             "fluids" | "fluid" => holder_set_matches(v, |name| {
-                                let name = name.strip_prefix("minecraft:").unwrap_or(name);
-                                block.name == name || block.is_tagged_with(name) == Some(true)
+                                name.strip_prefix('#').map_or_else(
+                                    || fluid.name == name.strip_prefix("minecraft:").unwrap_or(name),
+                                    |tag| fluid.is_tagged_with(tag) == Some(true),
+                                )
+                            }),
+                            // `StatePropertiesPredicate` over the fluid state: `level` (8 = source) and `falling`
+                            "state" => v.as_object().is_some_and(|props| {
+                                props.iter().all(|(name, wanted)| {
+                                    let actual = match name.as_str() {
+                                        // a source has only `level` (8): vanilla 26.4 measured, `falling` exists on flowing states
+                                        "falling" if !state.is_empty && !state.is_source => Some(state.falling.to_string()),
+                                        "level" if !state.is_empty => Some(state.level.to_string()),
+                                        _ => None,
+                                    };
+                                    actual.is_some_and(|actual| match wanted {
+                                        Value::String(text) => *text == actual,
+                                        Value::Bool(flag) => flag.to_string() == actual,
+                                        Value::Number(n) => n.to_string() == actual,
+                                        Value::Object(range) => actual.parse::<i64>().is_ok_and(|n| {
+                                            range.get("min").and_then(Value::as_i64).is_none_or(|m| n >= m)
+                                                && range
+                                                    .get("max")
+                                                    .and_then(Value::as_i64)
+                                                    .is_none_or(|m| n <= m)
+                                        }),
+                                        _ => false,
+                                    })
+                                })
                             }),
                             _ => true,
                         })
                 })
+            }
+            // vanilla `StructureManager.getStructureWithPieceAt`: a piece of one of the structures contains the block
+            "structures" => {
+                if !loaded {
+                    return false;
+                }
+                world.level.structure_with_piece_at(
+                    position.0.x,
+                    position.0.y,
+                    position.0.z,
+                    &|name| {
+                        holder_set_matches(expected, |wanted| {
+                            wanted.strip_prefix('#').map_or_else(
+                                || {
+                                    wanted.strip_prefix("minecraft:").unwrap_or(wanted)
+                                        == name.strip_prefix("minecraft:").unwrap_or(name)
+                                },
+                                |tag| {
+                                    pumpkin_data::tag::get_tag_values(
+                                        pumpkin_data::tag::RegistryKey::WorldgenStructure,
+                                        tag,
+                                    )
+                                    .is_some_and(|values| {
+                                        values.iter().any(|v| {
+                                            v.strip_prefix("minecraft:").unwrap_or(v)
+                                                == name.strip_prefix("minecraft:").unwrap_or(name)
+                                        })
+                                    })
+                                },
+                            )
+                        })
+                    },
+                )
             }
             "light" => {
                 if !loaded {

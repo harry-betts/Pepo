@@ -375,7 +375,7 @@ def dimn02_end_portal_activate_and_arrive(S):
 
 def dimn02_end_exit_portal_return_and_credits(S):
     """DIMN-02/01, WORLD-10. Leaving the End by an end portal twice. Each trip sends the credits (game_event
-    WIN_GAME value 0.0, `seenCredits` becomes true); in vanilla the player is out of the world (no entity data, D100)
+    WIN_GAME value 0.0, `seenCredits` becomes true); in vanilla the player is out of the world (no entity data)
     until the client asks to respawn (`bot.respawn()`), and then lands at the world spawn (set to a known spot) with the
     `respawn` packet that keeps the inventory. Compared: `Dimension`, `Pos`, `Rotation`, `seenCredits`, Health every tick and
     game_event / respawn / player_position / set_default_spawn_position packets."""
@@ -392,11 +392,9 @@ def dimn02_end_exit_portal_return_and_credits(S):
     S.cmd(f"{END}tp {{bot:Px}} 1.5 100 1.5", tick=30)
     S.every(31, 32, lambda T: T.bot(bot).move(dx=0.0))
     S.at(38, lambda T: T.bot(bot).respawn())
-    K = ("D100: vanilla `showEndCredits` takes the player out of the level until the client's PERFORM_RESPAWN (no entity data while the "
-         "credits play); Pumpkin keeps the invulnerable player in the End until the respawn request, then moves it to the respawn spot")
-    K2 = "D100 / portal contact: Pumpkin checks the portal block one tick after the teleport into it (credits and the second trip's respawn packets are one tick later)"
-    S.record(bot, "Dimension", "Health", known=K)
-    S.record(bot, "Pos", "Rotation", tol=1e-3, known=K)
+    K2 = "portal contact: Pumpkin checks the portal block one tick after the teleport into it (credits and the second trip's respawn packets are one tick later)"
+    S.record(bot, "Dimension", "Health", known=K2)
+    S.record(bot, "Pos", "Rotation", tol=1e-3, known=K2)
     S.record(bot, "seenCredits", mode="final")
     S.watch(bot, None, events=("game_event", "respawn", "player_position", "set_default_spawn_position"), known=K2)
 

@@ -67,6 +67,8 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         adv.player_data.save_player_data = true;
         adv.advancement.save_advancements = true; // vanilla saves them on leave: rejoin scenarios (m3_player_files) read them back
         adv.update_checker.enabled = false;
+        // harness switch for the optional second decoration pass (`world.decoration_passes`)
+        adv.world.decoration_passes = std::env::var("PARITY_DECORATION_PASSES").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
         adv.world.chunk = ChunkConfig::Anvil(AnvilChunkConfig {
             compression: ChunkCompression { algorithm: Compression::ZLib, level: 6 },
         });
@@ -128,5 +130,8 @@ pub fn run(args: &[String]) {
         }
         server.save_all().await.expect("save");
         server.shutdown().await;
+        if std::env::var_os("PUMPKIN_DECORATION_STATS").is_some() {
+            eprintln!("{}", pumpkin_world::generation::decoration::stats_report());
+        }
     });
 }

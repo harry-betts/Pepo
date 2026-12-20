@@ -471,12 +471,13 @@ impl CuboidPlacementModifier {
         let width = self.xz_size.get(random);
         let depth = self.xz_size.get(random);
         let mut positions = Vec::new();
-        for x in 0..=width {
-            for y in 0..=height {
-                for z in 0..=depth {
-                    let edge_x = x == 0 || x == width;
-                    let edge_y = y == 0 || y == height;
-                    let edge_z = z == 0 || z == depth;
+        // 26.4 `CuboidPlacement`: the sizes are counts of blocks (the loops are exclusive, the far edge is size - 1)
+        for x in 0..width {
+            for y in 0..height {
+                for z in 0..depth {
+                    let edge_x = x == 0 || x == width - 1;
+                    let edge_y = y == 0 || y == height - 1;
+                    let edge_z = z == 0 || z == depth - 1;
                     if !self.include_edges
                         && ((edge_x && edge_y) || (edge_z && edge_y) || (edge_x && edge_z))
                     {

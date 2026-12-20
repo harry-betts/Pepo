@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use crate::enchantment::EnchantmentHelper;
 use crate::entity::projectile::arrow::{ArrowEntity, ArrowPickup};
@@ -51,16 +50,8 @@ impl ProjectileWeaponItem {
         let arrow =
             ArrowEntity::new_shot_with_weapon(arrow_entity, shooter, projectile, weapon, pickup);
 
-        // Apply data-driven weapon enchantment modifications
-        arrow.set_base_damage(EnchantmentHelper::modify_damage(
-            weapon,
-            arrow.get_base_damage(),
-        ));
-        arrow.punch_level.store(
-            EnchantmentHelper::modify_knockback(weapon, 0.0) as u8,
-            Ordering::Relaxed,
-        );
-        arrow.set_pierce_level(EnchantmentHelper::process_projectile_piercing(weapon, 0));
+        // the weapon's `damage` and `knockback` effects are applied when the arrow hits (`AbstractArrow.onHitEntity`)
+        arrow.set_pierce_level(EnchantmentHelper::process_projectile_piercing(weapon, projectile, 0));
 
         // Data-driven PROJECTILE_SPAWNED effects (e.g. Flame enchantment -> Ignite effect)
         arrow.apply_on_projectile_spawned(projectile);
@@ -74,12 +65,17 @@ impl ProjectileWeaponItem {
 
     /// Draws ammo for projectile weapon matching vanilla `ProjectileWeaponItem::draw`.
     #[must_use]
-    pub fn draw(weapon: &ItemStack, projectile: &ItemStack, is_creative: bool) -> Vec<ItemStack> {
+    pub fn draw(
+        weapon: &ItemStack,
+        projectile: &ItemStack,
+        is_creative: bool,
+        shooter: &Entity,
+    ) -> Vec<ItemStack> {
         if projectile.item_count == 0 {
             return Vec::new();
         }
 
-        let num_projectiles = EnchantmentHelper::process_projectile_count(weapon, 1);
+        let num_projectiles = EnchantmentHelper::process_projectile_count(weapon, shooter, 1);
         let mut drawn = Vec::with_capacity(num_projectiles);
         let projectile_copy = projectile.copy_with_count(1);
 
@@ -140,7 +136,7 @@ impl ProjectileWeaponItem {
             return;
         }
 
-        let max_angle = EnchantmentHelper::process_projectile_spread(weapon, 0.0);
+        let max_angle = EnchantmentHelper::process_projectile_spread(weapon, shooter, 0.0);
         let angle_step = if projectiles.len() == 1 {
             0.0
         } else {

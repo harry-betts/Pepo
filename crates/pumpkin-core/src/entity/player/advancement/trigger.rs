@@ -1,5 +1,6 @@
 use crate::entity::player::Player;
 use crate::entity::player::advancement::PlayerAdvancement;
+use crate::entity::player::advancement::context;
 use crate::entity::player::advancement::predicate::{self, CriterionConditions};
 use pumpkin_util::math::position::BlockPos;
 
@@ -210,6 +211,18 @@ pub enum AdvancementTrigger {
     Tick,
 }
 
+/// Triggers whose only condition is the `player` predicate (vanilla `PlayerTrigger`): a data pack criterion of these is
+/// decided by that predicate alone.
+const PLAYER_ONLY_TRIGGERS: &[&str] = &[
+    "minecraft:location",
+    "minecraft:tick",
+    "minecraft:slept_in_bed",
+    "minecraft:hero_of_the_village",
+    "minecraft:avoid_vibration",
+    "minecraft:started_riding",
+    "minecraft:impossible",
+];
+
 impl Player {
     /// True when some advancement criterion of the player listens to `trigger_type` (lets a per-tick caller skip building
     /// the trigger context).
@@ -222,55 +235,80 @@ impl Player {
     }
 
     /// Evaluates any active criteria listeners for the given trigger type against the provided predicate.
+    ///
+    /// A data pack criterion also has its `conditions` JSON tested against the live objects the trigger handed over
+    /// (`trigger_advancement_with`), always including its `player` predicate. That runs without the advancement lock,
+    /// because a `player` predicate may read the player's advancements itself.
     pub fn trigger_criterion_event(
         &self,
         trigger_type: &str,
         predicate_matcher: impl Fn(&CriterionConditions) -> bool,
     ) -> bool {
-        let to_finish = {
+        let listeners = {
             // bounded wait: a busy lock used to drop the trigger to the next tick (game07 / prog01 one-tick grant lag)
+            let Some(adv) = self.lock_advancements() else {
+                return false;
+            };
+            match adv.active_listeners.get(trigger_type) {
+                Some(listeners) if !listeners.is_empty() => listeners.clone(),
+                _ => return true,
+            }
+        };
+        let context = context::current();
+
+        let mut matched = Vec::new();
+        for listener in &listeners {
+            let raw_ok = listener
+                .raw
+                .as_ref()
+                .is_none_or(|raw| context::raw_matches(self, raw, context.as_ref()));
+            if !raw_ok {
+                continue;
+            }
+            // a trigger that handed over every field decides a data pack criterion through `raw_matches` alone
+            let decided_by_raw = listener.raw.is_some()
+                && (context.as_ref().is_some_and(|c| c.complete)
+                    || PLAYER_ONLY_TRIGGERS.contains(&trigger_type));
+            // A criterion without conditions (`AdvancementCondition::Empty`, converted to `Tick`) matches every firing
+            // of its trigger (husbandry/root: any consumed item).
+            if decided_by_raw
+                || (trigger_type != "minecraft:tick"
+                    && matches!(*listener.conditions, CriterionConditions::Tick))
+                || predicate_matcher(&listener.conditions)
+            {
+                matched.push((listener.advancement, listener.criterion));
+            }
+        }
+
+        if crate::parity_trace() {
+            eprintln!(
+                "[PARITY_TRACE adv] {} {trigger_type} listeners={} matched={:?}",
+                self.gameprofile.name,
+                listeners.len(),
+                matched.iter().map(|(a, c)| format!("{}/{c}", a.id)).collect::<Vec<_>>()
+            );
+        }
+        if matched.is_empty() {
+            return true;
+        }
+
+        let to_finish = {
             let Some(mut adv) = self.lock_advancements() else {
                 return false;
             };
-
-            let Some(listeners) = adv.active_listeners.get(trigger_type) else {
-                return true;
-            };
-
-            if listeners.is_empty() {
-                return true;
-            }
-
-            let mut matched = Vec::new();
-            for listener in listeners {
-                // A criterion without conditions (`AdvancementCondition::Empty`, converted to `Tick`) matches every firing
-                // of its trigger (husbandry/root: any consumed item).
-                if (trigger_type != "minecraft:tick"
-                    && matches!(*listener.conditions, CriterionConditions::Tick))
-                    || predicate_matcher(&listener.conditions)
-                {
-                    matched.push((listener.advancement, listener.criterion));
-                }
-            }
-
-            if crate::parity_trace() {
-                eprintln!(
-                    "[PARITY_TRACE adv] {} {trigger_type} listeners={} matched={:?}",
-                    self.gameprofile.name,
-                    listeners.len(),
-                    matched.iter().map(|(a, c)| format!("{}/{c}", a.id)).collect::<Vec<_>>()
-                );
-            }
-            if matched.is_empty() {
-                return true;
-            }
-
             let Some(player) = adv.player.upgrade() else {
                 return true;
             };
-
             let mut awards = Vec::with_capacity(matched.len());
             for (advancement, criterion) in matched {
+                // the criterion may have been revoked or completed while the predicates ran
+                let still_listening = adv.active_listeners.get(trigger_type).is_some_and(|l| {
+                    l.iter()
+                        .any(|l| l.advancement == advancement && l.criterion == criterion)
+                });
+                if !still_listening {
+                    continue;
+                }
                 let award = adv.award(advancement, criterion);
                 if award.completed {
                     awards.push((player.clone(), advancement, award));
@@ -285,12 +323,17 @@ impl Player {
         true
     }
 
+    /// [`Self::trigger_advancement`] with the live objects of the trigger (see `advancement::context`).
+    pub fn trigger_advancement_with(&self, trigger: AdvancementTrigger, context: context::TriggerContext) {
+        context::with_context(context, || self.trigger_advancement(trigger));
+    }
+
     /// Vanilla `TradeTrigger.trigger(player, villager, result)`: the `villager` predicate is evaluated in
     /// `EntityPredicate.createContext(player, villager)` (this = the trader, origin = the player's position).
     pub fn trigger_villager_trade(
         &self,
         villager: &dyn crate::entity::EntityBase,
-        item_id: &str,
+        result: &pumpkin_data::item_stack::ItemStack,
     ) {
         let pos = self.living_entity.entity.pos.load();
         let world = self.world();
@@ -301,21 +344,25 @@ impl Player {
             world_time: world.get_time_of_day().max(0) as u64,
             ..crate::world::loot::LootContextParameters::default()
         };
-        self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
+        // vanilla `TradeTrigger`: the `villager` and the traded `item`
+        let context = context::TriggerContext::complete()
+            .item("item", result.clone())
+            .entity_of("villager", villager);
+        context::with_context(context, || self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
             CriterionConditions::VillagerTrade {
                 player_min_y,
                 item,
                 villager: villager_predicate,
             } => {
                 player_min_y.is_none_or(|min| pos.y >= min)
-                    && item.as_ref().is_none_or(|p| p.matches(item_id, 1, &[]))
+                    && item.as_ref().is_none_or(|p| p.matches_stack(result))
                     && villager_predicate.as_ref().is_none_or(|p| {
                         crate::world::loot::evaluate_predicate_value(p, &params)
                     })
             }
             CriterionConditions::Custom { .. } => true,
             _ => false,
-        });
+        }));
     }
 
     /// Evaluates data-driven advancement triggers for the player.

@@ -47,13 +47,30 @@ pub enum ComponentCheck {
     },
     /// `predicates.minecraft:jukebox_playable`: the `song` holder set.
     Jukebox(Option<TagOrIdMatcher>),
-    /// `predicates.minecraft:written_book_content`: `author`, `title`, `generation`, `resolved` (not `pages`).
+    /// `predicates.minecraft:written_book_content`: `author`, `title`, `generation`, `resolved` and the `pages`
+    /// collection of text components.
     WrittenBook {
         author: Option<String>,
         title: Option<String>,
         generation: Option<IntBounds>,
         resolved: Option<bool>,
+        pages: Option<Value>,
     },
+    /// `predicates.minecraft:writable_book_content`: the `pages` collection of plain strings.
+    WritableBook(Option<Value>),
+    /// `predicates.minecraft:firework_explosion`: `shape`, `has_twinkle`, `has_trail`.
+    FireworkExplosion {
+        shape: Option<String>,
+        twinkle: Option<bool>,
+        trail: Option<bool>,
+    },
+    /// `predicates.minecraft:fireworks`: the `explosions` collection of firework explosion predicates and `flight_duration`.
+    Fireworks {
+        explosions: Option<Value>,
+        flight_duration: Option<IntBounds>,
+    },
+    /// `predicates.minecraft:villager/variant`: a holder set of villager types.
+    VillagerVariant(Option<TagOrIdMatcher>),
     /// A predicate type this evaluator does not implement: never matches.
     Unsupported,
 }
@@ -113,14 +130,24 @@ pub fn parse_predicate(name: &str, value: &Value) -> ComponentCheck {
         "jukebox_playable" => {
             ComponentCheck::Jukebox(value.get("song").and_then(TagOrIdMatcher::from_value))
         }
-        // `pages` collections of books are not evaluated
-        "written_book_content" if value.get("pages").is_none() => ComponentCheck::WrittenBook {
+        "written_book_content" => ComponentCheck::WrittenBook {
             author: value.get("author").and_then(Value::as_str).map(str::to_owned),
             title: value.get("title").and_then(Value::as_str).map(str::to_owned),
             generation: value.get("generation").and_then(IntBounds::from_value),
             resolved: value.get("resolved").and_then(Value::as_bool),
+            pages: value.get("pages").cloned(),
         },
-        // firework_explosion, fireworks, writable_book_content, villager/variant, pages of written books
+        "writable_book_content" => ComponentCheck::WritableBook(value.get("pages").cloned()),
+        "firework_explosion" => ComponentCheck::FireworkExplosion {
+            shape: value.get("shape").and_then(Value::as_str).map(str::to_owned),
+            twinkle: value.get("has_twinkle").and_then(Value::as_bool),
+            trail: value.get("has_trail").and_then(Value::as_bool),
+        },
+        "fireworks" => ComponentCheck::Fireworks {
+            explosions: value.get("explosions").cloned(),
+            flight_duration: value.get("flight_duration").and_then(IntBounds::from_value),
+        },
+        "villager/variant" => ComponentCheck::VillagerVariant(TagOrIdMatcher::from_value(value)),
         _ => ComponentCheck::Unsupported,
     }
 }
@@ -145,19 +172,39 @@ impl ComponentCheck {
                 })
             }
             Self::Potions { potions, effects } => {
-                if effects.is_some() {
-                    // `effects` (a collection predicate of mob effect instances) is not evaluated
-                    return false;
-                }
                 let Some(contents) = stack.get_data_component::<PotionContentsImpl>() else {
                     return false;
                 };
+                let potion = contents
+                    .potion_id
+                    .and_then(|id| u8::try_from(id).ok())
+                    .and_then(Potion::from_id);
                 potions.as_ref().is_none_or(|set| {
-                    contents
-                        .potion_id
-                        .and_then(|id| u8::try_from(id).ok())
-                        .and_then(Potion::from_id)
-                        .is_some_and(|p| set.matches(RegistryKey::Potion, p.name))
+                    potion.is_some_and(|p| set.matches(RegistryKey::Potion, p.name))
+                }) && effects.as_ref().is_none_or(|collection| {
+                    // vanilla `PotionContents.getAllEffects`: the potion's own effects, then the custom ones
+                    let mut all: Vec<EffectView> = potion
+                        .map(|p| {
+                            p.effects
+                                .iter()
+                                .map(|e| EffectView {
+                                    id: e.effect_type.minecraft_name.to_string(),
+                                    amplifier: i64::from(e.amplifier),
+                                    duration: i64::from(e.duration),
+                                    ambient: e.ambient,
+                                    visible: e.show_particles,
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    all.extend(contents.custom_effects.iter().map(|e| EffectView {
+                        id: e.effect_id.to_string(),
+                        amplifier: i64::from(e.amplifier),
+                        duration: i64::from(e.duration),
+                        ambient: e.ambient,
+                        visible: e.show_particles,
+                    }));
+                    collection_matches(collection, &all, effect_instance_matches)
                 })
             }
             Self::Container(items) => {
@@ -241,6 +288,7 @@ impl ComponentCheck {
                 title,
                 generation,
                 resolved,
+                pages,
             } => {
                 let Some(book) =
                     stack.get_data_component::<pumpkin_data::data_component_impl::WrittenBookContentImpl>()
@@ -253,10 +301,117 @@ impl ComponentCheck {
                         .as_ref()
                         .is_none_or(|g| g.matches(i64::from(book.generation)))
                     && resolved.is_none_or(|r| r == book.resolved)
+                    && pages.as_ref().is_none_or(|p| {
+                        let pages: Vec<&pumpkin_util::text::TextComponent> = book.pages.iter().collect();
+                        collection_matches(p, &pages, |expected, page| {
+                            pumpkin_util::text::TextComponent::from_nbt(&json_value_to_nbt(expected))
+                                == **page
+                        })
+                    })
             }
+            Self::WritableBook(pages) => {
+                let Some(book) = stack
+                    .get_data_component::<pumpkin_data::data_component_impl::WritableBookContentImpl>()
+                else {
+                    return false;
+                };
+                pages.as_ref().is_none_or(|p| {
+                    let pages: Vec<&String> = book.pages.iter().collect();
+                    collection_matches(p, &pages, |expected, page| {
+                        expected.as_str() == Some(page.as_str())
+                    })
+                })
+            }
+            Self::FireworkExplosion {
+                shape,
+                twinkle,
+                trail,
+            } => stack
+                .get_data_component::<pumpkin_data::data_component_impl::FireworkExplosionImpl>()
+                .is_some_and(|e| explosion_matches(shape.as_deref(), *twinkle, *trail, e)),
+            Self::Fireworks {
+                explosions,
+                flight_duration,
+            } => {
+                let Some(fireworks) = stack
+                    .get_data_component::<pumpkin_data::data_component_impl::FireworksImpl>()
+                else {
+                    return false;
+                };
+                explosions.as_ref().is_none_or(|p| {
+                    let list: Vec<&pumpkin_data::data_component_impl::FireworkExplosionImpl> =
+                        fireworks.explosions.iter().collect();
+                    collection_matches(p, &list, |expected, e| {
+                        explosion_matches(
+                            expected.get("shape").and_then(Value::as_str),
+                            expected.get("has_twinkle").and_then(Value::as_bool),
+                            expected.get("has_trail").and_then(Value::as_bool),
+                            e,
+                        )
+                    })
+                }) && flight_duration
+                    .as_ref()
+                    .is_none_or(|b| b.matches(i64::from(fireworks.flight_duration)))
+            }
+            Self::VillagerVariant(set) => stack
+                .get_data_component::<pumpkin_data::data_component_impl::VillagerVariantImpl>()
+                .is_some_and(|v| {
+                    set.as_ref().is_none_or(|s| {
+                        s.patterns
+                            .iter()
+                            .any(|p| super::predicate::matches_id(p, &v.value))
+                    })
+                }),
             Self::Unsupported => false,
         }
     }
+}
+
+/// `FireworkExplosionPredicate.FireworkPredicate`: every present field of `shape`, `has_twinkle`, `has_trail` equals the explosion's.
+fn explosion_matches(
+    shape: Option<&str>,
+    twinkle: Option<bool>,
+    trail: Option<bool>,
+    explosion: &pumpkin_data::data_component_impl::FireworkExplosionImpl,
+) -> bool {
+    shape.is_none_or(|s| s == explosion.shape.to_name())
+        && twinkle.is_none_or(|t| t == explosion.has_twinkle)
+        && trail.is_none_or(|t| t == explosion.has_trail)
+}
+
+/// A mob effect instance as the `effects` collection of a potion predicate sees it.
+struct EffectView {
+    id: String,
+    amplifier: i64,
+    duration: i64,
+    ambient: bool,
+    visible: bool,
+}
+
+/// `MobEffectsPredicate.test`: the predicate (effect id -> `MobEffectInstancePredicate`) has an entry for the effect and it matches.
+fn effect_instance_matches(predicate: &Value, effect: &EffectView) -> bool {
+    let Some(entries) = predicate.as_object() else {
+        return false;
+    };
+    entries.iter().any(|(id, requirement)| {
+        super::predicate::matches_id(id, &effect.id)
+            && requirement
+                .get("amplifier")
+                .and_then(IntBounds::from_value)
+                .is_none_or(|b| b.matches(effect.amplifier))
+            && requirement
+                .get("duration")
+                .and_then(IntBounds::from_value)
+                .is_none_or(|b| b.matches(effect.duration))
+            && requirement
+                .get("ambient")
+                .and_then(Value::as_bool)
+                .is_none_or(|a| a == effect.ambient)
+            && requirement
+                .get("visible")
+                .and_then(Value::as_bool)
+                .is_none_or(|v| v == effect.visible)
+    })
 }
 
 fn item_matches(predicate: &Value, stack: &&ItemStack) -> bool {
@@ -377,7 +532,7 @@ fn collection_matches<T>(
 }
 
 /// The NBT of an `NbtPredicate` (an SNBT string, or an object read as JSON-encoded NBT).
-fn nbt_predicate(value: &Value) -> Option<NbtTag> {
+pub(crate) fn nbt_predicate(value: &Value) -> Option<NbtTag> {
     match value {
         Value::String(snbt) => {
             let mut reader = crate::command::string_reader::StringReader::new(snbt.as_str());
@@ -405,5 +560,101 @@ pub fn compare_nbt(expected: &NbtTag, actual: &NbtTag) -> bool {
             }
         }
         (e, a) => std::mem::discriminant(e) == std::mem::discriminant(a) && e == a,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pumpkin_data::data_component_impl::{
+        FireworkExplosionImpl, FireworksImpl, PotionContentsImpl, StatusEffectInstance,
+        VillagerVariantImpl, WritableBookContentImpl, WrittenBookContentImpl,
+    };
+    use pumpkin_data::item::Item;
+    use pumpkin_util::text::TextComponent;
+    use serde_json::json;
+
+    fn matches(stack: &ItemStack, predicate: &Value) -> bool {
+        crate::world::loot::item_predicate_matches(stack, predicate)
+    }
+
+    #[test]
+    fn potion_effects_use_the_potion_and_the_custom_effects() {
+        let mut stack = ItemStack::new(1, &Item::POTION);
+        stack.set_data_component(PotionContentsImpl {
+            potion_id: Potion::from_name("healing").map(|p| i32::from(p.id)),
+            custom_color: None,
+            custom_effects: vec![StatusEffectInstance {
+                effect_id: "minecraft:speed".into(),
+                amplifier: 2,
+                duration: 600,
+                ambient: false,
+                show_particles: true,
+                show_icon: true,
+            }],
+            custom_name: None,
+        });
+        let predicate = |effects: Value| {
+            json!({"predicates": {"minecraft:potion_contents": {"effects": effects}}})
+        };
+        // a custom effect (amplifier 2) and the potion's own instant health
+        assert!(matches(&stack, &predicate(json!({"contains": [{"minecraft:speed": {"amplifier": {"min": 2}}}]}))));
+        assert!(!matches(&stack, &predicate(json!({"contains": [{"minecraft:speed": {"amplifier": {"min": 3}}}]}))));
+        assert!(matches(&stack, &predicate(json!({"contains": [{"minecraft:instant_health": {}}], "size": 2}))));
+        assert!(!matches(&stack, &predicate(json!({"contains": [{"minecraft:regeneration": {}}]}))));
+        assert!(matches(&stack, &predicate(json!({"count": [{"test": {"minecraft:speed": {"visible": true}}, "count": 1}]}))));
+    }
+
+    #[test]
+    fn firework_and_book_predicates() {
+        let explosion = FireworkExplosionImpl::new(
+            pumpkin_data::data_component_impl::FireworkExplosionShape::Star,
+            vec![1],
+            vec![],
+            true,
+            false,
+        );
+        let mut rocket = ItemStack::new(1, &Item::FIREWORK_ROCKET);
+        rocket.set_data_component(FireworksImpl::new(2, vec![explosion.clone()]));
+        assert!(matches(&rocket, &json!({"predicates": {"minecraft:fireworks": {
+            "flight_duration": {"min": 2}, "explosions": {"contains": [{"shape": "star", "has_trail": true}]}}}})));
+        assert!(!matches(&rocket, &json!({"predicates": {"minecraft:fireworks": {
+            "explosions": {"contains": [{"shape": "burst"}]}}}})));
+        assert!(!matches(&rocket, &json!({"predicates": {"minecraft:fireworks": {"flight_duration": {"min": 3}}}})));
+        let mut star = ItemStack::new(1, &Item::FIREWORK_STAR);
+        star.set_data_component(explosion);
+        assert!(matches(&star, &json!({"predicates": {"minecraft:firework_explosion": {"shape": "star", "has_twinkle": false}}})));
+        assert!(!matches(&star, &json!({"predicates": {"minecraft:firework_explosion": {"has_twinkle": true}}})));
+
+        let mut writable = ItemStack::new(1, &Item::WRITABLE_BOOK);
+        writable.set_data_component(WritableBookContentImpl {
+            pages: vec!["one".to_string(), "two".to_string()],
+        });
+        assert!(matches(&writable, &json!({"predicates": {"minecraft:writable_book_content": {
+            "pages": {"contains": ["two"], "size": 2}}}})));
+        assert!(!matches(&writable, &json!({"predicates": {"minecraft:writable_book_content": {"pages": {"contains": ["three"]}}}})));
+
+        let mut written = ItemStack::new(1, &Item::WRITTEN_BOOK);
+        written.set_data_component(WrittenBookContentImpl {
+            title: "T".to_string(),
+            author: "A".to_string(),
+            generation: 1,
+            pages: vec![TextComponent::text("hello")],
+            resolved: false,
+        });
+        assert!(matches(&written, &json!({"predicates": {"minecraft:written_book_content": {
+            "author": "A", "pages": {"contains": ["hello"]}}}})));
+        assert!(!matches(&written, &json!({"predicates": {"minecraft:written_book_content": {"pages": {"contains": ["bye"]}}}})));
+    }
+
+    #[test]
+    fn villager_variant_predicate() {
+        let mut stack = ItemStack::new(1, &Item::STICK);
+        stack.set_data_component(VillagerVariantImpl {
+            value: "minecraft:desert".into(),
+        });
+        assert!(matches(&stack, &json!({"predicates": {"minecraft:villager/variant": "minecraft:desert"}})));
+        assert!(matches(&stack, &json!({"predicates": {"minecraft:villager/variant": ["minecraft:plains", "minecraft:desert"]}})));
+        assert!(!matches(&stack, &json!({"predicates": {"minecraft:villager/variant": "minecraft:plains"}})));
     }
 }

@@ -299,7 +299,7 @@ pub trait InventoryPlayer: Send + Sync {
     }
 
     /// Called when the player successfully enchants an item in an enchanting table.
-    fn on_enchanted_item(&self, _levels: i32) {}
+    fn on_enchanted_item(&self, _item: &ItemStack, _levels: i32) {}
 
     /// Called when the player takes a crafted item from a crafting result slot; `recipe_id` is the
     /// matched recipe (vanilla `RecipeCraftingHolder.getRecipeUsed`), `None` if nothing matched.
@@ -309,7 +309,7 @@ pub trait InventoryPlayer: Send + Sync {
     fn on_crafted_item(&self, _item: &mut ItemStack) {}
 
     /// Called when the player takes a brewed potion from a brewing stand potion slot.
-    fn on_brewed_potion(&self) {}
+    fn on_brewed_potion(&self, _potion: &ItemStack) {}
 }
 
 /// `AbstractContainerMenu.dropOrPlaceInInventory`.

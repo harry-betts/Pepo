@@ -12,7 +12,7 @@ use crate::world::World;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::data_component_impl::{
-    AttackRangeImpl, AttributeModifiersImpl, EnchantmentsImpl, EquipmentSlot, KineticWeaponImpl,
+    AttackRangeImpl, AttributeModifiersImpl, EquipmentSlot, KineticWeaponImpl,
     Operation, PiercingWeaponImpl, WeaponImpl,
 };
 use pumpkin_data::entity::{EntityStatus, EntityType};
@@ -20,7 +20,7 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::SoundCategory;
 use pumpkin_data::tag::Taggable;
-use pumpkin_data::{Enchantment, tag};
+use pumpkin_data::tag;
 use pumpkin_protocol::bedrock::server::actor_event::ActorEventID;
 use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
@@ -116,7 +116,10 @@ impl ItemBehaviour for SpearItem {
             );
         }
         player.last_attacked_ticks.store(0, Ordering::Relaxed);
-        crate::enchantment::EnchantmentHelper::on_post_piercing_attack(player);
+        crate::enchantment::engine::do_post_piercing_attack_effects(
+            player,
+            &stack.clone(),
+        );
 
         let position = player.position();
         if hit_something && let Some(sound) = piercing.hit_sound.as_ref() {
@@ -186,7 +189,7 @@ impl SpearItem {
     ) -> bool {
         let target_entity = target.get_entity();
         let mut base_damage = base_damage;
-        let mut magic_boost = Self::enchantment_damage(stack, target_entity) as f32;
+        let mut magic_boost = Self::enchantment_damage(stack, player, target.as_ref(), base_damage);
         if !Self::is_using_hand(player, hand) {
             let tps = f64::from(server.basic_config.tps);
             let charge =
@@ -227,8 +230,8 @@ impl SpearItem {
             // Vanilla syncs after the first knockback, so a hit player's own client
             // doesn't get the enchantment knockback.
             combat::sync_hit_player_velocity(target.as_ref(), old_movement);
-            let knockback_level = Self::knockback_level(stack);
-            if config.knockback && knockback_level > 0 {
+            let knockback_level = Self::enchantment_knockback(stack, player, target.as_ref());
+            if config.knockback && knockback_level > 0.0 {
                 combat::handle_knockback(
                     attacker,
                     target.as_ref(),
@@ -261,7 +264,7 @@ impl SpearItem {
             Ordering::Relaxed,
         );
         if was_hurt {
-            Self::apply_post_damage_effects(stack, target_entity);
+            Self::apply_post_damage_effects(stack, player, target.as_ref());
         }
         if target.get_living_entity().is_some()
             && let Some(weapon) = stack.get_data_component::<WeaponImpl>()
@@ -389,7 +392,7 @@ impl SpearItem {
         };
         let attacker = user.get_entity();
         let target_entity = target.get_entity();
-        let damage = base_damage + Self::enchantment_damage(stack, target_entity) as f32;
+        let damage = base_damage + Self::enchantment_damage(stack, user, target.as_ref(), base_damage);
         let dealt_damage = effects.damage
             && target.damage_with_context(
                 target.as_ref(),
@@ -403,7 +406,7 @@ impl SpearItem {
         if effects.knockback && target.get_living_entity().is_some() {
             // `handle_knockback` halves its strength, a mob's extra knockback does not.
             combat::handle_knockback(attacker, target.as_ref(), f64::from(0.4_f32) * 2.0, damage);
-            let knockback = f64::from(Self::knockback_level(stack))
+            let knockback = f64::from(Self::enchantment_knockback(stack, user, target.as_ref()))
                 + living.get_attribute_value(&Attributes::ATTACK_KNOCKBACK);
             if knockback > 0.0 {
                 combat::handle_knockback(attacker, target.as_ref(), knockback * 2.0, damage);
@@ -421,7 +424,7 @@ impl SpearItem {
                 .remove_passenger(target_entity.entity_id);
         }
         if dealt_damage {
-            Self::apply_post_damage_effects(stack, target_entity);
+            Self::apply_post_damage_effects(stack, user, target.as_ref());
         }
         if !affected {
             return false;
@@ -517,56 +520,28 @@ impl SpearItem {
             .fold(value, |value, modifier| value + modifier.amount)
     }
 
-    fn enchantment_damage(stack: &ItemStack, target: &Entity) -> f64 {
-        let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>() else {
-            return 0.0;
-        };
-        enchantments
-            .enchantment
-            .iter()
-            .map(|(enchantment, level)| {
-                let level = f64::from(*level);
-                let smite = **enchantment == Enchantment::SMITE
-                    && target
-                        .entity_type
-                        .has_tag(&tag::EntityType::MINECRAFT_SENSITIVE_TO_SMITE);
-                let bane = **enchantment == Enchantment::BANE_OF_ARTHROPODS
-                    && target
-                        .entity_type
-                        .has_tag(&tag::EntityType::MINECRAFT_SENSITIVE_TO_BANE_OF_ARTHROPODS);
-                if **enchantment == Enchantment::SHARPNESS {
-                    0.5 * level + 0.5
-                } else if smite || bane {
-                    2.5 * level
-                } else {
-                    0.0
-                }
-            })
-            .sum()
-    }
-
-    fn knockback_level(stack: &ItemStack) -> u32 {
-        stack
-            .get_data_component::<EnchantmentsImpl>()
-            .and_then(|enchantments| {
-                enchantments
-                    .enchantment
-                    .iter()
-                    .find(|(enchantment, _)| **enchantment == Enchantment::KNOCKBACK)
-                    .map(|(_, level)| u32::try_from(*level).unwrap_or(0))
-            })
-            .unwrap_or(0)
-    }
-
-    fn apply_post_damage_effects(stack: &ItemStack, target: &Entity) {
-        let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>() else {
-            return;
-        };
-        for (enchantment, level) in enchantments.enchantment.iter() {
-            if **enchantment == Enchantment::FIRE_ASPECT {
-                target.set_on_fire_for_ticks(u32::try_from(*level).unwrap_or(0) * 80);
-            }
+    fn damage_ctx<'a>(user: &'a dyn EntityBase, target: &'a dyn EntityBase) -> crate::enchantment::engine::DamageCtx<'a> {
+        crate::enchantment::engine::DamageCtx {
+            victim: target,
+            attacker: Some(user),
+            direct: Some(user),
+            damage_type: DamageType::SPEAR,
         }
+    }
+
+    /// Vanilla `getEnchantedDamage(target, baseDamage, source) - baseDamage` (the `damage` effects of the stack).
+    fn enchantment_damage(stack: &ItemStack, user: &dyn EntityBase, target: &dyn EntityBase, base_damage: f32) -> f32 {
+        crate::enchantment::engine::modify_damage(stack, &Self::damage_ctx(user, target), base_damage) - base_damage
+    }
+
+    /// The `knockback` effects of the stack (vanilla `modifyKnockback`).
+    fn enchantment_knockback(stack: &ItemStack, user: &dyn EntityBase, target: &dyn EntityBase) -> f32 {
+        crate::enchantment::engine::modify_knockback(stack, &Self::damage_ctx(user, target), 0.0)
+    }
+
+    /// Vanilla `doPostAttackEffectsWithItemSource` (Fire Aspect...).
+    fn apply_post_damage_effects(stack: &ItemStack, user: &dyn EntityBase, target: &dyn EntityBase) {
+        crate::enchantment::engine::do_post_attack_effects(&Self::damage_ctx(user, target), Some(stack));
     }
 
     fn targets_in_range(

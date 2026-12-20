@@ -140,9 +140,19 @@ impl BreedGoal {
                 pumpkin_data::statistic::CustomStatistic::AnimalsBred as i32,
                 1,
             );
-            player.trigger_advancement(AdvancementTrigger::BredAnimal {
-                parent_type: format!("minecraft:{}", entity.entity_type.resource_name),
-            });
+            // vanilla `BredAnimalsTrigger`: `parent`, `partner` and the `child`
+            let mut context = crate::entity::player::advancement::context::TriggerContext::complete()
+                .entity_by_id("parent", &world, entity.entity_id)
+                .entity_of("partner", mate);
+            if let Some(baby) = baby.as_ref() {
+                context = context.entity("child", baby.clone());
+            }
+            player.trigger_advancement_with(
+                AdvancementTrigger::BredAnimal {
+                    parent_type: format!("minecraft:{}", entity.entity_type.resource_name),
+                },
+                context,
+            );
         }
 
         mob_entity.reset_love_ticks();

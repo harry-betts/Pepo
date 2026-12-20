@@ -418,6 +418,27 @@ impl ChunkData {
                     // `noise_biomes`; older worlds have 4x4x4 `biomes`.
                     let noise = section_compound.get_compound("noise_biomes");
                     let has_noise = noise.is_some();
+                    // a finished chunk has both: the zoomed `biomes` and the exact cells they were zoomed from
+                    if has_noise
+                        && root_tag.get_string("status") == Some("minecraft:full")
+                        && let Some(b_compound) = section_compound.get_compound("biomes")
+                    {
+                        let nbt = ChunkSectionBiomes {
+                            data: b_compound
+                                .get_long_array("data")
+                                .map(|arr| arr.to_vec().into_boxed_slice()),
+                            palette: b_compound
+                                .get("palette")
+                                .and_then(extract_u8_array)
+                                .unwrap_or_else(|| vec![0].into_boxed_slice()),
+                        };
+                        let bits = usize::try_from(usize::BITS - nbt.palette.len().saturating_sub(1).leading_zeros())
+                            .unwrap_or(1)
+                            .max(1);
+                        if nbt.data.as_ref().is_some_and(|d| d.len() == 4096_usize.div_ceil(64 / bits)) {
+                            block_biome_palettes[index] = Some(SectionBiomePalette::from_disk_nbt(&nbt));
+                        }
+                    }
                     if let Some(b_compound) = noise.or_else(|| section_compound.get_compound("biomes")) {
                         let data = b_compound
                             .get_long_array("data")
@@ -485,6 +506,7 @@ impl ChunkData {
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_palettes.into_boxed_slice()),
             block_biomes: RwLock::new(block_biomes),
+            biome_halo: RwLock::new(None),
             min_y,
         };
 
@@ -595,6 +617,30 @@ impl ChunkData {
                     NbtTag::Compound(namespace),
                 );
             }
+        }
+
+        // the pieces of the starts the chunk owns stay with the chunk (D45): the writer puts them back, the generator
+        // never reads them
+        if let Some(snapshots) = root_tag
+            .get_compound("structures")
+            .and_then(crate::generation::structure::piece_nbt::snapshots_from_saved)
+        {
+            let mut namespace = custom_data
+                .child_tags
+                .remove(crate::generation::structure::piece_nbt::NAMESPACE)
+                .and_then(|tag| match tag {
+                    NbtTag::Compound(compound) => Some(compound),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            namespace.child_tags.insert(
+                crate::generation::structure::piece_nbt::KEY.into(),
+                snapshots,
+            );
+            custom_data.child_tags.insert(
+                crate::generation::structure::piece_nbt::NAMESPACE.into(),
+                NbtTag::Compound(namespace),
+            );
         }
 
         // vanilla `structures.starts.<id>.references >= 1`: an explorer map already used that start (kept as custom data,
@@ -751,6 +797,14 @@ impl ChunkData {
             },
             |ctx| ctx.structures(self.x, self.z, self.status),
         );
+        let mut structures = structures;
+        if let Some(snapshots) = self.get_custom_data(
+            crate::generation::structure::piece_nbt::NAMESPACE,
+            crate::generation::structure::piece_nbt::KEY,
+        ) {
+            // the pieces of the starts this chunk owns, as they were when it left generation / was read (D45)
+            crate::generation::structure::piece_nbt::apply_snapshots(&mut structures, &snapshots);
+        }
         let structures = merge_referenced_starts(structures, self.referenced_start_names());
         root_compound.put_compound("structures", structures);
         if let Some(ctx) = ctx {
@@ -847,10 +901,15 @@ impl ChunkData {
                 Clone::clone,
             );
             section_comp.put_compound("biomes", biome_compound(&blocks.to_disk_nbt()));
-            // vanilla keeps `noise_biomes` only on chunks that are still generating
-            if self.status != ChunkStatus::Full
-                && matches!(blocks, SectionBiomePalette::Heterogeneous(_))
-            {
+            // vanilla keeps `noise_biomes` only on chunks that are still generating. A finished chunk keeps them too:
+            // the cells cannot be rebuilt from the zoomed biomes (a few differ), and the biomes of the chunks that are
+            // generated next to it are zoomed from these cells, so without them the same seed would give other block
+            // biomes along a border depending on whether the neighbour had been unloaded in between.
+            let cells_differ = || {
+                let down = blocks.downsample();
+                (0..4).any(|x| (0..4).any(|y| (0..4).any(|z| down.get(x, y, z) != biome_lock[i].get(x, y, z))))
+            };
+            if matches!(blocks, SectionBiomePalette::Heterogeneous(_)) && (self.status != ChunkStatus::Full || cells_differ()) {
                 section_comp.put_compound("noise_biomes", biome_compound(&biome_lock[i].to_disk_nbt()));
             }
 
@@ -944,6 +1003,9 @@ impl ChunkData {
             namespace
                 .child_tags
                 .remove(crate::chunk::save_context::REFERENCED_KEY);
+            namespace
+                .child_tags
+                .remove(crate::generation::structure::piece_nbt::KEY);
             if namespace.is_empty() {
                 custom_data
                     .child_tags
@@ -1295,6 +1357,7 @@ impl ChunkData {
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_palettes.into_boxed_slice()),
             block_biomes: RwLock::new(None),
+            biome_halo: RwLock::new(None),
             min_y,
         };
         let mut light_engine = ChunkLight {

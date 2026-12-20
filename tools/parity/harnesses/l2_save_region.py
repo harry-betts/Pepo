@@ -51,7 +51,7 @@ CONTENT = ("/block_ticks[]", "/fluid_ticks[]", "/block_entities[]", "/sections[]
            "/sections[]/biomes/palette[]/")
 
 
-# the piece list of a structure start (`Children`): Pumpkin writes the start (references) but no piece NBT (D45)
+# the piece list of a structure start (`Children`): compared value by value in `run_pieces`, not as a schema (D45)
 _PIECES = re.compile(r"^/structures/starts/[^/]+/Children\[\]")
 
 
@@ -321,9 +321,343 @@ def run_flat(out, show):
     return sum(1 for n in ("status", "blocks", "biomes", "sky_light", "block_light", "block_entities", "section_presence") if bad[n])
 
 
+
+# ------------------------------------------------------------------------------------------------ structure pieces (D45 Children)
+PIECE_STRUCTURES = {
+    "overworld": ["ancient_city", "buried_treasure", "desert_pyramid", "igloo", "jungle_pyramid", "mansion", "mineshaft",
+                  "mineshaft_mesa", "monument", "ocean_ruin_cold", "ocean_ruin_warm", "pillager_outpost", "ruined_portal",
+                  "ruined_portal_desert", "ruined_portal_jungle", "ruined_portal_swamp", "ruined_portal_mountain",
+                  "ruined_portal_ocean", "shipwreck", "shipwreck_beached", "stronghold", "swamp_hut", "trail_ruins",
+                  "trial_chambers", "village_plains", "village_desert", "village_savanna", "village_snowy", "village_taiga"],
+    "the_nether": ["bastion_remnant", "fortress", "nether_fossil", "ruined_portal_nether"],
+    "the_end": ["end_city"],
+}
+PIECE_ORIGINS = [(0, 0), (4000, -4000)]
+PIECE_SEED = int(os.environ.get("L2SAVE_PIECE_SEED", SEED))
+
+
+def _dim_region_dir(world, dim):
+    for d in (Path(world) / "dimensions" / "minecraft" / dim / "region",
+              Path(world) / ({"overworld": "region", "the_nether": "DIM-1/region", "the_end": "DIM1/region"}[dim])):
+        if d.is_dir() and any(d.glob("r.*.*.mca")):
+            return d
+    return None
+
+
+def _console_lines(srv, cmd, rx, timeout=120):
+    srv.drain()
+    srv.cmd(cmd)
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            line = srv.q.get(timeout=1)
+        except Exception:  # noqa: BLE001
+            continue
+        m = re.search(rx, line)
+        if m:
+            return m
+        if "Could not find" in line or "Unknown or incomplete" in line or "Incorrect argument" in line:
+            return None
+    return None
+
+
+def _pieces_session(kind, workdir, chunks):
+    """One server: (vanilla) locate the structures, force-load every start chunk, save. Returns (located, {dim: chunks})."""
+    import perf
+    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    orig = perf.Server._patch_config
+
+    def patch(self, seed, vd, sd, gamemode):
+        orig(self, seed, vd, sd, gamemode)
+        path = self.dir / "pumpkin.toml"
+        text = path.read_text()
+        for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", '"ZLib"'),
+                          ("world.chunk.compression", "level", "6")):
+            text = e2e_import.set_toml(text, sec, k, v)
+        path.write_text(text)
+
+    perf.Server._patch_config = patch
+    try:
+        srv = perf.Server(kind, workdir, seed=PIECE_SEED, port=lab.free_port(), vd=2, sd=2)
+    finally:
+        perf.Server._patch_config = orig
+    located = {}
+    try:
+        srv.ready(300)
+        time.sleep(1.0)
+        if chunks is None:
+            for dim, names in PIECE_STRUCTURES.items():
+                for name in names:
+                    for ox, oz in PIECE_ORIGINS:
+                        m = _console_lines(srv, f"execute in minecraft:{dim} positioned {ox} 64 {oz} run locate structure minecraft:{name}",
+                                           r"nearest .*? is at \[(-?\d+), (~|-?\d+), (-?\d+)\]", 90)
+                        if m:
+                            located.setdefault((dim, name), set()).add((int(m.group(1)) >> 4, int(m.group(3)) >> 4))
+            chunks = {}
+            for (dim, name), cs in located.items():
+                chunks.setdefault(dim, set()).update(cs)
+        for dim, cs in chunks.items():
+            for cx, cz in sorted(cs):
+                srv.cmd(f"execute in minecraft:{dim} run forceload add {cx * 16} {cz * 16}")
+        time.sleep(3)
+        # wait until every start chunk is loaded
+        end = time.time() + 900
+        pending = {(d, c) for d, cs in chunks.items() for c in cs}
+        while pending and time.time() < end:
+            srv.drain()
+            batch = sorted(pending)[:40]
+            for d, (cx, cz) in batch:
+                srv.cmd(f"execute in minecraft:{d} if loaded {cx * 16 + 8} 64 {cz * 16 + 8}")
+            seen = 0
+            t = time.time() + 20
+            ok = []
+            while seen < len(batch) and time.time() < t:
+                try:
+                    line = srv.q.get(timeout=1)
+                except Exception:  # noqa: BLE001
+                    continue
+                if "Test passed" in line:
+                    ok.append(batch[seen])
+                    seen += 1
+                elif "Test failed" in line:
+                    seen += 1
+            pending -= set(ok)
+            if pending:
+                time.sleep(2)
+        srv.cmd("save-all flush")
+        time.sleep(8)
+        srv.drain()
+        srv.cmd("stop")
+        srv.p.wait(timeout=180)
+    finally:
+        try:
+            srv.stop()
+        except Exception:  # noqa: BLE001
+            pass
+    import anvil
+    out = {}
+    for dim in PIECE_STRUCTURES:
+        rd = _dim_region_dir(Path(workdir) / "world", dim)
+        out[dim] = anvil.read_dimension_chunks(rd) if rd else {}
+    return located, out
+
+
+def _norm_piece(v):
+    if isinstance(v, dict):
+        return {k: _norm_piece(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_norm_piece(x) for x in v]
+    if isinstance(v, float):
+        return round(v, 5)
+    return v
+
+
+def run_pieces(out, show):
+    """D45: the `Children` of every structure start both servers saved for the same force-loaded start chunks (vanilla locates one start
+    of every structure kind per dimension; Pumpkin loads the same chunks), compared as values and in order."""
+    located, v = _pieces_session("vanilla", out / "pieces_vanilla", None)
+    chunks = {}
+    for (dim, name), cs in located.items():
+        chunks.setdefault(dim, set()).update(cs)
+    _, p = _pieces_session("pumpkin", out / "pieces_pumpkin", chunks)
+    kinds = collections.Counter()
+    bad = collections.Counter()
+    shown = 0
+    for dim, cs in chunks.items():
+        for c in sorted(cs):
+            a, b = v[dim].get(c), p[dim].get(c)
+            if not a:
+                continue
+            sa = (a.get("structures") or {}).get("starts", {})
+            sb = ((b or {}).get("structures") or {}).get("starts", {})
+            for name, start in sa.items():
+                if not start.get("Children"):
+                    continue
+                kinds[name] += 1
+                mine = sb.get(name)
+                ca = _norm_piece(start["Children"])
+                cb = _norm_piece((mine or {}).get("Children", []))
+                if ca == cb:
+                    continue
+                bad[name] += 1
+                if shown < show:
+                    shown += 1
+                    idx = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
+                    print(f"    {name} chunk {c} {dim}: {len(ca)} pieces vanilla / {len(cb)} pumpkin, first difference at piece {idx}:")
+                    print(f"      vanilla: {json.dumps(ca[idx] if idx < len(ca) else None, default=str)[:700]}")
+                    print(f"      pumpkin: {json.dumps(cb[idx] if idx < len(cb) else None, default=str)[:700]}")
+    for name in sorted(kinds):
+        print(f"  pieces {name}: " + ("ok" if not bad[name] else f"{bad[name]}/{kinds[name]} start(s) differ"))
+    print(f"  pieces: {sum(kinds.values())} starts with pieces compared, {sum(bad.values())} differ")
+    return {"cases": sum(kinds.values()), "mismatches": sum(bad.values())}
+
+
+CROSS_RADIUS = int(os.environ.get("L2SAVE_CROSS_RADIUS", "1"))
+CROSS_WAVE = int(os.environ.get("L2SAVE_CROSS_WAVE", "12"))
+STRUCTURE_LOG_RX = re.compile(r"had no pieces|Unknown structure piece|Failed to load structure|Structure start|StructureStart|"
+                              r"Failed to read chunk|structure.*(error|exception|invalid)|Failed to create (structure|piece)", re.I)
+# D45 (a): flags a neighbouring chunk sets after the owner chunk left generation (a chest or spawner placed later by Pumpkin) are not in the
+# owner's saved pieces; vanilla never regenerates that already generated neighbour, so the flag stays as saved
+STALE_FLAGS = ("Chest", "Mob", "hps", "hr", "Witch", "Cat", "placedMainChest", "placedHiddenChest", "placedTrap1", "placedTrap2",
+               "hasPlacedChest0", "hasPlacedChest1", "hasPlacedChest2", "hasPlacedChest3")
+
+
+def _mask_flags(pieces):
+    return [{k: v for k, v in p.items() if k not in STALE_FLAGS} if isinstance(p, dict) else p for p in pieces]
+
+
+def _vanilla_on(world_src, workdir, chunks, locate=()):
+    """Vanilla boots on a copy of `world_src`, force-loads the `chunks` ({dim: {(cx, cz)}}) so the structures reach into their
+    neighbours, answers `locate` for the structure kinds, saves and stops. Returns (log lines, locate answers, {dim: chunks})."""
+    import vanilla_world
+    root = Path(workdir)
+    shutil.rmtree(root, ignore_errors=True)
+    root.mkdir(parents=True)
+    shutil.copytree(world_src, root / "world", ignore=shutil.ignore_patterns("session.lock"))
+    srv = e2e_import.vanilla(lab, root)
+
+    def drain():
+        import queue as _q
+        try:
+            while True:
+                srv.q.get_nowait()
+        except _q.Empty:
+            pass
+
+    srv.drain = drain
+    answers = {}
+    try:
+        # in waves: every start with its neighbours loaded at once would not fit the server's heap
+        todo = [(d, c) for d, cs in chunks.items() for c in sorted(cs)]
+        for w in range(0, len(todo), CROSS_WAVE):
+            wave = todo[w:w + CROSS_WAVE]
+            for dim, (cx, cz) in wave:
+                srv.cmd(f"execute in minecraft:{dim} run forceload add {(cx - CROSS_RADIUS) * 16} {(cz - CROSS_RADIUS) * 16} "
+                        f"{(cx + CROSS_RADIUS) * 16 + 15} {(cz + CROSS_RADIUS) * 16 + 15}")
+            time.sleep(3)
+            end = time.time() + 900
+            pending = set(wave)
+            while pending and time.time() < end:
+                batch = sorted(pending)[:40]
+                for d, (cx, cz) in batch:
+                    srv.cmd(f"execute in minecraft:{d} if loaded {(cx + CROSS_RADIUS) * 16 + 8} 64 {(cz + CROSS_RADIUS) * 16 + 8}")
+                seen, ok, t = 0, [], time.time() + 25
+                while seen < len(batch) and time.time() < t:
+                    try:
+                        line = srv.q.get(timeout=1)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if "Test passed" in line:
+                        ok.append(batch[seen])
+                        seen += 1
+                    elif "Test failed" in line:
+                        seen += 1
+                pending -= set(ok)
+                if pending:
+                    time.sleep(3)
+            time.sleep(2)
+            for dim in chunks:
+                srv.cmd(f"execute in minecraft:{dim} run forceload remove all")
+            srv.cmd("save-all flush")
+            time.sleep(6)
+        for dim, name in locate:
+            m = _console_lines(srv, f"execute in minecraft:{dim} positioned 0 64 0 run locate structure minecraft:{name}",
+                               r"nearest .*? is at \[(-?\d+), (~|-?\d+), (-?\d+)\]", 90)
+            answers[(dim, name)] = (int(m.group(1)), int(m.group(3))) if m else None
+        srv.cmd("save-all flush")
+        time.sleep(10)
+        srv.cmd("stop")
+        srv.p.wait(timeout=240)
+    finally:
+        try:
+            srv.stop()
+        except Exception:  # noqa: BLE001
+            pass
+    import anvil
+    out = {}
+    for dim in PIECE_STRUCTURES:
+        rd = _dim_region_dir(root / "world", dim)
+        out[dim] = anvil.read_dimension_chunks(rd) if rd else {}
+    return list(srv.log), answers, out
+
+
+def run_cross(out, show):
+    """D45 cross-load: vanilla opens the world Pumpkin saved (starts with their pieces) and the world vanilla saved itself, force-loads the
+    chunks around every start so the structures are completed from the saved pieces, and saves again. The pieces vanilla re-saves must
+    be the same for both worlds, `locate` must answer the same, and the log must not complain about a structure start (`had no pieces`,
+    unknown piece ids)."""
+    chunks = {}
+    for dim, names in PIECE_STRUCTURES.items():
+        pass
+    pv = out / "pieces_vanilla" / "world"
+    pp = out / "pieces_pumpkin" / "world"
+    if not pv.is_dir() or not pp.is_dir():
+        print("  cross: no pieces worlds (run the pieces comparison first)")
+        return {"cases": 1, "mismatches": 1}
+    import anvil
+    # the start chunks of the Pumpkin world that carry pieces
+    for dim in PIECE_STRUCTURES:
+        rd = _dim_region_dir(pp, dim)
+        if rd is None:
+            continue
+        for c, ch in anvil.read_dimension_chunks(rd).items():
+            if any(st.get("Children") for st in ((ch.get("structures") or {}).get("starts") or {}).values()):
+                chunks.setdefault(dim, set()).add(c)
+    locate = [(d, n) for d, names in PIECE_STRUCTURES.items() for n in names]
+    logv, ansv, wv = _vanilla_on(pv, out / "cross_vanilla", chunks, locate)
+    logp, ansp, wp = _vanilla_on(pp, out / "cross_pumpkin", chunks, locate)
+    bad = collections.Counter()
+    for tag, log in (("vanilla world", logv), ("pumpkin world", logp)):
+        hits = [l.rstrip() for l in log if STRUCTURE_LOG_RX.search(l) and "Caught previously unhandled exception" not in l]
+        for l in hits[:show]:
+            print(f"    log of vanilla on the {tag}: {l[:300]}")
+        bad[f"log {tag}"] += len(hits)
+    for k in sorted(set(ansv) | set(ansp)):
+        if ansv.get(k) != ansp.get(k):
+            bad["locate"] += 1
+            print(f"    locate {k}: vanilla world {ansv.get(k)} / pumpkin world {ansp.get(k)}")
+    kinds = collections.Counter()
+    shown = 0
+    for dim, cs in chunks.items():
+        for c in sorted(cs):
+            a, b = wv[dim].get(c), wp[dim].get(c)
+            sa = ((a or {}).get("structures") or {}).get("starts", {})
+            sb = ((b or {}).get("structures") or {}).get("starts", {})
+            for name, start in sa.items():
+                kinds[name] += 1
+                ca, cb = _norm_piece(start.get("Children", [])), _norm_piece((sb.get(name) or {}).get("Children", []))
+                if ca != cb and _mask_flags(ca) == _mask_flags(cb):
+                    bad["stale flags (D45 a)"] += 1
+                    continue
+                if ca != cb:
+                    bad[name] += 1
+                    if shown < show:
+                        shown += 1
+                        idx = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
+                        print(f"    {name} chunk {c} {dim}: re-saved by vanilla: {len(ca)} / {len(cb)} pieces, first difference at {idx}:")
+                        print(f"      native: {json.dumps(ca[idx] if idx < len(ca) else None, default=str)[:500]}")
+                        print(f"      loaded: {json.dumps(cb[idx] if idx < len(cb) else None, default=str)[:500]}")
+    for name in sorted(kinds):
+        print(f"  cross {name}: " + ("ok" if not bad[name] else f"{bad[name]}/{kinds[name]} start(s) differ after vanilla completed them"))
+    be = sum(1 for l in logp if "Invalid block entity" in l) - sum(1 for l in logv if "Invalid block entity" in l)
+    print(f"  cross: log lines naming structures: {bad['log vanilla world']} on the vanilla world / {bad['log pumpkin world']} on the pumpkin world; "
+          f"locate differences: {bad['locate']}; starts differing only in a stale placement flag (D45 a): {bad['stale flags (D45 a)']}; "
+          f"block entity errors the Pumpkin world adds (not structure data): {be}")
+    mism = bad["locate"] + max(0, bad["log pumpkin world"] - bad["log vanilla world"]) + sum(v for k, v in bad.items() if k.startswith("minecraft:"))
+    return {"cases": len(locate) + sum(kinds.values()) + 1, "mismatches": mism}
+
+
 def run(lab_, fresh=False, show=8):
     out = lab.LOCAL / "l2_save_region"
     out.mkdir(parents=True, exist_ok=True)
+    if os.environ.get("L2SAVE_ONLY_PIECES"):
+        r = run_pieces(out, show)
+        if not os.environ.get("L2SAVE_NO_CROSS"):
+            c = run_cross(out, show)
+            r = {"cases": r["cases"] + c["cases"], "mismatches": r["mismatches"] + c["mismatches"]}
+        return r
+    if os.environ.get("L2SAVE_ONLY_CROSS"):
+        return run_cross(out, show)
     if os.environ.get("L2SAVE_ONLY_FLAT"):
         n = run_flat(out, show)
         return {"cases": 7, "mismatches": n}
@@ -421,4 +755,8 @@ def run(lab_, fresh=False, show=8):
         print(f"  compression_{name}: " + ("ok" if not bad[f"compression_{name}"] else f"1 mismatch(es) ({'no chunks' if not okv else str(diff) + ' forced chunks differ'})")
               + f" ({len(w or {})} chunks)")
     flat_bad = run_flat(out, show) if not os.environ.get("L2SAVE_NO_FLAT") else 0
-    return {"cases": 5 + variants + 7, "mismatches": sum(1 for x in bad.values() if x) + flat_bad}
+    pieces = run_pieces(out, show) if not os.environ.get("L2SAVE_NO_PIECES") else {"cases": 0, "mismatches": 0}
+    if not os.environ.get("L2SAVE_NO_PIECES") and not os.environ.get("L2SAVE_NO_CROSS"):
+        cross = run_cross(out, show)
+        pieces = {"cases": pieces["cases"] + cross["cases"], "mismatches": pieces["mismatches"] + cross["mismatches"]}
+    return {"cases": 5 + variants + 7 + pieces["cases"], "mismatches": sum(1 for x in bad.values() if x) + flat_bad + pieces["mismatches"]}

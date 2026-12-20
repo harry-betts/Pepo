@@ -867,10 +867,12 @@ impl DragonFight {
                 // `summoned_entity` for the players watching the fight (the "respawn the dragon" advancement)
                 for player in world.players.load().iter() {
                     if self.bossbar_players.contains(&player.gameprofile.id) {
-                        player.trigger_advancement(
+                        player.trigger_advancement_with(
                             crate::entity::player::advancement::trigger::AdvancementTrigger::SummonedEntity {
                                 entity_type: "minecraft:ender_dragon".to_string(),
                             },
+                            crate::entity::player::advancement::context::TriggerContext::complete()
+                                .latest_of_type("entity", world, "minecraft:ender_dragon"),
                         );
                     }
                 }

@@ -167,3 +167,4 @@ minecraft-sources*/
 __pycache__/
 *.pyc
 target-perf/
+.local-run/

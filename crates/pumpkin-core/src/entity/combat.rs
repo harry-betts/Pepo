@@ -332,20 +332,16 @@ impl CombatRules {
         damage: f32,
         total_armor: f32,
         armor_toughness: f32,
-        breach_level: u32,
+        modify_effectiveness: impl FnOnce(f32) -> f32,
     ) -> f32 {
         let toughness = Self::BASE_ARMOR_TOUGHNESS + armor_toughness / 4.0;
         let real_armor = (total_armor - damage / toughness)
             .clamp(total_armor * Self::MIN_ARMOR_RATIO, Self::MAX_ARMOR);
-        let mut armor_fraction = real_armor / Self::ARMOR_PROTECTION_DIVIDER;
+        let armor_fraction = real_armor / Self::ARMOR_PROTECTION_DIVIDER;
 
-        if breach_level > 0 {
-            // vanilla `CombatRules.getDamageAfterAbsorb`: `Mth.clamp(modifyArmorEffectiveness(.., armorFraction), 0, 1)`; the
-            // Breach effect is an `add` of -0.15 per level applied to the armor fraction itself (not a multiplier of it)
-            pumpkin_data::Enchantment::BREACH
-                .modify_armor_effectiveness(breach_level as i32, &mut armor_fraction);
-            armor_fraction = armor_fraction.clamp(0.0, 1.0);
-        }
+        // vanilla `CombatRules.getDamageAfterAbsorb`: `Mth.clamp(modifyArmorEffectiveness(.., armorFraction), 0, 1)` when
+        // an attacker with a weapon is known (the Breach effect is an `add` of -0.15 per level on the fraction itself)
+        let armor_fraction = modify_effectiveness(armor_fraction);
 
         let damage_multiplier = 1.0 - armor_fraction;
         damage * damage_multiplier

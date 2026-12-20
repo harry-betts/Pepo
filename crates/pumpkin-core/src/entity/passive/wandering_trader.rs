@@ -533,7 +533,7 @@ impl WanderingTraderEntity {
             };
             offer.uses += 1;
             let reward_xp = rand::rng().random_range(3..=6);
-            (offer.reward_exp, reward_xp, offer.output.0.item.registry_key.to_string())
+            (offer.reward_exp, reward_xp, offer.output.0.as_ref().clone())
         };
 
         self.mob_entity

@@ -12,7 +12,7 @@ pub fn run(corpus: &str, out: &mut impl Write) {
     for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
         let t: Vec<&str> = line.split(' ').collect();
         let r = match t[0] {
-            "abs" => of(CombatRules::get_damage_after_absorb(f(t[1]), f(t[2]), f(t[3]), 0)),
+            "abs" => of(CombatRules::get_damage_after_absorb(f(t[1]), f(t[2]), f(t[3]), |fraction| fraction)),
             "magic" => of(CombatRules::get_damage_after_magic_absorb(f(t[1]), f(t[2]))),
             other => panic!("unknown op {other}"),
         };

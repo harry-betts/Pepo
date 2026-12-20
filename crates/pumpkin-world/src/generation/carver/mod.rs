@@ -401,10 +401,31 @@ fn apply_carving_mask_filtered(
     let chunk_z = run.chunk.z;
     let top_of_world = run.chunk.bottom_y() as i32 + run.chunk.height() as i32 - 1;
 
+    // vanilla walks the whole noise column top down in one pass, so depths count the cells that are carved away in it:
+    // snapshot every masked column before its first run is carved
+    let mut columns: rustc_hash::FxHashMap<(usize, usize), std::sync::Arc<[u8]>> = rustc_hash::FxHashMap::default();
     mask.visit(|x, z, bottom_y, top_y| {
         let world_x = (chunk_x << 4) + x as i32;
         let world_z = (chunk_z << 4) + z as i32;
-        let mut column = ColumnCarve::below(run, world_x, top_y, world_z, top_of_world);
+        let pre = columns
+            .entry((x, z))
+            .or_insert_with(|| {
+                let min_y = run.chunk.bottom_y() as i32;
+                (min_y..=top_of_world)
+                    .map(|y| {
+                        let b = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(world_x, y, world_z)));
+                        if b.is_air() {
+                            0
+                        } else if b.is_liquid() {
+                            1
+                        } else {
+                            2
+                        }
+                    })
+                    .collect()
+            })
+            .clone();
+        let mut column = ColumnCarve::below(run, world_x, top_y, world_z, top_of_world, Some(pre));
         for world_y in (bottom_y..=top_y).rev() {
             let carvable = filter.is_none_or(|f| f.test(x as i32, world_y, z as i32));
             column.visit(run, world_x, world_y, world_z, carvable);
@@ -418,6 +439,8 @@ fn apply_carving_mask_filtered(
 /// Walk state of one column, top down: solid cells since the last air cell, the fluid surface above, and whether the
 /// topmost solid cell was carved and no solid cell has remained since.
 struct ColumnCarve {
+    /// The column before anything was carved (0 air, 1 liquid, 2 solid per cell from the bottom).
+    pre: Option<std::sync::Arc<[u8]>>,
     depth: i32,
     fluid_height: i32,
     top_carved: bool,
@@ -425,18 +448,33 @@ struct ColumnCarve {
 
 impl ColumnCarve {
     /// State just above `top_y`, before anything at or below it is carved.
-    fn below(run: &CarveRun, x: i32, top_y: i32, z: i32, top_of_world: i32) -> Self {
+    fn below(
+        run: &CarveRun,
+        x: i32,
+        top_y: i32,
+        z: i32,
+        top_of_world: i32,
+        pre: Option<std::sync::Arc<[u8]>>,
+    ) -> Self {
+        let min_y = run.chunk.bottom_y() as i32;
         let mut state = Self {
+            pre: pre.clone(),
             depth: 0,
             fluid_height: i32::MIN,
             top_carved: false,
         };
         for y in top_y + 1..=top_of_world {
-            let block = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(x, y, z)));
-            if block.is_air() {
+            let (air, liquid) = if let Some(pre) = &pre {
+                let kind = pre[(y - min_y) as usize];
+                (kind == 0, kind == 1)
+            } else {
+                let block = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(x, y, z)));
+                (block.is_air(), block.is_liquid())
+            };
+            if air {
                 break;
             }
-            if block.is_liquid() {
+            if liquid {
                 state.fluid_height = state.fluid_height.max(y + 1);
             } else {
                 state.depth += 1;
@@ -476,25 +514,23 @@ impl ColumnCarve {
             let min_y = run.chunk.bottom_y() as i32;
             let mut stone_depth_below = 1;
             while y - stone_depth_below >= min_y {
-                let below = BlockState::from_id(
-                    run.chunk
-                        .get_block_state(&Vector3::new(x, y - stone_depth_below, z)),
-                );
-                if below.is_air() || below.is_liquid() {
+                let not_solid = if let Some(pre) = &self.pre {
+                    pre[(y - stone_depth_below - min_y) as usize] != 2
+                } else {
+                    let below = BlockState::from_id(
+                        run.chunk
+                            .get_block_state(&Vector3::new(x, y - stone_depth_below, z)),
+                    );
+                    below.is_air() || below.is_liquid()
+                };
+                if not_solid {
                     break;
                 }
                 stone_depth_below += 1;
             }
             let steep = steep_material_condition(run.chunk, x, z);
-            if let Some(top_material) = run.ctx.top_material(
-                run.chunk,
-                x,
-                y,
-                z,
-                stone_depth_below,
-                self.fluid_height,
-                steep,
-            ) {
+            let top = run.ctx.top_material(run.chunk, x, y, z, stone_depth_below, self.fluid_height, steep);
+            if let Some(top_material) = top {
                 run.chunk.set_block_state(x, y, z, top_material);
                 schedule_fluid_tick_for_state(run.chunk, x, y, z, top_material);
             }
@@ -679,7 +715,7 @@ mod tests {
         run.chunk.set_block_state(x, 72, z, Block::AIR.default_state);
         run.chunk.set_block_state(x, 70, z, Block::STONE.default_state);
         run.chunk.set_block_state(x, 69, z, below);
-        let mut column = ColumnCarve::below(run, x, 70, z, 100);
+        let mut column = ColumnCarve::below(run, x, 70, z, 100, None);
         column.visit(run, x, 70, z, carve);
         column.visit(run, x, 69, z, false);
         run.chunk.get_block_state(&Vector3::new(x, 69, z))

@@ -600,8 +600,9 @@ def world_sculk_patch_statistics(S):
     """WORLD-09 (sculk). `/place feature minecraft:sculk_patch_ancient_city` and `minecraft:sculk_patch_deep_dark` are placed N
     times each in the live world (a 31x31 box with a deepslate floor and an air cavity per placement, spread out so the patches
     do not touch); the blocks of each kind are counted with `fill .. replace` and summed per feature. The two servers draw
-    different random numbers, so the sums are compared with a tolerance (L2WORLD_SCULK_TOL_*): a systematic difference (vanilla
-    has about 3x more sculk than Pumpkin in structure and deep dark generation) shows."""
+    different random numbers, so the sums are compared with a tolerance (L2WORLD_SCULK_TOL_*): a systematic difference shows
+    (2026-12-19, 5 placements each: ancient city sculk 935 vanilla / 964 Pumpkin, veins 396 / 479; deep dark sculk 1008 / 997,
+    veins 488 / 483)."""
     S.rules(**RULES)
     S.extent = (-40, -40, 2 * SCULK_N * 34 + 40, 40)
     S.bot("Sk", 0.5, 0, 0.5, gamemode="creative")
@@ -630,8 +631,6 @@ def world_sculk_patch_statistics(S):
             p = probe(S, n)
             S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #sum l2s", tick=t)
             S.record(p, "AbsorptionAmount", mode="final", tol=SCULK_TOL[kind])
-            # exact sums as KNOWN lines (the tolerant record above passes silently): they show the real ratio
-            S.record(p, "AbsorptionAmount", mode="final", known="D3: sculk statistics: exact sums of %s over %d placements (RNG differs; the ratio is the evidence)" % (kind, SCULK_N))
             n += 1
 
 
@@ -726,9 +725,6 @@ def run_gen(lab, fresh, show):
         terr, miss_t = stage_diffs(wf, lab, seed, dim, cs, "terrain")
         feat, miss_f = stage_diffs(wf, lab, seed, dim, cs, "features")
         cases += 2 * len(cs)
-        # Documented known difference (DEVIATIONS D3 / KNOWN_ISSUES sculk): the `sculk_patch` / sculk spreader charge draws come from a
-        # different random stream, so sculk, sculk veins, sensors, shriekers and catalysts differ in position (and the blocks they
-        # replace or leave). A difference that involves a sculk-family block on either side is counted apart and not held against the rows.
         # Documented single-block known differences (KNOWN_ISSUES 13/17, WORLD-03): the surface cell below is grass_block on vanilla and
         # snow_block on Pumpkin. Stored biomes of the 3x3 area are identical on both sides (PARITY_BIOME_FILE dump, qy 18..24), the
         # fuzzy zoom is exact (`biome_zoom` corpus has this very position), so the cause is in the rule evaluation, not the biome.
@@ -740,9 +736,6 @@ def run_gen(lab, fresh, show):
         known_terr = {k: v for k, v in terr.items() if (seed, dim, _pos(k)) in KNOWN_TERRAIN_DIFFS and v == KNOWN_TERRAIN_DIFFS[(seed, dim, _pos(k))]}
         terr = {k: v for k, v in terr.items() if k not in known_terr}
         feat = {k: v for k, v in feat.items() if k not in known_terr}
-        sculk = lambda n: n.startswith("sculk")  # noqa: E731
-        known_sculk = {k: v for k, v in feat.items() if sculk(v[0]) or sculk(v[1])}
-        feat = {k: v for k, v in feat.items() if k not in known_sculk}
         by_kind = collections.Counter(kind(a, b) for a, b in terr.values())
         new = {k: v for k, v in feat.items() if k not in terr}
         by_feat = collections.Counter(feature_kind(a, b) for a, b in new.values())
@@ -758,7 +751,6 @@ def run_gen(lab, fresh, show):
         print(f"  seed={seed} {dim} rect={rect} step={step}: {len(cs)} isolated chunks in {time.time() - t0:.0f}s; terrain stage {len(terr)} "
               f"block diffs (surface {by_kind['surface']}, carve {by_kind['carve']}), features stage {len(feat)} (new {len(new)}: "
               f"feature-like {by_feat['feature']}, other {by_feat['other']}); {chunks_bad} chunks differ; missing {miss_t + miss_f}; "
-              f"sculk-family block differences held apart (D3, sculk RNG): {len(known_sculk)}; "
               f"known surface-rule block held apart (KNOWN_ISSUES 17): {len(known_terr)}")
         pairs = collections.Counter(terr.values()) + collections.Counter(new.values())
         for (a, b), c in pairs.most_common(show):

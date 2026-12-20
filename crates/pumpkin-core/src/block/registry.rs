@@ -1021,10 +1021,17 @@ impl BlockRegistry {
             player,
         );
 
-        player.trigger_advancement(
+        // vanilla `ItemUsedOnLocationTrigger.placedBlock`: the `location` of the placed block with the item placed
+        player.trigger_advancement_with(
             crate::entity::player::advancement::trigger::AdvancementTrigger::PlacedBlock {
                 block_id: format!("minecraft:{}", placed_block.name),
             },
+            crate::entity::player::advancement::context::TriggerContext::complete()
+                .block_location(
+                    &world,
+                    &final_block_pos,
+                    held_stack.as_ref().unwrap_or(&ItemStack::EMPTY),
+                ),
         );
 
         Ok(Some((final_block_pos, new_state)))

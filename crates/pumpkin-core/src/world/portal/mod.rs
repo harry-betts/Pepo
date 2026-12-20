@@ -82,6 +82,8 @@ pub async fn finish_end_credits(player: &Arc<crate::entity::player::Player>) {
     player
         .credits_respawn
         .store(true, std::sync::atomic::Ordering::Relaxed);
+    // the new `ServerPlayer` of the respawn is part of the level again
+    player.removed_from_level.store(false, Ordering::Relaxed);
     crate::entity::EntityBase::teleport(
         player.as_ref(),
         transition.position,
@@ -215,6 +217,22 @@ impl PortalType {
                                         player
                                             .won_game
                                             .store(true, std::sync::atomic::Ordering::Relaxed);
+                                        // vanilla `ServerPlayer.showEndCredits`: `unRide()`, then
+                                        // `removePlayerImmediately`: the player is out of the level (trackers, level
+                                        // queries, selectors) while the credits play; its connection stays
+                                        if let Some(vehicle) = crate::entity::EntityBase::get_entity(player.as_ref()).get_vehicle() {
+                                            vehicle
+                                                .get_entity()
+                                                .remove_passenger(crate::entity::EntityBase::get_entity(player.as_ref()).entity_id);
+                                        }
+                                        if !player
+                                            .removed_from_level
+                                            .swap(true, std::sync::atomic::Ordering::Relaxed)
+                                        {
+                                            current_level
+                                                .entity_tracker
+                                                .remove_entity(player.as_ref(), &current_level);
+                                        }
                                         // vanilla sends 0.0 (the client shows the credits whatever the value)
                                         if let Ok(data) = client.serialize_packet(&pumpkin_protocol::java::client::play::CGameEvent::new(
                                             pumpkin_protocol::java::client::play::GameEvent::WinGame,

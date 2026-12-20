@@ -359,5 +359,14 @@ pub fn install(
         .collect();
     pumpkin_data::dynamic_enchantments::install(entries);
     pumpkin_data::dynamic_enchantments::install_extras(built, registry_order);
-    crate::enchantment::conditions::install(conditions);
+    let mut definitions: Vec<(u8, NbtCompound)> = Vec::new();
+    for (full, root) in &conditions {
+        let id = Enchantment::from_name(full)
+            .map(|e| e.id)
+            .or_else(|| pumpkin_data::dynamic_enchantments::declared_id(full));
+        if let Some(id) = id {
+            definitions.push((id, root.clone()));
+        }
+    }
+    crate::enchantment::engine::install(definitions);
 }

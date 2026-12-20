@@ -340,6 +340,31 @@ def conn_dead_disconnect(S):
     S.watch(obs, None, events=("system_chat",))
 
 
+def conn_credits_disconnect(S):
+    """D100: a player that leaves the End by the exit portal and disconnects while the credits play (it is out of the level
+    on vanilla and Pumpkin, only the connection stays): kick at tick 24, login again at tick 30. The player is saved where
+    it was (End, at the portal), `seenCredits` is true, the observer sees the leave message and the join."""
+    S.rules(**RULES, keep_inventory=True, respawn_radius=0)
+    END = "execute in minecraft:the_end run "
+    obs = S.bot("Cq", 4.5, 0, 0.5)
+    bot = S.bot("Cd", 0.5, 0, 0.5)
+    for t in (3, 8):
+        S.cmd(f"{END}forceload add 0 0 15 15", tick=t)
+        S.cmd(f"{END}fill 0 100 0 2 100 2 minecraft:end_portal", tick=t + 1)
+    S.cmd(f"{END}tp {{bot:Cd}} 1.5 100 1.5", tick=12)
+    S.every(13, 14, lambda T: T.bot(bot).move(dx=0.0))
+
+    def kick(T):
+        tolerant(T.bot(bot))
+        T.cmd("kick {bot:Cd} parity kick")
+    S.at(24, kick)
+    S.at(30, lambda T: rejoin(T, bot))
+    S.record(bot, "Dimension", "Pos", "seenCredits", tol=1e-3, window=(33, 38),
+             known="a player that logs in standing inside the End exit portal is moved to its respawn point by vanilla at once; Pumpkin checks portal contact only when the player moves (saved data equal: End, portal position, seenCredits)")
+    S.watch(bot, None, events=("disconnect", "login_finished"))
+    S.watch(obs, None, events=("system_chat",))
+
+
 def conn_dead_reconnect(S):
     """D80/D257: a player that leaves while the death screen is up before the 20 death ticks passed (kick at tick 10) logs in
     again at tick 14: the saved player is still dead, its DeathTime goes on and the observer sees it leave the level 20 death
@@ -507,6 +532,7 @@ SCENARIOS = [
     ("conn_kick_reconnect", conn_kick_reconnect, 16),
     ("conn_dead_disconnect", conn_dead_disconnect, 50),
     ("conn_dead_reconnect", conn_dead_reconnect, 34),
+    ("conn_credits_disconnect", conn_credits_disconnect, 40),
     ("conn_duplicate_login", conn_duplicate_login, 12),
     ("conn_block_batching", conn_block_batching, 16),
     ("conn_plugin_channels", conn_plugin_channels, 14),

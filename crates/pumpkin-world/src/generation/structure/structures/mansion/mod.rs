@@ -80,7 +80,7 @@ impl StructureGenerator for MansionGenerator {
         for piece in pieces {
             collector.add_piece(Box::new(piece));
         }
-        collector.add_piece(Box::new(MansionFoundationPiece::new(piece_boxes)?));
+        collector.after_place.push(Box::new(MansionFoundationPiece::new(piece_boxes)?));
 
         Some(StructurePosition {
             start_pos: BlockPos::new(x, y, z),
@@ -223,15 +223,31 @@ const fn relative(position: Vector3<i32>, direction: Direction, distance: i32) -
     )
 }
 
-struct MansionTemplatePiece {
+pub(crate) struct MansionTemplatePiece {
     piece: StructurePiece,
     template: Arc<StructureTemplate>,
+    template_name: String,
     template_position: Vector3<i32>,
     rotation: Rotation,
     mirror: TemplateMirror,
 }
 
 impl MansionTemplatePiece {
+    /// What vanilla's `WoodlandMansionPiece.addAdditionalSaveData` writes: template name, position, rotation, mirror.
+    pub(crate) fn save_parts(&self) -> (&str, (i32, i32, i32), Rotation, &'static str) {
+        let mirror = match self.mirror {
+            TemplateMirror::None => "NONE",
+            TemplateMirror::LeftRight => "LEFT_RIGHT",
+            TemplateMirror::FrontBack => "FRONT_BACK",
+        };
+        (
+            &self.template_name,
+            (self.template_position.x, self.template_position.y, self.template_position.z),
+            self.rotation,
+            mirror,
+        )
+    }
+
     fn new(descriptor: &PieceDescriptor) -> Option<Self> {
         let template = get_template(&format!("woodland_mansion/{}", descriptor.template))?;
         let max = Vector3::new(
@@ -256,6 +272,7 @@ impl MansionTemplatePiece {
         Some(Self {
             piece: StructurePiece::new(StructurePieceType::WoodlandMansion, bounding_box, 0),
             template,
+            template_name: descriptor.template.clone(),
             template_position: descriptor.position,
             rotation: descriptor.rotation,
             mirror: descriptor.mirror,
@@ -471,7 +488,7 @@ impl StructurePieceBase for MansionTemplatePiece {
     }
 }
 
-struct MansionFoundationPiece {
+pub(crate) struct MansionFoundationPiece {
     piece: StructurePiece,
     mansion_pieces: Vec<BlockBox>,
     y: i32,

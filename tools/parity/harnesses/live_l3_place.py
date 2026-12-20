@@ -47,7 +47,7 @@ def cmd01_place_structure_desert_pyramid(S):
     _place(S, "dpp", "place structure minecraft:desert_pyramid {x} 70 {z}",
            ["sandstone", "cut_sandstone", "chiseled_sandstone", "sandstone_stairs", "sandstone_slab", "orange_terracotta", "blue_terracotta", "tnt",
             "chest", "stone_pressure_plate", "sand"], 96, 96, baseline=("sandstone", "sand"),
-           tol={"sandstone": 3, "sand": 6})   # D120: the placement draws from the unseeded `level.getRandom()` (vanilla alone gave 2883 and 2884 sandstone, 45 and 49 sand in two runs; the natural terrain baseline is equal)
+           tol={"sandstone": 8, "sand": 6})   # tolerance 8: vanilla alone gave 2883, 2884 and 2889 sandstone in three runs (unseeded level random, D120). D120: the placement draws from the unseeded `level.getRandom()` (vanilla alone gave 2883 and 2884 sandstone, 45 and 49 sand in two runs; the natural terrain baseline is equal)
 
 
 def cmd01_place_structure_swamp_hut(S):

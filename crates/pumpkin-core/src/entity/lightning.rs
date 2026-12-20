@@ -68,6 +68,16 @@ impl LightningBoltEntity {
             .and_then(|c| c.as_ref().and_then(Weak::upgrade))
     }
 
+    /// Entity ids this bolt has hit (vanilla `getHitEntities`).
+    pub fn get_hit_entity_ids(&self) -> Vec<i32> {
+        self.hit_entities
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .copied()
+            .collect()
+    }
+
     pub fn get_blocks_set_on_fire(&self) -> i32 {
         self.blocks_set_on_fire.load(Ordering::Relaxed)
     }
@@ -175,13 +185,16 @@ impl LightningBoltEntity {
             .lock()
             .map(|g| g.clone())
             .unwrap_or_default();
-        let bystanders: Vec<String> = world
+        let bystander_entities: Vec<Arc<dyn EntityBase>> = world
             .get_all_at_box(&area)
             .into_iter()
             .filter(|e| {
                 let en = e.get_entity();
                 en.entity_id != self.entity.entity_id && !en.is_removed() && !struck.contains(&en.entity_id)
             })
+            .collect();
+        let bystanders: Vec<String> = bystander_entities
+            .iter()
             .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name))
             .collect();
         let fire = self.blocks_set_on_fire.load(Ordering::Relaxed);
@@ -192,12 +205,16 @@ impl LightningBoltEntity {
             let distance = (player.position().squared_distance_to_vec(&pos)).sqrt();
             // a criterion with a `bystander` condition needs a matching one, one without needs none: one call per bystander plus one without
             for bystander in bystanders.iter().map(|b| Some(b.clone())).chain(std::iter::once(None)) {
-                player.trigger_advancement(
+                // vanilla `LightningStrikeTrigger`: the `lightning` bolt and the `bystander` entities
+                player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::LightningStrike {
                         bystander_type: bystander,
                         blocks_set_on_fire: fire,
                         distance,
                     },
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .entity_by_id("lightning", &world, self.entity.entity_id)
+                        .entities("bystander", bystander_entities.clone()),
                 );
             }
         }
@@ -293,13 +310,15 @@ impl EntityBase for LightningBoltEntity {
             }
             // `channeled_lightning` fires once per tick with the whole list
             if let Some(player) = self.get_cause() {
-                player.trigger_advancement(
+                player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::ChanneledLightning {
                         victim_types: victims
                             .iter()
                             .map(|v| format!("minecraft:{}", v.get_entity().entity_type.resource_name))
                             .collect(),
                     },
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .entities("victims", victims.clone()),
                 );
             }
         }

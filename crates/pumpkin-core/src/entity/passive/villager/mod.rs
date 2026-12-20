@@ -56,9 +56,9 @@ pub use reputation::ReputationEventType;
 pub(crate) fn trigger_trade_advancement(
     player: &Player,
     villager: &dyn crate::entity::EntityBase,
-    item_id: &str,
+    result: &ItemStack,
 ) {
-    player.trigger_villager_trade(villager, item_id);
+    player.trigger_villager_trade(villager, result);
 }
 
 fn enchanted_book_offer_items(
@@ -842,7 +842,7 @@ impl VillagerEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let offer = offers.get_mut(offer_index)?;
             offer.uses += 1;
-            (offer.xp, offer.reward_exp, offer.output.0.item.registry_key.to_string())
+            (offer.xp, offer.reward_exp, offer.output.0.as_ref().clone())
         };
 
         let mut pop_xp = 3 + self.get_random().random_range(0..4);

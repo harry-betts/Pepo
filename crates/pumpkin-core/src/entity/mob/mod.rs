@@ -1071,9 +1071,20 @@ impl MobEntity {
             return false;
         }
 
-        let attack_damage: f32 =
+        let weapon = self.living_entity.held_item(caller);
+        let ctx = crate::enchantment::engine::DamageCtx {
+            victim: target,
+            attacker: Some(caller),
+            direct: Some(caller),
+            damage_type: DamageType::MOB_ATTACK,
+        };
+        // vanilla `Mob.doHurtTarget`: the attack damage goes through the weapon's `damage` effects
+        let attack_damage: f32 = crate::enchantment::engine::modify_damage(
+            &weapon,
+            &ctx,
             self.living_entity
-                .get_attribute_value(&Attributes::ATTACK_DAMAGE) as f32;
+                .get_attribute_value(&Attributes::ATTACK_DAMAGE) as f32,
+        );
 
         let damaged = target.damage_with_context(
             target,
@@ -1085,14 +1096,12 @@ impl MobEntity {
         );
 
         if damaged {
-            if let Some(victim) = target.get_living_entity() {
-                victim.do_post_attack_thorns(target, caller);
-            }
-            crate::enchantment::EnchantmentHelper::on_post_piercing_attack(caller);
+            crate::enchantment::engine::do_post_attack_victim_effects(&ctx);
+            crate::enchantment::engine::do_post_piercing_attack_effects(caller, &weapon);
             // Vanilla `Mob.doHurtTarget` then `LivingEntity.causeExtraKnockback`.
-            let weapon = self.living_entity.held_item(caller);
-            let knockback = crate::enchantment::EnchantmentHelper::modify_knockback(
+            let knockback = crate::enchantment::engine::modify_knockback(
                 &weapon,
+                &ctx,
                 self.living_entity
                     .get_attribute_value(&Attributes::ATTACK_KNOCKBACK) as f32,
             );
@@ -1104,11 +1113,7 @@ impl MobEntity {
                     attack_damage,
                 );
             }
-            crate::enchantment::EnchantmentHelper::on_post_attack(
-                caller,
-                target.get_entity(),
-                &weapon,
-            );
+            crate::enchantment::engine::do_post_attack_item_effects(&ctx, &weapon);
 
             self.living_entity
                 .last_attacking_id
@@ -2026,6 +2031,7 @@ pub trait Mob: EntityBase + Send + Sync {
         }
 
         let sheared_item_key = stack.item.registry_key;
+        let sheared_stack = stack.clone();
         let _ = player.damage_item_stack(shears, 1);
         mob_entity.set_item_slot(&slot, ItemStack::EMPTY.clone());
         world.emit_game_event(GameEvent::Unequip.name(), entity.pos.load());
@@ -2039,11 +2045,15 @@ pub trait Mob: EntityBase + Send + Sync {
         }
         // vanilla `Mob.shearItem`: `PLAYER_SHEARED_EQUIPMENT.trigger(player, sheared item, mob)`
         if dropped {
-            player.trigger_advancement(
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerShearedEquipment {
                     entity_type: format!("minecraft:{}", entity.entity_type.resource_name),
                     item_id: format!("minecraft:{sheared_item_key}"),
                 },
+                // vanilla `PlayerShearedEquipmentTrigger`: the sheared `item` and the sheared `entity`
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .item("item", sheared_stack.clone())
+                    .entity_by_id("entity", &world, entity.entity_id),
             );
         }
         true

@@ -204,7 +204,7 @@ impl JavaClient {
                 // vanilla fires `ITEM_USED_ON_BLOCK` for a consumed `useItemOn` (the default block use of an empty
                 // hand fires `DEFAULT_BLOCK_USE` instead, in `call_use_item_on`)
                 if !via_default_use {
-                    player.trigger_advancement(
+                    player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::ItemUsedOnBlock {
                             block_id: format!("minecraft:{}", block.name),
                             item_id: before.item.registry_key.to_string(),
@@ -212,11 +212,15 @@ impl JavaClient {
                             smokey: Some(is_smokey),
                             biome,
                         },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .block_location(&world, &position, &before),
                     );
                 }
                 // vanilla `handleUseItemOn`: a consumed use fires `ANY_BLOCK_USE`
-                player.trigger_advancement(
+                player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::AnyBlockUse,
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .block_location(&world, &position, &before),
                 );
 
                 if matches!(result, BlockActionResult::SuccessServer) {
@@ -282,8 +286,10 @@ impl JavaClient {
         let after = item.clone();
 
         if item_result.consumes_action() || should_try_decrement || !item.are_equal(&before) {
-            player.trigger_advancement(
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::AnyBlockUse,
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .block_location(&world, &position, &before),
             );
         }
 
@@ -313,7 +319,7 @@ impl JavaClient {
 
             let biome = Some(world.get_biome(&position).registry_id.to_string());
 
-            player.trigger_advancement(
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::ItemUsedOnBlock {
                     block_id: format!("minecraft:{}", block.name),
                     item_id: before.item.registry_key.to_string(),
@@ -321,6 +327,8 @@ impl JavaClient {
                     smokey: Some(is_smokey),
                     biome,
                 },
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .block_location(&world, &position, &before),
             );
         }
 
@@ -438,8 +446,10 @@ impl JavaClient {
                 // vanilla `ServerPlayerGameMode.useItemOn`: `DEFAULT_BLOCK_USE` for a consumed use without an item
                 // (main hand only)
                 if *equipment_slot == EquipmentSlot::MAIN_HAND {
-                    player.trigger_advancement(
+                    player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::DefaultBlockUse,
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .block_location(world, position, &ItemStack::EMPTY),
                     );
                 }
                 return (result, true);

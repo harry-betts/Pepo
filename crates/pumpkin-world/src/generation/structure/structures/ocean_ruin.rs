@@ -129,7 +129,7 @@ impl StructureGenerator for OceanRuinGenerator {
         );
 
         Some(StructurePosition {
-            start_pos: BlockPos::new(start_x + 8, 64, start_z + 8),
+            start_pos: context.top_of_chunk_center(true, 64),
             collector: Arc::new(collector.into()),
         })
     }

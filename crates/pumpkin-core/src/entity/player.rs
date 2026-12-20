@@ -245,7 +245,7 @@ use crate::net::bedrock::play::{
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::block_properties::HorizontalFacing;
 use pumpkin_data::damage::DamageType;
-use pumpkin_data::data_component_impl::{AttributeModifiersImpl, EnchantmentsImpl, Operation};
+use pumpkin_data::data_component_impl::{AttributeModifiersImpl, Operation};
 use pumpkin_data::data_component_impl::{
     EquipmentSlot, EquippableImpl, GliderImpl, ToolImpl, WeaponImpl,
 };
@@ -1812,7 +1812,7 @@ impl Player {
         let mut damage_multiplier = 1.0;
         let mut add_speed = 0.0;
         let mut extra_ench_damage = 0.0;
-        let mut knockback_level = 0u32;
+        let mut knockback_level = 0.0f64;
 
         {
             let stack = &item_stack;
@@ -1831,17 +1831,22 @@ impl Player {
                     }
                 }
             }
-            if let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>() {
-                for (enchantment, level) in enchantments.enchantment.iter() {
-                    enchantment.modify_damage_against(
-                        *level,
-                        &mut extra_ench_damage,
-                        Some(victim_entity.entity_type),
-                    );
-                    let mut kb = 0.0f32;
-                    enchantment.modify_knockback(*level, &mut kb);
-                    knockback_level += kb as u32;
-                }
+            if stack.has_enchantments() {
+                let ctx = crate::enchantment::engine::DamageCtx {
+                    victim: victim.as_ref(),
+                    attacker: Some(self),
+                    direct: Some(self),
+                    damage_type: stack
+                        .get_data_component::<pumpkin_data::data_component_impl::DamageTypeImpl>()
+                        .map_or(DamageType::PLAYER_ATTACK, |dt| dt.damage_type),
+                };
+                // vanilla `Player.attack`: `getEnchantedDamage(target, baseDamage, source) - baseDamage`
+                extra_ench_damage = f64::from(
+                    crate::enchantment::engine::modify_damage(stack, &ctx, base_damage as f32)
+                        - base_damage as f32,
+                );
+                knockback_level =
+                    f64::from(crate::enchantment::engine::modify_knockback(stack, &ctx, 0.0));
             }
         }
 
@@ -1913,12 +1918,16 @@ impl Player {
         // Vanilla adds the weapon's damage bonus before the critical hit multiplier.
         if is_mace_smash {
             let fall_distance = f64::from(self.living_entity.fall_distance.load());
-            let mut smash_bonus_per_block = 0.0f64;
-            if let Some(enchantments) = item_stack.get_data_component::<EnchantmentsImpl>() {
-                for (enchantment, level) in enchantments.enchantment.iter() {
-                    enchantment.modify_fall_based_damage(*level, &mut smash_bonus_per_block);
-                }
-            }
+            let smash_bonus_per_block = f64::from(crate::enchantment::engine::modify_fall_based_damage(
+                &item_stack,
+                &crate::enchantment::engine::DamageCtx {
+                    victim: victim.as_ref(),
+                    attacker: Some(self),
+                    direct: Some(self),
+                    damage_type: DamageType::MACE_SMASH,
+                },
+                0.0,
+            ));
             damage += smash_bonus_per_block
                 .mul_add(fall_distance, mace_smash_damage_bonus(fall_distance));
         }
@@ -1959,9 +1968,15 @@ impl Player {
             return;
         }
 
-        if let Some(victim_living) = victim.get_living_entity() {
-            victim_living.do_post_attack_thorns(victim.as_ref(), self);
-        }
+        let post_attack_ctx = crate::enchantment::engine::DamageCtx {
+            victim: victim.as_ref(),
+            attacker: Some(self),
+            direct: Some(self),
+            damage_type: item_stack
+                .get_data_component::<pumpkin_data::data_component_impl::DamageTypeImpl>()
+                .map_or(DamageType::PLAYER_ATTACK, |dt| dt.damage_type),
+        };
+        crate::enchantment::engine::do_post_attack_victim_effects(&post_attack_ctx);
         // vanilla `Player.attack`: more than 2 health lost shows `damage_indicator` particles (count = lost / 2)
         if let (Some(before), Some(living)) = (victim_health_before, victim.get_living_entity()) {
             let dealt = before - living.health.load();
@@ -1984,8 +1999,28 @@ impl Player {
                 );
             }
         }
-        self.trigger_advancement(
+        self.trigger_advancement_with(
             crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntity { dealt: damage },
+            // vanilla `PlayerHurtEntityTrigger`: `damage` (the melee hit the player dealt) and the hurt `entity`
+            crate::entity::player::advancement::context::TriggerContext::complete()
+                .entity_of("entity", victim.as_ref())
+                .damage(
+                    "damage",
+                    crate::entity::player::advancement::context::DamageSlot::new(
+                        if is_mace_smash {
+                            DamageType::MACE_SMASH
+                        } else {
+                            item_stack
+                                .get_data_component::<pumpkin_data::data_component_impl::DamageTypeImpl>()
+                                .map_or(DamageType::PLAYER_ATTACK, |dt| dt.damage_type)
+                        },
+                        Some(self),
+                        Some(self),
+                        f64::from(damage),
+                        f64::from(damage),
+                        false,
+                    ),
+                ),
         );
         if is_mace_smash && damage >= 100.0 {
             self.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::DealtOverkillDamage);
@@ -2018,8 +2053,8 @@ impl Player {
             mace_smash_knockback(&world, self, victim.as_ref());
         }
 
-        crate::enchantment::EnchantmentHelper::on_post_attack(self, victim_entity, &item_stack);
-        crate::enchantment::EnchantmentHelper::on_post_piercing_attack(self);
+        crate::enchantment::engine::do_post_attack_item_effects(&post_attack_ctx, &item_stack);
+        crate::enchantment::engine::do_post_piercing_attack_effects(self, &item_stack);
 
         if is_mace_smash_living {
             self.living_entity.fall_distance.store(0.0);
@@ -2074,7 +2109,7 @@ impl Player {
             // of the base knockback the victim's damage handling applies. A plain hit adds
             // nothing. `handle_knockback` halves `strength`, so these are twice the vanilla
             // amount.
-            let mut knockback_strength = f64::from(knockback_level)
+            let mut knockback_strength = knockback_level
                 + self
                     .living_entity
                     .get_attribute_value(&Attributes::ATTACK_KNOCKBACK);
@@ -2085,17 +2120,11 @@ impl Player {
 
                     // vanilla `doSweepAttack`: 1 + SWEEPING_DAMAGE_RATIO * damage, then the enchantment damage bonus
                     // against each victim (`getEnchantedDamage`), times the attack strength
-                    let mut sweep_ratio = 0.0_f32;
-                    if let Some(enchantments) = item_stack.get_data_component::<EnchantmentsImpl>()
-                    {
-                        for (enchantment, level) in enchantments.enchantment.iter() {
-                            if **enchantment == Enchantment::SWEEPING_EDGE {
-                                sweep_ratio += *level as f32 / (*level as f32 + 1.0);
-                            }
-                        }
-                    }
+                    let sweep_ratio = self
+                        .living_entity
+                        .get_attribute_value(&Attributes::SWEEPING_DAMAGE_RATIO)
+                        as f32;
                     let sweep_base = ((base_damage * damage_multiplier) as f32).mul_add(sweep_ratio, 1.0);
-                    let stack_enchantments = item_stack.get_data_component::<EnchantmentsImpl>();
 
                     // Vanilla `doSweepAttack`: living entities in the target's box grown by (1, 0.25, 1), within 3 blocks of
                     // the attacker.
@@ -2113,17 +2142,17 @@ impl Player {
                                 .squared_distance_to_vec(&attacker_pos)
                                 < 9.0
                         {
-                            let mut sweep_extra = 0.0_f64;
-                            if let Some(enchantments) = stack_enchantments {
-                                for (enchantment, level) in enchantments.enchantment.iter() {
-                                    enchantment.modify_damage_against(
-                                        *level,
-                                        &mut sweep_extra,
-                                        Some(other_victim.get_entity().entity_type),
-                                    );
-                                }
-                            }
-                            let sweep_damage = ((f64::from(sweep_base) + sweep_extra) * attack_cooldown_progress) as f32;
+                            let sweep_ctx = crate::enchantment::engine::DamageCtx {
+                                victim: other_victim.as_ref(),
+                                attacker: Some(self),
+                                direct: Some(self),
+                                damage_type: DamageType::PLAYER_ATTACK,
+                            };
+                            let sweep_damage = (crate::enchantment::engine::modify_damage(
+                                &item_stack,
+                                &sweep_ctx,
+                                sweep_base,
+                            ) * attack_cooldown_progress as f32) as f32;
                             let hurt = other_victim.damage_with_context(
                                 other_victim.as_ref(),
                                 sweep_damage,
@@ -2133,10 +2162,9 @@ impl Player {
                                 Some(self),
                             );
                             if hurt {
-                                crate::enchantment::EnchantmentHelper::on_post_attack(
-                                    self,
-                                    other_victim.get_entity(),
-                                    &item_stack,
+                                crate::enchantment::engine::do_post_attack_effects(
+                                    &sweep_ctx,
+                                    Some(&item_stack),
                                 );
                             }
                             // Vanilla `doSweepAttack`: a hurt entity also gets `knockback(0.4F, sin(yaw), -cos(yaw))`
@@ -2401,13 +2429,18 @@ impl Player {
                 .entity
                 .get_vehicle()
                 .map(|v| format!("minecraft:{}", v.get_entity().entity_type.resource_name));
-            self.trigger_advancement(
+            // vanilla `ItemDurabilityTrigger`: `item`, `durability` and `delta`
+            self.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::ItemDurabilityChanged {
                     item_id: original_item.registry_key.to_string(),
                     vehicle_type,
                     durability: max_damage - new_damage,
                     delta: old_damage - new_damage,
                 },
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .item("item", stack.clone())
+                    .number("durability", (max_damage - new_damage) as f64)
+                    .number("delta", (old_damage - new_damage) as f64),
             );
         }
         if result == DamageResult::Broken
@@ -2483,20 +2516,6 @@ impl Player {
         }
 
         false
-    }
-
-    /// Checks and triggers location-based enchantments (e.g. Frost Walker) on the player's equipped armor.
-    pub fn check_location_enchantments(&self, pos: Vector3<f64>, on_ground: bool) {
-        if on_ground {
-            let boots = self.inventory.get_slot(36);
-            if !boots.is_empty() {
-                crate::enchantment::EnchantmentHelper::on_location_changed(
-                    self.get_entity(),
-                    &boots,
-                    pos,
-                );
-            }
-        }
     }
 
     /// Convenience wrapper – damages the currently held (main-hand) item.
@@ -3914,7 +3933,8 @@ impl Player {
         // Idle timeout handling
         let now = Instant::now();
         let idle_timeout_minutes = server.player_idle_timeout.load(Ordering::Relaxed);
-        if idle_timeout_minutes > 0 {
+        // vanilla `ServerGamePacketListenerImpl.tick`: a player watching the End credits is not kicked for idling
+        if idle_timeout_minutes > 0 && !self.won_game.load(Ordering::Relaxed) {
             let idle_duration = now.duration_since(self.last_action_time.load());
             if idle_duration >= Duration::from_secs(idle_timeout_minutes as u64 * 60) {
                 self.kick(
@@ -4112,10 +4132,11 @@ impl Player {
         }
     }
 
-    /// Soul speed's `minecraft:tick` effects of the boots worn (`LivingEntity::tick_soul_speed_effects`).
+    /// The `minecraft:tick` enchantment effects of everything worn (`LivingEntity::tick_enchantment_effects`).
     fn tick_soul_speed_effects(&self) {
-        self.living_entity
-            .tick_soul_speed_effects(|| self.inventory.get_slot(36));
+        self.living_entity.tick_enchantment_effects(|| {
+            crate::enchantment::engine::equipment_of(self)
+        });
     }
 
     fn continue_mining(
@@ -6729,10 +6750,34 @@ impl Player {
         }
         self.release_shoulders();
         if kill_context.is_some() {
-            self.trigger_advancement(
+            // vanilla `KilledTrigger` for `entity_killed_player`: `entity` (the killer) and `killing_blow`
+            let mut context = crate::entity::player::advancement::context::TriggerContext::complete();
+            if let Some(kill) = kill_context.as_ref() {
+                if let Some((_, id)) = kill.source_entity
+                    && let Some(killer) = self.world().get_entity_by_id(id)
+                {
+                    context = context.entity("entity", killer);
+                }
+                if let Some(damage_type) = kill.damage_type {
+                    context = context.damage(
+                        "killing_blow",
+                        crate::entity::player::advancement::context::DamageSlot {
+                            dealt: 0.0,
+                            taken: 0.0,
+                            blocked: false,
+                            source: crate::entity::player::advancement::predicate::DamageContext {
+                                damage_type: Some(damage_type),
+                                ..kill.clone()
+                            },
+                        },
+                    );
+                }
+            }
+            self.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilled {
                     context: kill_context,
                 },
+                context,
             );
         }
         crate::entity::mob::neutral::tell_neutral_mobs_player_died(self, &self.world());
@@ -7046,11 +7091,20 @@ impl Player {
                         })
                 })
                 .unwrap_or(0);
-            self.trigger_advancement(
+            // vanilla `BeeNestDestroyedTrigger`: the `block`, the tool `item` and `num_bees_inside`
+            self.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::BeeNestDestroyed {
                     block_id: format!("minecraft:{}", block.name),
                     num_bees_inside: i32::try_from(num_bees).unwrap_or(0),
                 },
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .id(
+                        "block",
+                        Some(pumpkin_data::tag::RegistryKey::Block),
+                        block.name,
+                    )
+                    .item("item", held.clone())
+                    .number("num_bees_inside", num_bees as f64),
             );
         }
 
@@ -10774,11 +10828,15 @@ impl InventoryPlayer for Player {
         }
     }
 
-    fn on_enchanted_item(&self, levels: i32) {
-        self.trigger_advancement(
+    fn on_enchanted_item(&self, item: &pumpkin_data::item_stack::ItemStack, levels: i32) {
+        // vanilla `EnchantedItemTrigger`: the enchanted `item` and the `levels` spent
+        self.trigger_advancement_with(
             crate::entity::player::advancement::trigger::AdvancementTrigger::EnchantedItem {
                 levels,
             },
+            crate::entity::player::advancement::context::TriggerContext::complete()
+                .item("item", item.clone())
+                .number("levels", f64::from(levels)),
         );
     }
 
@@ -10814,9 +10872,24 @@ impl InventoryPlayer for Player {
         });
     }
 
-    fn on_brewed_potion(&self) {
-        self.trigger_advancement(
+    fn on_brewed_potion(&self, potion: &pumpkin_data::item_stack::ItemStack) {
+        // vanilla `BrewedPotionTrigger.trigger(player, potion)`: the `potion` of the taken potion item
+        let mut context = crate::entity::player::advancement::context::TriggerContext::complete();
+        if let Some(potion) = potion
+            .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+            .and_then(|contents| contents.potion_id)
+            .and_then(|id| u8::try_from(id).ok())
+            .and_then(pumpkin_data::potion::Potion::from_id)
+        {
+            context = context.id(
+                "potion",
+                Some(pumpkin_data::tag::RegistryKey::Potion),
+                potion.name,
+            );
+        }
+        self.trigger_advancement_with(
             crate::entity::player::advancement::trigger::AdvancementTrigger::BrewedPotion,
+            context,
         );
     }
 }

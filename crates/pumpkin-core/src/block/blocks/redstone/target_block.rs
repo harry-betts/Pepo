@@ -60,11 +60,16 @@ impl BlockBehaviour for TargetBlock {
             let projectile_pos = args.projectile.get_entity().pos.load();
             let player_pos = player.position();
             let (dx, dz) = (projectile_pos.x - player_pos.x, projectile_pos.z - player_pos.z);
-            player.trigger_advancement(
+            let signal = i32::from(get_redstone_strength(args.hit_pos));
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::TargetBlockHit {
-                    signal: i32::from(get_redstone_strength(args.hit_pos)),
+                    signal,
                     horizontal_distance: dx.hypot(dz),
                 },
+                // vanilla `TargetBlockTrigger`: `signal_strength` and the `projectile`
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .number("signal_strength", f64::from(signal))
+                    .entity_of("projectile", args.projectile),
             );
         }
         if !args

@@ -12,6 +12,7 @@
 )]
 
 pub mod dynamic_enchantments;
+pub mod value_effect;
 pub mod dynamic_tags;
 
 #[rustfmt::skip]

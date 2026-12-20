@@ -74,9 +74,9 @@ impl StructureGenerator for SwampHutGenerator {
 }
 
 pub struct SwampHutPiece {
-    shiftable_structure_piece: ShiftableStructurePiece,
-    spawned_witch: bool,
-    spawned_cat: bool,
+    pub(crate) shiftable_structure_piece: ShiftableStructurePiece,
+    pub(crate) spawned_witch: bool,
+    pub(crate) spawned_cat: bool,
 }
 
 impl SwampHutPiece {
@@ -145,6 +145,8 @@ impl StructurePieceBase for SwampHutPiece {
         _seed: i64,
         chunk_box: &BlockBox,
     ) {
+        self.spawned_witch = false;
+        self.spawned_cat = false;
         if !self
             .shiftable_structure_piece
             .adjust_to_average_height(chunk, chunk_box)

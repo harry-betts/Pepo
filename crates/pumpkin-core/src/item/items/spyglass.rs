@@ -39,13 +39,16 @@ impl ItemBehaviour for SpyglassItem {
         let looking_at = player
             .get_target_entity(&player.world(), 128.0)
             .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name));
-        player.trigger_advancement(
+        let stack = player.inventory().get_stack_in_hand(hand);
+        // vanilla `UsingItemTrigger`: the `item` in use
+        player.trigger_advancement_with(
             crate::entity::player::advancement::trigger::AdvancementTrigger::UsingItem {
                 item_id: "minecraft:spyglass".to_string(),
                 looking_at,
             },
+            crate::entity::player::advancement::context::TriggerContext::complete()
+                .item("item", stack.clone()),
         );
-        let stack = player.inventory().get_stack_in_hand(hand);
         player
             .living_entity
             .set_active_hand(hand, stack, Self::USE_DURATION);

@@ -156,12 +156,12 @@ impl StructureGenerator for ShipwreckGenerator {
 }
 
 pub struct ShipwreckPiece {
-    piece: StructurePiece,
-    template: Arc<StructureTemplate>,
-    rotation: Rotation,
-    template_position: Vector3<i32>,
-    is_beached: bool,
-    height_adjusted: bool,
+    pub(crate) piece: StructurePiece,
+    pub(crate) template: Arc<StructureTemplate>,
+    pub(crate) rotation: Rotation,
+    pub(crate) template_position: Vector3<i32>,
+    pub(crate) is_beached: bool,
+    pub(crate) height_adjusted: bool,
 }
 
 impl ShipwreckPiece {
@@ -271,10 +271,11 @@ impl StructurePieceBase for ShipwreckPiece {
         chunk: &mut ProtoChunk,
         _block_registry: &dyn WorldPortalExt,
         random: &mut RandomGenerator,
-        _seed: i64,
+        seed: i64,
         chunk_box: &BlockBox,
     ) {
-        self.adjust_height_once(random, |heightmap, x, z| chunk.get_top_y(heightmap, x, z));
+        let canonical = chunk.pristine_heights.is_some();
+        self.adjust_height_once(seed, canonical, random, |heightmap, x, z| chunk.get_top_y(heightmap, x, z));
         let (placed, mut flowing, sources) = self.place_blocks(chunk, random, chunk_box);
         Self::flowing_water_pass(&mut flowing, &sources, |pos, write| match write {
             Some(state) => {
@@ -295,10 +296,11 @@ impl StructurePieceBase for ShipwreckPiece {
         cache: &mut dyn crate::generation::proto_chunk::GenerationCache,
         _block_registry: &dyn WorldPortalExt,
         random: &mut RandomGenerator,
-        _seed: i64,
+        seed: i64,
         chunk_box: &BlockBox,
     ) -> bool {
-        self.adjust_height_once(random, |heightmap, x, z| {
+        let canonical = cache.get_center_chunk().pristine_heights.is_some();
+        self.adjust_height_once(seed, canonical, random, |heightmap, x, z| {
             crate::generation::proto_chunk::GenerationCache::get_top_y(&*cache, heightmap, x, z)
         });
         let (placed, mut flowing, sources) =
@@ -327,6 +329,8 @@ impl ShipwreckPiece {
     /// reading the centre chunk's heightmap with wrapped coordinates gave another y, so another palette (wood type).
     fn adjust_height_once(
         &mut self,
+        seed: i64,
+        canonical: bool,
         random: &mut RandomGenerator,
         height: impl Fn(&HeightMap, i32, i32) -> i32,
     ) {
@@ -363,7 +367,15 @@ impl ShipwreckPiece {
         };
 
         let target_y = if self.is_beached {
-            self.calculate_beached_position(min_y, random)
+            // the draw belongs to the first chunk that places the piece, which depends on thread timing: a random of
+            // the piece stands in for it
+            // (a single placement, `/place structure`, has no first chunk to agree on: it uses the draw it is given, as vanilla does)
+            if canonical {
+                let mut piece_random = super::canonical_random(seed, &self.piece.bounding_box, 0x7368_6970);
+                self.calculate_beached_position(min_y, &mut piece_random)
+            } else {
+                self.calculate_beached_position(min_y, random)
+            }
         } else {
             mean
         };

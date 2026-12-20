@@ -341,7 +341,7 @@ impl ScreenHandler for EnchantingTableScreenHandler {
             CustomStatistic::EnchantItem as i32,
             1,
         );
-        player.on_enchanted_item(cost);
+        player.on_enchanted_item(&item_stack, cost);
 
         self.update_enchantments(player);
         self.enchantment_seed = player.enchantment_seed();

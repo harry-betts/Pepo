@@ -7,25 +7,31 @@
 //! this form for as long as neighbours may still read it.
 
 use pumpkin_data::BlockStateId;
+use std::sync::Arc;
 
 const VOLUME: usize = 4096;
 
+#[derive(Clone)]
 enum Section {
     /// Every block of the section is this state (also the representation of an absent section).
     Uniform(BlockStateId),
     /// Flat cube being generated into.
     Dense(Box<[BlockStateId; VOLUME]>),
     /// Palette of at most 16 entries, two 4-bit indices per byte.
-    Packed4(Box<Packed>),
+    Packed4(Arc<Packed>),
     /// Palette of at most 256 entries, one byte per block.
-    Packed8(Box<Packed>),
+    Packed8(Arc<Packed>),
 }
 
+#[derive(Clone)]
 struct Packed {
     palette: Box<[BlockStateId]>,
     data: Box<[u8]>,
 }
 
+/// Packed sections are shared between clones (a clone costs one reference count per section); the first write
+/// to a section turns the writer's copy into its own flat cube.
+#[derive(Clone)]
 pub(crate) struct ProtoBlocks {
     sections: Vec<Section>,
 }
@@ -97,6 +103,75 @@ impl ProtoBlocks {
         // Trailing air sections carry no information.
         while matches!(self.sections.last(), Some(Section::Uniform(v)) if *v == BlockStateId::AIR) {
             self.sections.pop();
+        }
+    }
+
+    /// Calls `f(index, value)` for every block of `self` that differs from `base`, in ascending index order. Sections
+    /// that still share storage with `base` (never written) are skipped without looking at their blocks; the flat cubes
+    /// that writes expanded are compared against the base section without a lookup per block.
+    pub(crate) fn for_each_diff(&self, base: &Self, mut f: impl FnMut(usize, BlockStateId)) {
+        for (si, section) in self.sections.iter().enumerate() {
+            let base_section = base.sections.get(si);
+            match (section, base_section) {
+                (Section::Packed4(a), Some(Section::Packed4(b)))
+                | (Section::Packed8(a), Some(Section::Packed8(b)))
+                    if Arc::ptr_eq(a, b) =>
+                {
+                    continue;
+                }
+                (Section::Uniform(a), Some(Section::Uniform(b))) if a == b => continue,
+                (Section::Uniform(a), None) if *a == BlockStateId::AIR => continue,
+                _ => {}
+            }
+            let start = si * VOLUME;
+            let Section::Dense(cube) = section else {
+                for i in 0..VOLUME {
+                    let v = self.get(start + i);
+                    if v != base.get(start + i) {
+                        f(start + i, v);
+                    }
+                }
+                continue;
+            };
+            match base_section {
+                None => {
+                    for (i, &v) in cube.iter().enumerate() {
+                        if v != BlockStateId::AIR {
+                            f(start + i, v);
+                        }
+                    }
+                }
+                Some(Section::Uniform(b)) => {
+                    for (i, &v) in cube.iter().enumerate() {
+                        if v != *b {
+                            f(start + i, v);
+                        }
+                    }
+                }
+                Some(Section::Dense(b)) => {
+                    for (i, (&v, &o)) in cube.iter().zip(b.iter()).enumerate() {
+                        if v != o {
+                            f(start + i, v);
+                        }
+                    }
+                }
+                Some(Section::Packed4(p)) => {
+                    for (i, &v) in cube.iter().enumerate() {
+                        let byte = p.data[i >> 1];
+                        let index = if i & 1 == 0 { byte & 15 } else { byte >> 4 };
+                        if v != p.palette[usize::from(index)] {
+                            f(start + i, v);
+                        }
+                    }
+                }
+                Some(Section::Packed8(p)) => {
+                    for (i, &v) in cube.iter().enumerate() {
+                        if v != p.palette[usize::from(p.data[i])] {
+                            f(start + i, v);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -173,9 +248,9 @@ fn pack(cube: &[BlockStateId; VOLUME]) -> Option<Section> {
         for (pair, out) in indices.chunks_exact(2).zip(data.iter_mut()) {
             *out = pair[0] | (pair[1] << 4);
         }
-        Some(Section::Packed4(Box::new(Packed { palette, data })))
+        Some(Section::Packed4(Arc::new(Packed { palette, data })))
     } else {
-        Some(Section::Packed8(Box::new(Packed {
+        Some(Section::Packed8(Arc::new(Packed {
             palette,
             data: indices.to_vec().into_boxed_slice(),
         })))

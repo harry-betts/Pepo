@@ -25,9 +25,9 @@ use crate::{
 use crate::world::WorldPortalExt;
 
 pub struct CorridorPiece {
-    piece: StrongholdPiece,
-    left_exit: bool,
-    right_exit: bool,
+    pub(crate) piece: StrongholdPiece,
+    pub(crate) left_exit: bool,
+    pub(crate) right_exit: bool,
 }
 
 impl CorridorPiece {

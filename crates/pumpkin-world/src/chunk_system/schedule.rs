@@ -9,6 +9,7 @@ use super::{
     LevelChannel,
 };
 use crate::chunk::io::Dirtiable;
+use crate::generation::decoration::Decoration;
 use crate::level::{Level, LoadedChunkChange, SyncChunk};
 use dashmap::DashMap;
 use pumpkin_config::lighting::LightingEngineConfig;
@@ -33,6 +34,14 @@ pub(crate) struct TaskPriority {
 }
 
 pub(crate) struct TaskHeapNode(TaskPriority, NodeKey);
+/// A private copy of a chunk for a decoration run (see `ProtoChunk::clone_for_decoration`).
+fn snapshot_chunk(chunk: &Chunk) -> Chunk {
+    match chunk {
+        Chunk::Proto(proto) => Chunk::Proto(Box::new(proto.clone_for_decoration())),
+        Chunk::Level(level) => Chunk::Level(level.clone()),
+    }
+}
+
 impl PartialEq for TaskHeapNode {
     fn eq(&self, other: &Self) -> bool {
         self.0 == other.0
@@ -167,7 +176,12 @@ impl GenerationSchedule {
         ));
 
         let cpus = thread::available_parallelism().map_or(1, std::num::NonZero::get);
-        let gen_threads = (cpus / 2).clamp(2, 16);
+        // `PUMPKIN_GEN_THREADS` pins the worker count (reproducibility checks run the same world with 1, 4 and 16)
+        let gen_threads = std::env::var("PUMPKIN_GEN_THREADS")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|&n| n > 0)
+            .unwrap_or_else(|| (cpus / 2).clamp(2, 16));
         let generation_pool = Arc::new(
             rayon::ThreadPoolBuilder::new()
                 .num_threads(gen_threads)
@@ -258,12 +272,14 @@ impl GenerationSchedule {
             StagedChunkEnum::Spawn => 1,
             StagedChunkEnum::Lighting => 2,
             StagedChunkEnum::Features => 3,
+            StagedChunkEnum::Refine => 4,
+            StagedChunkEnum::Decorate => 5,
             StagedChunkEnum::Carvers
             | StagedChunkEnum::Surface
             | StagedChunkEnum::Noise
             | StagedChunkEnum::StructureReferences
-            | StagedChunkEnum::StructureStart => 4,
-            StagedChunkEnum::Biomes | StagedChunkEnum::Empty | StagedChunkEnum::None => 5,
+            | StagedChunkEnum::StructureStart => 6,
+            StagedChunkEnum::Biomes | StagedChunkEnum::Empty | StagedChunkEnum::None => 7,
         };
         let rev_stage = u8::MAX - (stage as u8);
         let base_level = *last_level.get(&pos).unwrap_or(&ChunkLoading::MAX_LEVEL);
@@ -979,11 +995,22 @@ impl GenerationSchedule {
                     Chunk::Level(chunk) => {
                         // Save chunk to disk if dirty
                         if chunk.is_dirty() {
+                            let spill = self.decoration_to_save(
+                                pos,
+                                holder.decoration.as_ref(),
+                                StagedChunkEnum::Full,
+                            );
+                            Self::set_level_decoration(&chunk, spill.as_ref());
                             chunks.push((pos, Chunk::Level(chunk)));
                         }
                     }
-                    Chunk::Proto(proto) => {
-                        if !matches!(proto.stage, StagedChunkEnum::Empty | StagedChunkEnum::None) {
+                    Chunk::Proto(mut proto) => {
+                        if proto.stage >= StagedChunkEnum::Carvers {
+                            proto.decoration_spill = self.decoration_to_save(
+                                pos,
+                                holder.decoration.as_ref(),
+                                proto.stage,
+                            );
                             chunks.push((pos, Chunk::Proto(proto)));
                         }
                     }
@@ -1012,25 +1039,44 @@ impl GenerationSchedule {
 
     fn save_all_chunk(&mut self, save_proto_chunk: bool) {
         let mut chunks = Vec::with_capacity(self.chunk_map.len());
+        let mut spills: HashMap<ChunkPos, Arc<Decoration>> = self
+            .chunk_map
+            .iter()
+            .filter_map(|(pos, holder)| {
+                let stage = match &holder.chunk {
+                    Some(Chunk::Proto(proto)) => proto.stage,
+                    Some(Chunk::Level(_)) => StagedChunkEnum::Full,
+                    None => return None,
+                };
+                self.decoration_to_save(*pos, holder.decoration.as_ref(), stage)
+                    .map(|d| (*pos, d))
+            })
+            .collect();
 
         for (pos, holder) in &mut self.chunk_map {
             if let Some(chunk) = &holder.chunk {
                 let should_save = match chunk {
                     Chunk::Level(sync_chunk) => sync_chunk.is_dirty(),
+                    // below `Carvers` a chunk is cheaper to generate again than to resume (and resuming is not
+                    // reproducible, see `ProtoChunk::from_chunk_data`)
                     Chunk::Proto(proto) => {
-                        save_proto_chunk
-                            && !matches!(
-                                proto.stage,
-                                crate::chunk_system::chunk_state::StagedChunkEnum::Empty
-                                    | crate::chunk_system::chunk_state::StagedChunkEnum::None
-                            )
+                        save_proto_chunk && proto.stage >= StagedChunkEnum::Carvers
                     }
                 };
 
                 if should_save {
                     let chunk_to_save = match chunk {
-                        Chunk::Level(sync_chunk) => Chunk::Level(sync_chunk.clone()),
-                        Chunk::Proto(_) => holder.chunk.take().expect("proto chunk exists"),
+                        Chunk::Level(sync_chunk) => {
+                            Self::set_level_decoration(sync_chunk, spills.get(pos));
+                            Chunk::Level(sync_chunk.clone())
+                        }
+                        Chunk::Proto(_) => {
+                            let mut taken = holder.chunk.take().expect("proto chunk exists");
+                            if let Chunk::Proto(proto) = &mut taken {
+                                proto.decoration_spill = spills.remove(pos);
+                            }
+                            taken
+                        }
                     };
                     chunks.push((*pos, chunk_to_save));
                 }
@@ -1102,11 +1148,106 @@ impl GenerationSchedule {
         }
     }
 
+    /// The decoration that must be written with the chunk at `pos` (see `crate::generation::decoration`): all of it
+    /// while the chunk is between `Decorate` and `Features` (its blocks are still the carved ones), afterwards only
+    /// what is aimed at neighbours that have not applied it yet (or are not loaded, so nobody knows).
+    fn decoration_to_save(
+        &self,
+        pos: ChunkPos,
+        decoration: Option<&Arc<Decoration>>,
+        stage: StagedChunkEnum,
+    ) -> Option<Arc<Decoration>> {
+        let decoration = decoration?;
+        if matches!(stage, StagedChunkEnum::Decorate | StagedChunkEnum::Refine) {
+            return Some(decoration.clone());
+        }
+        if stage < StagedChunkEnum::Features {
+            return None;
+        }
+        let kept = decoration.retain_targets(|dx, dz| {
+            (dx != 0 || dz != 0)
+                && self
+                    .chunk_map
+                    .get(&pos.add_raw(dx, dz))
+                    .is_none_or(|h| h.current_stage < StagedChunkEnum::Features)
+        });
+        (!kept.targets.is_empty()).then(|| Arc::new(kept))
+    }
+
+    /// Sets (or clears) the decoration a finished chunk carries into its file.
+    fn set_level_decoration(chunk: &SyncChunk, decoration: Option<&Arc<Decoration>>) {
+        use crate::generation::decoration::{SAVE_KEY, SAVE_NAMESPACE};
+        match decoration {
+            Some(decoration) => chunk.set_custom_data(
+                SAVE_NAMESPACE,
+                SAVE_KEY,
+                pumpkin_nbt::tag::NbtTag::Compound(decoration.to_nbt()),
+            ),
+            None => chunk.remove_custom_data(SAVE_NAMESPACE, SAVE_KEY),
+        }
+    }
+
+    /// Chunk `pos` has run its second pass: the first-pass writes of every chunk whose 3x3 area is now all past the second
+    /// pass are not read by anybody any more.
+    fn release_first_pass(&mut self, pos: ChunkPos) {
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                let center = pos.add_raw(dx, dz);
+                let done = (-1..=1).all(|ex| {
+                    (-1..=1).all(|ez| {
+                        self.chunk_map
+                            .get(&center.add_raw(ex, ez))
+                            .is_some_and(|h| h.current_stage >= StagedChunkEnum::Refine)
+                    })
+                });
+                if done
+                    && let Some(holder) = self.chunk_map.get_mut(&center)
+                    && let Some(decoration) = holder.decoration.as_mut()
+                    && !decoration.pre.is_empty()
+                {
+                    Arc::make_mut(decoration).pre = Vec::new();
+                }
+            }
+        }
+    }
+
+    /// Chunk `pos` has applied the decorations of its 3x3 area: its own part is no longer needed by anybody, and a
+    /// decoration is dropped once every chunk it can reach has applied it.
+    fn release_decorations(&mut self, pos: ChunkPos) {
+        if let Some(holder) = self.chunk_map.get_mut(&pos)
+            && let Some(decoration) = &holder.decoration
+            && decoration.target(0, 0).is_some()
+        {
+            holder.decoration = Some(Arc::new(decoration.spill_only()));
+        }
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                let center = pos.add_raw(dx, dz);
+                let applied = (-1..=1).all(|ex| {
+                    (-1..=1).all(|ez| {
+                        self.chunk_map
+                            .get(&center.add_raw(ex, ez))
+                            .is_some_and(|h| h.current_stage >= StagedChunkEnum::Features)
+                    })
+                });
+                if applied && let Some(holder) = self.chunk_map.get_mut(&center) {
+                    holder.decoration = None;
+                }
+            }
+        }
+    }
+
     #[expect(clippy::too_many_lines)]
     fn receive_chunk(&mut self, pos: ChunkPos, data: RecvChunk) {
         match data {
-            RecvChunk::IO(chunk) => {
+            RecvChunk::IO(mut chunk) => {
                 let mut holder = self.chunk_map.remove(&pos).expect("holder exists");
+                if let Chunk::Proto(proto) = &mut chunk {
+                    holder.decoration = proto.decoration_spill.take();
+                    if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some() {
+                        eprintln!("decoration trace: load {:?} stage {:?} decoration {}", pos, proto.stage, holder.decoration.is_some());
+                    }
+                }
                 if holder.chunk.is_some() {
                     warn!(
                         "receive_chunk(IO): holder already has chunk at {:?}; replacing",
@@ -1156,9 +1297,10 @@ impl GenerationSchedule {
                 // A new chunk arrived — unblock any waiting generation tasks
                 self.check_waiting_tasks();
             }
-            RecvChunk::Generation(data) => {
+            RecvChunk::Generation(mut data) => {
                 let mut dx = 0;
                 let mut dy = 0;
+                let new_decoration = data.decoration.take();
                 for chunk in data.chunks {
                     let new_pos = ChunkPos::new(data.x + dx, data.z + dy);
                     match chunk {
@@ -1264,6 +1406,39 @@ impl GenerationSchedule {
                         dy = 0;
                         dx += 1;
                     }
+                }
+
+                if let Some(decoration) = new_decoration
+                    && let Some(holder) = self.chunk_map.get_mut(&pos)
+                {
+                    holder.decoration = Some(decoration);
+                }
+                if std::env::var_os("PUMPKIN_TRACE_DECORATION_MEM").is_some() {
+                    let (n, bytes, cells) = self.chunk_map.values().filter_map(|h| h.decoration.as_ref()).fold(
+                        (0usize, 0usize, 0usize),
+                        |(n, b, c), d| (n + 1, b + d.heap_bytes(), c + d.targets.iter().map(|t| t.blocks.len()).sum::<usize>()),
+                    );
+                    eprintln!(
+                        "decoration mem: holders {} with decoration {} ({} cells, {} KB)",
+                        self.chunk_map.len(),
+                        n,
+                        cells,
+                        bytes / 1024
+                    );
+                }
+                if self
+                    .chunk_map
+                    .get(&pos)
+                    .is_some_and(|h| h.current_stage == StagedChunkEnum::Refine)
+                {
+                    self.release_first_pass(pos);
+                }
+                if self
+                    .chunk_map
+                    .get(&pos)
+                    .is_some_and(|h| h.current_stage == StagedChunkEnum::Features)
+                {
+                    self.release_decorations(pos);
                 }
 
                 // Neighbor chunks returned to holders — unblock waiting tasks
@@ -1585,6 +1760,29 @@ impl GenerationSchedule {
                             node.pos.y - write_radius,
                             write_radius << 1 | 1,
                         );
+                        cache.second_pass = level.decoration_passes >= 2;
+
+                        if node.stage == StagedChunkEnum::Full {
+                            // vanilla's `biomes` status: the block resolution biomes come from the noise cells of the
+                            // 3x3 area, whatever else is loaded, so the saved biomes never depend on loading order
+                            let mut neighborhood =
+                                SurfaceBiomeNeighborhood::new(node.pos.x, node.pos.y);
+                            let mut complete = true;
+                            for dx in -1..=1 {
+                                for dz in -1..=1 {
+                                    let chunk = self
+                                        .chunk_map
+                                        .get(&node.pos.add_raw(dx, dz))
+                                        .and_then(|holder| holder.chunk.as_ref());
+                                    complete &= chunk.is_some_and(|c| neighborhood.push_chunk(c));
+                                }
+                            }
+                            if complete {
+                                cache.set_surface_biomes(neighborhood);
+                            } else if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some() {
+                                eprintln!("decoration trace: block biomes of {:?} cannot be baked from its 3x3 area", node.pos);
+                            }
+                        }
 
                         if node.stage == StagedChunkEnum::Surface {
                             let mut neighborhood =
@@ -1608,6 +1806,53 @@ impl GenerationSchedule {
                             cache.set_surface_biomes(neighborhood);
                         }
 
+                        if matches!(node.stage, StagedChunkEnum::Decorate | StagedChunkEnum::Refine) {
+                            // The features read the carved 3x3 area: private copies of the neighbours (their blocks
+                            // are shared copy-on-write), so no neighbour is held while this runs.
+                            let mut neighbours: [Option<Chunk>; 9] = std::array::from_fn(|_| None);
+                            for dx in -1..=1 {
+                                for dz in -1..=1 {
+                                    if dx == 0 && dz == 0 {
+                                        continue;
+                                    }
+                                    let holder = self
+                                        .chunk_map
+                                        .get(&node.pos.add_raw(dx, dz))
+                                        .expect("decoration neighbour holder exists");
+                                    let chunk = holder
+                                        .chunk
+                                        .as_ref()
+                                        .expect("decoration neighbour is available");
+                                    neighbours[((dx + 1) * 3 + dz + 1) as usize] =
+                                        Some(snapshot_chunk(chunk));
+                                }
+                            }
+                            cache.set_decorate_neighbours(Box::new(neighbours));
+                        }
+
+                        if matches!(node.stage, StagedChunkEnum::Refine | StagedChunkEnum::Features) {
+                            for dx in -1..=1 {
+                                for dz in -1..=1 {
+                                    if let Some(decoration) = self
+                                        .chunk_map
+                                        .get(&node.pos.add_raw(dx, dz))
+                                        .and_then(|holder| holder.decoration.as_ref())
+                                    {
+                                        cache.decoration_sources.push(decoration.clone());
+                                    } else if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some() {
+                                        let n = self.chunk_map.get(&node.pos.add_raw(dx, dz));
+                                        eprintln!(
+                                            "decoration trace: merge of {:?} has no decoration of {:?} (holder {}, stage {:?})",
+                                            node.pos,
+                                            node.pos.add_raw(dx, dz),
+                                            n.is_some(),
+                                            n.map(|h| h.current_stage),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+
                         let occupy = self.graph.nodes.insert(Node::new(
                             ChunkPos::new(i32::MAX, i32::MAX),
                             StagedChunkEnum::None,
@@ -1619,7 +1864,13 @@ impl GenerationSchedule {
                                 let holder =
                                     self.chunk_map.get_mut(&new_pos).expect("holder exists");
                                 let mut tmp = None;
-                                swap(&mut tmp, &mut holder.chunk);
+                                if matches!(node.stage, StagedChunkEnum::Decorate | StagedChunkEnum::Refine) {
+                                    // the chunk stays in its holder (neighbours read it while this task runs); the
+                                    // copy that comes back replaces it
+                                    tmp = holder.chunk.as_ref().map(snapshot_chunk);
+                                } else {
+                                    swap(&mut tmp, &mut holder.chunk);
+                                }
                                 let Some(tmp) = tmp else {
                                     panic!(
                                         "Missing chunk for position {:?} while processing generation task for {:?} stage {:?}",

@@ -5,6 +5,7 @@ pub mod blender;
 pub mod block_predicate;
 pub mod block_state_provider;
 pub mod carver;
+pub mod decoration;
 pub mod feature;
 pub mod feature_order;
 pub mod generator;

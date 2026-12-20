@@ -238,12 +238,16 @@ def section_blocks(sec):
 
 
 def section_biomes(sec):
+    """Biome of every cell of a section: 4096 block resolution entries (26.4 `biomes`) or 64 quart cells (older files and
+    `noise_biomes`), in the order the file stores them."""
     bm = sec.get("biomes")
     if not bm: return None
     pal = bm["palette"]
-    if len(pal) == 1: return pal * 64
-    bits = (len(pal) - 1).bit_length()
-    idx = unpack(bm["data"], bits, 64)
+    bits = max(1, (len(pal) - 1).bit_length())
+    data = bm.get("data")
+    count = 4096 if data is not None and len(data) > -(-64 // (64 // bits)) else 64
+    if len(pal) == 1: return pal * count
+    idx = unpack(data, bits, count)
     return [pal[i] for i in idx]
 
 

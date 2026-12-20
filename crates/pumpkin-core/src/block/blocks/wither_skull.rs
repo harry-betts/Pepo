@@ -147,10 +147,12 @@ impl BlockBehaviour for WitherSkeletonSkullBlock {
 
     fn player_placed(&self, args: PlayerPlacedArgs<'_>) {
         if check_spawn(args.world, args.position) {
-            args.player.trigger_advancement(
+            args.player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::SummonedEntity {
                     entity_type: "minecraft:wither".to_string(),
                 },
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .latest_of_type("entity", args.world, "minecraft:wither"),
             );
         }
     }

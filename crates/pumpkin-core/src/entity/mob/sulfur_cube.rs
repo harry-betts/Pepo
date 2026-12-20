@@ -1165,10 +1165,16 @@ impl Mob for SulfurCubeEntity {
                 self.shear();
                 world.emit_game_event(GameEvent::Shear.name(), entity.pos.load());
                 let _ = player.damage_item_stack(item_stack, 1);
-                player.trigger_advancement(AdvancementTrigger::PlayerShearedEquipment {
-                    entity_type: "minecraft:sulfur_cube".to_string(),
-                    item_id: format!("minecraft:{}", sheared_item.item.registry_key),
-                });
+                player.trigger_advancement_with(
+                    AdvancementTrigger::PlayerShearedEquipment {
+                        entity_type: "minecraft:sulfur_cube".to_string(),
+                        item_id: format!("minecraft:{}", sheared_item.item.registry_key),
+                    },
+                    // vanilla `PlayerShearedEquipmentTrigger`: the sheared `item` and the sheared `entity`
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .item("item", sheared_item.clone())
+                        .entity_by_id("entity", &world, entity.entity_id),
+                );
                 return true;
             }
 

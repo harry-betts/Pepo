@@ -100,7 +100,7 @@ impl RangedCrossbowAttackGoal {
 
         if let Some(ref item) = weapon_opt {
             arrow.set_pierce_level(
-                crate::enchantment::EnchantmentHelper::process_projectile_piercing(item, 0),
+                crate::enchantment::EnchantmentHelper::process_projectile_piercing(item, &projectile, 0),
             );
         }
         arrow.apply_on_projectile_spawned(&projectile);

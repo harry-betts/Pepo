@@ -68,6 +68,25 @@ for cx in range(rect[0], rect[2] + 1):
                     unstable_cells += 1
                 else:
                     hard.append((cx * 16 + i % 16, y * 16 + i // 256, cz * 16 + (i // 16) % 16, bv, bp))
+def pair_diff(x, y):
+    """Block differences between two worlds over the requested rectangle (sections present on both sides)."""
+    n = 0
+    for cx in range(rect[0], rect[2] + 1):
+        for cz in range(rect[1], rect[3] + 1):
+            if (cx, cz) not in x or (cz and False) or (cx, cz) not in y: continue
+            sx, sy = secs(x[(cx, cz)]), secs(y[(cx, cz)])
+            for yy in sx:
+                if yy in sy and sx[yy] != sy[yy]:
+                    n += sum(1 for i in range(4096) if sx[yy][i] != sy[yy][i])
+    return n
+
+print("pairwise block differences (whole rectangle):")
+for i in range(len(V)):
+    for j in range(i + 1, len(V)): print(f"   vanilla run{i} vs run{j}: {pair_diff(V[i], V[j])}")
+for k, order in enumerate(a.orders.split(",")):
+    for j in range(len(V)): print(f"   pumpkin {order} vs vanilla run{j}: {pair_diff(P[k], V[j])}")
+for i in range(len(P)):
+    for j in range(i + 1, len(P)): print(f"   pumpkin {a.orders.split(',')[i]} vs {a.orders.split(',')[j]}: {pair_diff(P[i], P[j])}")
 print(f"{a.dimension} seed={a.seed} rect={rect}: vanilla runs={len(V)} pumpkin orders={a.orders}")
 print(f"raw diffs (run0 vs run0): {raw}; order-unstable: {unstable_cells}; HARD diffs: {len(hard)}")
 cnt = collections.Counter((b[10:], c[10:]) for _, _, _, b, c in hard)

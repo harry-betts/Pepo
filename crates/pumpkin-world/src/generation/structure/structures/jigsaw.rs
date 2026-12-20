@@ -326,7 +326,8 @@ impl PoolElementKind {
                 |t| Some(t.size.y),
             ),
             Self::List(elements) => elements.iter().filter_map(Self::get_y_size).max(),
-            Self::Feature(_) => Some(1),
+            // vanilla `FeaturePoolElement.getSize` is `Vec3i.ZERO`
+            Self::Feature(_) => Some(0),
             Self::Empty => None,
         }
     }

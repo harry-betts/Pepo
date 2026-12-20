@@ -546,22 +546,12 @@ impl EntityBase for ArrowEntity {
         if let Some(damage) = nbt.get_double("damage") {
             self.set_base_damage(damage);
         }
-        // Vanilla keeps the firing weapon (`weapon`) and applies its Power / Punch effects when the arrow
-        // hits (`AbstractArrow.onHitEntity`). Pumpkin applies them to the stored values when it is loaded,
-        // so arrows summoned or loaded with a `weapon` behave like arrows shot with it.
-        // `weapon` is not written back, so the modifiers are never applied twice.
+        // Vanilla keeps the firing weapon (`weapon`); its Power / Punch effects are applied when the arrow hits
+        // (`AbstractArrow.onHitEntity`), so an arrow summoned or loaded with a `weapon` behaves like one shot with it.
         if let Some(weapon) = nbt
             .get_compound("weapon")
             .and_then(ItemStack::read_item_stack)
         {
-            self.set_base_damage(crate::enchantment::EnchantmentHelper::modify_damage(
-                &weapon,
-                self.get_base_damage(),
-            ));
-            self.punch_level.store(
-                crate::enchantment::EnchantmentHelper::modify_knockback(&weapon, 0.0) as u8,
-                Ordering::Relaxed,
-            );
             *self
                 .weapon
                 .write()
@@ -1070,6 +1060,19 @@ impl EntityBase for ArrowEntity {
                         .on_projectile_hit(block, &world, self, &pos, state, &hit_pos, &server);
                 }
 
+                // vanilla `AbstractArrow.onHitBlock` -> `EnchantmentHelper.onHitBlock`: the weapon's `hit_block` effects
+                if let Some(weapon) = self.get_weapon_item().filter(ItemStack::has_enchantments) {
+                    let owner = self.owner.get(&world);
+                    crate::enchantment::engine::on_hit_block(
+                        &weapon,
+                        entity,
+                        Some(self),
+                        owner.as_deref(),
+                        hit_pos,
+                        state,
+                    );
+                }
+
                 // Stop the arrow with slight position offset backwards
                 // vanilla steps back by `Math.signum` of the motion on every axis (`signum(0.0)` is 0.0 in Java)
                 let velocity = entity.velocity.load();
@@ -1114,7 +1117,24 @@ impl EntityBase for ArrowEntity {
                 // Calculate damage
                 let velocity = entity.velocity.load();
                 let power = velocity.length();
-                let mut damage = (power * self.get_base_damage()).ceil() as i32;
+                let owner_entity = self.owner.get(&world);
+                // vanilla `AbstractArrow.onHitEntity`: the firing weapon's `damage` and `knockback` effects see the victim
+                let weapon = self.get_weapon_item().filter(ItemStack::has_enchantments);
+                let hit_ctx = crate::enchantment::engine::DamageCtx {
+                    victim: target.as_ref(),
+                    // Like vanilla, an ownerless arrow is its own cause.
+                    attacker: Some(owner_entity.as_deref().unwrap_or(self)),
+                    direct: Some(self),
+                    damage_type: DamageType::ARROW,
+                };
+                let base_damage = weapon.as_ref().map_or(self.get_base_damage(), |weapon| {
+                    f64::from(crate::enchantment::engine::modify_damage(
+                        weapon,
+                        &hit_ctx,
+                        self.get_base_damage() as f32,
+                    ))
+                });
+                let mut damage = (power * base_damage).ceil() as i32;
 
                 // Apply critical hit bonus
                 if self.is_critical.load(Ordering::Relaxed) {
@@ -1130,11 +1150,12 @@ impl EntityBase for ArrowEntity {
                     target.get_entity().set_on_fire_for(5.0);
                 }
 
-                let punch = self.punch_level.load(Ordering::Relaxed);
+                let punch = f32::from(self.punch_level.load(Ordering::Relaxed))
+                    + weapon.as_ref().map_or(0.0, |weapon| {
+                        crate::enchantment::engine::modify_knockback(weapon, &hit_ctx, 0.0)
+                    });
                 let is_spectral = entity.entity_type.id == EntityType::SPECTRAL_ARROW.id;
                 let pierce = self.pierce_level.load(Ordering::Relaxed);
-
-                let owner_entity = self.owner.get(&world);
 
                 // vanilla `AbstractArrow.onHitEntity`: a piercing arrow remembers up to `pierceLevel + 1` entities; the hit on one more
                 // discards the arrow before any damage
@@ -1168,11 +1189,8 @@ impl EntityBase for ArrowEntity {
                     Some(owner_entity.as_deref().unwrap_or(self)),
                 );
 
-                if damage_succeeded
-                    && let (Some(victim), Some(shooter)) =
-                        (target.get_living_entity(), owner_entity.as_deref())
-                {
-                    victim.do_post_attack_thorns(target.as_ref(), shooter);
+                if damage_succeeded && target.get_living_entity().is_some() {
+                    crate::enchantment::engine::do_post_attack_effects(&hit_ctx, weapon.as_ref());
                 }
                 if damage_succeeded {
                     self.record_killed_by_arrow(&world, target.as_ref(), pierce);
@@ -1216,7 +1234,7 @@ impl EntityBase for ArrowEntity {
                     if pierce == 0 && !is_enderman {
                         living.add_stuck_arrow();
                     }
-                    if punch > 0 {
+                    if punch > 0.0 {
                         let norm = Vector3::new(velocity.x, 0.0, velocity.z).normalize();
                         let push_scale = f64::from(punch) * 0.6;
                         target.get_entity().velocity.store(

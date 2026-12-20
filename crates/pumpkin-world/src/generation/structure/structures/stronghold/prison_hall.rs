@@ -24,7 +24,7 @@ use crate::{
 use crate::world::WorldPortalExt;
 
 pub struct PrisonHallPiece {
-    piece: StrongholdPiece,
+    pub(crate) piece: StrongholdPiece,
 }
 
 impl PrisonHallPiece {

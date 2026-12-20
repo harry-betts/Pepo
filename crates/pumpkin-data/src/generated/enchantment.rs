@@ -116,6 +116,12 @@ pub enum EnchantmentEntityEffect {
     PlaySound {
         sound: &'static str,
     },
+    #[doc = r" `minecraft:play_sound` as a data pack writes it: a sound list indexed by the enchantment level, with the volume and pitch providers."]
+    PlaySoundList {
+        sounds: &'static [&'static str],
+        volume: pumpkin_util::math::float_provider::FloatProvider,
+        pitch: pumpkin_util::math::float_provider::FloatProvider,
+    },
     ReplaceBlock {
         offset_x: i32,
         offset_y: i32,

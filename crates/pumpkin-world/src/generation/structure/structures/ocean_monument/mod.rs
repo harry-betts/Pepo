@@ -140,7 +140,7 @@ impl StructureGenerator for OceanMonumentGenerator {
     }
 }
 
-struct MonumentBuilding {
+pub(crate) struct MonumentBuilding {
     base: MonumentPiece,
     graph: RoomGraph,
     children: Vec<RoomPiece>,

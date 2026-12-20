@@ -717,38 +717,12 @@ impl LivingEntity {
 
     /// Triggers location-based enchantment effects (e.g. Frost Walker) when the entity's block position changes.
     pub fn on_changed_block(&self, caller: &dyn EntityBase, pos: BlockPos) {
-        let pos_f64 = self.entity.pos.load();
-        if let Some(player) = caller.get_player() {
-            let boots = player.inventory.get_slot(36);
-            if !boots.is_empty() {
-                crate::enchantment::EnchantmentHelper::on_location_changed(
-                    &self.entity,
-                    &boots,
-                    pos_f64,
-                );
-                let durability = self.run_location_changed_effects(&boots);
-                if durability > 0 {
-                    player.damage_item_in_slot(&EquipmentSlot::FEET, durability);
-                }
-            }
-        } else {
-            let boots = self
-                .entity_equipment
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(&EquipmentSlot::FEET);
-            if !boots.is_empty() {
-                crate::enchantment::EnchantmentHelper::on_location_changed(
-                    &self.entity,
-                    &boots,
-                    pos_f64,
-                );
-                // the soul speed modifiers; the boots' durability loss is a player-only side effect here
-                let _ = self.run_location_changed_effects(&boots);
-            }
-            if let Some(mob) = caller.get_mob() {
-                mob.on_changed_block(pos);
-            }
+        let stacks = crate::enchantment::engine::equipment_of(caller);
+        self.run_location_changed_effects_for_equipment(&stacks);
+        if caller.get_player().is_none()
+            && let Some(mob) = caller.get_mob()
+        {
+            mob.on_changed_block(pos);
         }
     }
 
@@ -772,21 +746,8 @@ impl LivingEntity {
         }
         self.apply_and_send_equipment_attribute_modifiers(equipment);
 
-        if equipment
-            .iter()
-            .any(|(slot, _)| *slot == EquipmentSlot::FEET)
-        {
-            let pos_f64 = self.entity.pos.load();
-            for (slot, stack) in equipment {
-                if *slot == EquipmentSlot::FEET && !stack.is_empty() {
-                    crate::enchantment::EnchantmentHelper::on_location_changed(
-                        &self.entity,
-                        stack,
-                        pos_f64,
-                    );
-                    let _ = self.run_location_changed_effects(stack);
-                }
-            }
+        for (slot, stack) in equipment {
+            self.run_location_changed_effects(slot, stack);
         }
 
         let equipment_java: Vec<(i8, ItemStackSerializer)> = equipment
@@ -1065,45 +1026,14 @@ impl LivingEntity {
         }
     }
 
-    /// The enchantments of `stack` (worn in `slot`) that have conditional effects in the `minecraft:location_changed` or
-    /// `minecraft:tick` list of their JSON, with their level.
-    fn conditional_enchantments(
-        stack: &ItemStack,
-        slot: &EquipmentSlot,
-        tick: bool,
-    ) -> Vec<(i32, std::sync::Arc<crate::enchantment::conditions::EnchantmentConditions>)> {
-        let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>() else {
-            return Vec::new();
-        };
-        enchantments
-            .enchantment
-            .iter()
-            .filter(|(enchantment, _)| {
-                enchantment
-                    .slots
-                    .iter()
-                    .any(|s| attribute_modifier_slot_matches(s, slot))
-            })
-            .filter_map(|(enchantment, level)| {
-                let conditions = crate::enchantment::conditions::conditions_of(enchantment)?;
-                let present = if tick {
-                    !conditions.tick.is_empty()
-                } else {
-                    !conditions.location_changed.is_empty()
-                };
-                present.then_some((*level, conditions))
-            })
-            .collect()
-    }
-
-    /// Vanilla `minecraft:tick` enchantment effects (soul speed's `soul` particle and `particle.soul_escape`) of the
-    /// boots worn: every entry of the enchantment JSON runs when its own `requirements` hold (vanilla `periodic_tick`,
-    /// on the ground, not flying, moved, on a `#soul_speed_blocks` block, `random_chance`), evaluated by the loot predicate
-    /// evaluator. Players and mobs wearing the boots (D117).
-    pub fn tick_soul_speed_effects(&self, boots: impl FnOnce() -> ItemStack) {
+    /// Vanilla `EnchantmentHelper.tickEffects`: the `minecraft:tick` effects of everything worn (soul speed's `soul` particle
+    /// and `particle.soul_escape`): an entry runs when its own `requirements` hold (`periodic_tick`, on the ground, not
+    /// flying, moved, on a `#soul_speed_blocks` block, `random_chance`), evaluated by the loot predicate evaluator.
+    /// Players and mobs (D117). `stacks` gives the equipment lazily: nearly every entity ends before it is asked.
+    pub fn tick_enchantment_effects(&self, stacks: impl FnOnce() -> Vec<(EquipmentSlot, ItemStack)>) {
         let pos = self.entity.pos.load();
         let prev = self.soul_prev_pos.swap(pos);
-        // the cheap check first: nearly every entity ends here (a `periodic_tick` period shared by all tick effects)
+        // the cheap check first: a `periodic_tick` period shared by all tick effects
         let period = crate::enchantment::conditions::tick_period();
         let tick_count = self.entity.tick_count.load(Ordering::Relaxed);
         // Pumpkin counts the tick before this runs, vanilla afterwards
@@ -1111,248 +1041,200 @@ impl LivingEntity {
         if period == 0 || vanilla_tick_count.rem_euclid(period as i32) != 0 {
             return;
         }
-        let boots = boots();
-        if boots.is_empty() {
+        let stacks = stacks();
+        if !stacks.iter().any(|(_, stack)| stack.has_enchantments()) {
             return;
         }
-        let candidates = Self::conditional_enchantments(&boots, &EquipmentSlot::FEET, true);
-        if candidates.is_empty() {
-            return;
-        }
-        let world = self.entity.world.load();
+        let world = self.entity.world.load_full();
         let Some(this) = world.get_entity_by_id(self.entity.entity_id) else {
             return;
         };
         let movement = pos - prev;
-        for (level, conditions) in candidates {
-            for entry in &conditions.tick {
-                let params = crate::world::loot::LootContextParameters {
-                    world: Some(&world),
-                    this_entity: Some(this.as_ref()),
-                    position: Some(pos),
-                    enchantment_level: Some(level),
-                    enchantment_active: Some(false),
-                    known_movement: Some(movement),
-                    known_tick_count: Some(vanilla_tick_count),
-                    ..Default::default()
-                };
-                if !entry.requirements.as_ref().is_none_or(|requirements| {
-                    crate::world::loot::evaluate_predicate_value(requirements, &params)
-                }) {
-                    continue;
+        for (slot, stack) in &stacks {
+            crate::enchantment::engine::for_item_in_slot(stack, slot, |_, level, compiled| {
+                for entry in &compiled.tick {
+                    let params = crate::world::loot::LootContextParameters {
+                        world: Some(&world),
+                        this_entity: Some(this.as_ref()),
+                        position: Some(pos),
+                        enchantment_level: Some(level),
+                        enchantment_active: Some(false),
+                        known_movement: Some(movement),
+                        known_tick_count: Some(vanilla_tick_count),
+                        ..Default::default()
+                    };
+                    if entry.matches(&params) {
+                        self.run_tick_effect(&world, this.as_ref(), slot, level, &entry.effect, movement);
+                    }
                 }
-                match entry.kind() {
-                    "spawn_particles" => self.run_spawn_particles_effect(&world, &entry.effect, movement),
-                    "play_sound" => self.run_play_sound_effect(&world, &entry.effect),
-                    _ => {}
-                }
-            }
+            });
         }
     }
 
-    /// Vanilla `SpawnParticlesEffect`: `horizontal_position` / `vertical_position` (`entity_position` or
-    /// `in_bounding_box`, with an `offset`), `horizontal_velocity` / `vertical_velocity` (`movement_scale` times the
-    /// movement plus `base`), `speed` and the `particle` (a `Particle` without options).
-    fn run_spawn_particles_effect(
+    fn run_tick_effect(
         &self,
-        world: &crate::world::World,
-        effect: &serde_json::Value,
+        world: &Arc<crate::world::World>,
+        this: &dyn EntityBase,
+        slot: &EquipmentSlot,
+        level: i32,
+        effect: &pumpkin_data::enchantment::EnchantmentEntityEffect,
         movement: Vector3<f64>,
     ) {
-        let name = effect
-            .pointer("/particle/type")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
-        let Some(particle) =
-            pumpkin_data::particle::Particle::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
-        else {
-            return;
-        };
-        let number = |value: Option<&serde_json::Value>, key: &str| {
-            value
-                .and_then(|v| v.get(key))
-                .and_then(serde_json::Value::as_f64)
-                .unwrap_or(0.0)
-        };
-        let pos = self.entity.pos.load();
-        let bbox = self.entity.bounding_box.load();
-        let source = |source: Option<&serde_json::Value>, center: f64, min: f64, max: f64| {
-            let offset = number(source, "offset");
-            let kind = source
-                .and_then(|s| s.get("type"))
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("entity_position");
-            if kind.strip_prefix("minecraft:").unwrap_or(kind) == "in_bounding_box" {
-                min + rand::random::<f64>() * (max - min) + offset
-            } else {
-                center + offset
-            }
-        };
-        let horizontal = effect.get("horizontal_position");
-        let vertical = effect.get("vertical_position");
-        let x = source(horizontal, pos.x, bbox.min.x, bbox.max.x);
-        let z = source(horizontal, pos.z, bbox.min.z, bbox.max.z);
-        let y = source(vertical, pos.y, bbox.min.y, bbox.max.y);
-        let horizontal_velocity = effect.get("horizontal_velocity");
-        let vertical_velocity = effect.get("vertical_velocity");
-        let scale_h = number(horizontal_velocity, "movement_scale");
-        let base_h = number(horizontal_velocity, "base");
-        let velocity = Vector3::new(
-            (movement.x * scale_h + base_h) as f32,
-            (movement.y * number(vertical_velocity, "movement_scale") + number(vertical_velocity, "base")) as f32,
-            (movement.z * scale_h + base_h) as f32,
-        );
-        let speed = effect
-            .get("speed")
-            .and_then(serde_json::Value::as_f64)
-            .unwrap_or(1.0) as f32;
-        world.spawn_particle(Vector3::new(x, y, z), velocity, speed, 0, particle);
-    }
-
-    /// Vanilla `PlaySound` effect: the `sound` at the entity with a `volume` and a `pitch` (a constant or a `uniform`
-    /// float provider).
-    fn run_play_sound_effect(&self, world: &crate::world::World, effect: &serde_json::Value) {
-        let name = effect
-            .get("sound")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
-        let Some(sound) =
-            pumpkin_data::sound::Sound::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
-        else {
-            return;
-        };
-        let provider = |value: Option<&serde_json::Value>, default: f32| -> f32 {
-            let Some(value) = value else { return default };
-            if let Some(number) = value.as_f64() {
-                return number as f32;
-            }
-            let min = value
-                .get("min_inclusive")
-                .and_then(serde_json::Value::as_f64)
-                .unwrap_or(0.0) as f32;
-            let max = value
-                .get("max_exclusive")
-                .and_then(serde_json::Value::as_f64)
-                .unwrap_or(f64::from(min)) as f32;
-            min + rand::random::<f32>() * (max - min)
-        };
-        let volume = provider(effect.get("volume"), 1.0);
-        let pitch = provider(effect.get("pitch"), 1.0);
-        world.play_sound_fine(
-            sound,
-            pumpkin_data::sound::SoundCategory::Players,
-            &self.entity.pos.load(),
-            volume,
-            pitch,
-        );
-    }
-
-    /// Vanilla `Enchantment.runLocationChangedEffects` for the enchantments of the boots whose JSON has a
-    /// `minecraft:location_changed` list (soul speed): an entry whose `requirements` hold starts its effect (a transient
-    /// attribute modifier with id `<effect id>/feet`, or `change_item_damage`), an entry whose requirements stopped
-    /// holding ends the modifiers it started. The requirements are evaluated by the loot predicate evaluator in a context
-    /// that knows the level and whether the effect is already in force (`enchantment_active_check`). Returns the
-    /// durability the boots lose.
-    pub fn run_location_changed_effects(&self, boots: &ItemStack) -> i32 {
-        if boots.is_empty() {
-            return 0;
-        }
-        let candidates = Self::conditional_enchantments(boots, &EquipmentSlot::FEET, false);
-        if candidates.is_empty() {
-            return 0;
-        }
-        let world = self.entity.world.load();
-        let Some(this) = world.get_entity_by_id(self.entity.entity_id) else {
-            return 0;
-        };
-        let slot = EquipmentSlot::FEET;
-        let mut durability = 0;
-        for (level, conditions) in candidates {
-            for entry in &conditions.location_changed {
-                match entry.kind() {
-                    "attribute" | "all_of" => {
-                        let resolved: Vec<(&'static Attributes, String, &serde_json::Value, ModifierOperation)> =
-                            attribute_effects_of(&entry.effect)
-                                .into_iter()
-                                .filter_map(|effect| {
-                                    let name = effect.get("attribute")?.as_str()?;
-                                    let name = name.strip_prefix("minecraft:").unwrap_or(name);
-                                    let attribute = Attributes::ALL.iter().find(|a| {
-                                        a.name.strip_prefix("minecraft:").unwrap_or(a.name) == name
-                                    })?;
-                                    let id = format!("{}/{}", effect.get("id")?.as_str()?, slot.to_name());
-                                    let operation = match effect
-                                        .get("operation")
-                                        .and_then(serde_json::Value::as_str)
-                                        .unwrap_or("add_value")
-                                    {
-                                        "add_multiplied_base" => ModifierOperation::MultiplyBase,
-                                        "add_multiplied_total" => ModifierOperation::MultiplyTotal,
-                                        _ => ModifierOperation::Add,
-                                    };
-                                    Some((attribute, id, effect.get("amount")?, operation))
-                                })
-                                .collect();
-                        if resolved.is_empty() {
-                            continue;
-                        }
-                        let active = {
-                            let attributes = self
-                                .attributes
-                                .read()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner);
-                            resolved.iter().any(|(attribute, id, _, _)| {
-                                attributes
-                                    .get(&attribute.id)
-                                    .is_some_and(|inst| inst.modifiers.iter().any(|m| &m.id == id))
-                            })
-                        };
-                        let holds = entry.matches(this.as_ref(), &world, level, active, None);
-                        let touched: Vec<Attributes> =
-                            resolved.iter().map(|(a, _, _, _)| (*a).clone()).collect();
-                        if holds && !active {
-                            for (attribute, id, amount, operation) in &resolved {
-                                let amount = f64::from(crate::world::loot::level_based_value(amount, level));
-                                self.update_attribute(attribute, |inst| {
-                                    inst.add_or_replace_modifier(Modifier {
-                                        id: id.clone(),
-                                        amount,
-                                        operation: *operation,
-                                    });
-                                });
-                            }
-                            {
-                                let mut map = self
-                                    .equipment_attribute_modifier_ids
-                                    .lock()
-                                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                                let entry = map.entry(slot.clone()).or_default();
-                                for (attribute, id, _, _) in &resolved {
-                                    entry.push((attribute.id, id.clone()));
-                                }
-                            }
-                            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
-                        } else if !holds && active {
-                            for (attribute, id, _, _) in &resolved {
-                                self.update_attribute(attribute, |inst| inst.remove_modifier(id));
-                            }
-                            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
-                        }
-                    }
-                    "change_item_damage" => {
-                        if entry.matches(this.as_ref(), &world, level, false, None) {
-                            let amount = entry
-                                .effect
-                                .get("amount")
-                                .map_or(0.0, |amount| crate::world::loot::level_based_value(amount, level));
-                            durability += amount.floor() as i32;
-                        }
-                    }
-                    _ => {}
+        use pumpkin_data::enchantment::EnchantmentEntityEffect as Effect;
+        match effect {
+            Effect::AllOf(effects) => {
+                for effect in *effects {
+                    self.run_tick_effect(world, this, slot, level, effect, movement);
                 }
             }
+            // the particle follows the entity's known movement (a player moves by client packets, not by velocity)
+            Effect::SpawnParticles {
+                particle,
+                horizontal_position,
+                vertical_position,
+                horizontal_velocity,
+                vertical_velocity,
+                speed,
+            } => {
+                let mut random = pumpkin_util::random::RandomGenerator::Xoroshiro(
+                    pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(pumpkin_util::random::get_seed()),
+                );
+                let pos = self.entity.pos.load();
+                let bbox = self.entity.bounding_box.load();
+                let width = (bbox.max.x - bbox.min.x) as f32;
+                let height = (bbox.max.y - bbox.min.y) as f32;
+                let x = horizontal_position.get_coordinate(pos.x, (bbox.min.x + bbox.max.x) / 2.0, width, &mut random);
+                let y = vertical_position.get_coordinate(pos.y, (bbox.min.y + bbox.max.y) / 2.0, height, &mut random);
+                let z = horizontal_position.get_coordinate(pos.z, (bbox.min.z + bbox.max.z) / 2.0, width, &mut random);
+                let velocity = Vector3::new(
+                    horizontal_velocity.get_velocity(movement.x, &mut random) as f32,
+                    vertical_velocity.get_velocity(movement.y, &mut random) as f32,
+                    horizontal_velocity.get_velocity(movement.z, &mut random) as f32,
+                );
+                world.spawn_particle(Vector3::new(x, y, z), velocity, speed.get(&mut random), 0, *particle);
+            }
+            other => crate::enchantment::engine::apply_effect(
+                other,
+                world,
+                level,
+                Some(crate::enchantment::engine::InUse { holder: this, slot: Some(slot) }),
+                &self.entity,
+                self.entity.pos.load(),
+            ),
         }
-        durability
+    }
+
+    /// Vanilla `EnchantmentHelper.runLocationChangedEffects(level, entity)`: every worn item.
+    pub fn run_location_changed_effects_for_equipment(&self, stacks: &[(EquipmentSlot, ItemStack)]) {
+        for (slot, stack) in stacks {
+            self.run_location_changed_effects(slot, stack);
+        }
+    }
+
+    /// Vanilla `Enchantment.runLocationChangedEffects` for the enchantments of one worn stack: an entry whose `requirements`
+    /// hold starts its effect (a transient attribute modifier with id `<effect id>/<slot>`), an entry whose requirements stopped
+    /// holding ends the modifiers it started; the other effects (frost walker's `replace_disk`, `change_item_damage`, ...)
+    /// run on every change of the block position while they hold. The requirements see the level and whether the effect
+    /// is already in force (`enchantment_active_check`).
+    pub fn run_location_changed_effects(&self, slot: &EquipmentSlot, stack: &ItemStack) {
+        if stack.is_empty() || !stack.has_enchantments() {
+            return;
+        }
+        let world = self.entity.world.load_full();
+        let Some(this) = world.get_entity_by_id(self.entity.entity_id) else {
+            return;
+        };
+        crate::enchantment::engine::for_item_in_slot(stack, slot, |_, level, compiled| {
+            for entry in &compiled.location_changed {
+                self.run_location_entry(&world, this.as_ref(), slot, level, entry);
+            }
+        });
+    }
+
+    fn run_location_entry(
+        &self,
+        world: &Arc<crate::world::World>,
+        this: &dyn EntityBase,
+        slot: &EquipmentSlot,
+        level: i32,
+        entry: &crate::enchantment::engine::Cond<pumpkin_data::enchantment::EnchantmentEntityEffect>,
+    ) {
+        let mut attribute_effects = Vec::new();
+        let mut other_effects = Vec::new();
+        split_location_effect(&entry.effect, &mut attribute_effects, &mut other_effects);
+        let resolved: Vec<(&'static Attributes, String, &pumpkin_data::enchantment::EnchantmentAttributeEffect, ModifierOperation)> =
+            attribute_effects
+                .into_iter()
+                .filter_map(|effect| {
+                    let attribute = enchantment_attribute(effect)?;
+                    let id = format!("{}/{}", effect.id, slot.to_name());
+                    let operation = enchantment_operation(effect.operation);
+                    Some((attribute, id, effect, operation))
+                })
+                .collect();
+        let active = !resolved.is_empty() && {
+            let attributes = self
+                .attributes
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            resolved.iter().any(|(attribute, id, _, _)| {
+                attributes
+                    .get(&attribute.id)
+                    .is_some_and(|inst| inst.modifiers.iter().any(|m| &m.id == id))
+            })
+        };
+        let params = crate::world::loot::LootContextParameters {
+            world: Some(world),
+            this_entity: Some(this),
+            position: Some(self.entity.pos.load()),
+            enchantment_level: Some(level),
+            enchantment_active: Some(active),
+            ..Default::default()
+        };
+        let holds = entry.matches(&params);
+        if !resolved.is_empty() {
+            let touched: Vec<Attributes> = resolved.iter().map(|(a, _, _, _)| (*a).clone()).collect();
+            if holds && !active {
+                for (attribute, id, effect, operation) in &resolved {
+                    let amount = f64::from(effect.amount.calculate(level));
+                    self.update_attribute(attribute, |inst| {
+                        inst.add_or_replace_modifier(Modifier {
+                            id: id.clone(),
+                            amount,
+                            operation: *operation,
+                        });
+                    });
+                }
+                {
+                    let mut map = self
+                        .equipment_attribute_modifier_ids
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let ids = map.entry(slot.clone()).or_default();
+                    for (attribute, id, _, _) in &resolved {
+                        ids.push((attribute.id, id.clone()));
+                    }
+                }
+                crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+            } else if !holds && active {
+                for (attribute, id, _, _) in &resolved {
+                    self.update_attribute(attribute, |inst| inst.remove_modifier(id));
+                }
+                crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+            }
+        }
+        if holds {
+            for effect in other_effects {
+                crate::enchantment::engine::apply_effect(
+                    effect,
+                    world,
+                    level,
+                    Some(crate::enchantment::engine::InUse { holder: this, slot: Some(slot) }),
+                    &self.entity,
+                    self.entity.pos.load(),
+                );
+            }
+        }
     }
 
     /// Vanilla `Enchantment.EnchantmentAttributeEffect` (the `minecraft:attributes` enchantment effect component) for the
@@ -1415,19 +1297,24 @@ impl LivingEntity {
         let Some(player) = owner.get_player() else {
             return;
         };
-        let item_id = item
+        let picked_up = item
             .get_item_stack()
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .item
-            .registry_key
-            .to_string();
-        player.trigger_advancement(crate::entity::player::advancement::trigger::AdvancementTrigger::ThrownItemPickedUpByEntity {
-            entity_type: format!("minecraft:{}", self.entity.entity_type.resource_name),
-            item_id,
-            is_baby: self.is_baby(),
-            player_wearing_safe_armor: crate::entity::mob::piglin_ai::PiglinAi::is_wearing_safe_armor(&player.living_entity),
-        });
+            .clone();
+        let item_id = picked_up.item.registry_key.to_string();
+        // vanilla `PickedUpItemTrigger.trigger(player, stack, entity)`: the `item` and the `entity` that picked it up
+        player.trigger_advancement_with(
+            crate::entity::player::advancement::trigger::AdvancementTrigger::ThrownItemPickedUpByEntity {
+                entity_type: format!("minecraft:{}", self.entity.entity_type.resource_name),
+                item_id,
+                is_baby: self.is_baby(),
+                player_wearing_safe_armor: crate::entity::mob::piglin_ai::PiglinAi::is_wearing_safe_armor(&player.living_entity),
+            },
+            crate::entity::player::advancement::context::TriggerContext::complete()
+                .item("item", picked_up)
+                .entity_by_id("entity", &self.entity.world.load(), self.entity.entity_id),
+        );
     }
 
     /// Picks up an item entity or XP orb.
@@ -3569,7 +3456,6 @@ impl LivingEntity {
                 );
             }
             world.send_entity_status(&self.entity, EntityStatus::Death, ActorEventID::Death);
-            let looting_level;
             let tool = if let Some(cause_ent) = cause {
                 if let Some(player) = cause_ent
                     .cast_any()
@@ -3578,16 +3464,11 @@ impl LivingEntity {
                     let hand_stack = player
                         .inventory()
                         .get_stack_in_hand(pumpkin_util::Hand::Right);
-                    looting_level = hand_stack
-                        .get_enchantment_level(&Enchantment::LOOTING)
-                        .max(0) as u32;
                     (!hand_stack.is_empty()).then(|| hand_stack.clone())
                 } else {
-                    looting_level = 0;
                     None
                 }
             } else {
-                looting_level = 0;
                 None
             };
 
@@ -3636,7 +3517,13 @@ impl LivingEntity {
                         && world.level_info.load().game_rules.mob_drops
                         && dyn_self.should_drop_experience()))
             {
-                let amount = dyn_self.get_experience_reward(killer);
+                let mut amount = dyn_self.get_experience_reward(killer);
+                // vanilla `ExperienceOrb.award(.., EnchantmentHelper.processMobExperience(level, killer, victim, xp))`
+                if amount > 0
+                    && let Some(killer) = killer
+                {
+                    amount = crate::enchantment::engine::process_mob_experience(killer, &*dyn_self, amount as f32).max(0.0) as u32;
+                }
                 if amount > 0 {
                     ExperienceOrbEntity::spawn(&world, self.entity.pos.load(), amount);
                 }
@@ -3648,7 +3535,7 @@ impl LivingEntity {
             // keepInventory is off (done in `Player::handle_killed`); the mob drop chances must not touch a player's
             // armor (with keepInventory a chestplate was lost 8.5% of the deaths).
             if should_drop_loot && dyn_self.get_player().is_none() {
-                self.drop_equipment(looting_level, has_player_kill);
+                self.drop_equipment(&*dyn_self, damage_type, cause, source, has_player_kill);
             }
             if perished && let Some(mob) = dyn_self.get_mob() {
                 mob.drop_inventory();
@@ -3694,7 +3581,14 @@ impl LivingEntity {
         }
     }
 
-    fn drop_equipment(&self, looting_level: u32, killed_by_player: bool) {
+    fn drop_equipment(
+        &self,
+        dyn_self: &dyn EntityBase,
+        damage_type: DamageType,
+        attacker: Option<&dyn EntityBase>,
+        direct: Option<&dyn EntityBase>,
+        killed_by_player: bool,
+    ) {
         let world = self.entity.world.load();
         let block_pos = self.entity.block_pos.load();
 
@@ -3724,9 +3618,19 @@ impl LivingEntity {
             if !killed_by_player && !preserved {
                 continue;
             }
-            // Vanilla approximation: EnchantmentHelper.processEquipmentDropChance
-            // adds lootingLevel * 0.01 to the per-slot equipment drop chance.
-            chance += looting_level as f32 * 0.01;
+            // vanilla `EnchantmentHelper.processEquipmentDropChance`: the `equipment_drops` effects of the victim's and
+            // the attacker's equipment (Looting adds 0.01 per level)
+            if !preserved {
+                chance = crate::enchantment::engine::process_equipment_drop_chance(
+                    &crate::enchantment::engine::DamageCtx {
+                        victim: dyn_self,
+                        attacker,
+                        direct,
+                        damage_type,
+                    },
+                    chance,
+                );
+            }
             chance = chance.min(1.0);
             if !preserved && rand::random::<f32>() >= chance {
                 continue;
@@ -3937,11 +3841,28 @@ impl LivingEntity {
                     .get(&EquipmentSlot::HEAD)
                     .cloned()
                     .unwrap_or_else(|| ItemStack::EMPTY.clone());
-                killer_player.trigger_advancement(
+                // vanilla `KilledTrigger`: `entity` (the victim) and `killing_blow` (the last damage source)
+                let mut context = crate::entity::player::advancement::context::TriggerContext::complete()
+                    .entity_of("entity", dyn_self);
+                if let Some((damage_type, _)) = self.get_last_damage_source() {
+                    context = context.damage(
+                        "killing_blow",
+                        crate::entity::player::advancement::context::DamageSlot::new(
+                            damage_type,
+                            cause,
+                            cause,
+                            0.0,
+                            0.0,
+                            false,
+                        ),
+                    );
+                }
+                killer_player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerKilledEntity {
                         entity_type_resource: criterion_key,
                         head_item: Some(crate::entity::player::advancement::trigger::HeadItem(head_item)),
                     },
+                    context,
                 );
 
                 if resource_name == "skeleton" {
@@ -4072,10 +3993,12 @@ impl LivingEntity {
                     Hand::Left => EquipmentSlot::OFF_HAND,
                 };
                 if let Some(player) = caller.get_player() {
-                    player.trigger_advancement(
+                    player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::UsedTotem {
                             item_id: item_key,
                         },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .item("item", stack_for_effects.clone()),
                     );
                     // the held slot of a player lives in the inventory (the equipment map only mirrors it)
                     player.inventory().set_stack_in_hand(hand, stack);
@@ -4177,22 +4100,36 @@ impl LivingEntity {
                 player.damage_item_in_slot(slot, durability_damage);
                 continue;
             }
-            let result = stack.damage_item(durability_damage);
-            if result == DamageResult::Untouched {
-                continue;
-            }
-            self.entity_equipment
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .put(slot, stack.clone());
-            self.send_equipment_changes(&[(slot.clone(), stack)]);
-            if result == DamageResult::Broken {
-                self.entity.world.load().send_entity_status(
-                    &self.entity,
-                    super::equipment_break_status(slot),
-                    ActorEventID::None,
-                );
-            }
+            self.damage_item_in_equipment_slot(slot, durability_damage);
+        }
+    }
+
+    /// Damages the stack in an equipment slot of a non-player entity (vanilla `ItemStack.hurtAndBreak` with the slot's
+    /// equipment sync and break status).
+    pub fn damage_item_in_equipment_slot(&self, slot: &EquipmentSlot, amount: i32) {
+        let mut stack = self
+            .entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(slot);
+        if stack.is_empty() || !stack.is_damageable() {
+            return;
+        }
+        let result = stack.damage_item(amount);
+        if result == DamageResult::Untouched {
+            return;
+        }
+        self.entity_equipment
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .put(slot, stack.clone());
+        self.send_equipment_changes(&[(slot.clone(), stack)]);
+        if result == DamageResult::Broken {
+            self.entity.world.load().send_entity_status(
+                &self.entity,
+                super::equipment_break_status(slot),
+                ActorEventID::None,
+            );
         }
     }
 
@@ -4651,6 +4588,7 @@ impl LivingEntity {
         damage: f32,
         damage_type: &DamageType,
         attacker: Option<&dyn EntityBase>,
+        direct: Option<&dyn EntityBase>,
     ) -> f32 {
         if damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_ARMOR) {
             return damage;
@@ -4665,18 +4603,25 @@ impl LivingEntity {
         let armor = self.get_attribute_value(&Attributes::ARMOR).floor() as f32;
         let toughness = self.get_attribute_value(&Attributes::ARMOR_TOUGHNESS) as f32;
 
-        let breach_level = attacker
-            .and_then(|att| {
-                let player = att.get_player()?;
-                let hand_stack = player
-                    .inventory()
-                    .get_stack_in_hand(pumpkin_util::Hand::Right);
-                let level = hand_stack.get_enchantment_level(&Enchantment::BREACH);
-                (level > 0).then_some(level as u32)
-            })
-            .unwrap_or(0);
-
-        CombatRules::get_damage_after_absorb(damage, armor, toughness, breach_level)
+        // vanilla `getDamageAfterAbsorb(attacker, ..)`: the armor fraction goes through the `armor_effectiveness` effects of
+        // the attacker's weapon (Breach)
+        let weapon = attacker
+            .and_then(|att| att.get_living_entity().map(|living| living.held_item(att)))
+            .filter(|weapon| !weapon.is_empty() && weapon.has_enchantments());
+        CombatRules::get_damage_after_absorb(damage, armor, toughness, |fraction| match &weapon {
+            Some(weapon) => crate::enchantment::engine::modify_armor_effectiveness(
+                weapon,
+                &crate::enchantment::engine::DamageCtx {
+                    victim: caller,
+                    attacker,
+                    direct,
+                    damage_type: *damage_type,
+                },
+                fraction,
+            )
+            .clamp(0.0, 1.0),
+            None => fraction,
+        })
     }
 
     /// Calculates damage after magic/resistance/enchantment reduction, mirroring vanilla `LivingEntity.getDamageAfterMagicAbsorb`.
@@ -4686,6 +4631,7 @@ impl LivingEntity {
         damage_type: &DamageType,
         caller: &dyn EntityBase,
         cause: Option<&dyn EntityBase>,
+        direct: Option<&dyn EntityBase>,
     ) -> f32 {
         if damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_EFFECTS) {
             return damage;
@@ -4728,28 +4674,13 @@ impl LivingEntity {
             return damage;
         }
 
-        let mut epf = 0.0f32;
-        {
-            let equipment_lock = self
-                .entity_equipment
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for slot in [
-                EquipmentSlot::HEAD,
-                EquipmentSlot::CHEST,
-                EquipmentSlot::LEGS,
-                EquipmentSlot::FEET,
-            ] {
-                if let Some(stack) = equipment_lock.equipment.get(&slot)
-                    && !stack.is_empty()
-                    && let Some(enchantments) = stack.get_data_component::<EnchantmentsImpl>()
-                {
-                    for (enchantment, level) in enchantments.enchantment.iter() {
-                        enchantment.modify_damage_protection_against(*level, damage_type, &mut epf);
-                    }
-                }
-            }
-        }
+        // vanilla `EnchantmentHelper.getDamageProtection`: every worn item's `damage_protection` effects whose requirements hold
+        let epf = crate::enchantment::engine::damage_protection(&crate::enchantment::engine::DamageCtx {
+            victim: caller,
+            attacker: cause,
+            direct,
+            damage_type: *damage_type,
+        });
 
         if epf > 0.0 {
             damage = CombatRules::get_damage_after_magic_absorb(damage, epf);
@@ -4793,17 +4724,15 @@ impl LivingEntity {
             return false;
         }
 
-        // Vanilla `LivingEntity.isInvulnerableTo` -> `EnchantmentHelper.isImmuneToDamage`: Frost Walker's
-        // `damage_immunity` covers `burn_from_stepping` (magma blocks and campfires).
-        if damage_type.has_tag(&tag::DamageType::MINECRAFT_BURN_FROM_STEPPING)
-            && !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY)
-            && self
-                .entity_equipment
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(&EquipmentSlot::FEET)
-                .get_enchantment_level(&Enchantment::FROST_WALKER)
-                > 0
+        // Vanilla `LivingEntity.isInvulnerableTo` -> `EnchantmentHelper.isImmuneToDamage`: a worn enchantment's
+        // `damage_immunity` effect whose requirements hold (Frost Walker: `burn_from_stepping`)
+        if !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY)
+            && crate::enchantment::engine::is_immune_to_damage(&crate::enchantment::engine::DamageCtx {
+                victim: caller,
+                attacker: cause,
+                direct: source,
+                damage_type,
+            })
         {
             return false;
         }
@@ -5136,12 +5065,13 @@ impl LivingEntity {
 
         // Vanilla `actuallyHurt`: armor, then enchantments and effects
         let damage_after_armor =
-            self.get_damage_after_armor_absorb(caller, incoming, &damage_type, cause.or(source));
+            self.get_damage_after_armor_absorb(caller, incoming, &damage_type, cause.or(source), source);
         let effective_amount = self.get_damage_after_magic_absorb(
             damage_after_armor,
             &damage_type,
             caller,
             cause.or(source),
+            source,
         );
         let play_sound = took_full_damage && self.health.load() > effective_amount;
         let damage_amount = effective_amount.max(0.0);
@@ -5277,7 +5207,7 @@ impl LivingEntity {
         }
 
         if let Some(player) = caller.get_player() {
-            player.trigger_advancement(
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::EntityHurtPlayer {
                     amount: f64::from(amount),
                     context: Some(
@@ -5298,6 +5228,18 @@ impl LivingEntity {
                         },
                     ),
                 },
+                // vanilla `EntityHurtPlayerTrigger`: the `damage` predicate (dealt, taken, blocked, source, type)
+                crate::entity::player::advancement::context::TriggerContext::complete().damage(
+                    "damage",
+                    crate::entity::player::advancement::context::DamageSlot::new(
+                        damage_type,
+                        cause,
+                        source,
+                        f64::from(amount),
+                        f64::from(amount),
+                        false,
+                    ),
+                ),
             );
         }
 
@@ -5313,7 +5255,7 @@ impl LivingEntity {
                     e.get_entity().entity_id,
                 )
             };
-            attacker.trigger_advancement(
+            attacker.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntityBy {
                     dealt: f64::from(amount),
                     context: crate::entity::player::advancement::predicate::DamageContext {
@@ -5322,6 +5264,20 @@ impl LivingEntity {
                         direct_entity: source.map(entity_key),
                     },
                 },
+                // vanilla `PlayerHurtEntityTrigger`: `damage` and the hurt `entity`
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .entity_of("entity", caller)
+                    .damage(
+                        "damage",
+                        crate::entity::player::advancement::context::DamageSlot::new(
+                            damage_type,
+                            cause,
+                            source,
+                            f64::from(amount),
+                            f64::from(amount),
+                            false,
+                        ),
+                    ),
             );
         }
 
@@ -5687,12 +5643,7 @@ impl EntityBase for LivingEntity {
 
         self.tick_effects();
         if !is_player {
-            self.tick_soul_speed_effects(|| {
-                self.entity_equipment
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .get(&EquipmentSlot::FEET)
-            });
+            self.tick_enchantment_effects(|| self.snapshot_equipped_stacks());
         }
 
         let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
@@ -5713,11 +5664,13 @@ impl EntityBase for LivingEntity {
                     let looking_at = player
                         .get_target_entity(&player.world(), 128.0)
                         .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name));
-                    player.trigger_advancement(
+                    player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::UsingItem {
                             item_id: item.item.registry_key.to_string(),
                             looking_at,
                         },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .item("item", item.clone()),
                     );
                 }
             }
@@ -5837,10 +5790,12 @@ impl EntityBase for LivingEntity {
                             1,
                         );
                     }
-                    player.trigger_advancement(
+                    player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::ConsumeItem {
                             item_id: format!("minecraft:{}", item.item.registry_key),
                         },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .item("item", item.clone()),
                     );
                 }
                 self.apply_consumable_effects(caller, item);
@@ -6492,21 +6447,21 @@ pub(crate) fn attributes_by_id(id: u8) -> Option<&'static Attributes> {
     Attributes::ALL.iter().find(|attr| attr.id == id)
 }
 
-/// The `minecraft:attribute` effects of a location changed effect (itself one or an `all_of` of them).
-fn attribute_effects_of(effect: &serde_json::Value) -> Vec<&serde_json::Value> {
-    let kind = effect
-        .get("type")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
-    match kind.strip_prefix("minecraft:").unwrap_or(kind) {
-        "attribute" => vec![effect],
-        "all_of" => effect
-            .get("effects")
-            .and_then(serde_json::Value::as_array)
-            .map_or_else(Vec::new, |effects| {
-                effects.iter().flat_map(attribute_effects_of).collect()
-            }),
-        _ => Vec::new(),
+/// Splits a location changed effect (itself one or an `all_of`) into its attribute effects and the others.
+fn split_location_effect<'a>(
+    effect: &'a pumpkin_data::enchantment::EnchantmentEntityEffect,
+    attributes: &mut Vec<&'a pumpkin_data::enchantment::EnchantmentAttributeEffect>,
+    others: &mut Vec<&'a pumpkin_data::enchantment::EnchantmentEntityEffect>,
+) {
+    use pumpkin_data::enchantment::EnchantmentEntityEffect as Effect;
+    match effect {
+        Effect::Attribute(attribute) => attributes.push(attribute),
+        Effect::AllOf(effects) => {
+            for effect in *effects {
+                split_location_effect(effect, attributes, others);
+            }
+        }
+        other => others.push(other),
     }
 }
 
@@ -6700,24 +6655,19 @@ pub(crate) const fn bypasses_armor_durability(damage_type: &DamageType) -> bool 
 }
 
 pub(crate) fn prevents_armor_change(stack: &ItemStack) -> bool {
-    stack
-        .get_data_component::<EnchantmentsImpl>()
-        .is_some_and(|enchantments| {
-            enchantments
-                .enchantment
-                .iter()
-                .any(|(enchantment, level)| *level > 0 && enchantment.effects.prevent_armor_change)
-        })
+    let mut found = false;
+    crate::enchantment::engine::for_item(stack, |_, level, compiled| {
+        found |= level > 0 && compiled.prevent_armor_change;
+    });
+    found
 }
 
 pub(crate) fn prevents_equipment_drop(stack: &ItemStack) -> bool {
-    stack
-        .get_data_component::<EnchantmentsImpl>()
-        .is_some_and(|enchantments| {
-            enchantments.enchantment.iter().any(|(enchantment, level)| {
-                *level > 0 && enchantment.effects.prevent_equipment_drop
-            })
-        })
+    let mut found = false;
+    crate::enchantment::engine::for_item(stack, |_, level, compiled| {
+        found |= level > 0 && compiled.prevent_equipment_drop;
+    });
+    found
 }
 
 #[must_use]

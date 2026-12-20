@@ -117,6 +117,11 @@ pub struct ChunkSections {
     /// noise cells (a freshly generated chunk: the zoom of the cells is the biome); set when a save is loaded or
     /// `/fillbiome` changes single blocks. `biome_sections` always stays the noise cells (the generator reads them).
     pub block_biomes: RwLock<Option<Box<[SectionBiomePalette]>>>,
+    /// The noise cells of the chunk and one cell of margin around it (6 x 6 columns, `count * 4 + 2` rows) as they were
+    /// when the chunk was generated, kept until the block resolution biomes are made from them (when the chunk is
+    /// saved): a freshly generated chunk keeps 3.5 KB instead of its zoomed biomes, and the result does not depend on
+    /// which neighbours happen to be loaded at that time.
+    pub biome_halo: RwLock<Option<Box<[u8]>>>,
     pub min_y: i32,
 }
 
@@ -384,6 +389,7 @@ impl ChunkSections {
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_sections),
             block_biomes: RwLock::new(None),
+            biome_halo: RwLock::new(None),
             min_y,
         }
     }
@@ -411,6 +417,7 @@ impl ChunkSections {
             randomly_ticking_mask: std::sync::atomic::AtomicU32::new(randomly_ticking_mask),
             biome_sections: RwLock::new(biome_sections),
             block_biomes: RwLock::new(None),
+            biome_halo: RwLock::new(None),
             min_y,
         }
     }
@@ -648,6 +655,21 @@ impl ChunkSections {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(sections);
     }
 
+    pub fn set_biome_halo(&self, halo: Box<[u8]>) {
+        *self
+            .biome_halo
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(halo);
+    }
+
+    #[must_use]
+    pub fn take_biome_halo(&self) -> Option<Box<[u8]>> {
+        self.biome_halo
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+    }
+
     /// Whether the chunk holds block resolution biomes.
     #[must_use]
     pub fn has_block_biomes(&self) -> bool {
@@ -677,9 +699,13 @@ impl ChunkSections {
         {
             section.set(relative_x, relative_y, relative_z, biome_id);
         }
-        // a changed noise cell is zoomed again: the block resolution copy would be stale
+        // a changed noise cell is zoomed again: the block resolution copy and the margin cells would be stale
         *self
             .block_biomes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *self
+            .biome_halo
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }

@@ -19,6 +19,7 @@ mod components;
 mod functions;
 mod generation;
 mod numbers;
+#[cfg(test)]
 pub(crate) use numbers::level_based_value;
 mod predicates;
 mod raw;
@@ -981,6 +982,11 @@ fn shuffle_and_split_items(
 
 /// Vanilla `ItemPredicate.test` for a JSON predicate (container locks).
 #[must_use]
+/// A `DamageSourcePredicate` against the damage type and the attacker entities of `params`.
+pub fn damage_source_matches(predicate: &serde_json::Value, params: &LootContextParameters<'_>) -> bool {
+    predicates::matches_damage_source(predicate, params)
+}
+
 pub fn item_predicate_matches(stack: &ItemStack, predicate: &serde_json::Value) -> bool {
     predicates::item_matches(stack, predicate)
 }

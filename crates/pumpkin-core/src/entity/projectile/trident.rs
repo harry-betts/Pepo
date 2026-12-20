@@ -8,7 +8,6 @@ use crate::{
     server::Server,
 };
 use pumpkin_data::damage::DamageType;
-use pumpkin_data::tag::Taggable;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
@@ -154,20 +153,18 @@ impl TridentEntity {
         );
     }
 
-    /// Vanilla `EnchantmentHelper.getTridentReturnToOwnerAcceleration` (loyalty level).
+    /// Vanilla `EnchantmentHelper.getTridentReturnToOwnerAcceleration`: the `trident_return_acceleration` effects of the
+    /// trident's enchantments (Loyalty: its level).
     fn loyalty(&self) -> u32 {
-        self.item_stack
+        let stack = self
+            .item_stack
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
-            .map_or(0, |enchantments| {
-                enchantments
-                    .enchantment
-                    .iter()
-                    .filter(|(e, _)| **e == pumpkin_data::Enchantment::LOYALTY)
-                    .map(|(_, level)| (*level).max(0) as u32)
-                    .sum()
-            })
+            .clone();
+        if !stack.has_enchantments() {
+            return 0;
+        }
+        crate::enchantment::engine::trident_return_acceleration(&stack, self, 0.0).max(0.0) as u32
     }
 
     /// Vanilla `AbstractArrow` flag byte: only the no-physics bit matters for a trident.
@@ -177,38 +174,6 @@ impl TridentEntity {
             .set_synced_data(pumpkin_data::tracked_data::trident::ID_FLAGS, flags);
     }
 
-    /// Vanilla `Enchantments.CHANNELING`: during a thunderstorm a lightning bolt strikes at a position that sees the sky.
-    fn channel_lightning(&self, world: &Arc<crate::world::World>, position: Vector3<f64>, sky_pos: BlockPos) {
-        let channeling = self
-            .item_stack
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get_enchantment_level(&pumpkin_data::Enchantment::CHANNELING)
-            > 0;
-        if !channeling || !world.is_thundering() || !world.can_see_sky(&sky_pos) {
-            return;
-        }
-        let bolt = crate::entity::r#type::from_type(
-            &pumpkin_data::entity::EntityType::LIGHTNING_BOLT,
-            position,
-            world,
-            uuid::Uuid::new_v4(),
-        );
-        if let Some(lightning) = bolt
-            .cast_any()
-            .downcast_ref::<crate::entity::lightning::LightningBoltEntity>()
-        {
-            lightning.set_cause(self.owner.get_player(world).as_ref());
-        }
-        world.spawn_entity(bolt);
-        world.play_sound_raw(
-            Sound::ItemTridentThunder as u16,
-            SoundCategory::Neutral,
-            &position,
-            5.0,
-            1.0,
-        );
-    }
 
     /// Vanilla `ThrownTrident.tick` head: loyalty pulls the trident back to a valid owner.
     /// Returns false when the trident was discarded.
@@ -589,9 +554,25 @@ impl EntityBase for TridentEntity {
                 }
 
                 entity.set_synced_data(pumpkin_data::tracked_data::trident::IN_GROUND, true);
-                // vanilla `channeling` `hit_block`: only on a lightning rod
-                if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_LIGHTNING_RODS) {
-                    self.channel_lightning(&world, hit_pos, pos.up());
+                // vanilla `AbstractArrow.onHitBlock` -> `EnchantmentHelper.onHitBlock`: the trident's `hit_block` effects
+                // (Channeling on a lightning rod)
+                {
+                    let weapon = self
+                        .item_stack
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .clone();
+                    if weapon.has_enchantments() {
+                        let owner = self.owner.get(&world);
+                        crate::enchantment::engine::on_hit_block(
+                            &weapon,
+                            entity,
+                            Some(self),
+                            owner.as_deref(),
+                            hit_pos,
+                            state,
+                        );
+                    }
                 }
 
                 // Stop the trident
@@ -627,29 +608,30 @@ impl EntityBase for TridentEntity {
                 // vanilla moves the trident to the hit location before `onHitEntity`
                 entity.set_pos(hit_pos);
 
-                // Apply Impaling enchantment extra damage
-                if let Some(enchantments) = self
+                let owner = self.owner.get(&world);
+                // vanilla `ThrownTrident.onHitEntity`: the trident's `damage` effects see the victim
+                let weapon = self
                     .item_stack
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .get_data_component::<pumpkin_data::data_component_impl::EnchantmentsImpl>()
-                {
-                    for (enchantment, level) in enchantments.enchantment.iter() {
-                        if **enchantment == pumpkin_data::Enchantment::IMPALING {
-                            // `enchantment/impaling`: +2.5 per level against `#sensitive_to_impaling` (aquatic mobs)
-                            if target.get_entity().entity_type.has_tag(
-                                &pumpkin_data::tag::EntityType::MINECRAFT_SENSITIVE_TO_IMPALING,
-                            ) {
-                                damage += 2.5 * f64::from(*level);
-                            }
-                        }
-                    }
+                    .clone();
+                let hit_ctx = crate::enchantment::engine::DamageCtx {
+                    victim: target.as_ref(),
+                    attacker: owner.as_deref(),
+                    direct: Some(self),
+                    damage_type: DamageType::TRIDENT,
+                };
+                if weapon.has_enchantments() {
+                    damage = f64::from(crate::enchantment::engine::modify_damage(
+                        &weapon,
+                        &hit_ctx,
+                        damage as f32,
+                    ));
                 }
 
                 let damage_val = damage as f32;
                 // vanilla `damageSources().trident(this, owner)`; the trident counts as having dealt damage
                 self.dealt_damage.store(true, Ordering::Relaxed);
-                let owner = self.owner.get(&world);
                 if target.damage_with_context(
                     &*target,
                     damage_val,
@@ -658,14 +640,8 @@ impl EntityBase for TridentEntity {
                     Some(self),
                     owner.as_deref(),
                 ) {
-                    if let (Some(victim), Some(shooter)) =
-                        (target.get_living_entity(), owner.as_deref())
-                    {
-                        victim.do_post_attack_thorns(target.as_ref(), shooter);
-                    }
-                    // vanilla `channeling` `post_attack`
-                    let victim_pos = target.get_entity().pos.load();
-                    self.channel_lightning(&world, victim_pos, target.get_entity().block_pos.load());
+                    // vanilla `doPostAttackEffectsWithItemSource` (Thorns of the victim, Channeling's `post_attack`)
+                    crate::enchantment::engine::do_post_attack_effects(&hit_ctx, Some(&weapon));
                 }
 
                 // Play hit sound

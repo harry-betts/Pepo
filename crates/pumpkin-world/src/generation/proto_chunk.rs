@@ -63,6 +63,7 @@ use crate::{
 };
 use pumpkin_data::tag::get_tag_ids;
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_nbt::tag::NbtTag;
 
 use crate::generation::structure::template::BlockPlacer;
 use crate::tick::{ScheduledTick, TickPriority};
@@ -219,6 +220,65 @@ pub struct ProtoChunk {
     /// Vanilla `WorldGenRegion.getRandom()` while this chunk's features and structures are placed: one random per
     /// decoration region, shared by every feature and structure piece that asks the level for its random.
     pub(crate) region_random: Option<RandomGenerator>,
+    /// A decoration that other chunks still have to apply (see [`crate::generation::decoration`]): restored from the
+    /// chunk file when the chunk is loaded, filled in by the chunk system right before the chunk is saved.
+    pub decoration_spill: Option<Arc<super::decoration::Decoration>>,
+    /// Heights of the 3x3 area as the carvers left them (set on the centre chunk of a decoration run): structure
+    /// pieces whose placement is fixed by the first chunk that places them read these, so the outcome does not
+    /// depend on which chunk that is.
+    pub pristine_heights: Option<Arc<PristineHeights>>,
+}
+
+/// The heightmaps of the nine chunks around a decorating chunk, before the run.
+pub struct PristineHeights {
+    min_chunk_x: i32,
+    min_chunk_z: i32,
+    /// `surface, ocean floor, surface wg, ocean floor wg, motion blocking, motion blocking no leaves` per chunk,
+    /// `(chunk x - min) * 3 + (chunk z - min)` order.
+    chunks: [[[i16; CHUNK_AREA]; 6]; 9],
+}
+
+impl PristineHeights {
+    #[must_use]
+    pub fn new(centre_x: i32, centre_z: i32, chunks: [Option<&ProtoChunk>; 9]) -> Self {
+        Self {
+            min_chunk_x: centre_x - 1,
+            min_chunk_z: centre_z - 1,
+            chunks: std::array::from_fn(|i| {
+                chunks[i].map_or([[i16::MIN; CHUNK_AREA]; 6], |c| {
+                    [
+                        c.flat_surface_height_map,
+                        c.flat_ocean_floor_height_map,
+                        c.flat_surface_wg_height_map,
+                        c.flat_ocean_floor_wg_height_map,
+                        c.flat_motion_blocking_height_map,
+                        c.flat_motion_blocking_no_leaves_height_map,
+                    ]
+                })
+            }),
+        }
+    }
+
+    /// Exclusive top height of a column (like [`ProtoChunk::get_top_y`]) when it lies in the 3x3 area.
+    #[must_use]
+    pub fn get(&self, heightmap: &HeightMap, x: i32, z: i32) -> Option<i32> {
+        let dx = (x >> 4) - self.min_chunk_x;
+        let dz = (z >> 4) - self.min_chunk_z;
+        if !(0..3).contains(&dx) || !(0..3).contains(&dz) {
+            return None;
+        }
+        let which = match heightmap {
+            HeightMap::WorldSurface => 0,
+            HeightMap::OceanFloor => 1,
+            HeightMap::WorldSurfaceWg => 2,
+            HeightMap::OceanFloorWg => 3,
+            HeightMap::MotionBlocking => 4,
+            HeightMap::MotionBlockingNoLeaves => 5,
+        };
+        let value = self.chunks[(dx * 3 + dz) as usize][which]
+            [ProtoChunk::local_position_to_height_map_index(x & 15, z & 15)];
+        (value != i16::MIN).then_some(i32::from(value) + 1)
+    }
 }
 
 /// Height lookup for columns that lie outside a [`ProtoChunk`] (exclusive heights, like [`ProtoChunk::get_top_y`]).
@@ -273,6 +333,108 @@ impl ProtoChunk {
             self.surface_height_cache = FxHashMap::default();
             self.aquifer_sampler = None;
         }
+    }
+
+    /// A working copy for [`crate::generation::decoration`]: block storage is shared copy-on-write, everything else is
+    /// copied. Nothing a decoration run writes into the copy reaches this chunk.
+    #[must_use]
+    pub fn clone_for_decoration(&self) -> Self {
+        Self {
+            x: self.x,
+            z: self.z,
+            default_block: self.default_block,
+            biome_mixer_seed: self.biome_mixer_seed,
+            world_seed: self.world_seed,
+            flat_block_map: self.flat_block_map.clone(),
+            flat_biome_map: self.flat_biome_map.clone(),
+            flat_surface_height_map: self.flat_surface_height_map,
+            flat_ocean_floor_height_map: self.flat_ocean_floor_height_map,
+            flat_surface_wg_height_map: self.flat_surface_wg_height_map,
+            flat_ocean_floor_wg_height_map: self.flat_ocean_floor_wg_height_map,
+            flat_motion_blocking_height_map: self.flat_motion_blocking_height_map,
+            flat_motion_blocking_no_leaves_height_map: self.flat_motion_blocking_no_leaves_height_map,
+            structure_starts: self.structure_starts.clone(),
+            structure_references: self.structure_references.clone(),
+            height: self.height,
+            bottom_y: self.bottom_y,
+            generation_height: self.generation_height,
+            generation_bottom_y: self.generation_bottom_y,
+            sea_level: self.sea_level,
+            stage: self.stage,
+            light: self.light.clone(),
+            blending_data: self.blending_data.clone(),
+            blender: None,
+            no_old_neighbours: self.no_old_neighbours,
+            pending_block_entities: self.pending_block_entities.clone(),
+            pending_structure_entities: self.pending_structure_entities.clone(),
+            pending_mob_spawn: self.pending_mob_spawn,
+            fluid_ticks: self.fluid_ticks.clone(),
+            block_ticks: self.block_ticks.clone(),
+            post_processing: self.post_processing.clone(),
+            surface_height_cache: FxHashMap::default(),
+            aquifer_sampler: None,
+            neighbour_heights: self.neighbour_heights.clone(),
+            region_random: None,
+            decoration_spill: None,
+            pristine_heights: None,
+        }
+    }
+
+    /// Hashes of what a decoration run reads from this chunk, one per part (debugging aid of
+    /// `PUMPKIN_TRACE_DECORATION`): blocks, biomes, six heightmaps, structure starts and references.
+    #[must_use]
+    pub fn debug_hash_parts(&self) -> Vec<u64> {
+        use std::hash::{Hash, Hasher};
+        let hash = |f: &dyn Fn(&mut std::collections::hash_map::DefaultHasher)| {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            f(&mut h);
+            h.finish()
+        };
+        vec![
+            hash(&|h| {
+                for i in 0..self.flat_block_map.populated_len() {
+                    self.flat_block_map.get(i).as_u16().hash(h);
+                }
+            }),
+            hash(&|h| self.flat_biome_map.hash(h)),
+            hash(&|h| self.flat_surface_height_map.hash(h)),
+            hash(&|h| self.flat_ocean_floor_height_map.hash(h)),
+            hash(&|h| self.flat_surface_wg_height_map.hash(h)),
+            hash(&|h| self.flat_ocean_floor_wg_height_map.hash(h)),
+            hash(&|h| self.flat_motion_blocking_height_map.hash(h)),
+            hash(&|h| self.flat_motion_blocking_no_leaves_height_map.hash(h)),
+            self.structure_starts.len() as u64,
+            self.structure_references.len() as u64,
+        ]
+    }
+
+    pub(crate) fn pending_structure_entities_len(&self) -> usize {
+        self.pending_structure_entities.len()
+    }
+
+    pub(crate) fn pending_structure_entities_since(&self, from: usize) -> Vec<NbtCompound> {
+        self.pending_structure_entities[from.min(self.pending_structure_entities.len())..].to_vec()
+    }
+
+    pub(crate) fn extend_pending_structure_entities(&mut self, entities: &[NbtCompound]) {
+        self.pending_structure_entities.extend(entities.iter().cloned());
+    }
+
+    /// Sets a block by its [`ProtoBlocks`](crate::generation::proto_blocks::ProtoBlocks) index (the inverse of
+    /// `local_pos_to_block_index`), updating the heightmaps like [`Self::set_block_state`].
+    pub(crate) fn set_block_state_by_index(&mut self, index: usize, state: BlockStateId) {
+        let section = index / BlockPalette::VOLUME;
+        let rest = index % BlockPalette::VOLUME;
+        let local_x = (rest / CHUNK_AREA) as i32;
+        let local_y = (section * 16 + (rest / CHUNK_DIM as usize) % 16) as i32;
+        let local_z = (rest % CHUNK_DIM as usize) as i32;
+        let y = local_y + i32::from(self.bottom_y());
+        self.set_block_state(
+            (self.x << 4) + local_x,
+            y,
+            (self.z << 4) + local_z,
+            state.to_state(),
+        );
     }
 
     #[must_use]
@@ -375,6 +537,8 @@ impl ProtoChunk {
             aquifer_sampler: None,
             neighbour_heights: None,
             region_random: None,
+            decoration_spill: None,
+            pristine_heights: None,
         }
     }
 
@@ -385,6 +549,20 @@ impl ProtoChunk {
         generator: &super::generator::WorldGenerator,
     ) -> Self {
         let mut proto_chunk = Self::new(chunk_data.x, chunk_data.z, generator);
+
+        // Chunks saved before the carvers had finished are not resumed: the stages are not idempotent over blocks they
+        // already wrote, so the chunk starts again (generation is a pure function of the seed).
+        let terrain_stage = match chunk_data.get_custom_data(
+            super::decoration::SAVE_NAMESPACE,
+            super::decoration::TERRAIN_STAGE_KEY,
+        ) {
+            Some(NbtTag::Byte(stage)) => Some(StagedChunkEnum::from(stage as u8)),
+            _ => None,
+        };
+        if chunk_data.status == pumpkin_data::chunk::ChunkStatus::Terrain && terrain_stage.is_none()
+        {
+            return proto_chunk;
+        }
 
         proto_chunk.light = chunk_data
             .light_engine
@@ -493,8 +671,28 @@ impl ProtoChunk {
             }
         }
 
-        let saved_stage = StagedChunkEnum::from(chunk_data.status);
+        let mut saved_stage = terrain_stage.unwrap_or_else(|| StagedChunkEnum::from(chunk_data.status));
+        if let Some(NbtTag::Compound(saved)) = chunk_data.get_custom_data(
+            super::decoration::SAVE_NAMESPACE,
+            super::decoration::SAVE_KEY,
+        ) && let Some(decoration) = super::decoration::Decoration::from_nbt(&saved)
+        {
+            proto_chunk.decoration_spill = Some(Arc::new(decoration));
+        }
+        if matches!(saved_stage, StagedChunkEnum::Decorate | StagedChunkEnum::Refine)
+            && proto_chunk.decoration_spill.is_none()
+        {
+            // the decoration of a chunk between `Decorate` and `Features` is lost: decorate again
+            saved_stage = StagedChunkEnum::Carvers;
+        }
         proto_chunk.stage = saved_stage;
+        if (StagedChunkEnum::Carvers..=StagedChunkEnum::Refine).contains(&saved_stage) {
+            // the ocean floor maps are not part of the chunk file, and a chunk saved between the carvers and the
+            // merge of its decoration is read as it is by the decorations of its neighbours: rebuild all of them
+            // from the blocks
+            proto_chunk.prime_heightmaps();
+            proto_chunk.snapshot_wg_heightmaps();
+        }
         if let super::generator::WorldGenerator::Noise(generator) = generator
             && (StagedChunkEnum::StructureStart..StagedChunkEnum::Features).contains(&saved_stage)
         {
@@ -736,6 +934,16 @@ impl ProtoChunk {
                 self.top_motion_blocking_block_no_leaves_height_exclusive(x, z)
             }
         }
+    }
+
+    /// [`Self::get_top_y`] as the carvers left the column (see [`PristineHeights`]); outside a decoration run, or
+    /// outside its 3x3 area, the live heightmap.
+    #[must_use]
+    pub fn pristine_top_y(&self, heightmap: &HeightMap, x: i32, z: i32) -> i32 {
+        self.pristine_heights
+            .as_ref()
+            .and_then(|p| p.get(heightmap, x, z))
+            .unwrap_or_else(|| self.get_top_y(heightmap, x, z))
     }
 
     pub fn prime_heightmaps(&mut self) {
@@ -1748,12 +1956,14 @@ impl ProtoChunk {
             let decorator_seed = get_decorator_seed(population_seed, index as u64, step as u64);
             let mut random = RandomGenerator::Worldgen(WorldgenRandom::from_seed(decorator_seed));
 
+            crate::generation::structure::structures::set_placement_stream(Some((index as u64, step as u64)));
             for collector_arc in tasks {
                 let mut collector = collector_arc
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 collector.generate_in_region(cache, block_registry, &mut random, world_seed);
             }
+            crate::generation::structure::structures::set_placement_stream(None);
         }
     }
 
@@ -2343,9 +2553,9 @@ impl ProtoChunk {
                             )
                         },
                     );
-                    if start.is_none() {
+                    let Some(start) = start else {
                         continue;
-                    }
+                    };
                     let mut start_nbt = NbtCompound::new();
                     start_nbt.put_int("ChunkX", chunk_x);
                     start_nbt.put_int("ChunkZ", chunk_z);
@@ -2353,7 +2563,15 @@ impl ProtoChunk {
                         "references",
                         i32::from(referenced(entry.structure, chunk_x, chunk_z)),
                     );
-                    start_nbt.put_list("Children", Vec::new());
+                    start_nbt.put_list(
+                        "Children",
+                        crate::generation::structure::piece_nbt::start_children(
+                            &start
+                                .collector
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner),
+                        ),
+                    );
                     starts_nbt.put_compound(
                         &format!("minecraft:{}", entry.structure.to_name()),
                         start_nbt,

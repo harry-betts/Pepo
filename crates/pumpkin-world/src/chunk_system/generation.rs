@@ -50,6 +50,8 @@ pub fn generate_single_chunk_with_radius(
         StagedChunkEnum::Noise,
         StagedChunkEnum::Surface,
         StagedChunkEnum::Carvers,
+        StagedChunkEnum::Decorate,
+        StagedChunkEnum::Refine,
         StagedChunkEnum::Features,
         StagedChunkEnum::Lighting,
         StagedChunkEnum::Spawn,
@@ -112,6 +114,18 @@ pub fn generate_isolated_features(
         }
     }
     if run_features {
+        cache.advance(
+            StagedChunkEnum::Decorate,
+            generator,
+            block_registry,
+            &LightingEngineConfig::Default,
+        );
+        cache.advance(
+            StagedChunkEnum::Refine,
+            generator,
+            block_registry,
+            &LightingEngineConfig::Default,
+        );
         cache.advance(
             StagedChunkEnum::Features,
             generator,
@@ -490,5 +504,53 @@ mod tests {
         let state =
             cage_chunk.get_block_state(&pumpkin_util::math::vector3::Vector3::new(1183, 68, -1330));
         assert_eq!(state.to_block_id(), pumpkin_data::Block::GRASS_BLOCK.id);
+    }
+
+    /// The decoration of a chunk is a function of the carved 3x3 area alone: running it again, or on a bigger cache,
+    /// gives the same writes, and the carved chunks are not touched.
+    #[test]
+    fn decoration_is_a_pure_function_of_the_carved_area() {
+        use crate::chunk_system::{Cache, generation::generate_isolated_features};
+        use pumpkin_config::lighting::LightingEngineConfig;
+
+        let world_gen = get_world_gen(
+            Seed(12345),
+            Dimension::OVERWORLD,
+            false,
+            Vec::new(),
+            String::new(),
+        );
+        let registry = BlockRegistry;
+        let area = generate_isolated_features(&world_gen, &registry, 40, 40, false);
+        let hashes_before: Vec<u64> = area
+            .iter()
+            .map(|c| c.get_proto_chunk().debug_hash_parts().iter().fold(0, |a, b| a ^ b.rotate_left(7)))
+            .collect();
+
+        let decorate = |area: &[Chunk]| {
+            let mut cache = Cache::new(39, 39, 3);
+            for chunk in area {
+                cache
+                    .chunks
+                    .push(Chunk::Proto(Box::new(chunk.get_proto_chunk().clone_for_decoration())));
+            }
+            cache.advance(
+                StagedChunkEnum::Decorate,
+                &world_gen,
+                &registry,
+                &LightingEngineConfig::Default,
+            );
+            cache.decoration.expect("decoration")
+        };
+        let first = decorate(&area);
+        let second = decorate(&area);
+        assert!(!first.pre.is_empty(), "a chunk of seed 12345 gets features");
+        assert_eq!(first.to_nbt(), second.to_nbt());
+
+        let hashes_after: Vec<u64> = area
+            .iter()
+            .map(|c| c.get_proto_chunk().debug_hash_parts().iter().fold(0, |a, b| a ^ b.rotate_left(7)))
+            .collect();
+        assert_eq!(hashes_before, hashes_after, "decorating must not write into the carved chunks");
     }
 }

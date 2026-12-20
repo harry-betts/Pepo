@@ -485,7 +485,7 @@ fn center_chunk_pyramid_prioritized_ahead_of_outer_rings() {
     let pyramid_edge_empty = GenerationSchedule::calc_priority(
         &last_level,
         &high_priority,
-        ChunkPos::new(5, 5),
+        ChunkPos::new(StagedChunkEnum::FULL_RADIUS, StagedChunkEnum::FULL_RADIUS),
         StagedChunkEnum::Empty,
     );
     let ring1_full = GenerationSchedule::calc_priority(
