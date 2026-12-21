@@ -3372,7 +3372,10 @@ mod tests {
         let loot_table_files = count_files(&minecraft.join("loot_table"), "json");
         let advancement_files = count_files(&minecraft.join("advancement"), "json");
         let structure_files = count_files(&minecraft.join("structure"), "nbt");
-        assert_eq!(counts.recipes, recipe_files, "all vanilla recipes must load");
+        assert_eq!(
+            counts.recipes, recipe_files,
+            "all vanilla recipes must load"
+        );
         assert_eq!(
             counts.loot_tables, loot_table_files,
             "all vanilla loot tables must load"
