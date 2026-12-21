@@ -1,3 +1,4 @@
+use crate::generation::proto_chunk::schedule_placed_fluid;
 use std::collections::{HashMap, HashSet};
 
 use pumpkin_data::{Block, BlockDirection, BlockId, BlockState, BlockStateId};
@@ -94,7 +95,7 @@ impl GeodeFeature {
         &self,
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
-        _min_y: i8,
+        _min_y: i16,
         _height: u16,
         _feature_name: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
@@ -268,6 +269,13 @@ impl GeodeFeature {
                         BlockStateId::AIR.to_state(),
                         &can_replace_pred,
                     );
+                    // fluid next to the crack flows into it
+                    for dir in &BlockDirection::all() {
+                        let offset = dir.to_offset();
+                        let beside = point_inside.add(offset.x, offset.y, offset.z);
+                        let state = GenerationCache::get_block_state(chunk, &beside.0);
+                        schedule_placed_fluid(chunk, &beside.0, state);
+                    }
                 } else if dist_sum_shell >= inner_air {
                     let state =
                         self.filling_provider

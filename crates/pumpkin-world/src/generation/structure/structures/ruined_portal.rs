@@ -454,6 +454,10 @@ impl RuinedPortalPiece {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn place_blocks(
         &self,
         cache: &mut dyn GenerationCache,
@@ -611,6 +615,7 @@ impl RuinedPortalPiece {
         placed
     }
 
+    #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
     fn spread_netherrack(&self, random: &mut RandomGenerator, cache: &mut dyn GenerationCache) {
         let follow_ground_surface = self.vertical_placement == VerticalPlacement::OnLandSurface
             || self.vertical_placement == VerticalPlacement::OnOceanFloor;
@@ -801,7 +806,7 @@ impl RuinedPortalPiece {
 }
 
 /// Vanilla `BoundingBox.getCenter()`: `min + (max - min + 1) / 2` per axis (not the floored midpoint).
-fn bounding_box_center(bb: &BlockBox) -> (i32, i32, i32) {
+const fn bounding_box_center(bb: &BlockBox) -> (i32, i32, i32) {
     (
         bb.min.x + (bb.max.x - bb.min.x + 1) / 2,
         bb.min.y + (bb.max.y - bb.min.y + 1) / 2,

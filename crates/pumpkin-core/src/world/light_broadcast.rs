@@ -23,7 +23,8 @@ impl World {
         }
         for (cx, cz) in changed {
             // the light data layout depends on the protocol version (pre-1.18 masks)
-            let mut packet: Option<(pumpkin_util::version::JavaMinecraftVersion, CLightUpdate)> = None;
+            let mut packet: Option<(pumpkin_util::version::JavaMinecraftVersion, CLightUpdate)> =
+                None;
             for player in players.iter() {
                 let ClientPlatform::Java(java) = player.client.as_ref() else {
                     continue;
@@ -33,7 +34,8 @@ impl World {
                     continue;
                 }
                 let on_border = (-1..=1).any(|dx| {
-                    (-1..=1).any(|dz| (dx, dz) != (0, 0) && !view.is_within_distance(cx + dx, cz + dz))
+                    (-1..=1)
+                        .any(|dz| (dx, dz) != (0, 0) && !view.is_within_distance(cx + dx, cz + dz))
                 });
                 if !on_border {
                     continue;

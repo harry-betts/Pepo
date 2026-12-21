@@ -11,11 +11,11 @@ use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
 
 use crate::block::entities::creaking_heart::{CreakingHeartBlockEntity, ProtectorRemoval};
-use crate::entity::experience_orb::ExperienceOrbEntity;
 use crate::block::{
     BlockBehaviour, BrokenArgs, ExplodeArgs, GetComparatorOutputArgs,
     GetStateForNeighborUpdateArgs, OnPlaceArgs, OnScheduledTickArgs, PlacedArgs,
 };
+use crate::entity::experience_orb::ExperienceOrbEntity;
 
 #[pumpkin_block("minecraft:creaking_heart")]
 pub struct CreakingHeartBlock;

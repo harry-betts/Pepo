@@ -9,8 +9,11 @@ use pumpkin_util::version::JavaMinecraftVersion;
 use std::borrow::Cow;
 
 fn read_text_component(data: &NbtTag) -> Option<TextComponent> {
-    matches!(data, NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_))
-        .then(|| TextComponent::from_nbt(data))
+    matches!(
+        data,
+        NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)
+    )
+    .then(|| TextComponent::from_nbt(data))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +51,9 @@ pub struct MaxStackSizeImpl {
 impl MaxStackSizeImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let size = data.extract_int()?;
-        (1..=99).contains(&size).then_some(Self { size: size as u8 })
+        (1..=99)
+            .contains(&size)
+            .then_some(Self { size: size as u8 })
     }
 }
 impl DataComponentImpl for MaxStackSizeImpl {
@@ -174,8 +179,9 @@ impl ItemNameValue {
                 component.put_string("translate", key.to_string());
                 NbtTag::Compound(component)
             }
-            Self::Component(component) => component
-                .to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_4),
+            Self::Component(component) => {
+                component.to_nbt_tag_for_version(&JavaMinecraftVersion::V_26_4)
+            }
         }
     }
 
@@ -210,7 +216,11 @@ pub struct ItemNameImpl {
 }
 impl ItemNameImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
-        matches!(data, NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)).then(|| Self {
+        matches!(
+            data,
+            NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_)
+        )
+        .then(|| Self {
             name: ItemNameValue::from_nbt(data),
         })
     }
@@ -257,7 +267,10 @@ impl LoreImpl {
         };
 
         Some(Self {
-            lines: lines.iter().map(read_text_component).collect::<Option<_>>()?,
+            lines: lines
+                .iter()
+                .map(read_text_component)
+                .collect::<Option<_>>()?,
         })
     }
 }
@@ -736,14 +749,21 @@ impl PotDecorationsImpl {
             NbtTag::List(list) => {
                 for tag in list {
                     let id = tag.extract_string().unwrap_or("");
-                    sherds.push(Cow::Owned(if id.is_empty() { String::new() } else { super::namespaced_id(id) }));
+                    sherds.push(Cow::Owned(if id.is_empty() {
+                        String::new()
+                    } else {
+                        super::namespaced_id(id)
+                    }));
                 }
             }
             NbtTag::Compound(c) => {
                 for side in Self::SIDES {
                     let id = match c.get(side) {
                         Some(NbtTag::String(id)) => super::namespaced_id(id),
-                        Some(NbtTag::Compound(t)) => t.get_string("id").map(super::namespaced_id).unwrap_or_default(),
+                        Some(NbtTag::Compound(t)) => t
+                            .get_string("id")
+                            .map(super::namespaced_id)
+                            .unwrap_or_default(),
                         _ => String::new(),
                     };
                     sherds.push(Cow::Owned(id));

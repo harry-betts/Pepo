@@ -2,9 +2,9 @@ use super::BlockEntity;
 use crate::entity::mob::Mob;
 use crate::world::World;
 use pumpkin_data::HorizontalFacingExt as _;
-use pumpkin_data::tag::Taggable as _;
 use pumpkin_data::block_properties::BeeNestLikeProperties;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::tag::Taggable as _;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
@@ -116,7 +116,9 @@ impl BlockEntity for BeehiveBlockEntity {
             return;
         }
         let block = world.get_block(&self.position);
-        if !(block.id == pumpkin_data::Block::BEEHIVE.id || block.id == pumpkin_data::Block::BEE_NEST.id) {
+        if !(block.id == pumpkin_data::Block::BEEHIVE.id
+            || block.id == pumpkin_data::Block::BEE_NEST.id)
+        {
             return;
         }
         let flower_pos = *self
@@ -130,8 +132,15 @@ impl BlockEntity for BeehiveBlockEntity {
             } else {
                 BeeReleaseStatus::BeeReleased
             };
-            if Self::release_occupant(world, &self.position, &data, ticks, status, flower_pos, None)
-            {
+            if Self::release_occupant(
+                world,
+                &self.position,
+                &data,
+                ticks,
+                status,
+                flower_pos,
+                None,
+            ) {
                 removed.push(idx);
             }
         }
@@ -229,7 +238,9 @@ impl BeehiveBlockEntity {
         }
         let state_id = world.get_block_state_id(pos);
         let block = world.get_block(pos);
-        if !(block.id == pumpkin_data::Block::BEEHIVE.id || block.id == pumpkin_data::Block::BEE_NEST.id) {
+        if !(block.id == pumpkin_data::Block::BEEHIVE.id
+            || block.id == pumpkin_data::Block::BEE_NEST.id)
+        {
             return false;
         }
         let mut props = BeeNestLikeProperties::from_state_id(state_id);
@@ -249,7 +260,10 @@ impl BeehiveBlockEntity {
             data.put_int("CropsGrownSincePollination", 0);
         }
         // Vanilla `Occupant.createEntity`: `bee.setHivePos(pos)` then `setBeeReleaseData`.
-        data.put("hive_pos", NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]));
+        data.put(
+            "hive_pos",
+            NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]),
+        );
         Self::apply_bee_release_data(&mut data, ticks_in_hive);
         if let Some(target) = angry_at {
             let end = world.get_world_age() + rand::random_range(400..=780);
@@ -263,29 +277,39 @@ impl BeehiveBlockEntity {
             data.put("flower_pos", NbtTag::IntArray(vec![fp.0.x, fp.0.y, fp.0.z]));
         }
         let center = pos.to_centered_f64();
-        let Some(entity) = crate::entity::r#type::load_entity_from_nbt(&data, center, world)
-        else {
+        let Some(entity) = crate::entity::r#type::load_entity_from_nbt(&data, center, world) else {
             return false;
         };
         let width = f64::from(entity.get_entity().entity_type.dimension[0]);
         let height = f64::from(entity.get_entity().entity_type.dimension[1]);
-        let d = if front_blocked { 0.0 } else { 0.55 + width / 2.0 };
+        let d = if front_blocked {
+            0.0
+        } else {
+            0.55 + width / 2.0
+        };
         let position = Vector3::new(
             center.x + f64::from(offset.x) * d,
             center.y - height / 2.0,
             center.z + f64::from(offset.z) * d,
         );
         entity.get_entity().set_pos(position);
-        if status == BeeReleaseStatus::HoneyDelivered && props.honey_level < 5
-        {
-            let mut increase: u8 = if rand::random_range(0..100) == 0 { 2 } else { 1 };
+        if status == BeeReleaseStatus::HoneyDelivered && props.honey_level < 5 {
+            let mut increase: u8 = if rand::random_range(0..100) == 0 {
+                2
+            } else {
+                1
+            };
             if props.honey_level + increase > 5 {
                 increase -= 1;
             }
             props.honey_level += increase;
             world.set_block_state(pos, props.to_state_id(block), BlockFlags::NOTIFY_ALL);
         }
-        world.play_sound(Sound::BlockBeehiveExit, SoundCategory::Blocks, &pos.to_f64());
+        world.play_sound(
+            Sound::BlockBeehiveExit,
+            SoundCategory::Blocks,
+            &pos.to_f64(),
+        );
         // vanilla `releaseOccupant`: `BLOCK_CHANGE` with the released bee as the source, before it is added
         world.emit_game_event_with_context(
             pumpkin_data::game_event::GameEvent::BlockChange.name(),
@@ -389,7 +413,11 @@ impl BeehiveBlockEntity {
                 *flower = Some(bee_flower);
             }
         }
-        world.play_sound(Sound::BlockBeehiveEnter, SoundCategory::Blocks, &self.position.to_f64());
+        world.play_sound(
+            Sound::BlockBeehiveEnter,
+            SoundCategory::Blocks,
+            &self.position.to_f64(),
+        );
         // vanilla `addOccupant`: `BLOCK_CHANGE` with the bee as the source before it is discarded
         world.emit_game_event_with_context(
             pumpkin_data::game_event::GameEvent::BlockChange.name(),

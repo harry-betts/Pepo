@@ -470,16 +470,16 @@ impl ItemEntity {
         let fluid = |velo: &mut Vector3<f64>, factor: f32| {
             velo.x *= f64::from(factor);
             velo.z *= f64::from(factor);
-            if velo.y < f64::from(0.06_f32) {
-                velo.y += f64::from(5.0e-4_f32);
+            if velo.y < f64::from(0.06f32) {
+                velo.y += f64::from(5.0e-4f32);
             }
         };
         if entity.touching_water.load(Ordering::SeqCst)
-            && entity.water_height.load() > f64::from(0.1_f32)
+            && entity.water_height.load() > f64::from(0.1f32)
         {
             fluid(&mut velo, 0.99);
         } else if entity.touching_lava.load(Ordering::SeqCst)
-            && entity.lava_height.load() > f64::from(0.1_f32)
+            && entity.lava_height.load() > f64::from(0.1f32)
         {
             fluid(&mut velo, 0.95);
         } else {
@@ -498,7 +498,8 @@ impl ItemEntity {
         // is pushed like one inside a block)
         let world = entity.world.load();
         let deflated = bounding_box.expand(-1.0e-7, -1.0e-7, -1.0e-7);
-        let no_physics = !(world.is_space_empty(deflated) && world.no_border_collision(self, deflated));
+        let no_physics =
+            !(world.is_space_empty(deflated) && world.no_border_collision(self, deflated));
 
         entity.no_physics.store(no_physics, Ordering::Relaxed);
 
@@ -658,9 +659,10 @@ impl EntityBase for ItemEntity {
             .item_stack
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        stack
-            .get_data_component::<ItemNameImpl>()
-            .map_or_else(|| stack.item.translated_name(), |n| n.name.to_text_component())
+        stack.get_data_component::<ItemNameImpl>().map_or_else(
+            || stack.item.translated_name(),
+            |n| n.name.to_text_component(),
+        )
     }
 
     fn dampens_vibrations(&self) -> bool {
@@ -847,14 +849,14 @@ impl EntityBase for ItemEntity {
             return;
         }
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE item_touch] item={} pos={:?} player={} ppos={:?} age={}",
                 self.entity.entity_id,
                 self.entity.pos.load(),
                 player.gameprofile.name,
                 player.living_entity.entity.pos.load(),
                 self.item_age.load(Ordering::Relaxed)
-            );
+            ));
         }
 
         let (item_id, count_before) = {
@@ -1059,10 +1061,7 @@ impl EntityBase for ItemEntity {
             ),
         );
         let mut data = Vec::new();
-        if metadata
-            .write(&mut data, &client.wire_version())
-            .is_ok()
-        {
+        if metadata.write(&mut data, &client.wire_version()).is_ok() {
             data.push(255);
             let meta_packet = CSetEntityMetadata::new(self.entity.entity_id.into(), data.into());
             if let Ok(meta_data) = client.serialize_packet(&meta_packet) {

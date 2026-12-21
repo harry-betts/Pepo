@@ -1,7 +1,7 @@
 use crate::entity::projectile::owner::ProjectileOwner;
+use crossbeam::atomic::AtomicCell;
 use std::sync::Arc;
 use std::sync::RwLock;
-use crossbeam::atomic::AtomicCell;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 
 use crate::entity::projectile::{ProjectileHit, calculate_ray_intersection};
@@ -465,22 +465,27 @@ const STUCK_OFFSET: f64 = 0.050_000_000_745_058_06;
 /// Vanilla `AbstractArrow.tick`: a projectile whose position lies inside a collision box of the block it is in
 /// (`AABB.contains`: minimum inclusive, maximum exclusive) is in the ground at once and loses its motion, without a block
 /// hit (no `onProjectileHit`: an arrow that came to rest exactly on a target block's face does not power it).
-pub(super) fn is_inside_block_shape(world: &crate::world::World, entity: &crate::entity::Entity) -> bool {
+pub(super) fn is_inside_block_shape(
+    world: &crate::world::World,
+    entity: &crate::entity::Entity,
+) -> bool {
     let block_pos = entity.block_pos.load();
     let state = world.get_block_state(&block_pos);
     if state.is_air() {
         return false;
     }
     let pos = entity.pos.load();
-    state.get_block_collision_shapes_at(&block_pos).any(|shape| {
-        let shape = shape.at_pos(block_pos);
-        pos.x >= shape.min.x
-            && pos.x < shape.max.x
-            && pos.y >= shape.min.y
-            && pos.y < shape.max.y
-            && pos.z >= shape.min.z
-            && pos.z < shape.max.z
-    })
+    state
+        .get_block_collision_shapes_at(&block_pos)
+        .any(|shape| {
+            let shape = shape.at_pos(block_pos);
+            pos.x >= shape.min.x
+                && pos.x < shape.max.x
+                && pos.y >= shape.min.y
+                && pos.y < shape.max.y
+                && pos.z >= shape.min.z
+                && pos.z < shape.max.z
+        })
 }
 
 /// Vanilla `AbstractArrow.tick` `lastState != blockState && shouldFall()`: nothing collides within
@@ -502,6 +507,11 @@ pub(super) fn should_start_falling(
 }
 
 impl EntityBase for ArrowEntity {
+    // vanilla `AbstractArrow.isPushedByFluid`: a stuck arrow is not moved by currents
+    fn is_pushed_by_fluids(&self) -> bool {
+        !self.in_ground.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.owner)
     }
@@ -555,7 +565,8 @@ impl EntityBase for ArrowEntity {
             *self
                 .weapon
                 .write()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(weapon.copy_with_count(1));
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some(weapon.copy_with_count(1));
         }
         if let Some(in_ground) = nbt
             .get_bool("inGround")
@@ -666,6 +677,10 @@ impl EntityBase for ArrowEntity {
     }
 
     #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
@@ -731,10 +746,8 @@ impl EntityBase for ArrowEntity {
             let mut started_falling = false;
             if should_start_falling(&world, entity, last_pos, &self.stuck_state) {
                 self.in_ground.store(false, Ordering::Relaxed);
-                entity.set_synced_data(
-                    pumpkin_data::tracked_data::abstract_arrow::IN_GROUND,
-                    false,
-                );
+                entity
+                    .set_synced_data(pumpkin_data::tracked_data::abstract_arrow::IN_GROUND, false);
                 let mut vel = entity.velocity.load();
                 vel.x *= rand::random::<f64>() * 0.2;
                 vel.y *= rand::random::<f64>() * 0.2;
@@ -763,15 +776,14 @@ impl EntityBase for ArrowEntity {
                         .write()
                         .unwrap_or_else(std::sync::PoisonError::into_inner) =
                         ItemStack::new(1, &Item::ARROW);
-                    entity.set_synced_data(
-                        pumpkin_data::tracked_data::arrow::ID_EFFECT_COLOR,
-                        -1,
-                    );
+                    entity.set_synced_data(pumpkin_data::tracked_data::arrow::ID_EFFECT_COLOR, -1);
                 }
             }
             // Vanilla either starts falling or ticks the despawn timer, never both.
             // vanilla `tickDespawn`: `++life; if (life >= 1200) discard()`
-            if !started_falling && self.life.fetch_add(1, Ordering::Relaxed) + 1 >= Self::DESPAWN_TIME {
+            if !started_falling
+                && self.life.fetch_add(1, Ordering::Relaxed) + 1 >= Self::DESPAWN_TIME
+            {
                 entity.remove();
             }
             // Vanilla `AbstractArrow.tick` runs `applyEffectsFromBlocks` (entityInside) for a stuck arrow too.
@@ -1079,6 +1091,7 @@ impl EntityBase for ArrowEntity {
                 let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
                 let offset = Vector3::new(sign(velocity.x), sign(velocity.y), sign(velocity.z))
                     .multiply(STUCK_OFFSET, STUCK_OFFSET, STUCK_OFFSET);
+                entity.fall_nudge_y.store(offset.y);
                 entity.set_pos(hit_pos.sub(&offset));
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
 
@@ -1212,7 +1225,8 @@ impl EntityBase for ArrowEntity {
                     // The arrow stops at the target's box (vanilla sets its position to the hit location)
                     let start_pos = pre_hit_pos.sub(&velocity);
                     let target_box = target.get_entity().bounding_box.load();
-                    if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &target_box) {
+                    if let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &target_box)
+                    {
                         entity.set_pos(start_pos.add(&velocity.multiply(t, t, t)));
                     }
                     let v = entity.velocity.load();

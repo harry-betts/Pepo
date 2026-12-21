@@ -116,12 +116,14 @@ impl Mob for SalmonEntity {
 
     fn mob_init_data_tracker(&self) {
         // vanilla sends only the values that differ from the defaults defined in `defineSynchedData`
-        self.get_entity()
-            .synched_data
-            .define(pumpkin_data::tracked_data::abstract_fish::FROM_BUCKET, false);
-        self.get_entity()
-            .synched_data
-            .define(pumpkin_data::tracked_data::salmon::DATA_TYPE, SalmonSize::DEFAULT.id());
+        self.get_entity().synched_data.define(
+            pumpkin_data::tracked_data::abstract_fish::FROM_BUCKET,
+            false,
+        );
+        self.get_entity().synched_data.define(
+            pumpkin_data::tracked_data::salmon::DATA_TYPE,
+            SalmonSize::DEFAULT.id(),
+        );
         self.set_from_bucket(self.is_from_bucket());
         self.set_variant(self.get_variant());
     }

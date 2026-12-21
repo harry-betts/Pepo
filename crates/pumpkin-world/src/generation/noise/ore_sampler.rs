@@ -1,7 +1,8 @@
 use pumpkin_data::{Block, BlockState};
+use pumpkin_util::random::{RandomDeriver, RandomDeriverImpl as _};
 use pumpkin_util::{
     math::{clamped_map, vector3::Vector3},
-    random::{RandomImpl, xoroshiro128::XoroshiroSplitter},
+    random::RandomImpl,
 };
 
 use crate::generation::noise::{VeinSample, router::chunk_noise_router::ChunkNoiseRouter};
@@ -13,7 +14,7 @@ impl OreVeinSampler {
     pub fn sample(
         &self,
         router: &mut ChunkNoiseRouter,
-        ore_random_deriver: &XoroshiroSplitter,
+        ore_random_deriver: &RandomDeriver,
         pos: &Vector3<i32>,
         veins: &VeinSample,
     ) -> Option<&'static BlockState> {

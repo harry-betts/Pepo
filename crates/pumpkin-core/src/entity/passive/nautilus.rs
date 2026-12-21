@@ -553,7 +553,10 @@ pub(super) fn nautilus_travel(
         .entity
         .update_velocity_from_input(living.movement_input.load(), f64::from(living.get_speed()));
     living.make_move(caller);
-    living.entity.velocity.store(living.entity.velocity.load() * 0.9);
+    living
+        .entity
+        .velocity
+        .store(living.entity.velocity.load() * 0.9);
     true
 }
 

@@ -5,8 +5,9 @@ use crate::attributes::Attributes;
 use crate::damage::DamageType;
 use crate::data_component_impl::basic::SoundEvent;
 use crate::data_component_impl::{
-    ConsumeEffect, DataComponentImpl, StatusEffectInstance, EquipmentSlot, IDSet, IdOr, get_f32_hash, get_i32_hash, get_idor,
-    get_idor_hash, get_idset_hash, get_optional_idor, get_str_hash, put_idor,
+    ConsumeEffect, DataComponentImpl, EquipmentSlot, IDSet, IdOr, StatusEffectInstance,
+    get_f32_hash, get_i32_hash, get_idor, get_idor_hash, get_idset_hash, get_optional_idor,
+    get_str_hash, put_idor,
 };
 use crate::entity_type::EntityType;
 use crate::item::Item;
@@ -93,9 +94,13 @@ fn read_modifier(entry: &NbtTag) -> Option<Modifier> {
     let entry = entry.extract_compound()?;
     let name = entry.get_string("type")?;
     let name = name.strip_prefix("minecraft:").unwrap_or(name);
-    let attribute = Attributes::ALL
-        .iter()
-        .find(|attribute| attribute.name.strip_prefix("minecraft:").unwrap_or(attribute.name) == name)?;
+    let attribute = Attributes::ALL.iter().find(|attribute| {
+        attribute
+            .name
+            .strip_prefix("minecraft:")
+            .unwrap_or(attribute.name)
+            == name
+    })?;
     let id = entry.get_string("id")?;
     let amount = match entry.get("amount")? {
         NbtTag::Double(v) => *v,
@@ -596,7 +601,9 @@ impl ToolImpl {
                 }
             }
         }
-        let default_mining_speed = compound.get_numeric_float("default_mining_speed").unwrap_or(1.0);
+        let default_mining_speed = compound
+            .get_numeric_float("default_mining_speed")
+            .unwrap_or(1.0);
         let damage_per_block = compound.get_int("damage_per_block").unwrap_or(1).max(0) as u32;
         let can_destroy_blocks_in_creative = compound
             .get_bool("can_destroy_blocks_in_creative")
@@ -680,10 +687,12 @@ impl WeaponImpl {
 impl DataComponentImpl for WeaponImpl {
     fn write_data(&self) -> NbtTag {
         let mut compound = NbtCompound::new();
-        if self.item_damage_per_attack != 1 {   // `optionalFieldOf("item_damage_per_attack", 1)`: the default is not written
+        if self.item_damage_per_attack != 1 {
+            // `optionalFieldOf("item_damage_per_attack", 1)`: the default is not written
             compound.put_int("item_damage_per_attack", self.item_damage_per_attack as i32);
         }
-        if self.disable_blocking_for_seconds != 0.0 {   // default 0 is omitted (codec `optionalFieldOf`)
+        if self.disable_blocking_for_seconds != 0.0 {
+            // default 0 is omitted (codec `optionalFieldOf`)
             compound.put_float(
                 "disable_blocking_for_seconds",
                 self.disable_blocking_for_seconds,
@@ -715,8 +724,12 @@ impl AttackRangeImpl {
         Some(Self {
             min_reach: compound.get_numeric_float("min_reach").unwrap_or(0.0),
             max_reach: compound.get_numeric_float("max_reach").unwrap_or(3.0),
-            min_creative_reach: compound.get_numeric_float("min_creative_reach").unwrap_or(0.0),
-            max_creative_reach: compound.get_numeric_float("max_creative_reach").unwrap_or(5.0),
+            min_creative_reach: compound
+                .get_numeric_float("min_creative_reach")
+                .unwrap_or(0.0),
+            max_creative_reach: compound
+                .get_numeric_float("max_creative_reach")
+                .unwrap_or(5.0),
             hitbox_margin: compound.get_numeric_float("hitbox_margin").unwrap_or(0.3),
             mob_factor: compound.get_numeric_float("mob_factor").unwrap_or(1.0),
         })
@@ -1028,7 +1041,10 @@ impl DataComponentImpl for DeathProtectionImpl {
         if !self.death_effects.is_empty() {
             compound.put_list(
                 "death_effects",
-                self.death_effects.iter().map(ConsumeEffect::as_nbt).collect(),
+                self.death_effects
+                    .iter()
+                    .map(ConsumeEffect::as_nbt)
+                    .collect(),
             );
         }
         NbtTag::Compound(compound)
@@ -1152,7 +1168,9 @@ impl BlocksAttacksImpl {
         disable_cooldown_scale: 1.0,
         damage_reductions: Cow::Borrowed(&[Self::DEFAULT_REDUCTION]),
         item_damage: (3.0, 1.0, 1.0),
-        bypassed_by: Some(DamageTypeSet::Tag(Cow::Borrowed("minecraft:bypasses_shield"))),
+        bypassed_by: Some(DamageTypeSet::Tag(Cow::Borrowed(
+            "minecraft:bypasses_shield",
+        ))),
         block_sound: Some(IdOr::Id(Sound::ItemShieldBlock)),
         disable_sound: Some(IdOr::Id(Sound::ItemShieldBreak)),
     };
@@ -1216,15 +1234,19 @@ impl BlocksAttacksImpl {
                 .collect(),
             None => Cow::Owned(vec![Self::DEFAULT_REDUCTION]),
         };
-        let item_damage = compound.get_compound("item_damage").map_or((3.0, 1.0, 1.0), |c| {
-            (
-                c.get_numeric_float("threshold").unwrap_or(3.0),
-                c.get_numeric_float("base").unwrap_or(1.0),
-                c.get_numeric_float("factor").unwrap_or(1.0),
-            )
-        });
+        let item_damage = compound
+            .get_compound("item_damage")
+            .map_or((3.0, 1.0, 1.0), |c| {
+                (
+                    c.get_numeric_float("threshold").unwrap_or(3.0),
+                    c.get_numeric_float("base").unwrap_or(1.0),
+                    c.get_numeric_float("factor").unwrap_or(1.0),
+                )
+            });
         Some(Self {
-            block_delay_seconds: compound.get_numeric_float("block_delay_seconds").unwrap_or(0.0),
+            block_delay_seconds: compound
+                .get_numeric_float("block_delay_seconds")
+                .unwrap_or(0.0),
             disable_cooldown_scale: compound
                 .get_numeric_float("disable_cooldown_scale")
                 .unwrap_or(1.0),
@@ -1253,7 +1275,10 @@ impl DataComponentImpl for BlocksAttacksImpl {
                     .map(|reduction| {
                         let mut c = NbtCompound::new();
                         if reduction.horizontal_blocking_angle != 90.0 {
-                            c.put_float("horizontal_blocking_angle", reduction.horizontal_blocking_angle);
+                            c.put_float(
+                                "horizontal_blocking_angle",
+                                reduction.horizontal_blocking_angle,
+                            );
                         }
                         if let Some(types) = &reduction.damage_types {
                             c.put("type", types.write());
@@ -1376,7 +1401,9 @@ impl KineticConditionImpl {
         Some(Self {
             max_duration_ticks: condition.get_int("max_duration_ticks")?,
             min_speed: condition.get_numeric_float("min_speed").unwrap_or(0.0),
-            min_relative_speed: condition.get_numeric_float("min_relative_speed").unwrap_or(0.0),
+            min_relative_speed: condition
+                .get_numeric_float("min_relative_speed")
+                .unwrap_or(0.0),
         })
     }
     fn write(&self, compound: &mut NbtCompound, key: &str) {
@@ -1421,8 +1448,12 @@ impl KineticWeaponImpl {
             dismount_conditions: KineticConditionImpl::read(compound, "dismount_conditions"),
             knockback_conditions: KineticConditionImpl::read(compound, "knockback_conditions"),
             damage_conditions: KineticConditionImpl::read(compound, "damage_conditions"),
-            forward_movement: compound.get_numeric_float("forward_movement").unwrap_or(0.0),
-            damage_multiplier: compound.get_numeric_float("damage_multiplier").unwrap_or(1.0),
+            forward_movement: compound
+                .get_numeric_float("forward_movement")
+                .unwrap_or(0.0),
+            damage_multiplier: compound
+                .get_numeric_float("damage_multiplier")
+                .unwrap_or(1.0),
             sound: get_optional_idor(compound, "sound"),
             hit_sound: get_optional_idor(compound, "hit_sound"),
         })

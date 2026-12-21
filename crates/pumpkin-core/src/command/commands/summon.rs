@@ -55,7 +55,9 @@ impl CommandExecutor for SummonExecutor {
 
         let world = context.source.world();
         let difficulty = world.level_info.load().difficulty;
-        if difficulty == Difficulty::Peaceful && !crate::entity::r#type::is_allowed_in_peaceful(entity_type) {
+        if difficulty == Difficulty::Peaceful
+            && !crate::entity::r#type::is_allowed_in_peaceful(entity_type)
+        {
             return Err(ERROR_FAILED_PEACEFUL.create_without_context());
         }
 
@@ -72,8 +74,8 @@ impl CommandExecutor for SummonExecutor {
                 // `Facing` to DOWN, and `snapTo` -> `HangingEntity.setPos` re-derives the position from the block
                 if let Some(frame) = entity
                     .cast_any()
-                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>()
-                {
+                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>(
+                ) {
                     frame.set_facing(pumpkin_data::BlockDirection::Down);
                 }
                 entity.recalculate_hanging_position();

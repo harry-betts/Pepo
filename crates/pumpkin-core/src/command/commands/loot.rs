@@ -17,7 +17,9 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, CheckedResourceOrIdArgumentType};
+use crate::command::argument_types::client_parsed::{
+    CheckedResourceOrIdArgumentType, ClientParsed,
+};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::vec3::Vec3ArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
@@ -408,14 +410,19 @@ impl CommandExecutor for LootExecutor {
 
                 let loot_table = if loot_table_str.starts_with('{') {
                     // vanilla `ResourceOrIdArgument` accepts an inline table written as SNBT
-                    let mut reader = crate::command::string_reader::StringReader::new(loot_table_str);
+                    let mut reader =
+                        crate::command::string_reader::StringReader::new(loot_table_str);
                     crate::command::snbt::SnbtParser::parse_for_commands(&mut reader)
                         .ok()
                         .and_then(|tag| super::execute::inline_predicate_json(&tag))
                         .and_then(|json| {
-                            crate::data::datapack::loot_table_loader::parse_loot_table(&json.to_string())
+                            crate::data::datapack::loot_table_loader::parse_loot_table(
+                                &json.to_string(),
+                            )
                         })
-                        .map(|table| crate::world::loot::LootTableHandle::Dynamic(std::sync::Arc::new(table)))
+                        .map(|table| {
+                            crate::world::loot::LootTableHandle::Dynamic(std::sync::Arc::new(table))
+                        })
                 } else {
                     context.server().datapack_manager.get_loot_table(&key)
                 }

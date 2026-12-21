@@ -59,7 +59,10 @@ impl BlockBehaviour for TargetBlock {
             // projectile predicate's distance is measured from the player to the projectile
             let projectile_pos = args.projectile.get_entity().pos.load();
             let player_pos = player.position();
-            let (dx, dz) = (projectile_pos.x - player_pos.x, projectile_pos.z - player_pos.z);
+            let (dx, dz) = (
+                projectile_pos.x - player_pos.x,
+                projectile_pos.z - player_pos.z,
+            );
             let signal = i32::from(get_redstone_strength(args.hit_pos));
             player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::TargetBlockHit {

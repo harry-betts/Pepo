@@ -104,18 +104,26 @@ const END_BIOMES: &[&Biome] = &[
     &Biome::END_BARRENS,
 ];
 
+/// `biomes` as the registry has them now: a data pack may have replaced their features.
+fn registry_entries(biomes: &[&'static Biome]) -> Vec<&'static Biome> {
+    biomes
+        .iter()
+        .map(|&biome| Biome::from_id(biome.id).unwrap_or(biome))
+        .collect()
+}
+
 static OVERWORLD_FEATURES_PER_STEP: LazyLock<Vec<Vec<PlacedFeature>>> =
-    LazyLock::new(|| sort_features_per_step(OVERWORLD_BIOMES));
+    LazyLock::new(|| sort_features_per_step(&registry_entries(OVERWORLD_BIOMES)));
 static OVERWORLD_BIOME_IDS: LazyLock<HashSet<u8>> =
     LazyLock::new(|| OVERWORLD_BIOMES.iter().map(|biome| biome.id).collect());
 
 static NETHER_FEATURES_PER_STEP: LazyLock<Vec<Vec<PlacedFeature>>> =
-    LazyLock::new(|| sort_features_per_step(NETHER_BIOMES));
+    LazyLock::new(|| sort_features_per_step(&registry_entries(NETHER_BIOMES)));
 static NETHER_BIOME_IDS: LazyLock<HashSet<u8>> =
     LazyLock::new(|| NETHER_BIOMES.iter().map(|biome| biome.id).collect());
 
 static END_FEATURES_PER_STEP: LazyLock<Vec<Vec<PlacedFeature>>> =
-    LazyLock::new(|| sort_features_per_step(END_BIOMES));
+    LazyLock::new(|| sort_features_per_step(&registry_entries(END_BIOMES)));
 static END_BIOME_IDS: LazyLock<HashSet<u8>> =
     LazyLock::new(|| END_BIOMES.iter().map(|biome| biome.id).collect());
 
@@ -134,6 +142,7 @@ pub fn dump_order(dimension: &str) -> (Vec<&'static str>, Vec<Vec<PlacedFeature>
     )
 }
 
+#[must_use]
 pub fn select_features(biome_ids: &[u8], step: usize) -> Vec<(usize, PlacedFeature)> {
     if biome_ids.iter().any(|b| NETHER_BIOME_IDS.contains(b)) {
         select_features_for_dimension(
@@ -151,6 +160,53 @@ pub fn select_features(biome_ids: &[u8], step: usize) -> Vec<(usize, PlacedFeatu
             &OVERWORLD_BIOME_IDS,
             &OVERWORLD_FEATURES_PER_STEP,
         )
+    }
+}
+
+/// The feature order of a biome source other than the dimension presets.
+///
+/// Vanilla sorts `featuresPerStep` over the source's own `possibleBiomes` (in their order), so a fixed, checkerboard or listed source numbers its features differently, and every feature's random depends on its number.
+///
+pub struct FeatureOrder {
+    biome_ids: HashSet<u8>,
+    features_per_step: Vec<Vec<PlacedFeature>>,
+}
+
+impl FeatureOrder {
+    /// `None` for the preset sources (and no source): the dimension's order.
+    #[must_use]
+    pub fn of_source(source: Option<&crate::world_info::BiomeSource>) -> Option<Self> {
+        use crate::world_info::BiomeSource;
+        let named = |name: &str| Biome::from_name(name.strip_prefix("minecraft:").unwrap_or(name));
+        let mut biomes: Vec<&'static Biome> = match source? {
+            BiomeSource::Fixed { biome, .. } => named(biome).into_iter().collect(),
+            BiomeSource::Inline {
+                biome_type, biomes, ..
+            } => match biome_type.strip_prefix("minecraft:").unwrap_or(biome_type) {
+                "checkerboard" => crate::biome::resolve_biome_holder_set(biomes),
+                "multi_noise" => biomes
+                    .as_array()?
+                    .iter()
+                    .filter_map(|entry| named(entry.get("biome")?.as_str()?))
+                    .collect(),
+                _ => return None,
+            },
+            BiomeSource::WithPreset { .. } | BiomeSource::Simple { .. } => return None,
+        };
+        let mut seen = HashSet::new();
+        biomes.retain(|biome| seen.insert(biome.id));
+        if biomes.is_empty() {
+            return None;
+        }
+        Some(Self {
+            features_per_step: sort_features_per_step(&biomes),
+            biome_ids: seen,
+        })
+    }
+
+    #[must_use]
+    pub fn select(&self, biome_ids: &[u8], step: usize) -> Vec<(usize, PlacedFeature)> {
+        select_features_for_dimension(biome_ids, step, &self.biome_ids, &self.features_per_step)
     }
 }
 

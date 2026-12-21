@@ -72,13 +72,9 @@ pub trait CommandSource: Clone + Send + Sync + 'static {
 
     /// Sends an error message to the command sender.
     fn send_error(&self, error: TextComponent) {
-        self.send_message(
-            TextComponent::empty()
-                .add_child(error)
-                .color(pumpkin_util::text::color::Color::Named(
-                    pumpkin_util::text::color::NamedColor::Red,
-                )),
-        );
+        self.send_message(TextComponent::empty().add_child(error).color(
+            pumpkin_util::text::color::Color::Named(pumpkin_util::text::color::NamedColor::Red),
+        ));
     }
 
     /// Invokes callbacks for the command's return value.

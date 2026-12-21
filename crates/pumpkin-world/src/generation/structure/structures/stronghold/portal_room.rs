@@ -28,6 +28,10 @@ use crate::world::WorldPortalExt;
 pub struct PortalRoomPiece {
     pub piece: StrongholdPiece,
     pub spawner_placed: bool,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
+    /// Vanilla `Mob` as saved.
+    pub saved_spawner: bool,
 }
 
 impl PortalRoomPiece {
@@ -58,6 +62,8 @@ impl PortalRoomPiece {
         Some(Box::new(Self {
             piece,
             spawner_placed: false,
+            saved_spawner: false,
+            placed_now: 0,
         }))
     }
 }
@@ -68,6 +74,14 @@ impl StructurePieceBase for PortalRoomPiece {
     }
     fn get_structure_piece(&self) -> &StructurePiece {
         &self.piece.piece
+    }
+
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        self.saved_spawner |= bits != 0;
     }
 
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
@@ -342,6 +356,7 @@ impl StructurePieceBase for PortalRoomPiece {
             let pos = inner.offset_pos(5, 3, 6);
             if box_limit.contains_pos(&pos) {
                 self.spawner_placed = true;
+                self.placed_now = 1;
                 let spawner = Block::SPAWNER.default_state;
                 inner.add_block(chunk, spawner, 5, 3, 6, &box_limit);
                 let mut entity_nbt = NbtCompound::new();

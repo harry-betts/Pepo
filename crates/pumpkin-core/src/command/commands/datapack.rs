@@ -596,7 +596,11 @@ mod tests {
     #[test]
     fn format_pack_brackets() {
         let formatted = format_pack("vanilla");
-        assert!(formatted.to_pretty_console().contains("[vanilla (built-in)]"));
+        assert!(
+            formatted
+                .to_pretty_console()
+                .contains("[vanilla (built-in)]")
+        );
     }
 
     #[test]

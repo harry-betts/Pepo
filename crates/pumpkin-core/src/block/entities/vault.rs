@@ -86,11 +86,9 @@ impl VaultConfig {
         if self.loot_table != DEFAULT_LOOT_TABLE {
             nbt.put_string("loot_table", self.loot_table.clone());
         }
-        #[expect(clippy::float_cmp)]
         if self.activation_range != DEFAULT_ACTIVATION_RANGE {
             nbt.put_double("activation_range", self.activation_range);
         }
-        #[expect(clippy::float_cmp)]
         if self.deactivation_range != DEFAULT_DEACTIVATION_RANGE {
             nbt.put_double("deactivation_range", self.deactivation_range);
         }
@@ -149,7 +147,9 @@ impl VaultData {
     fn set_display_item(&mut self, item: Option<ItemStack>) {
         let same = match (&self.display_item, &item) {
             (None, None) => true,
-            (Some(a), Some(b)) => a.item_count == b.item_count && a.are_items_and_components_equal(b),
+            (Some(a), Some(b)) => {
+                a.item_count == b.item_count && a.are_items_and_components_equal(b)
+            }
             _ => false,
         };
         if !same {
@@ -207,7 +207,8 @@ impl VaultData {
             }
         }
         // vanilla compares the (linked) sets
-        let same = found.len() == self.connected_players.len() && found.iter().all(|id| self.connected_players.contains(id));
+        let same = found.len() == self.connected_players.len()
+            && found.iter().all(|id| self.connected_players.contains(id));
         if !same {
             self.connected_players = found;
             self.shared_dirty = true;
@@ -241,7 +242,8 @@ impl BlockEntity for VaultBlockEntity {
             if let Some(list) = server.get_list("rewarded_players") {
                 data.rewarded_players = list.iter().filter_map(NbtTag::extract_uuid).collect();
             }
-            data.state_updating_resumes_at = server.get_long("state_updating_resumes_at").unwrap_or(0);
+            data.state_updating_resumes_at =
+                server.get_long("state_updating_resumes_at").unwrap_or(0);
             if let Some(list) = server.get_list("items_to_eject") {
                 data.items_to_eject = list
                     .iter()
@@ -299,7 +301,9 @@ impl VaultBlockEntity {
     }
 
     fn lock(&self) -> MutexGuard<'_, VaultData> {
-        self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.data
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn server_nbt(data: &VaultData) -> NbtCompound {
@@ -307,7 +311,10 @@ impl VaultBlockEntity {
         if !data.rewarded_players.is_empty() {
             nbt.put_list(
                 "rewarded_players",
-                data.rewarded_players.iter().map(|id| NbtTag::uuid(*id)).collect(),
+                data.rewarded_players
+                    .iter()
+                    .map(|id| NbtTag::uuid(*id))
+                    .collect(),
             );
         }
         nbt.put_long("state_updating_resumes_at", data.state_updating_resumes_at);
@@ -340,7 +347,10 @@ impl VaultBlockEntity {
         if !data.connected_players.is_empty() {
             nbt.put_list(
                 "connected_players",
-                data.connected_players.iter().map(|id| NbtTag::uuid(*id)).collect(),
+                data.connected_players
+                    .iter()
+                    .map(|id| NbtTag::uuid(*id))
+                    .collect(),
             );
         }
         nbt
@@ -384,14 +394,22 @@ impl VaultBlockEntity {
                 if shared {
                     world.update_block_entity(&entity);
                 } else {
-                    world.level.read_chunk_sync(&pos.chunk_position(), |chunk| chunk.mark_dirty(true));
+                    world
+                        .level
+                        .read_chunk_sync(&pos.chunk_position(), |chunk| chunk.mark_dirty(true));
                 }
             }
         }
     }
 
     /// `VaultState.tickAndGetNext`.
-    fn tick_and_get_next(world: &Arc<World>, data: &mut VaultData, state: VaultState, pos: &BlockPos, game_time: i64) -> VaultState {
+    fn tick_and_get_next(
+        world: &Arc<World>,
+        data: &mut VaultData,
+        state: VaultState,
+        pos: &BlockPos,
+        game_time: i64,
+    ) -> VaultState {
         match state {
             VaultState::Inactive => {
                 let range = data.config.activation_range;
@@ -411,7 +429,9 @@ impl VaultBlockEntity {
                     data.total_ejections_needed = 0;
                     data.server_dirty = true;
                     let range = data.config.deactivation_range;
-                    return Self::update_state_for_connected_players(data, world, pos, range, game_time);
+                    return Self::update_state_for_connected_players(
+                        data, world, pos, range, game_time,
+                    );
                 }
                 let progress = data.ejection_progress();
                 if let Some(stack) = data.pop_next_item_to_eject() {
@@ -432,7 +452,13 @@ impl VaultBlockEntity {
     }
 
     /// `VaultState.updateStateForConnectedPlayers`.
-    fn update_state_for_connected_players(data: &mut VaultData, world: &World, pos: &BlockPos, range: f64, game_time: i64) -> VaultState {
+    fn update_state_for_connected_players(
+        data: &mut VaultData,
+        world: &World,
+        pos: &BlockPos,
+        range: f64,
+        game_time: i64,
+    ) -> VaultState {
         data.update_connected_players(world, pos, range);
         data.state_updating_resumes_at = game_time + UPDATE_CONNECTED_PLAYERS_TICK_RATE;
         data.server_dirty = true;
@@ -452,26 +478,49 @@ impl VaultBlockEntity {
         new_props: VaultLikeProperties,
         ominous: bool,
     ) {
-        world.set_block_state(pos, new_props.to_state_id(&Block::VAULT), BlockFlags::NOTIFY_ALL);
+        world.set_block_state(
+            pos,
+            new_props.to_state_id(&Block::VAULT),
+            BlockFlags::NOTIFY_ALL,
+        );
         Self::on_transition(world, data, pos, old, new_props.vault_state, ominous);
     }
 
     /// `VaultState.onTransition`: `old.onExit`, then `new.onEnter`.
-    fn on_transition(world: &Arc<World>, data: &mut VaultData, pos: &BlockPos, old: VaultState, new: VaultState, ominous: bool) {
+    fn on_transition(
+        world: &Arc<World>,
+        data: &mut VaultData,
+        pos: &BlockPos,
+        old: VaultState,
+        new: VaultState,
+        ominous: bool,
+    ) {
         let center = pos.to_centered_f64();
         if old == VaultState::Ejecting {
-            world.play_sound(Sound::BlockVaultCloseShutter, SoundCategory::Blocks, &center);
+            world.play_sound(
+                Sound::BlockVaultCloseShutter,
+                SoundCategory::Blocks,
+                &center,
+            );
         }
         match new {
             VaultState::Inactive => {
                 data.set_display_item(None);
-                world.sync_world_event(WorldEvent::AnimationVaultDeactivate, *pos, i32::from(ominous));
+                world.sync_world_event(
+                    WorldEvent::AnimationVaultDeactivate,
+                    *pos,
+                    i32::from(ominous),
+                );
             }
             VaultState::Active => {
                 if data.display_item.is_none() {
                     Self::cycle_display_item(world, data, new, pos);
                 }
-                world.sync_world_event(WorldEvent::AnimationVaultActivate, *pos, i32::from(ominous));
+                world.sync_world_event(
+                    WorldEvent::AnimationVaultActivate,
+                    *pos,
+                    i32::from(ominous),
+                );
             }
             VaultState::Unlocking => {
                 world.play_sound(Sound::BlockVaultInsertItem, SoundCategory::Blocks, &center);
@@ -483,7 +532,12 @@ impl VaultBlockEntity {
     }
 
     /// `VaultBlockEntity.Server.cycleDisplayItemFromLootTable`.
-    fn cycle_display_item(world: &Arc<World>, data: &mut VaultData, state: VaultState, pos: &BlockPos) {
+    fn cycle_display_item(
+        world: &Arc<World>,
+        data: &mut VaultData,
+        state: VaultState,
+        pos: &BlockPos,
+    ) {
         if !data.can_eject_reward(state) {
             data.set_display_item(None);
             return;
@@ -509,7 +563,11 @@ impl VaultBlockEntity {
             world,
             stack,
             2.0,
-            Vector3::new(f64::from(pos.0.x) + 0.5, f64::from(pos.0.y) + 1.2, f64::from(pos.0.z) + 0.5),
+            Vector3::new(
+                f64::from(pos.0.x) + 0.5,
+                f64::from(pos.0.y) + 1.2,
+                f64::from(pos.0.z) + 0.5,
+            ),
         );
         world.sync_world_event(WorldEvent::AnimationVaultEjectItem, *pos, 0);
         world.play_sound_fine(
@@ -522,7 +580,12 @@ impl VaultBlockEntity {
     }
 
     /// Vanilla `VaultBlockEntity.Server.tryInsertKey` (the block already checked a non empty stack and the `active` state).
-    pub fn try_insert_key(&self, world: &Arc<World>, player: &Arc<crate::entity::player::Player>, stack: &mut ItemStack) {
+    pub fn try_insert_key(
+        &self,
+        world: &Arc<World>,
+        player: &Arc<crate::entity::player::Player>,
+        stack: &mut ItemStack,
+    ) {
         let pos = self.position;
         let Some(props) = Self::state_of(world, &pos) else {
             return;
@@ -534,17 +597,35 @@ impl VaultBlockEntity {
         if !data.can_eject_reward(state) {
             return;
         }
-        let valid = stack.are_items_and_components_equal(&data.config.key_item) && stack.item_count >= data.config.key_item.item_count;
+        let valid = stack.are_items_and_components_equal(&data.config.key_item)
+            && stack.item_count >= data.config.key_item.item_count;
         if !valid {
-            Self::play_insert_fail(world, &mut data, &pos, Sound::BlockVaultInsertItemFail, game_time);
+            Self::play_insert_fail(
+                world,
+                &mut data,
+                &pos,
+                Sound::BlockVaultInsertItemFail,
+                game_time,
+            );
             return;
         }
         let player_id = player.gameprofile.id;
         if data.rewarded_players.contains(&player_id) {
-            Self::play_insert_fail(world, &mut data, &pos, Sound::BlockVaultRejectRewardedPlayer, game_time);
+            Self::play_insert_fail(
+                world,
+                &mut data,
+                &pos,
+                Sound::BlockVaultRejectRewardedPlayer,
+                game_time,
+            );
             return;
         }
-        let Some(items) = vault_item_loot(world, &pos, &data.config.loot_table, Some((player.as_ref(), stack.clone()))) else {
+        let Some(items) = vault_item_loot(
+            world,
+            &pos,
+            &data.config.loot_table,
+            Some((player.as_ref(), stack.clone())),
+        ) else {
             return;
         };
         if items.is_empty() {
@@ -570,7 +651,13 @@ impl VaultBlockEntity {
     }
 
     /// `playInsertFailSound`: at most one every 15 ticks.
-    fn play_insert_fail(world: &Arc<World>, data: &mut VaultData, pos: &BlockPos, sound: Sound, game_time: i64) {
+    fn play_insert_fail(
+        world: &Arc<World>,
+        data: &mut VaultData,
+        pos: &BlockPos,
+        sound: Sound,
+        game_time: i64,
+    ) {
         if game_time >= data.last_insert_fail_timestamp + INSERT_FAIL_SOUND_BUFFER_TICKS {
             world.play_sound(sound, SoundCategory::Blocks, &pos.to_centered_f64());
             data.last_insert_fail_timestamp = game_time;

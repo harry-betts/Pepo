@@ -24,7 +24,8 @@ impl CommandExecutor for MsgExecutor {
         let targets = EntityArgumentType::get_players(context, "targets")?;
         let msg = StringArgumentType::get(context, "message")?;
 
-        if let Some((player, message)) = crate::net::chat::signed_command_message(context, "message")
+        if let Some((player, message)) =
+            crate::net::chat::signed_command_message(context, "message")
         {
             // signed `/msg`: the verified message goes to the sender and each target as `player_chat` (vanilla `OutgoingChatMessage.Player`)
             let outgoing = crate::net::chat::OutgoingChatMessage::create(message);
@@ -67,12 +68,7 @@ impl CommandExecutor for MsgExecutor {
             }
         } else {
             for target in &targets {
-                target.send_message(
-                    &msg_text,
-                    MSG_COMMAND_INCOMING,
-                    sender_name,
-                    None,
-                );
+                target.send_message(&msg_text, MSG_COMMAND_INCOMING, sender_name, None);
             }
         }
 

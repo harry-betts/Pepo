@@ -9,9 +9,7 @@ use super::PlayerEvent;
 /// An event that occurs when a player respawns.
 ///
 /// This is a notification fired once a respawn destination (world, position and
-/// rotation) has been determined. It is not cancellable.
-///
-/// On a cross-dimension respawn the cancellable
+/// rotation) has been determined. It is not cancellable, on a cross-dimension respawn the cancellable
 /// [`PlayerChangeWorldEvent`](super::player_change_world::PlayerChangeWorldEvent)
 /// fires first, before the world transfer; this event fires after the transfer
 /// and reflects the world the player actually ended up in — including

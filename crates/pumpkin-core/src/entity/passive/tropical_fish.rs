@@ -213,12 +213,14 @@ impl Mob for TropicalFishEntity {
 
     fn mob_init_data_tracker(&self) {
         // vanilla sends only the values that differ from the defaults defined in `defineSynchedData`
-        self.get_entity()
-            .synched_data
-            .define(pumpkin_data::tracked_data::abstract_fish::FROM_BUCKET, false);
-        self.get_entity()
-            .synched_data
-            .define(pumpkin_data::tracked_data::tropical_fish::DATA_ID_TYPE_VARIANT, DEFAULT_VARIANT);
+        self.get_entity().synched_data.define(
+            pumpkin_data::tracked_data::abstract_fish::FROM_BUCKET,
+            false,
+        );
+        self.get_entity().synched_data.define(
+            pumpkin_data::tracked_data::tropical_fish::DATA_ID_TYPE_VARIANT,
+            DEFAULT_VARIANT,
+        );
         self.set_from_bucket(self.is_from_bucket());
         self.set_packed_variant(self.get_packed_variant());
     }

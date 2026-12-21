@@ -351,7 +351,7 @@ pub enum HeightProvider {
 }
 impl HeightProvider {
     #[must_use]
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+    pub fn get(&self, random: &mut RandomGenerator, min_y: i16, height: u16, sea_level: i32) -> i32 {
         match self {
             Self::Constant(value) => value.resolve_y(min_y as i16, height, sea_level),
             Self::Uniform(provider) => provider.get(random, min_y, height, sea_level),
@@ -367,7 +367,7 @@ pub struct UniformHeightProvider {
 }
 impl UniformHeightProvider {
     #[must_use]
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+    pub fn get(&self, random: &mut RandomGenerator, min_y: i16, height: u16, sea_level: i32) -> i32 {
         let min = self
             .min_inclusive
             .resolve_y(min_y as i16, height, sea_level);
@@ -389,7 +389,7 @@ pub struct TrapezoidHeightProvider {
 }
 impl TrapezoidHeightProvider {
     #[must_use]
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+    pub fn get(&self, random: &mut RandomGenerator, min_y: i16, height: u16, sea_level: i32) -> i32 {
         let plateau = self.plateau.unwrap_or(0);
         let i = self
             .min_inclusive
@@ -417,7 +417,7 @@ pub struct VeryBiasedToBottomHeightProvider {
 }
 impl VeryBiasedToBottomHeightProvider {
     #[must_use]
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+    pub fn get(&self, random: &mut RandomGenerator, min_y: i16, height: u16, sea_level: i32) -> i32 {
         let min = self
             .min_inclusive
             .resolve_y(min_y as i16, height, sea_level);
@@ -1315,7 +1315,7 @@ impl Structure {
         terrain_adaptation: TerrainAdaptation::BeardThin,
         start_height: Some(HeightProvider::Uniform(UniformHeightProvider {
             min_inclusive: YOffset::Absolute(Absolute { absolute: 32i16 }),
-            max_inclusive: YOffset::BelowTop(BelowTop { below_top: 2i8 }),
+            max_inclusive: YOffset::BelowTop(BelowTop { below_top: 2i16 }),
         })),
         project_start_to_heightmap: None,
         max_distance_from_center: None,

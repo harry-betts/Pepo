@@ -1,13 +1,15 @@
 //! Player locator-bar waypoints (vanilla `ServerWaypointManager` + `WaypointTransmitter` connections), reduced to
-//! player transmitters. Every ordered pair (receiver, source) holds at most one connection (block, chunk or azimuth).
+//! player transmitters.
+//!
+//! Every ordered pair (receiver, source) holds at most one connection (block, chunk or azimuth).
 //! The tracker is re-evaluated once per world tick, and only for pairs where the receiver or the source changed block,
 //! chunk, spectator state or world membership since the previous tick, so a world where nobody moves costs nothing.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use pumpkin_protocol::java::client::play::{CWaypoint, WaypointOperation, WaypointTarget};
 use pumpkin_data::attributes::Attributes;
+use pumpkin_protocol::java::client::play::{CWaypoint, WaypointOperation, WaypointTarget};
 use pumpkin_util::GameMode;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector2::Vector2;
@@ -63,7 +65,7 @@ fn snap(player: &Player) -> Snap {
 static LAGGED_SNEAK: std::sync::Mutex<Vec<Uuid>> = std::sync::Mutex::new(Vec::new());
 
 /// `WAYPOINT_TRANSMIT_RANGE` with `ServerPlayer.updatePlayerAttributes`' crouch modifier
-/// (`waypoint_transmit_range_crouch`, add_multiplied_total -1) applied.
+/// (`waypoint_transmit_range_crouch`, `add_multiplied_total` -1) applied.
 fn transmit_range(player: &Player) -> f64 {
     // Vanilla applies the crouch modifier in the player's own tick, so the locator bar sees a sneak one tick later.
     if LAGGED_SNEAK
@@ -86,7 +88,7 @@ fn can_receive(player: &Player) -> bool {
     }
 }
 
-fn manhattan(a: BlockPos, b: BlockPos) -> i32 {
+const fn manhattan(a: BlockPos, b: BlockPos) -> i32 {
     (a.0.x - b.0.x).abs() + (a.0.y - b.0.y).abs() + (a.0.z - b.0.z).abs()
 }
 
@@ -96,6 +98,10 @@ fn chessboard(a: Vector2<i32>, b: Vector2<i32>) -> i32 {
 
 /// `ChunkTrackingView.isInViewDistance` (`isWithinDistance(.., includeOuterChunksAdjacentToViewBorder = false)`):
 /// one chunk of slack, unlike the outer-inclusive `Cylindrical::is_within_distance` used for chunk sending.
+#[expect(
+    clippy::non_zero_suggestions,
+    reason = "the distance is compared as a plain number"
+)]
 fn chunk_visible(receiver: &Player, chunk: Vector2<i32>) -> bool {
     let view = receiver.watched_section.load();
     let vd = i64::from(view.view_distance.get());
@@ -133,6 +139,7 @@ pub fn icon_color(source: Uuid) -> i32 {
 }
 
 /// Per-source waypoint icon set by `/waypoint modify` (style key, `0xRRGGBB` colour); absent = vanilla default.
+#[expect(clippy::type_complexity, reason = "a one-off map of this module")]
 static ICONS: std::sync::Mutex<Option<HashMap<Uuid, (Option<String>, Option<i32>)>>> =
     std::sync::Mutex::new(None);
 
@@ -176,7 +183,7 @@ fn send(receiver: &Player, op: WaypointOperation, source: Uuid, target: Waypoint
     receiver.try_send_client_packet(&packet);
 }
 
-fn target_of(conn: Conn) -> WaypointTarget {
+const fn target_of(conn: Conn) -> WaypointTarget {
     match conn {
         Conn::Block(pos) => WaypointTarget::Position(pos),
         Conn::Chunk(c) => WaypointTarget::Chunk { x: c.x, z: c.y },
@@ -321,7 +328,12 @@ impl WaypointTracker {
                 .get_mut(&rid)
                 .is_some_and(|m| m.remove(&source).is_some());
             if had {
-                send(receiver, WaypointOperation::Untrack, source, WaypointTarget::Empty);
+                send(
+                    receiver,
+                    WaypointOperation::Untrack,
+                    source,
+                    WaypointTarget::Empty,
+                );
                 self.eval_pair(receiver, src);
             }
         }
@@ -335,7 +347,12 @@ impl WaypointTracker {
                 continue;
             };
             for sid in map.into_keys() {
-                send(receiver, WaypointOperation::Untrack, sid, WaypointTarget::Empty);
+                send(
+                    receiver,
+                    WaypointOperation::Untrack,
+                    sid,
+                    WaypointTarget::Empty,
+                );
             }
         }
     }
@@ -390,7 +407,12 @@ impl WaypointTracker {
                     if map.remove(&id).is_some()
                         && let Some(receiver) = players.iter().find(|p| p.gameprofile.id == *rid)
                     {
-                        send(receiver, WaypointOperation::Untrack, id, WaypointTarget::Empty);
+                        send(
+                            receiver,
+                            WaypointOperation::Untrack,
+                            id,
+                            WaypointTarget::Empty,
+                        );
                     }
                 }
             }

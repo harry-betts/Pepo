@@ -21,7 +21,6 @@ use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::translation;
 use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{Block, BlockDirection, BlockStateId, FacingExt};
-use pumpkin_inventory::{Inventory, PropertyDelegate};
 use pumpkin_inventory::crafting::crafting_screen_handler::match_crafting_recipe;
 use pumpkin_inventory::generic_container_screen_handler::create_crafter_3x3;
 use pumpkin_inventory::player::player_inventory::PlayerInventory;
@@ -29,6 +28,7 @@ use pumpkin_inventory::screen_handler::{
     InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerFactory, ScreenProperty,
     SharedScreenHandler,
 };
+use pumpkin_inventory::{Inventory, PropertyDelegate};
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
@@ -290,7 +290,13 @@ impl CrafterBlock {
                 );
                 let players = world.players.load();
                 for player in players.iter() {
-                    if player.living_entity.entity.bounding_box.load().intersects(&range) {
+                    if player
+                        .living_entity
+                        .entity
+                        .bounding_box
+                        .load()
+                        .intersects(&range)
+                    {
                         player.trigger_advancement(
                             crate::entity::player::advancement::trigger::AdvancementTrigger::CrafterRecipeCrafted {
                                 recipe_id: recipe_id.to_string(),

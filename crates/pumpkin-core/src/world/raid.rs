@@ -87,7 +87,8 @@ impl RaiderType {
 }
 
 /// Set when a raider with a saved `RaidId` is read, so `Raids::tick` re-enters it before the raids tick.
-pub static RAIDERS_LOADED_IN_RAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static RAIDERS_LOADED_IN_RAID: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 pub struct Raid {
     pub id: i32,
@@ -499,12 +500,13 @@ impl Raid {
     /// (`seconds * 0.22 - 0.24` times 32 blocks), the points are `tries` angles at `pi / 8` steps, on the world surface,
     /// within 96 blocks of the centre's height, outside the village while more than 7 seconds remain.
     #[must_use]
+    #[expect(clippy::approx_constant, reason = "the value is vanilla's literal")]
     pub fn find_random_spawn_pos(&self, world: &Arc<World>, tries: i32) -> Option<BlockPos> {
         let seconds = self.raid_cooldown_ticks / 20;
         let ring = seconds as f32 * 0.22 - 0.24;
-        let start_angle = rand::random::<f32>() * 6.283_185_5_f32;
+        let start_angle = rand::random::<f32>() * 6.283_185_5f32;
         for i in 0..tries {
-            let angle = start_angle + 3.141_592_7_f32 * i as f32 / 8.0;
+            let angle = start_angle + 3.141_592_7f32 * i as f32 / 8.0;
             let x = self.center.0.x
                 + (pumpkin_util::math::cos(angle) * 32.0 * ring).floor() as i32
                 + rand::random_range(0..3) * ring.floor() as i32;
@@ -532,9 +534,12 @@ impl Raid {
             if !world.is_position_entity_ticking(&pos) {
                 continue;
             }
-            if crate::world::natural_spawner::is_spawn_position_ok(world, &pos, &EntityType::RAVAGER)
-                || (world.get_block_state(&pos.down()).id.to_block() == &pumpkin_data::Block::SNOW
-                    && world.get_block_state(&pos).is_air())
+            if crate::world::natural_spawner::is_spawn_position_ok(
+                world,
+                &pos,
+                &EntityType::RAVAGER,
+            ) || (world.get_block_state(&pos.down()).id.to_block() == &pumpkin_data::Block::SNOW
+                && world.get_block_state(&pos).is_air())
             {
                 return Some(pos);
             }
@@ -569,6 +574,7 @@ impl Raid {
 
     /// Vanilla `Raid.playSound`: every player within 64 blocks (or in the raid bar) hears the horn 13 blocks away,
     /// in the direction of the wave spawn point.
+    #[expect(clippy::imprecise_flops, reason = "the rounding must match vanilla's")]
     pub fn play_sound(&self, world: &World, pos: BlockPos) {
         let target = pos.to_centered_f64();
         let seed = rand::random::<i64>();
@@ -644,7 +650,11 @@ impl Raid {
         for (&wave, raiders) in &self.group_raider_map {
             for &uuid in raiders {
                 let Some(entity) = world.get_entity_by_uuid(uuid) else {
-                    to_remove.push((wave, uuid, Some(self.raider_health.get(&uuid).copied().unwrap_or(0.0))));
+                    to_remove.push((
+                        wave,
+                        uuid,
+                        Some(self.raider_health.get(&uuid).copied().unwrap_or(0.0)),
+                    ));
                     continue;
                 };
                 let base = entity.get_entity();
@@ -716,7 +726,8 @@ impl Raid {
     }
 
     fn send_bossbar_state(&mut self, world: &World, force_health: bool) {
-        let health_changed = force_health || self.bossbar.health.to_bits() != self.sent_health.to_bits();
+        let health_changed =
+            force_health || self.bossbar.health.to_bits() != self.sent_health.to_bits();
         let title_changed = self.bossbar.title != self.sent_title;
         if !health_changed && !title_changed {
             return;
@@ -756,6 +767,10 @@ impl Raid {
     }
 
     #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     pub fn tick(&mut self, world: &Arc<World>) {
         if self.is_stopped() {
             return;
@@ -837,10 +852,12 @@ impl Raid {
                 self.update_living_raiders(world);
                 let alive = self.get_total_raiders_alive();
                 self.bossbar.title = if alive > 0 && alive <= 2 {
-                    Self::raid_title().add_text(" - ").add_child(TextComponent::translate(
-                        "event.minecraft.raid.raiders_remaining",
-                        [TextComponent::text(alive.to_string())],
-                    ))
+                    Self::raid_title()
+                        .add_text(" - ")
+                        .add_child(TextComponent::translate(
+                            "event.minecraft.raid.raiders_remaining",
+                            [TextComponent::text(alive.to_string())],
+                        ))
                 } else {
                     Self::raid_title()
                 };
@@ -988,7 +1005,10 @@ impl Raids {
                 c.put_int("group_count", raid.num_groups);
                 c.put_string("status", raid.status.get_serialized_name().to_string());
                 let center = raid.center.0;
-                c.put("center", NbtTag::IntArray(vec![center.x, center.y, center.z]));
+                c.put(
+                    "center",
+                    NbtTag::IntArray(vec![center.x, center.y, center.z]),
+                );
                 c.put_list(
                     "heroes_of_the_village",
                     raid.heroes_of_the_village
@@ -1102,7 +1122,7 @@ impl Raids {
         if records.is_empty() {
             return pos;
         }
-        let (mut x, mut y, mut z) = (0.0_f64, 0.0_f64, 0.0_f64);
+        let (mut x, mut y, mut z) = (0.0f64, 0.0f64, 0.0f64);
         for record in &records {
             x += f64::from(record.pos.0.x);
             y += f64::from(record.pos.0.y);
@@ -1137,8 +1157,10 @@ impl Raids {
         } else {
             self.next_id += 1;
             let id = self.next_id;
-            self.raid_map
-                .insert(id, Raid::new(id, center, world.level_info.load().difficulty));
+            self.raid_map.insert(
+                id,
+                Raid::new(id, center, world.level_info.load().difficulty),
+            );
             id
         };
 
@@ -1234,7 +1256,10 @@ impl Raids {
             let pos = entity.get_entity().block_pos.load();
             let raid = match raider.get_raider_data().raid_id.load() {
                 Some(raid_id) => self.raid_map.get_mut(&raid_id).filter(|raid| {
-                    !raid.group_raider_map.values().any(|set| set.contains(&uuid))
+                    !raid
+                        .group_raider_map
+                        .values()
+                        .any(|set| set.contains(&uuid))
                 }),
                 None => self.get_raid_at_mut(&pos),
             };

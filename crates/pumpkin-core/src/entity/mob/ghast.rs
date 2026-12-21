@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Weak};
 
+use pumpkin_data::BlockDirection;
+use pumpkin_data::attributes::Attributes;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::sound::Sound;
-use pumpkin_data::BlockDirection;
-use pumpkin_data::attributes::Attributes;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::tracked_data;
 use pumpkin_nbt::compound::NbtCompound;
@@ -61,7 +61,8 @@ impl GhastEntity {
                 .mob_entity
                 .move_control
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Box::new(GhastMoveControl::new());
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Box::new(GhastMoveControl::new());
 
             // Priority 7: Face target / movement direction
             goal_selector.add_goal(7, Box::new(GhastLookGoal::new()));
@@ -193,6 +194,7 @@ impl Mob for GhastEntity {
 }
 
 /// Vanilla `Ghast.isReflectedFireball`: the direct entity is a `LargeFireball` AND the causing entity is a player.
+///
 /// Such a hit also skips the ghast's fire immunity (`Ghast.isInvulnerableTo` only keeps the `Invulnerable` tag check).
 #[must_use]
 pub fn is_reflected_fireball(

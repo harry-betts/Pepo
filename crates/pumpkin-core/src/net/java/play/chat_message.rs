@@ -113,7 +113,8 @@ impl JavaClient {
                 gameprofile.name,
                 text.clone().get_text()
             );
-            player.send_system_message(&text.color_named(pumpkin_util::text::color::NamedColor::Red));
+            player
+                .send_system_message(&text.color_named(pumpkin_util::text::color::NamedColor::Red));
             return;
         }
         log_at_level!(
@@ -269,8 +270,7 @@ impl JavaClient {
         let Some(key) = session.verifying_key.clone() else {
             return Err(ChatError::MissingProfileKey);
         };
-        let Some(signature) = signature.and_then(|s| RsaPkcs1v15Signature::try_from(s).ok())
-        else {
+        let Some(signature) = signature.and_then(|s| RsaPkcs1v15Signature::try_from(s).ok()) else {
             return Err(ChatError::MissingProfileKey);
         };
         let now = SystemTime::now()
@@ -290,8 +290,7 @@ impl JavaClient {
         session.last_timestamp = timestamp;
 
         // `PlayerChatMessage.updateSignature`: int 1, the message link (sender, session, index), the body (salt, seconds, content, last seen)
-        let mut signable =
-            Vec::with_capacity(96 + message.len() + last_seen.len() * 256);
+        let mut signable = Vec::with_capacity(96 + message.len() + last_seen.len() * 256);
         signable.extend_from_slice(&1i32.to_be_bytes());
         signable.extend_from_slice(player.gameprofile.id.as_bytes());
         signable.extend_from_slice(session.session_id.as_bytes());

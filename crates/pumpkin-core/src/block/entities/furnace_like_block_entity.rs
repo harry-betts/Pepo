@@ -182,7 +182,7 @@ macro_rules! impl_cooking_block_entity_base {
             ) -> bool {
                 let Some(recipe) = recipe else { return false };
                 let Some(recipe_output) =
-                    crate::block::entities::furnace_like_block_entity::cooking_recipe_output(recipe)
+                    $crate::block::entities::furnace_like_block_entity::cooking_recipe_output(recipe)
                 else {
                     return false;
                 };
@@ -191,7 +191,7 @@ macro_rules! impl_cooking_block_entity_base {
                 };
 
                 !items[0].is_empty()
-                    && crate::block::entities::furnace_like_block_entity::can_accept_cooking_output(
+                    && $crate::block::entities::furnace_like_block_entity::can_accept_cooking_output(
                         &items[2],
                         &recipe_output,
                         max_count,
@@ -203,7 +203,7 @@ macro_rules! impl_cooking_block_entity_base {
                 if let Some(recipe) = recipe {
                     if can_accept_output {
                         let Some(recipe_output) =
-                            crate::block::entities::furnace_like_block_entity::cooking_recipe_output(
+                            $crate::block::entities::furnace_like_block_entity::cooking_recipe_output(
                                 recipe,
                             )
                         else {
@@ -890,7 +890,7 @@ mod tests {
         assert_eq!(result.item, &Item::DIAMOND);
         assert_eq!(result.item_count, 2);
         assert!(result.get_data_component::<UnbreakableImpl>().is_some());
-        assert!(can_accept_cooking_output(&ItemStack::EMPTY, &result, 64));
+        assert!(can_accept_cooking_output(ItemStack::EMPTY, &result, 64));
         let mut matching_output = ItemStack::new(62, &Item::DIAMOND);
         matching_output.set_data_component(UnbreakableImpl);
         assert!(can_accept_cooking_output(&matching_output, &result, 64));

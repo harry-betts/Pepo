@@ -32,8 +32,7 @@ impl TickWatch {
     }
 
     pub fn tick_started(&self) {
-        self.started
-            .store(self.now_millis() + 1, Ordering::Relaxed);
+        self.started.store(self.now_millis() + 1, Ordering::Relaxed);
     }
 
     pub fn tick_finished(&self) {

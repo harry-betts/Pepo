@@ -7,6 +7,7 @@ pub(crate) mod beardifier;
 pub(crate) mod math;
 pub(crate) mod misc;
 pub(crate) mod noise;
+pub(crate) mod pack;
 pub(crate) mod spline;
 
 #[cfg(test)]

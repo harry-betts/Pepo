@@ -1,7 +1,7 @@
 pub mod advancement;
-pub mod recipe_book;
 pub mod client_move;
 pub mod client_push;
+pub mod recipe_book;
 mod shoulders;
 pub mod statistics;
 
@@ -280,14 +280,13 @@ use pumpkin_protocol::codec::var_ulong::VarULong;
 use pumpkin_protocol::java::client::play::{
     Animation, CAcknowledgeBlockChange, CActionBar, CAwardStats, CBlockUpdate, CChangeDifficulty,
     CCloseContainer, CCombatDeath, CCustomPayload, CDisguisedChatMessage, CEntityAnimation,
-    CEntityVelocity, CGameEvent, CHurtAnimation, CItemCooldown, CMapItemData,
-    COpenBook, COpenMountScreen, COpenScreen, COpenSignEditor, CParticle, CPlayServerLinks,
-    CPlayerAbilities, CPlayerInfoUpdate, CPlayerPosition, CRespawn,
-    CSetCamera, CSetContainerContent, CSetContainerProperty, CSetContainerSlot, CSetCursorItem,
-    CSetExperience, CSetHealth, CSetPlayerInventory, CSetSelectedSlot, CSoundEffect, CStopSound,
-    CSubtitle, CSystemChatMessage, CTabList, CTitleAnimation, CTitleText, CUnloadChunk,
-    CUpdateMobEffect, CUpdateTime, GameEvent, MapIcon, MapPatch, PlayerAction, PlayerInfoFlags,
-    PlayerSpawnData, PreviousMessage, Statistic,
+    CEntityVelocity, CGameEvent, CHurtAnimation, CItemCooldown, CMapItemData, COpenBook,
+    COpenMountScreen, COpenScreen, COpenSignEditor, CParticle, CPlayServerLinks, CPlayerAbilities,
+    CPlayerInfoUpdate, CPlayerPosition, CRespawn, CSetCamera, CSetContainerContent,
+    CSetContainerProperty, CSetContainerSlot, CSetCursorItem, CSetExperience, CSetHealth,
+    CSetPlayerInventory, CSetSelectedSlot, CSoundEffect, CStopSound, CSubtitle, CSystemChatMessage,
+    CTabList, CTitleAnimation, CTitleText, CUnloadChunk, CUpdateMobEffect, CUpdateTime, GameEvent,
+    MapIcon, MapPatch, PlayerAction, PlayerInfoFlags, PlayerSpawnData, PreviousMessage, Statistic,
 };
 use pumpkin_protocol::java::server::play::{
     SClickSlot, SContainerButtonClick, SRenameItem, SlotActionType,
@@ -1593,7 +1592,8 @@ impl Player {
         let level = &world.level;
 
         // Decrement the value of watched chunks
-        let chunks_to_clean = world.without_forced(&level.mark_chunks_as_not_watched(radial_chunks));
+        let chunks_to_clean =
+            world.without_forced(&level.mark_chunks_as_not_watched(radial_chunks));
         // Remove chunks with no watchers from the cache
         if !chunks_to_clean.is_empty() {
             world.remove_entities_in_chunks(&chunks_to_clean).await;
@@ -1705,8 +1705,8 @@ impl Player {
             };
             let Some(ender_pearl) = pearl
                 .cast_any()
-                .downcast_ref::<crate::entity::projectile::ender_pearl::EnderPearlEntity>()
-            else {
+                .downcast_ref::<crate::entity::projectile::ender_pearl::EnderPearlEntity>(
+            ) else {
                 continue;
             };
             pearl.init_data_tracker();
@@ -1791,7 +1791,14 @@ impl Player {
         {
             // vanilla `Player.attack`: `HangingEntity.skipAttackInteraction` only `hurt(playerAttack(player), 0)`: no attack sound, no
             // cooldown reset, no durability
-            victim.damage_with_context(victim.as_ref(), 0.0, DamageType::PLAYER_ATTACK, None, Some(self), Some(self));
+            victim.damage_with_context(
+                victim.as_ref(),
+                0.0,
+                DamageType::PLAYER_ATTACK,
+                None,
+                Some(self),
+                Some(self),
+            );
             return;
         }
         let attacker_entity = &self.living_entity.entity;
@@ -1845,8 +1852,9 @@ impl Player {
                     crate::enchantment::engine::modify_damage(stack, &ctx, base_damage as f32)
                         - base_damage as f32,
                 );
-                knockback_level =
-                    f64::from(crate::enchantment::engine::modify_knockback(stack, &ctx, 0.0));
+                knockback_level = f64::from(crate::enchantment::engine::modify_knockback(
+                    stack, &ctx, 0.0,
+                ));
             }
         }
 
@@ -1918,16 +1926,17 @@ impl Player {
         // Vanilla adds the weapon's damage bonus before the critical hit multiplier.
         if is_mace_smash {
             let fall_distance = f64::from(self.living_entity.fall_distance.load());
-            let smash_bonus_per_block = f64::from(crate::enchantment::engine::modify_fall_based_damage(
-                &item_stack,
-                &crate::enchantment::engine::DamageCtx {
-                    victim: victim.as_ref(),
-                    attacker: Some(self),
-                    direct: Some(self),
-                    damage_type: DamageType::MACE_SMASH,
-                },
-                0.0,
-            ));
+            let smash_bonus_per_block =
+                f64::from(crate::enchantment::engine::modify_fall_based_damage(
+                    &item_stack,
+                    &crate::enchantment::engine::DamageCtx {
+                        victim: victim.as_ref(),
+                        attacker: Some(self),
+                        direct: Some(self),
+                        damage_type: DamageType::MACE_SMASH,
+                    },
+                    0.0,
+                ));
             damage += smash_bonus_per_block
                 .mul_add(fall_distance, mace_smash_damage_bonus(fall_distance));
         }
@@ -1938,12 +1947,12 @@ impl Player {
 
         let old_movement = victim_entity.velocity.load();
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE attack] {} -> id={} damage={damage} cooldown={attack_cooldown_progress} health={:?}",
                 self.gameprofile.name,
                 victim_entity.entity_id,
                 victim.get_living_entity().map(|l| l.health.load())
-            );
+            ));
         }
         let victim_health_before = victim.get_living_entity().map(|l| l.health.load());
         if !victim.damage_with_context(
@@ -1991,7 +2000,11 @@ impl Player {
                 let victim_pos = victim_entity.pos.load();
                 let height = f64::from(victim_entity.height());
                 world.spawn_particle_override_limiter(
-                    Vector3::new(victim_pos.x, height.mul_add(0.5, victim_pos.y), victim_pos.z),
+                    Vector3::new(
+                        victim_pos.x,
+                        height.mul_add(0.5, victim_pos.y),
+                        victim_pos.z,
+                    ),
                     Vector3::new(0.1, 0.0, 0.1),
                     0.2,
                     (f64::from(dealt) * 0.5) as i32,
@@ -2016,8 +2029,8 @@ impl Player {
                         },
                         Some(self),
                         Some(self),
-                        f64::from(damage),
-                        f64::from(damage),
+                        damage,
+                        damage,
                         false,
                     ),
                 ),
@@ -2124,7 +2137,8 @@ impl Player {
                         .living_entity
                         .get_attribute_value(&Attributes::SWEEPING_DAMAGE_RATIO)
                         as f32;
-                    let sweep_base = ((base_damage * damage_multiplier) as f32).mul_add(sweep_ratio, 1.0);
+                    let sweep_base =
+                        ((base_damage * damage_multiplier) as f32).mul_add(sweep_ratio, 1.0);
 
                     // Vanilla `doSweepAttack`: living entities in the target's box grown by (1, 0.25, 1), within 3 blocks of
                     // the attacker.
@@ -2148,11 +2162,11 @@ impl Player {
                                 direct: Some(self),
                                 damage_type: DamageType::PLAYER_ATTACK,
                             };
-                            let sweep_damage = (crate::enchantment::engine::modify_damage(
+                            let sweep_damage = crate::enchantment::engine::modify_damage(
                                 &item_stack,
                                 &sweep_ctx,
                                 sweep_base,
-                            ) * attack_cooldown_progress as f32) as f32;
+                            ) * attack_cooldown_progress as f32;
                             let hurt = other_victim.damage_with_context(
                                 other_victim.as_ref(),
                                 sweep_damage,
@@ -2173,13 +2187,21 @@ impl Player {
                                 let yaw = attacker_entity.yaw.load();
                                 let kx = f64::from(yaw.to_radians().sin());
                                 let kz = f64::from(-yaw.to_radians().cos());
-                                let handled = other_victim
-                                    .get_mob()
-                                    .is_some_and(|mob| mob.mob_knockback(0.4, kx, kz, Some(attacker_entity), sweep_damage, false));
+                                let handled = other_victim.get_mob().is_some_and(|mob| {
+                                    mob.mob_knockback(
+                                        0.4,
+                                        kx,
+                                        kz,
+                                        Some(attacker_entity),
+                                        sweep_damage,
+                                        false,
+                                    )
+                                });
                                 if !handled {
-                                    let resistance = other_victim.get_living_entity().map_or(0.0, |l| {
-                                        l.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE)
-                                    });
+                                    let resistance =
+                                        other_victim.get_living_entity().map_or(0.0, |l| {
+                                            l.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE)
+                                        });
                                     other_victim.get_entity().apply_knockback(
                                         combat::knockback_after_resistance(0.4, resistance),
                                         kx,
@@ -2458,7 +2480,7 @@ impl Player {
 
     /// Vanilla sends no server sound for a broken item: the client plays the item's break sound when it receives the
     /// break entity event (`LivingEntity.onEquippedItemBroken` is `playLocalSound`), so nothing is broadcast (debug21).
-    pub fn play_item_break_sound(&self, _stack: &ItemStack) {}
+    pub const fn play_item_break_sound(&self, _stack: &ItemStack) {}
 
     /// Applies `amount` durability damage to the item in `slot`.
     /// Broadcasts an [`EntityStatus`] break event and syncs the slot if the item is destroyed.
@@ -2606,15 +2628,14 @@ impl Player {
         // Vanilla `setRespawnPosition` sends nothing to a Java client (the level spawn packet is the world's); only
         // Bedrock needs the player respawn position pushed.
         if let ClientPlatform::Bedrock(bedrock) = self.client.as_ref()
-            && let Ok(data) = bedrock.serialize_packet(
-                &pumpkin_protocol::bedrock::client::CSetSpawnPosition {
+            && let Ok(data) =
+                bedrock.serialize_packet(&pumpkin_protocol::bedrock::client::CSetSpawnPosition {
                     spawn_position_type:
                         pumpkin_protocol::bedrock::client::SpawnPositionType::PlayerRespawn,
                     block_position: final_block_pos,
                     dimension_type: bedrock_dimension.into(),
                     spawn_block_pos: final_block_pos,
-                },
-            )
+                })
         {
             bedrock.try_enqueue_packet(data);
         }
@@ -2652,6 +2673,10 @@ impl Player {
     }
 
     /// `findRespawnPositionAndUseSpawnBlock`: `use_anchor` takes a charge from a respawn anchor.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub async fn find_respawn_point(&self, use_anchor: bool) -> Option<CalculatedRespawnPoint> {
         type BedProperties = pumpkin_data::block_properties::WhiteBedLikeProperties;
         type AnchorProperties = pumpkin_data::block_properties::RespawnAnchorLikeProperties;
@@ -2699,10 +2724,10 @@ impl Player {
 
             // Check if blocks are passable (non-solid or air)
             // Vanilla `Block.isPossibleToRespawnInThis`: neither solid nor liquid.
-            let block_safe = block_state.is_air()
-                || (!block_state.is_solid() && !block_state.is_liquid_block());
-            let above_safe = above_state.is_air()
-                || (!above_state.is_solid() && !above_state.is_liquid_block());
+            let block_safe =
+                block_state.is_air() || (!block_state.is_solid() && !block_state.is_liquid_block());
+            let above_safe =
+                above_state.is_air() || (!above_state.is_solid() && !above_state.is_liquid_block());
 
             if block_safe && above_safe {
                 let position = Vector3::new(
@@ -2729,7 +2754,9 @@ impl Player {
             let bed_props = BedProperties::from_state_id(state_id);
             let facing = bed_props.facing;
 
-            if let Some(spawn_pos) = Self::find_bed_spawn_position(&world, pos, facing, respawn_point.yaw) {
+            if let Some(spawn_pos) =
+                Self::find_bed_spawn_position(&world, pos, facing, respawn_point.yaw)
+            {
                 return Some(CalculatedRespawnPoint {
                     position: spawn_pos,
                     yaw: Self::respawn_angle_towards(&spawn_pos, pos),
@@ -2765,11 +2792,7 @@ impl Player {
                     world.play_sound(
                         pumpkin_data::sound::Sound::BlockRespawnAnchorDeplete,
                         pumpkin_data::sound::SoundCategory::Blocks,
-                        &Vector3::new(
-                            f64::from(pos.0.x),
-                            f64::from(pos.0.y),
-                            f64::from(pos.0.z),
-                        ),
+                        &Vector3::new(f64::from(pos.0.x), f64::from(pos.0.y), f64::from(pos.0.z)),
                     );
                 }
 
@@ -2796,7 +2819,9 @@ impl Player {
         if len == 0.0 {
             return 0.0;
         }
-        pumpkin_util::math::wrap_degrees_f64((dz / len).atan2(dx / len) * 57.295_776_367_187_5 - 90.0) as f32
+        pumpkin_util::math::wrap_degrees_f64(
+            (dz / len).atan2(dx / len) * 57.295_776_367_187_5 - 90.0,
+        ) as f32
     }
 
     /// Vanilla `BedBlock.findStandUpPosition` for a respawn at a bed.
@@ -2931,13 +2956,13 @@ impl Player {
         // Vanilla `ServerPlayer.startSleeping`: `connection.teleport` to the bed position.
         let entity = self.get_entity();
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE sleep] {} bed={bed_head_pos:?} pos={:?} yaw={} teleport_ids={}",
                 self.gameprofile.name,
                 entity.pos.load(),
                 entity.yaw.load(),
                 self.teleport_id_count.load(Ordering::Relaxed)
-            );
+            ));
         }
         self.request_teleport(entity.pos.load(), entity.yaw.load(), entity.pitch.load());
         // Vanilla `startSleepInBed` calls `updateSleepingPlayerList` at once.
@@ -3073,7 +3098,11 @@ impl Player {
     /// Vanilla `stopSleepInBed(false, updateLevelForSleepingPlayers)`.
     pub(crate) fn stop_sleep(&self, update_sleeping_list: bool) {
         if crate::parity_trace() {
-            eprintln!("[PARITY_TRACE wake_up] {} bed={:?}", self.gameprofile.name, self.sleeping_bed_pos.load());
+            crate::trace_line(format_args!(
+                "[PARITY_TRACE wake_up] {} bed={:?}",
+                self.gameprofile.name,
+                self.sleeping_bed_pos.load()
+            ));
         }
         let world = self.world();
         let Some(bed_pos) = self.sleeping_bed_pos.load() else {
@@ -3104,7 +3133,8 @@ impl Player {
         // Vanilla `Player.stopSleepInBed`: stand up beside the bed, facing it.
         let found_stand_pos = if bed.has_tag(&tag::Block::MINECRAFT_BEDS) {
             let facing =
-                pumpkin_data::block_properties::WhiteBedLikeProperties::from_state_id(bed_state).facing;
+                pumpkin_data::block_properties::WhiteBedLikeProperties::from_state_id(bed_state)
+                    .facing;
             Self::find_bed_spawn_position(
                 &world,
                 &bed_pos,
@@ -3380,7 +3410,8 @@ impl Player {
             && let Some(sign) =
                 crate::block::entities::sign::SignEntityRef::from_block_entity(&*block_entity)
         {
-            sign.currently_editing_player().set(Some(self.gameprofile.id));
+            sign.currently_editing_player()
+                .set(Some(self.gameprofile.id));
         }
         self.try_enqueue_packet_editioned(
             &COpenSignEditor::new(location, is_front_text),
@@ -3787,7 +3818,8 @@ impl Player {
         self.try_bedrock_spawn();
         // Vanilla `firstGoodX/Y/Z` = the position at the start of every tick (`resetPosition` in the connection tick).
         // A client's reply to the bed teleport arrives after that tick and is measured from the bed position.
-        self.first_good_pos.store(self.living_entity.entity.pos.load());
+        self.first_good_pos
+            .store(self.living_entity.entity.pos.load());
         self.tick_counter.fetch_add(1, Ordering::Relaxed);
         self.living_entity
             .entity
@@ -3842,11 +3874,12 @@ impl Player {
                 );
                 // vanilla `ServerPlayerGameMode.tick`: every tick of a destroy the server broadcasts the destroy progress
                 // particles, with the sound on every fourth tick (`levelEvent(null, 2019 | 2020, pos, destroyDirection)`)
-                let elapsed =
-                    p.tick_counter.load(Ordering::Relaxed) - p.start_mining_time.load(Ordering::Relaxed);
+                let elapsed = p.tick_counter.load(Ordering::Relaxed)
+                    - p.start_mining_time.load(Ordering::Relaxed);
                 // 26.4: nothing once the progress has passed 1
-                let progress = f32::from_bits(p.current_block_breaking_speed.load(Ordering::Relaxed))
-                    * (elapsed + 1) as f32;
+                let progress =
+                    f32::from_bits(p.current_block_breaking_speed.load(Ordering::Relaxed))
+                        * (elapsed + 1) as f32;
                 if matches!(p.client.as_ref(), ClientPlatform::Java(_))
                     && (0.0..=1.0).contains(&progress)
                 {
@@ -3855,7 +3888,11 @@ impl Player {
                     } else {
                         pumpkin_data::world::WorldEvent::ParticlesDestroyProgress
                     };
-                    world.sync_world_event(event, pos, i32::from(p.mining_face.load(Ordering::Relaxed)));
+                    world.sync_world_event(
+                        event,
+                        pos,
+                        i32::from(p.mining_face.load(Ordering::Relaxed)),
+                    );
                 }
                 if finished && matches!(p.client.as_ref(), ClientPlatform::Bedrock(_)) {
                     p.stop_mining();
@@ -3894,7 +3931,9 @@ impl Player {
         self.track_entered_or_exited_lava_on_vehicle();
         // Vanilla PlayerList.tick: tab list latency column is refreshed every 600 ticks from the keep-alive ping.
         if self.tick_counter.load(Ordering::Relaxed) % 600 == 599 {
-            self.set_tab_list_latency(i32::try_from(self.ping.load(Ordering::Relaxed)).unwrap_or(i32::MAX));
+            self.set_tab_list_latency(
+                i32::try_from(self.ping.load(Ordering::Relaxed)).unwrap_or(i32::MAX),
+            );
         }
         if let Ok(mut adv) = self.advancements.try_lock() {
             adv.flush_dirty(self, true);
@@ -3902,7 +3941,9 @@ impl Player {
 
         // Vanilla `ServerPlayer.tick`: the damage cooldown counts down in the entity tick phase.
         if self.living_entity.hurt_cooldown.load(Ordering::Relaxed) > 0 {
-            self.living_entity.hurt_cooldown.fetch_sub(1, Ordering::Relaxed);
+            self.living_entity
+                .hurt_cooldown
+                .fetch_sub(1, Ordering::Relaxed);
         }
         // experience handling
         self.tick_experience();
@@ -3967,9 +4008,9 @@ impl Player {
                 None => self.entered_lava_pos.store(Some(pos)),
                 Some(start) => {
                     let distance_horizontal = (pos.x - start.x).hypot(pos.z - start.z);
-                    let vehicle_type = entity.get_vehicle().map(|v| {
-                        format!("minecraft:{}", v.get_entity().entity_type.resource_name)
-                    });
+                    let vehicle_type = entity
+                        .get_vehicle()
+                        .map(|v| format!("minecraft:{}", v.get_entity().entity_type.resource_name));
                     self.trigger_advancement(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::RideEntityInLava {
                             distance_horizontal,
@@ -3991,7 +4032,12 @@ impl Player {
                 .auto_spin_ticks
                 .store(ticks - 1, Ordering::Relaxed);
             let world = self.world();
-            let bb = self.living_entity.entity.bounding_box.load().expand(0.0, 0.0, 0.0);
+            let bb = self
+                .living_entity
+                .entity
+                .bounding_box
+                .load()
+                .expand(0.0, 0.0, 0.0);
             let me = self.living_entity.entity.entity_id;
             let mut candidates = world.get_entities_at_box(&bb);
             candidates.extend(
@@ -4005,12 +4051,15 @@ impl Player {
                     continue;
                 }
                 self.attack(&victim);
-                self.living_entity.auto_spin_ticks.store(0, Ordering::Relaxed);
-                let v = self.living_entity.entity.velocity.load();
                 self.living_entity
-                    .entity
-                    .velocity
-                    .store(Vector3::new(v.x * -0.2, v.y * -0.2, v.z * -0.2));
+                    .auto_spin_ticks
+                    .store(0, Ordering::Relaxed);
+                let v = self.living_entity.entity.velocity.load();
+                self.living_entity.entity.velocity.store(Vector3::new(
+                    v.x * -0.2,
+                    v.y * -0.2,
+                    v.z * -0.2,
+                ));
                 self.living_entity.entity.send_velocity();
                 break;
             }
@@ -4059,7 +4108,7 @@ impl Player {
         {
             let entity = self.get_entity();
             entity.head_yaw.store(entity.yaw.load());
-        }
+        };
 
         // `breath_manager.tick` runs inside `LivingEntity::tick` (vanilla `baseTick`, before the `hurtTime` decrement)
 
@@ -4134,9 +4183,8 @@ impl Player {
 
     /// The `minecraft:tick` enchantment effects of everything worn (`LivingEntity::tick_enchantment_effects`).
     fn tick_soul_speed_effects(&self) {
-        self.living_entity.tick_enchantment_effects(|| {
-            crate::enchantment::engine::equipment_of(self)
-        });
+        self.living_entity
+            .tick_enchantment_effects(|| crate::enchantment::engine::equipment_of(self));
     }
 
     fn continue_mining(
@@ -4706,9 +4754,10 @@ impl Player {
         let dx = (aabb.min.x - eye.x).max(eye.x - aabb.max.x).max(0.0);
         let dy = (aabb.min.y - eye.y).max(eye.y - aabb.max.y).max(0.0);
         let dz = (aabb.min.z - eye.z).max(eye.z - aabb.max.z).max(0.0);
-        let range = self.living_entity.get_attribute_value(
-            &pumpkin_data::attributes::Attributes::ENTITY_INTERACTION_RANGE,
-        ) + 4.0;
+        let range = self
+            .living_entity
+            .get_attribute_value(&pumpkin_data::attributes::Attributes::ENTITY_INTERACTION_RANGE)
+            + 4.0;
         dx * dx + dy * dy + dz * dz >= range * range
     }
 
@@ -4903,7 +4952,12 @@ impl Player {
     /// Vanilla `ServerPlayer.awardStat` -> `Scoreboard.forAllObjectives(stat, ..)`: objectives whose criterion is the
     /// statistic (`minecraft.mined:minecraft.dirt`, `minecraft.custom:minecraft.damage_taken`) or `deathCount` gain the
     /// amount. (`health`, `level`, `food`, `air`, ... criteria are not updated.)
-    fn update_stat_scoreboard(&self, category: statistics::StatisticCategory, stat: i32, amount: i32) {
+    fn update_stat_scoreboard(
+        &self,
+        category: statistics::StatisticCategory,
+        stat: i32,
+        amount: i32,
+    ) {
         use statistics::StatisticCategory as C;
         if amount == 0 {
             return;
@@ -4927,10 +4981,18 @@ impl Player {
                 u16::try_from(stat)
                     .ok()
                     .and_then(pumpkin_data::item::Item::from_id)
-                    .map(|item| item.registry_key.trim_start_matches("minecraft:").to_string()),
+                    .map(|item| {
+                        item.registry_key
+                            .trim_start_matches("minecraft:")
+                            .to_string()
+                    }),
             ),
             C::Killed | C::KilledBy => (
-                if matches!(category, C::Killed) { "killed" } else { "killed_by" },
+                if matches!(category, C::Killed) {
+                    "killed"
+                } else {
+                    "killed_by"
+                },
                 u16::try_from(stat)
                     .ok()
                     .and_then(pumpkin_data::entity::EntityType::from_raw)
@@ -4955,14 +5017,17 @@ impl Player {
         };
         let criterion = format!("minecraft.{type_name}:minecraft.{value}");
         let death = matches!(category, C::Custom)
-            && statistics::CustomStatistic::from_i32(stat) == Some(statistics::CustomStatistic::Deaths);
+            && statistics::CustomStatistic::from_i32(stat)
+                == Some(statistics::CustomStatistic::Deaths);
         let world = self.world();
         let mut scoreboard = world
             .scoreboard
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let objectives: Vec<String> = scoreboard
-            .objectives_with_criterion(&[criterion.as_str(), if death { "deathCount" } else { "" }]);
+        let objectives: Vec<String> = scoreboard.objectives_with_criterion(&[
+            criterion.as_str(),
+            if death { "deathCount" } else { "" },
+        ]);
         for objective in objectives {
             scoreboard.add_score(&world, self.gameprofile.name.clone(), objective, amount);
         }
@@ -5621,7 +5686,8 @@ impl Player {
     pub async fn unload_watched_chunks(&self, world: &World) {
         let radial_chunks = self.watched_section.load().all_chunks_within();
         let level = &world.level;
-        let chunks_to_clean = world.without_forced(&level.mark_chunks_as_not_watched(radial_chunks));
+        let chunks_to_clean =
+            world.without_forced(&level.mark_chunks_as_not_watched(radial_chunks));
         if !chunks_to_clean.is_empty() {
             world.remove_entities_in_chunks(&chunks_to_clean).await;
             level.clean_entity_chunks(&chunks_to_clean);
@@ -5897,9 +5963,21 @@ impl Player {
                 use pumpkin_protocol::PositionFlag;
                 let rel = |flag: PositionFlag| relatives.contains(&flag);
                 let packet_pos = Vector3::new(
-                    if rel(PositionFlag::X) { position.x - old_pos.x } else { position.x },
-                    if rel(PositionFlag::Y) { position.y - old_pos.y } else { position.y },
-                    if rel(PositionFlag::Z) { position.z - old_pos.z } else { position.z },
+                    if rel(PositionFlag::X) {
+                        position.x - old_pos.x
+                    } else {
+                        position.x
+                    },
+                    if rel(PositionFlag::Y) {
+                        position.y - old_pos.y
+                    } else {
+                        position.y
+                    },
+                    if rel(PositionFlag::Z) {
+                        position.z - old_pos.z
+                    } else {
+                        position.z
+                    },
                 );
                 let packet_yaw = if rel(PositionFlag::YRot) {
                     pumpkin_util::math::wrap_degrees(yaw - old_yaw)
@@ -5922,10 +6000,10 @@ impl Player {
                 if let Ok(data) = client.serialize_packet(&packet) {
                     client.try_enqueue_packet(data);
                     if crate::parity_trace() {
-                        eprintln!(
+                        crate::trace_line(format_args!(
                             "[PARITY_TRACE teleport] {} id={teleport_id} pos={position:?} yaw={yaw}",
                             self.gameprofile.name
-                        );
+                        ));
                     }
                 }
             }
@@ -5935,8 +6013,7 @@ impl Player {
         }
         // Vanilla moves the player in the chunk map right away (`ChunkMap.move` on the next tick); the client's
         // confirming move has no delta, so waiting for a client move would leave a far teleport without chunks.
-        if update_chunks
-            && let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id)
+        if update_chunks && let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id)
         {
             crate::world::chunker::update_position(&player);
         }
@@ -6208,7 +6285,10 @@ impl Player {
     ) -> bool {
         // Vanilla `ServerPlayer.isInvulnerableTo`: nothing hurts a player still loading in
         if !self.has_client_loaded() {
-            tracing::debug!("damage {damage_type:?} on {} ignored: client not loaded", self.gameprofile.name);
+            tracing::debug!(
+                "damage {damage_type:?} on {} ignored: client not loaded",
+                self.gameprofile.name
+            );
             return false;
         }
         // Vanilla `ServerPlayer.hurtServer` -> `canHarmPlayer`: the `pvp` rule (also for arrows and other
@@ -6217,7 +6297,8 @@ impl Player {
             && attacker.get_player().is_some()
         {
             let this: &dyn crate::entity::EntityBase = self;
-            if !self.world().level_info.load().game_rules.pvp || !this.do_teams_allow_damage(attacker)
+            if !self.world().level_info.load().game_rules.pvp
+                || !this.do_teams_allow_damage(attacker)
             {
                 return false;
             }
@@ -6356,8 +6437,16 @@ impl Player {
         let health_bits = health_abs.to_bits().cast_signed();
         let wanted = [
             ("health", health_abs.ceil() as i32, health_bits),
-            ("food", i32::from(self.hunger_manager.level.load()), i32::from(self.hunger_manager.level.load())),
-            ("air", self.breath_manager.air_supply.load(Ordering::Relaxed), self.breath_manager.air_supply.load(Ordering::Relaxed)),
+            (
+                "food",
+                i32::from(self.hunger_manager.level.load()),
+                i32::from(self.hunger_manager.level.load()),
+            ),
+            (
+                "air",
+                self.breath_manager.air_supply.load(Ordering::Relaxed),
+                self.breath_manager.air_supply.load(Ordering::Relaxed),
+            ),
             (
                 "armor",
                 self.living_entity
@@ -6367,8 +6456,16 @@ impl Player {
                     .get_attribute_value(&pumpkin_data::attributes::Attributes::ARMOR)
                     .floor() as i32,
             ),
-            ("xp", self.get_total_experience(), self.get_total_experience()),
-            ("level", self.experience_level.load(Ordering::Relaxed), self.experience_level.load(Ordering::Relaxed)),
+            (
+                "xp",
+                self.get_total_experience(),
+                self.get_total_experience(),
+            ),
+            (
+                "level",
+                self.experience_level.load(Ordering::Relaxed),
+                self.experience_level.load(Ordering::Relaxed),
+            ),
         ];
         let mut changed: Vec<(&str, i32)> = Vec::new();
         for (i, (criterion, value, recorded)) in wanted.into_iter().enumerate() {
@@ -6388,7 +6485,12 @@ impl Player {
         for (criterion, value) in changed {
             for objective in scoreboard.objectives_with_criterion(&[criterion]) {
                 if scoreboard.get_score_value(&self.gameprofile.name, &objective) != Some(value) {
-                    scoreboard.set_score_value(&world, self.gameprofile.name.clone(), objective, value);
+                    scoreboard.set_score_value(
+                        &world,
+                        self.gameprofile.name.clone(),
+                        objective,
+                        value,
+                    );
                 }
             }
         }
@@ -6438,9 +6540,9 @@ impl Player {
             // (`getRaidAt` = nearby raid within 96 blocks) already has the maximum omen level
             let village_pos = (world.is_village(&player_pos)
                 && world.raids.try_lock().ok().is_none_or(|raids| {
-                    raids
-                        .get_nearby_raid(&player_pos, 9216.0)
-                        .is_none_or(|r| r.get_raid_omen_level() < crate::world::raid::Raid::MAX_RAID_OMEN_LEVEL)
+                    raids.get_nearby_raid(&player_pos, 9216.0).is_none_or(|r| {
+                        r.get_raid_omen_level() < crate::world::raid::Raid::MAX_RAID_OMEN_LEVEL
+                    })
                 }))
             .then_some(player_pos);
 
@@ -6751,7 +6853,8 @@ impl Player {
         self.release_shoulders();
         if kill_context.is_some() {
             // vanilla `KilledTrigger` for `entity_killed_player`: `entity` (the killer) and `killing_blow`
-            let mut context = crate::entity::player::advancement::context::TriggerContext::complete();
+            let mut context =
+                crate::entity::player::advancement::context::TriggerContext::complete();
             if let Some(kill) = kill_context.as_ref() {
                 if let Some((_, id)) = kill.source_entity
                     && let Some(killer) = self.world().get_entity_by_id(id)
@@ -6988,11 +7091,13 @@ impl Player {
             if let Some(server) = self.world().server.upgrade() {
                 let dynamic_recipes = server.recipe_manager.get_dynamic_recipes_internal();
                 let filter = recipe_book::recipe_filter(&known, &known);
-                self.try_send_client_packet(&pumpkin_protocol::java::client::play::CRecipeBookAdd::filtered(
-                    false,
-                    &dynamic_recipes,
-                    &filter,
-                ));
+                self.try_send_client_packet(
+                    &pumpkin_protocol::java::client::play::CRecipeBookAdd::filtered(
+                        false,
+                        &dynamic_recipes,
+                        &filter,
+                    ),
+                );
             }
         }
         for id in &added {
@@ -7038,10 +7143,10 @@ impl Player {
         let gamemode = self.gamemode.load();
         let server = world.server.upgrade();
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE break_block] {} {position:?} block={} gamemode={gamemode:?}",
                 self.gameprofile.name, block.name
-            );
+            ));
         }
         if self.cannot_mine_block(server.as_deref(), block, gamemode) {
             return false;
@@ -7075,7 +7180,8 @@ impl Player {
         };
 
         // Vanilla BeehiveBlock.playerDestroy: silk-touch break of a nest fires bee_nest_destroyed.
-        if (block.id == pumpkin_data::Block::BEEHIVE.id || block.id == pumpkin_data::Block::BEE_NEST.id)
+        if (block.id == pumpkin_data::Block::BEEHIVE.id
+            || block.id == pumpkin_data::Block::BEE_NEST.id)
             && held.get_enchantment_level(&pumpkin_data::Enchantment::SILK_TOUCH) > 0
         {
             let num_bees = world
@@ -7103,7 +7209,7 @@ impl Player {
                         Some(pumpkin_data::tag::RegistryKey::Block),
                         block.name,
                     )
-                    .item("item", held.clone())
+                    .item("item", held)
                     .number("num_bees_inside", num_bees as f64),
             );
         }
@@ -7259,11 +7365,7 @@ impl Player {
 
     /// Vanilla `LivingEntity.createItemStackToDrop(stack, false, false)`: spawns the thrown item
     /// entity without awarding drop statistics.
-    pub(crate) fn throw_item(
-        &self,
-        item_stack: ItemStack,
-        pickup_delay: u8,
-    ) -> Arc<ItemEntity> {
+    pub(crate) fn throw_item(&self, item_stack: ItemStack, pickup_delay: u8) -> Arc<ItemEntity> {
         let item_pos = self.living_entity.entity.pos.load()
             + Vector3::new(0.0, self.living_entity.entity.get_eye_height() - 0.3, 0.0);
         let entity = Entity::new(self.world(), item_pos, &EntityType::ITEM);
@@ -7544,7 +7646,7 @@ impl Player {
             .map(|(x0, z0, x1, z1)| {
                 let mut out = Vec::with_capacity((x1 - x0 + 1) * (z1 - z0 + 1));
                 for z in z0..=z1 {
-                    out.extend_from_slice(&map_data.colors[z * 128 + x0..z * 128 + x1 + 1]);
+                    out.extend_from_slice(&map_data.colors[(z * 128 + x0)..=(z * 128 + x1)]);
                 }
                 out
             })
@@ -7588,7 +7690,7 @@ impl Player {
                 let Some(map_data_arc) = server.map_manager.get_map(map_id) else {
                     continue;
                 };
-                let ticked = if let Ok(mut map_data) = map_data_arc.try_lock() {
+                let ticked = map_data_arc.try_lock().is_ok_and(|mut map_data| {
                     self.tick_map_carried(
                         server,
                         map_id,
@@ -7600,9 +7702,7 @@ impl Player {
                         map_data.update(self);
                     }
                     true
-                } else {
-                    false
-                };
+                });
                 if ticked {
                     carried.push((map_id, map_data_arc));
                 }
@@ -8901,13 +9001,14 @@ impl Player {
         CommandSender::Player(self.clone()).into_source(server)
     }
 
-
     /// Locks the advancement tracker, waiting briefly for another holder (a bounded wait instead of a blocking `lock()`:
     /// round 15 made these locks blocking and the player tasks that re-entered the lock hung for good; round 16 bounded it).
     pub(crate) fn lock_advancements(
         &self,
-    ) -> Option<std::sync::MutexGuard<'_, crate::entity::player::advancement::PlayerAdvancement>> {
-        for attempt in 0..4000u32 {   // ~200 ms: game07 read one-tick `false` right after grants (a long `flush_dirty`?)
+    ) -> Option<std::sync::MutexGuard<'_, crate::entity::player::advancement::PlayerAdvancement>>
+    {
+        for attempt in 0..4000u32 {
+            // ~200 ms: game07 read one-tick `false` right after grants (a long `flush_dirty`?)
             match self.advancements.try_lock() {
                 Ok(guard) => return Some(guard),
                 Err(std::sync::TryLockError::Poisoned(p)) => return Some(p.into_inner()),
@@ -8967,14 +9068,11 @@ impl Player {
         advancement: &'static pumpkin_data::advancement::Advancement,
         criterion: &str,
     ) {
-        let Some((player, result)) =
-            self.lock_advancements()
-                .and_then(|mut advancements| {
-                    let player = advancements.player.upgrade()?;
-                    let result = advancements.award(advancement, criterion);
-                    Some((player, result))
-                })
-        else {
+        let Some((player, result)) = self.lock_advancements().and_then(|mut advancements| {
+            let player = advancements.player.upgrade()?;
+            let result = advancements.award(advancement, criterion);
+            Some((player, result))
+        }) else {
             return;
         };
 
@@ -9031,11 +9129,21 @@ impl NBTStorage for PlayerInventory {
                     let mut item_compound = NbtCompound::new();
                     stack.write_item_stack(&mut item_compound);
                     match slot {
-                        EquipmentSlot::Feet(_) => equipment_compound.put_compound("feet", item_compound),
-                        EquipmentSlot::Legs(_) => equipment_compound.put_compound("legs", item_compound),
-                        EquipmentSlot::Chest(_) => equipment_compound.put_compound("chest", item_compound),
-                        EquipmentSlot::Head(_) => equipment_compound.put_compound("head", item_compound),
-                        EquipmentSlot::OffHand(_) => equipment_compound.put_compound("offhand", item_compound),
+                        EquipmentSlot::Feet(_) => {
+                            equipment_compound.put_compound("feet", item_compound);
+                        }
+                        EquipmentSlot::Legs(_) => {
+                            equipment_compound.put_compound("legs", item_compound);
+                        }
+                        EquipmentSlot::Chest(_) => {
+                            equipment_compound.put_compound("chest", item_compound);
+                        }
+                        EquipmentSlot::Head(_) => {
+                            equipment_compound.put_compound("head", item_compound);
+                        }
+                        EquipmentSlot::OffHand(_) => {
+                            equipment_compound.put_compound("offhand", item_compound);
+                        }
                         _ => {}
                     }
                 }
@@ -9436,7 +9544,10 @@ impl EntityBase for Player {
         nbt.put_short("SleepTimer", self.sleeping_since.load().unwrap_or(0) as i16);
         // Vanilla `LivingEntity.addAdditionalSaveData`: `sleeping_pos` while in bed.
         if let Some(bed) = self.sleeping_bed_pos.load() {
-            nbt.put("sleeping_pos", NbtTag::IntArray(vec![bed.0.x, bed.0.y, bed.0.z]));
+            nbt.put(
+                "sleeping_pos",
+                NbtTag::IntArray(vec![bed.0.x, bed.0.y, bed.0.z]),
+            );
         }
 
         nbt.put_int("playerGameType", self.gamemode.load() as i32);
@@ -9474,7 +9585,10 @@ impl EntityBase for Player {
         });
         nbt.put_list(
             "post_effects",
-            self.get_post_effects().into_iter().map(|e| NbtTag::String(e.into())).collect(),
+            self.get_post_effects()
+                .into_iter()
+                .map(|e| NbtTag::String(e.into()))
+                .collect(),
         );
         nbt.child_tags.remove("id");
 
@@ -10606,11 +10720,9 @@ impl InventoryPlayer for Player {
         // vanilla `placeItemBackInInventory` only sends `set_player_inventory`; the menus broadcast in the tick. While a
         // non-player menu is open (`removed()` returning its inputs on close) a forced container sync here resent the
         // player menu's stale slots (debug18).
-        let current_is_player_menu = self
-            .current_screen_handler
-            .try_lock()
-            .map(|c| Arc::as_ptr(&*c).cast::<()>() == Arc::as_ptr(&self.player_screen_handler).cast::<()>())
-            .unwrap_or(true);
+        let current_is_player_menu = self.current_screen_handler.try_lock().map_or(true, |c| {
+            Arc::as_ptr(&*c).cast::<()>() == Arc::as_ptr(&self.player_screen_handler).cast::<()>()
+        });
         if current_is_player_menu {
             self.sync_inventory_to_client();
         }

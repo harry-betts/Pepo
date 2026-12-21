@@ -244,7 +244,7 @@ impl Animal for GoatEntity {
             entity.entity_type,
         ));
         baby.mob_entity.with_brain(baby.as_ref(), |brain| {
-            ai::init_memories(brain, baby.as_ref())
+            ai::init_memories(brain, baby.as_ref());
         });
         let mut random = self.get_random();
         let parent_screams = if random.random::<bool>() {
@@ -351,9 +351,10 @@ impl Mob for GoatEntity {
         entity
             .synched_data
             .define(pumpkin_data::tracked_data::goat::DATA_BABY_ID, false);
-        entity
-            .synched_data
-            .define(pumpkin_data::tracked_data::goat::DATA_IS_SCREAMING_GOAT, false);
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::goat::DATA_IS_SCREAMING_GOAT,
+            false,
+        );
         entity
             .synched_data
             .define(pumpkin_data::tracked_data::goat::DATA_HAS_LEFT_HORN, true);

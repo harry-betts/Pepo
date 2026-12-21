@@ -50,6 +50,10 @@ impl ReturnValueCallable for FunctionReturnCallback {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the signature matches its siblings"
+)]
 fn capture_nested_result(context: &CommandContext) -> RedirectModifierResult {
     let callback = Arc::new(FunctionReturnCallback(context.source.as_ref().clone()));
     let taker = ResultValueTaker(vec![callback]);

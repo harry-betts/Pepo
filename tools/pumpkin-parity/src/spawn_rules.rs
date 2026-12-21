@@ -60,7 +60,10 @@ pub fn run(args: &[String]) {
     let _ = rayon::ThreadPoolBuilder::new()
         .thread_name(|i| format!("Rayon-Parity-{i}"))
         .build_global();
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     rt.block_on(async {
         let server = crate::worldgen::boot(&root).await;
         let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
@@ -114,7 +117,11 @@ pub fn run(args: &[String]) {
                     let v: Vec<&str> = rest.split(' ').collect();
                     world.level.light_engine.flush_pending(&world.level);
                     env_name = v[3].to_string();
-                    let pos = BlockPos::new(v[0].parse().unwrap(), v[1].parse().unwrap(), v[2].parse().unwrap());
+                    let pos = BlockPos::new(
+                        v[0].parse().unwrap(),
+                        v[1].parse().unwrap(),
+                        v[2].parse().unwrap(),
+                    );
                     let sky = world.get_sky_light_level(&pos);
                     let block = world.get_block_light_level(&pos).unwrap_or(0);
                     let _ = writeln!(
@@ -128,33 +135,51 @@ pub fn run(args: &[String]) {
                 }
                 "qa" => {
                     let v: Vec<&str> = rest.split(' ').collect();
-                    let pos = BlockPos::new(v[0].parse().unwrap(), v[1].parse().unwrap(), v[2].parse().unwrap());
+                    let pos = BlockPos::new(
+                        v[0].parse().unwrap(),
+                        v[1].parse().unwrap(),
+                        v[2].parse().unwrap(),
+                    );
                     let reason = reason_of(v[3]);
                     let max = v[4] == "m";
                     let thundering = world.is_thundering();
                     for id in &types {
                         let name = id.strip_prefix("minecraft:").unwrap_or(id);
                         let Some(entity_type) = EntityType::from_name(name) else {
-                            let _ = writeln!(out, "Q\t{env_name}\t{id}\t{}\t{}\tMISSING", v[3], v[4]);
+                            let _ =
+                                writeln!(out, "Q\t{env_name}\t{id}\t{}\t{}\tMISSING", v[3], v[4]);
                             continue;
                         };
-                        let ok = pumpkin_core::world::natural_spawner::spawn_placement_ok(&world, &pos, entity_type);
-                        let (rules, log) = pumpkin_core::entity::spawn_rand::with_script(max, || {
-                            pumpkin_core::entity::r#type::check_spawn_rules(
-                                entity_type,
-                                &world,
-                                &pos,
-                                thundering,
-                                reason,
-                            )
-                        });
-                        let _ = writeln!(out, "Q\t{env_name}\t{id}\t{}\t{}\t{ok}\t{rules}\t{log}", v[3], v[4]);
+                        let ok = pumpkin_core::world::natural_spawner::spawn_placement_ok(
+                            &world,
+                            &pos,
+                            entity_type,
+                        );
+                        let (rules, log) =
+                            pumpkin_core::entity::spawn_rand::with_script(max, || {
+                                pumpkin_core::entity::r#type::check_spawn_rules(
+                                    entity_type,
+                                    &world,
+                                    &pos,
+                                    thundering,
+                                    reason,
+                                )
+                            });
+                        let _ = writeln!(
+                            out,
+                            "Q\t{env_name}\t{id}\t{}\t{}\t{ok}\t{rules}\t{log}",
+                            v[3], v[4]
+                        );
                     }
                 }
                 "qn" => {
                     // qn x y z category dist mode
                     let v: Vec<&str> = rest.split(' ').collect();
-                    let pos = BlockPos::new(v[0].parse().unwrap(), v[1].parse().unwrap(), v[2].parse().unwrap());
+                    let pos = BlockPos::new(
+                        v[0].parse().unwrap(),
+                        v[1].parse().unwrap(),
+                        v[2].parse().unwrap(),
+                    );
                     let cat = category_of(v[3]);
                     let dist: f64 = v[4].parse().unwrap();
                     let max = v[5] == "m";
@@ -162,7 +187,11 @@ pub fn run(args: &[String]) {
                     for sp in pumpkin_core::world::natural_spawner::mobs_at(&world, cat, &pos) {
                         let name = sp.r#type.strip_prefix("minecraft:").unwrap_or(sp.r#type);
                         let Some(entity_type) = EntityType::from_name(name) else {
-                            let _ = writeln!(out, "N\t{env_name}\t{}\t{}\t{}\t{}\tMISSING", v[3], v[4], v[5], sp.r#type);
+                            let _ = writeln!(
+                                out,
+                                "N\t{env_name}\t{}\t{}\t{}\t{}\tMISSING",
+                                v[3], v[4], v[5], sp.r#type
+                            );
                             continue;
                         };
                         let (ok, log) = pumpkin_core::entity::spawn_rand::with_script(max, || {
@@ -186,14 +215,23 @@ pub fn run(args: &[String]) {
                 "qr" => {
                     // qr x y z category mode
                     let v: Vec<&str> = rest.split(' ').collect();
-                    let pos = BlockPos::new(v[0].parse().unwrap(), v[1].parse().unwrap(), v[2].parse().unwrap());
+                    let pos = BlockPos::new(
+                        v[0].parse().unwrap(),
+                        v[1].parse().unwrap(),
+                        v[2].parse().unwrap(),
+                    );
                     let cat = category_of(v[3]);
                     let max = v[4] == "m";
                     let (res, log) = pumpkin_core::entity::spawn_rand::with_script(max, || {
-                        pumpkin_core::world::natural_spawner::get_random_spawn_mob_at(&world, cat, &pos)
+                        pumpkin_core::world::natural_spawner::get_random_spawn_mob_at(
+                            &world, cat, &pos,
+                        )
                     });
                     let name = res.map_or("-".to_string(), |s| {
-                        format!("minecraft:{}", s.r#type.strip_prefix("minecraft:").unwrap_or(s.r#type))
+                        format!(
+                            "minecraft:{}",
+                            s.r#type.strip_prefix("minecraft:").unwrap_or(s.r#type)
+                        )
                     });
                     let _ = writeln!(out, "R\t{env_name}\t{}\t{}\t{name}\t{log}", v[3], v[4]);
                 }
@@ -215,7 +253,9 @@ pub fn run(args: &[String]) {
                             let _ = writeln!(out, "M\t{id}\t-");
                             continue;
                         };
-                        let group_max = (0..=64).find(|n| mob.is_max_group_size_reached(*n)).unwrap_or(-1);
+                        let group_max = (0..=64)
+                            .find(|n| mob.is_max_group_size_reached(*n))
+                            .unwrap_or(-1);
                         let _ = writeln!(
                             out,
                             "M\t{id}\t{}\t{}\t{}\t{}\t{group_max}\t{}",
@@ -231,17 +271,36 @@ pub fn run(args: &[String]) {
                 }
                 "qm" => {
                     let v: Vec<&str> = rest.split(' ').collect();
-                    let (x, y, z): (i32, i32, i32) = (v[0].parse().unwrap(), v[1].parse().unwrap(), v[2].parse().unwrap());
+                    let (x, y, z): (i32, i32, i32) = (
+                        v[0].parse().unwrap(),
+                        v[1].parse().unwrap(),
+                        v[2].parse().unwrap(),
+                    );
                     for id in &types {
                         let name = id.strip_prefix("minecraft:").unwrap_or(id);
-                        let Some(entity_type) = EntityType::from_name(name) else { continue };
-                        let pos = pumpkin_util::math::vector3::Vector3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5);
-                        let entity = pumpkin_core::entity::r#type::from_type(entity_type, pos, &world, uuid::Uuid::new_v4());
+                        let Some(entity_type) = EntityType::from_name(name) else {
+                            continue;
+                        };
+                        let pos = pumpkin_util::math::vector3::Vector3::new(
+                            f64::from(x) + 0.5,
+                            f64::from(y),
+                            f64::from(z) + 0.5,
+                        );
+                        let entity = pumpkin_core::entity::r#type::from_type(
+                            entity_type,
+                            pos,
+                            &world,
+                            uuid::Uuid::new_v4(),
+                        );
                         if entity.get_mob().is_none() {
                             continue;
                         }
-                        let rules = pumpkin_core::world::natural_spawner::mob_check_spawn_rules(&entity);
-                        let obstruction = pumpkin_core::world::natural_spawner::mob_check_spawn_obstruction(&entity, &world);
+                        let rules =
+                            pumpkin_core::world::natural_spawner::mob_check_spawn_rules(&entity);
+                        let obstruction =
+                            pumpkin_core::world::natural_spawner::mob_check_spawn_obstruction(
+                                &entity, &world,
+                            );
                         let _ = writeln!(out, "W\t{env_name}\t{id}\t{rules}\t{obstruction}");
                     }
                 }
@@ -252,7 +311,10 @@ pub fn run(args: &[String]) {
                         ("creature", &MobCategory::CREATURE),
                         ("ambient", &MobCategory::AMBIENT),
                         ("axolotls", &MobCategory::AXOLOTLS),
-                        ("underground_water_creature", &MobCategory::UNDERGROUND_WATER_CREATURE),
+                        (
+                            "underground_water_creature",
+                            &MobCategory::UNDERGROUND_WATER_CREATURE,
+                        ),
                         ("water_creature", &MobCategory::WATER_CREATURE),
                         ("water_ambient", &MobCategory::WATER_AMBIENT),
                         ("misc", &MobCategory::MISC),

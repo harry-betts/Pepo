@@ -125,7 +125,10 @@ impl EntityBase for EyeOfEnder {
     fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
         crate::entity::projectile::write_item_key(
             nbt,
-            &self.item_stack.lock().unwrap_or_else(std::sync::PoisonError::into_inner),
+            &self
+                .item_stack
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
         );
     }
 
@@ -247,10 +250,7 @@ impl EntityBase for EyeOfEnder {
             ),
         );
         let mut data = Vec::new();
-        if metadata
-            .write(&mut data, &client.wire_version())
-            .is_ok()
-        {
+        if metadata.write(&mut data, &client.wire_version()).is_ok() {
             data.push(255);
             let meta_packet = pumpkin_protocol::java::client::play::CSetEntityMetadata::new(
                 self.entity.entity_id.into(),

@@ -78,11 +78,23 @@ pub(crate) struct EndCityTemplatePiece {
 impl EndCityTemplatePiece {
     /// What vanilla's `EndCityPiece.addAdditionalSaveData` writes: the template name, its position, the rotation and
     /// whether structure blocks are the only thing ignored (`OW`).
-    pub(crate) fn save_parts(&self) -> (&'static str, (i32, i32, i32), pumpkin_data::Rotation, bool, i32) {
+    pub(crate) const fn save_parts(
+        &self,
+    ) -> (
+        &'static str,
+        (i32, i32, i32),
+        pumpkin_data::Rotation,
+        bool,
+        i32,
+    ) {
         let d = &self.descriptor;
         (
             d.template_name,
-            (d.template_position.x, d.template_position.y, d.template_position.z),
+            (
+                d.template_position.x,
+                d.template_position.y,
+                d.template_position.z,
+            ),
             d.rotation,
             d.overwrite,
             d.generation_group,

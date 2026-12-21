@@ -64,7 +64,10 @@ impl BlockStateProvider {
             Self::RandomBlock(provider) => provider.get(random),
             Self::Rotated(provider) => {
                 let direction = provider.pick_direction(random);
-                rotate_state(provider.state.get_state_for_world(world, random, pos), direction)
+                rotate_state(
+                    provider.state.get_state_for_world(world, random, pos),
+                    direction,
+                )
             }
             Self::Rule(provider) => {
                 for rule in &provider.rules {
@@ -267,19 +270,23 @@ impl RotatedBlockStateProvider {
     /// The direction is drawn before the wrapped provider (`Optional.orElseGet(() -> Direction.getRandom(random))`).
     pub fn pick_direction(&self, random: &mut RandomGenerator) -> pumpkin_data::BlockDirection {
         use pumpkin_data::BlockDirection as D;
-        self.direction.unwrap_or_else(|| match random.next_bounded_i32(6) {
-            0 => D::Down,
-            1 => D::Up,
-            2 => D::North,
-            3 => D::South,
-            4 => D::West,
-            _ => D::East,
-        })
+        self.direction
+            .unwrap_or_else(|| match random.next_bounded_i32(6) {
+                0 => D::Down,
+                1 => D::Up,
+                2 => D::North,
+                3 => D::South,
+                4 => D::West,
+                _ => D::East,
+            })
     }
 }
 
 /// `state.trySetValue(AXIS, ..)` / `trySetValue(FACING, ..)` for a direction.
-fn rotate_state(state: &'static BlockState, direction: pumpkin_data::BlockDirection) -> &'static BlockState {
+fn rotate_state(
+    state: &'static BlockState,
+    direction: pumpkin_data::BlockDirection,
+) -> &'static BlockState {
     use pumpkin_data::BlockDirection as D;
     use pumpkin_data::block_properties::{Axis, Facing};
     let (axis, facing) = match direction {

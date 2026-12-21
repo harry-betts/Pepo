@@ -247,7 +247,11 @@ impl SnbtParser<'_, '_> {
                     _ => {
                         if parser.reader.peek().is_none() {
                             // `0x` starts a hexadecimal literal
-                            parser.store_dynamic_error_and_suggest(&LITERAL_INCORRECT, "x", &["x", "X"]);
+                            parser.store_dynamic_error_and_suggest(
+                                &LITERAL_INCORRECT,
+                                "x",
+                                &["x", "X"],
+                            );
                         }
                         return if parser.decimal_numeral().is_none() {
                             Some(IntegerLiteral {

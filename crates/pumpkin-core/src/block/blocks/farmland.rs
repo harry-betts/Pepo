@@ -7,8 +7,8 @@ use crate::block::{
 use crate::entity::EntityBase;
 use crate::world::World;
 use crate::world::game_event::GameEventContext;
-use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::block_properties::FarmlandLikeProperties;
+use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::tag;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockDirection, BlockState, BlockStateId};
@@ -174,11 +174,7 @@ pub(crate) fn push_entities_up_between(
     old_top: f64,
     new_top: f64,
 ) {
-    let (x, y, z) = (
-        f64::from(pos.0.x),
-        f64::from(pos.0.y),
-        f64::from(pos.0.z),
-    );
+    let (x, y, z) = (f64::from(pos.0.x), f64::from(pos.0.y), f64::from(pos.0.z));
     let grown = BoundingBox::new(
         Vector3::new(x, y + old_top, z),
         Vector3::new(x + 1.0, y + new_top, z + 1.0),

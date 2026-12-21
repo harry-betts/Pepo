@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
 use pumpkin_data::{
-    damage::DamageType, item_stack::ItemStack, sound::Sound, sound::SoundCategory, world::WorldEvent,
+    damage::DamageType, item_stack::ItemStack, sound::Sound, sound::SoundCategory,
+    world::WorldEvent,
 };
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;

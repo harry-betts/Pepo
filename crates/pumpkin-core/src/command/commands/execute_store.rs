@@ -75,6 +75,10 @@ impl<F: Fn(ReturnValue) + Send + Sync> ReturnValueCallable for FnCallback<F> {
     }
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the signature matches its siblings"
+)]
 fn with_callback(
     context: &CommandContext,
     callback: impl Fn(ReturnValue) + Send + Sync + 'static,

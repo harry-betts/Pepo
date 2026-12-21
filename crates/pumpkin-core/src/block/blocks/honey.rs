@@ -1,8 +1,8 @@
 use pumpkin_macros::pumpkin_block;
 
 use crate::block::{
-    BlockBehaviour, OnEntityCollisionArgs, OnLandedUponArgs, PathComputationType, UpdateEntityMovementAfterFallOnArgs,
-    stop_vertical_movement_after_fall,
+    BlockBehaviour, OnEntityCollisionArgs, OnLandedUponArgs, PathComputationType,
+    UpdateEntityMovementAfterFallOnArgs, stop_vertical_movement_after_fall,
 };
 
 #[pumpkin_block("minecraft:honey_block")]

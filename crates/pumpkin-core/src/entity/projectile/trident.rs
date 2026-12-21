@@ -174,7 +174,6 @@ impl TridentEntity {
             .set_synced_data(pumpkin_data::tracked_data::trident::ID_FLAGS, flags);
     }
 
-
     /// Vanilla `ThrownTrident.tick` head: loyalty pulls the trident back to a valid owner.
     /// Returns false when the trident was discarded.
     fn tick_loyalty(&self, entity: &Entity) -> bool {
@@ -183,7 +182,8 @@ impl TridentEntity {
         }
         let loyalty = self.loyalty();
         if loyalty == 0
-            || !(self.dealt_damage.load(Ordering::Relaxed) || self.no_physics.load(Ordering::Relaxed))
+            || !(self.dealt_damage.load(Ordering::Relaxed)
+                || self.no_physics.load(Ordering::Relaxed))
         {
             return true;
         }
@@ -223,12 +223,22 @@ impl TridentEntity {
         }
         self.in_ground.store(false, Ordering::Relaxed);
         let level = f64::from(loyalty);
-        entity.set_pos(Vector3::new(pos.x, to_owner.y.mul_add(0.015 * level, pos.y), pos.z));
+        entity.set_pos(Vector3::new(
+            pos.x,
+            to_owner.y.mul_add(0.015 * level, pos.y),
+            pos.z,
+        ));
         let v = entity.velocity.load().multiply(0.95, 0.95, 0.95);
-        let pull = to_owner.normalize().multiply(0.05 * level, 0.05 * level, 0.05 * level);
+        let pull = to_owner
+            .normalize()
+            .multiply(0.05 * level, 0.05 * level, 0.05 * level);
         entity.velocity.store(v.add(&pull));
         if self.return_ticks.fetch_add(1, Ordering::Relaxed) == 0 {
-            world.play_sound(Sound::ItemTridentReturn, SoundCategory::Neutral, &entity.pos.load());
+            world.play_sound(
+                Sound::ItemTridentReturn,
+                SoundCategory::Neutral,
+                &entity.pos.load(),
+            );
         }
         true
     }
@@ -252,6 +262,11 @@ impl TridentEntity {
 }
 
 impl EntityBase for TridentEntity {
+    // vanilla `AbstractArrow.isPushedByFluid`: a stuck arrow is not moved by currents
+    fn is_pushed_by_fluids(&self) -> bool {
+        !self.in_ground.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     fn get_projectile_owner(&self) -> Option<&ProjectileOwner> {
         Some(&self.owner)
     }
@@ -277,7 +292,17 @@ impl EntityBase for TridentEntity {
         nbt.put_bool("crit", false);
         nbt.put_double("damage", 2.0);
         nbt.put_byte("PierceLevel", 0);
-        nbt.put_string("SoundEvent", "minecraft:item.trident.hit_ground".to_string());
+        // vanilla `AbstractArrow.onHitBlock` plays `getHitGroundSoundEvent()` and then sets the arrow's impact sound
+        // (`soundEvent`) to `ARROW_HIT`, also for a trident: a stuck trident saves that
+        nbt.put_string(
+            "SoundEvent",
+            if self.in_ground.load(Ordering::Relaxed) {
+                "minecraft:entity.arrow.hit"
+            } else {
+                "minecraft:item.trident.hit_ground"
+            }
+            .to_string(),
+        );
     }
 
     fn read_custom_nbt(&self, nbt: &pumpkin_nbt::compound::NbtCompound) {
@@ -334,6 +359,10 @@ impl EntityBase for TridentEntity {
         );
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
         let entity = self.get_entity();
         let world = entity.world.load();
@@ -458,7 +487,7 @@ impl EntityBase for TridentEntity {
         }
 
         // Entity collisions (vanilla `ThrownTrident.findHitEntity` finds none once it dealt damage)
-        let mut candidates = if self.dealt_damage.load(Ordering::Relaxed) {
+        let candidates = if self.dealt_damage.load(Ordering::Relaxed) {
             Vec::new()
         } else {
             let mut c = world.get_entities_at_box(&search_box);
@@ -470,13 +499,17 @@ impl EntityBase for TridentEntity {
             );
             c
         };
-        for cand in candidates.drain(..) {
+        for cand in candidates {
             if self.should_skip_collision(entity, &cand) {
                 continue;
             }
 
             let margin = super::hit_margin(entity);
-            let ebb = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
+            let ebb = cand
+                .get_entity()
+                .bounding_box
+                .load()
+                .expand(margin, margin, margin);
             if moving
                 && let Some(t) = calculate_ray_intersection(&start_pos, &velocity, &ebb)
                 && t < closest_t
@@ -530,6 +563,10 @@ impl EntityBase for TridentEntity {
         self
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn on_hit(&self, hit: ProjectileHit) {
         let entity = self.get_entity();
         let world = entity.world.load();
@@ -581,6 +618,7 @@ impl EntityBase for TridentEntity {
                 let sign = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
                 let back = 0.050_000_000_745_058_06;
                 entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
+                entity.fall_nudge_y.store(sign(velocity.y) * back);
                 entity.set_pos(Vector3::new(
                     hit_pos.x - sign(velocity.x) * back,
                     hit_pos.y - sign(velocity.y) * back,
@@ -658,7 +696,9 @@ impl EntityBase for TridentEntity {
 
                 // vanilla `deflect(ProjectileDeflection.REVERSE, .., (0.02, 0.2, 0.02))`: motion * -0.5 * that
                 let v = entity.velocity.load();
-                entity.velocity.store(Vector3::new(v.x * -0.01, v.y * -0.1, v.z * -0.01));
+                entity
+                    .velocity
+                    .store(Vector3::new(v.x * -0.01, v.y * -0.1, v.z * -0.01));
                 entity.set_rotation(
                     entity.yaw.load() + rand::random::<f32>().mul_add(20.0, 170.0),
                     entity.pitch.load(),

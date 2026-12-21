@@ -481,6 +481,10 @@ impl RamTarget {
         tick.state.erase(types::RAM_TARGET.id());
     }
 
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature matches its siblings"
+    )]
     fn hit(&self, tick: &mut BrainTick<'_>, victim: &dyn EntityBase) {
         let goat: &dyn EntityBase = tick.mob;
         let living = &tick.mob.get_mob_entity().living_entity;

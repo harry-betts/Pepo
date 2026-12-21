@@ -19,8 +19,9 @@ use pumpkin_protocol::{
         packet_encoder::TCPNetworkEncoder,
         server::config::{
             SAcceptCodeOfConduct, SAcknowledgeFinishConfig, SClientInformationConfig,
-            SConfigCookieResponse, SConfigPong, SConfigResourcePack, SKeepAlive, SKnownPacks,
-            SPluginMessage, SCustomClickAction as SConfigCustomClickAction,
+            SConfigCookieResponse, SConfigPong, SConfigResourcePack,
+            SCustomClickAction as SConfigCustomClickAction, SKeepAlive, SKnownPacks,
+            SPluginMessage,
         },
     },
     packet::MultiVersionJavaPacket,
@@ -576,8 +577,9 @@ impl PendingConnection {
                     &mut payload,
                     &CURRENT_MC_VERSION,
                 )?;
-                // Vanilla's codec rejects a host name over 255 characters and any packet with bytes left over.
-                if !payload.is_empty() || handshake.server_address.chars().count() > 255 {
+                // Vanilla 26.4's `ClientIntentionPacket` codec rejects a host name over `MAX_HOST_LENGTH` (1024)
+                // characters and any packet with bytes left over.
+                if !payload.is_empty() || handshake.server_address.chars().count() > 1024 {
                     return Err(ReadingError::Message(
                         "Handshake packet is malformed".to_string(),
                     ));
@@ -781,7 +783,10 @@ impl PendingConnection {
             // vanilla hands it to `MinecraftServer.handleCustomClickAction`, which ignores unknown ids
             id if id == SConfigCustomClickAction::to_id(version) => {
                 let click = SConfigCustomClickAction::read(&mut payload, &version)?;
-                debug!("Custom click action during configuration: {}", click.action_id);
+                debug!(
+                    "Custom click action during configuration: {}",
+                    click.action_id
+                );
                 Ok(None)
             }
             id if id == SConfigPong::to_id(version) => {

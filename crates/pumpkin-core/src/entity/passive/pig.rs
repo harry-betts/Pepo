@@ -3,12 +3,12 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
+use crate::world::World;
 use pumpkin_data::BlockState;
 use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::pig_sound_variant::PigSoundVariant;
 use pumpkin_data::pig_variant::PigVariant;
-use crate::world::World;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::{entity::EntityType, item::Item};
@@ -56,9 +56,7 @@ impl PigEntity {
         let pig = Self {
             mob_entity,
             ageable_data: crate::entity::ageable::AgeableData::default(),
-            steering: ItemBasedSteering::new(
-                pumpkin_data::tracked_data::pig::DATA_BOOST_TIME,
-            ),
+            steering: ItemBasedSteering::new(pumpkin_data::tracked_data::pig::DATA_BOOST_TIME),
             variant: AtomicU8::new(variant.id()),
             sound_variant: AtomicU8::new(PigSoundVariant::Classic as u8),
         };
@@ -156,6 +154,10 @@ impl Animal for PigEntity {
     }
 
     /// Vanilla `Pig.getBreedOffspring`: the variant of a random parent.
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn get_breed_offspring(&self, partner: &dyn EntityBase) -> Arc<dyn EntityBase> {
         let entity = self.get_entity();
         let baby = Self::new(Entity::new(
@@ -178,14 +180,20 @@ impl Mob for PigEntity {
     /// Vanilla `Pig.tickRidden` / `getRiddenInput` / `getRiddenSpeed`: the rider's yaw and half its pitch, input (0, 0, 1)
     /// at `movementSpeed * 0.225 * boostFactor`.
     fn server_ridden_travel(&self, caller: &dyn EntityBase, _rider: &Player) -> bool {
-        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+        crate::entity::item_steerable::adopt_rider_rotation(
+            self.get_entity(),
+            self.mob_controlling_passenger(),
+        );
         self.steering.tick_boost(self.get_entity());
         let living = &self.mob_entity.living_entity;
-        let speed = (living.get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED)
+        let speed = (living
+            .get_attribute_value(&pumpkin_data::attributes::Attributes::MOVEMENT_SPEED)
             * 0.225
             * f64::from(self.steering.boost_factor())) as f32;
         living.set_speed(speed);
-        living.movement_input.store(pumpkin_util::math::vector3::Vector3::new(0.0, 0.0, 1.0));
+        living
+            .movement_input
+            .store(pumpkin_util::math::vector3::Vector3::new(0.0, 0.0, 1.0));
         living.travel_ridden(caller, || {
             living.travel(caller);
         });
@@ -193,7 +201,10 @@ impl Mob for PigEntity {
     }
 
     fn mob_tick(&self, _caller: &dyn EntityBase) {
-        crate::entity::item_steerable::adopt_rider_rotation(self.get_entity(), self.mob_controlling_passenger());
+        crate::entity::item_steerable::adopt_rider_rotation(
+            self.get_entity(),
+            self.mob_controlling_passenger(),
+        );
     }
 
     fn finalize_spawn(
@@ -410,7 +421,9 @@ impl ItemSteerable for PigEntity {
             // vanilla `ItemBasedSteering.boost` stores the drawn total in the synched `DATA_BOOST_TIME`
             self.get_entity().set_synced_data(
                 pumpkin_data::tracked_data::pig::DATA_BOOST_TIME,
-                self.steering.boost_time_total.load(std::sync::atomic::Ordering::Relaxed),
+                self.steering
+                    .boost_time_total
+                    .load(std::sync::atomic::Ordering::Relaxed),
             );
         }
         boosted

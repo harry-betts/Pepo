@@ -277,7 +277,9 @@ impl DataComponentCodec<Self> for EnchantmentsImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
         seq.write_var_int(&VarInt::from(self.enchantment.len() as i32))?;
         for (enc, level) in self.enchantment.iter() {
-            seq.write_var_int(&VarInt::from(pumpkin_data::dynamic_enchantments::network_id(enc) as i32))?;
+            seq.write_var_int(&VarInt::from(
+                pumpkin_data::dynamic_enchantments::network_id(enc) as i32,
+            ))?;
             seq.write_var_int(&VarInt::from(*level))?;
         }
         Ok(())
@@ -299,9 +301,9 @@ impl DataComponentCodec<Self> for EnchantmentsImpl {
                 )));
             }
             enc.push((
-                pumpkin_data::dynamic_enchantments::from_network_id(id).ok_or(ReadingError::Message(
-                    "EnchantmentsImpl Enchantment VarInt Incorrect!".into(),
-                ))?,
+                pumpkin_data::dynamic_enchantments::from_network_id(id).ok_or(
+                    ReadingError::Message("EnchantmentsImpl Enchantment VarInt Incorrect!".into()),
+                )?,
                 level,
             ));
         }
@@ -945,7 +947,9 @@ impl DataComponentCodec<Self> for StoredEnchantmentsImpl {
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
         seq.write_var_int(&VarInt::from(self.enchantment.len() as i32))?;
         for (enc, level) in self.enchantment.iter() {
-            seq.write_var_int(&VarInt::from(pumpkin_data::dynamic_enchantments::network_id(enc) as i32))?;
+            seq.write_var_int(&VarInt::from(
+                pumpkin_data::dynamic_enchantments::network_id(enc) as i32,
+            ))?;
             seq.write_var_int(&VarInt::from(*level))?;
         }
         Ok(())
@@ -970,9 +974,11 @@ impl DataComponentCodec<Self> for StoredEnchantmentsImpl {
                 )));
             }
             stored_enchantments.push((
-                pumpkin_data::dynamic_enchantments::from_network_id(id).ok_or(ReadingError::Message(
-                    "StoredEnchantmentsImpl Enchantment VarInt Incorrect!".into(),
-                ))?,
+                pumpkin_data::dynamic_enchantments::from_network_id(id).ok_or(
+                    ReadingError::Message(
+                        "StoredEnchantmentsImpl Enchantment VarInt Incorrect!".into(),
+                    ),
+                )?,
                 level,
             ));
         }
@@ -1947,9 +1953,7 @@ impl DataComponentCodec<Self> for TooltipDisplayImpl {
             let component = u8::try_from(id)
                 .ok()
                 .and_then(DataComponent::try_from_id)
-                .ok_or_else(|| {
-                    ReadingError::Message(format!("unknown data component id {id}"))
-                })?;
+                .ok_or_else(|| ReadingError::Message(format!("unknown data component id {id}")))?;
             if !hidden_components.contains(&component) {
                 hidden_components.push(component);
             }
@@ -1990,7 +1994,8 @@ impl DataComponentCodec<Self> for IntangibleProjectileImpl {
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        let _ = seq.get_compound_nbt_with_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_4)?;
+        let _ = seq
+            .get_compound_nbt_with_version(&pumpkin_util::version::JavaMinecraftVersion::V_26_4)?;
         Ok(Self)
     }
 }
@@ -2049,7 +2054,9 @@ impl DataComponentCodec<Self> for DamageResistantImpl {
             seq.write_string(tag)
         } else {
             seq.write_var_int(&VarInt(2))?;
-            seq.write_var_int(&VarInt(i32::from(pumpkin_data::damage::DamageType::GENERIC.id)))
+            seq.write_var_int(&VarInt(i32::from(
+                pumpkin_data::damage::DamageType::GENERIC.id,
+            )))
         }
     }
 
@@ -2224,7 +2231,9 @@ impl DataComponentCodec<Self> for DeathProtectionImpl {
 
 fn write_optional_holder_sound(
     seq: &mut impl NetworkWriteExt,
-    sound: Option<&pumpkin_data::data_component_impl::IdOr<pumpkin_data::data_component_impl::SoundEvent>>,
+    sound: Option<
+        &pumpkin_data::data_component_impl::IdOr<pumpkin_data::data_component_impl::SoundEvent>,
+    >,
 ) -> Result<(), WritingError> {
     match sound {
         Some(sound) => {
@@ -2290,18 +2299,22 @@ fn read_damage_type_set(
 ) -> Result<pumpkin_data::data_component_impl::DamageTypeSet, ReadingError> {
     let kind = seq.get_var_int()?.0;
     if kind == 0 {
-        return Ok(pumpkin_data::data_component_impl::DamageTypeSet::Tag(Cow::Owned(
-            seq.get_str()?.to_string(),
-        )));
+        return Ok(pumpkin_data::data_component_impl::DamageTypeSet::Tag(
+            Cow::Owned(seq.get_str()?.to_string()),
+        ));
     }
     if kind < 0 {
-        return Err(ReadingError::Message("Negative damage type set size".into()));
+        return Err(ReadingError::Message(
+            "Negative damage type set size".into(),
+        ));
     }
     // registry ids of a client's stack are read but not mapped back to names (a rare creative-inventory edit)
     for _ in 0..(kind - 1) {
         let _ = seq.get_var_int()?;
     }
-    Ok(pumpkin_data::data_component_impl::DamageTypeSet::Names(Cow::Owned(Vec::new())))
+    Ok(pumpkin_data::data_component_impl::DamageTypeSet::Names(
+        Cow::Owned(Vec::new()),
+    ))
 }
 
 impl DataComponentCodec<Self> for BlocksAttacksImpl {
@@ -3247,10 +3260,7 @@ impl DataComponentCodec<Self> for BannerPatternsImpl {
                 .and_then(|i| pumpkin_data::banner_pattern::BannerPattern::all().get(i))
                 .map(|p| p.to_name().to_string())
                 .unwrap_or_default();
-            layers.push(pumpkin_data::data_component_impl::BannerPatternLayer {
-                pattern,
-                color,
-            });
+            layers.push(pumpkin_data::data_component_impl::BannerPatternLayer { pattern, color });
         }
         Ok(Self { layers })
     }
@@ -3277,7 +3287,10 @@ impl DataComponentCodec<Self> for PotDecorationsImpl {
     // count, empty component patch).
     fn serialize(&self, seq: &mut impl NetworkWriteExt) -> Result<(), WritingError> {
         for i in 0..4 {
-            let name = self.sherds.get(i).map_or("", |s| s.strip_prefix("minecraft:").unwrap_or(s));
+            let name = self
+                .sherds
+                .get(i)
+                .map_or("", |s| s.strip_prefix("minecraft:").unwrap_or(s));
             match pumpkin_data::item::Item::from_registry_key(name) {
                 Some(item) if !name.is_empty() => {
                     seq.write_bool(true)?;
@@ -3297,7 +3310,10 @@ impl DataComponentCodec<Self> for PotDecorationsImpl {
         for _ in 0..4 {
             if seq.get_bool()? {
                 let stack = deserialize_item_stack_template(seq)?;
-                sherds.push(Cow::Owned(format!("minecraft:{}", stack.item.registry_key.trim_start_matches("minecraft:"))));
+                sherds.push(Cow::Owned(format!(
+                    "minecraft:{}",
+                    stack.item.registry_key.trim_start_matches("minecraft:")
+                )));
             } else {
                 sherds.push(Cow::Borrowed(""));
             }

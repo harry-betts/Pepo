@@ -38,7 +38,7 @@ pub struct MobSpawnerBlockEntity {
     /// Keep the complete vanilla weighted spawn entries. They are selected when
     /// the spawner resets its delay and must survive subsequent saves.
     spawn_potentials: Vec<NbtTag>,
-    /// Retain custom entity NBT and spawn rules from vanilla's current SpawnData.
+    /// Retain custom entity NBT and spawn rules from vanilla's current `SpawnData`.
     spawn_data: Mutex<Option<NbtCompound>>,
 }
 
@@ -223,9 +223,36 @@ impl BlockEntity for MobSpawnerBlockEntity {
         self.position
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn tick(&self, world: &Arc<World>) {
         // vanilla `BaseSpawner.serverTick`: nothing happens while the `spawner_blocks_work` game rule is off
         if !world.level_info.load().game_rules.spawner_blocks_work {
+            return;
+        }
+        if self.entity_type.load().is_none() {
+            // vanilla `BaseSpawner.serverTick` has no entity check before the countdown: a spawner without an entity (a bare
+            // spawner minecart) still counts its delay down next to a player and, at zero, only re-arms the delay
+            let center = self.position.to_centered_f64();
+            let max_player_dist_sq = (self.required_player_range as f64).powi(2);
+            if !world.players.load().iter().any(|p| {
+                let entity = p.get_entity();
+                player_activates_spawner(
+                    entity.is_alive(),
+                    p.is_spectator(),
+                    entity.pos.load().squared_distance_to_vec(&center),
+                    max_player_dist_sq,
+                )
+            }) {
+                return;
+            }
+            if self.delay.load(Ordering::Relaxed) > 0 {
+                self.delay.fetch_sub(1, Ordering::Relaxed);
+            } else {
+                self.update_spawns(world);
+            }
             return;
         }
         if let Some(entity_type) = &self.entity_type.load() {
@@ -292,19 +319,22 @@ impl BlockEntity for MobSpawnerBlockEntity {
                         + 0.5,
                 );
                 let spawn_block_pos = BlockPos::floored_v(spawn_pos);
-                let spawn_rules_allow = if let Some(rules) = &custom_spawn_rules {
-                    (entity_type.category.is_friendly
-                        || world.level_info.load().difficulty != Difficulty::Peaceful)
-                        && custom_spawn_rules_allow(rules, world, &spawn_block_pos)
-                } else {
-                    crate::entity::r#type::check_spawn_rules(
-                        entity_type,
-                        world,
-                        &spawn_block_pos,
-                        world.is_thundering(),
-                        crate::entity::mob::spawn::EntitySpawnReason::Spawner,
-                    )
-                };
+                let spawn_rules_allow = custom_spawn_rules.as_ref().map_or_else(
+                    || {
+                        crate::entity::r#type::check_spawn_rules(
+                            entity_type,
+                            world,
+                            &spawn_block_pos,
+                            world.is_thundering(),
+                            crate::entity::mob::spawn::EntitySpawnReason::Spawner,
+                        )
+                    },
+                    |rules| {
+                        (entity_type.category.is_friendly
+                            || world.level_info.load().difficulty != Difficulty::Peaceful)
+                            && custom_spawn_rules_allow(rules, world, &spawn_block_pos)
+                    },
+                );
                 if !world.is_space_empty(entity_type.get_spawn_bounding_box(
                     spawn_pos.x,
                     spawn_pos.y,
@@ -465,10 +495,10 @@ impl BlockEntity for MobSpawnerBlockEntity {
             get_num("MaxNearbyEntities").unwrap_or(Self::DEFAULT_MAX_NEARBY_ENTITIES);
         let required_player_range =
             get_num("RequiredPlayerRange").unwrap_or(Self::DEFAULT_REQUIRED_PLAYER_RANGE);
-        let spawn_potentials = nbt
-            .get_list("SpawnPotentials")
-            .map(<[NbtTag]>::to_vec)
-            .unwrap_or_else(|| default_spawn_potentials(nbt.get_compound("SpawnData")));
+        let spawn_potentials = nbt.get_list("SpawnPotentials").map_or_else(
+            || default_spawn_potentials(nbt.get_compound("SpawnData")),
+            <[NbtTag]>::to_vec,
+        );
 
         let entity_type = nbt
             .get_compound("SpawnData")

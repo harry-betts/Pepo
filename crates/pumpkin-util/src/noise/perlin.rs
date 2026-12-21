@@ -736,6 +736,72 @@ impl NormalNoise {
         }
     }
 
+    /// Vanilla 26.4 `NormalNoise` from its parameters (data pack noises): `modifiers` has one entry per octave,
+    /// `normalize` / `legacy_normalization` are the `normalize` field (`enabled`: true/false, `legacy`: true/true),
+    /// `legacy_nether` is `createForLegacyNetherBiome`.
+    pub fn from_shape(
+        random: &mut impl RandomImpl,
+        base_octave: i32,
+        base_amplitude: f64,
+        modifiers: &[f64],
+        normalize: bool,
+        legacy_normalization: bool,
+        legacy_nether: bool,
+    ) -> Self {
+        let octave_count = modifiers.len();
+        let octaves = build_octaves(
+            base_octave,
+            base_amplitude,
+            octave_count,
+            normalize,
+            modifiers,
+        );
+        let mut target_amplitude: f64 = octaves.iter().map(|o| o.amplitude.abs()).sum();
+        let mut normalization_factor = compute_normalization_factor(target_amplitude, &octaves);
+        if legacy_normalization && normalization_factor != 0.0 {
+            let parity = parity_normalization_factor(base_amplitude, octave_count, modifiers);
+            target_amplitude *= parity / normalization_factor;
+            normalization_factor = parity;
+        }
+        let max_value = (target_amplitude * TARGET_DEVIATION * 6.0) as f32;
+        let mut layers = Vec::with_capacity(octaves.len() * 2);
+        if legacy_nether {
+            let first = legacy_fbm(random, base_octave, modifiers);
+            let second = legacy_fbm(random, base_octave, modifiers);
+            let value_factor = (normalization_factor * base_amplitude) as f32;
+            for (fbm, factor) in [(first, 1.0), (second, INPUT_FACTOR)] {
+                for layer in fbm.layers {
+                    layers.push(Layer {
+                        noise: layer.noise,
+                        frequency: layer.frequency * factor,
+                        amplitude: layer.amplitude * value_factor,
+                    });
+                }
+            }
+        } else {
+            let first_random = random.next_splitter();
+            let second_random = random.next_splitter();
+            for octave in &octaves {
+                let seed = format!("octave_{}", octave.index);
+                let value_factor = (normalization_factor * octave.amplitude) as f32;
+                layers.push(Layer {
+                    noise: PerlinNoise::new(&mut first_random.split_string(&seed)),
+                    frequency: octave.frequency,
+                    amplitude: value_factor,
+                });
+                layers.push(Layer {
+                    noise: PerlinNoise::new(&mut second_random.split_string(&seed)),
+                    frequency: octave.frequency * INPUT_FACTOR,
+                    amplitude: value_factor,
+                });
+            }
+        }
+        Self {
+            stack: NoiseStack::new(layers),
+            max_value,
+        }
+    }
+
     #[must_use]
     pub const fn max_value(&self) -> f32 {
         self.max_value

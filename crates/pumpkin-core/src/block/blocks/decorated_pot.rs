@@ -13,13 +13,13 @@ use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
 
 use crate::block::entities::decorated_pot::DecoratedPotBlockEntity;
-use crate::world::game_event::GameEventContext;
 use crate::block::registry::BlockActionResult;
 use crate::block::{
     BlockBehaviour, BrokenArgs, GetComparatorOutputArgs, GetStateForNeighborUpdateArgs,
     NormalUseArgs, OnPlaceArgs, OnProjectileHitArgs, OnSyncedBlockEventArgs, PathComputationType,
     PlacedArgs, UseWithItemArgs,
 };
+use crate::world::game_event::GameEventContext;
 
 /// Vanilla `DecoratedPotBlockEntity.wobble` sends block event 1 whose data is the wobble style ordinal.
 const WOBBLE_EVENT: u8 = 1;
@@ -139,8 +139,11 @@ impl BlockBehaviour for DecoratedPotBlock {
         });
 
         // vanilla order: wobble (block event), sound, dust plume particles, `setChanged`, `BLOCK_CHANGE`
-        args.world
-            .add_synced_block_event(*args.position, WOBBLE_EVENT, WobbleStyle::Positive as u8);
+        args.world.add_synced_block_event(
+            *args.position,
+            WOBBLE_EVENT,
+            WobbleStyle::Positive as u8,
+        );
         args.world.play_sound_raw(
             Sound::BlockDecoratedPotInsert as u16,
             SoundCategory::Blocks,
@@ -175,11 +178,11 @@ impl BlockBehaviour for DecoratedPotBlock {
     }
 
     fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
-        if args
-            .world
-            .get_block_entity(args.position)
-            .is_none_or(|be| be.as_any().downcast_ref::<DecoratedPotBlockEntity>().is_none())
-        {
+        if args.world.get_block_entity(args.position).is_none_or(|be| {
+            be.as_any()
+                .downcast_ref::<DecoratedPotBlockEntity>()
+                .is_none()
+        }) {
             return BlockActionResult::Pass;
         }
         // vanilla `useWithoutItem`: the failure sound, a negative wobble and `BLOCK_CHANGE` with the player
@@ -190,8 +193,11 @@ impl BlockBehaviour for DecoratedPotBlock {
             1.0,
             1.0,
         );
-        args.world
-            .add_synced_block_event(*args.position, WOBBLE_EVENT, WobbleStyle::Negative as u8);
+        args.world.add_synced_block_event(
+            *args.position,
+            WOBBLE_EVENT,
+            WobbleStyle::Negative as u8,
+        );
         args.world.emit_game_event_with_context(
             GameEvent::BlockChange.name(),
             args.position.to_centered_f64(),

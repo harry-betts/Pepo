@@ -594,6 +594,10 @@ impl Scoreboard {
     }
 
     /// Sets a score and its lock state using an explicit resolved holder name.
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     pub fn set_score_value_with_display_name_and_locked(
         &mut self,
         target: &impl ScoreboardTarget,
@@ -754,7 +758,7 @@ impl Scoreboard {
         }
 
         if crate::parity_trace() {
-            eprintln!("[PARITY_TRACE team] create {}", team.name);
+            crate::trace_line(format_args!("[PARITY_TRACE team] create {}", team.name));
         }
         let parameters = TeamParameters {
             display_name: &team.display_name,
@@ -1029,7 +1033,7 @@ impl Scoreboard {
             NumberFormat::Styled(style) => {
                 c.put_string("type", "minecraft:styled".to_string());
                 let mut component = TextComponent::empty();
-                component.0.style = Box::new(style.clone());
+                *component.0.style = style.clone();
                 if let NbtTag::Compound(styled) = Self::text_to_nbt(&component) {
                     for (key, value) in styled.child_tags {
                         if &*key != "text" {
@@ -1066,6 +1070,10 @@ impl Scoreboard {
     }
 
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn to_nbt(&self) -> NbtCompound {
         let mut data = NbtCompound::new();
         let mut objective_names: Vec<&String> = self.objectives.keys().collect();
@@ -1181,6 +1189,10 @@ impl Scoreboard {
 
     /// Reads the `data` compound of `scoreboard.dat`; malformed entries are skipped.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn from_nbt(data: &NbtCompound) -> Self {
         let mut board = Self::new();
         let compounds = |key: &str| {
@@ -1905,6 +1917,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn display_auto_update_uses_resolved_holder_names_on_score_writes() {
         let target = HolderDisplayTarget(TextComponent::text("Holder"));
         let mut scoreboard = Scoreboard::new();

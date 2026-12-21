@@ -3,8 +3,8 @@ use std::sync::Arc;
 use crate::{
     block::{
         BlockBehaviour, BlockMetadata, CanPlaceAtArgs, GetStateForNeighborUpdateArgs,
-        OnLandedUponArgs, OnPlaceArgs, OnProjectileHitArgs, OnScheduledTickArgs, PathComputationType,
-        RandomTickArgs,
+        OnLandedUponArgs, OnPlaceArgs, OnProjectileHitArgs, OnScheduledTickArgs,
+        PathComputationType, RandomTickArgs,
     },
     entity::{EntityBase as _, player::Player},
     world::World,
@@ -187,12 +187,7 @@ impl BlockBehaviour for DripstoneBlock {
             );
             // Vanilla `spawnFallingStalactite`: the tip hurts entities it lands on, `max(1 + startY - tipY, 6)` per
             // block fallen, at most 40.
-            let hurts = is_tip.then(|| {
-                (
-                    (1 + args.position.0.y - pos.0.y).max(6) as f32,
-                    40,
-                )
-            });
+            let hurts = is_tip.then(|| ((1 + args.position.0.y - pos.0.y).max(6) as f32, 40));
             crate::entity::falling::FallingEntity::replace_spawn_hurting(
                 args.world, pos, state_id, hurts,
             );
@@ -234,27 +229,37 @@ const MAX_GROWTH_LENGTH: i32 = 7;
 
 /// Vanilla `PointedDripstoneBlock.maybeTransferFluid`: a stalactite under water/lava drips into a cauldron below its tip, or
 /// turns the mud it hangs from into clay.
+#[expect(
+    clippy::redundant_comparisons,
+    reason = "the comparison follows vanilla's condition"
+)]
 fn maybe_transfer_fluid(world: &Arc<World>, speleothem: &Block, position: &BlockPos, roll: f32) {
-    if roll > 0.175_781_25_f32 && roll > 0.058_593_75_f32 {
+    if roll > 0.175_781_25f32 && roll > 0.058_593_75f32 {
         return;
     }
     if !is_stalactite_start_pos(world, speleothem, position) {
         return;
     }
-    let Some((fluid_id, source_pos, over_mud)) = fluid_above_stalactite(world, speleothem, position) else {
+    let Some((fluid_id, source_pos, over_mud)) =
+        fluid_above_stalactite(world, speleothem, position)
+    else {
         return;
     };
     let chance = if fluid_id == Fluid::WATER.id {
-        0.175_781_25_f32
+        0.175_781_25f32
     } else {
-        0.058_593_75_f32
+        0.058_593_75f32
     };
     if roll >= chance {
         return;
     }
     let tip_pos = find_stalactite_tip(world, speleothem, position);
     if over_mud {
-        world.set_block_state(&source_pos, Block::CLAY.default_state.id, BlockFlags::NOTIFY_ALL);
+        world.set_block_state(
+            &source_pos,
+            Block::CLAY.default_state.id,
+            BlockFlags::NOTIFY_ALL,
+        );
         // vanilla `maybeTransferFluid`: `BLOCK_CHANGE` at the converted block
         world.emit_game_event(
             pumpkin_data::game_event::GameEvent::BlockChange.name(),
@@ -269,7 +274,12 @@ fn maybe_transfer_fluid(world: &Arc<World>, speleothem: &Block, position: &Block
     world.sync_world_event(WorldEvent::DripstoneDrip, tip_pos, 0);
     let fall = (tip_pos.0.y - cauldron_pos.0.y).clamp(0, 100) as u8;
     let cauldron_block = world.get_block(&cauldron_pos);
-    world.schedule_block_tick(cauldron_block, cauldron_pos, 50 + fall, TickPriority::Normal);
+    world.schedule_block_tick(
+        cauldron_block,
+        cauldron_pos,
+        50 + fall,
+        TickPriority::Normal,
+    );
 }
 
 fn speleothem_props(
@@ -283,11 +293,16 @@ fn speleothem_props(
 
 /// `SpeleothemBlock.isStalactiteStartPos`: a stalactite whose upper neighbour is not a speleothem of the same block.
 fn is_stalactite_start_pos(world: &Arc<World>, speleothem: &Block, pos: &BlockPos) -> bool {
-    speleothem_props(world, speleothem, pos).is_some_and(|p| p.vertical_direction == VerticalDirection::Down)
+    speleothem_props(world, speleothem, pos)
+        .is_some_and(|p| p.vertical_direction == VerticalDirection::Down)
         && world.get_block(&pos.up()) != speleothem
 }
 
 /// `SpeleothemBlock.isTip(state, includeMerged)`.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 fn is_tip(props: &PointedDripstoneLikeProperties, include_merged: bool) -> bool {
     props.thickness == SpeleothemThickness::Tip
         || (include_merged && props.thickness == SpeleothemThickness::TipMerge)
@@ -321,10 +336,15 @@ fn has_fluid_at(world: &Arc<World>, pos: &BlockPos) -> bool {
 
 /// `PointedDripstoneBlock.canGrow`: the block above is dripstone (`blockToGrowOn`) with a water source above it.
 fn can_grow(world: &Arc<World>, pos: &BlockPos) -> bool {
-    world.get_block(&pos.up()).id == Block::DRIPSTONE_BLOCK.id && is_water_source_at(world, &pos.up().up())
+    world.get_block(&pos.up()).id == Block::DRIPSTONE_BLOCK.id
+        && is_water_source_at(world, &pos.up().up())
 }
 
 /// `SpeleothemBlock.findTip(state, level, pos, maxLength, includeMerged)`.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 fn find_tip(
     world: &Arc<World>,
     speleothem: &Block,
@@ -349,7 +369,8 @@ fn find_tip(
         {
             return Some(cursor);
         }
-        if !world.is_in_height_limit(cursor.0.y) || !p.is_some_and(|p| p.vertical_direction == dir) {
+        if !world.is_in_height_limit(cursor.0.y) || !p.is_some_and(|p| p.vertical_direction == dir)
+        {
             return None;
         }
     }
@@ -357,7 +378,16 @@ fn find_tip(
 }
 
 /// `SpeleothemBlock.canTipGrow`.
-fn can_tip_grow(world: &Arc<World>, speleothem: &Block, props: &PointedDripstoneLikeProperties, pos: &BlockPos) -> bool {
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
+fn can_tip_grow(
+    world: &Arc<World>,
+    speleothem: &Block,
+    props: &PointedDripstoneLikeProperties,
+    pos: &BlockPos,
+) -> bool {
     let dir = props.vertical_direction;
     let grow_pos = match dir {
         VerticalDirection::Up => pos.up(),
@@ -366,7 +396,8 @@ fn can_tip_grow(world: &Arc<World>, speleothem: &Block, props: &PointedDripstone
     if has_fluid_at(world, &grow_pos) {
         return false;
     }
-    world.get_block_state(&grow_pos).is_air() || is_unmerged_tip_with_direction(world, speleothem, &grow_pos, flip_dir(dir))
+    world.get_block_state(&grow_pos).is_air()
+        || is_unmerged_tip_with_direction(world, speleothem, &grow_pos, flip_dir(dir))
 }
 
 /// `SpeleothemBlock.createSpeleothem`.
@@ -397,9 +428,23 @@ fn grow(world: &Arc<World>, speleothem: &Block, pos: &BlockPos, dir: VerticalDir
             VerticalDirection::Up => (grow_pos.up(), grow_pos),
             VerticalDirection::Down => (grow_pos, grow_pos.down()),
         };
-        create_speleothem(world, speleothem, &stalactite_pos, VerticalDirection::Down, SpeleothemThickness::TipMerge);
-        create_speleothem(world, speleothem, &stalagmite_pos, VerticalDirection::Up, SpeleothemThickness::TipMerge);
-    } else if world.get_block_state(&grow_pos).is_air() || world.get_block(&grow_pos).id == Block::WATER.id {
+        create_speleothem(
+            world,
+            speleothem,
+            &stalactite_pos,
+            VerticalDirection::Down,
+            SpeleothemThickness::TipMerge,
+        );
+        create_speleothem(
+            world,
+            speleothem,
+            &stalagmite_pos,
+            VerticalDirection::Up,
+            SpeleothemThickness::TipMerge,
+        );
+    } else if world.get_block_state(&grow_pos).is_air()
+        || world.get_block(&grow_pos).id == Block::WATER.id
+    {
         create_speleothem(world, speleothem, &grow_pos, dir, SpeleothemThickness::Tip);
     }
 }
@@ -417,8 +462,13 @@ fn can_drip_through(world: &Arc<World>, pos: &BlockPos) -> bool {
         return false;
     }
     // `REQUIRED_SPACE_TO_DRIP_THROUGH_NON_SOLID_BLOCK = Block.column(6, 0, 16)` must not intersect the collision shape
-    let required = pumpkin_util::math::boundingbox::BoundingBox::new_array([5.0 / 16.0, 0.0, 5.0 / 16.0], [11.0 / 16.0, 1.0, 11.0 / 16.0]);
-    !state.get_block_collision_shapes().any(|shape| shape.intersects(&required))
+    let required = pumpkin_util::math::boundingbox::BoundingBox::new_array(
+        [5.0 / 16.0, 0.0, 5.0 / 16.0],
+        [11.0 / 16.0, 1.0, 11.0 / 16.0],
+    );
+    !state
+        .get_block_collision_shapes()
+        .any(|shape| shape.intersects(&required))
 }
 
 /// `SpeleothemBlock.growStalagmiteBelow`.
@@ -452,7 +502,11 @@ fn grow_stalagmite_below(world: &Arc<World>, speleothem: &Block, tip: &BlockPos)
 }
 
 /// `SpeleothemBlock.growStalactiteOrStalagmiteIfPossible`.
-fn grow_stalactite_or_stalagmite_if_possible(world: &Arc<World>, speleothem: &Block, pos: &BlockPos) {
+fn grow_stalactite_or_stalagmite_if_possible(
+    world: &Arc<World>,
+    speleothem: &Block,
+    pos: &BlockPos,
+) {
     if !can_grow(world, pos) {
         return;
     }
@@ -466,8 +520,9 @@ fn grow_stalactite_or_stalagmite_if_possible(world: &Arc<World>, speleothem: &Bl
         return;
     };
     // `isFreeHangingStalactite`: a dry stalactite tip
-    let free_hanging =
-        tip_props.vertical_direction == VerticalDirection::Down && tip_props.thickness == SpeleothemThickness::Tip && !tip_props.waterlogged;
+    let free_hanging = tip_props.vertical_direction == VerticalDirection::Down
+        && tip_props.thickness == SpeleothemThickness::Tip
+        && !tip_props.waterlogged;
     if !free_hanging || !can_tip_grow(world, speleothem, &tip_props, &tip_pos) {
         return;
     }
@@ -652,7 +707,9 @@ fn calculate_dripstone_thickness(
     let Some(front_thickness) = with_direction(&front, tip_dir) else {
         return SpeleothemThickness::Tip;
     };
-    if front_thickness != SpeleothemThickness::Tip && front_thickness != SpeleothemThickness::TipMerge {
+    if front_thickness != SpeleothemThickness::Tip
+        && front_thickness != SpeleothemThickness::TipMerge
+    {
         let behind = offset_pos_by_vertical_dir(pos, tip_dir);
         if with_direction(&behind, tip_dir).is_none() {
             SpeleothemThickness::Base
@@ -747,8 +804,10 @@ fn cauldron_accepts_drip(world: &Arc<World>, pos: &BlockPos, fluid_id: u16) -> b
         return true;
     }
     if block.id == Block::WATER_CAULDRON.id && fluid_id == Fluid::WATER.id {
-        return pumpkin_data::block_properties::WaterCauldronLikeProperties::from_state_id(state_id)
-            .level
+        return pumpkin_data::block_properties::WaterCauldronLikeProperties::from_state_id(
+            state_id,
+        )
+        .level
             < 3;
     }
     false
@@ -827,7 +886,7 @@ pub(crate) fn receive_stalactite_drip(world: &Arc<World>, cauldron_pos: &BlockPo
             .to_state_id(&Block::WATER_CAULDRON);
         world.set_block_state(cauldron_pos, new_state, BlockFlags::NOTIFY_ALL);
         world.sync_world_event(WorldEvent::SoundDripWaterIntoCauldron, *cauldron_pos, 0);
-        world.emit_cauldron_block_change(cauldron_pos);
     }
+    world.emit_cauldron_block_change(cauldron_pos);
     true
 }

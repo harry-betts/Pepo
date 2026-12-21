@@ -98,7 +98,10 @@ impl CustomBossbars {
             .map(|(id, bar)| (java_hash_map_bucket(id, capacity), id, bar))
             .collect();
         bossbars.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(b.1)));
-        bossbars.into_iter().map(|(_, _, bar)| bar.clone()).collect()
+        bossbars
+            .into_iter()
+            .map(|(_, _, bar)| bar.clone())
+            .collect()
     }
 
     #[must_use]
@@ -481,8 +484,9 @@ impl CustomBossbars {
 
 /// `java.lang.String.hashCode` over UTF-16 code units.
 fn java_string_hash(s: &str) -> i32 {
-    s.encode_utf16()
-        .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)))
+    s.encode_utf16().fold(0i32, |h, unit| {
+        h.wrapping_mul(31).wrapping_add(i32::from(unit))
+    })
 }
 
 /// The bucket a `java.util.HashMap` of the given capacity puts an `Identifier` key in (`Identifier.hashCode` is

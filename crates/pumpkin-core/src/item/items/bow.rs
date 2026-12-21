@@ -98,7 +98,12 @@ impl BowItem {
         let power = Self::get_power_for_time(use_ticks);
         let is_creative = gamemode == GameMode::Creative;
 
-        let fired_projectiles = ProjectileWeaponItem::draw(weapon, &projectile, is_creative, &player.living_entity.entity);
+        let fired_projectiles = ProjectileWeaponItem::draw(
+            weapon,
+            &projectile,
+            is_creative,
+            &player.living_entity.entity,
+        );
         if fired_projectiles.is_empty() {
             return;
         }

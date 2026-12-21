@@ -20,8 +20,8 @@ use crate::{
         structure::{
             piece::StructurePieceType,
             structures::{
-                canonical_random, StructureGenerator, StructureGeneratorContext, StructurePiece, StructurePieceBase,
-                StructurePiecesCollector, StructurePosition,
+                StructureGenerator, StructureGeneratorContext, StructurePiece, StructurePieceBase,
+                StructurePiecesCollector, StructurePosition, canonical_random,
             },
         },
     },
@@ -72,6 +72,8 @@ impl StructureGenerator for DesertPyramidGenerator {
             piece,
             height_adjusted: false,
             has_placed_chest: [false; 4],
+            saved_chest: [false; 4],
+            placed_now: 0,
             start_lowest,
             h_pos: -1,
         }));
@@ -87,10 +89,15 @@ pub struct DesertPyramidPiece {
     pub(crate) piece: StructurePiece,
     pub(crate) height_adjusted: bool,
     pub(crate) has_placed_chest: [bool; 4],
+    /// The chests in generated chunks: what vanilla saves as `hasPlacedChest0..3` (`has_placed_chest` is cleared
+    /// for every placement so that the result does not depend on their order).
+    pub(crate) saved_chest: [bool; 4],
     /// Lowest ground height under the footprint, estimated when the structure start was made.
     start_lowest: Option<i32>,
     /// Vanilla `ScatteredFeaturePiece.heightPosition` (`-1` until the piece has been placed once).
     pub(crate) h_pos: i32,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
 }
 
 impl DesertPyramidPiece {
@@ -104,7 +111,12 @@ impl DesertPyramidPiece {
     /// `updateHeightPositionToLowestGroundHeight` looks at `heightPosition`), so the draw happens in every chunk that
     /// places the piece; the first chunk's value is what is used. That chunk depends on thread timing, so here the
     /// offset comes from a random of the piece and the heights are the carved ones.
-    fn adjust_height(&mut self, chunk: &ProtoChunk, random: &mut RandomGenerator, seed: i64) -> bool {
+    fn adjust_height(
+        &mut self,
+        chunk: &ProtoChunk,
+        random: &mut RandomGenerator,
+        seed: i64,
+    ) -> bool {
         let drawn = random.next_bounded_i32(3);
         if self.height_adjusted {
             return true;
@@ -249,6 +261,7 @@ impl DesertPyramidPiece {
             "minecraft:chests/desert_pyramid",
         ) {
             self.has_placed_chest[index] = true;
+            self.placed_now |= 1 << index;
         }
     }
 
@@ -570,6 +583,16 @@ impl StructurePieceBase for DesertPyramidPiece {
     }
     fn get_structure_piece(&self) -> &StructurePiece {
         &self.piece
+    }
+
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        for (index, chest) in self.saved_chest.iter_mut().enumerate() {
+            *chest |= bits & (1 << index) != 0;
+        }
     }
 
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {

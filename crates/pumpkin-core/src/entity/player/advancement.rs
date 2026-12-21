@@ -1,7 +1,7 @@
-pub mod predicate;
-pub mod item_components;
-pub mod trigger;
 pub mod context;
+pub mod item_components;
+pub mod predicate;
+pub mod trigger;
 mod visibility_evaluator;
 
 use crate::data::advancement_data::AdvancementManager;
@@ -213,6 +213,10 @@ pub struct ActiveCriterionListener {
     pub raw: Option<Arc<serde_json::Value>>,
 }
 
+#[expect(
+    clippy::missing_fields_in_debug,
+    reason = "the other fields are large and not useful in a log"
+)]
 impl std::fmt::Debug for ActiveCriterionListener {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ActiveCriterionListener")
@@ -265,19 +269,25 @@ fn leak_str(s: &str) -> &'static str {
 fn display_text(value: Option<&serde_json::Value>) -> (&'static str, bool) {
     match value {
         Some(serde_json::Value::String(s)) => (leak_str(s), true),
-        Some(serde_json::Value::Object(o)) => {
-            if let Some(t) = o.get("translate").and_then(serde_json::Value::as_str) {
-                (leak_str(t), false)
-            } else if let Some(t) = o.get("text").and_then(serde_json::Value::as_str) {
-                (leak_str(t), true)
-            } else {
-                ("", true)
-            }
-        }
+        Some(serde_json::Value::Object(o)) => o
+            .get("translate")
+            .and_then(serde_json::Value::as_str)
+            .map_or_else(
+                || {
+                    o.get("text")
+                        .and_then(serde_json::Value::as_str)
+                        .map_or(("", true), |t| (leak_str(t), true))
+                },
+                |t| (leak_str(t), false),
+            ),
         _ => ("", true),
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 fn build_dynamic_advancement(
     def: &crate::data::datapack::advancement_loader::DynamicAdvancementDefinition,
 ) -> Option<DynamicAdvancement> {
@@ -384,22 +394,24 @@ fn build_dynamic_advancement(
     let groups: Vec<Vec<&'static str>> = val
         .get("requirements")
         .and_then(serde_json::Value::as_array)
-        .map(|groups| {
-            groups
-                .iter()
-                .map(|g| {
-                    g.as_array()
-                        .map(|g| {
-                            g.iter()
-                                .filter_map(serde_json::Value::as_str)
-                                .map(leak_str)
-                                .collect()
-                        })
-                        .unwrap_or_default()
-                })
-                .collect()
-        })
-        .unwrap_or_else(|| criteria.iter().map(|c| vec![*c]).collect());
+        .map_or_else(
+            || criteria.iter().map(|c| vec![*c]).collect(),
+            |groups| {
+                groups
+                    .iter()
+                    .map(|g| {
+                        g.as_array()
+                            .map(|g| {
+                                g.iter()
+                                    .filter_map(serde_json::Value::as_str)
+                                    .map(leak_str)
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            },
+        );
     let requirements: Vec<&'static [&'static str]> = groups
         .into_iter()
         .map(|g| &*Box::leak(g.into_boxed_slice()))
@@ -440,6 +452,7 @@ fn build_dynamic_advancement(
 
 /// Replaces the data pack advancement set (called when data packs are (re)loaded). Ids that are built-in
 /// advancements are skipped.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn install_dynamic_advancements(
     defs: &HashMap<String, crate::data::datapack::advancement_loader::DynamicAdvancementDefinition>,
 ) {
@@ -503,7 +516,9 @@ fn find_advancement(id: &str) -> Option<&'static Advancement> {
 }
 
 /// Vanilla `PlayerPredicate.advancements`: advancement id -> `true`/`false` (the advancement is done or not) or a
-/// map of criterion name -> done. An advancement the server does not know is skipped. Takes the player's advancement lock,
+/// map of criterion name -> done.
+///
+/// An advancement the server does not know is skipped. Takes the player's advancement lock,
 /// so it must not be called while that lock is held.
 #[must_use]
 pub fn player_advancements_match(player: &Player, expected: &serde_json::Value) -> bool {
@@ -807,8 +822,9 @@ impl PlayerAdvancement {
 
         let json = read(&self.path).map_err(AdvancementDataError::Io)?;
 
-        let loaded_json: HashMap<String, serde_json::Value> =
+        let mut loaded_json: serde_json::Map<String, serde_json::Value> =
             serde_json::from_slice(&json).map_err(AdvancementDataError::Json)?;
+        pumpkin_world::datafix::upgrade_advancements_json(&mut loaded_json);
         let loaded_data: Vec<(String, AdvancementProgress)> = loaded_json
             .into_iter()
             .filter(|(id, _)| id != "DataVersion")
@@ -873,6 +889,10 @@ impl PlayerAdvancement {
     /// Decides which data pack advancements the client should know (vanilla `AdvancementVisibilityEvaluator`: a
     /// displayed advancement is visible when it is done or its parent or grandparent is done, roots always; hidden
     /// ones only once done) and records the changes against `self.visible`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn update_dynamic_visibility(
         &mut self,
         added: &mut Vec<&'static Advancement>,
@@ -886,6 +906,10 @@ impl PlayerAdvancement {
         // visible when it or a descendant is done, or the nearest of itself and its two ancestors that is done (show)
         // or hidden-and-unfinished (hide) says show.
         #[derive(Clone, Copy, PartialEq, Eq)]
+        #[expect(
+            clippy::items_after_statements,
+            reason = "the helper sits next to its only use"
+        )]
         enum Rule {
             Show,
             Hide,

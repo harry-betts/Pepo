@@ -4,7 +4,7 @@ use pumpkin_util::{
     random::{RandomGenerator, RandomImpl},
 };
 
-use crate::generation::feature::configured_features::CONFIGURED_FEATURES;
+use crate::generation::feature::configured_features::configured_feature;
 use crate::generation::proto_chunk::GenerationCache;
 use crate::world::WorldPortalExt;
 
@@ -39,8 +39,9 @@ impl PaleMossTreeDecorator {
             return;
         };
         if random.next_f32() < self.ground_probability
-            && let Some(patch) = CONFIGURED_FEATURES
-                .get(&pumpkin_data::configured_feature::ConfiguredFeature::PaleMossPatch)
+            && let Some(patch) = configured_feature(
+                pumpkin_data::configured_feature::ConfiguredFeature::PaleMossPatch,
+            )
         {
             let (min_y, height) = {
                 let center = chunk.get_center_chunk();

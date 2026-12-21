@@ -141,9 +141,10 @@ impl BreedGoal {
                 1,
             );
             // vanilla `BredAnimalsTrigger`: `parent`, `partner` and the `child`
-            let mut context = crate::entity::player::advancement::context::TriggerContext::complete()
-                .entity_by_id("parent", &world, entity.entity_id)
-                .entity_of("partner", mate);
+            let mut context =
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .entity_by_id("parent", &world, entity.entity_id)
+                    .entity_of("partner", mate);
             if let Some(baby) = baby.as_ref() {
                 context = context.entity("child", baby.clone());
             }

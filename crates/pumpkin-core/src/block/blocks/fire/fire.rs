@@ -123,13 +123,13 @@ impl FireBlock {
 
     fn try_spreading_fire(&self, world: &Arc<World>, pos: &BlockPos, chance: i32, age: u8) {
         if crate::world::world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-fireburn] {} {} {} random={:x}",
                 pos.0.x,
                 pos.0.y,
                 pos.0.z,
                 world.world_random().random.state()
-            );
+            ));
         }
         let state_id = world.get_block_state_id(pos);
         let block = state_id.to_block();
@@ -177,13 +177,13 @@ impl FireBlock {
 impl BlockBehaviour for FireBlock {
     fn placed(&self, args: PlacedArgs<'_>) {
         if crate::world::world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-fireplace] {} {} {} random={:x}",
                 args.position.0.x,
                 args.position.0.y,
                 args.position.0.z,
                 args.world.world_random().random.state()
-            );
+            ));
         }
         if args.old_state_id == args.state_id {
             return;
@@ -258,13 +258,13 @@ impl BlockBehaviour for FireBlock {
         let (world, block, pos) = (args.world, args.block, args.position);
 
         if crate::world::world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-fire] {} {} {} random={:x}",
                 pos.0.x,
                 pos.0.y,
                 pos.0.z,
                 world.world_random().random.state()
-            );
+            ));
         }
         // Schedule next tick first
         world.schedule_block_tick(
@@ -414,13 +414,13 @@ impl BlockBehaviour for FireBlock {
                     if xx != 0 || yy != 0 || zz != 0 {
                         let offset_pos = pos.offset(Vector3::new(xx, yy, zz));
                         if crate::world::world_random::parity_trace() {
-                            eprintln!(
+                            crate::trace_line(format_args!(
                                 "[parity-fireodds] {} {} {} random={:x}",
                                 offset_pos.0.x,
                                 offset_pos.0.y,
                                 offset_pos.0.z,
                                 world.world_random().random.state()
-                            );
+                            ));
                         }
                         let ignite_odds = self.get_burn_chance(world, &offset_pos);
 

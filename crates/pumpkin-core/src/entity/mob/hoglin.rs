@@ -449,9 +449,10 @@ pub fn throw_target(attacker: &Entity, target: &dyn EntityBase) {
     ));
 }
 
-/// Vanilla hoglin brain `NEAREST_REPELLENT` sensor plus the retreat activity: a hoglin within 8
-/// blocks (4 vertically) of a hoglin repellent (warped fungus, nether portal, respawn anchor)
-/// walks away from it instead of attacking.
+/// Vanilla hoglin brain `NEAREST_REPELLENT` sensor plus the retreat activity.
+///
+/// A hoglin within 8 blocks (4 vertically) of a hoglin repellent (warped fungus, nether portal, respawn anchor) walks away from it instead of attacking.
+///
 pub struct HoglinRepelGoal {
     scan_cooldown: i32,
     /// Vanilla `Sensor.randomlyDelayStart`: the first scan comes after `nextInt(scanRate)` ticks.

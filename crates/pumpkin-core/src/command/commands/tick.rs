@@ -196,7 +196,6 @@ impl TickExecutor {
 }
 
 impl CommandExecutor for TickExecutor {
-    #[expect(clippy::too_many_lines)]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let manager = &context.server().tick_rate_manager;
         let source = context.source.as_ref();

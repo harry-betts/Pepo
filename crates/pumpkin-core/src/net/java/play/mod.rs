@@ -100,9 +100,15 @@ pub(crate) fn send_spawn_protection_message(player: &Player, pos: &BlockPos) {
 /// Vanilla `ServerPlayer.sendBuildLimitMessage`.
 fn send_build_limit_message(player: &Player, too_high: bool, limit: i32) {
     let (java, bedrock) = if too_high {
-        (translation::java::BUILD_TOOHIGH, translation::bedrock::BUILD_TOOHIGH)
+        (
+            translation::java::BUILD_TOOHIGH,
+            translation::bedrock::BUILD_TOOHIGH,
+        )
     } else {
-        (translation::java::BUILD_TOOLOW, translation::bedrock::BUILD_TOOLOW)
+        (
+            translation::java::BUILD_TOOLOW,
+            translation::bedrock::BUILD_TOOLOW,
+        )
     };
     player.send_system_message_raw(
         &TextComponent::translate_cross(java, bedrock, [TextComponent::text(limit.to_string())])

@@ -2,8 +2,8 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::packet::clientbound::play::RECIPE_BOOK_ADD;
 use pumpkin_data::recipes::{
-    CRAFTING_RECIPE_IDS, CookingRecipeType, CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING, RecipeCategoryTypes,
-    RecipeIngredientTypes, RecipeResultStruct,
+    CRAFTING_RECIPE_IDS, CookingRecipeType, CraftingRecipeTypes, RECIPES_COOKING, RECIPES_CRAFTING,
+    RecipeCategoryTypes, RecipeIngredientTypes, RecipeResultStruct,
 };
 use pumpkin_macros::java_packet;
 use pumpkin_util::version::JavaMinecraftVersion;
@@ -121,11 +121,13 @@ fn write_item_slot_display(
     version: JavaMinecraftVersion,
 ) -> Result<(), WritingError> {
     write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_ITEM)))?;
-    write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(version, item.id))))?;
+    write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(
+        version, item.id,
+    ))))?;
     Ok(())
 }
 
-pub(crate) fn write_item_stack_slot_display(
+pub fn write_item_stack_slot_display(
     write: &mut impl Write,
     item: &Item,
     count: u8,
@@ -158,7 +160,8 @@ fn write_any_fuel_slot_display(
     Ok(())
 }
 
-pub(crate) fn resolve_item_tag(tag: &str, version: JavaMinecraftVersion) -> Option<Vec<&'static Item>> {
+#[must_use]
+pub fn resolve_item_tag(tag: &str, version: JavaMinecraftVersion) -> Option<Vec<&'static Item>> {
     let tag = tag.strip_prefix('#').unwrap_or(tag);
     let full_tag = if tag.contains(':') {
         Cow::Borrowed(tag)
@@ -206,7 +209,8 @@ fn write_ingredient_slot_display(
                 if items.len() == 1 {
                     write_item_slot_display(write, items[0], version)?;
                 } else {
-                    write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
+                    write
+                        .write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
                     write.write_var_int(&VarInt(items.len() as i32))?;
                     for item in &items {
                         write_item_slot_display(write, item, version)?;
@@ -245,7 +249,7 @@ fn write_ingredient_slot_display(
 /// Vanilla wire format for `ByteBufCodecs.holderSet(Registries.ITEM)`:
 ///   VarInt(0)     -> named tag reference (followed by `ResourceLocation`)
 ///   VarInt(n + 1) -> direct list of n item IDs
-pub(crate) fn write_ingredient_holderset(
+pub fn write_ingredient_holderset(
     write: &mut impl Write,
     ingredient: &RecipeIngredientTypes,
     version: JavaMinecraftVersion,
@@ -256,7 +260,9 @@ pub(crate) fn write_ingredient_holderset(
             // 1 item -> VarInt(1 + 1) = VarInt(2)
             write.write_var_int(&VarInt(2))?;
             if let Some(item) = Item::from_registry_key(key) {
-                write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(version, item.id))))?;
+                write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(
+                    version, item.id,
+                ))))?;
             } else {
                 // Non-empty fallback item to prevent client UnsupportedOperationException
                 write.write_var_int(&VarInt(0))?;
@@ -266,7 +272,9 @@ pub(crate) fn write_ingredient_holderset(
             if let Some(items) = resolve_item_tag(tag, version) {
                 write.write_var_int(&VarInt(items.len() as i32 + 1))?;
                 for item in &items {
-                    write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(version, item.id))))?;
+                    write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(
+                        version, item.id,
+                    ))))?;
                 }
             } else {
                 let tag = tag.strip_prefix('#').unwrap_or(tag);
@@ -284,7 +292,8 @@ pub(crate) fn write_ingredient_holderset(
                 .iter()
                 .filter_map(|id| {
                     let key = id.strip_prefix("minecraft:").unwrap_or(id);
-                    Item::from_registry_key(key).map(|item| i32::from(crate::java::multiversion::item(version, item.id)))
+                    Item::from_registry_key(key)
+                        .map(|item| i32::from(crate::java::multiversion::item(version, item.id)))
                 })
                 .collect();
             if items.is_empty() {
@@ -609,8 +618,7 @@ impl ClientPacket for CRecipeBookAdd<'_> {
                 CraftingRecipeTypes::CraftingSpecial
                     | CraftingRecipeTypes::CraftingDecoratedPot { .. }
             );
-            let Some(flags) =
-                self.flags_for(CRAFTING_RECIPE_IDS.get(idx).copied(), notification)
+            let Some(flags) = self.flags_for(CRAFTING_RECIPE_IDS.get(idx).copied(), notification)
             else {
                 // left out, but it keeps its display id
                 if displayable {
@@ -789,7 +797,7 @@ impl ClientPacket for CRecipeBookAdd<'_> {
     }
 }
 
-fn cooking_recipe_id(recipe: &CookingRecipeType) -> &'static str {
+const fn cooking_recipe_id(recipe: &CookingRecipeType) -> &'static str {
     match recipe {
         CookingRecipeType::Smelting(r)
         | CookingRecipeType::Blasting(r)
@@ -830,7 +838,8 @@ fn write_dynamic_ingredient_slot_display(
                 if items.len() == 1 {
                     write_item_slot_display(write, items[0], version)?;
                 } else {
-                    write.write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
+                    write
+                        .write_var_int(&VarInt(slot_display_id(version, SLOT_DISPLAY_COMPOSITE)))?;
                     write.write_var_int(&VarInt(items.len() as i32))?;
                     for item in &items {
                         write_item_slot_display(write, item, version)?;
@@ -875,7 +884,9 @@ fn write_dynamic_ingredient_holderset(
             let key = id.strip_prefix("minecraft:").unwrap_or(id);
             write.write_var_int(&VarInt(2))?;
             if let Some(item) = Item::from_registry_key(key) {
-                write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(version, item.id))))?;
+                write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(
+                    version, item.id,
+                ))))?;
             } else {
                 write.write_var_int(&VarInt(0))?;
             }
@@ -884,7 +895,9 @@ fn write_dynamic_ingredient_holderset(
             if let Some(items) = resolve_item_tag(tag, version) {
                 write.write_var_int(&VarInt(items.len() as i32 + 1))?;
                 for item in &items {
-                    write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(version, item.id))))?;
+                    write.write_var_int(&VarInt(i32::from(crate::java::multiversion::item(
+                        version, item.id,
+                    ))))?;
                 }
             } else {
                 let tag = tag.strip_prefix('#').unwrap_or(tag);
@@ -902,7 +915,8 @@ fn write_dynamic_ingredient_holderset(
                 .iter()
                 .filter_map(|id| {
                     let key = id.strip_prefix("minecraft:").unwrap_or(id);
-                    Item::from_registry_key(key).map(|item| i32::from(crate::java::multiversion::item(version, item.id)))
+                    Item::from_registry_key(key)
+                        .map(|item| i32::from(crate::java::multiversion::item(version, item.id)))
                 })
                 .collect();
             if items.is_empty() {
@@ -1065,7 +1079,11 @@ fn station_item(key: &str) -> Result<&'static Item, WritingError> {
 
 /// Writes only the `RecipeDisplay` of a recipe (no display id, group, category, requirements or flags),
 /// which is the payload of `ClientboundPlaceGhostRecipePacket`.
-pub(crate) fn write_ghost_recipe_display(
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
+pub fn write_ghost_recipe_display(
     write: &mut impl Write,
     display: &GhostRecipeDisplay<'_>,
     version: JavaMinecraftVersion,

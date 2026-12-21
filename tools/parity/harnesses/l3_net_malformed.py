@@ -123,6 +123,8 @@ def raw_cases(port):
         "hs_intent_99": [hs(p, 99), pkt(0)],
         "hs_host_300": [hs(p, 1, host="h" * 300), pkt(0)],
         "hs_host_255": [hs(p, 1, host="h" * 255), pkt(0)],
+        "hs_host_1024": [hs(p, 1, host="h" * 1024), pkt(0)],
+        "hs_host_1025": [hs(p, 1, host="h" * 1025), pkt(0)],
         "len_6byte_varint": [b"\xff\xff\xff\xff\xff\x01"],
         "len_zero": [vi(0)],
         "len_2mb_declared": [vi(2 * 1024 * 1024 + 1)],
@@ -174,6 +176,12 @@ def run_side(lab, perf, kind, base):
     try:
         s.ready(300)
         port = s.port
+        # the first status request of a fresh vanilla server takes longer than `alive`'s 2.5 s window (JSON/icon warm-up):
+        # without this the first case's `alive_after_*` reads False on vanilla alone
+        for _ in range(10):
+            if alive(port):
+                break
+            time.sleep(1.0)
         for name, chunks in raw_cases(port).items():
             try:
                 closed, d = exchange(port, chunks, close_first=name == "login_truncated")

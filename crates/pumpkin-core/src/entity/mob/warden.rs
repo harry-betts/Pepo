@@ -24,9 +24,8 @@ use pumpkin_util::{GameMode, math::vector3::Vector3};
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
-        Controls, Goal, look_around::RandomLookAroundGoal,
-        look_at_entity::LookAtEntityGoal, melee_attack::MeleeAttackGoal, swim::SwimGoal,
-        wander_around::WanderAroundGoal,
+        Controls, Goal, look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
+        melee_attack::MeleeAttackGoal, swim::SwimGoal, wander_around::WanderAroundGoal,
     },
     ai::pathfinder::NavigatorGoal,
     mob::{Mob, MobEntity},
@@ -140,13 +139,19 @@ impl AngerState {
                 entry.anger
             }
             Some(entry) => {
-                entry.anger = amount.min(MAX_ANGER) + entry.anger;
+                entry.anger += amount.min(MAX_ANGER);
                 entry.active = true;
                 entry.anger
             }
             None => {
                 let anger = amount.min(MAX_ANGER);
-                self.entries.insert(uuid, AngerEntry { anger, active: true });
+                self.entries.insert(
+                    uuid,
+                    AngerEntry {
+                        anger,
+                        active: true,
+                    },
+                );
                 anger
             }
         };
@@ -160,14 +165,12 @@ impl AngerState {
     }
 
     fn active_anger(&self, target: Option<Uuid>) -> i32 {
-        match target {
-            None => self.highest,
-            Some(uuid) => self
-                .entries
+        target.map_or(self.highest, |uuid| {
+            self.entries
                 .get(&uuid)
                 .filter(|e| e.active)
-                .map_or(0, |e| e.anger),
-        }
+                .map_or(0, |e| e.anger)
+        })
     }
 
     /// Active suspects, highest anger first.
@@ -263,7 +266,10 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 fn is_digging_or_emerging_pose(entity: &Entity) -> bool {
-    matches!(entity.pose.load(), EntityPose::Digging | EntityPose::Emerging)
+    matches!(
+        entity.pose.load(),
+        EntityPose::Digging | EntityPose::Emerging
+    )
 }
 
 /// Vanilla `Warden.canTargetEntity`.
@@ -276,7 +282,10 @@ fn can_target(entity: &Entity, target: &dyn EntityBase) -> bool {
         return false;
     }
     if let Some(player) = target.get_player()
-        && !matches!(player.gamemode.load(), GameMode::Survival | GameMode::Adventure)
+        && !matches!(
+            player.gamemode.load(),
+            GameMode::Survival | GameMode::Adventure
+        )
     {
         return false;
     }
@@ -329,7 +338,9 @@ fn entity_angry_at(mob: &dyn Mob, state: &WardenState) -> Option<Arc<dyn EntityB
 /// Vanilla `WardenAi.setDigCooldown`: only refreshes an existing memory.
 fn refresh_dig_cooldown(state: &WardenState) {
     if state.dig_cooldown.load(Ordering::Relaxed) > 0 {
-        state.dig_cooldown.store(DIGGING_COOLDOWN, Ordering::Relaxed);
+        state
+            .dig_cooldown
+            .store(DIGGING_COOLDOWN, Ordering::Relaxed);
     }
 }
 
@@ -351,9 +362,7 @@ fn increase_anger(
         .get_target()
         .is_none_or(|t| t.get_player().is_none());
     let anger = lock(&state.anger).increase(entity.get_entity().entity_uuid, amount);
-    if entity.get_player().is_some()
-        && target_not_player
-        && AngerLevel::by_anger(anger).is_angry()
+    if entity.get_player().is_some() && target_not_player && AngerLevel::by_anger(anger).is_angry()
     {
         mob.set_mob_target(
             None,
@@ -404,7 +413,9 @@ fn set_disturbance_location(mob: &dyn Mob, state: &WardenState, pos: BlockPos) {
     refresh_dig_cooldown(state);
     state.sniff_cooldown.store(100, Ordering::Relaxed);
     *lock(&state.disturbance) = Some(pos);
-    state.disturbance_ttl.store(DISTURBANCE_TTL, Ordering::Relaxed);
+    state
+        .disturbance_ttl
+        .store(DISTURBANCE_TTL, Ordering::Relaxed);
     state.last_goal_set_tick.store(
         mob.get_entity().tick_count.load(Ordering::Relaxed),
         Ordering::Relaxed,
@@ -586,7 +597,11 @@ impl Goal for SniffGoal {
                 increase_anger(mob, &self.state, player.as_ref(), 35, true);
             }
             if lock(&self.state.disturbance).is_none() {
-                set_disturbance_location(mob, &self.state, player.living_entity.entity.block_pos.load());
+                set_disturbance_location(
+                    mob,
+                    &self.state,
+                    player.living_entity.entity.block_pos.load(),
+                );
             }
         }
     }
@@ -889,13 +904,23 @@ impl Goal for SonicBoomGoal {
         let pos = entity.pos.load();
         let yaw = f64::from(entity.yaw.load()).to_radians();
         // `EntityAttachment.WARDEN_CHEST` (0, 1.6, 0) rotated by the body yaw
-        let chest = Vector3::new(pos.x - yaw.sin() * 0.0, pos.y + 1.6, pos.z + yaw.cos() * 0.0);
+        let chest = Vector3::new(
+            pos.x - yaw.sin() * 0.0,
+            pos.y + 1.6,
+            pos.z + yaw.cos() * 0.0,
+        );
         let delta = target.get_entity().get_eye_pos() - chest;
         let dir = delta.normalize();
         let steps = delta.length().floor() as i32 + 7;
         for i in 1..steps {
             let p = chest + dir * f64::from(i);
-            world.spawn_particle(p, Vector3::new(0.0, 0.0, 0.0), 0.0, 1, pumpkin_data::particle::Particle::SonicBoom);
+            world.spawn_particle(
+                p,
+                Vector3::new(0.0, 0.0, 0.0),
+                0.0,
+                1,
+                pumpkin_data::particle::Particle::SonicBoom,
+            );
         }
         world.play_sound_fine(
             Sound::EntityWardenSonicBoom,
@@ -914,9 +939,9 @@ impl Goal for SonicBoomGoal {
             me.as_deref(),
         );
         if hurt {
-            let resist = target
-                .get_living_entity()
-                .map_or(0.0, |l| l.get_attribute_value(&pumpkin_data::attributes::Attributes::KNOCKBACK_RESISTANCE));
+            let resist = target.get_living_entity().map_or(0.0, |l| {
+                l.get_attribute_value(&pumpkin_data::attributes::Attributes::KNOCKBACK_RESISTANCE)
+            });
             let vertical = 0.5 * (1.0 - resist);
             let horizontal = 2.5 * (1.0 - resist);
             target.get_entity().push_by(Vector3::new(
@@ -1054,9 +1079,7 @@ impl GameEventListener for WardenVibrationListener<'_> {
         source_position: Vector3<f64>,
     ) -> bool {
         let warden = self.0;
-        if lock(&warden.state.vibration).current.is_some()
-            || !is_valid_vibration(event, context)
-        {
+        if lock(&warden.state.vibration).current.is_some() || !is_valid_vibration(event, context) {
             return false;
         }
         let entity = &warden.mob_entity.living_entity.entity;
@@ -1065,9 +1088,9 @@ impl GameEventListener for WardenVibrationListener<'_> {
             || warden.mob_entity.living_entity.is_dead_or_dying()
             || warden.state.vibration_cooldown.load(Ordering::Relaxed) > 0
             || is_digging_or_emerging_pose(entity)
-            || context.source_entity.is_some_and(|s| {
-                s.get_living_entity().is_some() && !can_target(entity, s)
-            })
+            || context
+                .source_entity
+                .is_some_and(|s| s.get_living_entity().is_some() && !can_target(entity, s))
         {
             return false;
         }
@@ -1085,7 +1108,7 @@ impl GameEventListener for WardenVibrationListener<'_> {
         {
             let projectile_owner = context
                 .source_entity
-                .and_then(|s| s.get_owner_entity())
+                .and_then(super::super::EntityBase::get_owner_entity)
                 .map(|o| o.get_entity().entity_uuid);
             data.candidate = Some((
                 VibrationInfo {
@@ -1103,7 +1126,9 @@ impl GameEventListener for WardenVibrationListener<'_> {
 
 fn vibration_payload(entity_id: i32, eye_offset: f32, delay: i32) -> Option<Vec<u8>> {
     let mut payload = Vec::new();
-    VarInt(PositionSourceType::Entity.to_id()).encode(&mut payload).ok()?;
+    VarInt(PositionSourceType::Entity.to_id())
+        .encode(&mut payload)
+        .ok()?;
     VarInt(entity_id).encode(&mut payload).ok()?;
     payload.extend_from_slice(&eye_offset.to_be_bytes());
     VarInt(delay).encode(&mut payload).ok()?;
@@ -1111,6 +1136,10 @@ fn vibration_payload(entity_id: i32, eye_offset: f32, delay: i32) -> Option<Vec<
 }
 
 impl WardenEntity {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn new(entity: Entity) -> Arc<Self> {
         let mob_entity = MobEntity::new(entity);
         let state: Shared = Arc::new(WardenState {
@@ -1145,7 +1174,12 @@ impl WardenEntity {
         {
             let goal_selector = &mob_arc.mob_entity.goals_selector;
 
-            goal_selector.add_goal(0, Box::new(EmergeGoal { state: state.clone() }));
+            goal_selector.add_goal(
+                0,
+                Box::new(EmergeGoal {
+                    state: state.clone(),
+                }),
+            );
             goal_selector.add_goal(0, Box::new(SwimGoal::default()));
             goal_selector.add_goal(
                 1,
@@ -1208,7 +1242,12 @@ impl WardenEntity {
             goal_selector.add_goal(7, Box::new(RandomLookAroundGoal::default()));
 
             let target_selector = &mob_arc.mob_entity.target_selector;
-            target_selector.add_goal(1, Box::new(RoarTargetGoal { state: state.clone() }));
+            target_selector.add_goal(
+                1,
+                Box::new(RoarTargetGoal {
+                    state: state.clone(),
+                }),
+            );
             target_selector.add_goal(2, Box::new(KeepTargetGoal { state }));
         };
 
@@ -1485,7 +1524,10 @@ impl Mob for WardenEntity {
             .and_then(|b| b.get_compound("memories"))
             .and_then(|m| m.get_compound("minecraft:dig_cooldown"))
         {
-            let ticks = ttl.get_long("ttl").unwrap_or(0).clamp(0, i64::from(i32::MAX)) as i32;
+            let ticks = ttl
+                .get_long("ttl")
+                .unwrap_or(0)
+                .clamp(0, i64::from(i32::MAX)) as i32;
             self.state.dig_cooldown.store(ticks, Ordering::Relaxed);
         }
         if let Some(list) = nbt
@@ -1560,7 +1602,8 @@ impl Mob for WardenEntity {
         }
         increase_anger(self, &self.state, attacker, HURT_ANGER, false);
         if self.mob_entity.get_target().is_none() && attacker.get_living_entity().is_some() {
-            let direct = source.is_none_or(|s| s.get_entity().entity_id == attacker.get_entity().entity_id);
+            let direct =
+                source.is_none_or(|s| s.get_entity().entity_id == attacker.get_entity().entity_id);
             if direct
                 || close_than(
                     &self.mob_entity.living_entity.entity,
@@ -1615,9 +1658,8 @@ impl Mob for WardenEntity {
         }
         if tick_count % 20 == 0 {
             let world = entity.world.load_full();
-            lock(&state.anger).tick(|uuid| {
-                resolve_entity(&world, *uuid).map(|e| can_target(entity, e.as_ref()))
-            });
+            lock(&state.anger)
+                .tick(|uuid| resolve_entity(&world, *uuid).map(|e| can_target(entity, e.as_ref())));
         }
     }
 

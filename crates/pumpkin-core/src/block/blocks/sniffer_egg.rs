@@ -1,16 +1,16 @@
 use std::sync::Arc;
 
-use pumpkin_data::block_properties::SnifferEggLikeProperties;
-use pumpkin_data::game_event::GameEvent;
-use pumpkin_data::world::WorldEvent;
-use pumpkin_data::Block;
-use pumpkin_util::math::position::BlockPos;
 use crate::world::World;
+use pumpkin_data::Block;
+use pumpkin_data::block_properties::SnifferEggLikeProperties;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::{self, Taggable};
+use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{BlockState, BlockStateId};
 use pumpkin_macros::pumpkin_block;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
 use uuid::Uuid;
@@ -64,8 +64,13 @@ impl BlockBehaviour for SnifferEggBlock {
         let pitch = rand::random::<f32>().mul_add(0.2, 0.9);
 
         if props.hatch < 2 {
-            args.world
-                .play_sound_fine(Sound::BlockSnifferEggCrack, SoundCategory::Blocks, &center, 0.7, pitch);
+            args.world.play_sound_fine(
+                Sound::BlockSnifferEggCrack,
+                SoundCategory::Blocks,
+                &center,
+                0.7,
+                pitch,
+            );
             props.hatch += 1;
             args.world.set_block_state(
                 args.position,
@@ -74,8 +79,13 @@ impl BlockBehaviour for SnifferEggBlock {
             );
             Self::on_place(args.world, args.block, args.position);
         } else {
-            args.world
-                .play_sound_fine(Sound::BlockSnifferEggHatch, SoundCategory::Blocks, &center, 0.7, pitch);
+            args.world.play_sound_fine(
+                Sound::BlockSnifferEggHatch,
+                SoundCategory::Blocks,
+                &center,
+                0.7,
+                pitch,
+            );
             args.world
                 .break_block(args.position, None, BlockFlags::SKIP_DROPS);
 
@@ -84,9 +94,10 @@ impl BlockBehaviour for SnifferEggBlock {
                 mob.spawn_as_baby();
             }
             // `snapTo(x, y, z, wrapDegrees(random.nextFloat() * 360), 0)`
-            sniffer
-                .get_entity()
-                .set_rotation(pumpkin_util::math::wrap_degrees(rand::random::<f32>() * 360.0), 0.0);
+            sniffer.get_entity().set_rotation(
+                pumpkin_util::math::wrap_degrees(rand::random::<f32>() * 360.0),
+                0.0,
+            );
             args.world.spawn_entity(sniffer);
         }
     }

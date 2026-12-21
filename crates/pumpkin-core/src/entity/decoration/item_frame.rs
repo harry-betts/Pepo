@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use crate::entity::player::Player;
 use crate::entity::{Entity, EntityBase, living::LivingEntity};
 use crate::server::Server;
-use pumpkin_data::Block;
 use crossbeam::atomic::AtomicCell;
+use pumpkin_data::Block;
 use pumpkin_data::BlockDirection;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
@@ -312,7 +312,8 @@ impl ItemFrameEntity {
         let wall = pos.offset(facing.opposite().to_offset());
         let (block, state) = world.get_block_and_state(&wall);
         (state.is_solid()
-            || (facing.is_horizontal() && (block == &Block::REPEATER || block == &Block::COMPARATOR)))
+            || (facing.is_horizontal()
+                && (block == &Block::REPEATER || block == &Block::COMPARATOR)))
             && !super::overlaps_hanging(&self.entity)
     }
 
@@ -349,7 +350,15 @@ impl ItemFrameEntity {
         }
 
         // vanilla `ItemFrame.dropItem`: nothing is dropped without `entity_drops`
-        if !self.entity.world.load().level_info.load().game_rules.entity_drops {
+        if !self
+            .entity
+            .world
+            .load()
+            .level_info
+            .load()
+            .game_rules
+            .entity_drops
+        {
             if caused_by.is_none() {
                 self.remove_framed_map(&item_stack);
             }
@@ -438,7 +447,9 @@ impl EntityBase for ItemFrameEntity {
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
         // vanilla `readAdditionalSaveData`: a different item replacing a framed map drops its marker
         let old = self.get_item();
-        let new = nbt.get_compound("Item").and_then(ItemStack::read_item_stack);
+        let new = nbt
+            .get_compound("Item")
+            .and_then(ItemStack::read_item_stack);
         if !old.is_empty()
             && !new
                 .as_ref()

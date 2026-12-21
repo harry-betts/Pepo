@@ -66,8 +66,10 @@ async fn end_exit_transition(
     }
 }
 
-/// Vanilla `ServerGamePacketListenerImpl.handleClientCommand(PERFORM_RESPAWN)` of a player that won the game: the
-/// credits ended, the player is placed at its respawn point keeping its data (`PlayerList.respawn(.., END_PORTAL)`).
+/// Vanilla `ServerGamePacketListenerImpl.handleClientCommand(PERFORM_RESPAWN)` of a player that won the game.
+///
+/// The credits ended, the player is placed at its respawn point keeping its data (`PlayerList.respawn(.., END_PORTAL)`).
+///
 pub async fn finish_end_credits(player: &Arc<crate::entity::player::Player>) {
     use std::sync::atomic::Ordering;
     if !player.won_game.swap(false, Ordering::Relaxed) {
@@ -220,10 +222,16 @@ impl PortalType {
                                         // vanilla `ServerPlayer.showEndCredits`: `unRide()`, then
                                         // `removePlayerImmediately`: the player is out of the level (trackers, level
                                         // queries, selectors) while the credits play; its connection stays
-                                        if let Some(vehicle) = crate::entity::EntityBase::get_entity(player.as_ref()).get_vehicle() {
-                                            vehicle
-                                                .get_entity()
-                                                .remove_passenger(crate::entity::EntityBase::get_entity(player.as_ref()).entity_id);
+                                        if let Some(vehicle) =
+                                            crate::entity::EntityBase::get_entity(player.as_ref())
+                                                .get_vehicle()
+                                        {
+                                            vehicle.get_entity().remove_passenger(
+                                                crate::entity::EntityBase::get_entity(
+                                                    player.as_ref(),
+                                                )
+                                                .entity_id,
+                                            );
                                         }
                                         if !player
                                             .removed_from_level
@@ -231,7 +239,7 @@ impl PortalType {
                                         {
                                             current_level
                                                 .entity_tracker
-                                                .remove_entity(player.as_ref(), &current_level);
+                                                .remove_entity(player.as_ref(), current_level);
                                         }
                                         // vanilla sends 0.0 (the client shows the credits whatever the value)
                                         if let Ok(data) = client.serialize_packet(&pumpkin_protocol::java::client::play::CGameEvent::new(

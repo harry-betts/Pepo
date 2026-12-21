@@ -395,21 +395,25 @@ impl JavaBlockPosHashSet {
         self.tree_bins[bin] = tree;
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "more than u32::MAX nodes cannot exist in memory"
+    )]
     fn alloc(&mut self, hash: i32, pos: BlockPos, next: u32) -> u32 {
         let node = Node { pos, hash, next };
-        if self.free != NIL {
+        if self.free == NIL {
+            let i = u32::try_from(self.nodes.0.len()).expect("JavaBlockPosHashSet too large");
+            self.nodes.0.push(node);
+            if !self.links.0.is_empty() {
+                self.links.0.push(EMPTY_LINKS);
+            }
+            i
+        } else {
             let i = self.free;
             self.free = self.nodes[i].next;
             self.nodes[i] = node;
             if !self.links.0.is_empty() {
                 self.links[i] = EMPTY_LINKS;
-            }
-            i
-        } else {
-            let i = u32::try_from(self.nodes.0.len()).expect("JavaBlockPosHashSet too large");
-            self.nodes.0.push(node);
-            if !self.links.0.is_empty() {
-                self.links.0.push(EMPTY_LINKS);
             }
             i
         }
@@ -524,7 +528,8 @@ impl JavaBlockPosHashSet {
         Some(pos)
     }
 
-    pub fn iter(&self) -> Iter<'_> {
+    #[must_use]
+    pub const fn iter(&self) -> Iter<'_> {
         Iter {
             set: self,
             bin: 0,
@@ -670,6 +675,10 @@ impl JavaBlockPosHashSet {
     }
 
     /// `TreeNode.removeTreeNode`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn remove_tree_node(&mut self, index: usize, p: u32, movable: bool) {
         let mut root = self.table[index];
         let succ = self.nodes[p].next;
@@ -698,8 +707,8 @@ impl JavaBlockPosHashSet {
         let lk = &mut self.links;
         let pl = lk[p].left;
         let pr = lk[p].right;
-        let replacement;
-        if pl != NIL && pr != NIL {
+
+        let replacement = if pl != NIL && pr != NIL {
             let mut s = pr;
             while lk[s].left != NIL {
                 s = lk[s].left;
@@ -744,14 +753,14 @@ impl JavaBlockPosHashSet {
             } else {
                 lk[pp].right = s;
             }
-            replacement = if sr != NIL { sr } else { p };
+            if sr == NIL { p } else { sr }
         } else if pl != NIL {
-            replacement = pl;
+            pl
         } else if pr != NIL {
-            replacement = pr;
+            pr
         } else {
-            replacement = p;
-        }
+            p
+        };
         if replacement != p {
             let pp = lk[p].parent;
             lk[replacement].parent = pp;

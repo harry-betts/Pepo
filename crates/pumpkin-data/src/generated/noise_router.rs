@@ -6427,6 +6427,19 @@ pub enum WrapperType {
     Interpolated { cell_size_xz: i32, cell_size_y: i32 },
     Cache,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum UpscaleMode {
+    Nearest,
+    Linear,
+    Cosine,
+    Cubic,
+    BSpline,
+}
+#[doc = r" Mode and cell size of the x, y and z axis (only data pack routers have these)."]
+pub struct UpscaleData {
+    pub mode: [UpscaleMode; 3],
+    pub cell_size: [i32; 3],
+}
 pub enum BaseNoiseFunctionComponent {
     Beardifier,
     BlendAlpha,
@@ -6488,6 +6501,16 @@ pub enum BaseNoiseFunctionComponent {
         input_index: usize,
         multiple_index: usize,
         data: &'static RoundingData,
+    },
+    #[doc = r" An `upscale` other than the linear one with equal x and z cells (data packs only)."]
+    Upscale {
+        input_index: usize,
+        data: &'static UpscaleData,
+    },
+    #[doc = r" `domain_warp` (data packs only): the input sampled at the position moved by the offsets."]
+    DomainWarp {
+        input_index: usize,
+        offset_indices: [usize; 3],
     },
     Slice {
         input_index: usize,
@@ -33851,6 +33874,146 @@ pub const CAVES_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
                     operation: BinaryOperation::Add,
                 },
             },
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: -4064i32,
+                    to_coordinate: 4062i32,
+                    from_value: -4064f32,
+                    to_value: 4062f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEININESS,
+                    xz_scale: 1.5f64,
+                    y_scale: 1.5f64,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 14usize,
+                when_in_range_index: 15usize,
+                when_out_range_index: 0usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 16usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 17usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -1f32 },
+            BaseNoiseFunctionComponent::Constant { value: 0.08f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_A,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 1f32 },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 14usize,
+                when_in_range_index: 21usize,
+                when_out_range_index: 22usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 23usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 24usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_B,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 14usize,
+                when_in_range_index: 26usize,
+                when_out_range_index: 22usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 27usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 28usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 25usize,
+                argument2_index: 29usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Max,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 20usize,
+                argument2_index: 30usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 18usize,
+                when_in_range_index: 19usize,
+                when_out_range_index: 31usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -0.4f32,
+                    max_exclusive: 0.4f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 32usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -0.3f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_GAP,
+                    xz_scale: 1f64,
+                    y_scale: 1f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 34usize,
+                argument2_index: 35usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
         ],
         barrier_noise: 0usize,
         fluid_level_floodedness_noise: 0usize,
@@ -33859,9 +34022,9 @@ pub const CAVES_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
         erosion: 0usize,
         depth: 0usize,
         final_density: 13usize,
-        vein_toggle: 0usize,
-        vein_ridged: 0usize,
-        vein_gap: 0usize,
+        vein_toggle: 18usize,
+        vein_ridged: 33usize,
+        vein_gap: 36usize,
     },
     surface_estimator: BaseSurfaceEstimator {
         full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
@@ -33876,10 +34039,152 @@ pub const CAVES_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
         ridges: 0usize,
     },
     vein: BaseVeinRouter {
-        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
-        vein_toggle: 0usize,
-        vein_ridged: 0usize,
-        vein_gap: 0usize,
+        full_component_stack: &[
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: -4064i32,
+                    to_coordinate: 4062i32,
+                    from_value: -4064f32,
+                    to_value: 4062f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEININESS,
+                    xz_scale: 1.5f64,
+                    y_scale: 1.5f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 0f32 },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 0usize,
+                when_in_range_index: 1usize,
+                when_out_range_index: 2usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 3usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 4usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -1f32 },
+            BaseNoiseFunctionComponent::Constant { value: 0.08f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_A,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 1f32 },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 0usize,
+                when_in_range_index: 8usize,
+                when_out_range_index: 9usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 10usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 11usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_B,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 0usize,
+                when_in_range_index: 13usize,
+                when_out_range_index: 9usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 14usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 15usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 12usize,
+                argument2_index: 16usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Max,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 7usize,
+                argument2_index: 17usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 5usize,
+                when_in_range_index: 6usize,
+                when_out_range_index: 18usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -0.4f32,
+                    max_exclusive: 0.4f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 19usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -0.3f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_GAP,
+                    xz_scale: 1f64,
+                    y_scale: 1f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 21usize,
+                argument2_index: 22usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
+        ],
+        vein_toggle: 5usize,
+        vein_ridged: 20usize,
+        vein_gap: 23usize,
     },
 };
 pub const FLOATING_ISLANDS_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouters {
@@ -33960,6 +34265,146 @@ pub const FLOATING_ISLANDS_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouter
                     operation: BinaryOperation::Add,
                 },
             },
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: -4064i32,
+                    to_coordinate: 4062i32,
+                    from_value: -4064f32,
+                    to_value: 4062f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEININESS,
+                    xz_scale: 1.5f64,
+                    y_scale: 1.5f64,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 14usize,
+                when_in_range_index: 15usize,
+                when_out_range_index: 0usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 16usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 17usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -1f32 },
+            BaseNoiseFunctionComponent::Constant { value: 0.08f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_A,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 1f32 },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 14usize,
+                when_in_range_index: 21usize,
+                when_out_range_index: 22usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 23usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 24usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_B,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 14usize,
+                when_in_range_index: 26usize,
+                when_out_range_index: 22usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 27usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 28usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 25usize,
+                argument2_index: 29usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Max,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 20usize,
+                argument2_index: 30usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 18usize,
+                when_in_range_index: 19usize,
+                when_out_range_index: 31usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -0.4f32,
+                    max_exclusive: 0.4f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 32usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -0.3f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_GAP,
+                    xz_scale: 1f64,
+                    y_scale: 1f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 34usize,
+                argument2_index: 35usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
         ],
         barrier_noise: 0usize,
         fluid_level_floodedness_noise: 0usize,
@@ -33968,9 +34413,9 @@ pub const FLOATING_ISLANDS_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouter
         erosion: 0usize,
         depth: 0usize,
         final_density: 13usize,
-        vein_toggle: 0usize,
-        vein_ridged: 0usize,
-        vein_gap: 0usize,
+        vein_toggle: 18usize,
+        vein_ridged: 33usize,
+        vein_gap: 36usize,
     },
     surface_estimator: BaseSurfaceEstimator {
         full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
@@ -33985,10 +34430,152 @@ pub const FLOATING_ISLANDS_BASE_NOISE_ROUTER: BaseNoiseRouters = BaseNoiseRouter
         ridges: 0usize,
     },
     vein: BaseVeinRouter {
-        full_component_stack: &[BaseNoiseFunctionComponent::Constant { value: 0f32 }],
-        vein_toggle: 0usize,
-        vein_ridged: 0usize,
-        vein_gap: 0usize,
+        full_component_stack: &[
+            BaseNoiseFunctionComponent::Gradient {
+                data: &GradientData {
+                    axis: Axis::Y,
+                    tiling: Tiling::ClampToEdge,
+                    from_coordinate: -4064i32,
+                    to_coordinate: 4062i32,
+                    from_value: -4064f32,
+                    to_value: 4062f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEININESS,
+                    xz_scale: 1.5f64,
+                    y_scale: 1.5f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 0f32 },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 0usize,
+                when_in_range_index: 1usize,
+                when_out_range_index: 2usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 3usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 4usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -1f32 },
+            BaseNoiseFunctionComponent::Constant { value: 0.08f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_A,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Constant { value: 1f32 },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 0usize,
+                when_in_range_index: 8usize,
+                when_out_range_index: 9usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 10usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 11usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_VEIN_B,
+                    xz_scale: 4f64,
+                    y_scale: 4f64,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 0usize,
+                when_in_range_index: 13usize,
+                when_out_range_index: 9usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -64f32,
+                    max_exclusive: 57f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 14usize,
+                wrapper: WrapperType::Interpolated {
+                    cell_size_xz: 4i32,
+                    cell_size_y: 8i32,
+                },
+            },
+            BaseNoiseFunctionComponent::Unary {
+                input_index: 15usize,
+                data: &UnaryData {
+                    operation: UnaryOperation::Abs,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 12usize,
+                argument2_index: 16usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Max,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 7usize,
+                argument2_index: 17usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
+            BaseNoiseFunctionComponent::RangeChoice {
+                input_index: 5usize,
+                when_in_range_index: 6usize,
+                when_out_range_index: 18usize,
+                data: &RangeChoiceData {
+                    min_inclusive: -0.4f32,
+                    max_exclusive: 0.4f32,
+                },
+            },
+            BaseNoiseFunctionComponent::Wrapper {
+                input_index: 19usize,
+                wrapper: WrapperType::Cache,
+            },
+            BaseNoiseFunctionComponent::Constant { value: -0.3f32 },
+            BaseNoiseFunctionComponent::Noise {
+                data: &NoiseData {
+                    noise_id: DoublePerlinNoiseParameters::ORE_GAP,
+                    xz_scale: 1f64,
+                    y_scale: 1f64,
+                },
+            },
+            BaseNoiseFunctionComponent::Binary {
+                argument1_index: 21usize,
+                argument2_index: 22usize,
+                data: &BinaryData {
+                    operation: BinaryOperation::Sub,
+                },
+            },
+        ],
+        vein_toggle: 5usize,
+        vein_ridged: 20usize,
+        vein_gap: 23usize,
     },
 };
 impl BaseNoiseRouters {

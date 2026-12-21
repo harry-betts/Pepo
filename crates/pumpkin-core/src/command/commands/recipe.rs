@@ -38,7 +38,7 @@ struct RecipeTracker<'a> {
 }
 
 impl<'a> RecipeTracker<'a> {
-    fn track(&mut self, player: &'a Arc<Player>, count: usize) {
+    const fn track(&mut self, player: &'a Arc<Player>, count: usize) {
         if count > 0 {
             self.total += count;
             self.players += 1;
@@ -91,7 +91,7 @@ fn finish_take(context: &CommandContext, tracker: RecipeTracker) -> CommandExecu
     )
 }
 
-pub(crate) fn get_recipe_id(recipe: &DynamicRecipe) -> String {
+pub fn get_recipe_id(recipe: &DynamicRecipe) -> String {
     recipe.recipe_id().map_or_else(
         || match recipe {
             DynamicRecipe::Crafting(
@@ -106,7 +106,7 @@ pub(crate) fn get_recipe_id(recipe: &DynamicRecipe) -> String {
 
 /// Vanilla `Recipe.isSpecial()` recipes: `ServerRecipeBook.addRecipes` never adds them to the book (banner duplication, book cloning,
 /// firework rocket/star/star fade, map extending, repair item, shield decoration and the decorated pot).
-pub(crate) fn is_special_recipe(id: &str) -> bool {
+pub fn is_special_recipe(id: &str) -> bool {
     use pumpkin_data::recipes::{RECIPES_SPECIAL, SpecialRecipeKind as K};
     let id = normalized_recipe_id(id);
     id == "minecraft:decorated_pot"
@@ -288,6 +288,10 @@ struct RecipeTakeExecutor {
 }
 
 impl CommandExecutor for RecipeTakeExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_players(context, "targets")?;
         let recipe_str = if self.all {

@@ -12,10 +12,10 @@ use crate::item::Item;
 use crate::recipes::RecipeResultStruct;
 use crate::tag::Taggable;
 use crate::{Block, Enchantment};
-use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::GameMode;
+use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
 use rand;
 use std::borrow::Cow;
 use std::cmp::{max, min};
@@ -493,7 +493,11 @@ impl ItemStack {
             return DamageResult::Untouched;
         }
         let max_damage = self.get_max_damage().unwrap_or(0);
-        self.set_damage(self.get_damage().wrapping_add(change).clamp(0, max_damage.max(0)));
+        self.set_damage(
+            self.get_damage()
+                .wrapping_add(change)
+                .clamp(0, max_damage.max(0)),
+        );
         if self.is_damageable() && self.get_damage() >= max_damage {
             self.item_count = self.item_count.saturating_sub(1);
             if self.item_count == 0 {
@@ -1267,16 +1271,15 @@ mod tests {
 
     #[test]
     fn translated_item_name_survives_item_stack_nbt_roundtrip() {
+        #[expect(
+            deprecated,
+            reason = "pumpkin-data cannot use the translation macros of pumpkin-macros"
+        )]
+        let name = pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[]);
         let mut stack = ItemStack::new(1, &Item::FILLED_MAP);
         stack.patch.push((
             DataComponent::ItemName,
-            Some(
-                ItemNameImpl {
-                    name: pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[])
-                        .into(),
-                }
-                .to_dyn(),
-            ),
+            Some(ItemNameImpl { name: name.into() }.to_dyn()),
         ));
 
         let mut compound = NbtCompound::new();
@@ -1690,12 +1693,19 @@ mod tests {
         fn unbreaking(stack: &ItemStack) -> Vec<(i32, &'static crate::value_effect::ValueEffect)> {
             let level = stack.get_enchantment_level(&Enchantment::UNBREAKING);
             let effects = Enchantment::UNBREAKING.effects.item_damage;
-            let effect = if stack.is_armor() { effects.first() } else { effects.get(1) };
-            let Some(crate::enchantment::EnchantmentValueEffect::RemoveBinomial(chance)) = effect.map(|e| &e.effect) else {
+            let effect = if stack.is_armor() {
+                effects.first()
+            } else {
+                effects.get(1)
+            };
+            let Some(crate::enchantment::EnchantmentValueEffect::RemoveBinomial(chance)) =
+                effect.map(|e| &e.effect)
+            else {
                 return Vec::new();
             };
-            let leaked: &'static crate::value_effect::ValueEffect =
-                Box::leak(Box::new(crate::value_effect::ValueEffect::RemoveBinomial(chance.clone())));
+            let leaked: &'static crate::value_effect::ValueEffect = Box::leak(Box::new(
+                crate::value_effect::ValueEffect::RemoveBinomial(chance.clone()),
+            ));
             vec![(level, leaked)]
         }
         let _ = crate::value_effect::ITEM_DAMAGE_EFFECTS.set(unbreaking);

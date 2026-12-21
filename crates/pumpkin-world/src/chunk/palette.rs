@@ -70,7 +70,7 @@ impl<V, const DIM: usize> PaletteStorage<V, DIM> {
                 let (bits, per_byte) = (*bits, 8 / *bits);
                 let mask = (1u8 << bits) - 1;
                 let mut out = Vec::with_capacity(packed.len() * usize::from(per_byte));
-                for &b in packed.iter() {
+                for &b in packed {
                     for k in 0..per_byte {
                         out.push((b >> (k * bits)) & mask);
                     }
@@ -315,7 +315,13 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
     /// vanilla sections (r14 `data07`): the palette lists the values in first-seen order when the cells are visited x
     /// ascending, y ascending, z ascending, with no unused entry (the earlier z-descending finding was a little-endian
     /// decoding error). A section whose cells all equal one value stays a single-value container.
-    pub(crate) fn from_fn_xyz_insertion(mut value_at: impl FnMut(usize, usize, usize) -> V) -> Self {
+    #[expect(
+        clippy::needless_range_loop,
+        reason = "the indices also address other arrays"
+    )]
+    pub(crate) fn from_fn_xyz_insertion(
+        mut value_at: impl FnMut(usize, usize, usize) -> V,
+    ) -> Self {
         let default = value_at(0, 0, 0);
         let mut cube = Box::new([[[default; DIM]; DIM]; DIM]);
         let mut palette: Vec<V> = Vec::new();
@@ -349,7 +355,10 @@ impl<V: Hash + Eq + Copy + Default, const DIM: usize> PalettedContainer<V, DIM> 
             for y in 0..DIM {
                 for z in 0..DIM {
                     for x in 0..DIM {
-                        indices[y][z][x] = palette.iter().position(|p| *p == cube[y][z][x]).unwrap_or(0) as u8;
+                        indices[y][z][x] = palette
+                            .iter()
+                            .position(|p| *p == cube[y][z][x])
+                            .unwrap_or(0) as u8;
                     }
                 }
             }
@@ -821,10 +830,15 @@ impl BiomePalette {
                 if raw_bits_per_entry <= BIOME_NETWORK_MAX_MAP_BITS {
                     let bits_per_entry = raw_bits_per_entry.max(BIOME_NETWORK_MIN_MAP_BITS);
                     let values_per_i64 = (64 / bits_per_entry) as usize;
-                    let mut packed: Vec<i64> = Vec::with_capacity(Self::VOLUME.div_ceil(values_per_i64));
+                    let mut packed: Vec<i64> =
+                        Vec::with_capacity(Self::VOLUME.div_ceil(values_per_i64));
                     let mut acc = 0u64;
                     for i in 0..Self::VOLUME {
-                        let (y, z, x) = (i / (Self::SIZE * Self::SIZE), (i / Self::SIZE) % Self::SIZE, i % Self::SIZE);
+                        let (y, z, x) = (
+                            i / (Self::SIZE * Self::SIZE),
+                            (i / Self::SIZE) % Self::SIZE,
+                            i % Self::SIZE,
+                        );
                         let v = data.get(x, y, z);
                         let idx = ordered.iter().position(|p| *p == v).unwrap_or(0) as u64;
                         acc |= idx << (u64::from(bits_per_entry) * (i % values_per_i64) as u64);
@@ -1540,9 +1554,9 @@ impl SectionBiomePalette {
     pub fn downsample(&self) -> BiomePalette {
         match self {
             Self::Homogeneous(id) => BiomePalette::Homogeneous(*id),
-            Self::Heterogeneous(_) => BiomePalette::from_fn(|x, y, z| {
-                self.get((x << 2) + 2, (y << 2) + 2, (z << 2) + 2)
-            }),
+            Self::Heterogeneous(_) => {
+                BiomePalette::from_fn(|x, y, z| self.get((x << 2) + 2, (y << 2) + 2, (z << 2) + 2))
+            }
         }
     }
 
@@ -1591,7 +1605,9 @@ impl SectionBiomePalette {
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockPalette, NetworkPalette, PaletteStorage, PalettedContainer, SectionBiomePalette};
+    use super::{
+        BlockPalette, NetworkPalette, PaletteStorage, PalettedContainer, SectionBiomePalette,
+    };
     use pumpkin_data::{Block, BlockStateId};
 
     #[test]
@@ -1785,7 +1801,10 @@ mod tests {
                 }
             }
         }
-        assert_eq!(packed.iter().collect::<Vec<_>>(), reference.iter().collect::<Vec<_>>());
+        assert_eq!(
+            packed.iter().collect::<Vec<_>>(),
+            reference.iter().collect::<Vec<_>>()
+        );
         let a = packed.to_palette_and_packed_data(4);
         let b = reference.to_palette_and_packed_data(4);
         assert_eq!(a.0, b.0);
@@ -1793,7 +1812,10 @@ mod tests {
         let mut reference = reference;
         packed.set(1, 2, 3, Block::GLASS.default_state.id);
         reference.set(1, 2, 3, Block::GLASS.default_state.id);
-        assert_eq!(packed.iter().collect::<Vec<_>>(), reference.iter().collect::<Vec<_>>());
+        assert_eq!(
+            packed.iter().collect::<Vec<_>>(),
+            reference.iter().collect::<Vec<_>>()
+        );
     }
 
     #[test]
@@ -1810,8 +1832,12 @@ mod tests {
             let reference = BlockPalette::from_fn(value);
             let mut packed = BlockPalette::from_fn(value);
             packed.compact();
-            let PalettedContainer::Heterogeneous(h) = &packed else { panic!() };
-            let PaletteStorage::Packed4(_, bytes) = &h.storage else { panic!("not packed") };
+            let PalettedContainer::Heterogeneous(h) = &packed else {
+                panic!()
+            };
+            let PaletteStorage::Packed4(_, bytes) = &h.storage else {
+                panic!("not packed")
+            };
             assert!(bytes.len() <= max_bytes, "{distinct}: {}", bytes.len());
             for y in 0..16 {
                 for z in 0..16 {
@@ -1820,11 +1846,17 @@ mod tests {
                     }
                 }
             }
-            assert_eq!(packed.to_palette_and_packed_data(4).1, reference.to_palette_and_packed_data(4).1);
+            assert_eq!(
+                packed.to_palette_and_packed_data(4).1,
+                reference.to_palette_and_packed_data(4).1
+            );
             let mut reference = reference;
             packed.set(0, 0, 0, Block::OAK_LOG.default_state.id);
             reference.set(0, 0, 0, Block::OAK_LOG.default_state.id);
-            assert_eq!(packed.iter().collect::<Vec<_>>(), reference.iter().collect::<Vec<_>>());
+            assert_eq!(
+                packed.iter().collect::<Vec<_>>(),
+                reference.iter().collect::<Vec<_>>()
+            );
         }
     }
 }

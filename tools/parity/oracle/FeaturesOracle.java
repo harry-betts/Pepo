@@ -116,8 +116,10 @@ public class FeaturesOracle {
                     case "overworld" -> Level.OVERWORLD;
                     case "the_nether" -> Level.NETHER;
                     case "the_end" -> Level.END;
-                    default -> throw new IllegalArgumentException(dim);
+                    default -> net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION,
+                        net.minecraft.resources.Identifier.parse(dim));
                 });
+                if (level == null) throw new IllegalArgumentException(dim);
                 StringBuilder err = new StringBuilder();
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
                 PrintStream ps = new PrintStream(buf, false, "UTF-8");

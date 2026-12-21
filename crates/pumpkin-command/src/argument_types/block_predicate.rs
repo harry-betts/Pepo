@@ -159,7 +159,9 @@ pub(crate) fn parse_properties(
         return Ok(properties);
     }
     let known = block.map(block_property_values);
-    let block_name = block.map(|b| format!("minecraft:{}", b.name)).unwrap_or_default();
+    let block_name = block
+        .map(|b| format!("minecraft:{}", b.name))
+        .unwrap_or_default();
     reader.skip();
     reader.skip_whitespace();
     while reader.can_read_char() && reader.peek() != Some(']') {
@@ -173,7 +175,7 @@ pub(crate) fn parse_properties(
                 reader.set_cursor(start_key);
                 return Err(ERROR_UNKNOWN_PROPERTY.create(
                     reader,
-                    TextComponent::text(block_name.clone()),
+                    TextComponent::text(block_name),
                     TextComponent::text(key),
                 ));
             }
@@ -185,14 +187,14 @@ pub(crate) fn parse_properties(
             return Err(ERROR_DUPLICATE_PROPERTY.create(
                 reader,
                 TextComponent::text(key),
-                TextComponent::text(block_name.clone()),
+                TextComponent::text(block_name),
             ));
         }
         reader.skip_whitespace();
         if !reader.can_read_char() || reader.peek() != Some('=') {
             return Err(ERROR_NO_VALUE_2.create(
                 reader,
-                TextComponent::text(block_name.clone()),
+                TextComponent::text(block_name),
                 TextComponent::text(key),
             ));
         }
@@ -206,7 +208,7 @@ pub(crate) fn parse_properties(
             reader.set_cursor(start_val);
             return Err(ERROR_INVALID_VALUE.create(
                 reader,
-                TextComponent::text(block_name.clone()),
+                TextComponent::text(block_name),
                 TextComponent::text(value),
                 TextComponent::text(key),
             ));
@@ -301,7 +303,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockPredicateArgument
 
             let Some(block) = Block::from_name(&normalized) else {
                 reader.set_cursor(start);
-                return Err(INVALID_BLOCK_ERROR_TYPE.create(reader, TextComponent::text(normalized)));
+                return Err(
+                    INVALID_BLOCK_ERROR_TYPE.create(reader, TextComponent::text(normalized))
+                );
             };
 
             let properties = parse_properties(reader, Some(block))?;

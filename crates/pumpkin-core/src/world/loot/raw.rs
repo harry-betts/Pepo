@@ -1,6 +1,6 @@
-//! Loot functions that are stored as JSON (`LootFunctionKind::Raw`): set_damage, set_enchantments,
-//! enchant_randomly, enchant_with_levels, set_potion, set_instrument, set_ominous_bottle_amplifier, set_name,
-//! set_components, copy_state, copy_components, filtered and exploration_map (the rest: `functions.rs`).
+//! Loot functions that are stored as JSON (`LootFunctionKind::Raw`): `set_damage`, `set_enchantments`,
+//! `enchant_randomly`, `enchant_with_levels`, `set_potion`, `set_instrument`, `set_ominous_bottle_amplifier`, `set_name`,
+//! `set_components`, `copy_state`, `copy_components`, filtered and `exploration_map` (the rest: `functions.rs`).
 //! Behaviour follows vanilla's `net.minecraft.world.level.storage.loot.functions` (including the order of random
 //! draws); verified against vanilla by `tools/parity/harnesses/loot_gen.py`.
 
@@ -31,8 +31,15 @@ pub(super) fn strip(name: &str) -> &str {
 /// Members (registry names with namespace) of an `options`-style holder set: `#tag`, a single id or a list.
 pub(super) fn holder_set(value: &Value, key: RegistryKey) -> Vec<String> {
     match value {
-        Value::String(s) => {
-            if let Some(tag) = s.strip_prefix('#') {
+        Value::String(s) => s.strip_prefix('#').map_or_else(
+            || {
+                if s.contains(':') {
+                    vec![s.clone()]
+                } else {
+                    vec![format!("minecraft:{s}")]
+                }
+            },
+            |tag| {
                 let tag = if tag.contains(':') {
                     tag.to_owned()
                 } else {
@@ -41,12 +48,8 @@ pub(super) fn holder_set(value: &Value, key: RegistryKey) -> Vec<String> {
                 pumpkin_data::tag::get_tag_values(key, &tag)
                     .map(|v| v.iter().map(|s| (*s).to_owned()).collect())
                     .unwrap_or_default()
-            } else if s.contains(':') {
-                vec![s.clone()]
-            } else {
-                vec![format!("minecraft:{s}")]
-            }
-        }
+            },
+        ),
         Value::Array(a) => a.iter().flat_map(|v| holder_set(v, key)).collect(),
         _ => Vec::new(),
     }
@@ -123,6 +126,10 @@ impl Generator<'_, '_> {
     }
 
     /// Applies one raw function. Returns `false` when the stack must be discarded (`filtered`/`discard`).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub(super) fn raw(&mut self, kind: &str, params: &str, stack: &mut Stack) -> bool {
         let Ok(p) = serde_json::from_str::<Value>(params) else {
             return true;
@@ -182,13 +189,14 @@ impl Generator<'_, '_> {
                     .unwrap_or(true);
                 let is_book = stack.item == &Item::BOOK;
                 let any = !only_compatible || is_book;
-                let names: Vec<&'static Enchantment> = match p.get("options") {
-                    Some(o) => holder_set(o, RegistryKey::Enchantment)
-                        .iter()
-                        .filter_map(|n| pumpkin_data::dynamic_enchantments::lookup(n))
-                        .collect(),
-                    None => pumpkin_data::dynamic_enchantments::all(),
-                };
+                let names: Vec<&'static Enchantment> =
+                    p.get("options")
+                        .map_or_else(pumpkin_data::dynamic_enchantments::all, |o| {
+                            holder_set(o, RegistryKey::Enchantment)
+                                .iter()
+                                .filter_map(|n| pumpkin_data::dynamic_enchantments::lookup(n))
+                                .collect()
+                        });
                 let list: Vec<_> = names
                     .into_iter()
                     .filter(|e| any || e.can_enchant(stack.item))
@@ -216,13 +224,14 @@ impl Generator<'_, '_> {
                 let Some(levels) = self.raw_int(p.get("levels")) else {
                     return true;
                 };
-                let candidates: Vec<&'static Enchantment> = match p.get("options") {
-                    Some(o) => holder_set(o, RegistryKey::Enchantment)
-                        .iter()
-                        .filter_map(|n| pumpkin_data::dynamic_enchantments::lookup(n))
-                        .collect(),
-                    None => pumpkin_data::dynamic_enchantments::all(),
-                };
+                let candidates: Vec<&'static Enchantment> =
+                    p.get("options")
+                        .map_or_else(pumpkin_data::dynamic_enchantments::all, |o| {
+                            holder_set(o, RegistryKey::Enchantment)
+                                .iter()
+                                .filter_map(|n| pumpkin_data::dynamic_enchantments::lookup(n))
+                                .collect()
+                        });
                 let mut template = ItemStack::new(1, stack.item);
                 template.patch = stack
                     .patch
@@ -437,8 +446,7 @@ impl Generator<'_, '_> {
                 let decoration = p
                     .get("decoration")
                     .and_then(Value::as_str)
-                    .map(strip)
-                    .unwrap_or("woodland_mansion");
+                    .map_or("woodland_mansion", strip);
                 let Some(decoration) =
                     pumpkin_data::map_decoration::MapDecorationType::from_name(decoration)
                 else {
@@ -498,9 +506,15 @@ impl Generator<'_, '_> {
                     pumpkin_world::generation::generator::structure_finder::find_nearest_structure_start_in_sets(
                         origin, &searches, radius, &generator)
                 };
-                let Some((target, structure)) = found else { return true };
+                let Some((target, structure)) = found else {
+                    return true;
+                };
                 if skip_known {
-                    level.add_structure_start_reference(structure, target.0.x >> 4, target.0.z >> 4);
+                    level.add_structure_start_reference(
+                        structure,
+                        target.0.x >> 4,
+                        target.0.z >> 4,
+                    );
                 }
                 let Some(server) = world.server.upgrade() else {
                     return true;
@@ -520,7 +534,8 @@ impl Generator<'_, '_> {
                 );
                 let _ = map;
                 // vanilla `MapItemSavedData.addTargetDecoration(stack, pos, "+", type)`: the marker rides in the item's component
-                let mut decorations = pumpkin_data::data_component_impl::MapDecorationsImpl::default();
+                let mut decorations =
+                    pumpkin_data::data_component_impl::MapDecorationsImpl::default();
                 decorations.put(
                     "+",
                     pumpkin_data::data_component_impl::MapDecorationEntry {
@@ -538,8 +553,12 @@ impl Generator<'_, '_> {
                     DataComponent::MapId,
                     Some(MapIdImpl { id: map_id }.to_dyn()),
                 ));
-                stack.patch.retain(|(component, _)| *component != DataComponent::MapDecorations);
-                stack.patch.push((DataComponent::MapDecorations, Some(decorations.to_dyn())));
+                stack
+                    .patch
+                    .retain(|(component, _)| *component != DataComponent::MapDecorations);
+                stack
+                    .patch
+                    .push((DataComponent::MapDecorations, Some(decorations.to_dyn())));
             }
             "filtered" => {
                 let passes = p.get("item_filter").is_none_or(|f| item_filter(stack, f));
@@ -559,6 +578,10 @@ impl Generator<'_, '_> {
 }
 
 /// `ItemPredicate` subset used by loot tables: item ids/tags and "component present" predicates.
+#[expect(
+    clippy::needless_pass_by_ref_mut,
+    reason = "the signature matches its siblings"
+)]
 fn item_filter(stack: &mut Stack, filter: &Value) -> bool {
     if let Some(items) = filter.get("items") {
         let ok = holder_set(items, RegistryKey::Item)

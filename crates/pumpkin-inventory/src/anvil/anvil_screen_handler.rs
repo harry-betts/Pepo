@@ -14,8 +14,8 @@ use pumpkin_data::screen::WindowType;
 use crate::{
     player::player_inventory::PlayerInventory,
     screen_handler::{
-        InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
-        offer_or_drop_stack,
+        InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour,
+        ScreenProperty, offer_or_drop_stack,
     },
     slot::{NormalSlot, Slot},
     window_property::PropertyDelegate,
@@ -594,9 +594,11 @@ impl ScreenHandler for AnvilScreenHandler {
         action_type: pumpkin_protocol::java::server::play::SlotActionType,
         player: &dyn InventoryPlayer,
     ) {
-        let pickup_all = action_type == pumpkin_protocol::java::server::play::SlotActionType::PickupAll;
+        let pickup_all =
+            action_type == pumpkin_protocol::java::server::play::SlotActionType::PickupAll;
         // the end of a drag (clicked "outside") is what writes the dragged slots
-        let drag_end = action_type == pumpkin_protocol::java::server::play::SlotActionType::QuickCraft
+        let drag_end = action_type
+            == pumpkin_protocol::java::server::play::SlotActionType::QuickCraft
             && button & 3 == 2;
         self.internal_on_slot_click(slot_index, button, action_type, player);
         // vanilla recomputes on every container change (`slotsChanged`): a double-click `PICKUP_ALL` started on any

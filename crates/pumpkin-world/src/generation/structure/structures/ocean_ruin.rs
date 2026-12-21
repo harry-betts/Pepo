@@ -7,7 +7,7 @@ use pumpkin_data::{
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::{
     HeightMap,
-    math::{block_box::BlockBox, position::BlockPos, vector3::Vector3},
+    math::{block_box::BlockBox, vector3::Vector3},
     random::{
         RandomDeriverImpl, RandomGenerator, RandomImpl, hash_block_pos, legacy_rand::LegacyRand,
     },
@@ -493,7 +493,7 @@ impl OceanRuinPiece {
         corner: Vector3<i32>,
         cache: &dyn crate::generation::proto_chunk::GenerationCache,
     ) -> i32 {
-        use crate::generation::{structure::template::water_kind};
+        use crate::generation::structure::template::water_kind;
         let mut new_y = pos.y;
         let mut min_y = 512;
         let top_y = new_y - 1;
@@ -509,7 +509,9 @@ impl OceanRuinPiece {
                     );
                     let passable = state.to_state().is_air()
                         || water_kind(state) != 0
-                        || state.to_block_id().has_tag(pumpkin_data::tag::Block::MINECRAFT_ICE);
+                        || state
+                            .to_block_id()
+                            .has_tag(pumpkin_data::tag::Block::MINECRAFT_ICE);
                     if passable && y > min_world_y + 1 {
                         y -= 1;
                     } else {
@@ -563,10 +565,10 @@ impl OceanRuinPiece {
             Vector3::new(0, 0, 0),
         ) + pos;
 
-        pos.y = match region_walk {
-            Some(walk) => walk(pos, corner),
-            None => Self::calculate_height(pos, corner, chunk),
-        };
+        pos.y = region_walk.map_or_else(
+            || Self::calculate_height(pos, corner, chunk),
+            |walk| walk(pos, corner),
+        );
         self.template_position = pos;
         let place_settings = StructurePlaceSettings::new()
             .set_rotation(self.rotation)
@@ -742,20 +744,20 @@ impl OceanRuinPiece {
             // Vanilla `APPLY_WATERLOGGING`: a source fluid state (water, waterlogged blocks, kelp, seagrass) waterlogs a
             // container at once, a flowing one when an adjacent source the template did not place exists.
             let template_source = crate::generation::structure::template::water_kind(state.id) == 2;
-            let waterlog = match if template_source {
+            let waterlog = if if template_source {
                 0
             } else {
-                crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos))
-            } {
-                2 => true,
-                // flowing water or no fluid at all (vanilla queues every non-source position for the second pass below,
-                // which waterlogs it next to an adjacent source the template did not place)
-                _ => {
-                    if state.set_waterlogged(true).is_some() {
-                        flowing_liquids.push(world_pos);
-                    }
-                    false
+                crate::generation::structure::template::water_kind(
+                    chunk.get_block_state(&world_pos),
+                )
+            } == 2
+            {
+                true
+            } else {
+                if state.set_waterlogged(true).is_some() {
+                    flowing_liquids.push(world_pos);
                 }
+                false
             };
             if waterlog && let Some(waterlogged_state) = state.set_waterlogged(true) {
                 state = waterlogged_state;
@@ -904,8 +906,13 @@ impl StructurePieceBase for OceanRuinPiece {
             Self::walk_height(pos, corner, &*cache)
         };
         let walk = move |_pos: Vector3<i32>, _corner: Vector3<i32>| height;
-        let placed =
-            self.place_blocks_with(cache.get_center_chunk_mut(), seed, chunk_box, random, Some(&walk));
+        let placed = self.place_blocks_with(
+            cache.get_center_chunk_mut(),
+            seed,
+            chunk_box,
+            random,
+            Some(&walk),
+        );
         crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
         true
     }
@@ -915,7 +922,11 @@ impl StructurePieceBase for OceanRuinPiece {
 /// `Block.updateFromNeighbourShapes` on every placed block; a falling block's `updateShape` schedules its block tick
 /// (`getDelayAfterPlace` = 2) into the proto chunk, so ruin gravel / sand left above water (integrity) falls once the
 /// chunk ticks.
-fn schedule_falling_tick(chunk: &mut ProtoChunk, pos: Vector3<i32>, state: pumpkin_data::BlockStateId) {
+fn schedule_falling_tick(
+    chunk: &mut ProtoChunk,
+    pos: Vector3<i32>,
+    state: pumpkin_data::BlockStateId,
+) {
     use pumpkin_data::BlockId;
     let block = match state.to_block_id() {
         BlockId::GRAVEL => &Block::GRAVEL,

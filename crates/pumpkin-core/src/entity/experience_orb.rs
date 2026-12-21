@@ -113,7 +113,16 @@ impl ExperienceOrbEntity {
             amount,
         ));
         if crate::parity_trace() {
-            eprintln!("[PARITY_TRACE orb] age={} spawn_single amount={amount} pos={position:?} vel={:?} id={}", world.level_time.lock().unwrap_or_else(std::sync::PoisonError::into_inner).world_age, orb.entity.velocity.load(), orb.entity.entity_id);
+            crate::trace_line(format_args!(
+                "[PARITY_TRACE orb] age={} spawn_single amount={amount} pos={position:?} vel={:?} id={}",
+                world
+                    .level_time
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .world_age,
+                orb.entity.velocity.load(),
+                orb.entity.entity_id
+            ));
         }
         world.spawn_entity(orb);
     }
@@ -396,9 +405,9 @@ impl EntityBase for ExperienceOrbEntity {
         self.entity.no_physics.store(no_physics, Ordering::Relaxed);
         // Vanilla `ExperienceOrb.tick`: an orb whose eye is in water floats (float constants), otherwise it falls.
         if entity.is_submerged_in_water() {
-            velo.x *= f64::from(0.99_f32);
-            velo.y = (velo.y + f64::from(5.0e-4_f32)).min(f64::from(0.06_f32));
-            velo.z *= f64::from(0.99_f32);
+            velo.x *= f64::from(0.99f32);
+            velo.y = (velo.y + f64::from(5.0e-4f32)).min(f64::from(0.06f32));
+            velo.z *= f64::from(0.99f32);
         } else if !no_physics && !entity.has_no_gravity() {
             velo.y -= self.get_gravity();
         }
@@ -410,7 +419,7 @@ impl EntityBase for ExperienceOrbEntity {
             .get_fluid_and_fluid_state(&entity.block_pos.load());
         if !fluid_state.is_empty && fluid.matches_type(&Fluid::LAVA) {
             let spread = || f64::from((rand::random::<f32>() - rand::random::<f32>()) * 0.2);
-            velo = Vector3::new(spread(), f64::from(0.2_f32), spread());
+            velo = Vector3::new(spread(), f64::from(0.2f32), spread());
         }
 
         entity.velocity.store(velo);
@@ -503,14 +512,20 @@ impl EntityBase for ExperienceOrbEntity {
 
     fn on_player_collision(&self, player: &Arc<Player>) {
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE orb] age={} touch id={} pos={:?} player={:?} delay={:?}",
-                self.entity.world.load().level_time.lock().unwrap_or_else(std::sync::PoisonError::into_inner).world_age,
+                self.entity
+                    .world
+                    .load()
+                    .level_time
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .world_age,
                 self.entity.entity_id,
                 self.entity.pos.load(),
                 player.living_entity.entity.pos.load(),
                 player.experience_pick_up_delay.try_lock().map(|d| *d).ok()
-            );
+            ));
         }
         let can_pickup = if let Ok(mut delay) = player.experience_pick_up_delay.try_lock()
             && *delay == 0

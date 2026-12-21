@@ -12,8 +12,8 @@ use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::resource_or_tag::{
     MOB_EFFECT_REGISTRY, ResourceOrTag, ResourceOrTagArgument,
 };
-use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::context::command_context::CommandContext;
+use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
@@ -204,6 +204,10 @@ enum ClearMode {
 struct ClearExecutor(ClearMode);
 
 impl CommandExecutor for ClearExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = match self.0 {
             ClearMode::SelfAll => {
@@ -298,7 +302,8 @@ impl CommandExecutor for ClearExecutor {
 
                 let Some(succeeded) = succeeded else {
                     return Err(if let [target] = targets.as_slice() {
-                        ERROR_CLEAR_SPECIFIC_FAILED.create_without_context(target.get_display_name())
+                        ERROR_CLEAR_SPECIFIC_FAILED
+                            .create_without_context(target.get_display_name())
                     } else {
                         ERROR_CLEAR_SPECIFIC_FAILED_MULTIPLE
                             .create_without_context(TextComponent::text(targets.len().to_string()))

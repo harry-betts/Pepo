@@ -4,8 +4,8 @@ use crate::{
     entity::EntityBase,
     world::World,
 };
-use pumpkin_data::{Block, BlockDirection, BlockStateId};
 use pumpkin_data::fluid::Fluid;
+use pumpkin_data::{Block, BlockDirection, BlockStateId};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 use std::sync::Arc;

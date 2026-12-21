@@ -1,8 +1,8 @@
 use crate::block::UseWithItemArgs;
 use crate::block::registry::BlockActionResult;
 use pumpkin_data::Block;
-use pumpkin_data::block_properties::WallTorchLikeProperties;
 use pumpkin_data::HorizontalFacingExt;
+use pumpkin_data::block_properties::WallTorchLikeProperties;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_macros::pumpkin_block;

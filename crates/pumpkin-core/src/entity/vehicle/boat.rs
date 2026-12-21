@@ -262,7 +262,7 @@ impl BoatEntity {
             under.min.z.floor() as i32 - 1,
             under.max.z.ceil() as i32 + 1,
         );
-        let mut sum = 0.0_f32;
+        let mut sum = 0.0f32;
         let mut count = 0;
         for x in i..j {
             for z in i1..j1 {
@@ -320,7 +320,7 @@ impl BoatEntity {
         let l = (bb.max.y - self.last_yd.load()).ceil() as i32;
         let (i1, j1) = (bb.min.z.floor() as i32, bb.max.z.ceil() as i32);
         'rows: for y in k..l {
-            let mut f = 0.0_f32;
+            let mut f = 0.0f32;
             for x in i..j {
                 for z in i1..j1 {
                     if let Some((height, _)) = self.water_at(&BlockPos::new(x, y, z)) {
@@ -342,8 +342,8 @@ impl BoatEntity {
     fn float_boat(&self) {
         let entity = &self.vehicle.entity;
         let mut gravity = -self.get_gravity();
-        let mut buoyancy = 0.0_f64;
-        let mut friction = 0.05_f32;
+        let mut buoyancy = 0.0f64;
+        let mut friction = 0.05f32;
         let status = self.status.load();
         if self.old_status.load() == BoatStatus::InAir
             && status != BoatStatus::InAir
@@ -377,7 +377,7 @@ impl BoatEntity {
                 friction = 0.9;
             }
             BoatStatus::UnderWater => {
-                buoyancy = f64::from(0.01_f32);
+                buoyancy = f64::from(0.01f32);
                 friction = 0.45;
             }
             BoatStatus::InAir => friction = 0.9,
@@ -489,7 +489,11 @@ impl EntityBase for BoatEntity {
 
     fn get_gravity(&self) -> f64 {
         // vanilla `Entity.getGravity`: 0 with `NoGravity`
-        if self.vehicle.entity.has_no_gravity() { 0.0 } else { Self::DEFAULT_GRAVITY }
+        if self.vehicle.entity.has_no_gravity() {
+            0.0
+        } else {
+            Self::DEFAULT_GRAVITY
+        }
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
@@ -517,17 +521,27 @@ impl EntityBase for BoatEntity {
             self.vehicle.entity.tick_block_collisions(caller);
         } else {
             // Vanilla `AbstractBoat.tick`: a boat steered by a client keeps no server-side motion.
-            self.vehicle.entity.velocity.store(Vector3::new(0.0, 0.0, 0.0));
+            self.vehicle
+                .entity
+                .velocity
+                .store(Vector3::new(0.0, 0.0, 0.0));
         }
 
         // vanilla `AbstractBoat.tick`: every pushable entity in the box inflated by (0.2, -0.01, 0.2) is pushed apart
         // (`this.push(entity)`), except that a living entity narrower than the boat boards it when the boat has a free seat
         // and is not steered by a player (`startRiding`, refused for 60 ticks after a dismount: nothing is pushed then)
         let own_id = self.vehicle.entity.entity_id;
-        let push_box = self.vehicle.entity.bounding_box.load().expand(0.200_000_002_98, -0.009_999_999_776_482_582, 0.200_000_002_98);
+        let push_box = self.vehicle.entity.bounding_box.load().expand(
+            0.200_000_002_98,
+            -0.009_999_999_776_482_582,
+            0.200_000_002_98,
+        );
         let world = self.vehicle.entity.world.load();
         for other in world.get_all_at_box(&push_box) {
-            if other.get_entity().entity_id == own_id || other.is_spectator() || !other.is_pushable() {
+            if other.get_entity().entity_id == own_id
+                || other.is_spectator()
+                || !other.is_pushable()
+            {
                 continue;
             }
             let controlled_by_player = self
@@ -549,7 +563,9 @@ impl EntityBase for BoatEntity {
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     (
                         passengers.len(),
-                        passengers.iter().any(|p| p.get_entity().entity_id == other_entity.entity_id),
+                        passengers
+                            .iter()
+                            .any(|p| p.get_entity().entity_id == other_entity.entity_id),
                     )
                 };
                 if is_passenger_here {
@@ -557,16 +573,18 @@ impl EntityBase for BoatEntity {
                 }
                 if seats_used < self.max_passengers()
                     && !other_entity.has_vehicle()
-                    && other_entity.entity_dimension.load().width < self.vehicle.entity.entity_dimension.load().width
+                    && other_entity.entity_dimension.load().width
+                        < self.vehicle.entity.entity_dimension.load().width
                     && other.get_living_entity().is_some()
-                    && !other_entity
-                        .entity_type
-                        .has_tag(&pumpkin_data::tag::EntityType::MINECRAFT_CANNOT_BE_PUSHED_ONTO_BOATS)
+                    && !other_entity.entity_type.has_tag(
+                        &pumpkin_data::tag::EntityType::MINECRAFT_CANNOT_BE_PUSHED_ONTO_BOATS,
+                    )
                 {
-                    if !other_entity.is_sneaking() && other_entity.riding_cooldown.load(Ordering::Relaxed) <= 0 {
-                        if let Some(vehicle) = world.get_entity_by_id(own_id) {
-                            self.vehicle.entity.add_passenger(vehicle, other.clone());
-                        }
+                    if !other_entity.is_sneaking()
+                        && other_entity.riding_cooldown.load(Ordering::Relaxed) <= 0
+                        && let Some(vehicle) = world.get_entity_by_id(own_id)
+                    {
+                        self.vehicle.entity.add_passenger(vehicle, other.clone());
                     }
                     continue;
                 }

@@ -21,7 +21,11 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             "lock" => {
                 let lock = LockCode::from_predicate(&c["lock"]);
                 if lock.is_locked() && !lock.is_empty_predicate() {
-                    let stack = if c["stack"].is_null() { ItemStack::EMPTY.clone() } else { stack_from_json(&c["stack"]) };
+                    let stack = if c["stack"].is_null() {
+                        ItemStack::EMPTY.clone()
+                    } else {
+                        stack_from_json(&c["stack"])
+                    };
                     format!("locked:{}", lock.unlocks_with(&stack))
                 } else {
                     "none".to_string()

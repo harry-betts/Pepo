@@ -5,8 +5,8 @@ use pumpkin_data::data_component_impl::EnchantmentsImpl;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::CookingRecipeKind;
-use pumpkin_inventory::crafting::cooking::find_cooking_recipe;
 use pumpkin_data::tag::Taggable;
+use pumpkin_inventory::crafting::cooking::find_cooking_recipe;
 pub use pumpkin_util::loot_table::{
     DynamicLootCondition, DynamicLootEntry, DynamicLootEntryKind, DynamicLootFunction,
     DynamicLootPool, DynamicLootTable, LootBonusFormula, LootCondition, LootEntityTarget,
@@ -19,8 +19,6 @@ mod components;
 mod functions;
 mod generation;
 mod numbers;
-#[cfg(test)]
-pub(crate) use numbers::level_based_value;
 mod predicates;
 mod raw;
 
@@ -57,6 +55,7 @@ pub struct LootContextParameters<'a> {
     /// counts a tick before vanilla does at some call sites).
     pub known_tick_count: Option<i32>,
     /// Components of the broken block's block entity (source of `copy_components`).
+    #[expect(clippy::type_complexity, reason = "a shared list of component pairs")]
     pub block_entity_components: Option<
         std::sync::Arc<
             Vec<(
@@ -115,15 +114,14 @@ fn direct_attacker_weapon_has_enchantment(params: &LootContextParameters, tag: &
 }
 
 fn smelt(item: &'static Item, count: i32) -> (&'static Item, i32) {
-    let result =
-        find_cooking_recipe(item, CookingRecipeKind::Smelting).and_then(|recipe| {
-            let id = recipe
-                .result
-                .id
-                .strip_prefix("minecraft:")
-                .unwrap_or(recipe.result.id);
-            Item::from_registry_key(id).map(|item| (item, recipe.result.count))
-        });
+    let result = find_cooking_recipe(item, CookingRecipeKind::Smelting).and_then(|recipe| {
+        let id = recipe
+            .result
+            .id
+            .strip_prefix("minecraft:")
+            .unwrap_or(recipe.result.id);
+        Item::from_registry_key(id).map(|item| (item, recipe.result.count))
+    });
     let Some((result, multiplier)) = result else {
         tracing::warn!(
             "Couldn't smelt {} because there is no smelting recipe",
@@ -689,7 +687,10 @@ fn scoreboard_predicate(
                 number as i64
             } else {
                 let provider_kind = provider.get("type").and_then(serde_json::Value::as_str)?;
-                match provider_kind.strip_prefix("minecraft:").unwrap_or(provider_kind) {
+                match provider_kind
+                    .strip_prefix("minecraft:")
+                    .unwrap_or(provider_kind)
+                {
                     "constant" => provider.get("value")?.as_f64()? as i64,
                     "score" => {
                         let score = i64::from(
@@ -983,10 +984,14 @@ fn shuffle_and_split_items(
 /// Vanilla `ItemPredicate.test` for a JSON predicate (container locks).
 #[must_use]
 /// A `DamageSourcePredicate` against the damage type and the attacker entities of `params`.
-pub fn damage_source_matches(predicate: &serde_json::Value, params: &LootContextParameters<'_>) -> bool {
+pub fn damage_source_matches(
+    predicate: &serde_json::Value,
+    params: &LootContextParameters<'_>,
+) -> bool {
     predicates::matches_damage_source(predicate, params)
 }
 
+#[must_use]
 pub fn item_predicate_matches(stack: &ItemStack, predicate: &serde_json::Value) -> bool {
     predicates::item_matches(stack, predicate)
 }

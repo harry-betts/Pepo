@@ -66,7 +66,12 @@ pub trait BlockPlacer {
 
     /// First free y of the column for a `GravityProcessor` heightmap (vanilla `LevelReader.getHeight(type, x, z)`), when the
     /// placer knows heightmaps.
-    fn surface_height(&self, _heightmap: processor::HeightmapType, _x: i32, _z: i32) -> Option<i32> {
+    fn surface_height(
+        &self,
+        _heightmap: processor::HeightmapType,
+        _x: i32,
+        _z: i32,
+    ) -> Option<i32> {
         None
     }
 }
@@ -185,6 +190,10 @@ fn resolve_template_block_mirrored(
 /// first `limit` blocks that really change (`!processed.equals(result)`). Returns, for each top-level `Capped`
 /// processor in list order, the template block indices its delegate is applied to.
 #[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 fn select_capped_blocks(
     placer: &impl BlockPlacer,
     template: &StructureTemplate,
@@ -216,11 +225,19 @@ fn select_capped_blocks(
     }
 
     // The processed list: block index, world position, state, block entity data after every other processor.
-    let mut context = processor::ProcessorContext::default();
-    context.structure_start = Vector3::new(world_x, origin_y, world_z);
-    let mut items: Vec<(usize, Vector3<i32>, &'static BlockState, Option<NbtCompound>)> = Vec::new();
+    let mut context = processor::ProcessorContext {
+        structure_start: Vector3::new(world_x, origin_y, world_z),
+        ..Default::default()
+    };
+    let mut items: Vec<(
+        usize,
+        Vector3<i32>,
+        &'static BlockState,
+        Option<NbtCompound>,
+    )> = Vec::new();
     'blocks: for (idx, block) in template.blocks.iter().enumerate() {
-        let Some((mut state, mut nbt)) = resolve_template_block(template, block, rotation, keep_jigsaws)
+        let Some((mut state, mut nbt)) =
+            resolve_template_block(template, block, rotation, keep_jigsaws)
         else {
             continue;
         };
@@ -235,9 +252,8 @@ fn select_capped_blocks(
             if matches!(processor, StructureProcessor::Capped { .. }) {
                 continue;
             }
-            let mut rng = LegacyRand::from_seed(
-                hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
-            );
+            let mut rng =
+                LegacyRand::from_seed(hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64);
             let Some(next) = processor.process_with_context(
                 placer,
                 world_pos,
@@ -280,13 +296,14 @@ fn select_capped_blocks(
                 let (block_idx, world_pos, state, nbt) = &mut items[i];
                 let mut new_nbt = nbt.clone();
                 let mut capped_idx = 0;
-                let mut drng = LegacyRand::from_seed(
-                    hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
-                );
+                let mut drng =
+                    LegacyRand::from_seed(
+                        hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64
+                    );
                 let result = delegate.process_with_context(
                     placer,
                     *world_pos,
-                    *state,
+                    state,
                     &mut new_nbt,
                     &mut context,
                     &mut capped_idx,
@@ -325,9 +342,10 @@ pub(crate) fn is_randomizable_container(name: &str) -> bool {
     ) || name.ends_with("shulker_box")
 }
 
-/// [`place_template_with_options`] plus the whole-piece `Capped` processor selection: `capped = Some((world_seed,
-/// piece_position))` makes `Capped` processors pick their blocks over the entire piece like vanilla; `None` caps per
-/// placed chunk.
+/// [`place_template_with_options`] plus the whole-piece `Capped` processor selection.
+///
+/// `capped = Some((world_seed, piece_position))` makes `Capped` processors pick their blocks over the entire piece like vanilla; `None` caps per placed chunk.
+///
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub fn place_template_with_seed(
     placer: &mut impl BlockPlacer,
@@ -459,9 +477,8 @@ pub fn place_template_with_seed(
         let mut capped_idx = 0;
         for processor in processors {
             // vanilla seeds every processor call with `Mth.getSeed(pos)` (`RuleProcessor`, `settings.getRandom(pos)`)
-            let mut rng = LegacyRand::from_seed(
-                hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
-            );
+            let mut rng =
+                LegacyRand::from_seed(hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64);
             let Some(processed_state) = processor.process_with_context(
                 placer,
                 world_pos,
@@ -490,17 +507,20 @@ pub fn place_template_with_seed(
         // Vanilla `GravityProcessor` (the `terrain_matching` projection adds `WORLD_SURFACE_WG`, offset -1 after the pool
         // processors): the block moves to `height(x, z) + offset + local y`.
         let gravity = processors.iter().find_map(|p| match p {
-            processor::StructureProcessor::Gravity { heightmap, offset } => Some((*heightmap, *offset)),
+            processor::StructureProcessor::Gravity { heightmap, offset } => {
+                Some((*heightmap, *offset))
+            }
             _ => None,
         });
         let (wy, world_pos) = match gravity {
-            Some((heightmap, offset)) => match placer.surface_height(heightmap, wx, wz) {
-                Some(height) => {
-                    let new_y = height + offset + (wy - origin.y);
-                    (new_y, Vector3::new(wx, new_y, wz))
-                }
-                None => (wy, world_pos),
-            },
+            Some((heightmap, offset)) => {
+                placer
+                    .surface_height(heightmap, wx, wz)
+                    .map_or((wy, world_pos), |height| {
+                        let new_y = height + offset + (wy - origin.y);
+                        (new_y, Vector3::new(wx, new_y, wz))
+                    })
+            }
             None => (wy, world_pos),
         };
         let _ = world_pos;
@@ -592,10 +612,10 @@ pub fn place_template_with_seed(
     }
 }
 
-/// Vanilla `/place template` (`StructureTemplate.placeInWorld` with `StructurePlaceSettings`): the template is mirrored,
-/// then rotated around the pivot at its own origin corner (not inside its bounds like structure pieces), and every block
-/// survives `BlockRotProcessor(integrity)` when `integrity` is below 1 (one `nextFloat` per block in template order, a block
-/// is dropped when the draw is above the integrity).
+/// Vanilla `/place template` (`StructureTemplate.placeInWorld` with `StructurePlaceSettings`).
+///
+/// The template is mirrored, then rotated around the pivot at its own origin corner (not inside its bounds like structure pieces), and every block survives `BlockRotProcessor(integrity)` when `integrity` is below 1 (one `nextFloat` per block in template order, a block is dropped when the draw is above the integrity).
+///
 #[allow(clippy::too_many_arguments)]
 pub fn place_template_at_pivot(
     placer: &mut impl BlockPlacer,
@@ -615,16 +635,15 @@ pub fn place_template_at_pivot(
         .map(|(idx, block)| {
             let group = if block.nbt.is_some() {
                 2
-            } else if BlockStateResolver::resolve(
-                &template.palette[block.state as usize],
-                Rotation::None,
-                Mirror::None,
-            )
-            .is_some_and(|st| st.is_full_cube())
-            {
-                0
             } else {
-                1
+                u8::from(
+                    !BlockStateResolver::resolve(
+                        &template.palette[block.state as usize],
+                        Rotation::None,
+                        Mirror::None,
+                    )
+                    .is_some_and(pumpkin_data::BlockState::is_full_cube),
+                )
             };
             (group, block.pos.y, block.pos.x, block.pos.z, idx)
         })
@@ -702,11 +721,17 @@ pub(crate) fn water_kind(id: BlockStateId) -> u8 {
     }
 }
 
-/// Vanilla `StructureTemplate.updateShapeAtEdge` for stairs (`StructurePlaceSettings.knownShape == false`, the default for
-/// shipwrecks and ocean ruins): every placed stair that has a placed-set edge on a horizontal face (the neighbour in that
-/// direction was not placed) recomputes its shape from the final neighbours (`StairBlock.getStairsShape`), so a shape the
-/// template saved for a corner partner that is not there (ignored air, outside the piece) becomes `straight`. Faces to a
+/// Vanilla `StructureTemplate.updateShapeAtEdge` for stairs (`StructurePlaceSettings.knownShape == false`, the default for shipwrecks and ocean ruins).
+///
+/// Every placed stair that has a placed-set edge on a horizontal face (the neighbour in that direction was not placed) recomputes its shape from the final neighbours (`StairBlock.getStairsShape`), so a shape the template saved for a corner partner that is not there (ignored air, outside the piece) becomes `straight`.
+///
+/// Faces to a
 /// neighbour outside `bounds` (another chunk) are not visited; that chunk's own pass handles its side.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
+#[expect(
+    clippy::useless_let_if_seq,
+    reason = "the branches follow vanilla's statements"
+)]
 pub fn update_stair_shapes_at_edge(
     chunk: &mut ProtoChunk,
     placed: &std::collections::HashSet<(i32, i32, i32)>,
@@ -729,9 +754,8 @@ pub fn update_stair_shapes_at_edge(
             .has_tag(&pumpkin_data::tag::Block::MINECRAFT_STAIRS)
             .then(|| Stairs::from_state_id(id))
     };
-    let same_axis = |a: HorizontalFacing, b: HorizontalFacing| {
-        (a.to_offset().x != 0) == (b.to_offset().x != 0)
-    };
+    let same_axis =
+        |a: HorizontalFacing, b: HorizontalFacing| (a.to_offset().x != 0) == (b.to_offset().x != 0);
     let horizontals = [
         HorizontalFacing::North,
         HorizontalFacing::East,
@@ -837,48 +861,48 @@ fn template_entity_nbt(
     origin: Vector3<i32>,
     rotation: Rotation,
 ) -> NbtCompound {
-        let pos = match rotation {
-            Rotation::None => entity.pos,
-            Rotation::Clockwise90 => Vector3::new(
-                f64::from(template.size.z) - entity.pos.z,
-                entity.pos.y,
-                entity.pos.x,
-            ),
-            Rotation::Rotate180 => Vector3::new(
-                f64::from(template.size.x) - entity.pos.x,
-                entity.pos.y,
-                f64::from(template.size.z) - entity.pos.z,
-            ),
-            Rotation::CounterClockwise90 => Vector3::new(
-                entity.pos.z,
-                entity.pos.y,
-                f64::from(template.size.x) - entity.pos.x,
-            ),
-        };
-        let mut nbt = entity.nbt.clone();
-        nbt.put(
-            "Pos",
-            NbtTag::List(vec![
-                (f64::from(origin.x) + pos.x).into(),
-                (f64::from(origin.y) + pos.y).into(),
-                (f64::from(origin.z) + pos.z).into(),
-            ]),
-        );
-        nbt.child_tags.remove("UUID");
+    let pos = match rotation {
+        Rotation::None => entity.pos,
+        Rotation::Clockwise90 => Vector3::new(
+            f64::from(template.size.z) - entity.pos.z,
+            entity.pos.y,
+            entity.pos.x,
+        ),
+        Rotation::Rotate180 => Vector3::new(
+            f64::from(template.size.x) - entity.pos.x,
+            entity.pos.y,
+            f64::from(template.size.z) - entity.pos.z,
+        ),
+        Rotation::CounterClockwise90 => Vector3::new(
+            entity.pos.z,
+            entity.pos.y,
+            f64::from(template.size.x) - entity.pos.x,
+        ),
+    };
+    let mut nbt = entity.nbt.clone();
+    nbt.put(
+        "Pos",
+        NbtTag::List(vec![
+            (f64::from(origin.x) + pos.x).into(),
+            (f64::from(origin.y) + pos.y).into(),
+            (f64::from(origin.z) + pos.z).into(),
+        ]),
+    );
+    nbt.child_tags.remove("UUID");
 
-        if let Some(rotation_nbt) = nbt.get_list("Rotation")
-            && rotation_nbt.len() == 2
-        {
-            let yaw = rotation_nbt[0].extract_float().unwrap_or_default()
-                + match rotation {
-                    Rotation::None => 0.0,
-                    Rotation::Clockwise90 => 90.0,
-                    Rotation::Rotate180 => 180.0,
-                    Rotation::CounterClockwise90 => 270.0,
-                };
-            let pitch = rotation_nbt[1].extract_float().unwrap_or_default();
-            nbt.put("Rotation", NbtTag::List(vec![yaw.into(), pitch.into()]));
-        }
+    if let Some(rotation_nbt) = nbt.get_list("Rotation")
+        && rotation_nbt.len() == 2
+    {
+        let yaw = rotation_nbt[0].extract_float().unwrap_or_default()
+            + match rotation {
+                Rotation::None => 0.0,
+                Rotation::Clockwise90 => 90.0,
+                Rotation::Rotate180 => 180.0,
+                Rotation::CounterClockwise90 => 270.0,
+            };
+        let pitch = rotation_nbt[1].extract_float().unwrap_or_default();
+        nbt.put("Rotation", NbtTag::List(vec![yaw.into(), pitch.into()]));
+    }
 
     nbt
 }

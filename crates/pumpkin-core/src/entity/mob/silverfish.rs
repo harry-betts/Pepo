@@ -1,6 +1,8 @@
-use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI32, Ordering};
 
+use crate::block::blocks::infested::is_infested;
+use pumpkin_data::Block;
 use pumpkin_data::BlockState;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityType;
@@ -9,8 +11,6 @@ use pumpkin_data::tag::Taggable;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::BlockFlags;
 use rand::RngExt;
-use pumpkin_data::Block;
-use crate::block::blocks::infested::is_infested;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::target_match::TargetMatch;
@@ -125,7 +125,9 @@ impl Mob for SilverfishEntity {
 
     fn on_damage(&self, damage_type: DamageType, source: Option<&dyn EntityBase>) {
         // vanilla `Silverfish.hurtServer`: only a hit with a causing entity or `always_triggers_silverfish` (magic) calls for help
-        if (source.is_some() || damage_type.has_tag(&pumpkin_data::tag::DamageType::MINECRAFT_ALWAYS_TRIGGERS_SILVERFISH))
+        if (source.is_some()
+            || damage_type
+                .has_tag(&pumpkin_data::tag::DamageType::MINECRAFT_ALWAYS_TRIGGERS_SILVERFISH))
             && self.wake_up_friends_ticks.load(Ordering::Relaxed) == 0
         {
             self.wake_up_friends_ticks.store(20, Ordering::Relaxed);

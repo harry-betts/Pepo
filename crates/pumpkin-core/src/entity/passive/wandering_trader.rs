@@ -93,8 +93,9 @@ fn add_offers_from_dynamic_trades(
         match &trade.modifier {
             DynamicTradeModifier::RandomDyes => apply_random_dye(rng, &mut output),
             DynamicTradeModifier::RandomPotion => {
-                if let Some(potion_name) =
-                    pumpkin_data::tag::Potion::MINECRAFT_TRADEABLE.names().choose(rng)
+                if let Some(potion_name) = pumpkin_data::tag::Potion::MINECRAFT_TRADEABLE
+                    .names()
+                    .choose(rng)
                 {
                     apply_potion(&mut output, potion_name);
                 }
@@ -685,7 +686,10 @@ impl Mob for WanderingTraderEntity {
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         // vanilla `AgeableMob.addAdditionalSaveData` (a trader never ages) and `WanderingTrader`'s `Inventory` list
         nbt.put_int("Age", self.get_age().max(0));
-        nbt.put_int("ForcedAge", self.ageable_data.forced_age.load(Ordering::Relaxed));
+        nbt.put_int(
+            "ForcedAge",
+            self.ageable_data.forced_age.load(Ordering::Relaxed),
+        );
         nbt.put_bool("AgeLocked", self.is_age_locked());
         nbt.put_list("Inventory", Vec::new());
         nbt.put_int("DespawnDelay", self.despawn_delay.load(Ordering::Relaxed));

@@ -4,8 +4,8 @@ binary for each server-configuration variant, comparing what the client observes
 Variants (all offline mode, fixed seed, one session each per server):
   compress_-1 / _0 / _64 / _256   vanilla `network-compression-threshold` = Pumpkin `[networking.java.compression]`
                                   (-1 = `enabled = false`; otherwise `enabled = true`, `threshold = N`)
-  status_off                      vanilla `enable-status=false`; Pumpkin has NO such option (config read: no key) so the
-                                  server-list ping stays answered there: reported as a gap by the `status_ping` check.
+  status_off                      vanilla `enable-status=false` = Pumpkin `[networking.java] enable_status = false`: the server-list ping
+                                  must go unanswered on both (`status_ping` check).
 Skipped, never run (documented in the output): online-mode=true (needs Mojang session auth), BungeeCord / Velocity /
 HAProxy forwarding (needs a proxy in front), `prevent-proxy-connections` (needs online mode).
 
@@ -161,6 +161,8 @@ def start(perf, lab, e2e_import, kind, var):
         edits = [("networking.java.compression", "enabled", "false" if thr < 0 else "true")]
         if thr >= 0:
             edits.append(("networking.java.compression", "threshold", str(thr)))
+        if not var.get("enable_status", True):
+            edits.append(("networking.java", "enable_status", "false"))
         if var.get("online"):
             edits += [("networking.java", "online_mode", "true"), ("networking.java", "encryption", "true")]
         elif var.get("pumpkin_encryption"):
@@ -197,6 +199,12 @@ def session(s):
         time.sleep(2.0)                                   # 40 ticks
         names = {e[1] for e in b.log}
         obs["play_packets"] = sorted(names - NOISE)
+        # diagnostics for a play_packets DIFF (not compared): how often each name came, and the samples of block_entity_data
+        counts = {}
+        for e in b.log:
+            counts[e[1]] = counts.get(e[1], 0) + 1
+        obs["_play_counts"] = {k: v for k, v in sorted(counts.items()) if k not in NOISE}
+        obs["_bed_samples"] = [str(e[2])[:160] for e in b.log if e[1] == "block_entity_data"][:3]
         # chat: message, timestamp, salt, no signature, acknowledged offset 0, 20-bit ack bitset, checksum byte
         n0 = len(b.log)
         b.send("chat", W().string(MSG).i64(int(time.time() * 1000)).i64(0).bool(False).varint(0).raw(b"\x00\x00\x00\x00").bytes())
@@ -317,6 +325,7 @@ def run(lab, fresh=False, show=8):
                 verdict = "DIFF"
                 if k == "play_packets" and a is not None and b is not None:
                     verdict = f"DIFF only vanilla: {sorted(set(a) - set(b))}; only pumpkin: {sorted(set(b) - set(a))}"
+                    print(f"    counts vanilla={v.get('_play_counts')}\n    counts pumpkin={p.get('_play_counts')}\n    block_entity_data pumpkin={p.get('_bed_samples')} vanilla={v.get('_bed_samples')}")
             shown = lambda x: x if k != "play_packets" else f"{len(x or [])} names"  # noqa: E731
             print(f"  {name:13} {k:22} vanilla={str(shown(a)):12} pumpkin={str(shown(b)):12} {verdict[:300]}")
         if v.get("join_error") or p.get("join_error"):

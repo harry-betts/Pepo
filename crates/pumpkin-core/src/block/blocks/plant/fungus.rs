@@ -7,7 +7,7 @@ use pumpkin_data::placed_feature::PlacedFeature;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{Block, BlockId, tag};
 use pumpkin_util::random::{RandomGenerator, xoroshiro128::Xoroshiro};
-use pumpkin_world::generation::feature::configured_features::CONFIGURED_FEATURES;
+use pumpkin_world::generation::feature::configured_features::configured_feature;
 use pumpkin_world::generation::height_limit::HeightLimitView;
 
 pub struct FungusBlock;
@@ -43,7 +43,7 @@ impl BlockBehaviour for FungusBlock {
                 PlacedFeature::CrimsonFungi,
             )
         };
-        let Some(feature) = CONFIGURED_FEATURES.get(&key) else {
+        let Some(feature) = configured_feature(key) else {
             return;
         };
         let portal = args.world.level.world_portal.load_full();

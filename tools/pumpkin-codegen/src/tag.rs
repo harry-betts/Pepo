@@ -398,7 +398,8 @@ pub(crate) fn build() -> TokenStream {
             for (cat, map) in &raw_refs {
                 let key_pascal = format_ident!("{}", cat.to_pascal_case());
                 for (name, values) in map {
-                    tag_ref_entries.push(quote! { (RegistryKey::#key_pascal, #name, &[#(#values),*]) });
+                    tag_ref_entries
+                        .push(quote! { (RegistryKey::#key_pascal, #name, &[#(#values),*]) });
                 }
             }
         }

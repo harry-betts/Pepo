@@ -29,7 +29,7 @@ impl SpongeBlock {
             (1, 0, 0),
         ];
         let mut queue = VecDeque::new();
-        queue.push_back((*position, 0_i32));
+        queue.push_back((*position, 0i32));
         let mut visited = HashSet::new();
         let mut count = 0;
         while let Some((pos, depth)) = queue.pop_front() {

@@ -230,7 +230,7 @@ impl DynamicLightEngine {
                 // vanilla `LightEngine.getLightBlockInto`: slabs / stairs / snow layers stop the step through a full face
                 // (read the source cell lazily: most steps are rejected above without touching block states)
                 let source_state: &'static pumpkin_data::BlockState =
-                    *from_state.get_or_insert_with(|| ctx.state(pos));
+                    from_state.get_or_insert_with(|| ctx.state(pos));
                 if face_occludes(source_state, neighbor_state, dir) {
                     continue;
                 }
@@ -783,21 +783,20 @@ impl<'a> ChunkCache<'a> {
     }
 
     fn chunk(&mut self, cx: i32, cz: i32) -> Option<&crate::level::SyncChunk> {
-        let idx = match self
+        let idx = if let Some(i) = self
             .chunks
             .iter()
             .position(|(x, z, _)| *x == cx && *z == cz)
         {
-            Some(i) => i,
-            None => {
-                let c = self
-                    .level
-                    .loaded_chunks
-                    .get(&pumpkin_util::math::vector2::Vector2::new(cx, cz))
-                    .map(|c| c.value().clone());
-                self.chunks.push((cx, cz, c));
-                self.chunks.len() - 1
-            }
+            i
+        } else {
+            let c = self
+                .level
+                .loaded_chunks
+                .get(&pumpkin_util::math::vector2::Vector2::new(cx, cz))
+                .map(|c| c.value().clone());
+            self.chunks.push((cx, cz, c));
+            self.chunks.len() - 1
         };
         self.chunks[idx].2.as_ref()
     }
@@ -835,7 +834,7 @@ impl<'a> ChunkCache<'a> {
                 (pos.0.z & 15) as usize,
                 light,
             );
-        }
+        };
         if !chunk.is_dirty() {
             chunk.mark_dirty(true);
         }

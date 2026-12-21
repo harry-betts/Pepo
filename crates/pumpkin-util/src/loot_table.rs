@@ -85,8 +85,14 @@ pub enum LootBonusFormula {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LootNumberProvider {
     Constant(f64),
-    Uniform { min: f64, max: f64 },
-    Binomial { n: i32, probability: f32 },
+    Uniform {
+        min: f64,
+        max: f64,
+    },
+    Binomial {
+        n: i32,
+        probability: f32,
+    },
     /// Any other provider (or one with non-constant arguments): its JSON text, interned by the parser and evaluated by
     /// pumpkin-core. Only data packs use it.
     Expr(&'static str),
@@ -116,7 +122,7 @@ pub enum LootFunctionKind {
     ApplyBonus(LootBonusFormula),
     FurnaceSmelt,
     SetStewEffect(Cow<'static, [LootStewEffect]>),
-    /// A function without a dedicated variant (set_damage, enchant_randomly, copy_components, ...): the function
+    /// A function without a dedicated variant (`set_damage`, `enchant_randomly`, `copy_components`, ...): the function
     /// name without namespace and the function object as JSON text; evaluated by pumpkin-core's loot generator.
     Raw {
         kind: Cow<'static, str>,
@@ -136,7 +142,10 @@ pub enum LootEntryKind {
     Item(&'static str),
     Dynamic(&'static str),
     Empty,
-    Tag { name: &'static str, expand: bool },
+    Tag {
+        name: &'static str,
+        expand: bool,
+    },
     Alternatives(&'static [LootEntry]),
     Group(&'static [LootEntry]),
     Sequence(&'static [LootEntry]),

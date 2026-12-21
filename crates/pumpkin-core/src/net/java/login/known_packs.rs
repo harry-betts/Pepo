@@ -70,7 +70,9 @@ fn captured_tags(version: &str) -> Option<Vec<u8>> {
     use std::io::Read;
     let gz = CAPTURED_TAGS.iter().find(|(v, _)| *v == version)?.1;
     let mut out = Vec::new();
-    flate2::read::GzDecoder::new(gz).read_to_end(&mut out).ok()?;
+    flate2::read::GzDecoder::new(gz)
+        .read_to_end(&mut out)
+        .ok()?;
     Some(out)
 }
 
@@ -87,7 +89,9 @@ fn captured_registry_data(version: &str) -> Option<CapturedRegistries> {
         .find(|(v, _)| *v == version)?
         .1;
     let mut json = String::new();
-    flate2::read::GzDecoder::new(gz).read_to_string(&mut json).ok()?;
+    flate2::read::GzDecoder::new(gz)
+        .read_to_string(&mut json)
+        .ok()?;
     let raw: Vec<(String, Vec<(String, String)>)> = serde_json::from_str(&json).ok()?;
     raw.into_iter()
         .map(|(registry, entries)| {
@@ -103,6 +107,10 @@ fn captured_registry_data(version: &str) -> Option<CapturedRegistries> {
 impl PendingConnection {
     /// Registries and tags are sent in the 26.4 format; for older clients the multiversion
     /// plugin rewrites them in `JavaConnectionPacketSentEvent`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub async fn handle_known_packs(&mut self, server: &Server, client_packs: &[KnownPack<'_>]) {
         let version = CURRENT_MC_VERSION;
         let synced = server.datapack_manager.get_all_synced_registries();
@@ -126,7 +134,10 @@ impl PendingConnection {
             };
             // Registries 26.4 still synchronises but the table of an older version does not list (26.3 syncs
             // `block_transformer` and `worldgen/block_state_provider` too): their ids come from the capture.
-            let core_extra = captured.is_none().then(|| captured_registry_data(tables.name)).flatten();
+            let core_extra = captured
+                .is_none()
+                .then(|| captured_registry_data(tables.name))
+                .flatten();
             for reg in &synced {
                 let name = reg
                     .registry_id
@@ -178,7 +189,11 @@ impl PendingConnection {
                                 .get(name)
                                 .is_some_and(|vanilla| vanilla.contains_key(id))
                             && !entries.iter().any(|known| {
-                                known.entry_id.strip_prefix("minecraft:").unwrap_or(&known.entry_id) == id
+                                known
+                                    .entry_id
+                                    .strip_prefix("minecraft:")
+                                    .unwrap_or(&known.entry_id)
+                                    == id
                             })
                     })
                     .cloned()
@@ -188,9 +203,10 @@ impl PendingConnection {
                 {
                     // same positions as in the server registry (`Server::dimension_type_network_id`) as long as this
                     // version's vanilla entries are the current ones
-                    entries = crate::data::datapack::dynamic_registry_loader::insert_in_vanilla_order(
-                        entries, added,
-                    );
+                    entries =
+                        crate::data::datapack::dynamic_registry_loader::insert_in_vanilla_order(
+                            entries, added,
+                        );
                 } else {
                     entries.extend(added);
                 }

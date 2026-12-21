@@ -171,8 +171,7 @@ impl DynamicRegistryManager {
                 {
                     // the merge keeps the vanilla entries first, then appends the new ones
                     let added = merged.split_off(existing.entries.len());
-                    merged =
-                        super::dynamic_registry_loader::insert_in_vanilla_order(merged, added);
+                    merged = super::dynamic_registry_loader::insert_in_vanilla_order(merged, added);
                 }
                 *existing = DynamicRegistry::new(reg_id.clone(), merged);
             } else {
@@ -184,9 +183,9 @@ impl DynamicRegistryManager {
                     })
                     .collect();
                 entries.sort_by(|a, b| a.entry_id.cmp(&b.entry_id));
+                // a registry the client does not get (every synced one is built in): kept for lookups only
                 let dyn_reg = DynamicRegistry::new(reg_id.clone(), entries);
-                reg_guard.insert(reg_id.clone(), dyn_reg);
-                order_guard.push(reg_id);
+                reg_guard.insert(reg_id, dyn_reg);
             }
         }
     }
@@ -278,9 +277,15 @@ impl DynamicRegistryManager {
         let mut result = Vec::with_capacity(order_guard.len());
         for id in order_guard.iter() {
             if let Some(dyn_reg) = reg_guard.get(id) {
+                let mut registry_entries = dyn_reg.entries.clone();
+                super::network_data::filter(
+                    &dyn_reg.registry_id,
+                    self.base_registries.get(id),
+                    &mut registry_entries,
+                );
                 result.push(Registry {
                     registry_id: dyn_reg.registry_id.clone(),
-                    registry_entries: dyn_reg.entries.clone(),
+                    registry_entries,
                 });
             }
         }
@@ -367,7 +372,8 @@ mod tests {
         let spell_id = manager.get_raw_id("custom:spells", "custom:fire_spell");
         assert_eq!(spell_id, Some(0));
 
+        // a registry the client has no use for is looked up, not synced
         let synced = manager.get_synced_registries();
-        assert!(synced.iter().any(|r| r.registry_id == "custom:spells"));
+        assert!(!synced.iter().any(|r| r.registry_id == "custom:spells"));
     }
 }

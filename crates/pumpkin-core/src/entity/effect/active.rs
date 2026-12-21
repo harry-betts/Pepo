@@ -1,6 +1,8 @@
 //! Pure state machine for a living entity's active effects, mirroring vanilla `MobEffectInstance`
 //! (`update`, `tickServer`, hidden-effect chain) and the bookkeeping of `LivingEntity.addEffect` /
-//! `tickEffects`. It is free of any world/entity access so it can be driven by the parity harness
+//! `tickEffects`.
+//!
+//! It is free of any world/entity access so it can be driven by the parity harness
 //! (`tools/parity/harnesses/effects.py`).
 //!
 //! Behaviour in short:
@@ -119,7 +121,7 @@ impl EffectState {
         if self.effect.duration == 0
             && let Some(hidden) = self.hidden.take()
         {
-            let EffectState {
+            let Self {
                 effect: h,
                 hidden: next,
             } = *hidden;
@@ -156,6 +158,7 @@ impl EffectState {
 
 /// `LivingEntity.addEffect` bookkeeping: put a new effect or `update` the existing one, keeping the
 /// hidden chain in `hidden`.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn add_effect_to(
     active: &mut FxHashMap<&'static StatusEffect, Effect>,
     hidden: &mut HiddenEffects,
@@ -193,6 +196,7 @@ pub struct TickOutcome {
 
 /// One `LivingEntity.tickEffects` pass over every active effect. `apply` is invoked for every effect
 /// that is still running before its duration is decremented.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn tick_effects_in(
     active: &mut FxHashMap<&'static StatusEffect, Effect>,
     hidden: &mut HiddenEffects,

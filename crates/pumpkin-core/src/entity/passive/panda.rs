@@ -105,6 +105,10 @@ impl PandaGene {
 
     /// Vanilla `Gene.getRandom`: one draw of `nextInt(16)` picks the gene.
     #[must_use]
+    #[expect(
+        clippy::match_overlapping_arm,
+        reason = "the ranges follow vanilla's cases"
+    )]
     pub fn random_gene() -> Self {
         match rand::rng().random_range(0..16) {
             0 => Self::Lazy,
@@ -349,11 +353,7 @@ impl PandaSitGoal {
             .load_full()
             .get_entities_at_box(&area)
             .into_iter()
-            .filter(|candidate| {
-                candidate
-                    .get_item_entity()
-                    .is_some_and(|item| can_pick_up_and_eat(item))
-            })
+            .filter(|candidate| candidate.get_item_entity().is_some_and(can_pick_up_and_eat))
             .collect()
     }
 }
@@ -390,13 +390,9 @@ impl Goal for PandaSitGoal {
             return false;
         };
         let mut rng = mob.get_random();
-        if panda.get_entity().is_in_water()
+        !(panda.get_entity().is_in_water()
             || (!panda.is_lazy() && rng.random_range(0..300) == 1)
-            || rng.random_range(0..1000) == 1
-        {
-            return false;
-        }
-        true
+            || rng.random_range(0..1000) == 1)
     }
 
     fn start(&mut self, mob: &dyn Mob) {
@@ -558,6 +554,10 @@ pub struct PandaEntity {
 }
 
 impl PandaEntity {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn new(entity: Entity) -> Arc<Self> {
         let mob_entity = MobEntity::new(entity);
         let gene = PandaGene::random_gene();
@@ -1075,10 +1075,14 @@ impl Mob for PandaEntity {
             self.did_bite.store(true, Ordering::Relaxed);
         }
         let entity = self.get_entity();
-        match entity.world.load().get_entity_by_id(entity.entity_id) {
-            Some(full) => self.get_mob_entity().try_attack(full.as_ref(), target),
-            None => self.get_mob_entity().try_attack(entity, target),
-        }
+        entity
+            .world
+            .load()
+            .get_entity_by_id(entity.entity_id)
+            .map_or_else(
+                || self.get_mob_entity().try_attack(entity, target),
+                |full| self.get_mob_entity().try_attack(full.as_ref(), target),
+            )
     }
 
     fn mob_play_step_sound(&self, _pos: &BlockPos, _state: &BlockState) {

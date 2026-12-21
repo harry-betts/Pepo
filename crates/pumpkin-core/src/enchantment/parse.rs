@@ -1,5 +1,7 @@
+//! Reads the `effects` of an enchantment definition into typed effect lists.
+//!
 //! Reads the `effects` of an enchantment definition (the JSON of the data pack entry, or of the compiled-in registry entry
-//! converted from NBT) into typed, leaked effect lists (D105). One reader for built-in and data pack enchantments, run once
+//! converted from NBT) into typed, leaked effect lists (D105), one reader for built-in and data pack enchantments, run once
 //! per data pack load, so no JSON is walked on the hit paths except the `requirements` of an effect that has any.
 
 use pumpkin_data::enchantment::{
@@ -42,7 +44,12 @@ pub fn level_based_value(value: Option<&Value>) -> LevelBasedValue {
     let Some(object) = value.as_object() else {
         return LevelBasedValue::Constant(0.0);
     };
-    match bare(object.get("type").and_then(Value::as_str).unwrap_or_default()) {
+    match bare(
+        object
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    ) {
         "linear" => LevelBasedValue::Linear {
             base: f32_of(object.get("base")),
             per_level_above_first: f32_of(object.get("per_level_above_first")),
@@ -64,7 +71,11 @@ pub fn level_based_value(value: Option<&Value>) -> LevelBasedValue {
                 object
                     .get("values")
                     .and_then(Value::as_array)
-                    .map(|list| list.iter().filter_map(|v| v.as_f64().map(|f| f as f32)).collect())
+                    .map(|list| {
+                        list.iter()
+                            .filter_map(|v| v.as_f64().map(|f| f as f32))
+                            .collect()
+                    })
                     .unwrap_or_default(),
             ),
             fallback: leak(level_based_value(object.get("fallback"))),
@@ -80,19 +91,26 @@ fn float_provider(value: Option<&Value>) -> FloatProvider {
     if let Some(number) = value.as_f64() {
         return FloatProvider::Constant(number as f32);
     }
-    match bare(value.get("type").and_then(Value::as_str).unwrap_or_default()) {
+    match bare(
+        value
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    ) {
         "constant" => FloatProvider::Constant(f32_of(value.get("value"))),
-        "uniform" => FloatProvider::Object(NormalFloatProvider::Uniform(UniformFloatProvider::new(
-            f32_of(value.get("min_inclusive")),
-            f32_of(value.get("max_exclusive")),
-        ))),
-        "trapezoid" => FloatProvider::Object(NormalFloatProvider::Trapezoid(
-            TrapezoidFloatProvider::new(
+        "uniform" => {
+            FloatProvider::Object(NormalFloatProvider::Uniform(UniformFloatProvider::new(
+                f32_of(value.get("min_inclusive")),
+                f32_of(value.get("max_exclusive")),
+            )))
+        }
+        "trapezoid" => {
+            FloatProvider::Object(NormalFloatProvider::Trapezoid(TrapezoidFloatProvider::new(
                 f32_of(value.get("min")),
                 f32_of(value.get("max")),
                 f32_of(value.get("plateau")),
-            ),
-        )),
+            )))
+        }
         _ => FloatProvider::Constant(0.0),
     }
 }
@@ -108,7 +126,12 @@ fn offset3(value: Option<&Value>) -> (i32, i32, i32) {
 }
 
 fn vec3(value: Option<&Value>) -> Vector3<f64> {
-    let get = |i: usize| value.and_then(|v| v.get(i)).and_then(Value::as_f64).unwrap_or(0.0);
+    let get = |i: usize| {
+        value
+            .and_then(|v| v.get(i))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+    };
     Vector3::new(get(0), get(1), get(2))
 }
 
@@ -164,24 +187,42 @@ fn damage_type(value: &Value) -> Option<&'static pumpkin_data::damage::DamageTyp
 fn replace_disk_predicate(value: &Value) -> ReplaceDiskPredicate {
     let (x, y, z) = offset3(value.get("offset"));
     let offset = Vector3::new(x, y, z);
-    match bare(value.get("type").and_then(Value::as_str).unwrap_or_default()) {
+    match bare(
+        value
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    ) {
         "matching_block_tag" => {
             let tag = value.get("tag").and_then(Value::as_str).unwrap_or_default();
-            let full = if tag.contains(':') { tag.to_owned() } else { format!("minecraft:{tag}") };
-            match pumpkin_data::tag::get_latest_map(pumpkin_data::tag::RegistryKey::Block)
+            let full = if tag.contains(':') {
+                tag.to_owned()
+            } else {
+                format!("minecraft:{tag}")
+            };
+            pumpkin_data::tag::get_latest_map(pumpkin_data::tag::RegistryKey::Block)
                 .get(full.as_str())
-            {
-                Some(tag) => ReplaceDiskPredicate::MatchingBlockTag { offset, tag },
-                None => ReplaceDiskPredicate::AllOf(&[]),
-            }
+                .map_or(ReplaceDiskPredicate::AllOf(&[]), |tag| {
+                    ReplaceDiskPredicate::MatchingBlockTag { offset, tag }
+                })
         }
         "matching_blocks" => ReplaceDiskPredicate::MatchingBlocks {
             offset,
-            blocks: Vec::leak(names(value.get("blocks")).into_iter().map(leak_str).collect()),
+            blocks: Vec::leak(
+                names(value.get("blocks"))
+                    .into_iter()
+                    .map(leak_str)
+                    .collect(),
+            ),
         },
         "matching_fluids" => ReplaceDiskPredicate::MatchingFluids {
             offset,
-            fluids: Vec::leak(names(value.get("fluids")).into_iter().map(leak_str).collect()),
+            fluids: Vec::leak(
+                names(value.get("fluids"))
+                    .into_iter()
+                    .map(leak_str)
+                    .collect(),
+            ),
             source_only: value
                 .get("state")
                 .and_then(|state| state.get("source"))
@@ -220,7 +261,12 @@ fn attribute_effect(value: &Value) -> Option<EnchantmentAttributeEffect> {
 /// An entity effect (vanilla `EnchantmentEntityEffect` / `EnchantmentLocationBasedEffect`).
 #[allow(clippy::too_many_lines)]
 pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
-    let kind = bare(value.get("type").and_then(Value::as_str).unwrap_or_default());
+    let kind = bare(
+        value
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    );
     match kind {
         "ignite" => EnchantmentEntityEffect::Ignite {
             duration: level_based_value(value.get("duration")),
@@ -234,9 +280,18 @@ pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
             amount: level_based_value(value.get("amount")),
         },
         "play_sound" => EnchantmentEntityEffect::PlaySoundList {
-            sounds: Vec::leak(names(value.get("sound")).into_iter().map(|n| leak_str(bare(n))).collect()),
-            volume: value.get("volume").map_or(FloatProvider::Constant(1.0), |v| float_provider(Some(v))),
-            pitch: value.get("pitch").map_or(FloatProvider::Constant(1.0), |v| float_provider(Some(v))),
+            sounds: Vec::leak(
+                names(value.get("sound"))
+                    .into_iter()
+                    .map(|n| leak_str(bare(n)))
+                    .collect(),
+            ),
+            volume: value
+                .get("volume")
+                .map_or(FloatProvider::Constant(1.0), |v| float_provider(Some(v))),
+            pitch: value
+                .get("pitch")
+                .map_or(FloatProvider::Constant(1.0), |v| float_provider(Some(v))),
         },
         "replace_block" => {
             let (offset_x, offset_y, offset_z) = offset3(value.get("offset"));
@@ -270,7 +325,11 @@ pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
             let (offset_x, offset_y, offset_z) = offset3(value.get("offset"));
             let state = value.get("block_state");
             let name = state
-                .and_then(|s| s.get("Name").or_else(|| s.get("name")).or_else(|| s.get("id")))
+                .and_then(|s| {
+                    s.get("Name")
+                        .or_else(|| s.get("name"))
+                        .or_else(|| s.get("id"))
+                })
                 .and_then(Value::as_str)
                 .unwrap_or("minecraft:frosted_ice");
             let block = pumpkin_data::Block::from_name(bare(name))
@@ -293,15 +352,19 @@ pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
                     .filter_map(|name| pumpkin_data::entity::EntityType::from_name(bare(name)))
                     .collect(),
             ),
-            join_team: value.get("join_team").and_then(Value::as_bool).unwrap_or(false),
+            join_team: value
+                .get("join_team")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
         },
         "spawn_particles" => {
             let particle = value.get("particle");
             let name = particle
                 .and_then(|p| p.as_str().or_else(|| p.get("type").and_then(Value::as_str)))
                 .unwrap_or_default();
-            match pumpkin_data::particle::Particle::from_name(bare(name)) {
-                Some(particle) => EnchantmentEntityEffect::SpawnParticles {
+            pumpkin_data::particle::Particle::from_name(bare(name)).map_or(
+                EnchantmentEntityEffect::Other,
+                |particle| EnchantmentEntityEffect::SpawnParticles {
                     particle,
                     horizontal_position: position_source(value.get("horizontal_position")),
                     vertical_position: position_source(value.get("vertical_position")),
@@ -309,14 +372,20 @@ pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
                     vertical_velocity: velocity_source(value.get("vertical_velocity")),
                     speed: float_provider(value.get("speed")),
                 },
-                None => EnchantmentEntityEffect::Other,
-            }
+            )
         }
         "run_function" => EnchantmentEntityEffect::RunFunction {
-            function: leak_str(value.get("function").and_then(Value::as_str).unwrap_or_default()),
+            function: leak_str(
+                value
+                    .get("function")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default(),
+            ),
         },
-        "attribute" => attribute_effect(value)
-            .map_or(EnchantmentEntityEffect::Other, EnchantmentEntityEffect::Attribute),
+        "attribute" => attribute_effect(value).map_or(
+            EnchantmentEntityEffect::Other,
+            EnchantmentEntityEffect::Attribute,
+        ),
         "apply_exhaustion" => EnchantmentEntityEffect::ApplyExhaustion {
             amount: level_based_value(value.get("amount")),
         },
@@ -354,14 +423,23 @@ pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
                 knockback_multiplier: value
                     .get("knockback_multiplier")
                     .map(|v| level_based_value(Some(v))),
-                immune_blocks: value.get("immune_blocks").and_then(Value::as_str).map(leak_str),
+                immune_blocks: value
+                    .get("immune_blocks")
+                    .and_then(Value::as_str)
+                    .map(leak_str),
                 offset_x: offset.x,
                 offset_y: offset.y,
                 offset_z: offset.z,
                 radius: level_based_value(value.get("radius")),
-                create_fire: value.get("create_fire").and_then(Value::as_bool).unwrap_or(false),
+                create_fire: value
+                    .get("create_fire")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
                 block_interaction: leak_str(
-                    value.get("block_interaction").and_then(Value::as_str).unwrap_or("none"),
+                    value
+                        .get("block_interaction")
+                        .and_then(Value::as_str)
+                        .unwrap_or("none"),
                 ),
                 small_particle: particle("small_particle"),
                 large_particle: particle("large_particle"),
@@ -382,7 +460,7 @@ pub fn entity_effect(value: &Value) -> EnchantmentEntityEffect {
     }
 }
 
-/// A value effect (vanilla `EnchantmentValueEffect`: add, all_of, multiply, remove_binomial, set).
+/// A value effect (vanilla `EnchantmentValueEffect`: add, `all_of`, multiply, `remove_binomial`, set).
 pub fn value_effect(value: &Value) -> Option<ValueEffect> {
     let kind = bare(value.get("type").and_then(Value::as_str)?);
     Some(match kind {
@@ -423,7 +501,10 @@ fn list<'a>(effects: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
 fn conds<T>(effects: &Value, key: &str, read: impl Fn(&Value) -> Option<T>) -> Vec<Cond<T>> {
     list(effects, key)
         .filter_map(|item| {
-            Some(Cond::new(item.get("requirements").cloned(), read(item.get("effect")?)?))
+            Some(Cond::new(
+                item.get("requirements").cloned(),
+                read(item.get("effect")?)?,
+            ))
         })
         .collect()
 }
@@ -434,7 +515,10 @@ fn targeted<T>(effects: &Value, key: &str, read: impl Fn(&Value) -> Option<T>) -
             Some(Targeted {
                 enchanted: target(item.get("enchanted")),
                 affected: target(item.get("affected")),
-                cond: Cond::new(item.get("requirements").cloned(), read(item.get("effect")?)?),
+                cond: Cond::new(
+                    item.get("requirements").cloned(),
+                    read(item.get("effect")?)?,
+                ),
             })
         })
         .collect()
@@ -453,7 +537,11 @@ pub fn compile(effects: &Value) -> Compiled {
         damage_protection: conds(effects, "minecraft:damage_protection", value_effect),
         damage_immunity: conds(effects, "minecraft:damage_immunity", |_| Some(())),
         damage: conds(effects, "minecraft:damage", value_effect),
-        smash_damage_per_fallen_block: conds(effects, "minecraft:smash_damage_per_fallen_block", value_effect),
+        smash_damage_per_fallen_block: conds(
+            effects,
+            "minecraft:smash_damage_per_fallen_block",
+            value_effect,
+        ),
         knockback: conds(effects, "minecraft:knockback", value_effect),
         armor_effectiveness: conds(effects, "minecraft:armor_effectiveness", value_effect),
         post_attack: targeted(effects, "minecraft:post_attack", entity),
@@ -468,7 +556,11 @@ pub fn compile(effects: &Value) -> Compiled {
         projectile_spawned: conds(effects, "minecraft:projectile_spawned", entity),
         projectile_spread: conds(effects, "minecraft:projectile_spread", value_effect),
         projectile_count: conds(effects, "minecraft:projectile_count", value_effect),
-        trident_return_acceleration: conds(effects, "minecraft:trident_return_acceleration", value_effect),
+        trident_return_acceleration: conds(
+            effects,
+            "minecraft:trident_return_acceleration",
+            value_effect,
+        ),
         fishing_time_reduction: conds(effects, "minecraft:fishing_time_reduction", value_effect),
         fishing_luck_bonus: conds(effects, "minecraft:fishing_luck_bonus", value_effect),
         block_experience: conds(effects, "minecraft:block_experience", value_effect),

@@ -34,6 +34,10 @@ fn json_to_nbt(value: &Value) -> NbtTag {
     }
 }
 
+#[expect(
+    clippy::if_same_then_else,
+    reason = "the branches follow vanilla's cases"
+)]
 fn stack_json_to_nbt(value: &Value) -> NbtTag {
     if let Value::String(id) = value {
         let mut compound = NbtCompound::new();
@@ -107,7 +111,10 @@ fn text_component_nbt_to_json(tag: &NbtTag) -> Value {
         NbtTag::Compound(compound) => {
             let mut out = Map::new();
             for (key, value) in &compound.child_tags {
-                let value = if matches!(key.as_ref(), "bold" | "italic" | "underlined" | "strikethrough" | "obfuscated") {
+                let value = if matches!(
+                    key.as_ref(),
+                    "bold" | "italic" | "underlined" | "strikethrough" | "obfuscated"
+                ) {
                     match value {
                         NbtTag::Byte(0) => Value::Bool(false),
                         NbtTag::Byte(1) => Value::Bool(true),
@@ -120,7 +127,9 @@ fn text_component_nbt_to_json(tag: &NbtTag) -> Value {
             }
             Value::Object(out)
         }
-        NbtTag::List(values) => Value::Array(values.iter().map(text_component_nbt_to_json).collect()),
+        NbtTag::List(values) => {
+            Value::Array(values.iter().map(text_component_nbt_to_json).collect())
+        }
         _ => nbt_to_json(tag),
     }
 }
@@ -139,7 +148,10 @@ fn stack_nbt_to_json(tag: &NbtTag) -> Value {
                         || name.to_string(),
                         |component| component.to_name().to_owned(),
                     );
-                    let encoded_data = if matches!(component_name.as_str(), "minecraft:custom_name" | "minecraft:item_name" | "minecraft:lore") {
+                    let encoded_data = if matches!(
+                        component_name.as_str(),
+                        "minecraft:custom_name" | "minecraft:item_name" | "minecraft:lore"
+                    ) {
                         text_component_nbt_to_json(data)
                     } else {
                         nbt_to_json(data)
@@ -174,7 +186,7 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         .filter(|line| !line.trim().is_empty())
         .enumerate()
     {
-        let result = std::panic::catch_unwind(|| case(line)).unwrap_or_else(|_| format!("ERR"));
+        let result = std::panic::catch_unwind(|| case(line)).unwrap_or_else(|_| "ERR".to_string());
         writeln!(out, "{result}").unwrap_or_else(|_| panic!("failed writing case {index}"));
     }
 }

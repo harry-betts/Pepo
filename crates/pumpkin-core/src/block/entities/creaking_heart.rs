@@ -108,6 +108,10 @@ impl BlockEntity for CreakingHeartBlockEntity {
     }
 
     /// Vanilla `CreakingHeartBlockEntity.serverTick`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn tick(&self, world: &Arc<World>) {
         let pos = self.position;
         let state_id = world.get_block_state_id(&pos);
@@ -222,11 +226,7 @@ impl BlockEntity for CreakingHeartBlockEntity {
         if !world.should_spawn_monsters() {
             return;
         }
-        let corner = Vector3::new(
-            f64::from(pos.0.x),
-            f64::from(pos.0.y),
-            f64::from(pos.0.z),
-        );
+        let corner = Vector3::new(f64::from(pos.0.x), f64::from(pos.0.y), f64::from(pos.0.z));
         // `getNearestPlayer(x, y, z, 32, false)` uses NO_SPECTATORS: creative players count
         let player = world.get_nearest_player(corner, PLAYER_DETECTION_RANGE, |p| {
             p.gamemode.load() != GameMode::Spectator
@@ -295,7 +295,8 @@ impl CreakingHeartBlockEntity {
     /// `setCreakingInfo(Creaking)` / `setCreakingInfo(UUID)` / `clearCreakingInfo`.
     pub fn set_creaking(&self, uuid: Option<Uuid>, resolved: bool) {
         self.creaking_uuid.store(uuid);
-        self.resolved.store(resolved && uuid.is_some(), Ordering::Relaxed);
+        self.resolved
+            .store(resolved && uuid.is_some(), Ordering::Relaxed);
         if uuid.is_some() && !resolved {
             self.ticks_existed.store(0, Ordering::Relaxed);
         }
@@ -451,10 +452,7 @@ impl CreakingHeartBlockEntity {
                     } else if neighbour_state.to_state().is_air() {
                         props = GlowLichenLikeProperties::default(resin);
                     } else if neighbour_state.to_block_id() == Block::WATER.id
-                        && world
-                            .get_fluid_and_fluid_state(&neighbour)
-                            .1
-                            .is_source
+                        && world.get_fluid_and_fluid_state(&neighbour).1.is_source
                     {
                         props = GlowLichenLikeProperties::default(resin);
                         props.waterlogged = true;
@@ -565,6 +563,10 @@ fn write_var_int(out: &mut Vec<u8>, value: i32) {
     }
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 const fn face(props: &GlowLichenLikeProperties, dir: BlockDirection) -> bool {
     match dir {
         BlockDirection::Down => props.down,

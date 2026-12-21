@@ -3,7 +3,6 @@ use crate::ProtoChunk;
 use crate::chunk::{ChunkData, ChunkHeightmapType};
 use crate::generation::biome_coords;
 use crate::generation::decoration::{self, ChunkMark, Decoration};
-use std::sync::Arc;
 use crate::generation::generator;
 use crate::generation::height_limit::HeightLimitView;
 use crate::generation::proto_chunk::GenerationCache;
@@ -17,6 +16,7 @@ use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::HeightMap;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
+use std::sync::Arc;
 use tracing::debug;
 
 /// `OCEAN_FLOOR` of a full chunk (first free y above the highest movement-blocking block). `ChunkData` keeps no such
@@ -213,7 +213,7 @@ impl HeightLimitView for Cache {
         }
     }
 
-    fn bottom_y(&self) -> i8 {
+    fn bottom_y(&self) -> i16 {
         let mid = ((self.size * self.size) >> 1) as usize;
         match &self.chunks[mid] {
             Chunk::Proto(chunk) => chunk.bottom_y(),
@@ -688,11 +688,7 @@ impl Cache {
 
     /// The block resolution biomes of the centre chunk from the noise cells of it and its eight neighbours; `None` while
     /// a neighbour is missing.
-    fn bake_block_biomes(
-        &mut self,
-        mid: usize,
-        biome_zoom_seed: i64,
-    ) -> Option<Box<[u8]>> {
+    fn bake_block_biomes(&mut self, mid: usize, biome_zoom_seed: i64) -> Option<Box<[u8]>> {
         let taken = self.surface_biomes.take();
         let center = self.chunks[mid].get_proto_chunk();
         let neighborhood = if let Some(neighborhood) = taken {
@@ -712,17 +708,19 @@ impl Cache {
         let min_quart_y = biome_coords::from_block(min_y);
         let max_quart_y = min_quart_y + (section_count * 4) as i32 - 1;
         let _ = biome_zoom_seed;
-        Some(crate::biome::cached_chunk_resolver::CachedChunkBiomeResolver::halo_from_fn(
-            center.x,
-            center.z,
-            min_y,
-            section_count,
-            |quart_x, quart_y, quart_z| {
-                neighborhood
-                    .get_biome_id(quart_x, quart_y.clamp(min_quart_y, max_quart_y), quart_z)
-                    .unwrap_or(0)
-            },
-        ))
+        Some(
+            crate::biome::cached_chunk_resolver::CachedChunkBiomeResolver::halo_from_fn(
+                center.x,
+                center.z,
+                min_y,
+                section_count,
+                |quart_x, quart_y, quart_z| {
+                    neighborhood
+                        .get_biome_id(quart_x, quart_y.clamp(min_quart_y, max_quart_y), quart_z)
+                        .unwrap_or(0)
+                },
+            ),
+        )
     }
 
     /// Hands the `Decorate` stage of a one chunk cache the eight neighbours it reads (clones of the chunks as the
@@ -733,6 +731,14 @@ impl Cache {
 
     /// Runs the features and structure pieces of the centre chunk on private copies of the 3x3 area and returns what
     /// they changed. The chunks of this cache are not modified.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the helper sits next to its only use"
+    )]
     fn decorate(
         &mut self,
         block_registry: &dyn WorldPortalExt,
@@ -745,7 +751,7 @@ impl Cache {
             (c.x, c.z)
         };
         let started = std::time::Instant::now();
-        let mut work = Cache::new(cx - 1, cz - 1, 3);
+        let mut work = Self::new(cx - 1, cz - 1, 3);
         let mut neighbours = self.decorate_neighbours.take();
         for dx in -1..=1i32 {
             for dz in -1..=1i32 {
@@ -768,7 +774,8 @@ impl Cache {
                         })
                     }
                 };
-                work.chunks.push(chunk.expect("decoration needs the 3x3 area around the chunk"));
+                work.chunks
+                    .push(chunk.expect("decoration needs the 3x3 area around the chunk"));
             }
         }
         let trace = std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some();
@@ -800,18 +807,23 @@ impl Cache {
             ordered.sort_by_key(|d| (d.x, d.z));
             for source in ordered {
                 if (source.x, source.z) == (cx, cz) {
-                    own_pre = source.pre.clone();
+                    own_pre.clone_from(&source.pre);
                     continue;
                 }
                 if (source.x, source.z) > (cx, cz) {
                     continue;
                 }
                 for target in &source.pre {
-                    let (tx, tz) = (source.x + i32::from(target.dx), source.z + i32::from(target.dz));
+                    let (tx, tz) = (
+                        source.x + i32::from(target.dx),
+                        source.z + i32::from(target.dz),
+                    );
                     if (tx - cx).abs() > 1 || (tz - cz).abs() > 1 {
                         continue;
                     }
-                    if let Chunk::Proto(chunk) = &mut work.chunks[((tx - cx + 1) * 3 + (tz - cz + 1)) as usize] {
+                    if let Chunk::Proto(chunk) =
+                        &mut work.chunks[((tx - cx + 1) * 3 + (tz - cz + 1)) as usize]
+                    {
                         chunk.apply_delta(target);
                     }
                 }
@@ -823,21 +835,33 @@ impl Cache {
         });
         work.chunks[4].get_proto_chunk_mut().pristine_heights = Some(pristine);
         let run_started = std::time::Instant::now();
-        decoration::STATS_NS[3].fetch_add((run_started - started).as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        decoration::STATS_NS[3].fetch_add(
+            (run_started - started).as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        drop(crate::generation::structure::structures::take_placed_marks());
         ProtoChunk::generate_features_and_structure(&mut work, block_registry, random_config);
-        decoration::STATS_NS[0].fetch_add(run_started.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        let marks_placed = crate::generation::structure::structures::take_placed_marks();
+        decoration::STATS_NS[0].fetch_add(
+            run_started.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let collect_started = std::time::Instant::now();
         let after: [Option<&ProtoChunk>; 9] = std::array::from_fn(|i| match &work.chunks[i] {
             Chunk::Proto(p) => Some(&**p),
             Chunk::Level(_) => None,
         });
         let mut result = decoration::collect(cx, cz, &after, &marks);
+        result.marks = marks_placed;
         if second_pass {
             result.pre = own_pre;
         } else {
             result.pre = std::mem::take(&mut result.targets);
         }
-        decoration::STATS_NS[1].fetch_add(collect_started.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        decoration::STATS_NS[1].fetch_add(
+            collect_started.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         decoration::STATS_COUNT[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if trace {
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -848,7 +872,10 @@ impl Cache {
                     (i, s.as_u16()).hash(&mut h);
                 }
             }
-            eprintln!("decoration trace: decorate ({cx},{cz}) in {input_hashes:x?} out {:x}", h.finish());
+            crate::trace_line(format_args!(
+                "decoration trace: decorate ({cx},{cz}) in {input_hashes:x?} out {:x}",
+                h.finish()
+            ));
         }
         result
     }
@@ -863,12 +890,20 @@ impl Cache {
         if self.size == 1 || !self.decoration_sources.is_empty() {
             let sources = std::mem::take(&mut self.decoration_sources);
             let center = self.chunks[mid].get_proto_chunk_mut();
+            sources
+                .iter()
+                .filter(|source| (source.x, source.z) == (center.x, center.z))
+                .flat_map(|source| &source.marks)
+                .for_each(crate::generation::structure::structures::PlacedMark::commit);
             decoration::merge_into(center, &sources);
         } else if let Some(own) = self.decoration.clone() {
             let (cx, cz) = {
                 let c = self.chunks[mid].get_proto_chunk();
                 (c.x, c.z)
             };
+            own.marks
+                .iter()
+                .for_each(crate::generation::structure::structures::PlacedMark::commit);
             for target in &own.targets {
                 let ddx = cx + i32::from(target.dx) - self.x;
                 let ddz = cz + i32::from(target.dz) - self.z;
@@ -1029,8 +1064,7 @@ impl Cache {
             },
             StagedChunkEnum::Decorate => match generator {
                 generator::WorldGenerator::Noise(noise_gen) => {
-                    let decoration =
-                        self.decorate(block_registry, &noise_gen.random_config, false);
+                    let decoration = self.decorate(block_registry, &noise_gen.random_config, false);
                     self.decoration = Some(Arc::new(decoration));
                     self.chunks[mid].get_proto_chunk_mut().stage = StagedChunkEnum::Decorate;
                 }
@@ -1064,6 +1098,7 @@ impl Cache {
                                 z: first.z,
                                 targets: first.pre.clone(),
                                 pre: Vec::new(),
+                                marks: first.marks.clone(),
                             }));
                         }
                     }
@@ -1120,6 +1155,21 @@ impl Cache {
     }
 }
 
+/// Adds the time since `started` to the merge counter when dropped.
+fn defer_stats(started: std::time::Instant) -> impl Drop {
+    struct Guard(std::time::Instant);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            decoration::STATS_NS[2].fetch_add(
+                self.0.elapsed().as_nanos() as u64,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            decoration::STATS_COUNT[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    Guard(started)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Chunk, SurfaceBiomeNeighborhood};
@@ -1139,16 +1189,4 @@ mod tests {
         );
         assert_eq!(neighborhood.get_biome_id(13 * 4, -16, -4 * 4), None);
     }
-}
-
-/// Adds the time since `started` to the merge counter when dropped.
-fn defer_stats(started: std::time::Instant) -> impl Drop {
-    struct Guard(std::time::Instant);
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            decoration::STATS_NS[2].fetch_add(self.0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
-            decoration::STATS_COUNT[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        }
-    }
-    Guard(started)
 }

@@ -16,10 +16,21 @@ fn h(v: f64) -> String {
     format!("0x{:016x}", v.to_bits())
 }
 fn bb(b: &BlockBox) -> String {
-    format!("{} {} {} {} {} {}", b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)
+    format!(
+        "{} {} {} {} {} {}",
+        b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z
+    )
 }
 fn ab(b: &BoundingBox) -> String {
-    format!("{} {} {} {} {} {}", h(b.min.x), h(b.min.y), h(b.min.z), h(b.max.x), h(b.max.y), h(b.max.z))
+    format!(
+        "{} {} {} {} {} {}",
+        h(b.min.x),
+        h(b.min.y),
+        h(b.min.z),
+        h(b.max.x),
+        h(b.max.y),
+        h(b.max.z)
+    )
 }
 fn v(v: Vector3<f64>) -> String {
     format!("{} {} {}", h(v.x), h(v.y), h(v.z))
@@ -35,7 +46,14 @@ fn dir(s: &str) -> BlockDirection {
     }
 }
 fn box6(t: &[&str], o: usize) -> BlockBox {
-    BlockBox::new(i(t[o]), i(t[o + 1]), i(t[o + 2]), i(t[o + 3]), i(t[o + 4]), i(t[o + 5]))
+    BlockBox::new(
+        i(t[o]),
+        i(t[o + 1]),
+        i(t[o + 2]),
+        i(t[o + 3]),
+        i(t[o + 4]),
+        i(t[o + 5]),
+    )
 }
 fn abox(t: &[&str], o: usize) -> BoundingBox {
     BoundingBox::new(
@@ -47,7 +65,18 @@ fn abox(t: &[&str], o: usize) -> BoundingBox {
 fn case(t: &[&str]) -> String {
     match t[0] {
         "bb_new" => bb(&box6(t, 1)),
-        "bb_orient" => bb(&BlockBox::rotated(i(t[1]), i(t[2]), i(t[3]), i(t[4]), i(t[5]), i(t[6]), i(t[7]), i(t[8]), i(t[9]), &dir(t[10]))),
+        "bb_orient" => bb(&BlockBox::rotated(
+            i(t[1]),
+            i(t[2]),
+            i(t[3]),
+            i(t[4]),
+            i(t[5]),
+            i(t[6]),
+            i(t[7]),
+            i(t[8]),
+            i(t[9]),
+            &dir(t[10]),
+        )),
         "bb" => {
             let b = box6(t, 1);
             match t[7] {
@@ -55,10 +84,17 @@ fn case(t: &[&str]) -> String {
                     let c = b.get_center();
                     format!("{} {} {}", c.x, c.y, c.z)
                 }
-                "spans" => format!("{} {} {}", b.get_block_count_x(), b.get_block_count_y(), b.get_block_count_z()),
+                "spans" => format!(
+                    "{} {} {}",
+                    b.get_block_count_x(),
+                    b.get_block_count_y(),
+                    b.get_block_count_z()
+                ),
                 "inside" => b.contains(i(t[8]), i(t[9]), i(t[10])).to_string(),
                 "intersects" => b.intersects(&box6(t, 8)).to_string(),
-                "intersects_xz" => b.intersects_raw_xz(i(t[8]), i(t[9]), i(t[10]), i(t[11])).to_string(),
+                "intersects_xz" => b
+                    .intersects_raw_xz(i(t[8]), i(t[9]), i(t[10]), i(t[11]))
+                    .to_string(),
                 "encaps" => {
                     let mut c = b;
                     c.encompass(&box6(t, 8));
@@ -66,7 +102,11 @@ fn case(t: &[&str]) -> String {
                 }
                 "encaps_pos" => {
                     let mut c = b;
-                    c.encompass(&BlockBox::from_pos(BlockPos::new(i(t[8]), i(t[9]), i(t[10]))));
+                    c.encompass(&BlockBox::from_pos(BlockPos::new(
+                        i(t[8]),
+                        i(t[9]),
+                        i(t[10]),
+                    )));
                     bb(&c)
                 }
                 "move" => {

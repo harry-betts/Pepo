@@ -9,8 +9,8 @@ usage: python3 tools/parity/determinism.py [--seed 12345] [--dimension overworld
               on which other chunks were requested.
        --restart: generate the rectangle in two halves with a server stop in between (frontier chunks are saved
               and reloaded) and compare with the uninterrupted run.
-Compares blocks, biomes, block entities and heightmaps of every chunk against the first configuration. Exit code 1 on
-any difference. Light data is not compared (reported separately with --light).
+Compares blocks, biomes, block entities, heightmaps and light (SkyLight and BlockLight of every section) of every chunk
+against the first configuration. Exit code 1 on any difference.
 """
 import argparse, collections, os, shutil, subprocess, sys
 from pathlib import Path
@@ -24,7 +24,6 @@ ap.add_argument("--rect", type=int, nargs=4, default=[0, 0, 7, 7])
 ap.add_argument("--configs", default="par:4,fwd:1,rev:16,shuf:2")
 ap.add_argument("--sub", type=int, nargs=4)
 ap.add_argument("--restart", action="store_true")
-ap.add_argument("--light", action="store_true")
 ap.add_argument("--bin")
 ap.add_argument("--template", help="world folder with level.dat and data (default: any cached vanilla world of the seed)")
 ap.add_argument("--keep", action="store_true")
@@ -79,7 +78,7 @@ def chunk_view(c):
         if bm is not None: biomes[s["Y"]] = bm
     bes = sorted(anvil.canon(e) for e in c.get("block_entities", []))
     hm = anvil.canon(c.get("Heightmaps", {}))
-    light = {s["Y"]: (anvil.canon(s.get("SkyLight")), anvil.canon(s.get("BlockLight"))) for s in c["sections"]} if a.light else None
+    light = {s["Y"]: (anvil.canon(s.get("SkyLight")), anvil.canon(s.get("BlockLight"))) for s in c["sections"]}
     return blocks, biomes, bes, hm, light
 
 
@@ -102,12 +101,12 @@ def compare(ref, got, label, only=None):
         if rbe != gbe: nbe += 1
         if rhm != ghm: nhm += 1
         if rli != gli: nli += 1
-        if d or rbi != gbi or rbe != gbe or rhm != ghm: nchunks += 1; worst.append((d, pos))
+        if d or rbi != gbi or rbe != gbe or rhm != ghm or rli != gli: nchunks += 1; worst.append((d, pos))
     worst.sort(reverse=True)
     print(f"  {label}: block diffs {nb} in {nchunks} chunks; biome-differing chunks {nbi}; block-entity-differing {nbe}; heightmap-differing {nhm}"
-          + (f"; light-differing {nli}" if a.light else "") + (f"; missing {missing}" if missing else "")
+          + f"; light-differing {nli}" + (f"; missing {missing}" if missing else "")
           + (f"; worst {worst[:3]}" if worst else ""))
-    return nb + nbi + nbe + nhm + missing
+    return nb + nbi + nbe + nhm + nli + missing
 
 
 results = {}

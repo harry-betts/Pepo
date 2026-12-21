@@ -28,7 +28,10 @@ fn stack_compound(value: &Value) -> NbtCompound {
         for (name, component_value) in components {
             let component = DataComponent::try_from_name(name)
                 .unwrap_or_else(|| panic!("unknown item component {name}"));
-            tags.put(component.to_name(), json_to_nbt(component_value, Some(component)));
+            tags.put(
+                component.to_name(),
+                json_to_nbt(component_value, Some(component)),
+            );
         }
         compound.put_compound("components", tags);
     }
@@ -57,9 +60,12 @@ fn json_to_nbt(value: &Value, component: Option<DataComponent>) -> NbtTag {
             }
         }
         Value::String(value) => NbtTag::String(value.as_str().into()),
-        Value::Array(values) => {
-            NbtTag::List(values.iter().map(|value| json_to_nbt(value, None)).collect())
-        }
+        Value::Array(values) => NbtTag::List(
+            values
+                .iter()
+                .map(|value| json_to_nbt(value, None))
+                .collect(),
+        ),
         Value::Object(values) => {
             if values.contains_key("id") && values.contains_key("count") {
                 return NbtTag::Compound(stack_compound(value));
@@ -80,8 +86,9 @@ fn nbt_to_json(tag: &NbtTag) -> Value {
         NbtTag::Short(value) => json!(*value),
         NbtTag::Int(value) => json!(*value),
         NbtTag::Long(value) => json!(*value),
-        NbtTag::Float(value) => Number::from_f64(f64::from(*value))
-            .map_or(Value::Null, Value::Number),
+        NbtTag::Float(value) => {
+            Number::from_f64(f64::from(*value)).map_or(Value::Null, Value::Number)
+        }
         NbtTag::Double(value) => Number::from_f64(*value).map_or(Value::Null, Value::Number),
         NbtTag::ByteArray(values) => json!(values),
         NbtTag::String(value) => json!(value.as_ref()),

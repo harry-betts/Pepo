@@ -8,9 +8,10 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::world::BlockFlags;
 use rand::RngExt;
 
-/// Vanilla `Silverfish.SilverfishMergeWithStoneGoal` (a `RandomStrollGoal` with interval 10): an idle silverfish with no target, with
-/// `mobGriefing` on, picks a random direction one time in ten; if that neighbour is a host block (`InfestedBlock.isCompatibleHostBlock`)
-/// the block becomes infested and the silverfish disappears, otherwise the goal is a plain stroll.
+/// Vanilla `Silverfish.SilverfishMergeWithStoneGoal` (a `RandomStrollGoal` with interval 10).
+///
+/// An idle silverfish with no target, with `mobGriefing` on, picks a random direction one time in ten; if that neighbour is a host block (`InfestedBlock.isCompatibleHostBlock`) the block becomes infested and the silverfish disappears, otherwise the goal is a plain stroll.
+///
 pub struct SilverfishMergeWithStoneGoal {
     stroll: WanderAroundGoal,
     selected: BlockDirection,
@@ -105,7 +106,11 @@ impl Goal for SilverfishMergeWithStoneGoal {
         if let Some(infested) = infested_state_by_host(block, state) {
             world.set_block_state(&pos, infested, BlockFlags::NOTIFY_ALL);
             // `Mob.spawnAnim` on the server: entity event 20, then `discard`
-            world.send_entity_status(entity, EntityStatus::SilverfishMergeAnim, ActorEventID::None);
+            world.send_entity_status(
+                entity,
+                EntityStatus::SilverfishMergeAnim,
+                ActorEventID::None,
+            );
             entity.remove();
         }
     }

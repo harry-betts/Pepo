@@ -52,9 +52,7 @@ impl CommandExecutor for KickExecutor {
                 )
             };
 
-            context
-                .source
-                .send_feedback(feedback, true);
+            context.source.send_feedback(feedback, true);
         }
 
         Ok(targets.len() as i32)

@@ -446,6 +446,10 @@ impl StructureProcessor {
 
     #[must_use]
     #[expect(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn process_with_context(
         &self,
         placer: &impl BlockPlacer,

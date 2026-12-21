@@ -125,6 +125,7 @@ const OMINOUS_BANNER_LAYERS: [(&str, DyeColor); 8] = [
 ];
 
 /// Vanilla `ItemStack.matches(stack, Raid.getOminousBannerInstance(..))`: same count, item and components.
+///
 /// Pattern ids are compared namespaced (Pumpkin keeps the spelling it read: `rhombus` or `minecraft:rhombus`).
 #[must_use]
 pub fn is_ominous_banner(stack: &ItemStack) -> bool {
@@ -432,7 +433,7 @@ impl Goal for ObtainRaidLeaderBannerGoal {
                 pos.x,
                 pos.y,
                 pos.z,
-                f64::from(1.15_f32),
+                f64::from(1.15f32),
                 &mob_entity.living_entity,
             );
         }

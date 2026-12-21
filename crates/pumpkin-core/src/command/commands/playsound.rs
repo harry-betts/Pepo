@@ -126,10 +126,7 @@ fn play_sound(
             TextComponent::translate_cross(
                 translation::java::COMMANDS_PLAYSOUND_SUCCESS_SINGLE,
                 translation::java::COMMANDS_PLAYSOUND_SUCCESS_SINGLE,
-                [
-                    TextComponent::text(sound_str),
-                    player_name,
-                ],
+                [TextComponent::text(sound_str), player_name],
             ),
             true,
         );

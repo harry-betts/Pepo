@@ -184,10 +184,12 @@ impl<'de> Deserialize<'de> for HoverComponents {
 pub(super) fn separator<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Cow<'static, str>>, D::Error> {
-    Ok(Option::<Component>::deserialize(deserializer)?.map(|c| match *c.0.content {
-        TextContent::Text { text } => text,
-        _ => Cow::Borrowed(""),
-    }))
+    Ok(
+        Option::<Component>::deserialize(deserializer)?.map(|c| match *c.0.content {
+            TextContent::Text { text } => text,
+            _ => Cow::Borrowed(""),
+        }),
+    )
 }
 
 /// A hover event's `value`.

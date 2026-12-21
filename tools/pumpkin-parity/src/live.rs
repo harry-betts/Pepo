@@ -19,23 +19,35 @@ use pumpkin_util::math::vector2::Vector2;
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
     let port: u16 = args[1].parse().expect("port");
-    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let _ = rayon::ThreadPoolBuilder::new()
+        .thread_name(|i| format!("Rayon-Parity-{i}"))
+        .build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     rt.block_on(async {
         let server = crate::worldgen::boot(&root).await;
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.expect("bind");
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .expect("bind");
         let srv = server.clone();
         tokio::spawn(async move {
             let mut next_client_id: u64 = 1;
             loop {
-                let Ok((connection, addr)) = listener.accept().await else { continue };
+                let Ok((connection, addr)) = listener.accept().await else {
+                    continue;
+                };
                 let _ = connection.set_nodelay(true);
                 let id = next_client_id;
                 next_client_id += 1;
                 let s = srv.clone();
                 tokio::spawn(async move {
-                    let limiter = PacketRateLimiter::from_config(&s.advanced_config.networking.java.packet_limiter);
-                    let pending = PendingConnection::new(connection, addr, id, limiter, Arc::downgrade(&s));
+                    let limiter = PacketRateLimiter::from_config(
+                        &s.advanced_config.networking.java.packet_limiter,
+                    );
+                    let pending =
+                        PendingConnection::new(connection, addr, id, limiter, Arc::downgrade(&s));
                     pumpkin_core::serve_java_connection(s, pending).await;
                 });
             }
@@ -60,8 +72,10 @@ pub fn run(args: &[String]) {
         *world
             .weather
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = pumpkin_core::world::weather::Weather::new();
-        world.with_weather_data(|data| *data = pumpkin_core::world::weather::WeatherData::default());
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            pumpkin_core::world::weather::Weather::new();
+        world
+            .with_weather_data(|data| *data = pumpkin_core::world::weather::WeatherData::default());
         server.tick_rate_manager.set_externally_stepped(true);
         let source = pumpkin_core::command::CommandSender::Console.into_source(&server);
         println!("\u{1}READY");
@@ -72,7 +86,10 @@ pub fn run(args: &[String]) {
                     let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
                     for dx in -1..=1 {
                         for dz in -1..=1 {
-                            world.level.get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ()).await;
+                            world
+                                .level
+                                .get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ())
+                                .await;
                         }
                     }
                 }
@@ -82,7 +99,13 @@ pub fn run(args: &[String]) {
                     for w in server.worlds.load().iter() {
                         w.entity_tracker.flush_pending_data();
                     }
-                    idle_passes(&server, std::env::var("PARITY_IDLE_CMD").ok().and_then(|v| v.parse().ok()).unwrap_or(1));
+                    idle_passes(
+                        &server,
+                        std::env::var("PARITY_IDLE_CMD")
+                            .ok()
+                            .and_then(|v| v.parse().ok())
+                            .unwrap_or(1),
+                    );
                 }
                 "tick" => {
                     for _ in 0..rest.parse::<u32>().unwrap() {
@@ -90,7 +113,13 @@ pub fn run(args: &[String]) {
                         tokio::task::block_in_place(|| s.tick());
                         // vanilla's frozen server loop keeps running `ServerEntity.sendChanges` between steps (idle pass):
                         // the stepped tick's entity changes reach the bots before the next step
-                        idle_passes(&server, std::env::var("PARITY_IDLE_AFTER").ok().and_then(|v| v.parse().ok()).unwrap_or(1));
+                        idle_passes(
+                            &server,
+                            std::env::var("PARITY_IDLE_AFTER")
+                                .ok()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(1),
+                        );
                         tokio::time::sleep(std::time::Duration::from_millis(4)).await;
                     }
                 }
@@ -119,7 +148,9 @@ pub fn run(args: &[String]) {
                     let id: i32 = rest.parse().unwrap();
                     for w in server.worlds.load().iter() {
                         for p in w.players.load().iter() {
-                            p.try_send_client_packet(&pumpkin_protocol::java::client::play::CPlayPing::new(id));
+                            p.try_send_client_packet(
+                                &pumpkin_protocol::java::client::play::CPlayPing::new(id),
+                            );
                             println!("G\t{}", p.gameprofile.name);
                         }
                     }
@@ -127,7 +158,12 @@ pub fn run(args: &[String]) {
                 "players" => {
                     for w in server.worlds.load().iter() {
                         for p in w.players.load().iter() {
-                            println!("P\t{}\t{:032x}\t{}", p.gameprofile.name, p.gameprofile.id.as_u128(), p.entity_id());
+                            println!(
+                                "P\t{}\t{:032x}\t{}",
+                                p.gameprofile.name,
+                                p.gameprofile.id.as_u128(),
+                                p.entity_id()
+                            );
                         }
                     }
                 }
@@ -136,19 +172,26 @@ pub fn run(args: &[String]) {
                     let label = parts.next().unwrap_or("");
                     let mut out = String::new();
                     for u in parts.filter(|u| !u.is_empty()) {
-                        let Ok(id) = uuid::Uuid::parse_str(u) else { continue };
+                        let Ok(id) = uuid::Uuid::parse_str(u) else {
+                            continue;
+                        };
                         let mut nbt = NbtCompound::new();
                         // every dimension: a player or entity that left the overworld is still queried (`data get entity`)
                         let worlds = server.worlds.load();
                         // vanilla `level.getEntity(uuid)`: a dead player removed from its level (D80) is not found
-                        let eid = if let Some(p) = worlds.iter().find_map(|w| w.get_player_by_uuid(id)) {
-                            if p.removed_from_level.load(std::sync::atomic::Ordering::Relaxed) {
+                        let eid = if let Some(p) =
+                            worlds.iter().find_map(|w| w.get_player_by_uuid(id))
+                        {
+                            if p.removed_from_level
+                                .load(std::sync::atomic::Ordering::Relaxed)
+                            {
                                 continue;
                             }
                             use pumpkin_core::entity::EntityBase;
                             p.write_nbt(&mut nbt);
                             p.entity_id()
-                        } else if let Some(e) = worlds.iter().find_map(|w| w.get_entity_by_uuid(id)) {
+                        } else if let Some(e) = worlds.iter().find_map(|w| w.get_entity_by_uuid(id))
+                        {
                             e.write_nbt(&mut nbt);
                             e.get_entity().entity_id
                         } else {

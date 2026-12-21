@@ -1,7 +1,7 @@
 //! Generate a rectangle of chunks with a real in-process Pumpkin `Server` (so the production
-//! `WorldPortal`, block placement rules etc. are used) on top of a vanilla-layout world folder.
+//! `WorldPortal`, block placement rules etc.
 //!
-//! `pumpkin-parity worldgen <world-root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>`
+//! Are used) on top of a vanilla-layout world folder, `pumpkin-parity worldgen <world-root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>`
 //! The world root must contain the vanilla `level.dat` copied from the oracle run, so both engines
 //! share the seed and generator settings. Region files are written under `dimensions/<ns>/<name>/region`.
 use pumpkin_config::chunk::{AnvilChunkConfig, ChunkCompression, ChunkConfig, Compression};
@@ -18,6 +18,20 @@ pub fn dimension_of(name: &str) -> Dimension {
         "the_end" => Dimension::THE_END,
         d => panic!("dimension {d}"),
     }
+}
+
+/// The level `name`: a built-in one or (with a namespace) a data pack dimension.
+pub fn world_of(server: &Server, name: &str) -> std::sync::Arc<pumpkin_core::world::World> {
+    if !name.contains(':') {
+        return server.get_world_from_dimension(&dimension_of(name));
+    }
+    server
+        .worlds
+        .load()
+        .iter()
+        .find(|world| world.dimension.minecraft_name == name)
+        .unwrap_or_else(|| panic!("no level {name}"))
+        .clone()
 }
 
 /// Boot a real in-process Pumpkin server on the world folder `root` (anvil + zlib storage).
@@ -40,16 +54,24 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         adv.networking.java.online_mode = false;
         adv.networking.java.encryption = false;
         // The vanilla oracle runs with view-distance/simulation-distance 4 (live_lib.VanillaDriver); match it.
-        let vd: u8 = std::env::var("PARITY_VD").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
-        adv.networking.java.view_distance = std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
-        adv.networking.java.simulation_distance = std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
+        let vd: u8 = std::env::var("PARITY_VD")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(4);
+        adv.networking.java.view_distance =
+            std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
+        adv.networking.java.simulation_distance =
+            std::num::NonZero::new(vd).unwrap_or(std::num::NonZero::<u8>::MIN);
         // live harness knobs (live_lib `PUMPKIN_ENV`): status and resource pack configuration of the vanilla `server.properties` counterparts
         if let Ok(v) = std::env::var("PARITY_MOTD") {
             adv.networking.java.motd = v;
         }
         // a harness group holds up to 48 bots (live_lib `full`): Pumpkin's own default of 20 players would refuse them with `server_full`
         adv.networking.java.max_players = 200;
-        if let Some(v) = std::env::var("PARITY_MAX_PLAYERS").ok().and_then(|v| v.parse().ok()) {
+        if let Some(v) = std::env::var("PARITY_MAX_PLAYERS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+        {
             adv.networking.java.max_players = v;
         }
         if let Ok(v) = std::env::var("PARITY_RESOURCE_PACK") {
@@ -68,25 +90,45 @@ pub async fn boot(root: &std::path::Path) -> std::sync::Arc<Server> {
         adv.advancement.save_advancements = true; // vanilla saves them on leave: rejoin scenarios (m3_player_files) read them back
         adv.update_checker.enabled = false;
         // harness switch for the optional second decoration pass (`world.decoration_passes`)
-        adv.world.decoration_passes = std::env::var("PARITY_DECORATION_PASSES").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+        adv.world.decoration_passes = std::env::var("PARITY_DECORATION_PASSES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1);
         adv.world.chunk = ChunkConfig::Anvil(AnvilChunkConfig {
-            compression: ChunkCompression { algorithm: Compression::ZLib, level: 6 },
+            compression: ChunkCompression {
+                algorithm: Compression::ZLib,
+                level: 6,
+            },
         });
-        Server::new(basic, adv, TelemetryConfig::default(), VanillaData::default(), Vec::new())
-            .await
-            .expect("server")
+        Server::new(
+            basic,
+            adv,
+            TelemetryConfig::default(),
+            VanillaData::default(),
+            Vec::new(),
+        )
+        .await
+        .expect("server")
     }
 }
 
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
-    let dimension = dimension_of(&args[2]);
-    let n: Vec<i32> = args[3..7].iter().map(|v| v.parse().expect("chunk coord")).collect();
-    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let name = args[2].clone();
+    let n: Vec<i32> = args[3..7]
+        .iter()
+        .map(|v| v.parse().expect("chunk coord"))
+        .collect();
+    let _ = rayon::ThreadPoolBuilder::new()
+        .thread_name(|i| format!("Rayon-Parity-{i}"))
+        .build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     rt.block_on(async {
         let server = boot(&root).await;
-        let world = server.get_world_from_dimension(&dimension);
+        let world = world_of(&server, &name);
         // PARITY_GEN_ORDER selects how the rectangle is requested (vanilla feature generation across chunk
         // borders is scheduling dependent, so the harness probes order sensitivity on the Pumpkin side too):
         //   par: all chunks at once; fwd (default, closest to what the vanilla server produces)/rev: one chunk at a
@@ -125,7 +167,10 @@ pub fn run(args: &[String]) {
             }
         } else {
             for (cx, cz) in order {
-                world.level.get_or_fetch_chunk(Vector2::new(cx, cz), |_| ()).await;
+                world
+                    .level
+                    .get_or_fetch_chunk(Vector2::new(cx, cz), |_| ())
+                    .await;
             }
         }
         server.save_all().await.expect("save");

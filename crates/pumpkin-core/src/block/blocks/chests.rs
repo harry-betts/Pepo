@@ -198,6 +198,10 @@ fn get_chest_comparator_output(args: &GetComparatorOutputArgs<'_>) -> Option<u8>
 
 /// Vanilla `DoubleBlockCombiner.combineWithNeigbour`: the neighbour of the chest (`props`) at `pos` towards `direction` is its other
 /// half when it is the same block, not single, of the other type, facing the same way, and has a block entity.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 pub(crate) fn is_double_chest_partner(
     world: &World,
     block: &Block,
@@ -239,7 +243,13 @@ fn get_chest_screen_handler_factory(
 
     // Vanilla `DoubleBlockCombiner.combineWithNeigbour`: a half whose neighbour is no valid partner is a single chest.
     let connected_towards = connected_towards.filter(|direction| {
-        is_double_chest_partner(args.world, args.block, args.position, &chest_props, *direction)
+        is_double_chest_partner(
+            args.world,
+            args.block,
+            args.position,
+            &chest_props,
+            *direction,
+        )
     });
 
     let first_inventory = first_chest.clone().and_then(BlockEntity::get_inventory)?;

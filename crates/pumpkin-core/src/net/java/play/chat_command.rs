@@ -104,6 +104,7 @@ impl JavaClient {
 
     /// Vanilla `collectSignedArguments`: the last seen update, then each signable argument of the parsed command against its
     /// signature (the chain advances once per argument, whether or not the command later succeeds).
+    #[expect(clippy::unused_self, reason = "the signature matches its siblings")]
     fn verify_signed_command(
         &self,
         player: &Arc<Player>,

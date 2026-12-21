@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use pumpkin_data::{Block, BlockState, Mirror, Rotation};
 use pumpkin_util::{
-    math::{block_box::BlockBox, position::BlockPos, vector3::Vector3},
+    math::{block_box::BlockBox, vector3::Vector3},
     random::{RandomGenerator, RandomImpl, hash_block_pos, legacy_rand::LegacyRand},
 };
 
@@ -244,9 +244,10 @@ impl IglooPiece {
                     break;
                 };
                 // vanilla seeds every processor call with `Mth.getSeed(pos)` (`RuleProcessor`, `settings.getRandom(pos)`)
-                let mut block_rng = LegacyRand::from_seed(
-                    hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64,
-                );
+                let mut block_rng =
+                    LegacyRand::from_seed(
+                        hash_block_pos(world_pos.x, world_pos.y, world_pos.z) as u64
+                    );
                 processed_state = processor.process_with_context(
                     chunk,
                     world_pos,

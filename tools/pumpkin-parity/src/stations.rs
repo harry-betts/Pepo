@@ -28,17 +28,26 @@ pub(crate) fn view(s: &ItemStack) -> Value {
         return Value::Null;
     }
     let mut o = serde_json::Map::new();
-    o.insert("id".into(), json!(format!("minecraft:{}", s.item.registry_key)));
+    o.insert(
+        "id".into(),
+        json!(format!("minecraft:{}", s.item.registry_key)),
+    );
     o.insert("n".into(), json!(s.item_count));
     o.insert("dmg".into(), json!(s.get_damage()));
     o.insert("rc".into(), json!(s.get_repair_cost()));
     o.insert(
         "ench".into(),
-        levels(s.get_data_component::<EnchantmentsImpl>().map(|e| e.enchantment.to_vec())),
+        levels(
+            s.get_data_component::<EnchantmentsImpl>()
+                .map(|e| e.enchantment.to_vec()),
+        ),
     );
     o.insert(
         "stored".into(),
-        levels(s.get_data_component::<StoredEnchantmentsImpl>().map(|e| e.enchantment.to_vec())),
+        levels(
+            s.get_data_component::<StoredEnchantmentsImpl>()
+                .map(|e| e.enchantment.to_vec()),
+        ),
     );
     if let Some(t) = s.get_data_component::<pumpkin_data::data_component_impl::TrimImpl>() {
         let ns = |tag: &pumpkin_nbt::tag::NbtTag| {
@@ -46,16 +55,37 @@ pub(crate) fn view(s: &ItemStack) -> Value {
                 pumpkin_nbt::tag::NbtTag::String(v) => v.to_string(),
                 _ => String::new(),
             };
-            if v.contains(':') { v } else { format!("minecraft:{v}") }
+            if v.contains(':') {
+                v
+            } else {
+                format!("minecraft:{v}")
+            }
         };
-        o.insert("trim".into(), json!({"material": ns(&t.material), "pattern": ns(&t.pattern)}));
+        o.insert(
+            "trim".into(),
+            json!({"material": ns(&t.material), "pattern": ns(&t.pattern)}),
+        );
     }
     if let Some(b) = s.get_data_component::<pumpkin_data::data_component_impl::BannerPatternsImpl>()
         && !b.layers.is_empty()
     {
         const COLORS: [&str; 16] = [
-            "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
-            "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black",
+            "white",
+            "orange",
+            "magenta",
+            "light_blue",
+            "yellow",
+            "lime",
+            "pink",
+            "gray",
+            "light_gray",
+            "cyan",
+            "purple",
+            "blue",
+            "brown",
+            "green",
+            "red",
+            "black",
         ];
         o.insert(
             "banner".into(),
@@ -63,7 +93,11 @@ pub(crate) fn view(s: &ItemStack) -> Value {
                 b.layers
                     .iter()
                     .map(|l| {
-                        let p = if l.pattern.contains(':') { l.pattern.clone() } else { format!("minecraft:{}", l.pattern) };
+                        let p = if l.pattern.contains(':') {
+                            l.pattern.clone()
+                        } else {
+                            format!("minecraft:{}", l.pattern)
+                        };
                         json!([p, COLORS[l.color.id() as usize]])
                     })
                     .collect(),
@@ -113,13 +147,42 @@ impl pumpkin_inventory::screen_handler::InventoryPlayer for AnvilPlayer {
     fn get_inventory(&self) -> Arc<PlayerInventory> {
         self.inventory.clone()
     }
-    fn enqueue_inventory_packet(&self, _p: &pumpkin_protocol::java::client::play::CSetContainerContent, _w: Option<pumpkin_data::screen::WindowType>) {}
-    fn enqueue_slot_packet(&self, _p: &pumpkin_protocol::java::client::play::CSetContainerSlot, _w: Option<pumpkin_data::screen::WindowType>, _t: usize) {}
+    fn enqueue_inventory_packet(
+        &self,
+        _p: &pumpkin_protocol::java::client::play::CSetContainerContent,
+        _w: Option<pumpkin_data::screen::WindowType>,
+    ) {
+    }
+    fn enqueue_slot_packet(
+        &self,
+        _p: &pumpkin_protocol::java::client::play::CSetContainerSlot,
+        _w: Option<pumpkin_data::screen::WindowType>,
+        _t: usize,
+    ) {
+    }
     fn enqueue_cursor_packet(&self, _p: &pumpkin_protocol::java::client::play::CSetCursorItem) {}
-    fn enqueue_property_packet(&self, _p: &pumpkin_protocol::java::client::play::CSetContainerProperty, _w: Option<pumpkin_data::screen::WindowType>) {}
-    fn enqueue_slot_set_packet(&self, _p: &pumpkin_protocol::java::client::play::CSetPlayerInventory) {}
-    fn enqueue_set_held_item_packet(&self, _p: &pumpkin_protocol::java::client::play::CSetSelectedSlot) {}
-    fn enqueue_equipment_change(&self, _slot: &pumpkin_data::data_component_impl::EquipmentSlot, _stack: &ItemStack) {}
+    fn enqueue_property_packet(
+        &self,
+        _p: &pumpkin_protocol::java::client::play::CSetContainerProperty,
+        _w: Option<pumpkin_data::screen::WindowType>,
+    ) {
+    }
+    fn enqueue_slot_set_packet(
+        &self,
+        _p: &pumpkin_protocol::java::client::play::CSetPlayerInventory,
+    ) {
+    }
+    fn enqueue_set_held_item_packet(
+        &self,
+        _p: &pumpkin_protocol::java::client::play::CSetSelectedSlot,
+    ) {
+    }
+    fn enqueue_equipment_change(
+        &self,
+        _slot: &pumpkin_data::data_component_impl::EquipmentSlot,
+        _stack: &ItemStack,
+    ) {
+    }
     fn award_experience(&self, _amount: i32) {}
     fn increment_stat(&self, _c: pumpkin_data::statistic::StatisticCategory, _id: i32, _a: i32) {}
     fn play_block_sound(&self, _s: pumpkin_data::sound::Sound, _p: f32) {}
@@ -149,7 +212,10 @@ fn anvil_snap(handler: &AnvilScreenHandler, p: &AnvilPlayer) -> Value {
         "ren": handler.only_renaming.load(Ordering::Relaxed),
     });
     // repair_item_count_cost is only meaningful while a result exists (see AnvilOracle.snap)
-    if handler.get_behaviour().slots[2].get_cloned_stack().is_empty() {
+    if handler.get_behaviour().slots[2]
+        .get_cloned_stack()
+        .is_empty()
+    {
         r.as_object_mut().unwrap().remove("rep");
     }
     r
@@ -183,7 +249,8 @@ fn anvil_take(c: &Value) -> Value {
                 step.insert("set".into(), json!(r));
             }
             "put" => {
-                handler.get_behaviour().slots[k[1].as_u64().unwrap() as usize].set_stack(stack_from_json(&k[2]));
+                handler.get_behaviour().slots[k[1].as_u64().unwrap() as usize]
+                    .set_stack(stack_from_json(&k[2]));
                 handler.create_result(p.creative);
             }
             "carry" => {
@@ -200,7 +267,12 @@ fn anvil_take(c: &Value) -> Value {
                     "CLONE" => pumpkin_protocol::java::server::play::SlotActionType::Clone,
                     other => panic!("click type {other}"),
                 };
-                handler.on_slot_click(k[1].as_i64().unwrap() as i32, k[2].as_i64().unwrap() as i32, t, &p);
+                handler.on_slot_click(
+                    k[1].as_i64().unwrap() as i32,
+                    k[2].as_i64().unwrap() as i32,
+                    t,
+                    &p,
+                );
             }
         }
         let mut sn = anvil_snap(&handler, &p);
@@ -248,7 +320,10 @@ pub fn anvil(corpus: &str, out: &mut impl Write) {
                 anvil_reorder(&mut add, perm);
                 outcomes.insert(anvil_single(&inv, &c, add).to_string());
             });
-            let arr: Vec<Value> = outcomes.iter().map(|s| serde_json::from_str(s).unwrap()).collect();
+            let arr: Vec<Value> = outcomes
+                .iter()
+                .map(|s| serde_json::from_str(s).unwrap())
+                .collect();
             writeln!(out, "{}", Value::Array(arr)).unwrap();
             continue;
         }
@@ -311,7 +386,11 @@ pub fn grindstone(corpus: &str, out: &mut impl Write) {
         for _ in 0..16 {
             use pumpkin_util::random::RandomImpl;
             let v = G::experience_amount_from_sum(xp, |b| rng.next_bounded_i32(b));
-            let ok = if xp > 0 { v >= half && v <= 2 * half - 1 } else { v == 0 };
+            let ok = if xp > 0 {
+                v >= half && v < 2 * half
+            } else {
+                v == 0
+            };
             assert!(ok, "experience out of range for {line}");
         }
         let r = json!({"r": view(&res), "xp": xp});
@@ -335,8 +414,10 @@ pub fn stonecutter(corpus: &str, out: &mut impl Write) {
             writeln!(out, "[]").unwrap();
             continue;
         }
-        let item = pumpkin_data::item::Item::from_registry_key(line.strip_prefix("minecraft:").unwrap_or(line))
-            .unwrap_or_else(|| panic!("unknown item {line}"));
+        let item = pumpkin_data::item::Item::from_registry_key(
+            line.strip_prefix("minecraft:").unwrap_or(line),
+        )
+        .unwrap_or_else(|| panic!("unknown item {line}"));
         let stack = ItemStack::new(1, item);
         let offered: Vec<String> = handler
             .get_available_recipes(&stack)
@@ -357,9 +438,15 @@ pub fn smithing(corpus: &str, out: &mut impl Write) {
         }
         let c: Value = serde_json::from_str(line).unwrap();
         let handler = S::new(1, &inv, None);
-        handler.input_inventory.set_stack(0, stack_from_json(&c["t"]));
-        handler.input_inventory.set_stack(1, stack_from_json(&c["b"]));
-        handler.input_inventory.set_stack(2, stack_from_json(&c["a"]));
+        handler
+            .input_inventory
+            .set_stack(0, stack_from_json(&c["t"]));
+        handler
+            .input_inventory
+            .set_stack(1, stack_from_json(&c["b"]));
+        handler
+            .input_inventory
+            .set_stack(2, stack_from_json(&c["a"]));
         handler.update_output();
         writeln!(out, "{}", view(&handler.output_inventory.get_stack(0))).unwrap();
     }
@@ -367,5 +454,5 @@ pub fn smithing(corpus: &str, out: &mut impl Write) {
 
 #[allow(dead_code)]
 fn _keep(_: &ItemStack) -> Value {
-    stack_to_json(&ItemStack::EMPTY)
+    stack_to_json(ItemStack::EMPTY)
 }

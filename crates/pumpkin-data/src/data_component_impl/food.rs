@@ -451,7 +451,9 @@ impl UseEffectsImpl {
         Some(Self {
             can_sprint: compound.get_bool("can_sprint").unwrap_or(false),
             interact_vibrations: compound.get_bool("interact_vibrations").unwrap_or(true),
-            speed_multiplier: compound.get_numeric_float("speed_multiplier").unwrap_or(0.2),
+            speed_multiplier: compound
+                .get_numeric_float("speed_multiplier")
+                .unwrap_or(0.2),
         })
     }
 }
@@ -480,7 +482,9 @@ impl UseRemainderImpl {
     pub fn read_data(data: &NbtTag) -> Option<Self> {
         let remainder = match data {
             NbtTag::String(s) => Some(Cow::Owned(super::namespaced_id(s))),
-            NbtTag::Compound(c) => c.get_string("id").map(|s| Cow::Owned(super::namespaced_id(s))),
+            NbtTag::Compound(c) => c
+                .get_string("id")
+                .map(|s| Cow::Owned(super::namespaced_id(s))),
             _ => None,
         };
         Some(Self { remainder })
@@ -662,7 +666,10 @@ impl DataComponentImpl for PotionContentsImpl {
         let mut compound = NbtCompound::new();
         if let Some(potion_id) = self.potion_id {
             // vanilla stores the potion as its registry key
-            match u8::try_from(potion_id).ok().and_then(crate::potion::Potion::from_id) {
+            match u8::try_from(potion_id)
+                .ok()
+                .and_then(crate::potion::Potion::from_id)
+            {
                 Some(potion) => compound.put_string("potion", format!("minecraft:{}", potion.name)),
                 None => compound.put_int("potion", potion_id),
             }

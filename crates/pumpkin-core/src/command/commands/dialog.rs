@@ -89,14 +89,20 @@ fn drop_default_fields_in(compound: &mut pumpkin_nbt::compound::NbtCompound, opt
     use pumpkin_nbt::tag::NbtTag;
     // The codec writes every registry key (`type`, an item or action `id`) with its namespace, so a bare `run_command` becomes
     // `minecraft:run_command` on the wire.
-    let keys: &[&str] = if option_entry { &["type"] } else { &["type", "id"] };
+    let keys: &[&str] = if option_entry {
+        &["type"]
+    } else {
+        &["type", "id"]
+    };
     for &key in keys {
         if let Some(value) = compound.get_string(key)
             && !value.is_empty()
             && !value.contains(':')
-            && value
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-' | b'.' | b'/'))
+            && value.bytes().all(|b| {
+                b.is_ascii_lowercase()
+                    || b.is_ascii_digit()
+                    || matches!(b, b'_' | b'-' | b'.' | b'/')
+            })
         {
             let namespaced = format!("minecraft:{value}");
             compound.put_string(key, namespaced);
@@ -114,10 +120,8 @@ fn drop_default_fields_in(compound: &mut pumpkin_nbt::compound::NbtCompound, opt
             | "minecraft:number_range"
             | "minecraft:single_option"
             | "minecraft:plain_message",
-        ) => {
-            if compound.get("width").is_some_and(|t| tag_is(t, 200.0)) {
-                compound.child_tags.remove("width");
-            }
+        ) if compound.get("width").is_some_and(|t| tag_is(t, 200.0)) => {
+            compound.child_tags.remove("width");
         }
         _ => {}
     }

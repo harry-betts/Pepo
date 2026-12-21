@@ -14,9 +14,15 @@ pub enum HeightProvider {
 }
 
 impl HeightProvider {
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+    pub fn get(
+        &self,
+        random: &mut RandomGenerator,
+        min_y: i16,
+        height: u16,
+        sea_level: i32,
+    ) -> i32 {
         match self {
-            Self::Constant(value) => value.resolve_y(min_y as i16, height, sea_level),
+            Self::Constant(value) => value.resolve_y(min_y, height, sea_level),
             Self::Uniform(provider) => provider.get(random, min_y, height, sea_level),
             Self::Trapezoid(provider) => provider.get(random, min_y, height, sea_level),
             Self::VeryBiasedToBottom(provider) => provider.get(random, min_y, height, sea_level),
@@ -31,13 +37,15 @@ pub struct VeryBiasedToBottomHeightProvider {
 }
 
 impl VeryBiasedToBottomHeightProvider {
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
-        let min = self
-            .min_inclusive
-            .resolve_y(min_y as i16, height, sea_level);
-        let max = self
-            .max_inclusive
-            .resolve_y(min_y as i16, height, sea_level);
+    pub fn get(
+        &self,
+        random: &mut RandomGenerator,
+        min_y: i16,
+        height: u16,
+        sea_level: i32,
+    ) -> i32 {
+        let min = self.min_inclusive.resolve_y(min_y, height, sea_level);
+        let max = self.max_inclusive.resolve_y(min_y, height, sea_level);
         let inner = self.inner.map_or(1, std::num::NonZero::get) as i32;
 
         if max - min - inner < 0 {
@@ -57,13 +65,15 @@ pub struct UniformHeightProvider {
 }
 
 impl UniformHeightProvider {
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
-        let min = self
-            .min_inclusive
-            .resolve_y(min_y as i16, height, sea_level);
-        let max = self
-            .max_inclusive
-            .resolve_y(min_y as i16, height, sea_level);
+    pub fn get(
+        &self,
+        random: &mut RandomGenerator,
+        min_y: i16,
+        height: u16,
+        sea_level: i32,
+    ) -> i32 {
+        let min = self.min_inclusive.resolve_y(min_y, height, sea_level);
+        let max = self.max_inclusive.resolve_y(min_y, height, sea_level);
 
         if min > max {
             // Vanilla `UniformHeight.sample` also returns the minimum for an empty range: the anchors resolve against
@@ -82,14 +92,16 @@ pub struct TrapezoidHeightProvider {
 }
 
 impl TrapezoidHeightProvider {
-    pub fn get(&self, random: &mut RandomGenerator, min_y: i8, height: u16, sea_level: i32) -> i32 {
+    pub fn get(
+        &self,
+        random: &mut RandomGenerator,
+        min_y: i16,
+        height: u16,
+        sea_level: i32,
+    ) -> i32 {
         let plateau = self.plateau.unwrap_or(0);
-        let i = self
-            .min_inclusive
-            .resolve_y(min_y as i16, height, sea_level);
-        let j = self
-            .max_inclusive
-            .resolve_y(min_y as i16, height, sea_level);
+        let i = self.min_inclusive.resolve_y(min_y, height, sea_level);
+        let j = self.max_inclusive.resolve_y(min_y, height, sea_level);
 
         if i > j {
             warn!("Empty height range");

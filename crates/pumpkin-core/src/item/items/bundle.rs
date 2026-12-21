@@ -79,7 +79,7 @@ impl ItemBehaviour for BundleItem {
             {
                 use pumpkin_inventory::screen_handler::InventoryPlayer;
                 player.play_sound_to_others(Sound::ItemBundleRemoveOne, 0.8, 0.8, 0.4);
-            }
+            };
             let block_pos = pumpkin_util::math::position::BlockPos::floored_v(player.position());
             let position = pumpkin_util::math::vector3::Vector3::new(
                 f64::from(block_pos.0.x) + 0.5,
@@ -87,7 +87,7 @@ impl ItemBehaviour for BundleItem {
                 f64::from(block_pos.0.z) + 0.5,
             );
             player.world().play_sound_raw_expect(
-                &player,
+                player,
                 Sound::ItemBundleDropContents as u16,
                 SoundCategory::Players,
                 &position,
@@ -98,7 +98,9 @@ impl ItemBehaviour for BundleItem {
                 .get_data_component::<BundleContentsImpl>()
                 .is_some_and(|contents| contents.items.is_empty());
             if emptied {
-                held.reset_data_component(pumpkin_data::data_component::DataComponent::BundleContents);
+                held.reset_data_component(
+                    pumpkin_data::data_component::DataComponent::BundleContents,
+                );
             }
             let updated_bundle = held.clone();
 

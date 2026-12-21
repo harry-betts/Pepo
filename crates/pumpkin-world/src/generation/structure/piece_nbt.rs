@@ -18,9 +18,7 @@ use crate::generation::structure::{
         desert_pyramid::DesertPyramidPiece,
         end_city::EndCityTemplatePiece,
         igloo::IglooPiece,
-        jigsaw::{
-            JigsawProjection, PoolElementKind, PoolElementStructurePiece, ProcessorListRef,
-        },
+        jigsaw::{JigsawProjection, PoolElementKind, PoolElementStructurePiece, ProcessorListRef},
         jigsaw_placement::LiquidSettings,
         jungle_temple::JungleTemplePiece,
         mansion::MansionTemplatePiece,
@@ -210,8 +208,14 @@ fn base_tag(piece: &StructurePiece) -> NbtCompound {
 fn scattered(tag: &mut NbtCompound, piece: &StructurePiece, h_pos: i32) {
     let bounds = &piece.bounding_box;
     // vanilla keeps the width / height / depth of the first box; the box only moves vertically
-    let along_x = matches!(piece.facing, Some(BlockDirection::North | BlockDirection::South) | None);
-    let (size_x, size_z) = (bounds.max.x - bounds.min.x + 1, bounds.max.z - bounds.min.z + 1);
+    let along_x = matches!(
+        piece.facing,
+        Some(BlockDirection::North | BlockDirection::South) | None
+    );
+    let (size_x, size_z) = (
+        bounds.max.x - bounds.min.x + 1,
+        bounds.max.z - bounds.min.z + 1,
+    );
     tag.put_int("Width", if along_x { size_x } else { size_z });
     tag.put_int("Height", bounds.max.y - bounds.min.y + 1);
     tag.put_int("Depth", if along_x { size_z } else { size_x });
@@ -291,10 +295,16 @@ fn jigsaw(piece: &PoolElementStructurePiece, tag: &mut NbtCompound) {
     // The placement grows the free-space box of a child by the expansion hack (`expand_to`), and the piece keeps that box;
     // vanilla's piece box is the template box (`StructurePoolElement.getBoundingBox`), which is what a chunk written by
     // vanilla holds, so the saved box ends at the template's top.
-    if matches!(piece.element.kind, PoolElementKind::Single { .. } | PoolElementKind::List(_)) {
+    if matches!(
+        piece.element.kind,
+        PoolElementKind::Single { .. } | PoolElementKind::List(_)
+    ) {
         let natural = piece.element.get_bounding_box(piece.pos, piece.rotation);
         let mut saved = piece.piece.bounding_box;
-        saved.max.y = saved.max.y.min(saved.min.y + (natural.max.y - natural.min.y));
+        saved.max.y = saved
+            .max
+            .y
+            .min(saved.min.y + (natural.max.y - natural.min.y));
         tag.put("BB", box_tag(&saved));
     }
     tag.put_int("PosX", piece.pos.0.x);
@@ -374,13 +384,13 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         let _ = p;
     } else if let Some(p) = is!(DesertPyramidPiece) {
         scattered(&mut tag, &p.piece, p.h_pos);
-        for (i, placed) in p.has_placed_chest.iter().enumerate() {
+        for (i, placed) in p.saved_chest.iter().enumerate() {
             tag.put_bool(&format!("hasPlacedChest{i}"), *placed);
         }
     } else if let Some(p) = is!(JungleTemplePiece) {
         scattered(&mut tag, &p.piece, p.h_pos);
-        tag.put_bool("placedMainChest", p.placed_main_chest);
-        tag.put_bool("placedHiddenChest", p.placed_hidden_chest);
+        tag.put_bool("placedMainChest", p.saved_main_chest);
+        tag.put_bool("placedHiddenChest", p.saved_hidden_chest);
         tag.put_bool("placedTrap1", p.placed_trap_1);
         tag.put_bool("placedTrap2", p.placed_trap_2);
     } else if let Some(p) = is!(SwampHutPiece) {
@@ -395,33 +405,61 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         template(
             &mut tag,
             &namespaced(&p.template_name),
-            (p.template_position.x, p.template_position.y, p.template_position.z),
+            (
+                p.template_position.x,
+                p.template_position.y,
+                p.template_position.z,
+            ),
         );
-        tag.put_string("Rot", rotation_name(p.place_settings.get_rotation()).to_owned());
+        tag.put_string(
+            "Rot",
+            rotation_name(p.place_settings.get_rotation()).to_owned(),
+        );
     } else if let Some(p) = is!(NetherFossilPiece) {
         template(
             &mut tag,
             &namespaced(&p.template_name),
-            (p.template_position.x, p.template_position.y, p.template_position.z),
+            (
+                p.template_position.x,
+                p.template_position.y,
+                p.template_position.z,
+            ),
         );
-        tag.put_string("Rot", rotation_name(p.place_settings.get_rotation()).to_owned());
+        tag.put_string(
+            "Rot",
+            rotation_name(p.place_settings.get_rotation()).to_owned(),
+        );
     } else if let Some(p) = is!(OceanRuinPiece) {
         template(
             &mut tag,
             &namespaced(&p.template_name),
-            (p.template_position.x, p.template_position.y, p.template_position.z),
+            (
+                p.template_position.x,
+                p.template_position.y,
+                p.template_position.z,
+            ),
         );
         tag.put_string("Rot", rotation_name(p.rotation).to_owned());
         tag.put_float("Integrity", p.integrity);
-        tag.put_string("BiomeType", if p.is_warm { "WARM" } else { "COLD" }.to_owned());
+        tag.put_string(
+            "BiomeType",
+            if p.is_warm { "WARM" } else { "COLD" }.to_owned(),
+        );
         tag.put_bool("IsLarge", p.is_large);
     } else if let Some(p) = is!(RuinedPortalPiece) {
         template(
             &mut tag,
             &namespaced(&p.template_name),
-            (p.template_position.x, p.template_position.y, p.template_position.z),
+            (
+                p.template_position.x,
+                p.template_position.y,
+                p.template_position.z,
+            ),
         );
-        tag.put_string("Rotation", rotation_name(p.place_settings.get_rotation()).to_owned());
+        tag.put_string(
+            "Rotation",
+            rotation_name(p.place_settings.get_rotation()).to_owned(),
+        );
         tag.put_string("Mirror", mirror_name(p.place_settings.mirror).to_owned());
         tag.put_string(
             "VerticalPlacement",
@@ -433,13 +471,20 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         properties.put_bool("air_pocket", p.properties.air_pocket);
         properties.put_bool("overgrown", p.properties.overgrown);
         properties.put_bool("vines", p.properties.vines);
-        properties.put_bool("replace_with_blackstone", p.properties.replace_with_blackstone);
+        properties.put_bool(
+            "replace_with_blackstone",
+            p.properties.replace_with_blackstone,
+        );
         tag.put_compound("Properties", properties);
     } else if let Some(p) = is!(ShipwreckPiece) {
         template(
             &mut tag,
             &namespaced(p.template.name.as_deref().unwrap_or_default()),
-            (p.template_position.x, p.template_position.y, p.template_position.z),
+            (
+                p.template_position.x,
+                p.template_position.y,
+                p.template_position.z,
+            ),
         );
         tag.put_string("Rot", rotation_name(p.rotation).to_owned());
         tag.put_bool("isBeached", p.is_beached);
@@ -460,9 +505,16 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         template(
             &mut tag,
             &namespaced(&p.template_name),
-            (p.template_position.x, p.template_position.y, p.template_position.z),
+            (
+                p.template_position.x,
+                p.template_position.y,
+                p.template_position.z,
+            ),
         );
-        tag.put_string("Rot", rotation_name(p.place_settings.get_rotation()).to_owned());
+        tag.put_string(
+            "Rot",
+            rotation_name(p.place_settings.get_rotation()).to_owned(),
+        );
     } else if let Some(p) = is!(PoolElementStructurePiece) {
         jigsaw(p, &mut tag);
     } else if let Some(p) = is!(MonumentBuilding) {
@@ -473,10 +525,7 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
             .child_entrance_boxes
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        tag.put_list(
-            "Entrances",
-            entrances.iter().map(box_tag).collect(),
-        );
+        tag.put_list("Entrances", entrances.iter().map(box_tag).collect());
     } else if let Some(p) = is!(MineShaftCorridor) {
         shaft_type(&mut tag, p.shaft_type);
         tag.put_bool("hr", p.has_rails);
@@ -494,11 +543,11 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
     } else if let Some(p) = is!(BridgeEndPiece) {
         tag.put_int("Seed", p.seed);
     } else if let Some(p) = is!(CorridorLeftTurnPiece) {
-        tag.put_bool("Chest", p.contains_chest);
+        tag.put_bool("Chest", p.saved_needs_chest);
     } else if let Some(p) = is!(CorridorRightTurnPiece) {
-        tag.put_bool("Chest", p.contains_chest);
+        tag.put_bool("Chest", p.saved_needs_chest);
     } else if let Some(p) = is!(BridgePlatformPiece) {
-        tag.put_bool("Mob", p.has_blaze_spawner);
+        tag.put_bool("Mob", p.saved_spawner);
     } else if is!(BridgeCrossingPiece).is_some()
         || is!(BridgePiece).is_some()
         || is!(BridgeSmallCrossingPiece).is_some()
@@ -513,7 +562,7 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         // no data beyond the common tag
     } else if let Some(p) = is!(ChestCorridorPiece) {
         tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
-        tag.put_bool("Chest", p.chest_generated);
+        tag.put_bool("Chest", p.saved_chest);
     } else if let Some(p) = is!(SmallCorridorPiece) {
         tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
         tag.put_int("Steps", p.length);
@@ -528,7 +577,7 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         tag.put_bool("Tall", p.tall);
     } else if let Some(p) = is!(PortalRoomPiece) {
         tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
-        tag.put_bool("Mob", p.spawner_placed);
+        tag.put_bool("Mob", p.saved_spawner);
     } else if let Some(p) = is!(SquareRoomPiece) {
         tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
         tag.put_int("Type", p.room_type as i32);
@@ -545,10 +594,9 @@ pub fn piece_nbt(piece: &dyn StructurePieceBase) -> Option<NbtCompound> {
         tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
     } else if let Some(p) = is!(PrisonHallPiece) {
         tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
-    } else if let Some(p) = is!(StairsPiece) {
-        tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
     } else {
-        return None;
+        let p = is!(StairsPiece)?;
+        tag.put_string("EntryDoor", door_name(p.piece.entry_door).to_owned());
     }
     Some(tag)
 }
@@ -578,8 +626,10 @@ pub fn start_children(collector: &StructurePiecesCollector) -> Vec<NbtTag> {
 
 // ------------------------------------------------------------------------------------------------ saved with the start chunk
 
+/// Chunk custom data of the structure starts this chunk owns.
+///
 /// Chunk custom data (namespace, key): the structure starts this chunk owns, as vanilla saves them (`ChunkX`, `ChunkZ`,
-/// `references`, `Children`) per structure name, zlib-compressed NBT bytes. Taken when the chunk leaves generation (a
+/// `references`, `Children`) per structure name, zlib-compressed NBT bytes, taken when the chunk leaves generation (a
 /// piece's saved state - the box a height adjusted piece was moved to, which chests are placed - is state of the
 /// placement and is not a function of the seed, and the start memo drops placed starts) or when the chunk is read from
 /// disk; written back into `structures.starts` by the chunk writer, never as Pumpkin custom data. Only chunks that own a
@@ -594,7 +644,9 @@ fn encode_start(start: &NbtCompound) -> Option<NbtTag> {
     let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
     encoder.write_all(&bytes).ok()?;
     let packed = encoder.finish().ok()?;
-    Some(NbtTag::ByteArray(packed.into_iter().map(|b| b as i8).collect()))
+    Some(NbtTag::ByteArray(
+        packed.into_iter().map(|b| b as i8).collect(),
+    ))
 }
 
 /// The start compound a snapshot holds.
@@ -611,7 +663,9 @@ pub fn decode_start(tag: &NbtTag) -> Option<NbtCompound> {
         .ok()?;
     let mut cursor = std::io::Cursor::new(bytes);
     let mut reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
-    pumpkin_nbt::Nbt::read(&mut reader).ok().map(|nbt| nbt.root_tag)
+    pumpkin_nbt::Nbt::read(&mut reader)
+        .ok()
+        .map(|nbt| nbt.root_tag)
 }
 
 /// The starts `proto` owns, ready for the chunk's custom data (`None` when it owns none).
@@ -652,7 +706,10 @@ pub fn snapshots_from_saved(structures: &NbtCompound) -> Option<NbtTag> {
         let NbtTag::Compound(start) = start else {
             continue;
         };
-        if start.get_list("Children").is_none_or(|children| children.is_empty()) {
+        if start
+            .get_list("Children")
+            .is_none_or(<[pumpkin_nbt::tag::NbtTag]>::is_empty)
+        {
             continue;
         }
         if let Some(tag) = encode_start(start) {
@@ -662,8 +719,10 @@ pub fn snapshots_from_saved(structures: &NbtCompound) -> Option<NbtTag> {
     (!snapshots.is_empty()).then_some(NbtTag::Compound(snapshots))
 }
 
-/// Writes the snapshot starts into the derived `structures` of a chunk: the pieces and the start chunk of a snapshot
-/// replace the derived ones, a start only the snapshot has is added; `references` keep the larger value.
+/// Writes the snapshot starts into the derived `structures` of a chunk.
+///
+/// The pieces and the start chunk of a snapshot replace the derived ones, a start only the snapshot has is added; `references` keep the larger value.
+///
 pub fn apply_snapshots(structures: &mut NbtCompound, snapshots: &NbtTag) {
     let NbtTag::Compound(snapshots) = snapshots else {
         return;
@@ -683,7 +742,9 @@ pub fn apply_snapshots(structures: &mut NbtCompound, snapshots: &NbtTag) {
                 .max(start.get_int("references").unwrap_or(0));
             start.put_int("references", references);
         }
-        starts.child_tags.insert(name.clone(), NbtTag::Compound(start));
+        starts
+            .child_tags
+            .insert(name.clone(), NbtTag::Compound(start));
     }
     structures.put_compound("starts", starts);
 }
@@ -711,7 +772,8 @@ mod tests {
                 }
             }
         }
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/generation/structure");
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/generation/structure");
         let mut found = Vec::new();
         visit(&root, &mut found);
         assert!(found.len() > 40, "found only {found:?}");
@@ -723,7 +785,8 @@ mod tests {
                 continue;
             }
             assert!(
-                handled.contains(&format!("is!({name})")) || handled.contains(&format!("{name}).is_some()")),
+                handled.contains(&format!("is!({name})"))
+                    || handled.contains(&format!("{name}).is_some()")),
                 "{name} has no saved form in piece_nbt.rs"
             );
         }
@@ -731,8 +794,14 @@ mod tests {
 
     #[test]
     fn piece_type_ids_are_vanilla_registry_ids() {
-        assert_eq!(type_id(StructurePieceType::MineshaftCorridor), "minecraft:mscorridor");
-        assert_eq!(type_id(StructurePieceType::NetherFortressStart), "minecraft:nebcr");
+        assert_eq!(
+            type_id(StructurePieceType::MineshaftCorridor),
+            "minecraft:mscorridor"
+        );
+        assert_eq!(
+            type_id(StructurePieceType::NetherFortressStart),
+            "minecraft:nebcr"
+        );
         assert_eq!(rotation_name(Rotation::Rotate180), "CLOCKWISE_180");
         assert_eq!(direction_2d(Some(BlockDirection::North)), 2);
         assert_eq!(direction_2d(None), -1);

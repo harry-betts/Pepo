@@ -21,6 +21,10 @@ use crate::world::WorldPortalExt;
 pub struct ChestCorridorPiece {
     pub piece: StrongholdPiece,
     pub chest_generated: bool,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
+    /// Vanilla `Chest` (has one) as saved.
+    pub saved_chest: bool,
 }
 
 impl ChestCorridorPiece {
@@ -52,6 +56,8 @@ impl ChestCorridorPiece {
         Some(Box::new(Self {
             piece,
             chest_generated: false,
+            saved_chest: false,
+            placed_now: 0,
         }))
     }
 }
@@ -62,6 +68,14 @@ impl StructurePieceBase for ChestCorridorPiece {
     }
     fn get_structure_piece(&self) -> &StructurePiece {
         &self.piece.piece
+    }
+
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        self.saved_chest |= bits != 0;
     }
 
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
@@ -133,6 +147,7 @@ impl StructurePieceBase for ChestCorridorPiece {
                 3,
                 "minecraft:chests/stronghold_corridor",
             );
+            self.placed_now = u8::from(self.chest_generated);
         }
     }
 }

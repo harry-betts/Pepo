@@ -90,10 +90,12 @@ pub fn process_map_post_processing(
             let mut locked_map = MapData::new(dimension, center_x, center_z, map_data.scale);
             locked_map.locked = true;
             locked_map.fully_updated = map_data.fully_updated;
-            locked_map.colors = map_data.colors.clone();
-            locked_map.decorations = map_data.decorations.clone();
+            locked_map.colors.clone_from(&map_data.colors);
+            locked_map.decorations.clone_from(&map_data.decorations);
             // vanilla `MapItemSavedData.locked` copies the banner markers (not the frame markers)
-            locked_map.banner_markers = map_data.banner_markers.clone();
+            locked_map
+                .banner_markers
+                .clone_from(&map_data.banner_markers);
             drop(map_data);
             maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
         }
@@ -183,6 +185,10 @@ impl MapData {
 
     /// Vanilla `MapItemSavedData.addDecoration` for a non-player marker at world `(x, z)` with a rotation in degrees.
     /// A marker outside the map is not shown (vanilla `calculateDecorationLocationAndType` returns null for it).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments are the ones the vanilla method takes"
+    )]
     fn add_decoration(
         &mut self,
         icon_type: i32,
@@ -218,7 +224,10 @@ impl MapData {
     /// Vanilla `decorations.put(key, decoration)`: an existing key keeps its position, the holders are told to resend
     /// only when the decoration differs from the previous one.
     fn put_decoration(&mut self, decoration: MapDecoration) {
-        let index = self.decorations.iter().position(|d| d.key == decoration.key);
+        let index = self
+            .decorations
+            .iter()
+            .position(|d| d.key == decoration.key);
         if let Some(i) = index {
             let existing = &mut self.decorations[i];
             let same = existing.icon_type == decoration.icon_type
@@ -241,9 +250,17 @@ impl MapData {
         // a negative world age stands for vanilla's null level (markers restored from disk): no nether spin
         if self.dimension == Dimension::THE_NETHER && world_age >= 0 {
             let i = (world_age / 10) as i32;
-            ((i.wrapping_mul(i).wrapping_mul(34_187_121).wrapping_add(i.wrapping_mul(121)) >> 15) & 15) as i8
+            ((i.wrapping_mul(i)
+                .wrapping_mul(34_187_121)
+                .wrapping_add(i.wrapping_mul(121))
+                >> 15)
+                & 15) as i8
         } else {
-            let d = if rotation < 0.0 { rotation - 8.0 } else { rotation + 8.0 };
+            let d = if rotation < 0.0 {
+                rotation - 8.0
+            } else {
+                rotation + 8.0
+            };
             ((d * 16.0 / 360.0) as i32 & 15) as i8
         }
     }
@@ -285,7 +302,13 @@ impl MapData {
 
     /// Vanilla `tickCarriedBy` item-frame branch: the frame marker (`frame-<entity id>`) at the frame's cell, rotated by the
     /// frame's horizontal direction (`get2DDataValue() * 90`, -90 for up/down).
-    pub fn tick_frame_marker(&mut self, pos: &BlockPos, entity_id: i32, rotation_degrees: i32, world_age: i64) {
+    pub fn tick_frame_marker(
+        &mut self,
+        pos: &BlockPos,
+        entity_id: i32,
+        rotation_degrees: i32,
+        world_age: i64,
+    ) {
         let frame_id = MapFrameMarker::frame_id(pos);
         if let Some(existing) = self.frame_markers.get(&frame_id).copied()
             && existing.entity_id != entity_id
@@ -447,12 +470,20 @@ impl MapData {
     /// Vanilla `MapItem.update`: each call rescans the columns `x` with `x & 15 == step & 15` around the holder (plus the
     /// column after one that changed), colouring by the dominant map colour and shading by the height slope
     /// (land) or the fluid depth (water).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn update(&mut self, player: &Player) {
         let holder_step = {
             let holder = self.holder_mut(player.gameprofile.id, &player.gameprofile.name);
             holder.step = holder.step.wrapping_add(1);
             holder.step
         };
+        #[expect(
+            clippy::items_after_statements,
+            reason = "the helper sits next to its only use"
+        )]
         const WATER: u8 = 12;
         let world = player.world();
         let scale = 1i32 << self.scale.clamp(0, 4);
@@ -501,9 +532,9 @@ impl MapData {
                             bx,
                             bz,
                         ) + 1;
-                        let color;
-                        if h <= min_y {
-                            color = 11; // bedrock (stone)
+
+                        let color = if h <= min_y {
+                            11 // bedrock (stone)
                         } else {
                             let mut state;
                             loop {
@@ -533,8 +564,8 @@ impl MapData {
                                     block_color = WATER;
                                 }
                             }
-                            color = block_color;
-                        }
+                            block_color
+                        };
                         height_sum += f64::from(h) / f64::from(scale * scale);
                         if let Some(entry) = colors.iter_mut().find(|(c, _)| *c == color) {
                             entry.1 += 1;
@@ -556,31 +587,21 @@ impl MapData {
                 // MapColor.Brightness ids: LOW 0, NORMAL 1, HIGH 2
                 let brightness: u8 = if map_color == WATER {
                     let d = f64::from(fluid_depth) * 0.1 + parity * 0.2;
-                    if d < 0.5 {
-                        2
-                    } else if d > 0.9 {
-                        0
-                    } else {
-                        1
-                    }
+                    if d < 0.5 { 2 } else { u8::from(d <= 0.9) }
                 } else {
                     let d = (height_sum - previous_height) * 4.0 / f64::from(scale + 4)
                         + (parity - 0.5) * 0.4;
-                    if d > 0.6 {
-                        2
-                    } else if d < -0.6 {
-                        0
-                    } else {
-                        1
-                    }
+                    if d > 0.6 { 2 } else { u8::from(d >= -0.6) }
                 };
                 previous_height = height_sum;
                 if holder_step <= 24 && z == 0 && crate::parity_trace() {
-                    eprintln!(
+                    crate::trace_line(format_args!(
                         "[PARITY_TRACE map] step={} x={x} z0 color={map_color} bright={brightness} h={height_sum} fluid={fluid_depth} block={} center=({center_x},{center_z}) p=({px},{pz}) y={min_y}",
                         holder_step,
-                        world.get_block(&BlockPos::new(world_x, height_sum as i32, world_z)).name
-                    );
+                        world
+                            .get_block(&BlockPos::new(world_x, height_sum as i32, world_z))
+                            .name
+                    ));
                 }
                 if z >= 0
                     && dist_x + dist_z < radius * radius
@@ -655,7 +676,7 @@ impl HoldingPlayer {
         }
         let old = self.tick;
         self.tick = self.tick.wrapping_add(1);
-        if old % 5 == 0 {
+        if old.is_multiple_of(5) {
             self.decorations_dirty = false;
             true
         } else {
@@ -728,7 +749,8 @@ impl MapBannerMarker {
     /// Vanilla `MapBanner.getDecoration`: `MapDecorationTypes.<COLOR>_BANNER` (ids 10..25 follow the dye order).
     #[must_use]
     pub fn decoration_type_id(&self) -> i32 {
-        pumpkin_data::map_decoration::MapDecorationType::BANNER_WHITE.id as i32 + i32::from(self.color)
+        pumpkin_data::map_decoration::MapDecorationType::BANNER_WHITE.id as i32
+            + i32::from(self.color)
     }
 }
 
@@ -771,7 +793,7 @@ mod tests {
                 display_name: Some("marker".to_string()),
                 key: None,
             });
-        }
+        };
         let mut item = ItemStack::new(1, &Item::FILLED_MAP);
         item.set_data_component(MapIdImpl { id: 20 });
         item.set_data_component(MapPostProcessingImpl::LOCK);

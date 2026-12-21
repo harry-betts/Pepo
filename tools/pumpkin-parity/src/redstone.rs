@@ -12,8 +12,13 @@ use pumpkin_util::math::vector2::Vector2;
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
     let script = std::fs::read_to_string(&args[1]).expect("script");
-    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let _ = rayon::ThreadPoolBuilder::new()
+        .thread_name(|i| format!("Rayon-Parity-{i}"))
+        .build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     rt.block_on(async {
         let server = crate::worldgen::boot(&root).await;
         let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
@@ -25,7 +30,10 @@ pub fn run(args: &[String]) {
                     let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
                     for dx in -1..=1 {
                         for dz in -1..=1 {
-                            world.level.get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ()).await;
+                            world
+                                .level
+                                .get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ())
+                                .await;
                         }
                     }
                 }
@@ -47,7 +55,11 @@ pub fn run(args: &[String]) {
                     let p = pumpkin_util::math::position::BlockPos::new(v[0], v[1], v[2]);
                     eprintln!(
                         "[light] {} {} {} block={:?} sky={} state={}",
-                        v[0], v[1], v[2], world.get_block_light_level(&p), world.get_sky_light_level(&p),
+                        v[0],
+                        v[1],
+                        v[2],
+                        world.get_block_light_level(&p),
+                        world.get_sky_light_level(&p),
                         world.get_block(&p).name
                     );
                 }

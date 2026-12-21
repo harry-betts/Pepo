@@ -6,61 +6,63 @@
 mod biome_temperature;
 mod biome_zoom;
 mod block_flags;
-mod container_blocks;
-mod container_component;
-mod clientbound;
 mod clicks;
-mod trade_sets;
-mod villager;
+mod clientbound;
 mod clock_marker;
 mod combat;
-mod crafting;
 mod command_parse;
 mod command_suggest;
-mod mem_chunks;
 mod command_tree;
-mod function_macro;
-mod game_rules;
+mod container_blocks;
+mod container_component;
+mod crafting;
 mod damage_data;
+mod durability;
 mod effect_data;
 mod effects;
 mod enchant_data;
 mod enchanting;
+mod etrace;
 mod feature_order;
+mod features;
+mod function_macro;
+mod game_rules;
+mod geometry;
 mod item_data;
-mod mining;
+mod live;
 mod loot;
+mod mem_chunks;
+mod mining;
 mod mth;
+mod noise;
+mod noise_fill;
 mod packet_readers;
 mod packets;
-mod recipe_parse;
-mod recipes;
-mod registry_sync;
-mod tags;
-mod features;
-mod noise;
 mod providers;
-mod noise_fill;
-mod geometry;
-mod structures;
 mod random;
 mod random_sequences;
+mod recipe_parse;
+mod recipes;
 mod redstone;
-mod etrace;
-mod live;
-mod spawn_rules;
+mod registry_sync;
 mod router;
-mod seeds;
 mod scoreboard_names;
-mod durability;
+mod seeds;
+mod spawn_rules;
 mod stations;
-mod xp;
-mod worldgen;
+mod structures;
+mod tags;
+mod trade_sets;
+mod villager;
 mod wire_connections;
+mod worldgen;
+mod xp;
 
 use std::io::{BufWriter, Write};
 
 fn main() {
+    // the server installs the enchantment engine (Unbreaking's item damage hook) when it loads the data packs
+    pumpkin_core::enchantment::engine::install(std::iter::empty());
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("worldgen") {
         // worldgen <root> <seed> <dimension> <cx0> <cz0> <cx1> <cz1>
@@ -119,7 +121,10 @@ fn main() {
         return;
     }
     if args.get(1).map(String::as_str) == Some("mv_content") {
-        let states: u16 = args.get(2).and_then(|s| s.parse().ok()).expect("usage: mv_content <block state count>");
+        let states: u16 = args
+            .get(2)
+            .and_then(|s| s.parse().ok())
+            .expect("usage: mv_content <block state count>");
         let stdout = std::io::stdout();
         let mut out = BufWriter::new(stdout.lock());
         clientbound::content(&mut out, states);

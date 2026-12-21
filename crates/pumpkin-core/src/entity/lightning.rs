@@ -4,8 +4,8 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering},
 };
 
-use pumpkin_data::world::WorldEvent;
 use pumpkin_data::BlockId;
+use pumpkin_data::world::WorldEvent;
 use pumpkin_util::Difficulty;
 use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
@@ -92,14 +92,21 @@ impl LightningBoltEntity {
 
     fn get_strike_position(&self) -> BlockPos {
         let pos = self.entity.pos.load();
-        pumpkin_util::math::position::BlockPos::floored_v(Vector3::new(pos.x, pos.y - 1.0e-6, pos.z))
+        pumpkin_util::math::position::BlockPos::floored_v(Vector3::new(
+            pos.x,
+            pos.y - 1.0e-6,
+            pos.z,
+        ))
     }
 
     fn power_lightning_rod(&self, world: &Arc<World>) {
         let strike_pos = self.get_strike_position();
         let block = world.get_block(&strike_pos);
         // vanilla `instanceof LightningRodBlock`: every oxidation and waxed variant
-        if pumpkin_data::tag::Taggable::has_tag(block, &pumpkin_data::tag::Block::MINECRAFT_LIGHTNING_RODS) {
+        if pumpkin_data::tag::Taggable::has_tag(
+            block,
+            &pumpkin_data::tag::Block::MINECRAFT_LIGHTNING_RODS,
+        ) {
             crate::block::blocks::redstone::lightning_rod::LightningRodBlock::trigger(
                 world,
                 &strike_pos,
@@ -190,7 +197,9 @@ impl LightningBoltEntity {
             .into_iter()
             .filter(|e| {
                 let en = e.get_entity();
-                en.entity_id != self.entity.entity_id && !en.is_removed() && !struck.contains(&en.entity_id)
+                en.entity_id != self.entity.entity_id
+                    && !en.is_removed()
+                    && !struck.contains(&en.entity_id)
             })
             .collect();
         let bystanders: Vec<String> = bystander_entities
@@ -204,7 +213,11 @@ impl LightningBoltEntity {
             }
             let distance = (player.position().squared_distance_to_vec(&pos)).sqrt();
             // a criterion with a `bystander` condition needs a matching one, one without needs none: one call per bystander plus one without
-            for bystander in bystanders.iter().map(|b| Some(b.clone())).chain(std::iter::once(None)) {
+            for bystander in bystanders
+                .iter()
+                .map(|b| Some(b.clone()))
+                .chain(std::iter::once(None))
+            {
                 // vanilla `LightningStrikeTrigger`: the `lightning` bolt and the `bystander` entities
                 player.trigger_advancement_with(
                     crate::entity::player::advancement::trigger::AdvancementTrigger::LightningStrike {

@@ -23,7 +23,9 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         match t[0] {
             "pop" => {
                 let pop = match kind {
-                    "legacy" => LegacyRand::get_population_seed(n(2) as u64, n(3) as i32, n(4) as i32),
+                    "legacy" => {
+                        LegacyRand::get_population_seed(n(2) as u64, n(3) as i32, n(4) as i32)
+                    }
                     _ => WorldgenRandom::get_population_seed(n(2) as u64, n(3) as i32, n(4) as i32),
                 };
                 writeln!(out, "{} {}", pop as i64, first_long(kind, pop)).unwrap();

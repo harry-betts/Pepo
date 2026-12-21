@@ -1,21 +1,23 @@
-//! Server-side suggestions backed by the static registries (vanilla `BlockStateParser`, `ItemParser` and
-//! `ItemPredicateArgument` suggestion stages). The client parses these arguments itself; the server side answers
-//! `ServerboundCommandSuggestion` and the `command_suggest` parity harness compares it against vanilla.
+//! Server-side suggestions backed by the static registries.
+//!
+//! These are vanilla's `BlockStateParser`, `ItemParser` and `ItemPredicateArgument` suggestion stages: the client parses
+//! these arguments itself, the server side answers `ServerboundCommandSuggestion` and the `command_suggest` parity
+//! harness compares it against vanilla.
 //!
 //! Deliberate limits (see `docs/parity/DEVIATIONS.md`): block entity NBT (`{`) and component values (`=value`) are not
 //! suggested; tag *membership* is not checked (like vanilla, a tag is only resolved when the command runs).
 
 use std::sync::OnceLock;
 
-use pumpkin_data::BlockId;
 use pumpkin_data::Block;
+use pumpkin_data::BlockId;
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::item::Item;
 use pumpkin_data::tag::{RegistryKey, get_latest_map, get_tag_values};
 
 use crate::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
 
-fn is_id_char(c: char) -> bool {
+const fn is_id_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '/' | '.' | '-')
 }
 
@@ -45,6 +47,7 @@ pub fn item_ids() -> &'static [String] {
 }
 
 /// Tag ids of `key` in the `minecraft` namespace (`minecraft:planks`); the `c:` convention tags are not vanilla.
+#[must_use]
 pub fn tag_ids(key: RegistryKey) -> Vec<String> {
     get_latest_map(key)
         .keys()
@@ -75,6 +78,11 @@ fn component_names() -> &'static [String] {
 
 /// Vanilla `BlockStateParser` suggestions at the end of `builder.remaining()`.
 /// `tags`: the argument is a block predicate (`#tag` allowed).
+#[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestions {
     let text = builder.remaining().to_owned();
     if let Some(tag) = text.strip_prefix('#') {
@@ -94,10 +102,16 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
                 // an existing tag: vanilla offers `[` / `{` when some member has properties / a block entity
                 let blocks = tag_blocks(members);
                 let mut b = builder.create_offset(builder.start + text.len());
-                if blocks.iter().any(|blk| !block_property_names(blk).is_empty()) {
+                if blocks
+                    .iter()
+                    .any(|blk| !block_property_names(blk).is_empty())
+                {
                     b = b.suggest("[");
                 }
-                if blocks.iter().any(|blk| blk.default_state.block_entity_type != u16::MAX) {
+                if blocks
+                    .iter()
+                    .any(|blk| blk.default_state.block_entity_type != u16::MAX)
+                {
                     b = b.suggest("{");
                 }
                 return b.build();
@@ -121,7 +135,11 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
     let block = Block::from_name(&normalized).filter(|_| !id.is_empty());
     if id_len == text.len() {
         let Some(block) = block else {
-            let tag_list = if tags { tag_ids(RegistryKey::Block) } else { Vec::new() };
+            let tag_list = if tags {
+                tag_ids(RegistryKey::Block)
+            } else {
+                Vec::new()
+            };
             return suggest_ids_or_tags(builder, block_ids().to_vec(), tag_list);
         };
         let mut b = builder.create_offset(builder.start + text.len());
@@ -161,7 +179,10 @@ pub fn suggest_block_state(builder: SuggestionsBuilder, tags: bool) -> Suggestio
         if after_key.is_empty() {
             let b = builder.create_offset(at);
             if props.iter().any(|p| p == key) && !used.contains(&key) {
-                return builder.create_offset(builder.start + text.len()).suggest("=").build();
+                return builder
+                    .create_offset(builder.start + text.len())
+                    .suggest("=")
+                    .build();
             }
             let mut b = b;
             if first && key.is_empty() {
@@ -233,12 +254,14 @@ fn after_close(builder: SuggestionsBuilder, at: usize, rest: &str, has_be: bool)
 }
 
 fn block_property_names(block: &Block) -> Vec<String> {
-    block.properties(block.default_state.id).map_or_else(Vec::new, |p| {
-        p.to_props()
-            .iter()
-            .map(|prop| prop.key_str().to_owned())
-            .collect()
-    })
+    block
+        .properties(block.default_state.id)
+        .map_or_else(Vec::new, |p| {
+            p.to_props()
+                .iter()
+                .map(|prop| prop.key_str().to_owned())
+                .collect()
+        })
 }
 
 fn block_property_values(block: &Block, key: &str) -> Vec<String> {
@@ -260,6 +283,7 @@ fn block_property_values(block: &Block, key: &str) -> Vec<String> {
 
 /// Vanilla `ItemParser` / `ItemPredicateArgument` suggestions at the end of `builder.remaining()`.
 /// `predicate`: `#tag` and `*` are allowed and components take `~`, `|` and `,`.
+#[must_use]
 pub fn suggest_item(builder: SuggestionsBuilder, predicate: bool) -> Suggestions {
     let text = builder.remaining().to_owned();
     let ws = text.len() - text.trim_start().len();
@@ -303,7 +327,7 @@ pub fn suggest_item(builder: SuggestionsBuilder, predicate: bool) -> Suggestions
                 } else {
                     format!("minecraft:{head}")
                 };
-                if !head.is_empty() && item_ids().iter().any(|i| *i == normalized) {
+                if !head.is_empty() && item_ids().contains(&normalized) {
                     return builder.create_offset(end).suggest("[").build();
                 }
                 let mut b = builder;
@@ -323,7 +347,7 @@ pub fn suggest_item(builder: SuggestionsBuilder, predicate: bool) -> Suggestions
             } else {
                 format!("minecraft:{head}")
             };
-            item_ids().iter().any(|i| *i == normalized)
+            item_ids().contains(&normalized)
         }
     };
     if !valid || !text[head_len..].starts_with('[') {
@@ -338,7 +362,16 @@ enum Head {
     Item,
 }
 
-fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, predicate: bool) -> Suggestions {
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
+fn suggest_components(
+    builder: SuggestionsBuilder,
+    text: &str,
+    from: usize,
+    predicate: bool,
+) -> Suggestions {
     let names = component_names();
     let mut pos = from;
     let mut first = true;
@@ -360,11 +393,17 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
             } else {
                 format!("minecraft:{name}")
             };
-            let known = !name.is_empty() && (names.iter().any(|c| *c == normalized) || (predicate && normalized == "minecraft:count"));
+            let known = !name.is_empty()
+                && (names.contains(&normalized) || (predicate && normalized == "minecraft:count"));
             if known && !removal {
                 let b = builder.create_offset(builder.start + text.len());
                 return if predicate {
-                    b.suggest(",").suggest("=").suggest("]").suggest("|").suggest("~").build()
+                    b.suggest(",")
+                        .suggest("=")
+                        .suggest("]")
+                        .suggest("|")
+                        .suggest("~")
+                        .build()
                 } else {
                     b.suggest("=").build()
                 };
@@ -375,7 +414,13 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
             let mut b = builder.create_offset(nat);
             let mut list: Vec<String> = names
                 .iter()
-                .map(|c| if removal || predicate { c.clone() } else { format!("{c}=") })
+                .map(|c| {
+                    if removal || predicate {
+                        c.clone()
+                    } else {
+                        format!("{c}=")
+                    }
+                })
                 .collect();
             if predicate && removal {
                 list.push("minecraft:count".to_owned());
@@ -403,8 +448,8 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
         } else {
             format!("minecraft:{name}")
         };
-        let known = names.iter().any(|c| *c == normalized) || (predicate && normalized == "minecraft:count");
-        let repeated = used.iter().any(|u| *u == normalized);
+        let known = names.contains(&normalized) || (predicate && normalized == "minecraft:count");
+        let repeated = used.contains(&normalized);
         if name.is_empty() && !removal && after.starts_with(']') {
             return builder.build();
         }
@@ -416,7 +461,7 @@ fn suggest_components(builder: SuggestionsBuilder, text: &str, from: usize, pred
             }
             return builder.build();
         }
-        used.push(normalized.clone());
+        used.push(normalized);
         if removal {
             if let Some(next) = after.trim_start().strip_prefix(',') {
                 pos = text.len() - next.len();
@@ -442,12 +487,10 @@ fn find_top_level_comma(s: &str) -> Option<usize> {
     for (i, c) in s.char_indices() {
         match (quote, c) {
             (Some(q), _) if c == q => quote = None,
-            (Some(_), _) => {}
             (None, '"' | '\'') => quote = Some(c),
             (None, '{' | '[') => depth += 1,
-            (None, '}') => depth -= 1,
             (None, ']') if depth == 0 => return None,
-            (None, ']') => depth -= 1,
+            (None, '}' | ']') => depth -= 1,
             (None, ',') if depth == 0 => return Some(i),
             _ => {}
         }
@@ -457,15 +500,25 @@ fn find_top_level_comma(s: &str) -> Option<usize> {
 
 /// The blocks a block tag names (entries that are not blocks are ignored).
 fn tag_blocks(members: &[&str]) -> Vec<&'static Block> {
-    members.iter().filter_map(|name| Block::from_name(name)).collect()
+    members
+        .iter()
+        .filter_map(|name| Block::from_name(name))
+        .collect()
 }
 
 /// Vanilla `suggestIdsOrTags`: nothing typed offers ids and `#tags`, `#` offers only tags (matched on the text after
 /// the `#`), anything else offers only ids. Tags are given without the `#`.
-pub fn suggest_ids_or_tags(builder: SuggestionsBuilder, ids: Vec<String>, tags: Vec<String>) -> Suggestions {
+#[must_use]
+pub fn suggest_ids_or_tags(
+    builder: SuggestionsBuilder,
+    ids: Vec<String>,
+    tags: Vec<String>,
+) -> Suggestions {
     let rem = builder.remaining().to_owned();
     if rem.is_empty() {
-        let all = ids.into_iter().chain(tags.into_iter().map(|t| format!("#{t}")));
+        let all = ids
+            .into_iter()
+            .chain(tags.into_iter().map(|t| format!("#{t}")));
         return builder.filter_and_suggest_iter(all).build();
     }
     if let Some(pattern) = rem.strip_prefix('#') {
@@ -488,7 +541,9 @@ fn suggest_vague_properties(
     rest_at: usize,
     blocks: &[&'static Block],
 ) -> Suggestions {
-    let has_be = blocks.iter().any(|b| b.default_state.block_entity_type != u16::MAX);
+    let has_be = blocks
+        .iter()
+        .any(|b| b.default_state.block_entity_type != u16::MAX);
     let mut names: Vec<String> = Vec::new();
     for blk in blocks {
         for n in block_property_names(blk) {
@@ -523,7 +578,10 @@ fn suggest_vague_properties(
             if first && key.is_empty() {
                 b = b.suggest("]");
             }
-            let list = names.iter().filter(|n| !used.contains(n)).map(|n| format!("{n}="));
+            let list = names
+                .iter()
+                .filter(|n| !used.contains(n))
+                .map(|n| format!("{n}="));
             return b.filter_and_suggest_iter(list).build();
         }
         if key.is_empty() {

@@ -1,5 +1,5 @@
-use pumpkin_data::translation;
 use pumpkin_data::block_properties::ObserverLikeProperties;
+use pumpkin_data::translation;
 use pumpkin_data::{Block, BlockStateId, FacingExt};
 use pumpkin_util::PermissionLvl;
 use pumpkin_util::math::position::BlockPos;
@@ -52,6 +52,10 @@ enum FilterMode {
 }
 
 #[expect(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the ones the vanilla method takes"
+)]
 fn fill_blocks(
     source: &CommandSource,
     from: BlockPos,
@@ -188,17 +192,20 @@ fn fill_blocks(
                         !own.is_air()
                             && !own.is_full_cube()
                             && planned_state(&pos, own.id).is_some()
-                            && [(1, 0, 0), (0, 1, 0), (0, 0, 1)].iter().any(|&(dx, dy, dz)| {
-                                let (nx, ny, nz) = (x + dx, y + dy, z + dz);
-                                nx <= max_x
-                                    && ny <= max_y
-                                    && nz <= max_z
-                                    && {
-                                        let n = BlockPos(Vector3::new(nx, ny, nz));
-                                        planned_state(&n, world.get_block_state_id(&n)).is_some()
-                                    }
-                                    && loses_later_neighbour(nx, ny, nz)
-                            })
+                            && [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+                                .iter()
+                                .any(|&(dx, dy, dz)| {
+                                    let (nx, ny, nz) = (x + dx, y + dy, z + dz);
+                                    nx <= max_x
+                                        && ny <= max_y
+                                        && nz <= max_z
+                                        && {
+                                            let n = BlockPos(Vector3::new(nx, ny, nz));
+                                            planned_state(&n, world.get_block_state_id(&n))
+                                                .is_some()
+                                        }
+                                        && loses_later_neighbour(nx, ny, nz)
+                                })
                     };
                     if !loses_neighbour {
                         continue;

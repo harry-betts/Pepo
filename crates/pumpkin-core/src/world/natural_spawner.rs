@@ -389,7 +389,7 @@ impl SpawnState {
         }
         let entity_pos = base_entity.block_pos.load();
         let biome = base_entity.current_biome.load();
-        if let Some(cost) = biome.spawn_costs.get(entity_type.resource_name) {
+        if let Some(cost) = biome.spawn_cost(entity_type.resource_name) {
             self.spawn_potential.add_charge(&entity_pos, cost.charge);
         }
         if entity.get_mob().is_some() || entity_type.mob {
@@ -416,7 +416,7 @@ impl SpawnState {
         }
         let entity_pos = base_entity.block_pos.load();
         let biome = base_entity.current_biome.load();
-        if let Some(cost) = biome.spawn_costs.get(entity_type.resource_name) {
+        if let Some(cost) = biome.spawn_cost(entity_type.resource_name) {
             self.spawn_potential.remove_charge(&entity_pos, cost.charge);
         }
         if entity.get_mob().is_some() || entity_type.mob {
@@ -452,7 +452,7 @@ impl SpawnState {
             let chunk_pos = base_entity.chunk_pos.load();
             let entity_pos = base_entity.block_pos.load();
             let biome = base_entity.current_biome.load();
-            if let Some(cost) = biome.spawn_costs.get(entity_type.resource_name) {
+            if let Some(cost) = biome.spawn_cost(entity_type.resource_name) {
                 potential.add_charge(&entity_pos, cost.charge);
             }
             if entity.get_mob().is_some() || entity_type.mob {
@@ -492,8 +492,7 @@ impl SpawnState {
     ) -> bool {
         let biome = world.level.get_rough_biome(pos);
         biome
-            .spawn_costs
-            .get(entity_type.resource_name)
+            .spawn_cost(entity_type.resource_name)
             .is_none_or(|cost| {
                 self.spawn_potential
                     .get_potential_energy_change(pos, cost.charge)
@@ -908,7 +907,10 @@ pub fn is_right_distance_to_player_and_spawn_point(
 
 /// The biome's spawner list for a category (`MobSpawnSettings.getMobs(category)`).
 #[must_use]
-pub fn spawners_for(biome: &'static Biome, category: &'static MobCategory) -> &'static [Spawner] {
+pub const fn spawners_for(
+    biome: &'static Biome,
+    category: &'static MobCategory,
+) -> &'static [Spawner] {
     match category.id {
         id if id == MobCategory::MONSTER.id => biome.spawners.monster,
         id if id == MobCategory::CREATURE.id => biome.spawners.creature,
@@ -924,7 +926,7 @@ pub fn spawners_for(biome: &'static Biome, category: &'static MobCategory) -> &'
 }
 
 /// `MobCategory.getName`.
-fn mob_category_name(category: &'static MobCategory) -> &'static str {
+const fn mob_category_name(category: &'static MobCategory) -> &'static str {
     match category.id {
         id if id == MobCategory::MONSTER.id => "monster",
         id if id == MobCategory::CREATURE.id => "creature",
@@ -938,6 +940,7 @@ fn mob_category_name(category: &'static MobCategory) -> &'static str {
 }
 
 /// Vanilla `StructureSpawnOverride` lists as `Spawner` slices, built once per structure and category.
+#[expect(clippy::type_complexity, reason = "a one-off tuple of this algorithm")]
 fn structure_spawner_list(
     key: pumpkin_data::structures::StructureKeys,
     category: &'static MobCategory,
@@ -955,19 +958,23 @@ fn structure_spawner_list(
         .get_or_init(Mutex::default)
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    Some(*cache.entry((key.to_name(), mob_category_name(category))).or_insert_with(|| {
-        let list: Vec<Spawner> = spawn_override
-            .spawns
-            .iter()
-            .map(|entry| Spawner {
-                r#type: entry.entity_type,
-                min_count: entry.min_count as i32,
-                max_count: entry.max_count as i32,
-                weight: entry.weight as i32,
-            })
-            .collect();
-        Box::leak(list.into_boxed_slice())
-    }))
+    Some(
+        *cache
+            .entry((key.to_name(), mob_category_name(category)))
+            .or_insert_with(|| {
+                let list: Vec<Spawner> = spawn_override
+                    .spawns
+                    .iter()
+                    .map(|entry| Spawner {
+                        r#type: entry.entity_type,
+                        min_count: entry.min_count as i32,
+                        max_count: entry.max_count as i32,
+                        weight: entry.weight as i32,
+                    })
+                    .collect();
+                Box::leak(list.into_boxed_slice())
+            }),
+    )
 }
 
 /// Vanilla `ChunkGenerator.getMobsAt`: a structure's spawn override (whole box or piece box) wins over the biome list.
@@ -985,7 +992,10 @@ fn structure_override_at(
         .read_chunk_sync(&chunk, |c| c.get_custom_data(NAMESPACE, KEY))
         .flatten()?;
     for (key, full, piece) in structures_at(&tag, pos.0.x, pos.0.y, pos.0.z) {
-        if matches!(key, StructureKeys::AncientCity | StructureKeys::TrialChambers) {
+        if matches!(
+            key,
+            StructureKeys::AncientCity | StructureKeys::TrialChambers
+        ) {
             if full {
                 return Some(&[]);
             }
@@ -1163,6 +1173,7 @@ pub fn is_spawn_position_ok(
 }
 
 /// `PathfinderMob.checkSpawnRules(level, NATURAL)`: the walk target value at the mob's block must not be negative.
+///
 /// Bats, the ender dragon, ghasts and phantoms are plain `Mob`s whose `checkSpawnRules` is always true.
 #[must_use]
 pub fn mob_check_spawn_rules(entity: &Arc<dyn EntityBase>) -> bool {

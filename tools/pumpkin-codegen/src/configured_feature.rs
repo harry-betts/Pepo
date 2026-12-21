@@ -619,12 +619,16 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
             let distribution_points = if config.get("distribution_points").is_some() {
                 value_to_int_provider(&config["distribution_points"])
             } else {
-                value_to_int_provider(&serde_json::json!({"type":"minecraft:uniform","min_inclusive":3,"max_inclusive":4}))
+                value_to_int_provider(
+                    &serde_json::json!({"type":"minecraft:uniform","min_inclusive":3,"max_inclusive":4}),
+                )
             };
             let point_offset = if config.get("point_offset").is_some() {
                 value_to_int_provider(&config["point_offset"])
             } else {
-                value_to_int_provider(&serde_json::json!({"type":"minecraft:uniform","min_inclusive":1,"max_inclusive":2}))
+                value_to_int_provider(
+                    &serde_json::json!({"type":"minecraft:uniform","min_inclusive":1,"max_inclusive":2}),
+                )
             };
             let min_gen_offset = config["min_gen_offset"].as_i64().unwrap_or(-16) as i32;
             let max_gen_offset = config["max_gen_offset"].as_i64().unwrap_or(16) as i32;
@@ -1387,10 +1391,12 @@ pub fn value_to_configured_feature(v: &Value) -> TokenStream {
 }
 
 fn value_to_coral_feature(v: &Value) -> TokenStream {
-    let name = v["feature"].as_str().expect("coral feature must name a configured feature");
+    let name = v["feature"]
+        .as_str()
+        .expect("coral feature must name a configured feature");
     let name = name.strip_prefix("minecraft:").unwrap_or(name);
     let variant = format_ident!("{}", name.to_pascal_case());
-    quote! { pumpkin_data::configured_feature::ConfiguredFeature::#variant }
+    quote! { Feature::Named(pumpkin_data::configured_feature::ConfiguredFeature::#variant) }
 }
 
 fn value_to_accepted_neighbors(v: &Value) -> TokenStream {
@@ -2450,4 +2456,3 @@ fn value_to_placement_modifier_cf(v: &Value) -> TokenStream {
         }
     }
 }
-

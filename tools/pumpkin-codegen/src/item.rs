@@ -1069,7 +1069,9 @@ impl ToTokens for ItemComponents {
             tokens.extend(quote! { (Lore, &LoreImpl { lines: Vec::new() }), });
         }
         if self.map_decorations.is_some() {
-            tokens.extend(quote! { (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }), });
+            tokens.extend(
+                quote! { (MapDecorations, &MapDecorationsImpl { decorations: Vec::new() }), },
+            );
         }
         if let Some(charge) = self.minimum_attack_charge {
             let charge = float_literal(charge);
@@ -1224,7 +1226,10 @@ impl ToTokens for ItemComponents {
             });
         }
         if let Some(td) = &self.tooltip_display {
-            let split_lines = td.get("split_lines").and_then(serde_json::Value::as_bool).unwrap_or(true);
+            let split_lines = td
+                .get("split_lines")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(true);
             tokens.extend(quote! {
                 (
                     TooltipDisplay,

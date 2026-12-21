@@ -46,7 +46,10 @@ impl BlockBehaviour for FenceBlock {
     }
 
     /// Vanilla `FenceBlock.useWithoutItem`: any hand ties the player's leashed mobs to the fence.
-    fn normal_use(&self, args: crate::block::NormalUseArgs<'_>) -> crate::block::registry::BlockActionResult {
+    fn normal_use(
+        &self,
+        args: crate::block::NormalUseArgs<'_>,
+    ) -> crate::block::registry::BlockActionResult {
         if crate::item::items::lead::bind_player_mobs(args.player, *args.position) {
             crate::block::registry::BlockActionResult::SuccessServer
         } else {

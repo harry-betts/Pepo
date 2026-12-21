@@ -57,7 +57,6 @@ pub mod potent_sulfur;
 pub mod sculk_catalyst;
 pub mod sculk_sensor;
 pub mod sculk_shrieker;
-pub mod vibration;
 pub mod shelf;
 pub mod skull;
 pub mod structure_block;
@@ -65,6 +64,7 @@ pub mod test_block;
 pub mod test_instance_block;
 pub mod trial_spawner;
 pub mod vault;
+pub mod vibration;
 
 pub use furnace_like_block_entity::ExperienceContainer;
 pub use pumpkin_inventory::PropertyDelegate;
@@ -385,7 +385,6 @@ pub fn create_block_entity(
         ))),
         // vanilla `MovingPistonBlock.newBlockEntity` returns null: the entity only exists when a piston adds it
         // (`PistonMovingBlockEntity` is created by `PistonBaseBlock`), so `setblock moving_piston` keeps a bare block
-        "piston" => None,
         "brewing_stand" => Some(Arc::new(brewing_stand::BrewingStandBlockEntity::new(
             position,
         ))),
@@ -462,6 +461,24 @@ pub fn create_block_entity(
     }
 }
 
+/// `Level.gameEvent(CONTAINER_OPEN / CONTAINER_CLOSE, pos)` of an opened container block (centre of the block).
+pub fn container_game_event(
+    world: &std::sync::Arc<crate::world::World>,
+    position: &BlockPos,
+    open: bool,
+) {
+    let event = if open {
+        pumpkin_data::game_event::GameEvent::ContainerOpen
+    } else {
+        pumpkin_data::game_event::GameEvent::ContainerClose
+    };
+    let center = position.to_f64();
+    world.emit_game_event(
+        event.name(),
+        pumpkin_util::math::vector3::Vector3::new(center.x + 0.5, center.y + 0.5, center.z + 0.5),
+    );
+}
+
 #[cfg(test)]
 mod test {
     use super::{BlockEntity, block_entity_from_nbt, furnace::FurnaceBlockEntity};
@@ -495,22 +512,4 @@ mod test {
             assert_eq!(stack.item_count, 5);
         }
     }
-}
-
-/// `Level.gameEvent(CONTAINER_OPEN / CONTAINER_CLOSE, pos)` of an opened container block (centre of the block).
-pub fn container_game_event(
-    world: &std::sync::Arc<crate::world::World>,
-    position: &BlockPos,
-    open: bool,
-) {
-    let event = if open {
-        pumpkin_data::game_event::GameEvent::ContainerOpen
-    } else {
-        pumpkin_data::game_event::GameEvent::ContainerClose
-    };
-    let center = position.to_f64();
-    world.emit_game_event(
-        event.name(),
-        pumpkin_util::math::vector3::Vector3::new(center.x + 0.5, center.y + 0.5, center.z + 0.5),
-    );
 }

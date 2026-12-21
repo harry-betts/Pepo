@@ -20,7 +20,8 @@ fn neutralise_content_keys(value: &mut serde_json::Value) {
                 v.and_then(Value::as_object)
                     .is_some_and(|o| keys.iter().all(|k| o.get(*k).is_some_and(Value::is_string)))
             };
-            let replace = (map.contains_key("score") && ok(map.get("score"), &["name", "objective"]))
+            let replace = (map.contains_key("score")
+                && ok(map.get("score"), &["name", "objective"]))
                 || map.get("selector").is_some_and(Value::is_string)
                 || map.get("keybind").is_some_and(Value::is_string)
                 || (map.get("nbt").is_some_and(Value::is_string)
@@ -28,7 +29,17 @@ fn neutralise_content_keys(value: &mut serde_json::Value) {
                         || map.get("entity").is_some_and(Value::is_string)
                         || map.get("storage").is_some_and(Value::is_string)));
             if replace {
-                for k in ["score", "selector", "keybind", "nbt", "block", "entity", "storage", "interpret", "separator"] {
+                for k in [
+                    "score",
+                    "selector",
+                    "keybind",
+                    "nbt",
+                    "block",
+                    "entity",
+                    "storage",
+                    "interpret",
+                    "separator",
+                ] {
                     map.remove(k);
                 }
                 map.insert("text".to_string(), Value::String(String::new()));
@@ -88,9 +99,20 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ComponentArgumentType 
                 };
                 let value = nbt_to_json(&tag);
                 if let serde_json::Value::Array(items) = &value
-                    && (items.is_empty() || items.iter().any(|i| !matches!(i, serde_json::Value::String(_) | serde_json::Value::Object(_) | serde_json::Value::Array(_))))
+                    && (items.is_empty()
+                        || items.iter().any(|i| {
+                            !matches!(
+                                i,
+                                serde_json::Value::String(_)
+                                    | serde_json::Value::Object(_)
+                                    | serde_json::Value::Array(_)
+                            )
+                        }))
                 {
-                    return Err(invalid(reader, "Don't know how to turn this into a Component".to_string()));
+                    return Err(invalid(
+                        reader,
+                        "Don't know how to turn this into a Component".to_string(),
+                    ));
                 }
                 serde_json::from_value::<TextComponent>(value.clone())
                     .or_else(|_| {

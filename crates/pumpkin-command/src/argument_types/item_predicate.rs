@@ -1,16 +1,16 @@
-use pumpkin_data::item::Item;
-use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::data_component::DataComponent;
-use pumpkin_data::data_component_impl::DataComponentImpl;
-use pumpkin_data::data_component_impl::{DamageImpl, MaxDamageImpl, read_data};
-use pumpkin_data::tag::{RegistryKey, get_tag_ids};
-use pumpkin_nbt::tag::NbtTag;
-use pumpkin_util::identifier::Identifier;
+use super::item::{ERROR_MALFORMED_COMPONENT, ERROR_UNKNOWN_COMPONENT};
 use crate::argument_types::INVALID_IDENTIFIER_ERROR_TYPE;
 use crate::errors::error_types::LITERAL_INCORRECT;
 use crate::snbt::SnbtParser;
-use super::item::{ERROR_MALFORMED_COMPONENT, ERROR_UNKNOWN_COMPONENT};
+use pumpkin_data::data_component::DataComponent;
+use pumpkin_data::data_component_impl::DataComponentImpl;
+use pumpkin_data::data_component_impl::{DamageImpl, MaxDamageImpl, read_data};
+use pumpkin_data::item::Item;
+use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::tag::{RegistryKey, get_tag_ids};
 use pumpkin_data::translation;
+use pumpkin_nbt::tag::NbtTag;
+use pumpkin_util::identifier::Identifier;
 use pumpkin_util::text::TextComponent;
 
 use crate::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
@@ -91,10 +91,7 @@ fn range_of(tag: &NbtTag) -> Option<(Option<f64>, Option<f64>)> {
         return Some((Some(n), Some(n)));
     }
     if let NbtTag::Compound(c) = tag {
-        let bound = |k: &str| match c.get(k) {
-            None => Some(None),
-            Some(t) => numeric(t).map(Some),
-        };
+        let bound = |k: &str| c.get(k).map_or(Some(None), |t| numeric(t).map(Some));
         return Some((bound("min")?, bound("max")?));
     }
     None
@@ -120,7 +117,9 @@ fn enchantment_set_ok(tag: &NbtTag) -> bool {
 fn predicate_shape_ok(name: &str, tag: &NbtTag) -> bool {
     match name {
         "minecraft:count" => range_of(tag).is_some(),
-        "minecraft:enchantments" | "minecraft:stored_enchantments" | "minecraft:villager/variant" => match tag {
+        "minecraft:enchantments"
+        | "minecraft:stored_enchantments"
+        | "minecraft:villager/variant" => match tag {
             NbtTag::List(items) => items.iter().all(|i| match i {
                 NbtTag::Compound(c) => c.get("enchantments").is_none_or(enchantment_set_ok),
                 _ => false,
@@ -141,7 +140,9 @@ fn predicate_shape_ok(name: &str, tag: &NbtTag) -> bool {
 fn is_transient(name: &str) -> bool {
     matches!(
         name,
-        "minecraft:additional_trade_cost" | "minecraft:creative_slot_lock" | "minecraft:map_post_processing"
+        "minecraft:additional_trade_cost"
+            | "minecraft:creative_slot_lock"
+            | "minecraft:map_post_processing"
     )
 }
 
@@ -149,7 +150,10 @@ impl ItemPredicate {
     /// Matches every stack (`*`).
     #[must_use]
     pub const fn any() -> Self {
-        Self { item: PredicateItem::Any, components: Vec::new() }
+        Self {
+            item: PredicateItem::Any,
+            components: Vec::new(),
+        }
     }
 
     fn term_matches(stack: &ItemStack, term: &ComponentTerm) -> bool {
@@ -166,10 +170,20 @@ impl ItemPredicate {
                 if *id == DataComponent::Damage
                     && let NbtTag::Compound(c) = tag
                 {
-                    let damage = stack.get_data_component::<DamageImpl>().map_or(0, |d| d.damage);
-                    let max = stack.get_data_component::<MaxDamageImpl>().map_or(0, |d| d.max_damage);
-                    let d_ok = c.get("damage").and_then(range_of).is_none_or(|r| in_range(r, f64::from(damage)));
-                    let u_ok = c.get("durability").and_then(range_of).is_none_or(|r| in_range(r, f64::from(max - damage)));
+                    let damage = stack
+                        .get_data_component::<DamageImpl>()
+                        .map_or(0, |d| d.damage);
+                    let max = stack
+                        .get_data_component::<MaxDamageImpl>()
+                        .map_or(0, |d| d.max_damage);
+                    let d_ok = c
+                        .get("damage")
+                        .and_then(range_of)
+                        .is_none_or(|r| in_range(r, f64::from(damage)));
+                    let u_ok = c
+                        .get("durability")
+                        .and_then(range_of)
+                        .is_none_or(|r| in_range(r, f64::from(max - damage)));
                     let _ = actual;
                     return d_ok && u_ok;
                 }
@@ -214,7 +228,11 @@ fn read_id(reader: &mut StringReader) -> Result<String, CommandSyntaxError> {
         reader.set_cursor(start);
         return Err(INVALID_IDENTIFIER_ERROR_TYPE.create(reader));
     }
-    Ok(if raw.contains(':') { raw } else { format!("minecraft:{raw}") })
+    Ok(if raw.contains(':') {
+        raw
+    } else {
+        format!("minecraft:{raw}")
+    })
 }
 
 fn parse_term(reader: &mut StringReader) -> Result<ComponentTerm, CommandSyntaxError> {
@@ -261,25 +279,30 @@ fn parse_term(reader: &mut StringReader) -> Result<ComponentTerm, CommandSyntaxE
     let value_end = reader.cursor();
     if op == '~' {
         if !predicate_shape_ok(&name, &tag) {
-            return Err(ERROR_MALFORMED_PREDICATE.create(reader, TextComponent::text(name), TextComponent::text(reader.string()[value_start..value_end].to_string())));
-        }
-        return Ok(match component {
-            Some(c) => ComponentTerm::Predicate(c, tag),
-            None => {
-                let (min, max) = range_of(&tag).unwrap_or((None, None));
-                ComponentTerm::Count(CountTerm::Range(min, max))
-            }
-        });
-    }
-    if let Some(c) = component {
-        match read_data(c, &tag) {
-            Some(v) => Ok(ComponentTerm::Equals(c, std::sync::Arc::from(v))),
-            None => Err(ERROR_MALFORMED_COMPONENT.create(
+            return Err(ERROR_MALFORMED_PREDICATE.create(
                 reader,
                 TextComponent::text(name),
                 TextComponent::text(reader.string()[value_start..value_end].to_string()),
-            )),
+            ));
         }
+        return Ok(if let Some(c) = component {
+            ComponentTerm::Predicate(c, tag)
+        } else {
+            let (min, max) = range_of(&tag).unwrap_or((None, None));
+            ComponentTerm::Count(CountTerm::Range(min, max))
+        });
+    }
+    if let Some(c) = component {
+        read_data(c, &tag).map_or_else(
+            || {
+                Err(ERROR_MALFORMED_COMPONENT.create(
+                    reader,
+                    TextComponent::text(name),
+                    TextComponent::text(reader.string()[value_start..value_end].to_string()),
+                ))
+            },
+            |v| Ok(ComponentTerm::Equals(c, std::sync::Arc::from(v))),
+        )
     } else {
         match numeric(&tag) {
             Some(n) => Ok(ComponentTerm::Count(CountTerm::Equals(n as i64))),
@@ -296,7 +319,9 @@ fn parse_term(reader: &mut StringReader) -> Result<ComponentTerm, CommandSyntaxE
     }
 }
 
-fn parse_components(reader: &mut StringReader) -> Result<Vec<Vec<ComponentTerm>>, CommandSyntaxError> {
+fn parse_components(
+    reader: &mut StringReader,
+) -> Result<Vec<Vec<ComponentTerm>>, CommandSyntaxError> {
     let mut out = Vec::new();
     let before_ws = reader.cursor();
     reader.skip_whitespace();
@@ -350,7 +375,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemPredicateArgumentT
         } else {
             let name = read_id(reader)?;
             let item = Item::from_registry_key(&name)
-                .or_else(|| Item::from_registry_key(name.strip_prefix("minecraft:").unwrap_or(&name)))
+                .or_else(|| {
+                    Item::from_registry_key(name.strip_prefix("minecraft:").unwrap_or(&name))
+                })
                 .ok_or_else(|| ERROR_UNKNOWN_ITEM.create(reader, TextComponent::text(name)))?;
             PredicateItem::Item(item)
         };

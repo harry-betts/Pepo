@@ -1,7 +1,8 @@
-//! Parse-time existence checks of registry ids (vanilla's `ResourceArgument` and `ResourceOrIdArgument` reject an unknown
-//! id while the command is parsed, not when it runs).
+//! Parse-time existence checks of registry ids.
 //!
-//! The command crate has no view of the data the server holds (data packs, recipes), so the server installs one lookup.
+//! Vanilla's `ResourceArgument` and `ResourceOrIdArgument` reject an unknown id while the command is parsed, not when
+//! it runs. The command crate has no view of the data the server holds (data packs, recipes), so the server installs one
+//! lookup.
 
 use std::sync::OnceLock;
 

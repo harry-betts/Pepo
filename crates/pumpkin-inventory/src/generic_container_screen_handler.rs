@@ -19,10 +19,10 @@ use pumpkin_data::tag::Taggable;
 use pumpkin_data::{item_stack::ItemStack, screen::WindowType};
 
 use crate::{
-    slot::Slot,
     player::player_inventory::PlayerInventory,
     screen_handler::{InventoryPlayer, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty},
     slot::NormalSlot,
+    slot::Slot,
     window_property::PropertyDelegate,
 };
 
@@ -247,6 +247,10 @@ pub fn create_generic_3x3(
 }
 
 /// Creates a crafter container (`CrafterMenu`: the 3x3 grid, the player inventory and the result preview).
+#[expect(
+    clippy::needless_range_loop,
+    reason = "the indices also address other arrays"
+)]
 pub fn create_crafter_3x3(
     sync_id: u8,
     player_inventory: &Arc<PlayerInventory>,
@@ -333,6 +337,10 @@ impl GenericContainerScreenHandler {
     /// - `rows` - Number of rows in the container
     /// - `columns` - Number of columns in the container
     /// - `is_spectator` - Whether the opener is a spectator
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments are the ones the vanilla method takes"
+    )]
     fn new(
         screen_type: WindowType,
         sync_id: u8,

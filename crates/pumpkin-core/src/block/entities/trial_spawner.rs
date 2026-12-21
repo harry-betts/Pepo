@@ -736,9 +736,10 @@ impl TrialSpawnerStateData {
             data.total_mobs_spawned = v;
         }
 
-        if let Some(spawn_data_cmp) = nbt.get_compound("spawn_data")
-            .filter(|c| c.get_compound("entity").is_none_or(|e| e.get_string("id").is_some()))
-        {
+        if let Some(spawn_data_cmp) = nbt.get_compound("spawn_data").filter(|c| {
+            c.get_compound("entity")
+                .is_none_or(|e| e.get_string("id").is_some())
+        }) {
             data.next_spawn_data = Some(SpawnData::from_nbt(spawn_data_cmp));
         }
 
@@ -981,8 +982,8 @@ impl TrialSpawner {
         }
         if newly_detected {
             // vanilla: `nextMobSpawnsAt = max(gameTime + 40, nextMobSpawnsAt)` whenever a new player is registered
-            self.data.next_mob_spawns_at = (game_time + Self::DETECT_PLAYER_SPAWN_BUFFER)
-                .max(self.data.next_mob_spawns_at);
+            self.data.next_mob_spawns_at =
+                (game_time + Self::DETECT_PLAYER_SPAWN_BUFFER).max(self.data.next_mob_spawns_at);
             // vanilla `levelEvent(3013 / 3019, pos, detectedPlayers.size())` only when no ominous player was just found; the
             // detect / open shutter sounds are played by the client from this event, the server sends no sound packet
             if !found_ominous {
@@ -991,7 +992,11 @@ impl TrialSpawner {
                 } else {
                     WorldEvent::ParticlesTrialSpawnerDetectPlayer
                 };
-                world.sync_world_event(event, spawner_pos, self.data.registered_players.len() as i32);
+                world.sync_world_event(
+                    event,
+                    spawner_pos,
+                    self.data.registered_players.len() as i32,
+                );
             }
         }
         newly_detected
@@ -1076,7 +1081,15 @@ impl TrialSpawner {
 
     #[allow(clippy::too_many_lines)]
     pub fn spawn_mob(&mut self, world: &Arc<World>, spawner_pos: BlockPos) -> Option<Uuid> {
-        let (entity_type, spawn_range, equipment_loot_table, is_baby, slime_size, only_id, custom_nbt) = {
+        let (
+            entity_type,
+            spawn_range,
+            equipment_loot_table,
+            is_baby,
+            slime_size,
+            only_id,
+            custom_nbt,
+        ) = {
             let active_cfg = if self.is_ominous {
                 &self.config.ominous
             } else {
@@ -1115,7 +1128,15 @@ impl TrialSpawner {
                     nbt
                 })
             };
-            (ent_type, active_cfg.spawn_range, equip, baby, size, only_id, custom_nbt)
+            (
+                ent_type,
+                active_cfg.spawn_range,
+                equip,
+                baby,
+                size,
+                only_id,
+                custom_nbt,
+            )
         };
 
         let mut rng = rand::rng();

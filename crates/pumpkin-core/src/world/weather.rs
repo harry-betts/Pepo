@@ -14,7 +14,9 @@ const THUNDER_DURATION_MAX: i32 = 15_600;
 
 const WEATHER_TRANSITION_SPEED: f32 = 0.01;
 
-/// Vanilla `WeatherData`: the flags and timers of the weather. There is one per server (the overworld holds it, see
+/// Vanilla `WeatherData`: the flags and timers of the weather.
+///
+/// There is one per server (the overworld holds it, see
 /// `World::with_weather_data`) and every dimension that can have weather advances it; the smoothed levels below are per dimension.
 #[derive(Clone, Default)]
 pub struct WeatherData {
@@ -26,7 +28,7 @@ pub struct WeatherData {
 }
 
 impl WeatherData {
-    /// Vanilla `MinecraftServer.setWeatherParameters`: only flips the flags; START/STOP_RAINING follow from `rainLevel` crossing
+    /// Vanilla `MinecraftServer.setWeatherParameters`: only flips the flags; `START/STOP_RAINING` follow from `rainLevel` crossing
     /// 0.2 in `Weather::tick_weather`.
     pub const fn set_weather_parameters(
         &mut self,

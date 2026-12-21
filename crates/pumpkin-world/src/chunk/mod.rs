@@ -9,9 +9,9 @@ use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use std::sync::{LazyLock, RwLock};
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicU64;
+use std::sync::{LazyLock, RwLock};
 use thiserror::Error;
 
 pub mod format;
@@ -1164,6 +1164,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::decimal_bitwise_operands,
+        reason = "the masks are vanilla's decimal constants"
+    )]
     fn single_block_updates_touch_only_their_own_heightmap_column() {
         use crate::chunk::ChunkHeightmapType::{MotionBlocking, WorldSurface};
 

@@ -17,7 +17,9 @@ pub struct BlendingOutput {
 }
 
 /// Vanilla `Blender`: blends terrain height / density / biomes of newly generated chunks towards nearby old chunks
-/// (chunks that carry `blending_data`). Built once per generated chunk from the old chunks within
+/// (chunks that carry `blending_data`).
+///
+/// Built once per generated chunk from the old chunks within
 /// [`HEIGHT_BLENDING_RANGE_CHUNKS`].
 pub struct Blender {
     height_and_biome_blending_data: FxHashMap<u64, OldChunkBlendData>,
@@ -71,7 +73,8 @@ impl Blender {
                 continue;
             }
             let packed = pack_chunk(chunk_x, chunk_z);
-            if dx.abs() <= DENSITY_BLENDING_RANGE_CHUNKS && dz.abs() <= DENSITY_BLENDING_RANGE_CHUNKS
+            if dx.abs() <= DENSITY_BLENDING_RANGE_CHUNKS
+                && dz.abs() <= DENSITY_BLENDING_RANGE_CHUNKS
             {
                 density_data.insert(packed, data.clone());
             }
@@ -255,7 +258,12 @@ impl Blender {
             let key = pack_chunk(center_x + direction.step_x(), center_z + direction.step_z());
             if let Some(data) = self.height_and_biome_blending_data.get(&key) {
                 let (min_y, height) = data.area();
-                push(direction.step_x() * 16, direction.step_z() * 16, min_y, height);
+                push(
+                    direction.step_x() * 16,
+                    direction.step_z() * 16,
+                    min_y,
+                    height,
+                );
             }
         }
         if cubes.is_empty() {
@@ -274,8 +282,8 @@ impl Blender {
     {
         let chunk_x = biome_coords::to_chunk(cell_x);
         let chunk_z = biome_coords::to_chunk(cell_z);
-        let min_x = (cell_x & 3) == 0;
-        let min_z = (cell_z & 3) == 0;
+        let min_x = cell_x.trailing_zeros() >= 2;
+        let min_z = cell_z.trailing_zeros() >= 2;
 
         let mut value = self.get_data_value(&getter, chunk_x, chunk_z, cell_x, cell_y, cell_z);
         if value == NO_VALUE {
@@ -365,7 +373,7 @@ impl Blender {
         if closest_distance == f32::INFINITY {
             return None;
         }
-        let shift = shift_noise.sample(f64::from(quart_x), 0.0, f64::from(quart_z)) as f32 * 12.0;
+        let shift = shift_noise.sample(f64::from(quart_x), 0.0, f64::from(quart_z)) * 12.0;
         let alpha =
             ((closest_distance + shift) / (HEIGHT_BLENDING_RANGE_CELLS + 1) as f32).clamp(0.0, 1.0);
         if alpha > 0.5 { None } else { closest_biome }
@@ -381,7 +389,9 @@ struct CarvingCube {
 }
 
 /// `Blender.createAroundOldChunksCarvingMaskFilter`: vanilla only applies carver output within a jittered distance
-/// of 4 blocks of an old chunk (the chunk's own area counts as distance 0). Coordinates are chunk local x/z and
+/// of 4 blocks of an old chunk (the chunk's own area counts as distance 0).
+///
+/// Coordinates are chunk local x/z and
 /// absolute y.
 pub struct CarvingFilter {
     cubes: Vec<CarvingCube>,

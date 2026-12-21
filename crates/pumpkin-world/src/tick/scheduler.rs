@@ -44,7 +44,8 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
             for (remaining, tick) in far {
                 let remaining = remaining - 1;
                 if remaining as usize <= MAX_TICK_DELAY {
-                    let index = (next_offset + (remaining as usize).saturating_sub(1)) % MAX_TICK_DELAY;
+                    let index =
+                        (next_offset + (remaining as usize).saturating_sub(1)) % MAX_TICK_DELAY;
                     inner.tick_queue[index].push(tick);
                 } else {
                     inner.far_ticks.push((remaining, tick));
@@ -127,7 +128,9 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         for queue in &mut inner.tick_queue {
             queue.retain(|tick| !contains(&tick.position));
         }
-        inner.far_ticks.retain(|(_, tick)| !contains(&tick.position));
+        inner
+            .far_ticks
+            .retain(|(_, tick)| !contains(&tick.position));
         inner
             .queued_ticks
             .retain(|(position, _)| !contains(position));
@@ -235,6 +238,10 @@ mod tests {
     static B: u32 = 2;
     static C: u32 = 3;
 
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the signature matches its siblings and the trait"
+    )]
     fn tick(delay: u32, x: i32, value: &'static u32) -> ScheduledTick<&'static u32> {
         ScheduledTick {
             delay,

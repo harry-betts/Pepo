@@ -324,7 +324,8 @@ impl ItemBehaviour for SpawnEggItem {
                 {
                     spawner.set_entity_type(entity_type);
                     world.update_block_entity(&block_entity);
-                    world.emit_game_event(GameEvent::BlockChange.name(), location.to_centered_f64());
+                    world
+                        .emit_game_event(GameEvent::BlockChange.name(), location.to_centered_f64());
                     item.decrement_unless_creative(player.gamemode.load(), 1);
                     return BlockActionResult::Success;
                 }

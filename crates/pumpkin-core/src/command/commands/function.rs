@@ -44,7 +44,7 @@ static ERROR_ARGUMENT_NOT_COMPOUND: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_FUNCTION_ERROR_ARGUMENT_NOT_COMPOUND,
 );
 
-fn nbt_tag_type_name(tag: &NbtTag) -> &'static str {
+const fn nbt_tag_type_name(tag: &NbtTag) -> &'static str {
     match tag.get_type_id() {
         0 => "END",
         1 => "BYTE",
@@ -90,6 +90,10 @@ enum FunctionArgs {
 struct FunctionExecutor(FunctionArgs);
 
 impl CommandExecutor for FunctionExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let name_str = FunctionArgumentType::get(context, "name")?;
         let server = context.server();
@@ -157,16 +161,25 @@ impl CommandExecutor for FunctionExecutor {
         };
         context.source.send_feedback(scheduled, true);
 
-        let result = match &arguments {
-            None => server.datapack_manager.execute_function_with_outcome(
-                server,
-                &context.source,
-                name_str,
-            ),
-            Some(args) => server
-                .datapack_manager
-                .execute_function_with_arguments_outcome(server, &context.source, name_str, args),
-        };
+        let result = arguments.as_ref().map_or_else(
+            || {
+                server.datapack_manager.execute_function_with_outcome(
+                    server,
+                    &context.source,
+                    name_str,
+                )
+            },
+            |args| {
+                server
+                    .datapack_manager
+                    .execute_function_with_arguments_outcome(
+                        server,
+                        &context.source,
+                        name_str,
+                        args,
+                    )
+            },
+        );
         let outcome = result.map_err(|error| match error {
             FunctionExecutionError::UnknownFunction(_) => ERROR_UNKNOWN_FUNCTION
                 .create_without_context(TextComponent::text(name_str.to_string())),
@@ -192,16 +205,16 @@ impl CommandExecutor for FunctionExecutor {
                 );
             }
         }
-        match outcome.return_value {
-            Some(value) => {
-                context.source.set_command_result_override(value);
-                Ok(value.result_value())
-            }
-            None => {
+        outcome.return_value.map_or_else(
+            || {
                 context.source.suppress_command_result();
                 Ok(0)
-            }
-        }
+            },
+            |value| {
+                context.source.set_command_result_override(value);
+                Ok(value.result_value())
+            },
+        )
     }
 }
 

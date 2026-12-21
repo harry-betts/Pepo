@@ -275,14 +275,18 @@ impl StructurePieceBase for ShipwreckPiece {
         chunk_box: &BlockBox,
     ) {
         let canonical = chunk.pristine_heights.is_some();
-        self.adjust_height_once(seed, canonical, random, |heightmap, x, z| chunk.get_top_y(heightmap, x, z));
+        self.adjust_height_once(seed, canonical, random, |heightmap, x, z| {
+            chunk.get_top_y(heightmap, x, z)
+        });
         let (placed, mut flowing, sources) = self.place_blocks(chunk, random, chunk_box);
         Self::flowing_water_pass(&mut flowing, &sources, |pos, write| match write {
             Some(state) => {
                 chunk.set_block_state(pos.x, pos.y, pos.z, state);
                 None
             }
-            None => chunk_box.contains_pos(pos).then(|| chunk.get_block_state(pos)),
+            None => chunk_box
+                .contains_pos(pos)
+                .then(|| chunk.get_block_state(pos)),
         });
         // Vanilla `StructureTemplate.updateShapeAtEdge` (shipwreck settings do not set `knownShape`).
         crate::generation::structure::template::shape::update_shapes_after_placement(
@@ -311,9 +315,9 @@ impl StructurePieceBase for ShipwreckPiece {
                 cache.set_block_state(pos, state);
                 None
             }
-            None => Some(crate::generation::proto_chunk::GenerationCache::get_block_state(
-                &*cache, pos,
-            )),
+            None => {
+                Some(crate::generation::proto_chunk::GenerationCache::get_block_state(&*cache, pos))
+            }
         });
         // the shape pass reads and updates the neighbours across the chunk border, as vanilla's `WorldGenRegion` does
         crate::generation::structure::template::shape::update_shapes_in_region(cache, &placed);
@@ -367,11 +371,14 @@ impl ShipwreckPiece {
         };
 
         let target_y = if self.is_beached {
-            // the draw belongs to the first chunk that places the piece, which depends on thread timing: a random of
-            // the piece stands in for it
+            // the draw belongs to the first chunk that places the piece, which depends on thread timing (vanilla saves
+            // heights 2 apart for the same wreck depending on the chunk generated first): the stream of the piece's
+            // lowest x / z chunk stands in for it, the one a world generated in ascending order places first
             // (a single placement, `/place structure`, has no first chunk to agree on: it uses the draw it is given, as vanilla does)
             if canonical {
-                let mut piece_random = super::canonical_random(seed, &self.piece.bounding_box, 0x7368_6970);
+                let corner = self.piece.bounding_box.min;
+                let first_chunk = BlockBox::new(corner.x, 0, corner.z, corner.x, 0, corner.z);
+                let mut piece_random = super::canonical_random(seed, &first_chunk, 0x7368_6970);
                 self.calculate_beached_position(min_y, &mut piece_random)
             } else {
                 self.calculate_beached_position(min_y, random)
@@ -384,6 +391,11 @@ impl ShipwreckPiece {
     }
 
     #[expect(clippy::too_many_lines)]
+    #[expect(clippy::type_complexity, reason = "a one-off tuple of this algorithm")]
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature matches its siblings"
+    )]
     fn place_blocks(
         &mut self,
         chunk: &mut ProtoChunk,
@@ -413,22 +425,30 @@ impl ShipwreckPiece {
         } else {
             0
         };
-        let chosen: Vec<(Vector3<i32>, &crate::generation::structure::template::PaletteEntry, Option<&NbtCompound>)> =
-            if palettes.len() > 1 {
-                palettes[palette_index]
-                    .blocks()
-                    .iter()
-                    .map(|b| (b.pos, &b.state, b.nbt.as_ref()))
-                    .collect()
-            } else {
-                self.template
-                    .blocks
-                    .iter()
-                    .map(|b| (b.pos, &self.template.palette[b.state as usize], b.nbt.as_ref()))
-                    .collect()
-            };
+        let chosen: Vec<(
+            Vector3<i32>,
+            &crate::generation::structure::template::PaletteEntry,
+            Option<&NbtCompound>,
+        )> = if palettes.len() > 1 {
+            palettes[palette_index]
+                .blocks()
+                .iter()
+                .map(|b| (b.pos, &b.state, b.nbt.as_ref()))
+                .collect()
+        } else {
+            self.template
+                .blocks
+                .iter()
+                .map(|b| {
+                    (
+                        b.pos,
+                        &self.template.palette[b.state as usize],
+                        b.nbt.as_ref(),
+                    )
+                })
+                .collect()
+        };
         for &(block_pos, palette_entry, block_nbt) in &chosen {
-
             if palette_entry.name == "minecraft:structure_block"
                 || palette_entry.name == "minecraft:air"
                 || palette_entry.name == "minecraft:structure_void"
@@ -463,7 +483,9 @@ impl ShipwreckPiece {
             match if template_source {
                 0
             } else {
-                crate::generation::structure::template::water_kind(chunk.get_block_state(&world_pos))
+                crate::generation::structure::template::water_kind(
+                    chunk.get_block_state(&world_pos),
+                )
             } {
                 2 => {
                     if let Some(waterlogged_state) = state.set_waterlogged(true) {
@@ -540,7 +562,10 @@ impl ShipwreckPiece {
     fn flowing_water_pass(
         flowing_liquids: &mut Vec<Vector3<i32>>,
         sources: &std::collections::HashSet<(i32, i32, i32)>,
-        mut io: impl FnMut(&Vector3<i32>, Option<&'static pumpkin_data::BlockState>) -> Option<pumpkin_data::BlockStateId>,
+        mut io: impl FnMut(
+            &Vector3<i32>,
+            Option<&'static pumpkin_data::BlockState>,
+        ) -> Option<pumpkin_data::BlockStateId>,
     ) {
         use crate::generation::structure::template::water_kind;
         const DIRECTIONS: [(i32, i32, i32); 5] =

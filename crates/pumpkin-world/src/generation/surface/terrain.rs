@@ -33,37 +33,47 @@ pub struct SurfaceTerrainBuilder {
 
 impl SurfaceTerrainBuilder {
     pub fn new(random_deriver: &XoroshiroSplitter) -> Self {
+        Self::new_with(random_deriver, &|parameters| parameters)
+    }
+
+    /// `noise` replaces a vanilla noise a data pack overrides.
+    pub fn new_with(
+        random_deriver: &XoroshiroSplitter,
+        noise: &dyn Fn(
+            &'static DoublePerlinNoiseParameters,
+        ) -> &'static DoublePerlinNoiseParameters,
+    ) -> Self {
         Self {
             terracotta_bands: Self::create_terracotta_bands(
                 random_deriver.split_string("minecraft:clay_bands"),
             ),
             terracotta_bands_offset_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::CLAY_BANDS_OFFSET,
+                noise(&DoublePerlinNoiseParameters::CLAY_BANDS_OFFSET),
             ),
             badlands_pillar_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::BADLANDS_PILLAR,
+                noise(&DoublePerlinNoiseParameters::BADLANDS_PILLAR),
             ),
             badlands_surface_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::BADLANDS_SURFACE,
+                noise(&DoublePerlinNoiseParameters::BADLANDS_SURFACE),
             ),
             badlands_pillar_roof_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::BADLANDS_PILLAR_ROOF,
+                noise(&DoublePerlinNoiseParameters::BADLANDS_PILLAR_ROOF),
             ),
             iceberg_pillar_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::ICEBERG_PILLAR,
+                noise(&DoublePerlinNoiseParameters::ICEBERG_PILLAR),
             ),
             iceberg_pillar_roof_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::ICEBERG_PILLAR_ROOF,
+                noise(&DoublePerlinNoiseParameters::ICEBERG_PILLAR_ROOF),
             ),
             iceberg_surface_noise: DoublePerlinNoiseBuilder::get_noise_sampler_for_id(
                 random_deriver,
-                &DoublePerlinNoiseParameters::ICEBERG_SURFACE,
+                noise(&DoublePerlinNoiseParameters::ICEBERG_SURFACE),
             ),
         }
     }
@@ -212,8 +222,12 @@ impl SurfaceTerrainBuilder {
         random_deriver: &XoroshiroSplitter,
     ) {
         // Mirrors vanilla `frozenOceanExtension`: the noise values are f32, everything after widening is f64.
-        let surface_noise =
-            (f64::from(self.iceberg_surface_noise.sample(f64::from(x), 0.0, f64::from(z))) * 8.25).abs();
+        let surface_noise = (f64::from(self.iceberg_surface_noise.sample(
+            f64::from(x),
+            0.0,
+            f64::from(z),
+        )) * 8.25)
+            .abs();
         let pillar_noise = f64::from(
             self.iceberg_pillar_noise
                 .sample(f64::from(x) * 1.28, 0.0, f64::from(z) * 1.28)
@@ -223,16 +237,18 @@ impl SurfaceTerrainBuilder {
         if threshold <= 1.8 {
             return;
         }
-        let roof_noise = (f64::from(
-            self.iceberg_pillar_roof_noise
-                .sample(f64::from(x) * 1.17, 0.0, f64::from(z) * 1.17),
-        ) * 1.5)
+        let roof_noise = (f64::from(self.iceberg_pillar_roof_noise.sample(
+            f64::from(x) * 1.17,
+            0.0,
+            f64::from(z) * 1.17,
+        )) * 1.5)
             .abs();
         let mut height = (threshold * threshold * 1.2).min((roof_noise * 40.0).ceil() + 14.0);
         // Biome.shouldMeltFrozenOceanIcebergSlightly: temperature at (x, seaLevel, z) > 0.1
-        let temperature = biome
-            .weather
-            .compute_temperature(f64::from(x), sea_level, f64::from(z), sea_level);
+        let temperature =
+            biome
+                .weather
+                .compute_temperature(f64::from(x), sea_level, f64::from(z), sea_level);
         if temperature > 0.1f32 {
             height -= 2.0;
         }

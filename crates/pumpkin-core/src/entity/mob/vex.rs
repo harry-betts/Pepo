@@ -273,8 +273,8 @@ fn owner_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
     let vex = mob.cast_any().downcast_ref::<VexEntity>()?;
     let world = vex.mob_entity.living_entity.entity.world.load();
     let owner = vex.owner.get(&world)?;
-    let target = owner.get_mob()?.get_mob_entity().get_target();
-    target
+
+    owner.get_mob()?.get_mob_entity().get_target()
 }
 
 /// Vanilla `VexCopyOwnerTargetGoal`.

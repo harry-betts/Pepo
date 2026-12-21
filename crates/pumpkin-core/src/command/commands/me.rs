@@ -21,7 +21,8 @@ impl CommandExecutor for MeExecutor {
         let sender = &context.source;
         let server = sender.server();
 
-        if let Some((player, message)) = crate::net::chat::signed_command_message(context, "action") {
+        if let Some((player, message)) = crate::net::chat::signed_command_message(context, "action")
+        {
             server.broadcast_chat_message(
                 &message,
                 crate::entity::player::Player::is_text_filtering_enabled,

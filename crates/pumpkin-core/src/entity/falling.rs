@@ -17,7 +17,7 @@ use std::sync::{
 };
 
 /// Vanilla `Entity.getAirDrag()` (a float).
-const AIR_DRAG: f64 = 0.98_f32 as f64;
+const AIR_DRAG: f64 = 0.98f32 as f64;
 
 use crate::{
     block::{blocks::falling::FallingBlock, registry::can_replace_with_other_block},
@@ -65,7 +65,7 @@ impl FallingEntity {
         let start_y = entity.pos.load().y;
         // vanilla `AnvilBlock.falling`: `setHurtsEntities(2.0F, 40)`
         let is_anvil = Block::from_state_id(block_state_id).has_tag(&tag::Block::MINECRAFT_ANVIL);
-        let (per_distance, max) = if is_anvil { (2.0_f32, 40) } else { (0.0_f32, 0) };
+        let (per_distance, max) = if is_anvil { (2.0f32, 40) } else { (0.0f32, 0) };
         Self {
             entity,
             block_state_id: std::sync::atomic::AtomicU16::new(block_state_id.as_u16()),
@@ -73,7 +73,10 @@ impl FallingEntity {
             start_y: AtomicF64Bits::new(start_y),
             cancel_drop: AtomicBool::new(false),
             drop_item: AtomicBool::new(true),
-            stalactite_damage: (std::sync::atomic::AtomicU32::new(per_distance.to_bits()), AtomicI32::new(max)),
+            stalactite_damage: (
+                std::sync::atomic::AtomicU32::new(per_distance.to_bits()),
+                AtomicI32::new(max),
+            ),
             hurts: AtomicBool::new(is_anvil),
             from_block: AtomicBool::new(false),
         }
@@ -135,7 +138,9 @@ impl FallingEntity {
             Block::from_state_id(block_state),
             b if b == &Block::SUSPICIOUS_SAND || b == &Block::SUSPICIOUS_GRAVEL
         );
-        entity.cancel_drop.store(cancel_drop || brushable, Ordering::Relaxed);
+        entity
+            .cancel_drop
+            .store(cancel_drop || brushable, Ordering::Relaxed);
         if let Some((per_distance, max)) = hurts {
             entity
                 .stalactite_damage
@@ -253,21 +258,34 @@ impl EntityBase for FallingEntity {
             .and_then(pumpkin_world::block::BlockStateCodec::state_from_tag)
             .unwrap_or(Block::SAND.default_state.id);
         self.block_state_id.store(state.as_u16(), Ordering::Relaxed);
-        self.time.store(nbt.get_int("Time").unwrap_or(0), Ordering::Relaxed);
+        self.time
+            .store(nbt.get_int("Time").unwrap_or(0), Ordering::Relaxed);
         let is_anvil = Block::from_state_id(BlockStateId::new_or_air(
             self.block_state_id.load(Ordering::Relaxed),
         ))
         .has_tag(&tag::Block::MINECRAFT_ANVIL);
-        self.hurts
-            .store(nbt.get_bool("HurtEntities").unwrap_or(is_anvil), Ordering::Relaxed);
+        self.hurts.store(
+            nbt.get_bool("HurtEntities").unwrap_or(is_anvil),
+            Ordering::Relaxed,
+        );
         let amount = nbt.get_numeric_float("FallHurtAmount").unwrap_or(0.0);
         let max = nbt.get_int("FallHurtMax").unwrap_or(40);
-        self.stalactite_damage.0.store(amount.to_bits(), Ordering::Relaxed);
+        self.stalactite_damage
+            .0
+            .store(amount.to_bits(), Ordering::Relaxed);
         self.stalactite_damage.1.store(max, Ordering::Relaxed);
-        self.drop_item.store(nbt.get_bool("DropItem").unwrap_or(true), Ordering::Relaxed);
-        self.cancel_drop.store(nbt.get_bool("CancelDrop").unwrap_or(false), Ordering::Relaxed);
+        self.drop_item
+            .store(nbt.get_bool("DropItem").unwrap_or(true), Ordering::Relaxed);
+        self.cancel_drop.store(
+            nbt.get_bool("CancelDrop").unwrap_or(false),
+            Ordering::Relaxed,
+        );
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         let entity = &self.entity;
         self.time.fetch_add(1, Ordering::Relaxed);

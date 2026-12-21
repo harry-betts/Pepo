@@ -74,7 +74,7 @@ impl TNTEntity {
         let rot = world.random_double() * TAU_F32_AS_F64;
         entity.velocity.store(Vector3::new(
             -rot.sin() * 0.02,
-            f64::from(0.2_f32),
+            f64::from(0.2f32),
             -rot.cos() * 0.02,
         ));
         Arc::new(Self::new(entity, Self::DEFAULT_POWER, fuse))
@@ -127,6 +127,13 @@ impl EntityBase for TNTEntity {
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
         let entity = &self.entity;
+
+        // vanilla `Entity.baseTick` -> `updateInWaterStateAndDoFluidPushing` before the movement: the fall distance and
+        // the move use the water state of this tick. The current's push stays at the end of the tick (below): the
+        // water of a flowing pool reaches the TNT between the two checks, and a push here would count twice.
+        let velocity_before_refresh = entity.velocity.load();
+        let _ = entity.update_fluid_interaction(caller);
+        entity.velocity.store(velocity_before_refresh);
 
         let mut velo = entity.velocity.load();
         velo.y -= self.get_gravity();

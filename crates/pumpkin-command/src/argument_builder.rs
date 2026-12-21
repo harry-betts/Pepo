@@ -1,5 +1,6 @@
 use crate::argument_builder::private::Sealed;
 use crate::argument_types::argument_type::AnyArgumentType;
+use crate::node::ChildMap;
 use crate::node::detached::{
     ArgumentDetachedNode, CommandDetachedNode, DetachedNode, GlobalNodeId, LiteralDetachedNode,
 };
@@ -8,7 +9,6 @@ use crate::node::{
 };
 use crate::source::{CommandSource, DummySource};
 use crate::suggestion::provider::SuggestionProvider;
-use crate::node::ChildMap;
 use std::borrow::Cow;
 use std::sync::Arc;
 

@@ -188,7 +188,7 @@ impl FoxEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) =
             Box::new(GatedMoveControl::new(|mob| {
-                as_fox(mob).is_none_or(FoxEntity::can_move)
+                as_fox(mob).is_none_or(Self::can_move)
             }));
         {
             let mut navigator = mob_arc
@@ -199,7 +199,7 @@ impl FoxEntity {
             // vanilla `DAMAGING` and `DAMAGING_IN_NEIGHBOR`: foxes walk through berry bushes
             navigator.set_pathfinding_malus(PathType::DamageOther, 0.0);
             navigator.set_pathfinding_malus(PathType::DangerOther, 0.0);
-        }
+        };
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
             Arc::downgrade(&mob_arc)

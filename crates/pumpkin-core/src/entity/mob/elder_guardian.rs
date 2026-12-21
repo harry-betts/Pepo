@@ -120,7 +120,7 @@ impl Mob for ElderGuardianEntity {
                     .living_entity
                     .get_effect(&StatusEffect::MINING_FATIGUE)
                     .is_none_or(|existing| {
-                        existing.amplifier < 2 || existing.duration <= EFFECT_INTERVAL - 1
+                        existing.amplifier < 2 || existing.duration < EFFECT_INTERVAL
                     });
                 if !applies {
                     continue;

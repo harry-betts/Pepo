@@ -12,10 +12,7 @@ use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
 use pumpkin_world::{tick::TickPriority, world::BlockFlags};
 use rand::RngExt;
-use std::sync::{
-    Arc, Mutex,
-    atomic::Ordering,
-};
+use std::sync::{Arc, Mutex, atomic::Ordering};
 
 /// Vanilla `SculkCatalystBlockEntity.CatalystListener.PULSE_TICKS`.
 const PULSE_TICKS: u8 = 8;
@@ -74,7 +71,8 @@ impl BlockEntity for SculkCatalystBlockEntity {
         );
         let now = world.get_world_age();
         for event_age in pending {
-            let delay = (i64::from(PULSE_TICKS) - (now - event_age)).clamp(1, i64::from(PULSE_TICKS)) as u8;
+            let delay =
+                (i64::from(PULSE_TICKS) - (now - event_age)).clamp(1, i64::from(PULSE_TICKS)) as u8;
             self.bloom(world, delay);
         }
         self.spreader

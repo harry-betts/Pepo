@@ -20,7 +20,7 @@ const SOUTH: (i32, i32, i32) = (0, 0, 1);
 const WEST: (i32, i32, i32) = (-1, 0, 0);
 const EAST: (i32, i32, i32) = (1, 0, 0);
 
-fn off(pos: &BlockPos, d: (i32, i32, i32)) -> BlockPos {
+const fn off(pos: &BlockPos, d: (i32, i32, i32)) -> BlockPos {
     BlockPos::new(pos.0.x + d.0, pos.0.y + d.1, pos.0.z + d.2)
 }
 
@@ -122,7 +122,7 @@ impl<'a> RailState<'a> {
             || is_rail(self.world, &pos.down())
     }
 
-    fn get_rail(&self, pos: &BlockPos) -> Option<RailState<'a>> {
+    fn get_rail(&self, pos: &BlockPos) -> Option<Self> {
         for p in [*pos, pos.up(), pos.down()] {
             let (block, state_id) = self.world.get_block_and_state_id(&p);
             if block.has_tag(&tag::Block::MINECRAFT_RAILS) {
@@ -159,6 +159,10 @@ impl<'a> RailState<'a> {
         self.state_id = props.to_state_id(self.block);
     }
 
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn connect_to(&mut self, other: &RailState) {
         self.connections.push(other.pos);
         let p = self.pos;
@@ -217,6 +221,10 @@ impl<'a> RailState<'a> {
     }
 
     /// Vanilla `RailState.place`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub(super) fn place(&mut self, has_signal: bool, first: bool, default_shape: RailShape) {
         let p = self.pos;
         let (np, sp, wp, ep) = (off(&p, NORTH), off(&p, SOUTH), off(&p, WEST), off(&p, EAST));

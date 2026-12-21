@@ -27,7 +27,7 @@ const ERROR_TOO_MANY_ITEMS: CommandErrorType<2> = CommandErrorType::new(
 
 /// Vanilla `ItemStack.getDisplayName`: `[name]` as `chat.square_brackets` in the rarity colour
 /// with a `show_item` hover (`ItemStackTemplate`: `count` omitted when it is 1).
-pub(crate) fn item_display_name(stack: &ItemStack) -> TextComponent {
+pub fn item_display_name(stack: &ItemStack) -> TextComponent {
     let rarity_color = match stack.get_rarity() {
         Rarity::Common => NamedColor::White,
         Rarity::Uncommon => NamedColor::Yellow,
@@ -104,7 +104,7 @@ impl CommandExecutor for GiveExecutor {
                 pumpkin_data::translation::bedrock::COMMANDS_GIVE_SUCCESS,
                 [
                     TextComponent::text(item_count.to_string()),
-                    item_display_name.clone(),
+                    item_display_name,
                     targets[0].as_ref().get_display_name(),
                 ],
             )

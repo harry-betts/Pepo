@@ -250,7 +250,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceArgument {
                 .map(|e| e.minecraft_name.to_string());
             suggestions_builder.filter_and_suggest_iter(effects).build()
         } else if self.0 == DAMAGE_TYPE_REGISTRY {
-            let types = DAMAGE_TYPE_KEYS.iter().map(|key| format!("minecraft:{key}"));
+            let types = DAMAGE_TYPE_KEYS
+                .iter()
+                .map(|key| format!("minecraft:{key}"));
             let extra = DYNAMIC_DAMAGE_TYPE_NAMES
                 .read()
                 .map(|g| g.clone())
@@ -377,8 +379,12 @@ impl ResourceArgument {
         if val.summonable {
             Ok(val)
         } else {
-            Err(ERROR_NOT_SUMMONABLE_ENTITY
-                .create_without_context(TextComponent::text(format!("minecraft:{}", val.resource_name))))
+            Err(
+                ERROR_NOT_SUMMONABLE_ENTITY.create_without_context(TextComponent::text(format!(
+                    "minecraft:{}",
+                    val.resource_name
+                ))),
+            )
         }
     }
 }

@@ -464,6 +464,30 @@ impl Display for NbtTag {
     }
 }
 
+/// Table size of a Java `HashMap` (default capacity 16, load factor 0.75) after `len` `put`s.
+const fn java_hash_map_capacity(len: usize) -> usize {
+    let mut capacity = 16usize;
+    while len * 4 > capacity * 3 {
+        capacity *= 2;
+    }
+    capacity
+}
+
+/// Bucket of `key` in a Java `HashMap` table of `capacity`: `String.hashCode` (UTF-16 units) spread by `h ^ (h >>> 16)`.
+fn java_hash_map_bucket(key: &str, capacity: usize) -> usize {
+    let hash = key.encode_utf16().fold(0i32, |h, unit| {
+        h.wrapping_mul(31).wrapping_add(i32::from(unit))
+    }) as u32;
+    (hash ^ (hash >> 16)) as usize & (capacity - 1)
+}
+
+/// Sorts `keys` into the iteration order of a Java `HashMap<String, _>` holding them (vanilla `CompoundTag`): by table
+/// bucket, then by name (Java keeps insertion order within a bucket).
+pub fn java_hash_map_order(keys: &mut [&str]) {
+    let capacity = java_hash_map_capacity(keys.len());
+    keys.sort_by_cached_key(|key| (java_hash_map_bucket(key, capacity), *key));
+}
+
 #[cfg(test)]
 mod tests {
     use super::NbtCompound;
@@ -482,28 +506,4 @@ mod tests {
         short.put("UUID", crate::tag::NbtTag::IntArray(vec![1, 2, 3]));
         assert_eq!(short.get_uuid("UUID"), None);
     }
-}
-
-/// Table size of a Java `HashMap` (default capacity 16, load factor 0.75) after `len` `put`s.
-fn java_hash_map_capacity(len: usize) -> usize {
-    let mut capacity = 16usize;
-    while len * 4 > capacity * 3 {
-        capacity *= 2;
-    }
-    capacity
-}
-
-/// Bucket of `key` in a Java `HashMap` table of `capacity`: `String.hashCode` (UTF-16 units) spread by `h ^ (h >>> 16)`.
-fn java_hash_map_bucket(key: &str, capacity: usize) -> usize {
-    let hash = key
-        .encode_utf16()
-        .fold(0i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit))) as u32;
-    (hash ^ (hash >> 16)) as usize & (capacity - 1)
-}
-
-/// Sorts `keys` into the iteration order of a Java `HashMap<String, _>` holding them (vanilla `CompoundTag`): by table
-/// bucket, then by name (Java keeps insertion order within a bucket).
-pub fn java_hash_map_order(keys: &mut [&str]) {
-    let capacity = java_hash_map_capacity(keys.len());
-    keys.sort_by_cached_key(|key| (java_hash_map_bucket(key, capacity), *key));
 }

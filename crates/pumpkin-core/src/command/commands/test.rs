@@ -348,6 +348,10 @@ const ERROR_TOO_LARGE: CommandErrorType<1> = CommandErrorType::new(
 struct CreateExecutor;
 
 impl CommandExecutor for CreateExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         use crate::block::entities::test_instance_block::{
             TestInstanceBlockBlockEntity, TestInstanceData, TestInstanceRotation,

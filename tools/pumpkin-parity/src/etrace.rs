@@ -51,7 +51,11 @@ fn flat(path: &str, tag: &NbtTag, out: &mut Vec<(String, String)>) {
 
 pub fn compound(path: &str, c: &NbtCompound, out: &mut Vec<(String, String)>) {
     for (k, v) in &c.child_tags {
-        let p = if path.is_empty() { k.to_string() } else { format!("{path}.{k}") };
+        let p = if path.is_empty() {
+            k.to_string()
+        } else {
+            format!("{path}.{k}")
+        };
         flat(&p, v, out);
     }
 }
@@ -59,8 +63,13 @@ pub fn compound(path: &str, c: &NbtCompound, out: &mut Vec<(String, String)>) {
 pub fn run(args: &[String]) {
     let root = PathBuf::from(&args[0]);
     let script = std::fs::read_to_string(&args[1]).expect("script");
-    let _ = rayon::ThreadPoolBuilder::new().thread_name(|i| format!("Rayon-Parity-{i}")).build_global();
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let _ = rayon::ThreadPoolBuilder::new()
+        .thread_name(|i| format!("Rayon-Parity-{i}"))
+        .build_global();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     rt.block_on(async {
         let server = crate::worldgen::boot(&root).await;
         let world = server.get_world_from_dimension(&Dimension::OVERWORLD);
@@ -73,7 +82,10 @@ pub fn run(args: &[String]) {
                     let v: Vec<i32> = rest.split(' ').map(|x| x.parse().unwrap()).collect();
                     for dx in -1..=1 {
                         for dz in -1..=1 {
-                            world.level.get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ()).await;
+                            world
+                                .level
+                                .get_or_fetch_chunk(Vector2::new(v[0] + dx, v[1] + dz), |_| ())
+                                .await;
                         }
                     }
                 }

@@ -8,12 +8,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::entity::projectile::ProjectileHit;
 use crate::{
-    world::World,
     entity::{
         Entity, EntityBase, EntityType, mob::endermite::EndermiteEntity,
         projectile::ThrownItemEntity,
     },
     server::Server,
+    world::World,
 };
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::entity::EntityPose;
@@ -66,7 +66,7 @@ pub struct EnderPearlEntity {
 }
 
 impl EnderPearlEntity {
-    pub fn new(entity: Entity) -> Self {
+    pub const fn new(entity: Entity) -> Self {
         // vanilla constructs the entity with zero motion (a summoned one only falls)
 
         let thrown = ThrownItemEntity {
@@ -80,7 +80,7 @@ impl EnderPearlEntity {
         Self::with_thrown(thrown)
     }
 
-    fn with_thrown(thrown: ThrownItemEntity) -> Self {
+    const fn with_thrown(thrown: ThrownItemEntity) -> Self {
         Self {
             thrown,
             ticket_timer: AtomicI64::new(0),
@@ -149,7 +149,7 @@ impl EnderPearlEntity {
                 .unwrap_or_else(PoisonError::into_inner);
             loading.add_ticket(chunk_now, level_value);
             loading.send_change();
-        }
+        };
         // the ring of radius 2 around the pearl keeps ticking entities (vanilla ticket level 31 - 2)
         world.add_entity_ticket_area(chunk_now, i32::from(PEARL_TICKET_RADIUS));
         self.tickets
@@ -179,7 +179,10 @@ impl EntityBase for EnderPearlEntity {
     }
 
     fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        crate::entity::projectile::write_item_key(nbt, &pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::ENDER_PEARL));
+        crate::entity::projectile::write_item_key(
+            nbt,
+            &pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::ENDER_PEARL),
+        );
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
@@ -190,7 +193,11 @@ impl EntityBase for EnderPearlEntity {
             .owner
             .get_player(&world)
             .is_some_and(|player| player.living_entity.health.load() <= 0.0)
-            && world.level_info.load().game_rules.ender_pearls_vanish_on_death
+            && world
+                .level_info
+                .load()
+                .game_rules
+                .ender_pearls_vanish_on_death
         {
             self.get_entity().remove();
             return;

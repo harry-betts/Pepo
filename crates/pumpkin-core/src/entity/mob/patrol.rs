@@ -172,7 +172,7 @@ impl LongDistancePatrolGoal {
                     && other
                         .get_mob()
                         .and_then(|m| m.as_patrolling_monster())
-                        .is_some_and(|p| p.can_join_patrol())
+                        .is_some_and(PatrollingMonster::can_join_patrol)
             })
             .collect()
     }
@@ -205,10 +205,7 @@ impl Goal for LongDistancePatrolGoal {
         let is_on_cooldown = game_time < self.cooldown_until;
 
         let target = mob.get_mob_entity().get_target();
-        patrol.is_patrolling()
-            && target.is_none()
-            && patrol.has_patrol_target()
-            && !is_on_cooldown
+        patrol.is_patrolling() && target.is_none() && patrol.has_patrol_target() && !is_on_cooldown
     }
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {

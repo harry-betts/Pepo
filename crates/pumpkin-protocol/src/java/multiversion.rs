@@ -11,30 +11,28 @@ use pumpkin_util::version::JavaMinecraftVersion;
 #[must_use]
 #[inline]
 pub fn block_state(version: JavaMinecraftVersion, id: u16) -> u16 {
-    match tables(version) {
-        Some(t) => t.block_states.get(usize::from(id)).copied().unwrap_or(0),
-        None => id,
-    }
+    tables(version).map_or(id, |t| {
+        t.block_states.get(usize::from(id)).copied().unwrap_or(0)
+    })
 }
 
 /// Current item id -> the client's item id.
 #[must_use]
 #[inline]
 pub fn item(version: JavaMinecraftVersion, id: u16) -> u16 {
-    match tables(version) {
-        Some(t) => t.items.get(usize::from(id)).copied().unwrap_or(0),
-        None => id,
-    }
+    tables(version).map_or(id, |t| t.items.get(usize::from(id)).copied().unwrap_or(0))
 }
 
 /// The client's item id -> current item id.
 #[must_use]
 #[inline]
 pub fn item_to_current(version: JavaMinecraftVersion, id: u16) -> u16 {
-    match tables(version) {
-        Some(t) => t.items_to_current.get(usize::from(id)).copied().unwrap_or(0),
-        None => id,
-    }
+    tables(version).map_or(id, |t| {
+        t.items_to_current
+            .get(usize::from(id))
+            .copied()
+            .unwrap_or(0)
+    })
 }
 
 /// Entity type id meaning "unknown": synched data indices are written as they are.
@@ -45,10 +43,7 @@ pub const UNKNOWN_ENTITY_TYPE: u16 = u16::MAX;
 #[must_use]
 #[inline]
 pub fn entity_data_index(version: JavaMinecraftVersion, entity_type: u16, index: u8) -> Option<u8> {
-    match tables(version) {
-        Some(t) => t.entity_data_index(entity_type, index),
-        None => Some(index),
-    }
+    tables(version).map_or(Some(index), |t| t.entity_data_index(entity_type, index))
 }
 
 /// Current entity type id -> the id the client spawns: the type itself, a stand-in for a type the client's
@@ -56,10 +51,7 @@ pub fn entity_data_index(version: JavaMinecraftVersion, entity_type: u16, index:
 #[must_use]
 #[inline]
 pub fn entity_type_for_spawn(version: JavaMinecraftVersion, id: i32) -> i32 {
-    match tables(version) {
-        Some(t) => t.entity_type_id(id),
-        None => id,
-    }
+    tables(version).map_or(id, |t| t.entity_type_id(id))
 }
 
 /// Current id -> the client's id in a built-in registry (`"sound_event"`, `"entity_type"`, ...).
@@ -67,30 +59,21 @@ pub fn entity_type_for_spawn(version: JavaMinecraftVersion, id: i32) -> i32 {
 #[must_use]
 #[inline]
 pub fn registry(version: JavaMinecraftVersion, registry: &str, id: i32) -> i32 {
-    match tables(version) {
-        Some(t) => t.registry_id(registry, id),
-        None => id,
-    }
+    tables(version).map_or(id, |t| t.registry_id(registry, id))
 }
 
 /// The client's id -> current id in a built-in registry. -1 when there is no such entry.
 #[must_use]
 #[inline]
 pub fn registry_to_current(version: JavaMinecraftVersion, registry: &str, id: i32) -> i32 {
-    match tables(version) {
-        Some(t) => t.registry_id_to_current(registry, id),
-        None => id,
-    }
+    tables(version).map_or(id, |t| t.registry_id_to_current(registry, id))
 }
 
 /// Current id -> the client's id in a data-driven registry (`"worldgen/biome"`, ...).
 #[must_use]
 #[inline]
 pub fn data_registry(version: JavaMinecraftVersion, registry: &str, id: i32) -> i32 {
-    match tables(version) {
-        Some(t) => t.data_registry_id(registry, id),
-        None => id,
-    }
+    tables(version).map_or(id, |t| t.data_registry_id(registry, id))
 }
 
 /// Id of a tag entry for the client, or `None` when the client has no such entry.
@@ -121,19 +104,21 @@ pub fn sound_event(
     match sound {
         crate::IdOr::Id(id) => {
             let mapped = registry(version, "sound_event", i32::from(*id));
-            match u16::try_from(mapped) {
-                Ok(mapped) => crate::IdOr::Id(mapped),
-                Err(_) => crate::IdOr::Value(crate::SoundEvent {
-                    sound_name: format!(
-                        "minecraft:{}",
-                        pumpkin_data::sound::Sound::NAMES
-                            .get(usize::from(*id))
-                            .copied()
-                            .unwrap_or("ambient.cave")
-                    ),
-                    range: None,
-                }),
-            }
+            u16::try_from(mapped).map_or_else(
+                |_| {
+                    crate::IdOr::Value(crate::SoundEvent {
+                        sound_name: format!(
+                            "minecraft:{}",
+                            pumpkin_data::sound::Sound::NAMES
+                                .get(usize::from(*id))
+                                .copied()
+                                .unwrap_or("ambient.cave")
+                        ),
+                        range: None,
+                    })
+                },
+                crate::IdOr::Id,
+            )
         }
         crate::IdOr::Value(event) => crate::IdOr::Value(event.clone()),
     }
@@ -141,11 +126,11 @@ pub fn sound_event(
 
 /// Tag entry ids of the current protocol. Pumpkin keeps separate still and flowing fluids
 /// (`flowing_water` 1, `water` 2, `flowing_lava` 3, `lava` 4); 26.4 only has `water` 1 and `lava` 2.
-pub(crate) fn current_tag_ids<'a>(
+pub(crate) fn current_tag_ids(
     version: JavaMinecraftVersion,
     key: pumpkin_data::tag::RegistryKey,
-    ids: &'a [u16],
-) -> std::borrow::Cow<'a, [u16]> {
+    ids: &[u16],
+) -> std::borrow::Cow<'_, [u16]> {
     if version < JavaMinecraftVersion::V_26_4 || key != pumpkin_data::tag::RegistryKey::Fluid {
         return std::borrow::Cow::Borrowed(ids);
     }

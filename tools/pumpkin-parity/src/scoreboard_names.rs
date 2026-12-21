@@ -26,7 +26,11 @@ fn snapshot(scoreboard: &Scoreboard) -> String {
 pub fn run(corpus: &str, out: &mut impl Write) {
     for line in corpus.lines().filter(|line| !line.trim().is_empty()) {
         let tokens: Vec<&str> = line.split_whitespace().collect();
-        assert_eq!(tokens.len() % 2, 0, "scoreboard sequence requires operation/value pairs");
+        assert_eq!(
+            tokens.len() % 2,
+            0,
+            "scoreboard sequence requires operation/value pairs"
+        );
 
         let mut scoreboard = Scoreboard::new();
         scoreboard.add_objective(
@@ -41,17 +45,11 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         );
         // Vanilla creates the ScoreAccess before this sequence. The objective's default is false,
         // so creating the matching zero score must not attach the holder's current display name.
-        scoreboard.set_score_value_with_display_name(
-            &NoTarget,
-            HOLDER,
-            OBJECTIVE,
-            0,
-            None,
-        );
+        scoreboard.set_score_value_with_display_name(&NoTarget, HOLDER, OBJECTIVE, 0, None);
         let mut holder_display_name: Option<TextComponent> = None;
         let mut snapshots = Vec::with_capacity(tokens.len() / 2);
 
-        for pair in tokens.chunks_exact(2) {
+        for pair in tokens.as_chunks::<2>().0 {
             let operation = pair[0];
             let value = pair[1];
             match operation {

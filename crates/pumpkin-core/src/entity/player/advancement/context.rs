@@ -136,7 +136,12 @@ impl TriggerContext {
     /// Adds the most recently spawned entity of this type (`minecraft:wither`) under `key`: for a trigger that fires
     /// right after the spawn of an entity its caller does not hold.
     #[must_use]
-    pub fn latest_of_type(self, key: &'static str, world: &crate::world::World, type_name: &str) -> Self {
+    pub fn latest_of_type(
+        self,
+        key: &'static str,
+        world: &crate::world::World,
+        type_name: &str,
+    ) -> Self {
         let name = type_name.strip_prefix("minecraft:").unwrap_or(type_name);
         let latest = world
             .entities
@@ -236,6 +241,10 @@ pub fn current() -> Option<TriggerContext> {
 
 /// Whether the `conditions` JSON of a data pack criterion holds for `player` and the objects of the trigger.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 pub fn raw_matches(player: &Player, raw: &Value, context: Option<&TriggerContext>) -> bool {
     let Some(fields) = raw.as_object() else {
         return true;
@@ -263,7 +272,9 @@ pub fn raw_matches(player: &Player, raw: &Value, context: Option<&TriggerContext
     for key in &context.missing {
         // an empty condition list holds without any context
         let holds_anyway = fields.get(*key).is_none_or(|p| {
-            p.is_null() || p.as_array().is_some_and(Vec::is_empty) || p.as_object().is_some_and(serde_json::Map::is_empty)
+            p.is_null()
+                || p.as_array().is_some_and(Vec::is_empty)
+                || p.as_object().is_some_and(serde_json::Map::is_empty)
         });
         if !holds_anyway {
             return false;
@@ -289,7 +300,10 @@ pub fn raw_matches(player: &Player, raw: &Value, context: Option<&TriggerContext
         };
         // `victims` is a list of predicates that all need a match; any other field is one predicate
         let predicates: Vec<&Value> = if *key == "victims" {
-            predicate.as_array().map(|a| a.iter().collect()).unwrap_or_default()
+            predicate
+                .as_array()
+                .map(|a| a.iter().collect())
+                .unwrap_or_default()
         } else {
             vec![predicate]
         };
@@ -399,18 +413,16 @@ fn damage_matches(
         position: Some(origin),
         ..LootContextParameters::default()
     };
-    let source_predicate = |predicate: &Value| {
-        crate::world::loot::damage_source_matches(predicate, &params)
-    };
+    let source_predicate =
+        |predicate: &Value| crate::world::loot::damage_source_matches(predicate, &params);
     if key == "killing_blow" {
         return source_predicate(predicate);
     }
     let Some(fields) = predicate.as_object() else {
         return false;
     };
-    fields
-        .iter()
-        .all(|(name, expected)| match name.strip_prefix("minecraft:").unwrap_or(name) {
+    fields.iter().all(
+        |(name, expected)| match name.strip_prefix("minecraft:").unwrap_or(name) {
             "dealt" => matches_float_bounds(expected, damage.dealt),
             "taken" => matches_float_bounds(expected, damage.taken),
             "blocked" => expected.as_bool().is_none_or(|b| b == damage.blocked),
@@ -423,5 +435,6 @@ fn damage_matches(
             }),
             "type" => source_predicate(expected),
             _ => true,
-        })
+        },
+    )
 }

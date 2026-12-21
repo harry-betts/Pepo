@@ -74,7 +74,11 @@ pub fn find_wither_pattern(world: &Arc<World>, skull_pos: &BlockPos) -> Option<W
                         under_arm2,
                     ],
                     center: base,
-                    yaw: if dir == BlockDirection::West { 90.0 } else { 0.0 },
+                    yaw: if dir == BlockDirection::West {
+                        90.0
+                    } else {
+                        0.0
+                    },
                 });
             }
         }

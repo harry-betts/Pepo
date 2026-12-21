@@ -68,7 +68,11 @@ impl BreathManager {
                 use rand::RngExt;
                 rand::rng().random_range(0..=oxygen_bonus) > 0
             };
-            let mut new_air = if skip { prev } else { prev - AIR_DEPLETION_RATE };
+            let mut new_air = if skip {
+                prev
+            } else {
+                prev - AIR_DEPLETION_RATE
+            };
             if new_air != prev {
                 let server = player.world().server.upgrade();
                 if let Some(server) = server {

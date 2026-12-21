@@ -82,14 +82,16 @@ impl CommandExecutor for SetWorldSpawnExecutor {
         server.level_info.store(Arc::new(new_info));
 
         // Vanilla `ServerLevel.setRespawnData` broadcasts the new level spawn to every player.
-        server.broadcast_packet_all(&pumpkin_protocol::java::client::play::CPlayerSpawnPosition::new(
-            new_position,
-            new_yaw,
-            new_pitch,
-            pumpkin_data::dimension::Dimension::OVERWORLD
-                .minecraft_name
-                .to_owned(),
-        ));
+        server.broadcast_packet_all(
+            &pumpkin_protocol::java::client::play::CPlayerSpawnPosition::new(
+                new_position,
+                new_yaw,
+                new_pitch,
+                pumpkin_data::dimension::Dimension::OVERWORLD
+                    .minecraft_name
+                    .to_owned(),
+            ),
+        );
 
         context.source.send_feedback(
             TextComponent::translate_cross(

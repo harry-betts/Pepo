@@ -9,8 +9,8 @@ use crate::{
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::{Block, BlockId};
 use pumpkin_protocol::java::client::play::CWorldEvent;
-use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
 use pumpkin_world::world::BlockFlags;
 
 const GRAVITY: f64 = 0.05;
@@ -246,10 +246,14 @@ impl EntityBase for SplashPotionEntity {
         world.broadcast_level_event(
             block_pos,
             // Vanilla `PotionContents.getColor` is opaque ARGB
-            &CWorldEvent::new(event_id, block_pos, color | 0xFF00_0000_u32 as i32, false),
+            &CWorldEvent::new(event_id, block_pos, color | 0xFF00_0000u32 as i32, false),
         );
         // Vanilla `AbstractThrownPotion.onHit`: the glass-break sound event unless silent
-        if !self.get_entity().silent.load(std::sync::atomic::Ordering::Relaxed) {
+        if !self
+            .get_entity()
+            .silent
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
             world.sync_world_event(
                 if has_instant {
                     pumpkin_data::world::WorldEvent::SoundInstantPotionSplash
@@ -296,10 +300,17 @@ impl EntityBase for SplashPotionEntity {
         // finds the living entities; the scale is `1 - sqrt(distSq) / 4` where `distSq` is the squared distance between
         // the target's box (inflated by `ProjectileUtil.computeMargin`) and the potion's box.
         let entity = self.get_entity();
-        let moved = entity.bounding_box.load().shift(hit_pos - entity.pos.load());
+        let moved = entity
+            .bounding_box
+            .load()
+            .shift(hit_pos - entity.pos.load());
         let aabb = moved.expand(4.0, 2.0, 4.0);
         let margin = f64::from(
-            0.3_f32.min((entity.tick_count.load(std::sync::atomic::Ordering::Relaxed) - 2) as f32 / 20.0)
+            0.3f32
+                .min(
+                    (entity.tick_count.load(std::sync::atomic::Ordering::Relaxed) - 2) as f32
+                        / 20.0,
+                )
                 .max(0.0),
         );
 
@@ -313,10 +324,20 @@ impl EntityBase for SplashPotionEntity {
         let mut affected: Vec<(Arc<dyn EntityBase>, f32)> = Vec::new();
         for cand in candidates {
             if cand.get_living_entity().is_some() {
-                let target = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
-                let dx = (target.min.x - moved.max.x).max(moved.min.x - target.max.x).max(0.0);
-                let dy = (target.min.y - moved.max.y).max(moved.min.y - target.max.y).max(0.0);
-                let dz = (target.min.z - moved.max.z).max(moved.min.z - target.max.z).max(0.0);
+                let target = cand
+                    .get_entity()
+                    .bounding_box
+                    .load()
+                    .expand(margin, margin, margin);
+                let dx = (target.min.x - moved.max.x)
+                    .max(moved.min.x - target.max.x)
+                    .max(0.0);
+                let dy = (target.min.y - moved.max.y)
+                    .max(moved.min.y - target.max.y)
+                    .max(0.0);
+                let dz = (target.min.z - moved.max.z)
+                    .max(moved.min.z - target.max.z)
+                    .max(0.0);
                 let dist_sq = dx * dx + dy * dy + dz * dz;
                 if dist_sq < 16.0 {
                     let scale = (1.0 - dist_sq.sqrt() / 4.0) as f32;

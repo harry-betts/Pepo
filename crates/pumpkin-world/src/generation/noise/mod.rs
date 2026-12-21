@@ -4,7 +4,8 @@ pub mod perlin;
 pub mod router;
 
 use pumpkin_data::{Block, BlockState, noise_settings::GenerationShapeConfig};
-use pumpkin_util::{math::vector3::Vector3, random::xoroshiro128::XoroshiroSplitter};
+use pumpkin_util::math::vector3::Vector3;
+use pumpkin_util::random::RandomDeriver;
 
 use crate::generation::{
     noise::{
@@ -59,10 +60,14 @@ pub enum BlockStateSampler {
 }
 
 impl BlockStateSampler {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments are the ones the vanilla method takes"
+    )]
     pub fn sample(
         &mut self,
         router: &mut ChunkNoiseRouter,
-        ore_random_deriver: &XoroshiroSplitter,
+        ore_random_deriver: &RandomDeriver,
         pos: &Vector3<i32>,
         density: f32,
         veins: Option<&VeinSample>,
@@ -100,7 +105,7 @@ impl ChainedBlockStateSampler {
     fn sample(
         &mut self,
         router: &mut ChunkNoiseRouter,
-        ore_random_deriver: &XoroshiroSplitter,
+        ore_random_deriver: &RandomDeriver,
         pos: &Vector3<i32>,
         density: f32,
         veins: Option<&VeinSample>,
@@ -255,7 +260,7 @@ impl<'a> ChunkNoiseGenerator<'a> {
 
     pub fn sample_block_state(
         &mut self,
-        ore_random_deriver: &XoroshiroSplitter,
+        ore_random_deriver: &RandomDeriver,
         pos: &Vector3<i32>,
         density: f32,
         veins: Option<&VeinSample>,
@@ -280,7 +285,7 @@ impl<'a> ChunkNoiseGenerator<'a> {
 
     #[inline]
     #[must_use]
-    pub const fn min_y(&self) -> i8 {
+    pub const fn min_y(&self) -> i16 {
         self.generation_shape.min_y
     }
 

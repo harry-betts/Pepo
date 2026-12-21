@@ -18,6 +18,10 @@ use crate::{
 pub struct BridgePlatformPiece {
     pub piece: NetherFortressPiece,
     pub has_blaze_spawner: bool,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
+    /// Vanilla `Mob` as saved.
+    pub saved_spawner: bool,
 }
 
 impl BridgePlatformPiece {
@@ -44,6 +48,8 @@ impl BridgePlatformPiece {
         Some(Box::new(Self {
             piece,
             has_blaze_spawner: false,
+            saved_spawner: false,
+            placed_now: 0,
         }))
     }
 }
@@ -54,6 +60,14 @@ impl StructurePieceBase for BridgePlatformPiece {
     }
     fn get_structure_piece(&self) -> &StructurePiece {
         &self.piece.piece
+    }
+
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        self.saved_spawner |= bits != 0;
     }
 
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
@@ -124,6 +138,7 @@ impl StructurePieceBase for BridgePlatformPiece {
             let spawner_pos = p.offset_pos(3, 5, 5);
             if bb.contains_pos(&spawner_pos) {
                 self.has_blaze_spawner = true;
+                self.placed_now = 1;
                 chunk.set_block_state(
                     spawner_pos.x,
                     spawner_pos.y,

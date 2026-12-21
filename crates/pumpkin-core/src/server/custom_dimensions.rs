@@ -6,10 +6,8 @@
 //! without players or forced chunks loads no chunks (vanilla keeps spawn chunks for the overworld only), so the cost of
 //! an extra dimension is its `World`, its `Level` (generation threads) and its generator.
 //!
-//! Supported generators: `minecraft:flat`, `minecraft:debug` and `minecraft:noise` with a built-in noise settings
-//! reference and a `multi_noise` preset, `fixed` or `the_end` biome source (the generators Pumpkin already has).
-//! A dimension with anything else (inline noise settings, a data-pack noise settings id, an inline `multi_noise` biome
-//! list, `checkerboard`) is skipped with a warning.
+//! Supported generators: `minecraft:flat`, `minecraft:debug` and `minecraft:noise` with built-in, data pack or inline
+//! noise settings. A dimension whose documents do not load is skipped with a warning.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -43,17 +41,6 @@ const BUILT_IN_LEVELS: [&str; 3] = [
     "minecraft:overworld",
     "minecraft:the_nether",
     "minecraft:the_end",
-];
-
-/// Noise settings references with a `NoiseSettings`, a `BaseNoiseRouters` and a surface rule entry.
-const SUPPORTED_NOISE_SETTINGS: [&str; 7] = [
-    "minecraft:overworld",
-    "minecraft:large_biomes",
-    "minecraft:amplified",
-    "minecraft:nether",
-    "minecraft:end",
-    "minecraft:caves",
-    "minecraft:floating_islands",
 ];
 
 fn full_id(id: &str) -> String {
@@ -123,10 +110,7 @@ fn dimension_type_from_json(
                 Some("never") => BedRuleOption::Never,
                 _ => BedRuleOption::Always,
             },
-            explodes: b
-                .get("destroy_on_use")
-                .and_then(json_bool)
-                .unwrap_or(false),
+            explodes: b.get("destroy_on_use").and_then(json_bool).unwrap_or(false),
         },
     );
     let infiniburn = json.get("infiniburn").and_then(Value::as_str)?;
@@ -186,12 +170,12 @@ fn dimension_type_from_json(
             false,
         ),
         bed_rule,
-        timelines: json
-            .get("timelines")
-            .and_then(Value::as_str)
-            .map(|t| {
-                leak(&t.strip_prefix('#').map_or_else(|| full_id(t), |tag| format!("#{}", full_id(tag))))
-            }),
+        timelines: json.get("timelines").and_then(Value::as_str).map(|t| {
+            leak(
+                &t.strip_prefix('#')
+                    .map_or_else(|| full_id(t), |tag| format!("#{}", full_id(tag))),
+            )
+        }),
     })
 }
 
@@ -207,10 +191,7 @@ fn resolve_dimension_type(
         .iter()
         .position(|entry| full_id(&entry.entry_id) == type_key)?;
     let id = u8::try_from(index).ok()?;
-    if let Some(built_in) = BUILT_IN_TYPES
-        .iter()
-        .find(|d| d.dimension_type == type_key)
-    {
+    if let Some(built_in) = BUILT_IN_TYPES.iter().find(|d| d.dimension_type == type_key) {
         // a data pack may override a built-in type; the built-in data is used then (the generated table)
         let mut dimension = (*built_in).clone();
         dimension.id = id;
@@ -229,11 +210,31 @@ fn generator_supported(generator: &Generator) -> bool {
     match generator.generator_type.as_str() {
         "minecraft:flat" | "minecraft:debug" => true,
         "minecraft:noise" => {
-            let settings_ok = matches!(
-                &generator.settings,
-                Some(GeneratorSettings::Reference(name))
-                    if SUPPORTED_NOISE_SETTINGS.contains(&full_id(name).as_str())
-            );
+            let pack = pumpkin_world::generation::pack::active();
+            // noise settings that are built in or load from the data packs
+            let settings_ok = match &generator.settings {
+                Some(GeneratorSettings::Reference(name)) => {
+                    let id = full_id(name);
+                    pack.as_ref()
+                        .map_or_else(
+                            || {
+                                id.strip_prefix("minecraft:")
+                                    .and_then(
+                                        pumpkin_data::noise_settings::NoiseSettings::from_name,
+                                    )
+                                    .map(|_| ())
+                                    .ok_or_else(|| format!("unknown noise settings {id}"))
+                            },
+                            |pack| pack.tables_for_id(&id).map(|_| ()),
+                        )
+                        .map_err(|error| warn!("{error}"))
+                        .is_ok()
+                }
+                Some(GeneratorSettings::Compound(document)) => {
+                    pumpkin_world::generation::pack::inline_tables(document).is_some()
+                }
+                None => false,
+            };
             let biomes_ok = match &generator.biome_source {
                 Some(
                     BiomeSource::WithPreset { .. }
@@ -285,12 +286,19 @@ impl Server {
             {
                 continue;
             }
-            let Some(level_stem) = entry_nbt(stem)
-                .and_then(|nbt| pumpkin_world::world_info::data_files::dimension_from_nbt(&key, &nbt))
-            else {
+            let Some(mut level_stem) = entry_nbt(stem).and_then(|nbt| {
+                pumpkin_world::world_info::data_files::dimension_from_nbt(&key, &nbt)
+            }) else {
                 warn!("Data pack dimension {key} has no generator, skipped");
                 continue;
             };
+            // inline noise settings as the file has them
+            if level_stem.generator.generator_type == "minecraft:noise"
+                && let Some(document) = pumpkin_world::generation::pack::active()
+                    .and_then(|pack| pack.inline_dimension_settings.get(&key).cloned())
+            {
+                level_stem.generator.settings = Some(GeneratorSettings::Compound(document));
+            }
             if !generator_supported(&level_stem.generator) {
                 warn!(
                     "Data pack dimension {key}: generator {} with these settings is not supported, skipped",
@@ -345,7 +353,10 @@ impl Server {
                 .collect();
             world.spawn_forced_entity_chunks(forced);
 
-            info!("Loaded data pack dimension {key} (type id {})", dimension.id);
+            info!(
+                "Loaded data pack dimension {key} (type id {})",
+                dimension.id
+            );
             created.push(world);
         }
         if !created.is_empty() {

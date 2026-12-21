@@ -49,7 +49,8 @@ static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 /// Return dirty pages to the OS about one second after they are freed and keep the arena count low.
 #[cfg(all(unix, not(target_env = "musl"), feature = "jemalloc"))]
 #[unsafe(export_name = "_rjem_malloc_conf")]
-pub static MALLOC_CONF: &[u8] = b"dirty_decay_ms:1000,muzzy_decay_ms:0,narenas:4,background_thread:true\0";
+pub static MALLOC_CONF: &[u8] =
+    b"dirty_decay_ms:1000,muzzy_decay_ms:0,narenas:4,background_thread:true\0";
 
 static MAIN_THREAD: OnceLock<ThreadId> = OnceLock::new();
 
@@ -66,14 +67,14 @@ async fn main() {
             loop {
                 thread::sleep(std::time::Duration::from_secs(5));
                 let _ = epoch::advance();
-                eprintln!(
+                pumpkin_core::trace_line(format_args!(
                     "JESTAT allocated={}MB active={}MB resident={}MB retained={}MB mapped={}MB",
                     stats::allocated::read().unwrap_or(0) >> 20,
                     stats::active::read().unwrap_or(0) >> 20,
                     stats::resident::read().unwrap_or(0) >> 20,
                     stats::retained::read().unwrap_or(0) >> 20,
                     stats::mapped::read().unwrap_or(0) >> 20
-                );
+                ));
             }
         });
     }

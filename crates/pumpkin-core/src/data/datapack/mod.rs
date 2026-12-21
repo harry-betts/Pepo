@@ -1,24 +1,26 @@
 pub mod advancement_loader;
+pub mod context_number;
 pub mod context_provider_loader;
 pub mod damage_type_loader;
 pub mod dynamic_registry_loader;
 pub mod dynamic_registry_manager;
+pub mod enchantment_overlay;
 pub mod function_loader;
 pub mod item_modifier_loader;
 pub mod loot_table_loader;
+mod network_data;
 pub mod pack_view;
 pub mod predicate_loader;
 pub mod recipe_loader;
 pub mod registry_check;
 pub mod slot_source_loader;
 pub mod structure_loader;
-pub mod context_number;
-pub mod enchantment_overlay;
 pub mod tag_loader;
 pub mod test_loader;
 pub mod trade_loader;
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
@@ -213,11 +215,17 @@ pub fn instantiate_function_macro_lines(
         .iter()
         .map(|line| {
             if let Some(template) = line.strip_prefix('$') {
-                expand_function_macro_line(template, arguments.unwrap_or_else(|| unreachable!()))
-                    .map_err(|argument| FunctionExecutionError::MissingMacroArgument {
+                let Some(arguments) = arguments else {
+                    return Err(FunctionExecutionError::MissingMacroArguments {
+                        function: function.to_owned(),
+                    });
+                };
+                expand_function_macro_line(template, arguments).map_err(|argument| {
+                    FunctionExecutionError::MissingMacroArgument {
                         function: function.to_owned(),
                         argument,
-                    })
+                    }
+                })
             } else {
                 Ok(line.clone())
             }
@@ -489,6 +497,10 @@ impl DatapackManager {
     /// `Tag` constant. A pack file for a tag the build already has (`minecraft:` or `c:`) extends it, or replaces
     /// it with `"replace": true`; built-in tags that include a changed tag are re-flattened from the unflattened
     /// definitions in `pumpkin_data::tag::TAG_REFS`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn install_tag_overlay(&self) {
         use pumpkin_data::tag::RegistryKey;
 
@@ -543,7 +555,10 @@ impl DatapackManager {
                         }
                     }
                 } else {
-                    let name = value.strip_prefix("minecraft:").unwrap_or(&value).to_owned();
+                    let name = value
+                        .strip_prefix("minecraft:")
+                        .unwrap_or(&value)
+                        .to_owned();
                     if !out.contains(&name) {
                         out.push(name);
                     }
@@ -569,7 +584,7 @@ impl DatapackManager {
         }
 
         if crate::parity_trace() {
-            eprintln!("[PARITY_TRACE tag_overlay] install start");
+            crate::trace_line(format_args!("[PARITY_TRACE tag_overlay] install start"));
         }
         let guard = self
             .tags
@@ -626,13 +641,19 @@ impl DatapackManager {
                         RegistryKey::Potion => {
                             pumpkin_data::potion::Potion::from_name(&name).map(|p| u16::from(p.id))
                         }
-                        RegistryKey::Enchantment => fallback_ids
-                            .get(name.as_str())
-                            .copied()
-                            .or_else(|| {
+                        RegistryKey::Enchantment => {
+                            fallback_ids.get(name.as_str()).copied().or_else(|| {
                                 pumpkin_data::dynamic_enchantments::declared_id(&name)
                                     .map(u16::from)
-                            }),
+                            })
+                        }
+                        // a data pack's own biomes are in the biome registry, not in compiled-in tags
+                        RegistryKey::WorldgenBiome => {
+                            fallback_ids.get(name.as_str()).copied().or_else(|| {
+                                pumpkin_data::chunk::Biome::from_name(&name)
+                                    .map(|b| u16::from(b.id))
+                            })
+                        }
                         _ => fallback_ids.get(name.as_str()).copied(),
                     };
                     let numeric_registry = matches!(
@@ -668,7 +689,9 @@ impl DatapackManager {
                 ids.sort_unstable();
                 ids.dedup();
                 if crate::parity_trace() {
-                    eprintln!("[PARITY_TRACE tag_overlay] {category}/{id}: names={kept:?} ids={ids:?}");
+                    crate::trace_line(format_args!(
+                        "[PARITY_TRACE tag_overlay] {category}/{id}: names={kept:?} ids={ids:?}"
+                    ));
                 }
                 installs.push((key, id, kept, ids));
             }
@@ -1497,6 +1520,10 @@ impl DatapackManager {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn visit_function_lines(
         &self,
         name: &str,
@@ -1577,7 +1604,7 @@ impl DatapackManager {
             let limit = function_command_limit(source);
             let run = |visit: &mut (dyn FnMut(&str) + Send)| -> usize {
                 let mut executed = 0;
-                for line in lines.iter() {
+                for line in &lines {
                     // Vanilla stops a command sequence after `max_command_sequence_length` commands, counted
                     // over the whole tree of nested function calls started by one command.
                     let used = FUNCTION_COMMAND_COUNT.with(|c| {
@@ -2205,6 +2232,111 @@ fn select_packs(datapacks_dir: &Path, enabled_packs: &[String]) -> Vec<SelectedP
     selected
 }
 
+/// The documents of the selected packs that make up noise generators (vanilla worldgen registries, read once at startup).
+///
+/// And the `settings` objects written inline in `dimension` files, as written (NBT cannot hold the mixed lists surface rules use).
+///
+#[must_use]
+pub fn load_worldgen_documents(
+    datapacks_dir: &Path,
+    enabled_packs: &[String],
+) -> pumpkin_world::generation::pack::PackWorldgen {
+    use pumpkin_world::generation::pack::{PackWorldgen, REGISTRIES};
+
+    let packs = select_packs(datapacks_dir, enabled_packs);
+    let sections: Vec<pack_view::PackSections> = packs
+        .iter()
+        .map(|pack| pack_view::read_pack_sections(&pack.path))
+        .collect();
+    let mut documents = Vec::new();
+    let mut dimensions = HashMap::new();
+    let mut content = pumpkin_world::generation::pack::content::Content::default();
+    for (index, pack) in packs.iter().enumerate() {
+        let higher_filters: Vec<pack_view::IdentifierPattern> = sections[index + 1..]
+            .iter()
+            .flat_map(|section| section.filter.iter().cloned())
+            .collect();
+        let data_roots = pack_view::pack_roots(&pack.path, &sections[index]);
+        let hidden_files = Arc::new(pack_view::hidden_files(&data_roots, &higher_filters));
+        let _active = pack_view::activate(data_roots.clone(), hidden_files);
+        for root in &data_roots {
+            let Ok(namespaces) = pack_view::read_dir(&root.join("data")) else {
+                continue;
+            };
+            for namespace in namespaces.flatten() {
+                let name = namespace.file_name().to_string_lossy().into_owned();
+                let worldgen = namespace.path().join("worldgen");
+                for registry in REGISTRIES {
+                    for (path, value) in read_json_tree(&worldgen.join(registry)) {
+                        documents.push((registry, format!("{name}:{path}"), value));
+                    }
+                }
+                for (folder, registry) in pumpkin_world::generation::pack::content::REGISTRIES {
+                    for (path, value) in read_json_tree(&worldgen.join(folder)) {
+                        content
+                            .documents
+                            .insert((registry, format!("{name}:{path}")), value);
+                    }
+                }
+                for (path, value) in read_json_tree(&namespace.path().join("tags/block")) {
+                    content.block_tags.push((format!("{name}:{path}"), value));
+                }
+                for (path, value) in read_json_tree(&namespace.path().join("dimension")) {
+                    if let Some(settings) = value
+                        .get("generator")
+                        .and_then(|generator| generator.get("settings"))
+                        .filter(|settings| settings.is_object())
+                    {
+                        dimensions.insert(format!("{name}:{path}"), settings.clone());
+                    }
+                }
+            }
+        }
+    }
+    let mut pack = PackWorldgen::new(documents);
+    pack.inline_dimension_settings = dimensions;
+    pack.content = content;
+    pack
+}
+
+/// `(path without extension, document)` of every JSON file below `dir`; unreadable files are reported and skipped.
+fn read_json_tree(dir: &Path) -> Vec<(String, serde_json::Value)> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let Ok(entries) = pack_view::read_dir(&current) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            let Ok(relative) = path.strip_prefix(dir) else {
+                continue;
+            };
+            let id = relative
+                .with_extension("")
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            match std::fs::read_to_string(&path)
+                .map_err(|error| error.to_string())
+                .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
+            {
+                Ok(value) => found.push((id, value)),
+                Err(error) => tracing::error!("Failed to read {}: {error}", path.display()),
+            }
+        }
+    }
+    found
+}
+
 fn load_selected_packs(
     datapacks_dir: &Path,
     enabled_packs: &[String],
@@ -2271,9 +2403,11 @@ fn load_selected_packs(
     }
 }
 
-/// Vanilla `RegistryDataLoader` for the loot registries Pumpkin keeps as raw JSON: every `predicate` and
-/// `item_modifier` element of the selected packs (the highest pack providing an id wins) must decode, else the whole
-/// load fails. Returns the elements that do not.
+/// Vanilla `RegistryDataLoader` for the loot registries Pumpkin keeps as raw JSON.
+///
+/// Every `predicate` and `item_modifier` element of the selected packs (the highest pack providing an id wins) must decode, else the whole load fails.
+///
+/// Returns the elements that do not.
 #[must_use]
 pub fn check_selected_packs(
     datapacks_dir: &Path,
@@ -2354,9 +2488,10 @@ pub fn check_selected_packs(
     errors
 }
 
-/// The log lines of vanilla `FolderRepositorySource.discoverPacks` / `Pack.readPackMetadata` for the entries of
-/// `world/datapacks` that are no pack: a folder without `pack.mcmeta` (or a file that is no zip) is `Found non-pack
-/// entry`, a `pack.mcmeta` that is no JSON gets gson's error twice (main and fallback metadata type).
+/// The log lines of vanilla `FolderRepositorySource.discoverPacks` / `Pack.readPackMetadata` for the entries of `world/datapacks` that are no pack.
+///
+/// A folder without `pack.mcmeta` (or a file that is no zip) is `Found non-pack entry`, a `pack.mcmeta` that is no JSON gets gson's error twice (main and fallback metadata type).
+///
 pub fn log_pack_discovery_problems(datapacks_dir: &Path) {
     let Ok(entries) = fs::read_dir(datapacks_dir) else {
         return;
@@ -2382,7 +2517,9 @@ pub fn log_pack_discovery_problems(datapacks_dir: &Path) {
             };
             if let Err(err) = serde_json::from_str::<serde_json::Value>(&text) {
                 let exception = gson_exception(&err);
-                tracing::warn!("Error reading pack metadata, attempting fallback type\n{exception}");
+                tracing::warn!(
+                    "Error reading pack metadata, attempting fallback type\n{exception}"
+                );
                 tracing::warn!("Failed to read pack file/{file_name} metadata\n{exception}");
             }
         } else if !path
@@ -2397,13 +2534,15 @@ pub fn log_pack_discovery_problems(datapacks_dir: &Path) {
     }
 }
 
-/// gson's `JsonParseException` text (with its cause) for a `pack.mcmeta` serde_json could not read.
+/// gson's `JsonParseException` text (with its cause) for a `pack.mcmeta` `serde_json` could not read.
 fn gson_exception(err: &serde_json::Error) -> String {
-    const SEE: &str = "See https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json";
+    const SEE: &str =
+        "See https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json";
     // gson reports the column after the offending character
     let (line, column) = (err.line(), err.column() + 1);
     if err.is_eof() {
-        let inner = format!("java.io.EOFException: End of input at line {line} column {column} path $");
+        let inner =
+            format!("java.io.EOFException: End of input at line {line} column {column} path $");
         return format!("com.google.gson.JsonSyntaxException: {inner}\nCaused by: {inner}");
     }
     let path = if err.to_string().starts_with("key must be a string") {
@@ -2834,6 +2973,173 @@ fn load_recipes_from_dir(
 ) {
     load_recipes_recursive(namespace, dir, dir, all_recipes, count);
 }
+
+/// Expands `$(key)` placeholders; returns the missing key or an empty string for
+/// an unterminated placeholder.
+pub fn expand_function_macro_line(
+    template: &str,
+    arguments: &pumpkin_nbt::compound::NbtCompound,
+) -> Result<String, String> {
+    use pumpkin_nbt::tag::NbtTag;
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(start) = rest.find("$(") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        let end = after.find(')').ok_or_else(String::new)?;
+        let key = &after[..end];
+        let text = match arguments.get(key).ok_or_else(|| key.to_owned())? {
+            NbtTag::String(s) => s.to_string(),
+            NbtTag::Byte(v) => v.to_string(),
+            NbtTag::Short(v) => v.to_string(),
+            NbtTag::Int(v) => v.to_string(),
+            NbtTag::Long(v) => v.to_string(),
+            NbtTag::Float(v) => format_macro_decimal(f64::from(*v)),
+            NbtTag::Double(v) => format_macro_decimal(*v),
+            other => macro_nbt_to_string(other),
+        };
+        out.push_str(&text);
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+fn format_macro_decimal(value: f64) -> String {
+    if value == 0.0 {
+        return "0".to_owned();
+    }
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    if value.is_infinite() {
+        return if value.is_sign_negative() {
+            "-∞".to_owned()
+        } else {
+            "∞".to_owned()
+        };
+    }
+    let mut formatted = format!("{value:.15}");
+    while formatted.ends_with('0') {
+        formatted.pop();
+    }
+    if formatted.ends_with('.') {
+        formatted.pop();
+    }
+    if let Some(stripped) = formatted.strip_prefix("0.") {
+        formatted = format!(".{stripped}");
+    } else if let Some(stripped) = formatted.strip_prefix("-0.") {
+        formatted = format!("-.{stripped}");
+    }
+    formatted
+}
+
+fn macro_nbt_to_string(tag: &NbtTag) -> String {
+    match tag {
+        NbtTag::End => "END".to_owned(),
+        NbtTag::Byte(value) => format!("{value}b"),
+        NbtTag::Short(value) => format!("{value}s"),
+        NbtTag::Int(value) => value.to_string(),
+        NbtTag::Long(value) => format!("{value}L"),
+        NbtTag::Float(value) => format!("{value}f"),
+        NbtTag::Double(value) => format!("{value}d"),
+        NbtTag::String(value) => quote_macro_snbt(value),
+        NbtTag::List(values) => format!(
+            "[{}]",
+            values
+                .iter()
+                .map(macro_nbt_to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        NbtTag::Compound(compound) => {
+            let mut entries = compound.child_tags.iter().collect::<Vec<_>>();
+            entries.sort_unstable_by(|left, right| left.0.cmp(right.0));
+            format!(
+                "{{{}}}",
+                entries
+                    .into_iter()
+                    .map(|(key, value)| format!(
+                        "{}:{}",
+                        quote_macro_snbt_key(key),
+                        macro_nbt_to_string(value)
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+        }
+        NbtTag::ByteArray(values) => format!(
+            "[B;{}]",
+            values
+                .iter()
+                .map(|value| format!("{value}B"))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        NbtTag::IntArray(values) => format!(
+            "[I;{}]",
+            values
+                .iter()
+                .map(i32::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        NbtTag::LongArray(values) => format!(
+            "[L;{}]",
+            values
+                .iter()
+                .map(|value| format!("{value}L"))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    }
+}
+
+fn quote_macro_snbt_key(value: &str) -> String {
+    let allowed = !value.is_empty()
+        && !value.eq_ignore_ascii_case("true")
+        && !value.eq_ignore_ascii_case("false")
+        && value.chars().enumerate().all(|(index, ch)| {
+            if index == 0 {
+                ch.is_ascii_alphabetic() || matches!(ch, '.' | '_')
+            } else {
+                ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
+            }
+        });
+    if allowed {
+        value.to_owned()
+    } else {
+        quote_macro_snbt(value)
+    }
+}
+
+fn quote_macro_snbt(value: &str) -> String {
+    let mut quote = None;
+    let mut escaped = String::with_capacity(value.len() + 2);
+    for ch in value.chars() {
+        match ch {
+            '\\' => escaped.push_str("\\\\"),
+            '"' | '\'' => {
+                let delimiter = quote.get_or_insert(if ch == '"' { '\'' } else { '"' });
+                if *delimiter == ch {
+                    escaped.push('\\');
+                }
+                escaped.push(ch);
+            }
+            '\u{0008}' => escaped.push_str("\\b"),
+            '\t' => escaped.push_str("\\t"),
+            '\n' => escaped.push_str("\\n"),
+            '\u{000c}' => escaped.push_str("\\f"),
+            '\r' => escaped.push_str("\\r"),
+            ch if ch < ' ' => {
+                let _ = write!(escaped, "\\u{:04x}", u32::from(ch));
+            }
+            ch => escaped.push(ch),
+        }
+    }
+    let delimiter = quote.unwrap_or('"');
+    format!("{delimiter}{escaped}{delimiter}")
+}
 #[cfg(test)]
 mod tests {
     use super::{DatapackManager, FunctionExecutionError};
@@ -3149,7 +3455,7 @@ mod tests {
             };
 
             let mut counts = super::PackContentCounts::default();
-        super::load_pack_contents(&pack_path, &mut acc, &mut counts);
+            super::load_pack_contents(&pack_path, &mut acc, &mut counts);
             assert!(counts.trades > 0, "trade rebalance must load trades");
             assert!(
                 counts.trade_tags > 0,
@@ -3184,169 +3490,4 @@ mod tests {
                 .any(|r| r.registry_id == "minecraft:wolf_variant")
         );
     }
-}
-
-/// Expands `$(key)` placeholders; returns the missing key or an empty string for
-/// an unterminated placeholder.
-pub fn expand_function_macro_line(
-    template: &str,
-    arguments: &pumpkin_nbt::compound::NbtCompound,
-) -> Result<String, String> {
-    use pumpkin_nbt::tag::NbtTag;
-    let mut out = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(start) = rest.find("$(") {
-        out.push_str(&rest[..start]);
-        let after = &rest[start + 2..];
-        let end = after.find(')').ok_or_else(String::new)?;
-        let key = &after[..end];
-        let text = match arguments.get(key).ok_or_else(|| key.to_owned())? {
-            NbtTag::String(s) => s.to_string(),
-            NbtTag::Byte(v) => v.to_string(),
-            NbtTag::Short(v) => v.to_string(),
-            NbtTag::Int(v) => v.to_string(),
-            NbtTag::Long(v) => v.to_string(),
-            NbtTag::Float(v) => format_macro_decimal(f64::from(*v)),
-            NbtTag::Double(v) => format_macro_decimal(*v),
-            other => macro_nbt_to_string(other),
-        };
-        out.push_str(&text);
-        rest = &after[end + 1..];
-    }
-    out.push_str(rest);
-    Ok(out)
-}
-
-fn format_macro_decimal(value: f64) -> String {
-    if value == 0.0 {
-        return "0".to_owned();
-    }
-    if value.is_nan() {
-        return "NaN".to_owned();
-    }
-    if value.is_infinite() {
-        return if value.is_sign_negative() {
-            "-∞".to_owned()
-        } else {
-            "∞".to_owned()
-        };
-    }
-    let mut formatted = format!("{value:.15}");
-    while formatted.ends_with('0') {
-        formatted.pop();
-    }
-    if formatted.ends_with('.') {
-        formatted.pop();
-    }
-    if let Some(stripped) = formatted.strip_prefix("0.") {
-        formatted = format!(".{stripped}");
-    } else if let Some(stripped) = formatted.strip_prefix("-0.") {
-        formatted = format!("-.{stripped}");
-    }
-    formatted
-}
-
-fn macro_nbt_to_string(tag: &NbtTag) -> String {
-    match tag {
-        NbtTag::End => "END".to_owned(),
-        NbtTag::Byte(value) => format!("{value}b"),
-        NbtTag::Short(value) => format!("{value}s"),
-        NbtTag::Int(value) => value.to_string(),
-        NbtTag::Long(value) => format!("{value}L"),
-        NbtTag::Float(value) => format!("{value}f"),
-        NbtTag::Double(value) => format!("{value}d"),
-        NbtTag::String(value) => quote_macro_snbt(value),
-        NbtTag::List(values) => format!(
-            "[{}]",
-            values
-                .iter()
-                .map(macro_nbt_to_string)
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-        NbtTag::Compound(compound) => {
-            let mut entries = compound.child_tags.iter().collect::<Vec<_>>();
-            entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
-            format!(
-                "{{{}}}",
-                entries
-                    .into_iter()
-                    .map(|(key, value)| format!(
-                        "{}:{}",
-                        quote_macro_snbt_key(key),
-                        macro_nbt_to_string(value)
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            )
-        }
-        NbtTag::ByteArray(values) => format!(
-            "[B;{}]",
-            values
-                .iter()
-                .map(|value| format!("{value}B"))
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-        NbtTag::IntArray(values) => format!(
-            "[I;{}]",
-            values
-                .iter()
-                .map(i32::to_string)
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-        NbtTag::LongArray(values) => format!(
-            "[L;{}]",
-            values
-                .iter()
-                .map(|value| format!("{value}L"))
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-    }
-}
-
-fn quote_macro_snbt_key(value: &str) -> String {
-    let allowed = !value.is_empty()
-        && !value.eq_ignore_ascii_case("true")
-        && !value.eq_ignore_ascii_case("false")
-        && value.chars().enumerate().all(|(index, ch)| {
-            if index == 0 {
-                ch.is_ascii_alphabetic() || matches!(ch, '.' | '_')
-            } else {
-                ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '+' | '-')
-            }
-        });
-    if allowed {
-        value.to_owned()
-    } else {
-        quote_macro_snbt(value)
-    }
-}
-
-fn quote_macro_snbt(value: &str) -> String {
-    let mut quote = None;
-    let mut escaped = String::with_capacity(value.len() + 2);
-    for ch in value.chars() {
-        match ch {
-            '\\' => escaped.push_str("\\\\"),
-            '"' | '\'' => {
-                let delimiter = quote.get_or_insert(if ch == '"' { '\'' } else { '"' });
-                if *delimiter == ch {
-                    escaped.push('\\');
-                }
-                escaped.push(ch);
-            }
-            '\u{0008}' => escaped.push_str("\\b"),
-            '\t' => escaped.push_str("\\t"),
-            '\n' => escaped.push_str("\\n"),
-            '\u{000c}' => escaped.push_str("\\f"),
-            '\r' => escaped.push_str("\\r"),
-            ch if ch < ' ' => escaped.push_str(&format!("\\u{:04x}", u32::from(ch))),
-            ch => escaped.push(ch),
-        }
-    }
-    let delimiter = quote.unwrap_or('"');
-    format!("{delimiter}{escaped}{delimiter}")
 }

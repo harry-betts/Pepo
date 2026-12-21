@@ -27,7 +27,9 @@ pub fn write_chunk_biomes(
     let mut buf = Vec::new();
     for (section_index, biome_palette) in biome_sections.iter().enumerate() {
         let mut biome_network = match section_biomes.get(section_index) {
-            Some(upscaled) if version >= &JavaMinecraftVersion::V_26_4 => upscaled.convert_network(),
+            Some(upscaled) if version >= &JavaMinecraftVersion::V_26_4 => {
+                upscaled.convert_network()
+            }
             _ => biome_palette.convert_network(),
         };
         if let Some(tables) = old_tables {
@@ -47,7 +49,9 @@ pub fn write_chunk_biomes(
             NetworkPalette::Direct => {}
         }
         if version <= &JavaMinecraftVersion::V_1_21_4 {
-            buf.write_list(&biome_network.packed_data, |b, &packed| b.write_i64_be(packed))?;
+            buf.write_list(&biome_network.packed_data, |b, &packed| {
+                b.write_i64_be(packed)
+            })?;
         } else {
             for packed in &biome_network.packed_data {
                 buf.write_i64_be(*packed)?;
@@ -152,7 +156,11 @@ pub fn write_chunk_data(
             let mut block_network = block_palette.convert_network();
             if let Some(tables) = old_tables {
                 remap_network(&mut block_network, 4096, tables.block_state_bits, |id| {
-                    tables.block_states.get(usize::from(id)).copied().unwrap_or(0)
+                    tables
+                        .block_states
+                        .get(usize::from(id))
+                        .copied()
+                        .unwrap_or(0)
                 });
             }
             blocks_and_biomes_buf.write_u8(block_network.bits_per_entry)?;
@@ -201,7 +209,8 @@ pub fn write_chunk_data(
             };
             if let Some(tables) = old_tables {
                 remap_network(&mut biome_network, 64, tables.biome_bits, |id| {
-                    u8::try_from(tables.data_registry_id("worldgen/biome", i32::from(id))).unwrap_or(0)
+                    u8::try_from(tables.data_registry_id("worldgen/biome", i32::from(id)))
+                        .unwrap_or(0)
                 });
             }
             blocks_and_biomes_buf.write_u8(biome_network.bits_per_entry)?;

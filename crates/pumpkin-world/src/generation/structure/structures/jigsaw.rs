@@ -834,11 +834,15 @@ impl StructurePieceBase for PoolElementStructurePiece {
             return false;
         };
         if let Some(placed_feature) =
-            crate::generation::feature::placed_features::PLACED_FEATURES.get(&feature)
+            crate::generation::feature::placed_features::placed_feature(feature)
         {
-            let placed = placed_feature.generate_in_region(cache, block_registry, feature, random, self.pos);
+            let placed =
+                placed_feature.generate_in_region(cache, block_registry, feature, random, self.pos);
             if std::env::var_os("PARITY_TRACE").is_some() {
-                eprintln!("[PARITY_TRACE feature_piece] {feature:?} pos={:?} placed={placed}", self.pos);
+                crate::trace_line(format_args!(
+                    "[PARITY_TRACE feature_piece] {feature:?} pos={:?} placed={placed}",
+                    self.pos
+                ));
             }
         }
         true
@@ -913,7 +917,7 @@ impl StructurePieceBase for PoolElementStructurePiece {
 
         if let Some(feature) = self.element.feature()
             && let Some(placed_feature) =
-                crate::generation::feature::placed_features::PLACED_FEATURES.get(&feature)
+                crate::generation::feature::placed_features::placed_feature(feature)
         {
             placed_feature.generate_in_proto_chunk(
                 chunk,
@@ -967,30 +971,36 @@ pub fn place_pool_element_templates(
         });
 }
 
-/// The entities of the templates of `piece` (as `place_pool_element_templates` places their blocks), ready to spawn in
-/// a live world: vanilla `SinglePoolElement.place` -> `StructureTemplate.placeInWorld` -> `placeEntities`.
+/// The entities of the templates of `piece` (as `place_pool_element_templates` places their blocks).
+///
+/// Ready to spawn in a live world: vanilla `SinglePoolElement.place` -> `StructureTemplate.placeInWorld` -> `placeEntities`.
+///
 #[must_use]
 pub fn pool_element_template_entities(
     piece: &PoolElementStructurePiece,
 ) -> Vec<pumpkin_nbt::compound::NbtCompound> {
     let origin = Vector3::new(piece.pos.0.x, piece.pos.0.y, piece.pos.0.z);
     let mut out = Vec::new();
-    piece.element.for_each_template(|_name, _processors, _legacy, template| {
-        let corner = piece.rotation.rotate_offset(
-            template.size.x.saturating_sub(1),
-            template.size.z.saturating_sub(1),
-        );
-        let placement_origin = Vector3::new(
-            origin.x + corner.0.min(0),
-            origin.y,
-            origin.z + corner.1.min(0),
-        );
-        out.extend(crate::generation::structure::template::template_entity_nbts(
-            &template,
-            placement_origin,
-            piece.rotation,
-        ));
-    });
+    piece
+        .element
+        .for_each_template(|_name, _processors, _legacy, template| {
+            let corner = piece.rotation.rotate_offset(
+                template.size.x.saturating_sub(1),
+                template.size.z.saturating_sub(1),
+            );
+            let placement_origin = Vector3::new(
+                origin.x + corner.0.min(0),
+                origin.y,
+                origin.z + corner.1.min(0),
+            );
+            out.extend(
+                crate::generation::structure::template::template_entity_nbts(
+                    &template,
+                    placement_origin,
+                    piece.rotation,
+                ),
+            );
+        });
     out
 }
 
@@ -1066,7 +1076,7 @@ impl JigsawGenerator {
             s.start_height.map_or(context.sea_level, |hp| {
                 hp.get(
                     &mut context.random,
-                    context.min_y as i8,
+                    context.min_y as i16,
                     context.height,
                     context.sea_level,
                 )

@@ -57,6 +57,7 @@ enum TransportItemState {
 
 /// Vanilla `TransportItemsBetweenContainers.ContainerInteractionState`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[expect(clippy::enum_variant_names, reason = "vanilla's names")]
 enum ContainerInteractionState {
     PickupItem,
     PickupNoItem,
@@ -68,12 +69,18 @@ impl ContainerInteractionState {
     /// Vanilla `CopperGolemAi.getTargetReachedInteractions`: golem animation state and sound.
     const fn golem_reaction(self) -> (CopperGolemState, Sound) {
         match self {
-            Self::PickupItem => (CopperGolemState::GettingItem, Sound::EntityCopperGolemNoItemGet),
+            Self::PickupItem => (
+                CopperGolemState::GettingItem,
+                Sound::EntityCopperGolemNoItemGet,
+            ),
             Self::PickupNoItem => (
                 CopperGolemState::GettingNoItem,
                 Sound::EntityCopperGolemNoItemNoGet,
             ),
-            Self::PlaceItem => (CopperGolemState::DroppingItem, Sound::EntityCopperGolemItemDrop),
+            Self::PlaceItem => (
+                CopperGolemState::DroppingItem,
+                Sound::EntityCopperGolemItemDrop,
+            ),
             Self::PlaceNoItem => (
                 CopperGolemState::DroppingNoItem,
                 Sound::EntityCopperGolemItemNoDrop,
@@ -348,11 +355,7 @@ impl TransportItemsBetweenContainersGoal {
     }
 
     /// Vanilla `getTransportTarget`: the nearest valid chest in the search area.
-    fn get_transport_target(
-        &self,
-        mob: &dyn Mob,
-        world: &World,
-    ) -> Option<TransportItemTarget> {
+    fn get_transport_target(&self, mob: &dyn Mob, world: &World) -> Option<TransportItemTarget> {
         let entity = mob.get_entity();
         let block_pos = entity.block_pos.load();
         let mob_pos = entity.pos.load();
@@ -381,7 +384,10 @@ impl TransportItemsBetweenContainersGoal {
                     }
                     let center = pos.to_centered_f64();
                     let dist = center.squared_distance_to_vec(&mob_pos);
-                    if best.as_ref().is_some_and(|(best_dist, _)| dist >= *best_dist) {
+                    if best
+                        .as_ref()
+                        .is_some_and(|(best_dist, _)| dist >= *best_dist)
+                    {
                         continue;
                     }
                     if let Some(target) = self.is_target_valid_to_pick(mob, world, &pos) {
@@ -544,13 +550,16 @@ impl TransportItemsBetweenContainersGoal {
             f64::from(pos.0.y),
             f64::from(pos.0.z) + 0.5,
         );
-        mob_entity.steered().navigator().set_progress(NavigatorGoal {
-            current_progress: entity.pos.load(),
-            destination,
-            speed: self.speed,
-            // vanilla `MoveToTargetSink.tryComputePath`: `createPath(pos, 0)`
-            reach: 0,
-        });
+        mob_entity
+            .steered()
+            .navigator()
+            .set_progress(NavigatorGoal {
+                current_progress: entity.pos.load(),
+                destination,
+                speed: self.speed,
+                // vanilla `MoveToTargetSink.tryComputePath`: `createPath(pos, 0)`
+                reach: 0,
+            });
         Self::look_at_position(mob, destination);
         self.walk_started = Some(Self::now(world));
         self.walk_on_ground = entity.on_ground.load(std::sync::atomic::Ordering::Relaxed);
@@ -582,9 +591,7 @@ impl TransportItemsBetweenContainersGoal {
             return;
         };
         let center = middle_position(mob);
-        let since_walk = self
-            .walk_started
-            .map(|started| Self::now(world) - started);
+        let since_walk = self.walk_started.map(|started| Self::now(world) - started);
 
         if is_within_target_distance(CLOSE_ENOUGH_TO_START_QUEUING_DISTANCE, target, mob, center)
             && is_another_mob_interacting_with_target(world, target)
@@ -828,10 +835,11 @@ impl Goal for TransportItemsBetweenContainersGoal {
         if self.initial_cooldown_pending {
             // vanilla `CopperGolem.<init>` sets TRANSPORT_ITEMS_COOLDOWN_TICKS to nextInt(60, 100): a new golem waits before its first trip
             self.initial_cooldown_pending = false;
-            let saved = self
-                .golem
-                .upgrade()
-                .map_or(-1, |golem| golem.saved_transport_cooldown.load(std::sync::atomic::Ordering::Relaxed));
+            let saved = self.golem.upgrade().map_or(-1, |golem| {
+                golem
+                    .saved_transport_cooldown
+                    .load(std::sync::atomic::Ordering::Relaxed)
+            });
             let wait = if saved >= 0 {
                 i64::from(saved)
             } else {

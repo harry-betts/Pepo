@@ -1043,8 +1043,12 @@ mod tests {
         let diamond = ItemStack::new(3, &Item::DIAMOND);
         let mut book = ItemStack::new(1, &Item::WRITTEN_BOOK);
         book.set_custom_name("ledger".to_owned());
-        let container = ContainerImpl { items: vec![(2, diamond.clone()), (11, book.clone())] };
-        let mut reordered = ContainerImpl { items: vec![(11, book.clone()), (2, diamond.clone())] };
+        let container = ContainerImpl {
+            items: vec![(2, diamond.clone()), (11, book.clone())],
+        };
+        let mut reordered = ContainerImpl {
+            items: vec![(11, book.clone()), (2, diamond.clone())],
+        };
         assert_eq!(container, reordered);
         reordered.items[1].1.item_count = 4;
         assert_ne!(container, reordered);
@@ -1052,7 +1056,9 @@ mod tests {
         reordered.items[0].0 = 12;
         assert_ne!(container, reordered);
         reordered.items[0].0 = 11;
-        reordered.items[0].1.set_custom_name("different ledger".to_owned());
+        reordered.items[0]
+            .1
+            .set_custom_name("different ledger".to_owned());
         assert_ne!(container, reordered);
 
         let bundle = BundleContentsImpl::new(vec![diamond.clone(), book.clone()]);

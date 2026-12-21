@@ -34,6 +34,10 @@ struct FillBiomeExecutor {
 }
 
 impl CommandExecutor for FillBiomeExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let from_pos = BlockPosArgumentType::get_loaded_block_pos(context, "from")?;
         let to_pos = BlockPosArgumentType::get_loaded_block_pos(context, "to")?;
@@ -88,7 +92,11 @@ impl CommandExecutor for FillBiomeExecutor {
             for chunk_x in (min_x >> 4)..=(max_x >> 4) {
                 let chunk_pos = Vector2::new(chunk_x, chunk_z);
                 // the map guard is dropped before the resolver reads the neighbours out of the same map
-                let loaded = world.level.loaded_chunks.get(&chunk_pos).map(|c| c.value().clone());
+                let loaded = world
+                    .level
+                    .loaded_chunks
+                    .get(&chunk_pos)
+                    .map(|c| c.value().clone());
                 // a chunk that has no block resolution biomes yet is derived from its neighbours' noise cells, which a fill
                 // changes: give the neighbours theirs first so the result does not depend on the order of the fills
                 for neighbour_z in (chunk_z - 1)..=(chunk_z + 1) {

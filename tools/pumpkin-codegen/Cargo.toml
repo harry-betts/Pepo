@@ -28,6 +28,7 @@ syn = { version = "3.0", features = ["full", "extra-traits"] }
 
 pumpkin-util = { path = "../../crates/pumpkin-util", features = ["codegen"] }
 pumpkin-nbt = { path = "../../crates/pumpkin-nbt" }
+pumpkin-worldgen-json = { path = "../../crates/pumpkin-worldgen-json" }
 
 [lints.cargo]
 unused_dependencies = "deny"

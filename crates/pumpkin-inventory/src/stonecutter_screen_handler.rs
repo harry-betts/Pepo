@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicI32, AtomicI64, AtomicU8, Ordering};
 
 use crate::crafting::recipe_provider::{
     RecipeProvider, compare_recipe_ids, effective_dynamic_recipes, split_recipe_id,
@@ -12,8 +12,8 @@ use crate::player::player_inventory::PlayerInventory;
 use crate::screen_handler::{
     InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
 };
-use crate::window_property::PropertyDelegate;
 use crate::slot::{NormalSlot, Slot};
+use crate::window_property::PropertyDelegate;
 
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
@@ -74,7 +74,9 @@ impl StonecutterCore {
                     StonecutterRecipeChoice {
                         result_id: r.result.id.to_string(),
                         count: r.result.count,
-                        patch: pumpkin_protocol::codec::recipe::StaticComponents(r.result.components),
+                        patch: pumpkin_protocol::codec::recipe::StaticComponents(
+                            r.result.components,
+                        ),
                     },
                 ));
             }
@@ -103,7 +105,13 @@ impl StonecutterCore {
     }
 
     fn is_valid_recipe_index(&self, index: i32) -> bool {
-        index >= 0 && (index as usize) < self.visible.lock().unwrap().len()
+        index >= 0
+            && (index as usize)
+                < self
+                    .visible
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .len()
     }
 
     /// `slotsChanged`: a different input item rebuilds the offered list and clears the selection and result.
@@ -112,7 +120,10 @@ impl StonecutterCore {
         if input.is_empty() {
             input = ItemStack::EMPTY.clone();
         }
-        let mut last = self.last_input.lock().unwrap();
+        let mut last = self
+            .last_input
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if input.item.id != last.item.id {
             *last = input.clone();
             drop(last);
@@ -123,7 +134,10 @@ impl StonecutterCore {
     fn setup_recipe_list(&self, input: &ItemStack) {
         self.selected.store(-1, Ordering::Relaxed);
         self.output_inventory.set_stack(0, ItemStack::EMPTY.clone());
-        *self.visible.lock().unwrap() = if input.is_empty() {
+        *self
+            .visible
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = if input.is_empty() {
             Vec::new()
         } else {
             self.available_recipes(input)
@@ -133,7 +147,10 @@ impl StonecutterCore {
     /// `setupResultSlot`.
     pub fn setup_result_slot(&self, index: i32) {
         let result = {
-            let visible = self.visible.lock().unwrap();
+            let visible = self
+                .visible
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if index >= 0 && (index as usize) < visible.len() {
                 let recipe = &visible[index as usize];
                 let id = recipe
@@ -170,8 +187,16 @@ impl StonecutterCore {
     /// Result slot `onTake`: consumes exactly one input item, rebuilds the result, plays the take sound once per tick.
     fn on_take(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
         // an emptied stack reports Items.AIR (vanilla ItemStack.getItem)
-        let crafted_id = if stack.is_empty() { Item::AIR.id } else { stack.item.id };
-        player.increment_stat(StatisticCategory::Crafted, crafted_id as i32, stack.item_count as i32);
+        let crafted_id = if stack.is_empty() {
+            Item::AIR.id
+        } else {
+            stack.item.id
+        };
+        player.increment_stat(
+            StatisticCategory::Crafted,
+            crafted_id as i32,
+            stack.item_count as i32,
+        );
         let removed = self.input_inventory.remove_stack_specific(0, 1);
         self.slots_changed();
         if !removed.is_empty() {
@@ -295,7 +320,7 @@ impl StonecutterScreenHandler {
         self.core
             .visible
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .iter()
             .map(|r| (r.result_id.clone(), r.count))
             .collect()

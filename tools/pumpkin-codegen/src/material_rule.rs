@@ -38,8 +38,8 @@ impl ToTokens for BlockStateCodecStruct {
 #[serde(untagged)]
 pub enum YOffsetStruct {
     Absolute { absolute: i16 },
-    AboveBottom { above_bottom: i8 },
-    BelowTop { below_top: i8 },
+    AboveBottom { above_bottom: i16 },
+    BelowTop { below_top: i16 },
 }
 
 impl ToTokens for YOffsetStruct {
@@ -661,7 +661,18 @@ pub fn build() -> TokenStream {
             pub is_iron: bool,
         }
 
+        /// An `ore_vein` of a data pack rule, evaluated from its own density functions: `router` indexes the
+        /// generator's vein routers (toggle = `density`, ridged = `richness`, gap = `filler_gap`).
+        pub struct DensityOreVeinMaterialRule {
+            pub ore_block: &'static BlockState,
+            pub raw_ore_block: &'static BlockState,
+            pub filler_block: &'static BlockState,
+            pub raw_ore_chance: f32,
+            pub router: usize,
+        }
+
         pub enum MaterialRule {
+            DensityOreVein(DensityOreVeinMaterialRule),
             Block(BlockMaterialRule),
             Sequence(SequenceMaterialRule),
             Condition(ConditionMaterialRule),

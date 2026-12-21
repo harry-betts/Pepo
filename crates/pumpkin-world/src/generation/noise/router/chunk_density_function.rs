@@ -67,7 +67,7 @@ pub struct BlendComponent {
 
 impl BlendComponent {
     #[must_use]
-    pub fn new(
+    pub const fn new(
         kind: BlendComponentKind,
         blender: Arc<Blender>,
         min_value: f32,
@@ -161,8 +161,12 @@ impl MutableChunkNoiseFunctionComponentImpl for BlendComponent {
                         let block_x = volume.block_x(x);
                         for y in 0..volume.size_y {
                             let slot = volume.index_unchecked(x, y, z);
-                            buffer[slot] =
-                                blender.blend_density(block_x, volume.block_y(y), block_z, buffer[slot]);
+                            buffer[slot] = blender.blend_density(
+                                block_x,
+                                volume.block_y(y),
+                                block_z,
+                                buffer[slot],
+                            );
                         }
                     }
                 }

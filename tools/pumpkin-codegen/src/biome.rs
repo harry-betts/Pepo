@@ -483,7 +483,7 @@ pub fn build() -> TokenStream {
                 let cost_token = cost.to_tokens();
                 let entity_type = name.strip_prefix("minecraft:").unwrap();
                 quote! {
-                    #entity_type => #cost_token
+                    (#entity_type, #cost_token)
                 }
             })
             .collect();
@@ -512,9 +512,7 @@ pub fn build() -> TokenStream {
                 snow_golem_melts: #snow_golem_melts,
                 can_pillager_patrol_spawn: #can_pillager_patrol_spawn,
                 spawners: #spawners,
-                spawn_costs: phf::phf_map! {
-                    #(#spawn_costs),*
-                },
+                spawn_costs: &[#(#spawn_costs),*],
             };
         }]);
 
@@ -547,7 +545,7 @@ pub fn build() -> TokenStream {
             pub snow_golem_melts: bool,
             pub can_pillager_patrol_spawn: bool,
             pub spawners: SpawnGroups,
-            pub spawn_costs: phf::Map<&'static str, SpawnCosts>,
+            pub spawn_costs: &'static [(&'static str, SpawnCosts)],
         }
 
         impl PartialEq<u8> for Biome {
@@ -632,19 +630,61 @@ pub fn build() -> TokenStream {
 
             pub const ALL: &'static [&'static Self] = &[#all_variants];
 
+            /// A biome by its registry path, or `namespace:path` for a data pack's own.
+            #[must_use]
             pub fn from_name(name: &str) -> Option<&'static Self> {
+                if let Some(table) = installed_biomes() {
+                    return table.iter().copied().find(|biome| biome.registry_id == name);
+                }
                 match name {
                     #name_to_type
                     _ => None
                 }
             }
 
-            pub const fn from_id(id: u8) -> Option<&'static Self> {
+            #[must_use]
+            pub fn from_id(id: u8) -> Option<&'static Self> {
+                if let Some(table) = installed_biomes() {
+                    return table.get(usize::from(id)).copied();
+                }
+                Self::built_in(id)
+            }
+
+            /// The compiled-in biome with this id, whatever data packs say.
+            #[must_use]
+            pub const fn built_in(id: u8) -> Option<&'static Self> {
                 match id {
                     #id_to_type
                     _ => None
                 }
             }
+
+            /// The spawn cost of the entity type `name` (without namespace) in this biome.
+            #[must_use]
+            pub fn spawn_cost(&self, name: &str) -> Option<&'static SpawnCosts> {
+                self.spawn_costs.iter().find(|(n, _)| *n == name).map(|(_, cost)| cost)
+            }
+        }
+
+        static INSTALLED: std::sync::atomic::AtomicPtr<Box<[&'static Biome]>> =
+            std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+        #[inline]
+        fn installed_biomes() -> Option<&'static [&'static Biome]> {
+            // SAFETY: the pointer is null or comes from `Box::leak` in `install_biomes`
+            unsafe { INSTALLED.load(std::sync::atomic::Ordering::Acquire).as_ref() }.map(|table| &**table)
+        }
+
+        /// Replaces the biome registry (`table[id]` is the biome with that id): the built-in biomes, as data packs
+        /// changed them, followed by the packs' own. An empty table restores the built-in ones. Tables are leaked:
+        /// they are installed once, before the worlds exist.
+        pub fn install_biomes(table: Vec<&'static Biome>) {
+            let table = if table.is_empty() {
+                std::ptr::null_mut()
+            } else {
+                std::ptr::from_mut(Box::leak(Box::new(table.into_boxed_slice())))
+            };
+            INSTALLED.store(table, std::sync::atomic::Ordering::Release);
         }
 
         impl Taggable for Biome {

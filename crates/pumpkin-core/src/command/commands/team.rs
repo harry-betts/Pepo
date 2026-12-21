@@ -129,11 +129,11 @@ impl CommandExecutor for TeamAddExecutor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE team] add {team_name_owned} existing={} players_in_world={}",
                 scoreboard.get_teams().contains_key(&team_name_owned),
                 world.players.load().len()
-            );
+            ));
         }
         if scoreboard.get_teams().contains_key(&team_name_owned) {
             return Err(DUPLICATE_TEAM_ERROR.create_without_context());
@@ -594,7 +594,7 @@ impl CommandExecutor for TeamModifyDisplayNameExecutor {
             return Err(NAME_UNCHANGED_ERROR.create_without_context());
         }
 
-        team.display_name = new_display_name.clone();
+        team.display_name = new_display_name;
         let team_display_name = formatted(team.display_name.clone());
         scoreboard.update_team(&world, team);
 

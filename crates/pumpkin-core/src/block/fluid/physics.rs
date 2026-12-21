@@ -168,6 +168,7 @@ fn face_rects(
 }
 
 /// Whether the union of the rectangles covers the whole unit square.
+#[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
 fn covers_unit_square(rects: &[[f64; 4]]) -> bool {
     if rects.is_empty() {
         return false;
@@ -201,8 +202,10 @@ fn covers_unit_square(rects: &[[f64; 4]]) -> bool {
     true
 }
 
-/// Vanilla `FlowingFluid.canPassThroughWall(direction, level, pos, state, relPos, relState)`: fluid cannot cross a
-/// face whose two collision shapes together cover it (a full block on either side never passes).
+/// Vanilla `FlowingFluid.canPassThroughWall(direction, level, pos, state, relPos, relState)`.
+///
+/// Fluid cannot cross a face whose two collision shapes together cover it (a full block on either side never passes).
+///
 #[must_use]
 pub fn can_pass_through_wall(
     direction: pumpkin_data::BlockDirection,

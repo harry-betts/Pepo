@@ -48,11 +48,15 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                     b'f' => format!("{:x}", rs.next_f32().to_bits()),
                     b'd' => format!("{:x}", rs.next_f64().to_bits()),
                     b'g' => format!("{:x}", rs.next_gaussian().to_bits()),
-                    b'b' => rs.next_bounded_i32(kind[1..].parse().expect("bound")).to_string(),
+                    b'b' => rs
+                        .next_bounded_i32(kind[1..].parse().expect("bound"))
+                        .to_string(),
                     b'r' => {
                         let (a, b) = kind[1..].split_once('_').expect("range");
                         let (a, b): (i32, i32) = (a.parse().expect("min"), b.parse().expect("max"));
-                        (rs.next_bounded_i32(b.wrapping_sub(a).wrapping_add(1)).wrapping_add(a)).to_string()
+                        (rs.next_bounded_i32(b.wrapping_sub(a).wrapping_add(1))
+                            .wrapping_add(a))
+                        .to_string()
                     }
                     _ => panic!("kind {kind}"),
                 }
@@ -62,7 +66,13 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             } else if let Some(rest) = op.strip_prefix("reseto:") {
                 let q: Vec<&str> = rest.rsplitn(4, ':').collect();
                 // rsplitn: [sid, ws, salt, id]
-                seqs.reset_with_options(q[3], ws, q[2].parse().expect("salt"), bool01(q[1]), bool01(q[0]));
+                seqs.reset_with_options(
+                    q[3],
+                    ws,
+                    q[2].parse().expect("salt"),
+                    bool01(q[1]),
+                    bool01(q[0]),
+                );
                 "r".into()
             } else if *op == "clear" {
                 seqs.clear().to_string()
@@ -94,7 +104,10 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                     let (id, state) = entry.split_once('=').expect("entry");
                     let (lo, hi) = state.split_once(',').expect("state");
                     let mut e = NbtCompound::new();
-                    e.put("source", NbtTag::LongArray(vec![lo.parse().expect("lo"), hi.parse().expect("hi")]));
+                    e.put(
+                        "source",
+                        NbtTag::LongArray(vec![lo.parse().expect("lo"), hi.parse().expect("hi")]),
+                    );
                     sequences.put_compound(id, e);
                 }
                 data.put_compound("sequences", sequences);

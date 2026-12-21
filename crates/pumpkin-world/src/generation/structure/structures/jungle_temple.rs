@@ -11,7 +11,7 @@ use pumpkin_data::{
 };
 use pumpkin_util::{
     BlockDirection, HeightMap,
-    math::{block_box::BlockBox, position::BlockPos},
+    math::block_box::BlockBox,
     random::{RandomGenerator, RandomImpl},
 };
 
@@ -62,6 +62,9 @@ impl StructureGenerator for JungleTempleGenerator {
             h_pos: -1,
             placed_main_chest: false,
             placed_hidden_chest: false,
+            saved_main_chest: false,
+            saved_hidden_chest: false,
+            placed_now: 0,
             placed_trap_1: false,
             placed_trap_2: false,
         }));
@@ -80,8 +83,13 @@ pub struct JungleTemplePiece {
     pub(crate) h_pos: i32,
     pub(crate) placed_main_chest: bool,
     pub(crate) placed_hidden_chest: bool,
+    /// The chests any placement has put down, as vanilla saves them (the two flags above are cleared per placement).
+    pub(crate) saved_main_chest: bool,
+    pub(crate) saved_hidden_chest: bool,
     pub(crate) placed_trap_1: bool,
     pub(crate) placed_trap_2: bool,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
 }
 impl StructurePieceBase for JungleTemplePiece {
     fn as_any(&self) -> &dyn std::any::Any {
@@ -89,6 +97,15 @@ impl StructurePieceBase for JungleTemplePiece {
     }
     fn get_structure_piece(&self) -> &StructurePiece {
         &self.piece
+    }
+
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        self.saved_main_chest |= bits & 1 != 0;
+        self.saved_hidden_chest |= bits & 2 != 0;
     }
 
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
@@ -627,6 +644,7 @@ impl StructurePieceBase for JungleTemplePiece {
                 3,
                 "minecraft:chests/jungle_temple",
             );
+            self.placed_now |= u8::from(self.placed_main_chest);
         }
 
         self.piece
@@ -763,6 +781,7 @@ impl StructurePieceBase for JungleTemplePiece {
                 10,
                 "minecraft:chests/jungle_temple",
             );
+            self.placed_now |= u8::from(self.placed_hidden_chest) << 1;
         }
     }
 }

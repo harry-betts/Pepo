@@ -1,5 +1,6 @@
-//! The per-dimension world random streams, mirroring vanilla `Level.random` (a `LegacyRandomSource`: `RandomSource.create()` is the 48-bit LCG, not Xoroshiro) and
-//! `Level.randValue` (the LCG behind `Level.getBlockRandomPos`).
+//! The per-dimension world random streams.
+//!
+//! The per-dimension world random streams, mirroring vanilla `Level.random` (a `LegacyRandomSource`, `RandomSource.create()` is the 48-bit LCG, not Xoroshiro) and `Level.randValue` (the LCG behind `Level.getBlockRandomPos`).
 //!
 //! Vanilla draws every block/fluid `randomTick`, scheduled-tick randomness (fire, ...), precipitation, the spawning
 //! chunk shuffle and many entity helpers from the single `Level.random`. Pumpkin keeps the same single stream per
@@ -18,7 +19,7 @@ use pumpkin_util::random::{RandomImpl, get_seed, legacy_rand::LegacyRand};
 
 const GOLDEN: u64 = 0x9e37_79b9_7f4a_7c15;
 
-fn mix(mut z: u64) -> u64 {
+const fn mix(mut z: u64) -> u64 {
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     z ^ (z >> 31)
@@ -58,8 +59,10 @@ pub fn parity_trace() -> bool {
     *T.get_or_init(|| std::env::var_os("PUMPKIN_PARITY_TRACE").is_some())
 }
 
-/// `PUMPKIN_PARITY_EXPLOSION_RESEED=1`: harness mode matching the vanilla agent's `-Dparity.expl=reseed`; every
-/// explosion first sets `Level.random` to a hash of its centre, so explosions do not depend on the stream position.
+/// `PUMPKIN_PARITY_EXPLOSION_RESEED=1`: harness mode matching the vanilla agent's `-Dparity.expl=reseed`.
+///
+/// Every explosion first sets `Level.random` to a hash of its centre, so explosions do not depend on the stream position.
+///
 #[must_use]
 pub fn parity_explosion_reseed() -> bool {
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -121,7 +124,7 @@ impl WorldRandom {
     }
 
     /// vanilla `Level.getBlockRandomPos(x, y, z, mask)`: advances the `randValue` LCG and returns the offset position.
-    pub fn block_random_pos(&mut self, x: i32, y: i32, z: i32, mask: i32) -> (i32, i32, i32) {
+    pub const fn block_random_pos(&mut self, x: i32, y: i32, z: i32, mask: i32) -> (i32, i32, i32) {
         self.rand_value = self.rand_value.wrapping_mul(3).wrapping_add(1_013_904_223);
         let r = self.rand_value >> 2;
         (x + (r & 15), y + ((r >> 16) & mask), z + ((r >> 8) & 15))
@@ -156,7 +159,7 @@ mod tests {
             rand_value: 0,
         };
         // randValue = 0*3+1013904223; r = randValue >> 2
-        let r = 1_013_904_223_i32 >> 2;
+        let r = 1_013_904_223i32 >> 2;
         assert_eq!(
             wr.block_random_pos(0, 0, 0, 15),
             (r & 15, (r >> 16) & 15, (r >> 8) & 15)

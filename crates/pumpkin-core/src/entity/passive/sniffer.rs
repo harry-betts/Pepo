@@ -21,9 +21,8 @@ use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::goal::{
-        escape_danger::EscapeDangerGoal,
-        Controls, Goal,
-        breed::BreedGoal, follow_parent::FollowParentGoal, look_around::RandomLookAroundGoal,
+        Controls, Goal, breed::BreedGoal, escape_danger::EscapeDangerGoal,
+        follow_parent::FollowParentGoal, look_around::RandomLookAroundGoal,
         look_at_entity::LookAtEntityGoal, swim::SwimGoal, tempt::TemptGoal,
         wander_around::WanderAroundGoal,
     },
@@ -497,7 +496,7 @@ fn sniffer_of(mob: &dyn Mob) -> Option<&SnifferEntity> {
 }
 
 fn world_age(mob: &dyn Mob) -> i64 {
-    mob.get_entity().world.load().get_world_age() as i64
+    mob.get_entity().world.load().get_world_age()
 }
 
 impl SnifferEntity {

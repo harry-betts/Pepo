@@ -919,9 +919,7 @@ impl PoiStorage {
     /// Finds the closest POI whose type matches `matches`, considering
     /// entries within `radius` blocks of `center` on the x/z axes (like
     /// vanilla's `PoiManager.findClosestWithType`: a chebyshev square gather
-    /// followed by picking the smallest 3D squared distance).
-    ///
-    /// Returns the entry's position together with its type.
+    /// followed by picking the smallest 3D squared distance), returns the entry's position together with its type.
     pub fn find_closest_matching(
         &mut self,
         center: BlockPos,

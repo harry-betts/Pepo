@@ -263,10 +263,14 @@ impl EntityBase for FireworkRocketEntity {
 
     /// Vanilla `FireworkRocketEntity.readAdditionalSaveData`: missing keys read as 0 / false.
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
-        self.life
-            .store(nbt.get_int("Life").unwrap_or(0).max(0) as u32, Ordering::Relaxed);
-        self.life_time
-            .store(nbt.get_int("LifeTime").unwrap_or(0).max(0) as u32, Ordering::Relaxed);
+        self.life.store(
+            nbt.get_int("Life").unwrap_or(0).max(0) as u32,
+            Ordering::Relaxed,
+        );
+        self.life_time.store(
+            nbt.get_int("LifeTime").unwrap_or(0).max(0) as u32,
+            Ordering::Relaxed,
+        );
         if let Some(stack) = nbt
             .get_compound("FireworksItem")
             .and_then(ItemStack::read_item_stack)
@@ -326,38 +330,38 @@ impl EntityBase for FireworkRocketEntity {
         }
         self.entity.process_tick_with_inertia(caller, Some(1.0));
 
-        if let Some(shooter_id) = self.attached_to_entity {
-            if let Some(shooter) = world.get_entity_by_id(shooter_id) {
-                let shooter = shooter.get_entity();
+        if let Some(shooter_id) = self.attached_to_entity
+            && let Some(shooter) = world.get_entity_by_id(shooter_id)
+        {
+            let shooter = shooter.get_entity();
 
-                if shooter.is_fall_flying() {
-                    let mut boost_cancelled = false;
-                    if let Some(player) = self.entity.owner.get_player(&world)
-                        && let Some(server) = world.server.upgrade()
-                    {
-                        let mut event = crate::plugin::api::events::player::player_elytra_boost::PlayerElytraBoostEvent {
+            if shooter.is_fall_flying() {
+                let mut boost_cancelled = false;
+                if let Some(player) = self.entity.owner.get_player(&world)
+                    && let Some(server) = world.server.upgrade()
+                {
+                    let mut event = crate::plugin::api::events::player::player_elytra_boost::PlayerElytraBoostEvent {
                             player,
                             firework_id: entity.entity_id,
                             cancelled: false,
                         };
-                        server.plugin_manager.fire_blocking(&server, &mut event);
-                        if event.cancelled {
-                            boost_cancelled = true;
-                        }
+                    server.plugin_manager.fire_blocking(&server, &mut event);
+                    if event.cancelled {
+                        boost_cancelled = true;
                     }
-                    if !boost_cancelled {
-                        let rotation = shooter.rotation().to_f64();
-                        // Boost from the client motion, the server doesn't simulate player flight
-                        let shooter_vel = shooter.known_movement();
+                }
+                if !boost_cancelled {
+                    let rotation = shooter.rotation().to_f64();
+                    // Boost from the client motion, the server doesn't simulate player flight
+                    let shooter_vel = shooter.known_movement();
 
-                        let new_shooter_vel =
-                            shooter_vel + (rotation * 0.1 + (rotation * 1.5 - shooter_vel) * 0.5);
+                    let new_shooter_vel =
+                        shooter_vel + (rotation * 0.1 + (rotation * 1.5 - shooter_vel) * 0.5);
 
-                        shooter.set_velocity(new_shooter_vel);
+                    shooter.set_velocity(new_shooter_vel);
 
-                        entity.set_pos(shooter.pos.load());
-                        entity.set_velocity(new_shooter_vel);
-                    }
+                    entity.set_pos(shooter.pos.load());
+                    entity.set_velocity(new_shooter_vel);
                 }
             }
         }

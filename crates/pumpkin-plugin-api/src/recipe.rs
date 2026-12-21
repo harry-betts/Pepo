@@ -2,9 +2,7 @@
 //!
 //! This module provides a fluent, type-safe API for defining and registering custom
 //! crafting recipes (shaped and shapeless) as well as cooking recipes (smelting, blasting,
-//! smoking, and campfire).
-//!
-//! # Examples
+//! smoking, and campfire), # Examples
 //!
 //! ## Registering a Shaped Recipe
 //! ```rust,ignore

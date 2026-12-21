@@ -311,9 +311,8 @@ impl ClientPacket for CUpdateAttributes {
 
         // Attribute ids are the client's own (26.2 added attributes in the middle of the registry); attributes the
         // client lacks are left out.
-        let client_id = |prop: &Property| {
-            crate::java::multiversion::registry(*version, "attribute", prop.id.0)
-        };
+        let client_id =
+            |prop: &Property| crate::java::multiversion::registry(*version, "attribute", prop.id.0);
         let sent = if *version >= JavaMinecraftVersion::V_1_20_5 {
             self.properties.iter().filter(|p| client_id(p) >= 0).count()
         } else {

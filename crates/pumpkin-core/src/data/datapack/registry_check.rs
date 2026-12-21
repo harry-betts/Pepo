@@ -1,6 +1,8 @@
-//! Up-front check of the selected data packs' loot registries (`predicate`, `item_modifier`), done before a (re)load
-//! replaces anything: vanilla's `RegistryDataLoader` decodes every element with its codec and fails the whole load
-//! ("Registry loading errors:", the reload is dropped and the old data kept) when one does not parse. Pumpkin stores
+//! Up-front check of the selected data packs' loot registries (`predicate`, `item_modifier`), done before a (re)load replaces anything.
+//!
+//! Vanilla's `RegistryDataLoader` decodes every element with its codec and fails the whole load ("Registry loading errors:", the reload is dropped and the old data kept) when one does not parse.
+//!
+//! Pumpkin stores
 //! these elements as raw JSON and reads them leniently, so this module checks the parts of the codecs whose failure is
 //! common in practice: the dispatch key (`type`, the pre-26 `condition` / `function` keys are rejected), a known type,
 //! the nested condition / function lists and the required fields of `time_check` (`clock`, `value`).
@@ -219,7 +221,9 @@ mod tests {
             .is_err()
         );
         // 26.x `time_check` needs the clock
-        assert!(check_condition(&json!({"type": "minecraft:time_check", "value": 1}), false).is_err());
+        assert!(
+            check_condition(&json!({"type": "minecraft:time_check", "value": 1}), false).is_err()
+        );
         assert!(
             check_condition(
                 &json!({"type": "minecraft:time_check", "clock": "minecraft:overworld", "value": 1}),
@@ -227,7 +231,13 @@ mod tests {
             )
             .is_ok()
         );
-        assert!(check_condition(&json!({"type": "minecraft:inverted", "term": "parity:p"}), false).is_ok());
+        assert!(
+            check_condition(
+                &json!({"type": "minecraft:inverted", "term": "parity:p"}),
+                false
+            )
+            .is_ok()
+        );
         assert!(check_condition(&json!("parity:p"), false).is_err());
         assert!(check_condition(&json!({"type": "minecraft:nope"}), false).is_err());
     }

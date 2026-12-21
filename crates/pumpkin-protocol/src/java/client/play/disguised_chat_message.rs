@@ -72,6 +72,10 @@ pub fn write_chat_type_holder(
         return write.write_var_int(&chat_type);
     }
     // ChatTypeDecoration parameter id of `content`.
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the helper sits next to its only use"
+    )]
     const CONTENT: i32 = 2;
     write.write_var_int(&crate::VarInt(0))?;
     for _ in 0..2 {

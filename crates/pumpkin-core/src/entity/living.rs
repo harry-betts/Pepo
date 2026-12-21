@@ -612,10 +612,8 @@ impl LivingEntity {
                 pumpkin_world::world::BlockFlags::NOTIFY_ALL,
             );
         } else {
-            self.entity.spawn_at_location(ItemStack::new(
-                1,
-                &pumpkin_data::item::Item::WITHER_ROSE,
-            ));
+            self.entity
+                .spawn_at_location(ItemStack::new(1, &pumpkin_data::item::Item::WITHER_ROSE));
         }
     }
 
@@ -1030,7 +1028,10 @@ impl LivingEntity {
     /// and `particle.soul_escape`): an entry runs when its own `requirements` hold (`periodic_tick`, on the ground, not
     /// flying, moved, on a `#soul_speed_blocks` block, `random_chance`), evaluated by the loot predicate evaluator.
     /// Players and mobs (D117). `stacks` gives the equipment lazily: nearly every entity ends before it is asked.
-    pub fn tick_enchantment_effects(&self, stacks: impl FnOnce() -> Vec<(EquipmentSlot, ItemStack)>) {
+    pub fn tick_enchantment_effects(
+        &self,
+        stacks: impl FnOnce() -> Vec<(EquipmentSlot, ItemStack)>,
+    ) {
         let pos = self.entity.pos.load();
         let prev = self.soul_prev_pos.swap(pos);
         // the cheap check first: a `periodic_tick` period shared by all tick effects
@@ -1064,13 +1065,21 @@ impl LivingEntity {
                         ..Default::default()
                     };
                     if entry.matches(&params) {
-                        self.run_tick_effect(&world, this.as_ref(), slot, level, &entry.effect, movement);
+                        self.run_tick_effect(
+                            &world,
+                            this.as_ref(),
+                            slot,
+                            level,
+                            &entry.effect,
+                            movement,
+                        );
                     }
                 }
             });
         }
     }
 
+    #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
     fn run_tick_effect(
         &self,
         world: &Arc<crate::world::World>,
@@ -1097,27 +1106,53 @@ impl LivingEntity {
                 speed,
             } => {
                 let mut random = pumpkin_util::random::RandomGenerator::Xoroshiro(
-                    pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(pumpkin_util::random::get_seed()),
+                    pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(
+                        pumpkin_util::random::get_seed(),
+                    ),
                 );
                 let pos = self.entity.pos.load();
                 let bbox = self.entity.bounding_box.load();
                 let width = (bbox.max.x - bbox.min.x) as f32;
                 let height = (bbox.max.y - bbox.min.y) as f32;
-                let x = horizontal_position.get_coordinate(pos.x, (bbox.min.x + bbox.max.x) / 2.0, width, &mut random);
-                let y = vertical_position.get_coordinate(pos.y, (bbox.min.y + bbox.max.y) / 2.0, height, &mut random);
-                let z = horizontal_position.get_coordinate(pos.z, (bbox.min.z + bbox.max.z) / 2.0, width, &mut random);
+                let x = horizontal_position.get_coordinate(
+                    pos.x,
+                    (bbox.min.x + bbox.max.x) / 2.0,
+                    width,
+                    &mut random,
+                );
+                let y = vertical_position.get_coordinate(
+                    pos.y,
+                    (bbox.min.y + bbox.max.y) / 2.0,
+                    height,
+                    &mut random,
+                );
+                let z = horizontal_position.get_coordinate(
+                    pos.z,
+                    (bbox.min.z + bbox.max.z) / 2.0,
+                    width,
+                    &mut random,
+                );
                 let velocity = Vector3::new(
                     horizontal_velocity.get_velocity(movement.x, &mut random) as f32,
                     vertical_velocity.get_velocity(movement.y, &mut random) as f32,
                     horizontal_velocity.get_velocity(movement.z, &mut random) as f32,
                 );
-                world.spawn_particle(Vector3::new(x, y, z), velocity, speed.get(&mut random), 0, *particle);
+                world.spawn_particle(
+                    Vector3::new(x, y, z),
+                    velocity,
+                    speed.get(&mut random),
+                    0,
+                    *particle,
+                );
             }
             other => crate::enchantment::engine::apply_effect(
                 other,
                 world,
                 level,
-                Some(crate::enchantment::engine::InUse { holder: this, slot: Some(slot) }),
+                Some(crate::enchantment::engine::InUse {
+                    holder: this,
+                    slot: Some(slot),
+                }),
                 &self.entity,
                 self.entity.pos.load(),
             ),
@@ -1125,7 +1160,10 @@ impl LivingEntity {
     }
 
     /// Vanilla `EnchantmentHelper.runLocationChangedEffects(level, entity)`: every worn item.
-    pub fn run_location_changed_effects_for_equipment(&self, stacks: &[(EquipmentSlot, ItemStack)]) {
+    pub fn run_location_changed_effects_for_equipment(
+        &self,
+        stacks: &[(EquipmentSlot, ItemStack)],
+    ) {
         for (slot, stack) in stacks {
             self.run_location_changed_effects(slot, stack);
         }
@@ -1157,21 +1195,27 @@ impl LivingEntity {
         this: &dyn EntityBase,
         slot: &EquipmentSlot,
         level: i32,
-        entry: &crate::enchantment::engine::Cond<pumpkin_data::enchantment::EnchantmentEntityEffect>,
+        entry: &crate::enchantment::engine::Cond<
+            pumpkin_data::enchantment::EnchantmentEntityEffect,
+        >,
     ) {
         let mut attribute_effects = Vec::new();
         let mut other_effects = Vec::new();
         split_location_effect(&entry.effect, &mut attribute_effects, &mut other_effects);
-        let resolved: Vec<(&'static Attributes, String, &pumpkin_data::enchantment::EnchantmentAttributeEffect, ModifierOperation)> =
-            attribute_effects
-                .into_iter()
-                .filter_map(|effect| {
-                    let attribute = enchantment_attribute(effect)?;
-                    let id = format!("{}/{}", effect.id, slot.to_name());
-                    let operation = enchantment_operation(effect.operation);
-                    Some((attribute, id, effect, operation))
-                })
-                .collect();
+        let resolved: Vec<(
+            &'static Attributes,
+            String,
+            &pumpkin_data::enchantment::EnchantmentAttributeEffect,
+            ModifierOperation,
+        )> = attribute_effects
+            .into_iter()
+            .filter_map(|effect| {
+                let attribute = enchantment_attribute(effect)?;
+                let id = format!("{}/{}", effect.id, slot.to_name());
+                let operation = enchantment_operation(effect.operation);
+                Some((attribute, id, effect, operation))
+            })
+            .collect();
         let active = !resolved.is_empty() && {
             let attributes = self
                 .attributes
@@ -1193,7 +1237,8 @@ impl LivingEntity {
         };
         let holds = entry.matches(&params);
         if !resolved.is_empty() {
-            let touched: Vec<Attributes> = resolved.iter().map(|(a, _, _, _)| (*a).clone()).collect();
+            let touched: Vec<Attributes> =
+                resolved.iter().map(|(a, _, _, _)| (*a).clone()).collect();
             if holds && !active {
                 for (attribute, id, effect, operation) in &resolved {
                     let amount = f64::from(effect.amount.calculate(level));
@@ -1229,7 +1274,10 @@ impl LivingEntity {
                     effect,
                     world,
                     level,
-                    Some(crate::enchantment::engine::InUse { holder: this, slot: Some(slot) }),
+                    Some(crate::enchantment::engine::InUse {
+                        holder: this,
+                        slot: Some(slot),
+                    }),
                     &self.entity,
                     self.entity.pos.load(),
                 );
@@ -1882,7 +1930,6 @@ impl LivingEntity {
             .any(|(status, tag)| effect.effect_type == *status && entity_type.has_tag(tag))
     }
 
-    #[expect(clippy::too_many_lines)]
     pub fn add_effect(&self, effect: Effect) {
         // Vanilla `WitherBoss.addEffect` / `EnderDragon.addEffect` always refuse (splash instant effects
         // bypass `addEffect` and still apply).
@@ -2419,6 +2466,10 @@ impl LivingEntity {
             let half = border.current_diameter(now) / 2.0;
             let bb = self.entity.bounding_box.load();
             // vanilla `WorldBorder.isWithinBounds(AABB)`: the min corner and the max corner minus 1e-5, each `min <= v < max`
+            #[expect(
+                clippy::items_after_statements,
+                reason = "the helper sits next to its only use"
+            )]
             const EPS: f64 = 9.999_999_747_378_752e-6;
             let within = bb.min.x >= border.center_x - half
                 && bb.max.x - EPS < border.center_x + half
@@ -2741,7 +2792,7 @@ impl LivingEntity {
         self.travel_flying_with_speed(caller, self.get_speed());
     }
 
-    /// Vanilla `travelRidden` tail: `canSimulateMovement` (false for a NoAI mob) travels with the prepared input, otherwise the
+    /// Vanilla `travelRidden` tail: `canSimulateMovement` (false for a `NoAI` mob) travels with the prepared input, otherwise the
     /// motion is zeroed (the rider still turns the mount in `tickRidden`).
     pub(crate) fn travel_ridden(&self, caller: &dyn EntityBase, travel: impl FnOnce()) {
         if caller
@@ -3041,7 +3092,11 @@ impl LivingEntity {
             if velo.y < 0.0
                 && self.entity.entity_type == &EntityType::PLAYER
                 && self.entity.sneaking.load(Relaxed)
-                && self.entity.world.load().get_block(&self.entity.block_pos.load())
+                && self
+                    .entity
+                    .world
+                    .load()
+                    .get_block(&self.entity.block_pos.load())
                     != &Block::SCAFFOLDING
             {
                 velo.y = 0.0;
@@ -3110,14 +3165,14 @@ impl LivingEntity {
 
     pub fn fall(&self, caller: &dyn EntityBase, height_difference: f64, ground: bool) {
         if crate::parity_trace() && caller.get_player().is_some() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE fall] dy={height_difference} ground={ground} in_water={} fall_distance={} touching={}",
                 self.entity.is_in_water(),
                 self.fall_distance.load(),
                 self.entity
                     .touching_water
                     .load(std::sync::atomic::Ordering::Relaxed)
-            );
+            ));
         }
         if caller
             .get_mob()
@@ -3456,21 +3511,23 @@ impl LivingEntity {
                 );
             }
             world.send_entity_status(&self.entity, EntityStatus::Death, ActorEventID::Death);
-            let tool = if let Some(cause_ent) = cause {
-                if let Some(player) = cause_ent
-                    .cast_any()
-                    .downcast_ref::<crate::entity::player::Player>()
-                {
-                    let hand_stack = player
-                        .inventory()
-                        .get_stack_in_hand(pumpkin_util::Hand::Right);
-                    (!hand_stack.is_empty()).then(|| hand_stack.clone())
-                } else {
-                    None
-                }
-            } else {
-                None
-            };
+            let tool = cause.map_or_else(
+                || None,
+                |cause_ent| {
+                    cause_ent
+                        .cast_any()
+                        .downcast_ref::<crate::entity::player::Player>()
+                        .map_or_else(
+                            || None,
+                            |player| {
+                                let hand_stack = player
+                                    .inventory()
+                                    .get_stack_in_hand(pumpkin_util::Hand::Right);
+                                (!hand_stack.is_empty()).then(|| hand_stack.clone())
+                            },
+                        )
+                },
+            );
 
             let is_raining = world.is_raining();
             let is_thundering = world.is_thundering();
@@ -3522,7 +3579,12 @@ impl LivingEntity {
                 if amount > 0
                     && let Some(killer) = killer
                 {
-                    amount = crate::enchantment::engine::process_mob_experience(killer, &*dyn_self, amount as f32).max(0.0) as u32;
+                    amount = crate::enchantment::engine::process_mob_experience(
+                        killer,
+                        &*dyn_self,
+                        amount as f32,
+                    )
+                    .max(0.0) as u32;
                 }
                 if amount > 0 {
                     ExperienceOrbEntity::spawn(&world, self.entity.pos.load(), amount);
@@ -3753,7 +3815,9 @@ impl LivingEntity {
 
         // Vanilla `TamableAnimal.die`: the owner of a pet is told how it died.
         if show_death_messages
-            && let Some(tamable) = dyn_self.get_mob().and_then(crate::entity::mob::Mob::as_tamable)
+            && let Some(tamable) = dyn_self
+                .get_mob()
+                .and_then(crate::entity::mob::Mob::as_tamable)
             && tamable.is_tame()
             && let Some(owner) = tamable.get_owner()
             && let Some(server) = world.server.upgrade()
@@ -3842,8 +3906,9 @@ impl LivingEntity {
                     .cloned()
                     .unwrap_or_else(|| ItemStack::EMPTY.clone());
                 // vanilla `KilledTrigger`: `entity` (the victim) and `killing_blow` (the last damage source)
-                let mut context = crate::entity::player::advancement::context::TriggerContext::complete()
-                    .entity_of("entity", dyn_self);
+                let mut context =
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .entity_of("entity", dyn_self);
                 if let Some((damage_type, _)) = self.get_last_damage_source() {
                     context = context.damage(
                         "killing_blow",
@@ -4067,7 +4132,12 @@ impl LivingEntity {
                 if let Some(player) = victim.get_player() {
                     player.damage_item_in_slot(&slot, 2);
                 } else {
-                    self.do_hurt_equipment(victim, DamageType::THORNS, 8.0, &[slot.clone()]);
+                    self.do_hurt_equipment(
+                        victim,
+                        DamageType::THORNS,
+                        8.0,
+                        std::slice::from_ref(&slot),
+                    );
                 }
             }
         }
@@ -4085,7 +4155,7 @@ impl LivingEntity {
         }
         let durability_damage = (damage / 4.0).max(1.0) as i32;
         for slot in slots {
-            let mut stack = self
+            let stack = self
                 .entity_equipment
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -4449,6 +4519,10 @@ impl LivingEntity {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn read_living_nbt_non_mut(&self, nbt: &NbtCompound) {
         // Load fall distance, but if this entity is currently marked dead ensure we don't restore
         // a lethal fall distance that would immediately re-kill on spawn.
@@ -4508,7 +4582,7 @@ impl LivingEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             hidden.clear();
             hidden.extend(read_hidden);
-        }
+        };
         self.entity
             .set_glowing_from_effect(active_effects.contains_key(&StatusEffect::GLOWING));
         // Vanilla `updateInvisibilityStatus` runs for the loaded effects in the first tick.
@@ -4608,19 +4682,20 @@ impl LivingEntity {
         let weapon = attacker
             .and_then(|att| att.get_living_entity().map(|living| living.held_item(att)))
             .filter(|weapon| !weapon.is_empty() && weapon.has_enchantments());
-        CombatRules::get_damage_after_absorb(damage, armor, toughness, |fraction| match &weapon {
-            Some(weapon) => crate::enchantment::engine::modify_armor_effectiveness(
-                weapon,
-                &crate::enchantment::engine::DamageCtx {
-                    victim: caller,
-                    attacker,
-                    direct,
-                    damage_type: *damage_type,
-                },
-                fraction,
-            )
-            .clamp(0.0, 1.0),
-            None => fraction,
+        CombatRules::get_damage_after_absorb(damage, armor, toughness, |fraction| {
+            weapon.as_ref().map_or(fraction, |weapon| {
+                crate::enchantment::engine::modify_armor_effectiveness(
+                    weapon,
+                    &crate::enchantment::engine::DamageCtx {
+                        victim: caller,
+                        attacker,
+                        direct,
+                        damage_type: *damage_type,
+                    },
+                    fraction,
+                )
+                .clamp(0.0, 1.0)
+            })
         })
     }
 
@@ -4675,12 +4750,13 @@ impl LivingEntity {
         }
 
         // vanilla `EnchantmentHelper.getDamageProtection`: every worn item's `damage_protection` effects whose requirements hold
-        let epf = crate::enchantment::engine::damage_protection(&crate::enchantment::engine::DamageCtx {
-            victim: caller,
-            attacker: cause,
-            direct,
-            damage_type: *damage_type,
-        });
+        let epf =
+            crate::enchantment::engine::damage_protection(&crate::enchantment::engine::DamageCtx {
+                victim: caller,
+                attacker: cause,
+                direct,
+                damage_type: *damage_type,
+            });
 
         if epf > 0.0 {
             damage = CombatRules::get_damage_after_magic_absorb(damage, epf);
@@ -4727,12 +4803,14 @@ impl LivingEntity {
         // Vanilla `LivingEntity.isInvulnerableTo` -> `EnchantmentHelper.isImmuneToDamage`: a worn enchantment's
         // `damage_immunity` effect whose requirements hold (Frost Walker: `burn_from_stepping`)
         if !damage_type.has_tag(&tag::DamageType::MINECRAFT_BYPASSES_INVULNERABILITY)
-            && crate::enchantment::engine::is_immune_to_damage(&crate::enchantment::engine::DamageCtx {
-                victim: caller,
-                attacker: cause,
-                direct: source,
-                damage_type,
-            })
+            && crate::enchantment::engine::is_immune_to_damage(
+                &crate::enchantment::engine::DamageCtx {
+                    victim: caller,
+                    attacker: cause,
+                    direct: source,
+                    damage_type,
+                },
+            )
         {
             return false;
         }
@@ -4864,7 +4942,7 @@ impl LivingEntity {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .as_ref()
-                .and_then(|item| item.get_data_component::<BlocksAttacksImpl>().map(|c| c.clone()))
+                .and_then(|item| item.get_data_component::<BlocksAttacksImpl>().cloned())
         } else {
             None
         };
@@ -4969,7 +5047,11 @@ impl LivingEntity {
                                         0.8 + rand::random::<f32>() * 0.4,
                                     );
                                     if *sound == Sound::ItemShieldBreak {
-                                        world.play_bedrock_level_sound("item.shield.break", &player_pos, 0);
+                                        world.play_bedrock_level_sound(
+                                            "item.shield.break",
+                                            &player_pos,
+                                            0,
+                                        );
                                     }
                                 }
                                 Some(sound) => world.play_sound_event_fine(
@@ -5064,8 +5146,13 @@ impl LivingEntity {
         };
 
         // Vanilla `actuallyHurt`: armor, then enchantments and effects
-        let damage_after_armor =
-            self.get_damage_after_armor_absorb(caller, incoming, &damage_type, cause.or(source), source);
+        let damage_after_armor = self.get_damage_after_armor_absorb(
+            caller,
+            incoming,
+            &damage_type,
+            cause.or(source),
+            source,
+        );
         let effective_amount = self.get_damage_after_magic_absorb(
             damage_after_armor,
             &damage_type,
@@ -5149,9 +5236,8 @@ impl LivingEntity {
                     player.send_hurt_animation(hurt_yaw);
                 }
                 world.send_to_tracking_players_bedrock(&self.entity, &hurt_event);
-            } else {
-                world.send_to_tracking_players_bedrock(&self.entity, &hurt_event);
             }
+            world.send_to_tracking_players_bedrock(&self.entity, &hurt_event);
         }
 
         if took_full_damage && !fully_blocked {
@@ -5432,7 +5518,7 @@ impl LivingEntity {
             .map_or((dx, dz), |velocity| (-velocity.x, -velocity.z));
         if caller.get_mob().is_some_and(|mob| {
             mob.mob_knockback(
-                f64::from(0.4_f32),
+                f64::from(0.4f32),
                 dx,
                 dz,
                 cause.or(source).map(EntityBase::get_entity),
@@ -5444,7 +5530,7 @@ impl LivingEntity {
         }
         let resistance = self.get_attribute_value(&Attributes::KNOCKBACK_RESISTANCE);
         self.entity.apply_knockback(
-            knockback_after_resistance(f64::from(0.4_f32), resistance),
+            knockback_after_resistance(f64::from(0.4f32), resistance),
             dx,
             dz,
             source.map(EntityBase::get_entity),
@@ -5531,7 +5617,7 @@ impl EntityBase for LivingEntity {
         // a mob with its own `tickDeath` (the creaking's teardown twitch) keeps the entity past the 20 tick death animation
         if !caller
             .get_mob()
-            .is_some_and(|mob| mob.overrides_death_tick())
+            .is_some_and(super::mob::Mob::overrides_death_tick)
         {
             self.tick_death_time();
         }
@@ -6122,7 +6208,12 @@ impl LivingEntity {
         if let Some(player) = caller.get_player().filter(|_| !echo_to_self) {
             if let Some(sound_event) = &consumable.sound_event {
                 world.play_sound_event_fine_expect(
-                    player, sound_event, category, &pos, volume, pitch,
+                    player,
+                    sound_event,
+                    category,
+                    &pos,
+                    volume,
+                    pitch,
                 );
             }
             return;
@@ -6154,7 +6245,7 @@ impl LivingEntity {
 
     /// Vanilla `ConsumeEffect.apply` for every effect of a list (`Consumable.onConsume`, `DeathProtection`).
     fn apply_consume_effects(&self, caller: &dyn EntityBase, effects: &[ConsumeEffect]) {
-        for consume_effect in effects.iter() {
+        for consume_effect in effects {
             match consume_effect {
                 ConsumeEffect::ApplyEffects((effects, probability)) => {
                     if !consume_effect_probability_applies(*probability, rand::random()) {
@@ -6469,7 +6560,10 @@ fn split_location_effect<'a>(
 fn enchantment_attribute(
     effect: &pumpkin_data::enchantment::EnchantmentAttributeEffect,
 ) -> Option<&'static Attributes> {
-    let name = effect.attribute.strip_prefix("minecraft:").unwrap_or(effect.attribute);
+    let name = effect
+        .attribute
+        .strip_prefix("minecraft:")
+        .unwrap_or(effect.attribute);
     Attributes::ALL
         .iter()
         .find(|a| a.name.strip_prefix("minecraft:").unwrap_or(a.name) == name)

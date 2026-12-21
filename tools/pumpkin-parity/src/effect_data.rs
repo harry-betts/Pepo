@@ -12,8 +12,9 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         };
         match t[0] {
             "tick" => {
-                let r = get_mob_effect(e)
-                    .is_some_and(|m| m.should_apply_effect_tick(t[2].parse().unwrap(), t[3].parse().unwrap()));
+                let r = get_mob_effect(e).is_some_and(|m| {
+                    m.should_apply_effect_tick(t[2].parse().unwrap(), t[3].parse().unwrap())
+                });
                 writeln!(out, "{}", u8::from(r)).unwrap();
             }
             "data" => {

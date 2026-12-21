@@ -140,7 +140,7 @@ impl Mob for BlazeEntity {
             let velocity = entity.velocity.load();
             entity.velocity.store(Vector3::new(
                 velocity.x,
-                velocity.y + (f64::from(0.3_f32) - velocity.y) * f64::from(0.3_f32),
+                velocity.y + (f64::from(0.3f32) - velocity.y) * f64::from(0.3f32),
                 velocity.z,
             ));
         }

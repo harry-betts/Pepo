@@ -14,8 +14,7 @@ use crate::entity::{
     ai::goal::{
         bow_attack::BowAttackGoal, flee_sun::FleeSunGoal, look_around::RandomLookAroundGoal,
         look_at_entity::LookAtEntityGoal, melee_attack::MeleeAttackGoal,
-        restrict_sun::RestrictSunGoal, revenge::RevengeGoal,
-        wander_around::WanderAroundGoal,
+        restrict_sun::RestrictSunGoal, revenge::RevengeGoal, wander_around::WanderAroundGoal,
     },
     ai::target_match::TargetMatch,
     mob::{Mob, MobEntity, equipment::RegionalDifficulty},
@@ -128,7 +127,7 @@ pub fn tip_arrow(
             show_icon: true,
         });
         stack.set_data_component(contents);
-    }
+    };
     arrow
 }
 

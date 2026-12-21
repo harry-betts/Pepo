@@ -63,7 +63,11 @@ impl BoggedSkeletonEntity {
             for stack in generate_loot_from_handle(&table, 0, &params) {
                 // vanilla `dropFromShearingLootTable`: `spawnAtLocation(stack, height)`, one item entity per stack
                 let item_entity = ItemEntity::new(
-                    Entity::new(world.clone(), pos.add_raw(0.0, f64::from(entity.entity_dimension.load().height), 0.0), &pumpkin_data::entity::EntityType::ITEM),
+                    Entity::new(
+                        world.clone(),
+                        pos.add_raw(0.0, f64::from(entity.entity_dimension.load().height), 0.0),
+                        &pumpkin_data::entity::EntityType::ITEM,
+                    ),
                     stack,
                 );
                 world.spawn_entity(Arc::new(item_entity));

@@ -1,4 +1,4 @@
-use pumpkin_world::generation::biome::get_biome_blend;
+use pumpkin_world::generation::biome::get_biome_zoom;
 use std::io::Write;
 
 /// Mirrors BiomeZoomOracle: "<obfuscated seed> <qx> <qy> <qz>" (overworld -64..320).
@@ -7,7 +7,7 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         let t: Vec<&str> = line.split(' ').collect();
         let seed: i64 = t[0].parse().unwrap();
         let obf = pumpkin_world::biome::hash_seed(seed as u64);
-        let p = get_biome_blend(
+        let p = get_biome_zoom(
             -64,
             384,
             obf,

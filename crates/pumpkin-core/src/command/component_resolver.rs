@@ -8,8 +8,8 @@ use pumpkin_util::text::{TextComponent, TextComponentBase, TextContent};
 use crate::command::CommandSource;
 use crate::command::argument_types::argument_type::ArgumentType;
 use crate::command::argument_types::entity_selector::EntitySelector;
-use crate::command::argument_types::nbt_path::NbtPathArgumentType;
 use crate::command::argument_types::entity_selector::parser::EntitySelectorParser;
+use crate::command::argument_types::nbt_path::NbtPathArgumentType;
 use crate::command::string_reader::StringReader;
 use crate::entity::EntityBase;
 
@@ -29,6 +29,10 @@ fn select(source: &CommandSource, text: &str) -> Vec<std::sync::Arc<dyn EntityBa
         .unwrap_or_default()
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the signature matches its siblings"
+)]
 fn join(parts: Vec<TextComponentBase>, separator: TextComponentBase) -> Vec<TextComponentBase> {
     let mut out = Vec::new();
     for (i, part) in parts.into_iter().enumerate() {
@@ -40,11 +44,20 @@ fn join(parts: Vec<TextComponentBase>, separator: TextComponentBase) -> Vec<Text
     out
 }
 
-fn resolve_score(source: &CommandSource, entity: Option<&dyn EntityBase>, name: &str, objective: &str) -> String {
+fn resolve_score(
+    source: &CommandSource,
+    entity: Option<&dyn EntityBase>,
+    name: &str,
+    objective: &str,
+) -> String {
     let holder = if name == "*" {
-        entity.map(|e| e.get_scoreboard_name()).or_else(|| source.entity.as_ref().map(|e| e.get_scoreboard_name()))
+        entity
+            .map(super::super::entity::EntityBase::get_scoreboard_name)
+            .or_else(|| source.entity.as_ref().map(|e| e.get_scoreboard_name()))
     } else if name.starts_with('@') {
-        select(source, name).first().map(|e| e.get_scoreboard_name())
+        select(source, name)
+            .first()
+            .map(|e| e.get_scoreboard_name())
     } else {
         Some(name.to_owned())
     };
@@ -101,9 +114,16 @@ fn resolve_nbt(
             }
         })
         .collect();
-    join(parts, TextComponent::text(separator.unwrap_or(", ").to_owned()).0)
+    join(
+        parts,
+        TextComponent::text(separator.unwrap_or(", ").to_owned()).0,
+    )
 }
 
+#[expect(
+    clippy::useless_let_if_seq,
+    reason = "the branches follow vanilla's statements"
+)]
 fn resolve_base(
     source: &CommandSource,
     entity: Option<&dyn EntityBase>,
@@ -121,7 +141,10 @@ fn resolve_base(
                 text: Cow::Owned(resolve_score(source, entity, &score.name, &score.objective)),
             };
         }
-        TextContent::EntityNames { selector, separator } => {
+        TextContent::EntityNames {
+            selector,
+            separator,
+        } => {
             let names: Vec<TextComponentBase> = select(source, selector)
                 .iter()
                 .map(|e| e.get_display_name().0)
@@ -136,14 +159,34 @@ fn resolve_base(
                 },
                 |s| TextComponent::text(s.to_string()).0,
             );
-            *out.content = TextContent::Text { text: Cow::Borrowed("") };
+            *out.content = TextContent::Text {
+                text: Cow::Borrowed(""),
+            };
             prefix = join(names, separator);
         }
-        TextContent::Nbt { nbt, interpret, storage, separator, .. } => {
-            *out.content = TextContent::Text { text: Cow::Borrowed("") };
-            prefix = resolve_nbt(source, nbt, *interpret, storage.as_deref(), separator.as_deref());
+        TextContent::Nbt {
+            nbt,
+            interpret,
+            storage,
+            separator,
+            ..
+        } => {
+            *out.content = TextContent::Text {
+                text: Cow::Borrowed(""),
+            };
+            prefix = resolve_nbt(
+                source,
+                nbt,
+                *interpret,
+                storage.as_deref(),
+                separator.as_deref(),
+            );
         }
-        TextContent::Translate { translate, bedrock_translate, with } => {
+        TextContent::Translate {
+            translate,
+            bedrock_translate,
+            with,
+        } => {
             let with = with
                 .iter()
                 .map(|w| resolve_base(source, entity, w, depth + 1))
@@ -158,15 +201,24 @@ fn resolve_base(
     }
     // vanilla `ComponentUtils.formatList`: a single resolved element is the component itself (no wrapper)
     let mut replaced = false;
-    if prefix.len() == 1 && *base.style == pumpkin_util::text::style::Style::default() {
-        if let Some(only) = prefix.pop() {
-            out = only;
-            replaced = true;
-        }
+    if prefix.len() == 1
+        && *base.style == pumpkin_util::text::style::Style::default()
+        && let Some(only) = prefix.pop()
+    {
+        out = only;
+        replaced = true;
     }
     // the replacing element keeps its own children, then the component's resolved siblings follow
-    let mut extra = if replaced { std::mem::take(&mut out.extra) } else { prefix };
-    extra.extend(base.extra.iter().map(|c| resolve_base(source, entity, c, depth + 1)));
+    let mut extra = if replaced {
+        std::mem::take(&mut out.extra)
+    } else {
+        prefix
+    };
+    extra.extend(
+        base.extra
+            .iter()
+            .map(|c| resolve_base(source, entity, c, depth + 1)),
+    );
     out.extra = extra;
     out
 }

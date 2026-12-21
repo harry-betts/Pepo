@@ -16,10 +16,14 @@ fn opt(s: &str) -> Option<i32> {
 }
 
 fn item(n: &str) -> &'static Item {
-    Item::from_registry_key(n).or_else(|| Item::from_registry_key(&format!("minecraft:{n}"))).unwrap_or_else(|| panic!("item {n}"))
+    Item::from_registry_key(n)
+        .or_else(|| Item::from_registry_key(&format!("minecraft:{n}")))
+        .unwrap_or_else(|| panic!("item {n}"))
 }
 fn block(n: &str) -> &'static Block {
-    Block::from_name(n).or_else(|| Block::from_name(&format!("minecraft:{n}"))).unwrap_or_else(|| panic!("block {n}"))
+    Block::from_name(n)
+        .or_else(|| Block::from_name(&format!("minecraft:{n}")))
+        .unwrap_or_else(|| panic!("block {n}"))
 }
 
 pub fn run(corpus: &str, out: &mut impl Write) {
@@ -50,7 +54,15 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                 };
                 // optional tail `<eye in water> <submerged_mining_speed>`: the attribute value is applied only with the eyes in water
                 let submerged = (t.len() > 10 && t[9] == "1").then(|| d(t[10]));
-                let v = player_destroy_speed(s.get_speed(b), d(t[3]), dig, opt(t[6]), d(t[7]), submerged, t[8] == "1");
+                let v = player_destroy_speed(
+                    s.get_speed(b),
+                    d(t[3]),
+                    dig,
+                    opt(t[6]),
+                    d(t[7]),
+                    submerged,
+                    t[8] == "1",
+                );
                 writeln!(out, "{}", fb(v)).unwrap();
             }
             _ => panic!("op"),

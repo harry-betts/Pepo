@@ -138,10 +138,15 @@ impl EntityBase for LeashKnotEntity {
     }
 
     fn tick(&self, _caller: &dyn EntityBase, _server: &Server) {
-        if self.check_interval.fetch_add(1, std::sync::atomic::Ordering::Relaxed) != 100 {
+        if self
+            .check_interval
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            != 100
+        {
             return;
         }
-        self.check_interval.store(0, std::sync::atomic::Ordering::Relaxed);
+        self.check_interval
+            .store(0, std::sync::atomic::Ordering::Relaxed);
         let world = self.entity.world.load();
         let block = world.get_block(&self.entity.block_pos.load());
         if !block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_FENCES) {

@@ -275,10 +275,12 @@ impl CommandExecutor for RemoveExecutor {
                 whitelist.whitelist.remove(i);
                 server
                     .management_hub
-                    .broadcast_player_removed_from_allowlist(&crate::net::management::dto::PlayerDto::new(
-                        Some(player.id),
-                        Some(player.name.clone()),
-                    ));
+                    .broadcast_player_removed_from_allowlist(
+                        &crate::net::management::dto::PlayerDto::new(
+                            Some(player.id),
+                            Some(player.name.clone()),
+                        ),
+                    );
                 context.source.send_feedback(
                     pumpkin_macros::translate_cross!(
                         translation::java::COMMANDS_WHITELIST_REMOVE_SUCCESS,

@@ -304,9 +304,13 @@ impl MultiNoiseBiomeSupplier {
             return None;
         }
         if leaves.len() <= 6 {
+            #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
             let cost = |leaf: &BiomeTree| match leaf {
                 BiomeTree::Leaf { parameters, .. } | BiomeTree::Branch { parameters, .. } => {
-                    parameters.iter().map(|r| ((r.min + r.max) / 2).abs()).sum::<i64>()
+                    parameters
+                        .iter()
+                        .map(|r| ((r.min + r.max) / 2).abs())
+                        .sum::<i64>()
                 }
             };
             leaves.sort_by_key(cost);
@@ -322,7 +326,15 @@ impl MultiNoiseBiomeSupplier {
             }
             ParameterRange::new(lo, hi)
         };
-        let parameters = [bound(0), bound(1), bound(2), bound(3), bound(4), bound(5), bound(6)];
+        let parameters = [
+            bound(0),
+            bound(1),
+            bound(2),
+            bound(3),
+            bound(4),
+            bound(5),
+            bound(6),
+        ];
         let source: &'static BiomeTree = Box::leak(Box::new(BiomeTree::Branch {
             parameters,
             nodes: Box::leak(leaves.into_boxed_slice()),
@@ -382,20 +394,13 @@ impl CheckerboardBiomeSupplier {
         })
     }
 
-    #[must_use]
     pub fn possible_biomes(&self) -> impl Iterator<Item = &'static Biome> + '_ {
         self.biomes.iter().copied()
     }
 }
 
 impl BiomeSupplier for CheckerboardBiomeSupplier {
-    fn biome(
-        &self,
-        x: i32,
-        _y: i32,
-        z: i32,
-        _noise: &mut MultiNoiseSampler<'_>,
-    ) -> &'static Biome {
+    fn biome(&self, x: i32, _y: i32, z: i32, _noise: &mut MultiNoiseSampler<'_>) -> &'static Biome {
         let index = ((x >> self.shift) + (z >> self.shift)).rem_euclid(self.biomes.len() as i32);
         self.biomes[index as usize]
     }
@@ -553,6 +558,33 @@ pub fn hash_seed(seed: u64) -> i64 {
     i64::from_le_bytes(bytes)
 }
 
+/// A biome `HolderSet` as data packs write it: one id, a `#tag`, or a list of ids (tags inside a list are not allowed).
+pub(crate) fn resolve_biome_holder_set(value: &serde_json::Value) -> Vec<&'static Biome> {
+    let one = |name: &str| -> Vec<&'static Biome> {
+        if let Some(tag) = name.strip_prefix('#') {
+            let tag = tag.strip_prefix("minecraft:").unwrap_or(tag);
+            return pumpkin_data::tag::get_tag_values(
+                pumpkin_data::tag::RegistryKey::WorldgenBiome,
+                &format!("minecraft:{tag}"),
+            )
+            .map(|names| names.iter().filter_map(|n| Biome::from_name(n)).collect())
+            .unwrap_or_default();
+        }
+        Biome::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
+            .into_iter()
+            .collect()
+    };
+    match value {
+        serde_json::Value::String(name) => one(name),
+        serde_json::Value::Array(list) => list
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .flat_map(one)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod test {
     use pumpkin_data::{chunk::Biome, dimension::Dimension};
@@ -701,32 +733,5 @@ mod test {
             leaked.is_empty(),
             "non-Nether biomes generated in a Nether chunk: {leaked:?}"
         );
-    }
-}
-
-/// A biome `HolderSet` as data packs write it: one id, a `#tag`, or a list of ids (tags inside a list are not allowed).
-fn resolve_biome_holder_set(value: &serde_json::Value) -> Vec<&'static Biome> {
-    let one = |name: &str| -> Vec<&'static Biome> {
-        if let Some(tag) = name.strip_prefix('#') {
-            let tag = tag.strip_prefix("minecraft:").unwrap_or(tag);
-            return pumpkin_data::tag::get_tag_values(
-                pumpkin_data::tag::RegistryKey::WorldgenBiome,
-                &format!("minecraft:{tag}"),
-            )
-            .map(|names| names.iter().filter_map(|n| Biome::from_name(n)).collect())
-            .unwrap_or_default();
-        }
-        Biome::from_name(name.strip_prefix("minecraft:").unwrap_or(name))
-            .into_iter()
-            .collect()
-    };
-    match value {
-        serde_json::Value::String(name) => one(name),
-        serde_json::Value::Array(list) => list
-            .iter()
-            .filter_map(serde_json::Value::as_str)
-            .flat_map(one)
-            .collect(),
-        _ => Vec::new(),
     }
 }

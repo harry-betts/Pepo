@@ -14,7 +14,7 @@ use crate::entity::{
 
 /// Movement and squish state shared by slimes, magma cubes and sulfur cubes.
 pub struct CubeMobData {
-    /// Vanilla's `Size` data (the add_entity packet carries 0 for cubes, so it lives here).
+    /// Vanilla's `Size` data (the `add_entity` packet carries 0 for cubes, so it lives here).
     pub size: AtomicI32,
     pub jump_delay: AtomicI32,
     pub target_yaw: AtomicCell<f32>,

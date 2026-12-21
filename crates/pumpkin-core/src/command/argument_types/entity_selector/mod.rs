@@ -114,10 +114,10 @@ impl EntitySelector {
                     return Ok(vec![entity]);
                 }
                 // Vanilla `level.getEntity(uuid)` also finds players, in whichever dimension they are.
-                if let Some(player) = world
-                    .get_player_by_uuid(*uuid)
-                    .filter(|p| !p.removed_from_level.load(std::sync::atomic::Ordering::Relaxed))
-                {
+                if let Some(player) = world.get_player_by_uuid(*uuid).filter(|p| {
+                    !p.removed_from_level
+                        .load(std::sync::atomic::Ordering::Relaxed)
+                }) {
                     return Ok(vec![player as Arc<dyn EntityBase>]);
                 }
             }
@@ -216,7 +216,13 @@ impl EntitySelector {
                 let mut list = Vec::new();
                 if limit > 0 {
                     if self.is_world_limited {
-                        Self::add_players_from_world(source.world(), &mut list, &predicate, limit, true);
+                        Self::add_players_from_world(
+                            source.world(),
+                            &mut list,
+                            &predicate,
+                            limit,
+                            true,
+                        );
                     } else {
                         for world in source.server().worlds.load().iter() {
                             Self::add_players_from_world(
@@ -505,9 +511,10 @@ impl EntitySelectorPredicate {
     #[allow(clippy::too_many_lines)]
     pub fn test(&self, entity: &dyn EntityBase) -> bool {
         match self {
-            Self::IsAlive => entity
-                .get_living_entity()
-                .map_or_else(|| entity.get_entity().is_alive(), |l| l.is_alive()),
+            Self::IsAlive => entity.get_living_entity().map_or_else(
+                || entity.get_entity().is_alive(),
+                crate::entity::living::LivingEntity::is_alive,
+            ),
             Self::GameMode(mode, invert) => entity
                 .get_player()
                 .is_some_and(|p| (p.gamemode.load() == *mode) ^ invert),
@@ -547,7 +554,7 @@ impl EntitySelectorPredicate {
                     pumpkin_data::tag::RegistryKey::EntityType,
                     &key,
                 )
-                .is_some_and(|ids| ids.contains(&u16::from(id)));
+                .is_some_and(|ids| ids.contains(&id));
                 has ^ invert
             }
             Self::Name(expected_name, invert) => {

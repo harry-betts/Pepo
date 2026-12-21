@@ -38,7 +38,9 @@ pub const ERROR_REPEATED_COMPONENT: CommandErrorType<1> = CommandErrorType::new(
 
 pub(super) type ComponentPatch = Vec<(DataComponent, Option<Box<dyn DataComponentImpl>>)>;
 
-pub(super) fn read_components(reader: &mut StringReader) -> Result<ComponentPatch, CommandSyntaxError> {
+pub(super) fn read_components(
+    reader: &mut StringReader,
+) -> Result<ComponentPatch, CommandSyntaxError> {
     reader.expect('[')?;
     let mut patch: ComponentPatch = Vec::new();
     while reader.can_read_char() && reader.peek() != Some(']') {
@@ -95,13 +97,15 @@ fn read_component_type(reader: &mut StringReader) -> Result<DataComponent, Comma
         .filter(|c| {
             !matches!(
                 c.to_name(),
-                "minecraft:additional_trade_cost" | "minecraft:creative_slot_lock" | "minecraft:map_post_processing"
+                "minecraft:additional_trade_cost"
+                    | "minecraft:creative_slot_lock"
+                    | "minecraft:map_post_processing"
             )
         })
         .ok_or_else(|| {
-        reader.set_cursor(start);
-        ERROR_UNKNOWN_COMPONENT.create(reader, TextComponent::text(id.to_string()))
-    })
+            reader.set_cursor(start);
+            ERROR_UNKNOWN_COMPONENT.create(reader, TextComponent::text(id.to_string()))
+        })
 }
 
 #[derive(Clone, Copy)]
@@ -122,7 +126,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ItemStackArgumentType 
         let raw_id = reader.string()[start..reader.cursor()].to_string();
         let item = Item::from_registry_key(&raw_id).ok_or_else(|| {
             let full_name = if raw_id.contains(':') {
-                raw_id.to_string()
+                raw_id.clone()
             } else {
                 format!("minecraft:{raw_id}")
             };
@@ -221,7 +225,7 @@ mod test {
             r#"shulker_box[container=[{slot:0,item:{id:"stone",count:5}}],lock={items:"stick"}]"#,
             r#"compass[lodestone_tracker={target:{pos:[1,2,3],dimension:"overworld"},tracked:false}]"#,
             r#"suspicious_stew[suspicious_stew_effects=[{id:"poison",duration:60}],use_remainder={id:"bowl"},use_cooldown={seconds:2}]"#,
-            r#"stick[max_damage=10,damage=2,max_stack_size=1,food={nutrition:2,saturation:1},consumable={consume_seconds:0.5},tool={rules:[]},weapon={},enchantable={value:3}]"#,
+            r"stick[max_damage=10,damage=2,max_stack_size=1,food={nutrition:2,saturation:1},consumable={consume_seconds:0.5},tool={rules:[]},weapon={},enchantable={value:3}]",
             r#"decorated_pot[pot_decorations={back:{id:"brick"},left:{id:"angler_pottery_sherd"},right:{id:"brick"},front:{id:"brick"}},tooltip_display={hide_tooltip:true}]"#,
             r##"goat_horn[instrument="sing_goat_horn",damage_resistant={types:"#is_fire"},glider={},equippable={slot:"head"},item_model="stone"]"##,
         ] {

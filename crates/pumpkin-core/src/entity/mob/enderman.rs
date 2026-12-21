@@ -434,7 +434,10 @@ impl Mob for EndermanEntity {
 
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         if let Some(block_state) = self.carried_block.load() {
-            nbt.put("carriedBlockState", BlockStateCodec::state_to_tag(block_state));
+            nbt.put(
+                "carriedBlockState",
+                BlockStateCodec::state_to_tag(block_state),
+            );
         }
         self.write_anger_nbt(nbt);
     }
@@ -526,8 +529,9 @@ impl Mob for EndermanEntity {
         {
             return;
         }
-        let brightness =
-            world.get_light_level_dependent_magic_value(&pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos()));
+        let brightness = world.get_light_level_dependent_magic_value(
+            &pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos()),
+        );
         if brightness > 0.5
             && world.can_see_sky(&entity.block_pos.load())
             && self.get_random().random::<f32>() * 30.0 < (brightness - 0.4) * 2.0

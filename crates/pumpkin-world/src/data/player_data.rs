@@ -111,8 +111,17 @@ impl PlayerDataStorage {
                             crate::datafix::CURRENT_DATA_VERSION
                         )));
                     }
+                    Some(version) if version < crate::datafix::MINIMUM_DATA_VERSION => {
+                        error!(
+                            "Refusing to load the player data of {uuid}: it was saved by a version older than 1.18 (DataVersion {version}). Upgrade the world with the vanilla server first (java -jar server.jar --forceUpgrade)"
+                        );
+                        return Err(PlayerDataError::Nbt(format!(
+                            "player data has DataVersion {version}, older than {}",
+                            crate::datafix::MINIMUM_DATA_VERSION
+                        )));
+                    }
                     version => {
-                        let version = version.unwrap_or(0);
+                        let version = version.unwrap_or(crate::datafix::CURRENT_DATA_VERSION);
                         if version < crate::datafix::CURRENT_DATA_VERSION {
                             crate::datafix::warn_old_data(version, "player data");
                             crate::datafix::upgrade_player(&mut nbt, version);

@@ -33,6 +33,10 @@ use pumpkin_world::world::BlockFlags;
 pub struct ShearsItem;
 
 /// Vanilla `Entity.shearOffAllLeashConnections`: drops the leash of the entity and of everything leashed to it.
+#[expect(
+    clippy::useless_let_if_seq,
+    reason = "the branches follow vanilla's statements"
+)]
 pub(crate) fn shear_off_all_leashes(target: &dyn EntityBase, category: SoundCategory) -> bool {
     let entity = target.get_entity();
     let world = entity.world.load_full();

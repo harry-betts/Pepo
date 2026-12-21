@@ -32,11 +32,13 @@ impl ExplosionDamageCalculator for DangerousSkullBlast {
             return None;
         }
         let resistance = fluid.blast_resistance.max(block.blast_resistance);
-        Some(if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_WITHER_IMMUNE) {
-            resistance
-        } else {
-            resistance.min(0.8)
-        })
+        Some(
+            if block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_WITHER_IMMUNE) {
+                resistance
+            } else {
+                resistance.min(0.8)
+            },
+        )
     }
 }
 
@@ -134,7 +136,10 @@ impl EntityBase for WitherSkullEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         nbt.put_bool("dangerous", self.is_dangerous());
-        nbt.put_double("acceleration_power", f64::from_bits(self.acceleration_power.load(Ordering::Relaxed)));
+        nbt.put_double(
+            "acceleration_power",
+            f64::from_bits(self.acceleration_power.load(Ordering::Relaxed)),
+        );
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
@@ -145,7 +150,8 @@ impl EntityBase for WitherSkullEntity {
             .get_double("acceleration_power")
             .or_else(|| nbt.get_double("power"))
         {
-            self.acceleration_power.store(accel.to_bits(), Ordering::Relaxed);
+            self.acceleration_power
+                .store(accel.to_bits(), Ordering::Relaxed);
         }
     }
 
@@ -195,30 +201,43 @@ impl EntityBase for WitherSkullEntity {
             // vanilla `WitherSkull.onHitEntity`: with a living owner the hit is `witherSkull` damage 8 (a successful hit heals the owner by 5),
             // without one it is plain `magic` damage 5; the wither effect comes only after a successful hit
             let owner = self.get_owner_entity();
-            let hurt = if let Some(owner) = owner.as_ref().filter(|o| o.get_living_entity().is_some()) {
-                let hurt = entity.damage_with_context(
-                    entity.as_ref(),
-                    8.0,
-                    DamageType::WITHER_SKULL,
-                    None,
-                    Some(self),
-                    Some(owner.as_ref()),
-                );
-                if hurt && let Some(owner_living) = owner.get_living_entity() {
-                    if entity.get_entity().is_alive() {
-                        crate::enchantment::EnchantmentHelper::do_post_attack_effects(
+            let hurt = owner
+                .as_ref()
+                .filter(|o| o.get_living_entity().is_some())
+                .map_or_else(
+                    || {
+                        entity.damage_with_context(
                             entity.as_ref(),
-                            Some(owner.as_ref()),
-                            Some(self),
+                            5.0,
+                            DamageType::MAGIC,
+                            None,
+                            None,
+                            None,
+                        )
+                    },
+                    |owner| {
+                        let hurt = entity.damage_with_context(
+                            entity.as_ref(),
+                            8.0,
                             DamageType::WITHER_SKULL,
+                            None,
+                            Some(self),
+                            Some(owner.as_ref()),
                         );
-                    }
-                    owner_living.heal(5.0);
-                }
-                hurt
-            } else {
-                entity.damage_with_context(entity.as_ref(), 5.0, DamageType::MAGIC, None, None, None)
-            };
+                        if hurt && let Some(owner_living) = owner.get_living_entity() {
+                            if entity.get_entity().is_alive() {
+                                crate::enchantment::EnchantmentHelper::do_post_attack_effects(
+                                    entity.as_ref(),
+                                    Some(owner.as_ref()),
+                                    Some(self),
+                                    DamageType::WITHER_SKULL,
+                                );
+                            }
+                            owner_living.heal(5.0);
+                        }
+                        hurt
+                    },
+                );
 
             if hurt && let Some(living) = entity.get_living_entity() {
                 let duration = match difficulty {

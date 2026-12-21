@@ -12,7 +12,15 @@ pub struct Statistics {
 }
 
 const CATEGORY_NAMES: [&str; 9] = [
-    "mined", "crafted", "used", "broken", "picked_up", "dropped", "killed", "killed_by", "custom",
+    "mined",
+    "crafted",
+    "used",
+    "broken",
+    "picked_up",
+    "dropped",
+    "killed",
+    "killed_by",
+    "custom",
 ];
 
 /// `CamelCase` variant name to the registry snake case (`InteractWithBlastFurnace` -> `interact_with_blast_furnace`).
@@ -36,8 +44,9 @@ fn stat_key(category: i32, stat: i32) -> Option<String> {
     use pumpkin_data::tag::Taggable;
     let id = u16::try_from(stat).ok()?;
     match StatisticCategory::from_i32(category)? {
-        StatisticCategory::Mined => pumpkin_data::BlockId::new(id)
-            .map(|b| pumpkin_data::Block::from_id(b).name.to_string()),
+        StatisticCategory::Mined => {
+            pumpkin_data::BlockId::new(id).map(|b| pumpkin_data::Block::from_id(b).name.to_string())
+        }
         StatisticCategory::Crafted
         | StatisticCategory::Used
         | StatisticCategory::Broken
@@ -95,7 +104,10 @@ impl Statistics {
         }
         let mut stats = serde_json::Map::new();
         for (category, entries) in by_cat {
-            let Some(name) = usize::try_from(category).ok().and_then(|i| CATEGORY_NAMES.get(i)) else {
+            let Some(name) = usize::try_from(category)
+                .ok()
+                .and_then(|i| CATEGORY_NAMES.get(i))
+            else {
                 continue;
             };
             let map: serde_json::Map<String, serde_json::Value> = entries
@@ -115,9 +127,12 @@ impl Statistics {
 
     /// Loads a vanilla stats file (unknown names are skipped).
     pub fn read_json(&mut self, text: &str) {
-        let Ok(serde_json::Value::Object(root)) = serde_json::from_str::<serde_json::Value>(text) else {
+        let Ok(serde_json::Value::Object(mut root)) =
+            serde_json::from_str::<serde_json::Value>(text)
+        else {
             return;
         };
+        pumpkin_world::datafix::upgrade_stats_json(&mut root);
         let Some(serde_json::Value::Object(stats)) = root.get("stats") else {
             return;
         };
@@ -126,7 +141,9 @@ impl Statistics {
             let Some(category) = CATEGORY_NAMES.iter().position(|n| *n == name) else {
                 continue;
             };
-            let Some(entries) = entries.as_object() else { continue };
+            let Some(entries) = entries.as_object() else {
+                continue;
+            };
             for (key, value) in entries {
                 if let (Some(id), Some(v)) = (stat_id(category as i32, key), value.as_i64()) {
                     self.stats.insert((category as i32, id), v as i32);

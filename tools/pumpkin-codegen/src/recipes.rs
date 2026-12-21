@@ -473,8 +473,14 @@ fn special_recipe_tokens(dir: &std::path::Path) -> Vec<TokenStream> {
     for path in paths {
         let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
         let v: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).expect("read recipe")).expect("recipe json");
-        let ty = v["type"].as_str().unwrap_or_default().strip_prefix("minecraft:").unwrap_or_default().to_owned();
+            serde_json::from_str(&fs::read_to_string(&path).expect("read recipe"))
+                .expect("recipe json");
+        let ty = v["type"]
+            .as_str()
+            .unwrap_or_default()
+            .strip_prefix("minecraft:")
+            .unwrap_or_default()
+            .to_owned();
         let kind = match (ty.as_str(), stem.as_str()) {
             ("crafting_special_bannerduplicate", _) => "BannerDuplicate",
             ("crafting_special_bookcloning", _) => "BookCloning",
@@ -492,13 +498,19 @@ fn special_recipe_tokens(dir: &std::path::Path) -> Vec<TokenStream> {
         let kind = format_ident!("{kind}");
         let mut ingredients: Vec<TokenStream> = Vec::new();
         let mut collect = |role: String, value: &serde_json::Value| {
-            let ing: RecipeIngredientTypes = serde_json::from_value(value.clone()).expect("ingredient");
+            let ing: RecipeIngredientTypes =
+                serde_json::from_value(value.clone()).expect("ingredient");
             ingredients.push(quote! { (#role, #ing) });
         };
         if let Some(obj) = v.as_object() {
             for (key, value) in obj {
                 match key.as_str() {
-                    "type" | "category" | "group" | "result" | "material_count" | "add_material_count_to_result" => {}
+                    "type"
+                    | "category"
+                    | "group"
+                    | "result"
+                    | "material_count"
+                    | "add_material_count_to_result" => {}
                     "shapes" => {
                         for (shape, ing) in value.as_object().expect("shapes") {
                             collect(format!("shapes/{shape}"), ing);
@@ -508,7 +520,9 @@ fn special_recipe_tokens(dir: &std::path::Path) -> Vec<TokenStream> {
                 }
             }
         }
-        let group = v["group"].as_str().map_or_else(|| quote! { None }, |g| quote! { Some(#g) });
+        let group = v["group"]
+            .as_str()
+            .map_or_else(|| quote! { None }, |g| quote! { Some(#g) });
         let result = match v.get("result") {
             Some(r) if r.get("id").is_some() => {
                 let r: RecipeResultStruct = serde_json::from_value(r.clone()).expect("result");
@@ -525,7 +539,9 @@ fn special_recipe_tokens(dir: &std::path::Path) -> Vec<TokenStream> {
                     quote! { Some((#min, #max)) }
                 },
             ),
-            v.get("add_material_count_to_result").and_then(serde_json::Value::as_bool).unwrap_or(false),
+            v.get("add_material_count_to_result")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
         );
         let id = format!("minecraft:{stem}");
         out.push(quote! {
@@ -782,10 +798,16 @@ pub fn build() -> TokenStream {
                 cooking_recipes.push(smelting_token);
             }
             RecipeTypes::SmithingTransform(recipe) => {
-                smithing_transform_recipes.push(recipe.tokens_with_id(recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id)));
+                smithing_transform_recipes
+                    .push(recipe.tokens_with_id(
+                        recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id),
+                    ));
             }
             RecipeTypes::SmithingTrim(recipe) => {
-                smithing_trim_recipes.push(recipe.tokens_with_id(recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id)));
+                smithing_trim_recipes
+                    .push(recipe.tokens_with_id(
+                        recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id),
+                    ));
             }
             RecipeTypes::Smoking(recipe) => {
                 let mut common_cooking_token = TokenStream::new();
@@ -798,7 +820,10 @@ pub fn build() -> TokenStream {
                 cooking_recipes.push(smoking_token);
             }
             RecipeTypes::Stonecutting(recipe) => {
-                stonecutting_recipes.push(recipe.tokens_with_id(recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id)));
+                stonecutting_recipes
+                    .push(recipe.tokens_with_id(
+                        recipe_id.strip_prefix("minecraft:").unwrap_or(&recipe_id),
+                    ));
             }
             RecipeTypes::CraftingSpecial
             | RecipeTypes::CraftingSpecialBannerDuplicate

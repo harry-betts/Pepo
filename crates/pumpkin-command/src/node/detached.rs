@@ -1,11 +1,11 @@
 use crate::argument_types::argument_type::AnyArgumentType;
+use crate::node::ChildMap;
 use crate::node::{
     ArgumentNodeMetadata, Command, CommandNodeMetadata, LiteralNodeMetadata, NodeMetadata,
     OwnedNodeData, RedirectModifier, Redirection, Requirements,
 };
 use crate::source::{CommandSource, DummySource};
 use crate::suggestion::provider::SuggestionProvider;
-use crate::node::ChildMap;
 use std::borrow::Cow;
 use std::num::NonZero;
 use std::sync::Arc;

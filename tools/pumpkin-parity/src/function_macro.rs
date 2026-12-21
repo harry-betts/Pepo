@@ -1,6 +1,6 @@
 use pumpkin_command::snbt::SnbtParser;
 use pumpkin_command::string_reader::StringReader;
-use pumpkin_core::data::datapack::{instantiate_function_macro_lines, FunctionExecutionError};
+use pumpkin_core::data::datapack::{FunctionExecutionError, instantiate_function_macro_lines};
 use pumpkin_nbt::compound::NbtCompound;
 use std::io::Write;
 

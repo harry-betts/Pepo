@@ -187,7 +187,9 @@ const fn column_z(index: usize) -> i32 {
 }
 
 /// Which of the 16 columns `BlendingData.calculateData` fills for the given set of directions in which the
-/// neighbour chunk is **not** old (`sideByGenerationAge(.., false)`). `is_new(d)` is true when the neighbour in
+/// neighbour chunk is **not** old (`sideByGenerationAge(.., false)`).
+///
+/// `is_new(d)` is true when the neighbour in
 /// direction `d` is not old.
 #[must_use]
 pub fn direction_mask(is_new: impl Fn(Direction8) -> bool) -> u16 {
@@ -307,8 +309,16 @@ impl BlendingColumns {
             // local block coordinates of the sampled column
             let qx = column_x(index);
             let qz = column_z(index);
-            let block_x: usize = if qx >= MAX_INDEX_OUTSIDE { 15 } else { 4 * qx as usize };
-            let block_z: usize = if qz >= MAX_INDEX_OUTSIDE { 15 } else { 4 * qz as usize };
+            let block_x: usize = if qx >= MAX_INDEX_OUTSIDE {
+                15
+            } else {
+                4 * qx as usize
+            };
+            let block_z: usize = if qz >= MAX_INDEX_OUTSIDE {
+                15
+            } else {
+                4 * qz as usize
+            };
             let height = if saved_heights[index] == NO_VALUE {
                 let h = Self::height_at(chunk, block_x, block_z, min_y, max_y);
                 computed_heights[index] = h as f32;
@@ -346,13 +356,7 @@ impl BlendingColumns {
     }
 
     /// `getHeightAtXZ` for a chunk without primed `WORLD_SURFACE_WG` heightmap (full chunks): scan from the top.
-    fn height_at(
-        chunk: &dyn OldChunkAccess,
-        x: usize,
-        z: usize,
-        min_y: i32,
-        max_y: i32,
-    ) -> i32 {
+    fn height_at(chunk: &dyn OldChunkAccess, x: usize, z: usize, min_y: i32, max_y: i32) -> i32 {
         let mut y = max_y;
         while y > min_y {
             if let Some(state) = chunk.block_state(x, y, z)

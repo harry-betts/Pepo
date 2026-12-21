@@ -22,7 +22,7 @@ pub struct Biome {
     pub snow_golem_melts: bool,
     pub can_pillager_patrol_spawn: bool,
     pub spawners: SpawnGroups,
-    pub spawn_costs: phf::Map<&'static str, SpawnCosts>,
+    pub spawn_costs: &'static [(&'static str, SpawnCosts)],
 }
 impl PartialEq<u8> for Biome {
     fn eq(&self, other: &u8) -> bool {
@@ -266,7 +266,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const BAMBOO_JUNGLE: Biome = Biome {
         id: 1,
@@ -465,7 +465,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const BASALT_DELTAS: Biome = Biome {
         id: 2,
@@ -535,7 +535,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const BEACH: Biome = Biome {
         id: 3,
@@ -686,7 +686,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const BIRCH_FOREST: Biome = Biome {
         id: 4,
@@ -861,7 +861,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const CHERRY_GROVE: Biome = Biome {
         id: 5,
@@ -1024,7 +1024,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const COLD_OCEAN: Biome = Biome {
         id: 6,
@@ -1205,7 +1205,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const CRIMSON_FOREST: Biome = Biome {
         id: 7,
@@ -1283,7 +1283,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DAPPLED_FOREST: Biome = Biome {
         id: 8,
@@ -1463,7 +1463,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DARK_FOREST: Biome = Biome {
         id: 9,
@@ -1637,7 +1637,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DEEP_COLD_OCEAN: Biome = Biome {
         id: 10,
@@ -1818,7 +1818,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DEEP_DARK: Biome = Biome {
         id: 11,
@@ -1902,7 +1902,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DEEP_FROZEN_OCEAN: Biome = Biome {
         id: 12,
@@ -2094,7 +2094,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DEEP_LUKEWARM_OCEAN: Biome = Biome {
         id: 13,
@@ -2287,7 +2287,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DEEP_OCEAN: Biome = Biome {
         id: 14,
@@ -2466,7 +2466,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DESERT: Biome = Biome {
         id: 15,
@@ -2641,7 +2641,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const DRIPSTONE_CAVES: Biome = Biome {
         id: 16,
@@ -2799,7 +2799,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const END_BARRENS: Biome = Biome {
         id: 17,
@@ -2827,7 +2827,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const END_HIGHLANDS: Biome = Biome {
         id: 18,
@@ -2866,7 +2866,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const END_MIDLANDS: Biome = Biome {
         id: 19,
@@ -2894,7 +2894,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const ERODED_BADLANDS: Biome = Biome {
         id: 20,
@@ -3074,7 +3074,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const FLOWER_FOREST: Biome = Biome {
         id: 21,
@@ -3253,7 +3253,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const FOREST: Biome = Biome {
         id: 22,
@@ -3433,7 +3433,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const FROZEN_OCEAN: Biome = Biome {
         id: 23,
@@ -3625,7 +3625,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const FROZEN_PEAKS: Biome = Biome {
         id: 24,
@@ -3781,7 +3781,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const FROZEN_RIVER: Biome = Biome {
         id: 25,
@@ -3957,7 +3957,7 @@ impl Biome {
                 weight: 2i32,
             }],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const GROVE: Biome = Biome {
         id: 26,
@@ -4119,7 +4119,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const ICE_CAVES: Biome = Biome {
         id: 27,
@@ -4272,7 +4272,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const ICE_SPIKES: Biome = Biome {
         id: 28,
@@ -4447,7 +4447,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const JAGGED_PEAKS: Biome = Biome {
         id: 29,
@@ -4603,7 +4603,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const JUNGLE: Biome = Biome {
         id: 30,
@@ -4802,7 +4802,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const LUKEWARM_OCEAN: Biome = Biome {
         id: 31,
@@ -4995,7 +4995,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const LUSH_CAVES: Biome = Biome {
         id: 32,
@@ -5153,7 +5153,7 @@ impl Biome {
             }],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const MANGROVE_SWAMP: Biome = Biome {
         id: 33,
@@ -5321,7 +5321,7 @@ impl Biome {
             }],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const MEADOW: Biome = Biome {
         id: 34,
@@ -5485,7 +5485,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const MUSHROOM_FIELDS: Biome = Biome {
         id: 35,
@@ -5585,7 +5585,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const NETHER_WASTES: Biome = Biome {
         id: 36,
@@ -5675,7 +5675,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const OCEAN: Biome = Biome {
         id: 37,
@@ -5854,7 +5854,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const OLD_GROWTH_BIRCH_FOREST: Biome = Biome {
         id: 38,
@@ -6029,7 +6029,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const OLD_GROWTH_PINE_TAIGA: Biome = Biome {
         id: 39,
@@ -6227,7 +6227,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const OLD_GROWTH_SPRUCE_TAIGA: Biome = Biome {
         id: 40,
@@ -6425,7 +6425,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const PALE_GARDEN: Biome = Biome {
         id: 41,
@@ -6572,7 +6572,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const PLAINS: Biome = Biome {
         id: 42,
@@ -6764,7 +6764,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const RIVER: Biome = Biome {
         id: 43,
@@ -6929,7 +6929,7 @@ impl Biome {
                 weight: 2i32,
             }],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SAVANNA: Biome = Biome {
         id: 44,
@@ -7126,7 +7126,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SAVANNA_PLATEAU: Biome = Biome {
         id: 45,
@@ -7335,7 +7335,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SMALL_END_ISLANDS: Biome = Biome {
         id: 46,
@@ -7363,7 +7363,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SNOWY_BEACH: Biome = Biome {
         id: 47,
@@ -7509,7 +7509,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SNOWY_PLAINS: Biome = Biome {
         id: 48,
@@ -7687,7 +7687,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SNOWY_SLOPES: Biome = Biome {
         id: 49,
@@ -7854,7 +7854,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SNOWY_TAIGA: Biome = Biome {
         id: 50,
@@ -8046,7 +8046,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SOUL_SAND_VALLEY: Biome = Biome {
         id: 51,
@@ -8120,7 +8120,36 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! { "enderman" => SpawnCosts { energy_budget : 0.15f64 , charge : 0.7f64 , } , "ghast" => SpawnCosts { energy_budget : 0.15f64 , charge : 0.7f64 , } , "skeleton" => SpawnCosts { energy_budget : 0.15f64 , charge : 0.7f64 , } , "strider" => SpawnCosts { energy_budget : 0.15f64 , charge : 0.7f64 , } },
+        spawn_costs: &[
+            (
+                "enderman",
+                SpawnCosts {
+                    energy_budget: 0.15f64,
+                    charge: 0.7f64,
+                },
+            ),
+            (
+                "ghast",
+                SpawnCosts {
+                    energy_budget: 0.15f64,
+                    charge: 0.7f64,
+                },
+            ),
+            (
+                "skeleton",
+                SpawnCosts {
+                    energy_budget: 0.15f64,
+                    charge: 0.7f64,
+                },
+            ),
+            (
+                "strider",
+                SpawnCosts {
+                    energy_budget: 0.15f64,
+                    charge: 0.7f64,
+                },
+            ),
+        ],
     };
     pub const SPARSE_JUNGLE: Biome = Biome {
         id: 52,
@@ -8306,7 +8335,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const STONY_PEAKS: Biome = Biome {
         id: 53,
@@ -8444,7 +8473,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const STONY_SHORE: Biome = Biome {
         id: 54,
@@ -8590,7 +8619,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SULFUR_CAVES: Biome = Biome {
         id: 55,
@@ -8736,7 +8765,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SUNFLOWER_PLAINS: Biome = Biome {
         id: 56,
@@ -8928,7 +8957,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const SWAMP: Biome = Biome {
         id: 57,
@@ -9124,7 +9153,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const TAIGA: Biome = Biome {
         id: 58,
@@ -9316,7 +9345,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const THE_END: Biome = Biome {
         id: 59,
@@ -9356,7 +9385,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const THE_VOID: Biome = Biome {
         id: 60,
@@ -9391,7 +9420,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const WARM_OCEAN: Biome = Biome {
         id: 61,
@@ -9579,7 +9608,7 @@ impl Biome {
                 },
             ],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const WARPED_FOREST: Biome = Biome {
         id: 62,
@@ -9645,7 +9674,13 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! { "enderman" => SpawnCosts { energy_budget : 0.12f64 , charge : 1f64 , } },
+        spawn_costs: &[(
+            "enderman",
+            SpawnCosts {
+                energy_budget: 0.12f64,
+                charge: 1f64,
+            },
+        )],
     };
     pub const WINDSWEPT_FOREST: Biome = Biome {
         id: 63,
@@ -9825,7 +9860,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const WINDSWEPT_GRAVELLY_HILLS: Biome = Biome {
         id: 64,
@@ -10005,7 +10040,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const WINDSWEPT_HILLS: Biome = Biome {
         id: 65,
@@ -10185,7 +10220,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const WINDSWEPT_SAVANNA: Biome = Biome {
         id: 66,
@@ -10381,7 +10416,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const WOODED_BADLANDS: Biome = Biome {
         id: 67,
@@ -10568,7 +10603,7 @@ impl Biome {
             water_ambient: &[],
             water_creature: &[],
         },
-        spawn_costs: phf::phf_map! {},
+        spawn_costs: &[],
     };
     pub const ALL: &'static [&'static Self] = &[
         &Self::BADLANDS,
@@ -10640,7 +10675,15 @@ impl Biome {
         &Self::WINDSWEPT_SAVANNA,
         &Self::WOODED_BADLANDS,
     ];
+    #[doc = r" A biome by its registry path, or `namespace:path` for a data pack's own."]
+    #[must_use]
     pub fn from_name(name: &str) -> Option<&'static Self> {
+        if let Some(table) = installed_biomes() {
+            return table
+                .iter()
+                .copied()
+                .find(|biome| biome.registry_id == name);
+        }
         match name {
             "badlands" => Some(&Self::BADLANDS),
             "bamboo_jungle" => Some(&Self::BAMBOO_JUNGLE),
@@ -10713,7 +10756,16 @@ impl Biome {
             _ => None,
         }
     }
-    pub const fn from_id(id: u8) -> Option<&'static Self> {
+    #[must_use]
+    pub fn from_id(id: u8) -> Option<&'static Self> {
+        if let Some(table) = installed_biomes() {
+            return table.get(usize::from(id)).copied();
+        }
+        Self::built_in(id)
+    }
+    #[doc = r" The compiled-in biome with this id, whatever data packs say."]
+    #[must_use]
+    pub const fn built_in(id: u8) -> Option<&'static Self> {
         match id {
             0 => Some(&Self::BADLANDS),
             1 => Some(&Self::BAMBOO_JUNGLE),
@@ -10786,6 +10838,36 @@ impl Biome {
             _ => None,
         }
     }
+    #[doc = r" The spawn cost of the entity type `name` (without namespace) in this biome."]
+    #[must_use]
+    pub fn spawn_cost(&self, name: &str) -> Option<&'static SpawnCosts> {
+        self.spawn_costs
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, cost)| cost)
+    }
+}
+static INSTALLED: std::sync::atomic::AtomicPtr<Box<[&'static Biome]>> =
+    std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+#[inline]
+fn installed_biomes() -> Option<&'static [&'static Biome]> {
+    unsafe {
+        INSTALLED
+            .load(std::sync::atomic::Ordering::Acquire)
+            .as_ref()
+    }
+    .map(|table| &**table)
+}
+#[doc = r" Replaces the biome registry (`table[id]` is the biome with that id): the built-in biomes, as data packs"]
+#[doc = r" changed them, followed by the packs' own. An empty table restores the built-in ones. Tables are leaked:"]
+#[doc = r" they are installed once, before the worlds exist."]
+pub fn install_biomes(table: Vec<&'static Biome>) {
+    let table = if table.is_empty() {
+        std::ptr::null_mut()
+    } else {
+        std::ptr::from_mut(Box::leak(Box::new(table.into_boxed_slice())))
+    };
+    INSTALLED.store(table, std::sync::atomic::Ordering::Release);
 }
 impl Taggable for Biome {
     #[inline]

@@ -1,10 +1,10 @@
 use crate::block::registry::BlockActionResult;
 use crate::block::{BlockBehaviour, GetScreenHandlerFactoryArgs, NormalUseArgs};
 
-use pumpkin_data::translation;
 use crate::server::Server;
 use pumpkin_data::data_component_impl::MapIdImpl;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::translation;
 use pumpkin_inventory::cartography_table_screen_handler::{
     CartographyTableScreenHandler, MapStateLookup,
 };
@@ -14,8 +14,8 @@ use pumpkin_inventory::screen_handler::{
 };
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::text::TextComponent;
-use std::sync::{Arc, Weak};
 use std::sync::Mutex;
+use std::sync::{Arc, Weak};
 
 #[pumpkin_block("minecraft:cartography_table")]
 pub struct CartographyTableBlock;

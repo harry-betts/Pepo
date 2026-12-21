@@ -13,7 +13,9 @@ use crate::command::argument_builder::{
     ArgumentBuilder, LiteralArgumentBuilder, RequiredArgumentBuilder, argument, command, literal,
 };
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
-use crate::command::argument_types::client_parsed::{ClientParsed, CheckedResourceOrIdArgumentType};
+use crate::command::argument_types::client_parsed::{
+    CheckedResourceOrIdArgumentType, ClientParsed,
+};
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::core::string::StringArgumentType;
@@ -164,7 +166,7 @@ impl CommandExecutor for BlockReplaceExecutor {
                 TextComponent::text(pos.0.z.to_string()),
             )
         })?;
-        block_entity.on_added_to_world(&world);
+        block_entity.on_added_to_world(world);
 
         let inventory = block_entity.get_inventory().ok_or_else(|| {
             ERROR_NOT_CONTAINER.create_without_context(
@@ -203,7 +205,7 @@ impl CommandExecutor for BlockReplaceExecutor {
                 TextComponent::text(pos.0.y.to_string()),
                 TextComponent::text(pos.0.z.to_string()),
                 {
-                    let mut shown = parsed_stack.clone();
+                    let mut shown = parsed_stack;
                     shown.item_count = count as u8;
                     item_hover_name(&shown)
                 },
@@ -233,7 +235,7 @@ impl CommandExecutor for EntityReplaceExecutor {
         check_stack_size(&parsed_stack, count)?;
 
         let mut modified_count = 0;
-        let mut item_stack = parsed_stack.clone();
+        let mut item_stack = parsed_stack;
         item_stack.item_count = count as u8;
 
         let mut tracker = EntityTracker::default();
@@ -410,6 +412,10 @@ struct ItemSetExecutor {
 }
 
 impl CommandExecutor for ItemSetExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let slots = SlotsArgumentType::get(context, "slots")?;
         let from_source = self.source_entity.is_some();
@@ -504,7 +510,7 @@ impl CommandExecutor for ItemSetExecutor {
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
-            block_entity.on_added_to_world(&context.world());
+            block_entity.on_added_to_world(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -569,6 +575,10 @@ fn item_set_value(mode: ItemSetMode, index: usize, stacks: &[ItemStack]) -> Item
 }
 
 impl CommandExecutor for ItemModifyExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let modifier_id = StringArgumentType::get(context, "modifier")?;
         let modifier = context
@@ -635,7 +645,7 @@ impl CommandExecutor for ItemModifyExecutor {
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
-            block_entity.on_added_to_world(&context.world());
+            block_entity.on_added_to_world(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -746,7 +756,7 @@ impl CommandExecutor for ItemFromExecutor {
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
-            block_entity.on_added_to_world(&context.world());
+            block_entity.on_added_to_world(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -764,7 +774,7 @@ impl CommandExecutor for ItemFromExecutor {
                     )),
                 );
             }
-            inventory.set_stack(destination_slot, stack.clone());
+            inventory.set_stack(destination_slot, stack);
             context.source.send_feedback(
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_ITEM_BLOCK_REPLACE_SUCCESS,
@@ -813,7 +823,7 @@ fn source_item_stacks(
                     TextComponent::text(position.0.z.to_string()),
                 )
             })?;
-            block_entity.on_added_to_world(&context.world());
+            block_entity.on_added_to_world(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_SOURCE_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -875,7 +885,7 @@ fn entity_item_slot(target: &dyn EntityBase, slot: usize) -> Option<ItemStack> {
     )
 }
 
-fn entity_equipment_slot(slot: usize) -> Option<EquipmentSlot> {
+const fn entity_equipment_slot(slot: usize) -> Option<EquipmentSlot> {
     match slot {
         98 => Some(EquipmentSlot::MAIN_HAND),
         99 => Some(EquipmentSlot::OFF_HAND),
@@ -1001,7 +1011,12 @@ fn parse_item_modifier(
 fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgumentBuilder {
     argument(
         "sourceSlots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
+        ClientParsed::new(
+            SlotsArgumentType,
+            JavaClientArgumentType::SlotSource {
+                context: context_key_set::COMMAND_SLOT_SOURCE,
+            },
+        ),
     )
     .executes(ItemFromExecutor {
         destination_entity,
@@ -1013,8 +1028,8 @@ fn item_from_node(destination_entity: bool, source_entity: bool) -> RequiredArgu
             ClientParsed::new(
                 CheckedResourceOrIdArgumentType("item_modifier"),
                 JavaClientArgumentType::LootModifier {
-                context: context_key_set::COMMAND_MODIFIER,
-            },
+                    context: context_key_set::COMMAND_MODIFIER,
+                },
             ),
         )
         .suggests(ItemModifierSuggestions)
@@ -1058,7 +1073,12 @@ fn item_modifier_argument(target_entity: bool) -> RequiredArgumentBuilder {
 fn item_modify_node(target_entity: bool) -> LiteralArgumentBuilder {
     let slots = argument(
         "slots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
+        ClientParsed::new(
+            SlotsArgumentType,
+            JavaClientArgumentType::SlotSource {
+                context: context_key_set::COMMAND_SLOT_SOURCE,
+            },
+        ),
     )
     .then(item_modifier_argument(target_entity));
     if target_entity {
@@ -1093,7 +1113,12 @@ fn item_set_from_node(
 ) -> RequiredArgumentBuilder {
     argument(
         "sourceSlots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
+        ClientParsed::new(
+            SlotsArgumentType,
+            JavaClientArgumentType::SlotSource {
+                context: context_key_set::COMMAND_SLOT_SOURCE,
+            },
+        ),
     )
     .executes(ItemSetExecutor {
         target_entity,
@@ -1107,8 +1132,8 @@ fn item_set_from_node(
             ClientParsed::new(
                 CheckedResourceOrIdArgumentType("item_modifier"),
                 JavaClientArgumentType::LootModifier {
-                context: context_key_set::COMMAND_MODIFIER,
-            },
+                    context: context_key_set::COMMAND_MODIFIER,
+                },
             ),
         )
         .suggests(ItemModifierSuggestions)
@@ -1142,7 +1167,12 @@ fn item_set_from_sources(target_entity: bool, mode: ItemSetMode) -> LiteralArgum
 fn item_set_target_node(target_entity: bool, mode: ItemSetMode) -> LiteralArgumentBuilder {
     let slots = argument(
         "slots",
-        ClientParsed::new(SlotsArgumentType, JavaClientArgumentType::SlotSource { context: context_key_set::COMMAND_SLOT_SOURCE }),
+        ClientParsed::new(
+            SlotsArgumentType,
+            JavaClientArgumentType::SlotSource {
+                context: context_key_set::COMMAND_SLOT_SOURCE,
+            },
+        ),
     )
     .then(item_set_from_sources(target_entity, mode))
     .then(literal("with").then(item_set_with_node(target_entity, mode)));

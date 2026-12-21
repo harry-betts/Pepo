@@ -12,9 +12,10 @@ pub mod generator;
 pub mod height_limit;
 pub mod height_provider;
 pub mod noise;
+pub mod pack;
 pub mod positions;
-pub mod proto_chunk;
 pub(crate) mod proto_blocks;
+pub mod proto_chunk;
 pub mod proto_chunk_test;
 pub mod rule;
 pub mod scratch_region;
@@ -25,7 +26,7 @@ use generator::VanillaGenerator;
 use pumpkin_data::dimension::Dimension;
 use pumpkin_util::{
     random::{
-        RandomDeriverImpl, RandomGenerator, RandomImpl,
+        RandomDeriver, RandomDeriverImpl, RandomGenerator, RandomImpl,
         legacy_rand::LegacyRand,
         xoroshiro128::{Xoroshiro, XoroshiroSplitter},
     },
@@ -97,8 +98,10 @@ pub struct GlobalRandomConfig {
     pub seed: u64,
     pub legacy_random_source: bool,
     pub base_random_deriver: XoroshiroSplitter,
-    aquifer_random_deriver: XoroshiroSplitter,
-    pub ore_random_deriver: XoroshiroSplitter,
+    aquifer_random_deriver: RandomDeriver,
+    pub ore_random_deriver: RandomDeriver,
+    /// Set by the generator for a biome source with its own feature numbering.
+    pub feature_order: Option<std::sync::Arc<feature_order::FeatureOrder>>,
 }
 
 impl GlobalRandomConfig {
@@ -106,16 +109,28 @@ impl GlobalRandomConfig {
     pub fn new(seed: u64, legacy_random_source: bool) -> Self {
         let random_deriver = Xoroshiro::from_seed(seed).next_splitter();
 
-        let aquifer_deriver = random_deriver
-            .split_string("minecraft:aquifer")
-            .next_splitter();
-        let ore_deriver = random_deriver.split_string("minecraft:ore").next_splitter();
+        // vanilla `RandomState.getOrCreateRandomFactory`: from the world's random, legacy for the settings that ask for it
+        let named = |name: &str| {
+            if legacy_random_source {
+                match LegacyRand::from_seed(seed).next_splitter() {
+                    RandomDeriver::Legacy(root) => root.split_string(name).next_splitter(),
+                    RandomDeriver::Xoroshiro(root) => {
+                        RandomDeriver::Xoroshiro(root.split_string(name).next_splitter())
+                    }
+                }
+            } else {
+                RandomDeriver::Xoroshiro(random_deriver.split_string(name).next_splitter())
+            }
+        };
+        let aquifer_deriver = named("minecraft:aquifer");
+        let ore_deriver = named("minecraft:ore");
         Self {
             seed,
             legacy_random_source,
             base_random_deriver: random_deriver,
             aquifer_random_deriver: aquifer_deriver,
             ore_random_deriver: ore_deriver,
+            feature_order: None,
         }
     }
 

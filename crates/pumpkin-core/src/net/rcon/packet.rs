@@ -53,7 +53,9 @@ pub fn decode_payload(payload: &[u8]) -> Result<Request, PacketError> {
     let (id, rest) = payload
         .split_first_chunk::<4>()
         .ok_or(PacketError::Truncated)?;
-    let (kind, rest) = rest.split_first_chunk::<4>().ok_or(PacketError::Truncated)?;
+    let (kind, rest) = rest
+        .split_first_chunk::<4>()
+        .ok_or(PacketError::Truncated)?;
     // The last byte is a terminator; the body also ends at the first null before it.
     let (_, rest) = rest.split_last().ok_or(PacketError::Truncated)?;
     let body = rest.split(|&byte| byte == 0).next().unwrap_or_default();
@@ -67,8 +69,7 @@ pub fn decode_payload(payload: &[u8]) -> Result<Request, PacketError> {
 /// Encodes a complete frame, length prefix included.
 pub fn encode(id: i32, kind: i32, body: &str) -> Result<Vec<u8>, PacketError> {
     let length = body.len().saturating_add(10);
-    let prefix =
-        i32::try_from(length).map_err(|_| PacketError::InvalidLength(i64::MAX))?;
+    let prefix = i32::try_from(length).map_err(|_| PacketError::InvalidLength(i64::MAX))?;
     let mut frame = Vec::with_capacity(length.saturating_add(4));
     frame.extend_from_slice(&prefix.to_le_bytes());
     frame.extend_from_slice(&id.to_le_bytes());

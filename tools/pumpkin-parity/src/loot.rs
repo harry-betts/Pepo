@@ -2,10 +2,10 @@ use pumpkin_core::world::loot::{
     LootContextParameters, LootTableHandle, generate_loot_from_handle_with_random, get_loot_table,
 };
 use pumpkin_core::world::random_sequences::RandomSequences;
-use pumpkin_util::random::{RandomGenerator, legacy_rand::LegacyRand};
 use pumpkin_data::{Block, item::Item, item_stack::ItemStack};
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use pumpkin_util::math::vector3::Vector3;
+use pumpkin_util::random::{RandomGenerator, legacy_rand::LegacyRand};
 use std::io::Write;
 
 fn json(tag: &NbtTag, out: &mut String) {
@@ -60,15 +60,24 @@ impl Source {
     fn parse(spec: &str) -> (Self, usize) {
         if let Some(rest) = spec.strip_prefix("seq") {
             let (ws, n) = rest.split_once('x').expect("seq<ws>x<n>");
-            (Self::Sequences(RandomSequences::new(), ws.parse().unwrap()), n.parse().unwrap())
+            (
+                Self::Sequences(RandomSequences::new(), ws.parse().unwrap()),
+                n.parse().unwrap(),
+            )
         } else {
             (Self::Seed(spec.parse().unwrap()), 1)
         }
     }
 
-    fn with<R>(&mut self, handle: &LootTableHandle, f: impl FnOnce(&mut RandomGenerator) -> R) -> R {
+    fn with<R>(
+        &mut self,
+        handle: &LootTableHandle,
+        f: impl FnOnce(&mut RandomGenerator) -> R,
+    ) -> R {
         match self {
-            Self::Seed(seed) => f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(*seed as u64))),
+            Self::Seed(seed) => f(&mut RandomGenerator::Legacy(LegacyRand::from_seed(
+                *seed as u64,
+            ))),
             Self::Sequences(seqs, ws) => match handle.random_sequence() {
                 Some(id) => seqs.with_sequence(id, *ws, f),
                 None => panic!("table without random_sequence"),
@@ -98,29 +107,35 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             };
             let mut s = String::from("[");
             for d in 0..draws {
-            if d > 0 {
-                s.push_str(DRAW_MARK);
-            }
-            let inv: std::sync::Arc<dyn Inventory> = std::sync::Arc::new(SimpleInventory::new(size));
-            let mut i = 2;
-            while i + 1 < c.len() {
-                inv.set_stack(c[i].parse().unwrap(), ItemStack::new(1, Item::from_registry_key(c[i + 1]).expect("item")));
-                i += 2;
-            }
-            source.with(&handle, |rng| {
-                pumpkin_core::world::loot::fill_chest_inventory_with_random(&inv, &handle, rng, &params);
-            });
-            for slot in 0..size {
-                let st = inv.get_stack(slot);
-                if st.is_empty() {
-                    continue;
+                if d > 0 {
+                    s.push_str(DRAW_MARK);
                 }
-                let mut comp = NbtCompound::new();
-                st.write_item_stack(&mut comp);
-                s.push_str(&format!("[{slot},"));
-                compound(&comp, &mut s);
-                s.push_str("],");
-            }
+                let inv: std::sync::Arc<dyn Inventory> =
+                    std::sync::Arc::new(SimpleInventory::new(size));
+                let mut i = 2;
+                while i + 1 < c.len() {
+                    inv.set_stack(
+                        c[i].parse().unwrap(),
+                        ItemStack::new(1, Item::from_registry_key(c[i + 1]).expect("item")),
+                    );
+                    i += 2;
+                }
+                source.with(&handle, |rng| {
+                    pumpkin_core::world::loot::fill_chest_inventory_with_random(
+                        &inv, &handle, rng, &params,
+                    );
+                });
+                for slot in 0..size {
+                    let st = inv.get_stack(slot);
+                    if st.is_empty() {
+                        continue;
+                    }
+                    let mut comp = NbtCompound::new();
+                    st.write_item_stack(&mut comp);
+                    s.push_str(&format!("[{slot},"));
+                    compound(&comp, &mut s);
+                    s.push_str("],");
+                }
             }
             s.push(']');
             writeln!(out, "{line}|{s}").unwrap();
@@ -139,30 +154,48 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         let inline_handle;
         let handle = if let Some(mode) = p.get(3) {
             use pumpkin_data::data_component::DataComponent;
-            use pumpkin_data::data_component_impl::{CustomNameImpl, DataComponentImpl, DamageImpl};
+            use pumpkin_data::data_component_impl::{
+                CustomNameImpl, DamageImpl, DataComponentImpl,
+            };
             params.block_entity_components = Some(std::sync::Arc::new(vec![
-                (DataComponent::CustomName, CustomNameImpl { name: pumpkin_util::text::TextComponent::text("Loot source") }.to_dyn()),
+                (
+                    DataComponent::CustomName,
+                    CustomNameImpl {
+                        name: pumpkin_util::text::TextComponent::text("Loot source"),
+                    }
+                    .to_dyn(),
+                ),
                 (DataComponent::Damage, DamageImpl { damage: 7 }.to_dyn()),
             ]));
-            let mut function = serde_json::json!({"type": "minecraft:copy_components", "source": "block_entity"});
+            let mut function =
+                serde_json::json!({"type": "minecraft:copy_components", "source": "block_entity"});
             match *mode {
-                "all" => {},
+                "all" => {}
                 "empty" => function["include"] = serde_json::json!([]),
                 "name" => function["include"] = serde_json::json!(["minecraft:custom_name"]),
-                "exclude_name" => function["exclude"] = serde_json::json!(["minecraft:custom_name"]),
+                "exclude_name" => {
+                    function["exclude"] = serde_json::json!(["minecraft:custom_name"])
+                }
                 "both" => {
-                    function["include"] = serde_json::json!(["minecraft:custom_name", "minecraft:damage"]);
+                    function["include"] =
+                        serde_json::json!(["minecraft:custom_name", "minecraft:damage"]);
                     function["exclude"] = serde_json::json!(["minecraft:custom_name"]);
-                },
+                }
                 _ => panic!("unknown copy_components mode"),
             }
             let table = serde_json::json!({"type":"minecraft:block","pools":[{"rolls":1,"entries":[{
                 "type":"minecraft:item","name":"minecraft:chest","modifier":function
             }]}]});
-            inline_table = pumpkin_core::data::datapack::loot_table_loader::parse_loot_table(&table.to_string()).expect("inline loot table");
-            inline_handle = pumpkin_core::world::loot::LootTableHandle::from(std::sync::Arc::new(inline_table));
+            inline_table = pumpkin_core::data::datapack::loot_table_loader::parse_loot_table(
+                &table.to_string(),
+            )
+            .expect("inline loot table");
+            inline_handle =
+                pumpkin_core::world::loot::LootTableHandle::from(std::sync::Arc::new(inline_table));
             Some(inline_handle)
-        } else { get_loot_table(p[0]) };
+        } else {
+            get_loot_table(p[0])
+        };
         let Some(handle) = handle else {
             writeln!(out, "{line}|ERR no table").unwrap();
             continue;

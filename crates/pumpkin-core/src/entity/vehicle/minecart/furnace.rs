@@ -69,7 +69,8 @@ impl FurnaceMinecart {
                 // Vanilla `calculateNewPushAlong`: `push.projectedOn(delta).normalize().scale(push.length())`, with the
                 // full 3-D delta (its vertical share shortens the horizontal push).
                 let dot = push.x * velocity.x + push.y * velocity.y + push.z * velocity.z;
-                let delta_len_sq = velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
+                let delta_len_sq =
+                    velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
                 // `Vec3.projectedOn`, `normalize` (zero below 1.0E-5) and `scale(push.length())`, operation for operation
                 let projected = if delta_len_sq == 0.0 {
                     velocity
@@ -77,9 +78,11 @@ impl FurnaceMinecart {
                     let k = dot / delta_len_sq;
                     Vector3::new(velocity.x * k, velocity.y * k, velocity.z * k)
                 };
-                let plen = (projected.x * projected.x + projected.y * projected.y + projected.z * projected.z).sqrt();
-                let push_length =
-                    (push.x * push.x + push.y * push.y + push.z * push.z).sqrt();
+                let plen = (projected.x * projected.x
+                    + projected.y * projected.y
+                    + projected.z * projected.z)
+                    .sqrt();
+                let push_length = (push.x * push.x + push.y * push.y + push.z * push.z).sqrt();
                 push = if plen < 9.999_999_747_378_752e-6 {
                     Vector3::new(0.0, 0.0, 0.0)
                 } else {
@@ -100,7 +103,8 @@ impl FurnaceMinecart {
         if in_water {
             next = next.multiply(0.1, 0.0, 0.1);
         }
-        let slowdown = if entity.has_passengers() { 0.997 } else { 0.96 } * if in_water { 0.95 } else { 1.0 };
+        let slowdown =
+            if entity.has_passengers() { 0.997 } else { 0.96 } * if in_water { 0.95 } else { 1.0 };
         next = next.multiply(slowdown, 0.0, slowdown);
 
         // Vanilla `applyNaturalSlowdown` has no speed clamp (that is `moveAlongTrack`, before the move).

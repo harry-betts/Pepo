@@ -27,8 +27,10 @@ use pumpkin_util::GameMode;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 
+use crate::block::entities::{
+    BlockEntity, command_block::CommandBlockEntity, mob_spawner::MobSpawnerBlockEntity,
+};
 use crate::entity::vehicle::vehicle::VehicleEntity;
-use crate::block::entities::{BlockEntity, command_block::CommandBlockEntity, mob_spawner::MobSpawnerBlockEntity};
 use chest::ChestMinecart;
 use container::MinecartInventory;
 use furnace::FurnaceMinecart;
@@ -54,7 +56,6 @@ const fn get_exits(
     }
 }
 
-
 fn is_rail_block(block: &Block) -> bool {
     block.id == Block::RAIL.id
         || block.id == Block::POWERED_RAIL.id
@@ -62,7 +63,10 @@ fn is_rail_block(block: &Block) -> bool {
         || block.id == Block::ACTIVATOR_RAIL.id
 }
 
-fn rail_shape(block: &Block, state_id: pumpkin_data::BlockStateId) -> pumpkin_data::block_properties::RailShape {
+fn rail_shape(
+    block: &Block,
+    state_id: pumpkin_data::BlockStateId,
+) -> pumpkin_data::block_properties::RailShape {
     use pumpkin_data::block_properties::{RailLikeProperties, RailShape, RailShapeStraight};
     if block.id == Block::RAIL.id {
         RailLikeProperties::from_state_id(state_id).shape
@@ -122,6 +126,8 @@ pub struct MinecartEntity {
     kind: MinecartKind,
     /// Vanilla `AbstractMinecart.onRails`, refreshed each tick.
     on_rails: std::sync::atomic::AtomicBool,
+    /// Vanilla `AbstractMinecart.flipped` (`FlippedRotation`): the cart faces the opposite way along its track.
+    flipped: std::sync::atomic::AtomicBool,
     /// `MinecartCommandBlock.lastActivated`: the game time of the last activator rail run of the command.
     last_activated: std::sync::atomic::AtomicI64,
     /// The spawner logic of a spawner minecart (`MinecartSpawner.spawner`), built from `stored` when it first ticks.
@@ -173,6 +179,30 @@ impl MinecartEntity {
     }
 
     /// Vanilla `AbstractMinecart.comeOffTrack`.
+    /// Vanilla `OldMinecartBehavior.tick`: the pitch is level and the yaw follows the movement of this tick, flipping
+    /// the cart when that would turn it around (almost) completely.
+    fn update_rotation(&self, yaw_o: f32, last_pos: Vector3<f64>) {
+        let entity = &self.vehicle.entity;
+        entity.pitch.store(0.0);
+        let pos = entity.pos.load();
+        let dx = last_pos.x - pos.x;
+        let dz = last_pos.z - pos.z;
+        if dx * dx + dz * dz > 0.001 {
+            let mut yaw = (pumpkin_util::math::atan2(dz, dx) * 180.0 / std::f64::consts::PI) as f32;
+            if self.flipped.load(Ordering::Relaxed) {
+                yaw += 180.0;
+            }
+            entity.yaw.store(yaw);
+        }
+        let delta = f64::from(pumpkin_util::math::wrap_degrees(entity.yaw.load() - yaw_o));
+        if !(-170.0..170.0).contains(&delta) {
+            entity.yaw.store(entity.yaw.load() + 180.0);
+            self.flipped.fetch_xor(true, Ordering::Relaxed);
+        }
+        entity.pitch.store(entity.pitch.load() % 360.0);
+        entity.yaw.store(entity.yaw.load() % 360.0);
+    }
+
     fn come_off_track(&self, caller: &dyn EntityBase) {
         let entity = &self.vehicle.entity;
         let max = self.max_speed();
@@ -185,8 +215,10 @@ impl MinecartEntity {
         entity.velocity.store(v);
         self.move_entity(caller, v);
         if !entity.on_ground.load(Ordering::Relaxed) {
-            let drag = f64::from(0.95_f32);
-            entity.velocity.store(entity.velocity.load().multiply(drag, drag, drag));
+            let drag = f64::from(0.95f32);
+            entity
+                .velocity
+                .store(entity.velocity.load().multiply(drag, drag, drag));
         }
     }
 
@@ -255,10 +287,7 @@ impl MinecartEntity {
                 world.clone(),
                 world.get_entity_by_id(entity.entity_id),
                 entity.pos.load(),
-                pumpkin_util::math::vector2::Vector2::new(
-                    entity.pitch.load(),
-                    entity.yaw.load(),
-                ),
+                pumpkin_util::math::vector2::Vector2::new(entity.pitch.load(), entity.yaw.load()),
                 name.clone().get_text(),
                 name,
                 server.clone(),
@@ -348,7 +377,8 @@ impl MinecartEntity {
 
         let mut y = f64::from(by);
         let is_powered_rail = block.id == Block::POWERED_RAIL.id;
-        let power_rail = is_powered_rail && PoweredRailLikeProperties::from_state_id(state_id).powered;
+        let power_rail =
+            is_powered_rail && PoweredRailLikeProperties::from_state_id(state_id).powered;
         let mut halt = is_powered_rail && !power_rail;
 
         let mut slide = 0.007_812_5;
@@ -417,9 +447,11 @@ impl MinecartEntity {
                 let norm = intent.normalize();
                 let cur = entity.velocity.load();
                 if cur.horizontal_length_squared() < 0.01 {
-                    entity
-                        .velocity
-                        .store(cur.add(&Vector3::new(norm.x * 0.001, 0.0, norm.z * 0.001)));
+                    entity.velocity.store(cur.add(&Vector3::new(
+                        norm.x * 0.001,
+                        0.0,
+                        norm.z * 0.001,
+                    )));
                     halt = false;
                 }
             }
@@ -474,10 +506,14 @@ impl MinecartEntity {
         } else if let Some(inventory) = self.container() {
             container::velocity(entity, inventory, cur)
         } else {
-            let slowdown = if self.has_passengers_now() { 0.997 } else { 0.96 };
+            let slowdown = if self.has_passengers_now() {
+                0.997
+            } else {
+                0.96
+            };
             let mut n = cur.multiply(slowdown, 0.0, slowdown);
             if entity.is_in_water() {
-                let w = f64::from(0.95_f32);
+                let w = f64::from(0.95f32);
                 n = n.multiply(w, w, w);
             }
             n
@@ -583,6 +619,7 @@ impl MinecartEntity {
             vehicle: VehicleEntity::new(entity),
             kind,
             on_rails: std::sync::atomic::AtomicBool::new(false),
+            flipped: std::sync::atomic::AtomicBool::new(false),
             last_activated: std::sync::atomic::AtomicI64::new(0),
             spawner: std::sync::Mutex::new(None),
         }
@@ -630,7 +667,7 @@ impl EntityBase for MinecartEntity {
 
     fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
         // vanilla `AbstractMinecart.addAdditionalSaveData` (the new-behaviour minecart flags)
-        nbt.put_bool("FlippedRotation", false);
+        nbt.put_bool("FlippedRotation", self.flipped.load(Ordering::Relaxed));
         nbt.put_bool("HasTicked", false);
         match &self.kind {
             MinecartKind::Chest(minecart) => minecart.write_nbt(nbt),
@@ -658,10 +695,7 @@ impl EntityBase for MinecartEntity {
                     if let Ok(spawner) = self.spawner.lock()
                         && let Some(spawner) = spawner.as_ref()
                     {
-                        nbt.put_short(
-                            "Delay",
-                            spawner.delay.load(Ordering::Relaxed) as i16,
-                        );
+                        nbt.put_short("Delay", spawner.delay.load(Ordering::Relaxed) as i16);
                         if let Some(data) = spawner.current_spawn_data() {
                             nbt.put_compound("SpawnData", data);
                         }
@@ -676,7 +710,10 @@ impl EntityBase for MinecartEntity {
                         let mut entry = NbtCompound::new();
                         entry.put_compound("data", data);
                         entry.put_int("weight", 1);
-                        nbt.put_list("SpawnPotentials", vec![pumpkin_nbt::tag::NbtTag::Compound(entry)]);
+                        nbt.put_list(
+                            "SpawnPotentials",
+                            vec![pumpkin_nbt::tag::NbtTag::Compound(entry)],
+                        );
                     }
                 }
             }
@@ -684,6 +721,10 @@ impl EntityBase for MinecartEntity {
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        self.flipped.store(
+            nbt.get_bool("FlippedRotation").unwrap_or(false),
+            Ordering::Relaxed,
+        );
         match &self.kind {
             MinecartKind::Chest(minecart) => minecart.read_nbt(nbt),
             MinecartKind::Furnace(minecart) => minecart.read_nbt(nbt),
@@ -724,6 +765,11 @@ impl EntityBase for MinecartEntity {
             minecart.tick(&self.vehicle.entity);
         }
 
+        // Vanilla `yRotO`: the yaw this tick started with.
+        let yaw_o = self.vehicle.entity.yaw.load();
+        // Vanilla `xo`/`zo`: the position this tick started with (not `last_pos`, which can predate a position set by
+        // loading the entity from NBT).
+        let start_pos = self.vehicle.entity.pos.load();
         let world = self.vehicle.entity.world.load();
         let pos = self.vehicle.entity.pos.load();
         let (bx, by, bz) = (
@@ -816,6 +862,8 @@ impl EntityBase for MinecartEntity {
             return;
         }
 
+        self.update_rotation(yaw_o, start_pos);
+
         // Vanilla `OldMinecartBehavior.tick` tail: `pushAndPickupEntities()` (its result is ignored).
         if let Some(dyn_self) = world.get_entity_by_id(entity.entity_id) {
             let _ = dyn_self.push_entities(caller);
@@ -878,7 +926,7 @@ impl EntityBase for MinecartEntity {
         let mut za = other_entity.pos.load().z - self_entity.pos.load().z;
         let (xa_raw, za_raw) = (xa, za);
         let mut dd = xa * xa + za * za;
-        if dd >= f64::from(1.0E-4_f32) {
+        if dd >= f64::from(1.0E-4f32) {
             dd = dd.sqrt();
             xa /= dd;
             za /= dd;
@@ -888,8 +936,8 @@ impl EntityBase for MinecartEntity {
             }
             xa *= pow;
             za *= pow;
-            xa *= f64::from(0.1_f32);
-            za *= f64::from(0.1_f32);
+            xa *= f64::from(0.1f32);
+            za *= f64::from(0.1f32);
             xa *= 0.5;
             za *= 0.5;
 
@@ -917,7 +965,7 @@ impl EntityBase for MinecartEntity {
 
                 let dot = dir.dot(&facing).abs();
                 if crate::parity_trace() {
-                    eprintln!(
+                    crate::trace_line(format_args!(
                         "[PARITY_TRACE minecart_push] self={} other={} dot={dot} pos={:?} opos={:?} vel={:?} ovel={:?} yaw={}",
                         self_entity.entity_id,
                         other_entity.entity_id,
@@ -926,7 +974,7 @@ impl EntityBase for MinecartEntity {
                         self_entity.velocity.load(),
                         other_entity.velocity.load(),
                         self_entity.yaw.load()
-                    );
+                    ));
                 }
                 if dot >= 0.8 {
                     let vel = self_entity.velocity.load();

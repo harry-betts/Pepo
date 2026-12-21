@@ -17,12 +17,30 @@ impl DoublePerlinNoiseSampler {
         self.noise.max_value()
     }
 
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the helper sits next to its only use"
+    )]
     pub fn from_params(
         rand: &mut impl RandomImpl,
         parameters: &DoublePerlinNoiseParameters,
         legacy: bool,
     ) -> Self {
-        Self::new(rand, parameters.first_octave, parameters.amplitudes, legacy)
+        let Some((base_amplitude, normalization)) = parameters.shape else {
+            return Self::new(rand, parameters.first_octave, parameters.amplitudes, legacy);
+        };
+        use pumpkin_data::noise_parameter::NoiseNormalization;
+        Self {
+            noise: NormalNoise::from_shape(
+                rand,
+                parameters.first_octave,
+                base_amplitude,
+                parameters.amplitudes,
+                normalization != NoiseNormalization::Disabled,
+                normalization == NoiseNormalization::Legacy,
+                legacy,
+            ),
+        }
     }
 
     pub fn new(

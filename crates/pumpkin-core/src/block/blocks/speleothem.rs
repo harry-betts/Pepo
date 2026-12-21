@@ -23,11 +23,7 @@ use crate::{
         BlockBehaviour, CanPlaceAtArgs, GetStateForNeighborUpdateArgs, OnLandedUponArgs,
         OnPlaceArgs, OnProjectileHitArgs, OnScheduledTickArgs, PathComputationType, RandomTickArgs,
     },
-    entity::{
-        EntityBase,
-        falling::FallingEntity,
-        player::Player,
-    },
+    entity::{EntityBase, falling::FallingEntity, player::Player},
     world::World,
 };
 

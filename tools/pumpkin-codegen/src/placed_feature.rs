@@ -58,6 +58,19 @@ pub fn build_enum() -> TokenStream {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum PlacedFeature {
             #(#variants)*
+            /// A data pack's own placed feature: an index into [`custom_names`].
+            Custom(u16),
+        }
+
+        static CUSTOM_NAMES: std::sync::RwLock<Vec<&'static str>> = std::sync::RwLock::new(Vec::new());
+
+        /// The data packs' own placed features, in [`PlacedFeature::Custom`] order.
+        pub fn set_custom_names(names: Vec<&'static str>) {
+            *CUSTOM_NAMES.write().unwrap_or_else(std::sync::PoisonError::into_inner) = names;
+        }
+
+        fn custom_names() -> std::sync::RwLockReadGuard<'static, Vec<&'static str>> {
+            CUSTOM_NAMES.read().unwrap_or_else(std::sync::PoisonError::into_inner)
         }
 
         impl PlacedFeature {
@@ -65,13 +78,20 @@ pub fn build_enum() -> TokenStream {
                 let name = name.strip_prefix("minecraft:").unwrap_or(name);
                 match name {
                     #(#from_name_arms)*
-                    _ => None,
+                    _ => custom_names()
+                        .iter()
+                        .position(|custom| *custom == name)
+                        .and_then(|index| u16::try_from(index).ok())
+                        .map(Self::Custom),
                 }
             }
 
-            pub const fn to_name(&self) -> &'static str {
+            /// The registry path, or `namespace:path` for a data pack's own.
+            #[must_use]
+            pub fn to_name(&self) -> &'static str {
                 match self {
                     #(#to_name_arms)*
+                    Self::Custom(index) => custom_names().get(usize::from(*index)).copied().unwrap_or("unknown"),
                 }
             }
 
@@ -636,10 +656,10 @@ pub fn value_to_y_offset(v: &Value) -> TokenStream {
         let val = abs.as_i64().unwrap_or(0) as i16;
         quote! { YOffset::Absolute(Absolute { absolute: #val }) }
     } else if let Some(ab) = v.get("above_bottom") {
-        let val = ab.as_i64().unwrap_or(0) as i8;
+        let val = ab.as_i64().unwrap_or(0) as i16;
         quote! { YOffset::AboveBottom(AboveBottom { above_bottom: #val }) }
     } else if let Some(bt) = v.get("below_top") {
-        let val = bt.as_i64().unwrap_or(0) as i8;
+        let val = bt.as_i64().unwrap_or(0) as i16;
         quote! { YOffset::BelowTop(BelowTop { below_top: #val }) }
     } else if let Some(sl) = v.get("relative_to_sea_level") {
         let val = sl.as_i64().unwrap_or(0) as i16;

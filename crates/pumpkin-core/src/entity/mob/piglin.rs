@@ -22,7 +22,6 @@ use pumpkin_util::math::position::BlockPos;
 
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::ai::target_predicate::TargetPredicate;
-use crate::plugin::api::events::entity::entity_target::TargetReason;
 use crate::entity::item::ItemEntity;
 use crate::entity::living::LivingEntity;
 use crate::entity::mob::retreat::{self, AvoidMemory, RetreatGoal};
@@ -42,6 +41,7 @@ use crate::entity::{
         piglin_ai::PiglinAi,
     },
 };
+use crate::plugin::api::events::entity::entity_target::TargetReason;
 use crate::world::World;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,7 +142,12 @@ fn avoid_target(mob: &dyn Mob) -> Option<Arc<dyn EntityBase>> {
 /// Vanilla `MeleeAttack.create(..)` does not run while the mob holds a usable projectile weapon (a crossbow): the crossbow
 /// attack behaviour owns the fight then.
 fn not_holding_crossbow(mob: &dyn Mob) -> bool {
-    let equipment = mob.get_mob_entity().living_entity.entity_equipment.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let equipment = mob
+        .get_mob_entity()
+        .living_entity
+        .entity_equipment
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     equipment.get(&EquipmentSlot::MAIN_HAND).item.id != Item::CROSSBOW.id
         && equipment.get(&EquipmentSlot::OFF_HAND).item.id != Item::CROSSBOW.id
 }
@@ -921,7 +926,8 @@ impl PiglinEntity {
         };
         if self.is_baby() {
             self.forget_targets();
-            self.avoid.set(self, attacker.as_ref(), PiglinAi::BABY_FLEE_DURATION);
+            self.avoid
+                .set(self, attacker.as_ref(), PiglinAi::BABY_FLEE_DURATION);
         } else if attacker.get_entity().entity_type == &EntityType::HOGLIN
             && self.hoglins_outnumber_piglins()
         {
@@ -991,7 +997,9 @@ impl PiglinEntity {
         });
         if world.level_info.load().game_rules.universal_anger {
             // `setAngerTargetToNearestTargetablePlayerIfFound` and `broadcastUniversalAnger`
-            let target = self.nearest_visible_player().unwrap_or_else(|| player.clone());
+            let target = self
+                .nearest_visible_player()
+                .unwrap_or_else(|| player.clone());
             self.set_anger_target(world, &target);
             for piglin in others {
                 if let Some(target) = piglin.nearest_visible_player() {
@@ -1003,7 +1011,9 @@ impl PiglinEntity {
             for piglin in others {
                 // `setAngerTargetIfCloserThanCurrent`
                 let other_pos = piglin.get_entity().pos.load();
-                let current = piglin.angry_at().and_then(|id| world.get_player_by_uuid(id));
+                let current = piglin
+                    .angry_at()
+                    .and_then(|id| world.get_player_by_uuid(id));
                 let keeps_current = current.is_some_and(|current| {
                     other_pos.squared_distance_to_vec(&current.position())
                         <= other_pos.squared_distance_to_vec(&player.position())
@@ -1031,12 +1041,9 @@ impl PiglinEntity {
 
     /// `PiglinAi.hoglinsOutnumberPiglins`.
     fn hoglins_outnumber_piglins(&self) -> bool {
-        let piglins = retreat::visible_adults(
-            self,
-            &[&EntityType::PIGLIN, &EntityType::PIGLIN_BRUTE],
-        )
-        .len()
-            + 1;
+        let piglins =
+            retreat::visible_adults(self, &[&EntityType::PIGLIN, &EntityType::PIGLIN_BRUTE]).len()
+                + 1;
         retreat::visible_adults(self, &[&EntityType::HOGLIN]).len() > piglins
     }
 
@@ -1051,9 +1058,7 @@ impl PiglinEntity {
         self.forget_targets();
         self.avoid.set(self, threat, retreat::retreat_ticks());
         self.hunt_cooldown_timer.store(
-            rand::random_range(
-                PiglinAi::MIN_TIME_BETWEEN_HUNTS..=PiglinAi::MAX_TIME_BETWEEN_HUNTS,
-            ),
+            rand::random_range(PiglinAi::MIN_TIME_BETWEEN_HUNTS..=PiglinAi::MAX_TIME_BETWEEN_HUNTS),
             Ordering::Relaxed,
         );
     }

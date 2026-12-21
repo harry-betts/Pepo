@@ -29,7 +29,7 @@ use pumpkin_util::math::vector2::Vector2;
 
 use super::{
     ChunkData, ChunkHeightmaps, ChunkLight, ChunkParsingError, ChunkSections,
-    palette::{SectionBiomePalette, BiomePalette, BlockPalette},
+    palette::{BiomePalette, BlockPalette, SectionBiomePalette},
 };
 pub mod anvil;
 pub mod linear;
@@ -282,20 +282,17 @@ impl ChunkData {
 
         let mut root_tag = nbt.root_tag;
 
-        // DataVersion guard: refuse newer data, upgrade the block entities of older chunks
-        if let crate::datafix::VersionCheck::Older(version) =
-            crate::datafix::check_version(&root_tag, "a chunk")
-        {
+        // DataVersion guard: refuse unsupported data, upgrade older chunks
+        let check = crate::datafix::check_chunk_version(
+            root_tag.get_int("DataVersion").unwrap_or(0),
+            position.x,
+            position.y,
+            "a chunk",
+        )
+        .map_err(ChunkParsingError::ErrorDeserializingChunk)?;
+        if let crate::datafix::VersionCheck::Older(version) = check {
             crate::datafix::warn_old_data(version, "chunks");
-            if let Some(pumpkin_nbt::tag::NbtTag::List(entities)) =
-                root_tag.child_tags.get_mut("block_entities")
-            {
-                for entity in entities {
-                    if let pumpkin_nbt::tag::NbtTag::Compound(entity) = entity {
-                        crate::datafix::upgrade_items_in(entity, version);
-                    }
-                }
-            }
+            crate::datafix::upgrade_chunk(&mut root_tag, version);
         }
 
         let x_pos = root_tag.get_int("xPos").ok_or_else(|| {
@@ -432,14 +429,21 @@ impl ChunkData {
                                 .and_then(extract_u8_array)
                                 .unwrap_or_else(|| vec![0].into_boxed_slice()),
                         };
-                        let bits = usize::try_from(usize::BITS - nbt.palette.len().saturating_sub(1).leading_zeros())
+                        let bits = usize::try_from(nbt.palette.len().saturating_sub(1).bit_width())
                             .unwrap_or(1)
                             .max(1);
-                        if nbt.data.as_ref().is_some_and(|d| d.len() == 4096_usize.div_ceil(64 / bits)) {
-                            block_biome_palettes[index] = Some(SectionBiomePalette::from_disk_nbt(&nbt));
+                        if nbt
+                            .data
+                            .as_ref()
+                            .is_some_and(|d| d.len() == 4096usize.div_ceil(64 / bits))
+                        {
+                            block_biome_palettes[index] =
+                                Some(SectionBiomePalette::from_disk_nbt(&nbt));
                         }
                     }
-                    if let Some(b_compound) = noise.or_else(|| section_compound.get_compound("biomes")) {
+                    if let Some(b_compound) =
+                        noise.or_else(|| section_compound.get_compound("biomes"))
+                    {
                         let data = b_compound
                             .get_long_array("data")
                             .map(|arr| arr.to_vec().into_boxed_slice());
@@ -449,14 +453,14 @@ impl ChunkData {
                             .unwrap_or_else(|| vec![0].into_boxed_slice());
 
                         let nbt = ChunkSectionBiomes { data, palette };
-                        let bits = usize::try_from(usize::BITS - nbt.palette.len().saturating_sub(1).leading_zeros())
+                        let bits = usize::try_from(nbt.palette.len().saturating_sub(1).bit_width())
                             .unwrap_or(1)
                             .max(1);
                         let block_resolution = !has_noise
                             && nbt
                                 .data
                                 .as_ref()
-                                .is_some_and(|d| d.len() == 4096_usize.div_ceil(64 / bits));
+                                .is_some_and(|d| d.len() == 4096usize.div_ceil(64 / bits));
                         biome_palettes[index] = if block_resolution {
                             let blocks = SectionBiomePalette::from_disk_nbt(&nbt);
                             let cells = blocks.downsample();
@@ -710,9 +714,7 @@ impl ChunkData {
     ) -> Bytes {
         use pumpkin_nbt::tag::NbtTag;
 
-        fn extract_light_ref(
-            light: Option<&LightContainer>,
-        ) -> Option<std::borrow::Cow<'_, [u8]>> {
+        fn extract_light_ref(light: Option<&LightContainer>) -> Option<std::borrow::Cow<'_, [u8]>> {
             light.and_then(LightContainer::to_array)
         }
 
@@ -827,7 +829,8 @@ impl ChunkData {
             // `{id, properties}`; a list mixing both is stored as compounds where the plain strings are
             // wrapped as `{"": name}` (heterogeneous list encoding). The reader accepts all forms and the
             // pre-26 `Name`/`Properties` keys.
-            let palette_entries: Vec<(String, Option<NbtCompound>)> = block_states_nbt
+
+            let palette_tags: Vec<NbtTag> = block_states_nbt
                 .palette
                 .iter()
                 .map(|&id| {
@@ -854,9 +857,6 @@ impl ChunkData {
                     }
                     (name, props_comp)
                 })
-                .collect();
-            let palette_tags: Vec<NbtTag> = palette_entries
-                .into_iter()
                 .map(|(name, props)| match props {
                     Some(pc) => {
                         let mut comp = NbtCompound::new();
@@ -895,7 +895,9 @@ impl ChunkData {
                 b_comp.put_list("palette", biome_palette_tags);
                 b_comp
             };
-            let stored = block_biome_lock.as_ref().and_then(|sections| sections.get(i));
+            let stored = block_biome_lock
+                .as_ref()
+                .and_then(|sections| sections.get(i));
             let blocks = stored.map_or_else(
                 || SectionBiomePalette::upsample(&biome_lock[i]),
                 Clone::clone,
@@ -907,10 +909,15 @@ impl ChunkData {
             // biomes along a border depending on whether the neighbour had been unloaded in between.
             let cells_differ = || {
                 let down = blocks.downsample();
-                (0..4).any(|x| (0..4).any(|y| (0..4).any(|z| down.get(x, y, z) != biome_lock[i].get(x, y, z))))
+                (0..4).any(|x| {
+                    (0..4).any(|y| (0..4).any(|z| down.get(x, y, z) != biome_lock[i].get(x, y, z)))
+                })
             };
-            if matches!(blocks, SectionBiomePalette::Heterogeneous(_)) && (self.status != ChunkStatus::Full || cells_differ()) {
-                section_comp.put_compound("noise_biomes", biome_compound(&biome_lock[i].to_disk_nbt()));
+            if matches!(blocks, SectionBiomePalette::Heterogeneous(_))
+                && (self.status != ChunkStatus::Full || cells_differ())
+            {
+                section_comp
+                    .put_compound("noise_biomes", biome_compound(&biome_lock[i].to_disk_nbt()));
             }
 
             // block_light
@@ -1193,7 +1200,7 @@ impl ChunkData {
 
         // block resolution biomes (26.4): per section one id, or the 4096 ids in y, z, x order
         if let Some(sections) = block_biome_lock.as_ref() {
-            for section in sections.iter() {
+            for section in sections {
                 match section {
                     SectionBiomePalette::Homogeneous(id) => {
                         out.put_u8(0);
@@ -1238,7 +1245,8 @@ impl ChunkData {
         let tick_record_len: usize = if version >= 2 { 19 } else { 16 };
         let data_version = buf.get_i32();
         if data_version > crate::datafix::CURRENT_DATA_VERSION {
-            crate::datafix::refuse_newer(data_version, "a chunk");
+            crate::datafix::check_chunk_version(data_version, position.x, position.y, "a chunk")
+                .map_err(ChunkParsingError::ErrorDeserializingChunk)?;
         }
         let x_pos = buf.get_i32();
         let z_pos = buf.get_i32();
@@ -1466,6 +1474,10 @@ impl ChunkData {
                 .map_err(|e| ChunkParsingError::ErrorDeserializingChunk(e.to_string()))?
                 .root_tag;
             buf.advance(len);
+            let mut nbt = nbt;
+            if data_version < crate::datafix::CURRENT_DATA_VERSION {
+                crate::datafix::upgrade_block_entity(&mut nbt, data_version);
+            }
             if let Some(x) = nbt.get_int("x")
                 && let Some(y) = nbt.get_int("y")
                 && let Some(z) = nbt.get_int("z")
@@ -1511,7 +1523,9 @@ impl ChunkData {
                     }
                     1 if buf.remaining() >= 4096 => {
                         let cells = &buf[..4096];
-                        sections.push(SectionBiomePalette::from_fn(|x, y, z| cells[(y * 16 + z) * 16 + x]));
+                        sections.push(SectionBiomePalette::from_fn(|x, y, z| {
+                            cells[(y * 16 + z) * 16 + x]
+                        }));
                         buf.advance(4096);
                     }
                     _ => {
@@ -1551,9 +1565,9 @@ impl ChunkData {
             crate::chunk::save_context::REFERENCED_KEY,
         )
         .is_some_and(|tag| match tag {
-            pumpkin_nbt::tag::NbtTag::List(list) => list
-                .iter()
-                .any(|entry| matches!(entry, pumpkin_nbt::tag::NbtTag::String(s) if s.as_ref() == name)),
+            pumpkin_nbt::tag::NbtTag::List(list) => list.iter().any(
+                |entry| matches!(entry, pumpkin_nbt::tag::NbtTag::String(s) if s.as_ref() == name),
+            ),
             _ => false,
         })
     }
@@ -1676,7 +1690,14 @@ impl ChunkEntityData {
         }
         .map_err(|e| ChunkParsingError::ErrorDeserializingChunk(e.to_string()))?;
 
-        let data_version = match crate::datafix::check_version(&nbt, "an entity chunk") {
+        let check = crate::datafix::check_chunk_version(
+            nbt.get_int("DataVersion").unwrap_or(0),
+            position.x,
+            position.y,
+            "an entity chunk",
+        )
+        .map_err(ChunkParsingError::ErrorDeserializingChunk)?;
+        let data_version = match check {
             crate::datafix::VersionCheck::Older(version) => {
                 crate::datafix::warn_old_data(version, "entity chunks");
                 Some(version)
@@ -1971,7 +1992,8 @@ mod tests {
         starts.put_compound("minecraft:mineshaft", start);
         let mut structures = NbtCompound::new();
         structures.put_compound("starts", starts);
-        let merged = merge_referenced_starts(structures, vec!["minecraft:village_plains".to_owned()]);
+        let merged =
+            merge_referenced_starts(structures, vec!["minecraft:village_plains".to_owned()]);
         let starts = merged.get_compound("starts").unwrap();
         let references = |name: &str| starts.get_compound(name).unwrap().get_int("references");
         assert_eq!(references("minecraft:village_plains"), Some(1));
@@ -2192,6 +2214,10 @@ mod tests {
         chunk
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature matches its siblings"
+    )]
     fn tick_summary<T: std::hash::Hash + Eq>(
         ticks: Vec<crate::tick::ScheduledTick<&T>>,
     ) -> Vec<(u32, i32, i32, i32)> {
@@ -2253,7 +2279,10 @@ mod tests {
         v1[4] = 1;
         let loaded = ChunkData::internal_from_pump_bytes(&v1, Vector2::new(0, 0))
             .expect("v1 pump chunk loads");
-        assert_eq!(tick_summary(loaded.block_ticks.to_vec()), vec![(7, 1, 2, 3)]);
+        assert_eq!(
+            tick_summary(loaded.block_ticks.to_vec()),
+            vec![(7, 1, 2, 3)]
+        );
         assert_eq!(
             loaded.section.get_block_absolute_y(0, 0, 0),
             Some(Block::STONE.default_state.id)

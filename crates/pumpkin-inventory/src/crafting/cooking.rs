@@ -105,7 +105,7 @@ pub fn add_data_pack_recipe(recipe: &DynamicRecipe) {
     );
 }
 
-fn built_in(recipe: &CookingRecipeType) -> &CookingRecipe {
+const fn built_in(recipe: &CookingRecipeType) -> &CookingRecipe {
     match recipe {
         CookingRecipeType::Blasting(r)
         | CookingRecipeType::Smelting(r)
@@ -144,11 +144,9 @@ pub fn find_cooking_recipe(
         .filter(|r| {
             r.ingredient.match_item(item) && !data.ids.iter().any(|id| id.as_str() == r.recipe_id)
         });
-    packs
-        .chain(built_ins)
-        .min_by(|a, b| {
-            compare_recipe_ids(split_recipe_id(a.recipe_id), split_recipe_id(b.recipe_id))
-        })
+    packs.chain(built_ins).min_by(|a, b| {
+        compare_recipe_ids(split_recipe_id(a.recipe_id), split_recipe_id(b.recipe_id))
+    })
 }
 
 /// Experience of one use of the cooking recipe `recipe_id`, `None` if it no longer exists.

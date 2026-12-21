@@ -112,7 +112,14 @@ impl CommandExecutor for PerfStop {
                 [
                     TextComponent::text(format!("{seconds:.2}")),
                     TextComponent::text(ticks.to_string()),
-                    TextComponent::text(format!("{:.2}", if seconds > 0.0 { f64::from(ticks) / seconds } else { 0.0 })),
+                    TextComponent::text(format!(
+                        "{:.2}",
+                        if seconds > 0.0 {
+                            f64::from(ticks) / seconds
+                        } else {
+                            0.0
+                        }
+                    )),
                 ],
             ),
             false,

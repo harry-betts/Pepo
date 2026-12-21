@@ -3,15 +3,15 @@ use std::sync::{Arc, Weak};
 
 use pumpkin_data::Block;
 use pumpkin_data::damage::DamageType;
-use pumpkin_data::environment_attribute::EnvironmentAttribute;
 use pumpkin_data::entity::EntityType;
+use pumpkin_data::environment_attribute::EnvironmentAttribute;
 use pumpkin_data::game_event::GameEvent;
-use pumpkin_util::math::position::BlockPos;
-use pumpkin_world::world::BlockFlags;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_util::math::position::BlockPos;
+use pumpkin_world::world::BlockFlags;
 
 use crate::entity::ai::behavior::hunting::{self, Hunt};
 use crate::entity::ai::target_match::TargetMatch;
@@ -241,9 +241,10 @@ impl Mob for SnowGolemEntity {
     fn mob_init_data_tracker(&self) {
         let entity = self.get_entity();
         // Vanilla default (pumpkin worn): only sent once it changes.
-        entity
-            .synched_data
-            .define(pumpkin_data::tracked_data::snow_golem::DATA_PUMPKIN_ID, 16i8);
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::snow_golem::DATA_PUMPKIN_ID,
+            16i8,
+        );
         let flags = if self.has_pumpkin() { 16u8 } else { 0u8 };
         entity.set_synced_data(
             pumpkin_data::tracked_data::snow_golem::DATA_PUMPKIN_ID,

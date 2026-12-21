@@ -3,9 +3,7 @@
 //! Vanilla stores the structure starts a chunk owns (`structures.starts`), the references to starts that reach into it
 //! (`structures.References`) and `LastUpdate` in every chunk. Pumpkin does not keep any of that in memory: a start is a
 //! pure function of the seed and the chunk, so the serialiser asks this context to derive it (through the bounded start
-//! memo) while the chunk is being written, and drops the result again.
-//!
-//! The one piece of state that is not derivable is vanilla's `StructureStart.references` counter: a start handed to an
+//! memo) while the chunk is being written, and drops the result again, the one piece of state that is not derivable is vanilla's `StructureStart.references` counter: a start handed to an
 //! explorer map (`skip_existing_chunks`) gets `references = 1` and is never handed out again. [`ReferencedStarts`] keeps
 //! those (a few entries per map ever made) in a small file next to the dimension data.
 
@@ -19,7 +17,9 @@ use pumpkin_data::{chunk::ChunkStatus, structures::StructureKeys};
 use pumpkin_nbt::compound::NbtCompound;
 
 /// Chunk custom data (namespace, key): the structure names (`minecraft:village_plains`) whose saved start had
-/// `references >= 1` when the chunk was read from disk. Only present on such chunks, never written back as custom data.
+/// `references >= 1` when the chunk was read from disk.
+///
+/// Only present on such chunks, never written back as custom data.
 pub const REFERENCED_NAMESPACE: &str = "pumpkin";
 pub const REFERENCED_KEY: &str = "referenced_starts";
 

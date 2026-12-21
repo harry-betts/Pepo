@@ -248,11 +248,7 @@ pub trait AgeableMob: Mob {
         if self.can_be_a_baby() {
             // Vanilla's `Age` is the growth timer of a baby and the breeding cooldown of an adult.
             let age = self.get_age();
-            let cooldown = self
-                .get_mob_entity()
-                .breeding_cooldown
-                .load(Relaxed)
-                .max(0);
+            let cooldown = self.get_mob_entity().breeding_cooldown.load(Relaxed).max(0);
             nbt.put_int("Age", if age >= 0 { cooldown } else { age });
             nbt.put_int(
                 "ForcedAge",

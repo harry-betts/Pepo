@@ -26,6 +26,15 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             DeathMessageType::FallVariants => "FALL_VARIANTS",
             DeathMessageType::IntentionalGameDesign => "INTENTIONAL_GAME_DESIGN",
         };
-        writeln!(out, "{}|0x{:08x}|{}|{}|{}", d.message_id, d.exhaustion.to_bits(), scaling, effects, dmt).unwrap();
+        writeln!(
+            out,
+            "{}|0x{:08x}|{}|{}|{}",
+            d.message_id,
+            d.exhaustion.to_bits(),
+            scaling,
+            effects,
+            dmt
+        )
+        .unwrap();
     }
 }

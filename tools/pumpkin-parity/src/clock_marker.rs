@@ -4,7 +4,14 @@ use std::io::Write;
 pub fn run(corpus: &str, out: &mut impl Write) {
     for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
         let t: Vec<&str> = line.split(' ').collect();
-        let m = ClockTimeMarker { ticks: t[1].parse().unwrap(), period: if t[2] == "-" { None } else { Some(t[2].parse().unwrap()) } };
+        let m = ClockTimeMarker {
+            ticks: t[1].parse().unwrap(),
+            period: if t[2] == "-" {
+                None
+            } else {
+                Some(t[2].parse().unwrap())
+            },
+        };
         let total: i64 = t[3].parse().unwrap();
         match t[0] {
             "repetitions" => writeln!(out, "{}", m.repetition_count(total)).unwrap(),

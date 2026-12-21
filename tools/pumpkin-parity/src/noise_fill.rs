@@ -38,7 +38,9 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             });
             let (cx, cz): (i32, i32) = (t[2].parse().unwrap(), t[3].parse().unwrap());
             let mut chunk = ProtoChunk::new(cx, cz, generator);
-            let WorldGenerator::Noise(g) = &*generator else { unreachable!() };
+            let WorldGenerator::Noise(g) = &*generator else {
+                unreachable!()
+            };
             chunk.step_to_noise(g);
             let min_y = i32::from(chunk.generation_bottom_y());
             let h = i32::from(chunk.generation_height());
@@ -79,7 +81,13 @@ pub fn run_columns(corpus: &str, out: &mut impl Write) {
     for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
         let t: Vec<&str> = line.split(' ').collect();
         let g = gens.entry(format!("{} {}", t[0], t[1])).or_insert_with(|| {
-            VanillaGenerator::new_with_all_settings(Seed(t[1].parse::<i64>().unwrap() as u64), dim_of(t[0]), Some(t[0]), None, None)
+            VanillaGenerator::new_with_all_settings(
+                Seed(t[1].parse::<i64>().unwrap() as u64),
+                dim_of(t[0]),
+                Some(t[0]),
+                None,
+                None,
+            )
         });
         let (x, z): (i32, i32) = (t[2].parse().unwrap(), t[3].parse().unwrap());
         let mut hs = NoiseHeightSampler::new(g);
@@ -91,7 +99,9 @@ pub fn run_columns(corpus: &str, out: &mut impl Write) {
         let mut prev: Option<&'static str> = None;
         let mut run = 0;
         for y in (i32::from(shape.min_y)..i32::from(shape.min_y) + i32::from(shape.height)).rev() {
-            let name = hs.sample_column_block(x, z, y).map_or("air", |b| Block::from_state_id(b.id).name);
+            let name = hs
+                .sample_column_block(x, z, y)
+                .map_or("air", |b| Block::from_state_id(b.id).name);
             if Some(name) == prev {
                 run += 1;
             } else {

@@ -50,7 +50,12 @@ fn java_floating_point(value: f64, scientific: &str) -> String {
         return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
     }
     if value == 0.0 {
-        return if value.is_sign_negative() { "-0.0" } else { "0.0" }.to_owned();
+        return if value.is_sign_negative() {
+            "-0.0"
+        } else {
+            "0.0"
+        }
+        .to_owned();
     }
     let (negative, body) = scientific
         .strip_prefix('-')
@@ -125,12 +130,12 @@ mod tests {
     #[test]
     fn numbers_print_like_java() {
         // values and texts seen in 26.3 range errors (`worldborder set 60000001`)
-        assert_eq!(59_999_968.0_f64.java_string(), "5.9999968E7");
-        assert_eq!(60_000_001.0_f64.java_string(), "6.0000001E7");
-        assert_eq!(0.001_f64.java_string(), "0.001");
-        assert_eq!(0.000_1_f64.java_string(), "1.0E-4");
-        assert_eq!(100.0_f64.java_string(), "100.0");
-        assert_eq!(1234.5_f32.java_string(), "1234.5");
-        assert_eq!((-3_i32).java_string(), "-3");
+        assert_eq!(59_999_968.0f64.java_string(), "5.9999968E7");
+        assert_eq!(60_000_001.0f64.java_string(), "6.0000001E7");
+        assert_eq!(0.001f64.java_string(), "0.001");
+        assert_eq!(0.000_1f64.java_string(), "1.0E-4");
+        assert_eq!(100.0f64.java_string(), "100.0");
+        assert_eq!(1234.5f32.java_string(), "1234.5");
+        assert_eq!((-3i32).java_string(), "-3");
     }
 }

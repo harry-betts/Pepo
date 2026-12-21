@@ -41,20 +41,21 @@ pub(super) fn legacy_dimension_type_name(dimension: &Dimension) -> &'static str 
         Dimension::THE_END.dimension_type,
         Dimension::THE_NETHER.dimension_type,
     ];
-    if let Some(name) = built_in
+    built_in
         .into_iter()
         .find(|name| *name == dimension.dimension_type)
-    {
-        name
-    } else if !dimension.has_skylight {
-        Dimension::THE_NETHER.dimension_type
-    } else if dimension.has_ceiling {
-        Dimension::OVERWORLD_CAVES.dimension_type
-    } else if dimension.has_fixed_time {
-        Dimension::THE_END.dimension_type
-    } else {
-        Dimension::OVERWORLD.dimension_type
-    }
+        .map_or(
+            if !dimension.has_skylight {
+                Dimension::THE_NETHER.dimension_type
+            } else if dimension.has_ceiling {
+                Dimension::OVERWORLD_CAVES.dimension_type
+            } else if dimension.has_fixed_time {
+                Dimension::THE_END.dimension_type
+            } else {
+                Dimension::OVERWORLD.dimension_type
+            },
+            |name| name,
+        )
 }
 
 /// The pre-1.16 dimension id (-1 nether, 0 overworld, 1 end): those clients only know the three built-in

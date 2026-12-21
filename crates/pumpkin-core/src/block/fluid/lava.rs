@@ -205,13 +205,13 @@ impl FluidBehaviour for FlowingLava {
 
     fn random_tick(&self, _fluid: &Fluid, world: &Arc<World>, block_pos: &BlockPos) {
         if crate::world::world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-firelava] {} {} {} random={:x}",
                 block_pos.0.x,
                 block_pos.0.y,
                 block_pos.0.z,
                 world.world_random().random.state()
-            );
+            ));
         }
         if !Self::can_spread_fire_around(world, block_pos) {
             return;

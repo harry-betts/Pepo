@@ -56,6 +56,7 @@ use pumpkin_data::block_properties::{
 };
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::{EquippableImpl, IDSet, PotionContentsImpl};
+use pumpkin_data::dispense_behavior::{DEFAULT_PROJECTILE, ShootProjectile, shoot_projectile};
 use pumpkin_data::entity::{EntityType, entity_from_egg};
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::game_event::GameEvent;
@@ -63,9 +64,7 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::particle::Particle;
 use pumpkin_data::potion::Potion;
-use pumpkin_data::dispense_behavior::{DEFAULT_PROJECTILE, ShootProjectile, shoot_projectile};
 use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_util::random::{RandomGenerator, get_seed, xoroshiro128::Xoroshiro};
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::translation;
 use pumpkin_data::world::WorldEvent;
@@ -81,6 +80,7 @@ use pumpkin_util::math::boundingbox::{BoundingBox, EntityDimensions};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::math::wrap_degrees;
+use pumpkin_util::random::{RandomGenerator, get_seed, xoroshiro128::Xoroshiro};
 use pumpkin_util::text::TextComponent;
 use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
@@ -113,9 +113,16 @@ pub struct DispenserBlock;
 
 type DispenserLikeProperties = pumpkin_data::block_properties::DispenserLikeProperties;
 
-/// Vanilla `DefaultDispenseItemBehavior.spawnItem(level, stack, speed, Direction.UP, position)`: an item entity at `position` lowered by
-/// 0.125 with the random dispenser velocity (`triangle(0.2, 0.0172275 * speed)` upwards).
-pub fn spawn_item_like_dispenser(world: &Arc<World>, stack: ItemStack, speed: f64, position: Vector3<f64>) {
+/// Vanilla `DefaultDispenseItemBehavior.spawnItem(level, stack, speed, Direction.UP, position)`.
+///
+/// An item entity at `position` lowered by 0.125 with the random dispenser velocity (`triangle(0.2, 0.0172275 * speed)` upwards).
+///
+pub fn spawn_item_like_dispenser(
+    world: &Arc<World>,
+    stack: ItemStack,
+    speed: f64,
+    position: Vector3<f64>,
+) {
     let mut position = position;
     position.y -= 0.125;
     let entity = Entity::new(world.clone(), position, &EntityType::ITEM);
@@ -124,13 +131,20 @@ pub fn spawn_item_like_dispenser(world: &Arc<World>, stack: ItemStack, speed: f6
         triangle(&mut rng(), 0.2, 0.017_227_5 * speed),
         triangle(&mut rng(), 0.0, 0.017_227_5 * speed),
     );
-    world.spawn_entity(Arc::new(ItemEntity::new_with_velocity(entity, stack, velocity, 0)));
+    world.spawn_entity(Arc::new(ItemEntity::new_with_velocity(
+        entity, stack, velocity, 0,
+    )));
 }
 
-/// Vanilla `OminousItemSpawner.spawnProjectile` (`ProjectileItem.asProjectile` at `position`, then
-/// `Projectile.spawnProjectileUsingShoot` straight down with the item's `shoot_projectile` power and uncertainty): shoots a projectile item
-/// owned by `owner`, playing the behaviour's own launch sound at `position` (the default sound belongs to dispensers only).
+/// Vanilla `OminousItemSpawner.spawnProjectile`.
+///
+/// Vanilla `OminousItemSpawner.spawnProjectile` (`ProjectileItem.asProjectile` at `position`, then `Projectile.spawnProjectileUsingShoot` straight down with the item's `shoot_projectile` power and uncertainty): shoots a projectile item owned by `owner`, playing the behaviour's own launch sound at `position` (the default sound belongs to dispensers only).
+///
 /// Returns false when the item is no projectile item.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 pub fn shoot_projectile_item_down(
     world: &Arc<World>,
     item: &ItemStack,
@@ -140,7 +154,8 @@ pub fn shoot_projectile_item_down(
     let down = Vector3::new(0.0, -1.0, 0.0);
     let id = item.item.id;
     let one = item.copy_with_count(1);
-    let new_entity = |entity_type: &'static EntityType| Entity::new(world.clone(), position, entity_type);
+    let new_entity =
+        |entity_type: &'static EntityType| Entity::new(world.clone(), position, entity_type);
     let fire_direction = || {
         Vector3::new(
             triangle(&mut rng(), down.x, 0.114_850_000_000_000_01),
@@ -150,9 +165,15 @@ pub fn shoot_projectile_item_down(
         .normalize()
     };
     let behavior;
-    let projectile: Arc<dyn EntityBase>;
+
     let config = |name: &str| shoot_projectile(name).unwrap_or(&DEFAULT_PROJECTILE);
-    if [Item::ARROW.id, Item::TIPPED_ARROW.id, Item::SPECTRAL_ARROW.id].contains(&id) {
+    let projectile: Arc<dyn EntityBase> = if [
+        Item::ARROW.id,
+        Item::TIPPED_ARROW.id,
+        Item::SPECTRAL_ARROW.id,
+    ]
+    .contains(&id)
+    {
         behavior = "default_projectile";
         let arrow = ArrowEntity::new_with_item(
             new_entity(ArrowEntity::entity_type_for_item(one.item)),
@@ -161,55 +182,97 @@ pub fn shoot_projectile_item_down(
             ArrowPickup::Allowed,
         );
         let c = config(behavior);
-        arrow.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(arrow);
+        arrow.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(arrow)
     } else if id == Item::SNOWBALL.id {
         behavior = "default_projectile";
         let snowball = SnowballEntity::new(new_entity(&EntityType::SNOWBALL));
         snowball.thrown.owner.set_owner(Some(owner));
         let c = config(behavior);
-        snowball.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(snowball);
+        snowball.thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(snowball)
     } else if id == Item::ICE_BALL.id {
         behavior = "default_projectile";
         let ice_ball = IceBallEntity::new(new_entity(&EntityType::ICE_BALL));
         ice_ball.set_item_stack(one);
         ice_ball.thrown.owner.set_owner(Some(owner));
         let c = config(behavior);
-        ice_ball.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(ice_ball);
+        ice_ball.thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(ice_ball)
     } else if [Item::EGG.id, Item::BLUE_EGG.id, Item::BROWN_EGG.id].contains(&id) {
         behavior = "default_projectile";
         let egg = EggEntity::new(new_entity(&EntityType::EGG));
         egg.set_item_stack(one);
         egg.thrown.owner.set_owner(Some(owner));
         let c = config(behavior);
-        egg.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(egg);
+        egg.thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(egg)
     } else if id == Item::SPLASH_POTION.id {
         behavior = "thrown_potion";
         let potion = SplashPotionEntity::new(new_entity(&EntityType::SPLASH_POTION));
         potion.set_item_stack(one);
         potion.thrown.owner.set_owner(Some(owner));
         let c = config(behavior);
-        potion.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(potion);
+        potion.thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(potion)
     } else if id == Item::LINGERING_POTION.id {
         behavior = "thrown_potion";
         let potion = LingeringPotionEntity::new(new_entity(&EntityType::LINGERING_POTION));
         potion.set_item_stack(one);
         potion.thrown.owner.set_owner(Some(owner));
         let c = config(behavior);
-        potion.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(potion);
+        potion.thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(potion)
     } else if id == Item::EXPERIENCE_BOTTLE.id {
         behavior = "thrown_potion";
         let bottle = ExperienceBottleEntity::new(new_entity(&EntityType::EXPERIENCE_BOTTLE));
         bottle.set_item_stack(one);
         bottle.thrown.owner.set_owner(Some(owner));
         let c = config(behavior);
-        bottle.thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(bottle);
+        bottle.thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(bottle)
     } else if id == Item::FIRE_CHARGE.id {
         behavior = "fire_charge";
         let fireball = SmallFireballEntity::new(new_entity(&EntityType::SMALL_FIREBALL));
@@ -220,7 +283,7 @@ pub fn shoot_projectile_item_down(
             dir.x.atan2(dir.z) as f32 * 57.295_776,
             dir.y.atan2(dir.horizontal_length()) as f32 * 57.295_776,
         );
-        projectile = Arc::new(fireball);
+        Arc::new(fireball)
     } else if id == Item::WIND_CHARGE.id {
         behavior = "wind_charge";
         let thrown = ThrownItemEntity {
@@ -231,11 +294,18 @@ pub fn shoot_projectile_item_down(
             gravity: WIND_CHARGE_GRAVITY,
         };
         let c = config(behavior);
-        thrown.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(WindChargeEntity::new_normal(thrown));
+        thrown.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(WindChargeEntity::new_normal(thrown))
     } else if id == Item::FIREWORK_ROCKET.id {
         behavior = "firework_rocket";
-        let rocket = FireworkRocketEntity::new_with_stack(new_entity(&EntityType::FIREWORK_ROCKET), one);
+        let rocket =
+            FireworkRocketEntity::new_with_stack(new_entity(&EntityType::FIREWORK_ROCKET), one);
         rocket.set_shot_at_angle(true);
         rocket.entity.owner.set_owner(Some(owner));
         let c = config(behavior);
@@ -253,23 +323,33 @@ pub fn shoot_projectile_item_down(
             velocity.x.atan2(velocity.z) as f32 * 57.295_776,
             velocity.y.atan2(velocity.horizontal_length()) as f32 * 57.295_776,
         );
-        projectile = Arc::new(rocket);
+        Arc::new(rocket)
     } else if id == Item::TRIDENT.id {
         behavior = "default_projectile";
-        let trident = crate::entity::projectile::trident::TridentEntity::new(new_entity(&EntityType::TRIDENT), Some(owner));
+        let trident = crate::entity::projectile::trident::TridentEntity::new(
+            new_entity(&EntityType::TRIDENT),
+            Some(owner),
+        );
         *trident
             .item_stack
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = one;
-        trident
-            .pickup
-            .store(ArrowPickup::Allowed.to_byte(), std::sync::atomic::Ordering::Relaxed);
+        trident.pickup.store(
+            ArrowPickup::Allowed.to_byte(),
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let c = config(behavior);
-        trident.set_velocity(down.x, down.y, down.z, f64::from(c.power), f64::from(c.uncertainty));
-        projectile = Arc::new(trident);
+        trident.set_velocity(
+            down.x,
+            down.y,
+            down.z,
+            f64::from(c.power),
+            f64::from(c.uncertainty),
+        );
+        Arc::new(trident)
     } else {
         return false;
-    }
+    };
     if let Some(sound) = config(behavior).sound.as_ref() {
         let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()));
         world.play_sound_fine(
@@ -473,6 +553,10 @@ impl DispenserBlock {
     const FIREWORK_PROJECTILE_POWER: f64 = 0.5;
     const FIREWORK_PROJECTILE_UNCERTAINTY: f64 = 1.0;
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn dispense(ctx: &DispenseContext<'_>, dispenser: &DispenserBlockEntity, item: &mut ItemStack) {
         let mut event = crate::plugin::api::events::block::block_dispense::BlockDispenseEvent::new(
             *ctx.position,
@@ -726,11 +810,7 @@ impl DispenserBlock {
             Self::DEFAULT_PROJECTILE_UNCERTAINTY,
         );
 
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(arrow),
-            "default_projectile",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(arrow), "default_projectile");
     }
 
     fn target_position(ctx: &DispenseContext<'_>) -> BlockPos {
@@ -890,11 +970,7 @@ impl DispenserBlock {
             Self::DEFAULT_PROJECTILE_POWER,
             Self::DEFAULT_PROJECTILE_UNCERTAINTY,
         );
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(snowball),
-            "default_projectile",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(snowball), "default_projectile");
     }
 
     fn dispense_ice_ball(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -912,11 +988,7 @@ impl DispenserBlock {
             Self::DEFAULT_PROJECTILE_POWER,
             Self::DEFAULT_PROJECTILE_UNCERTAINTY,
         );
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(ice_ball),
-            "default_projectile",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(ice_ball), "default_projectile");
     }
 
     fn dispense_egg(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -934,11 +1006,7 @@ impl DispenserBlock {
             Self::DEFAULT_PROJECTILE_POWER,
             Self::DEFAULT_PROJECTILE_UNCERTAINTY,
         );
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(egg),
-            "default_projectile",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(egg), "default_projectile");
     }
 
     fn dispense_splash_potion(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -956,11 +1024,7 @@ impl DispenserBlock {
             Self::POTION_PROJECTILE_POWER,
             Self::POTION_PROJECTILE_UNCERTAINTY,
         );
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(potion),
-            "thrown_potion",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(potion), "thrown_potion");
     }
 
     fn dispense_lingering_potion(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -978,11 +1042,7 @@ impl DispenserBlock {
             Self::POTION_PROJECTILE_POWER,
             Self::POTION_PROJECTILE_UNCERTAINTY,
         );
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(potion),
-            "thrown_potion",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(potion), "thrown_potion");
     }
 
     fn dispense_fire_charge(ctx: &DispenseContext<'_>, item: &mut ItemStack) {
@@ -1282,7 +1342,8 @@ impl DispenserBlock {
             } else {
                 Sound::EntityDonkeyChest
             };
-            let pitch = (rand::rng().random::<f32>() - rand::rng().random::<f32>()).mul_add(0.2, 1.0);
+            let pitch =
+                (rand::rng().random::<f32>() - rand::rng().random::<f32>()).mul_add(0.2, 1.0);
             ctx.world.play_sound_fine(
                 sound,
                 SoundCategory::Blocks,
@@ -1523,11 +1584,7 @@ impl DispenserBlock {
             Self::POTION_PROJECTILE_POWER,
             Self::POTION_PROJECTILE_UNCERTAINTY,
         );
-        Self::finish_projectile_launch(
-            ctx,
-            Arc::new(bottle),
-            "thrown_potion",
-        );
+        Self::finish_projectile_launch(ctx, Arc::new(bottle), "thrown_potion");
     }
 
     fn dispense_mob_head(ctx: &DispenseContext<'_>, item: &mut ItemStack, block: &'static Block) {
@@ -1563,6 +1620,7 @@ impl DispenserBlock {
         }
     }
 
+    #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
     fn dispense_shulker_box(ctx: &DispenseContext<'_>, item: &mut ItemStack) -> bool {
         let Some(block) = Block::from_item_id(item.item.id) else {
             return false;

@@ -25,7 +25,7 @@ use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 use crate::world::block_placer::WorldBlockPlacer;
-use pumpkin_world::generation::feature::configured_features::CONFIGURED_FEATURES;
+use pumpkin_world::generation::feature::configured_features::configured_feature;
 use pumpkin_world::generation::structure::structures::StructureGeneratorContext;
 use pumpkin_world::generation::structure::structures::jigsaw::{
     PoolElementStructurePiece, place_pool_element_templates, pool_element_template_entities,
@@ -380,6 +380,7 @@ struct PlaceStructureExecutor;
 
 #[allow(clippy::too_many_lines)]
 impl CommandExecutor for PlaceStructureExecutor {
+    #[expect(clippy::type_complexity, reason = "a one-off tuple of this algorithm")]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let structure_id = context.get_argument::<Identifier>("structure")?;
         let structure_name = structure_id.to_string();
@@ -398,7 +399,9 @@ impl CommandExecutor for PlaceStructureExecutor {
                 noise_gen.random_config.seed
             }
             pumpkin_world::generation::generator::WorldGenerator::Flat(flat_gen) => flat_gen.seed,
-            _ => hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64,
+            pumpkin_world::generation::generator::WorldGenerator::Custom(_) => {
+                hash_block_pos(block_pos.0.x, block_pos.0.y, block_pos.0.z) as u64
+            }
         };
         let start_random = || {
             pumpkin_world::generation::structure::structures::create_chunk_random(
@@ -468,7 +471,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         piece.as_any().downcast_ref::<PoolElementStructurePiece>()
                     {
                         place_pool_element_templates(jigsaw_piece, &mut placer, None, false);
-                    entities.extend(pool_element_template_entities(jigsaw_piece));
+                        entities.extend(pool_element_template_entities(jigsaw_piece));
                     }
                 }
 
@@ -552,7 +555,7 @@ impl CommandExecutor for PlaceStructureExecutor {
                         piece.as_any().downcast_ref::<PoolElementStructurePiece>()
                     {
                         place_pool_element_templates(jigsaw_piece, &mut placer, None, false);
-                    entities.extend(pool_element_template_entities(jigsaw_piece));
+                        entities.extend(pool_element_template_entities(jigsaw_piece));
                     }
                 }
 
@@ -603,11 +606,9 @@ impl CommandExecutor for PlaceStructureExecutor {
                             for x in 0..CHUNK_DIM {
                                 for z in 0..CHUNK_DIM {
                                     for y in chunk_min_y..chunk_min_y + chunk_height {
-                                        let state = context.world().get_block_state(&BlockPos::new(
-                                            (cx << 4) + x,
-                                            y,
-                                            (cz << 4) + z,
-                                        ));
+                                        let state = context.world().get_block_state(
+                                            &BlockPos::new((cx << 4) + x, y, (cz << 4) + z),
+                                        );
                                         if !state.is_air() {
                                             chunk.set_block_state(x, y, z, state);
                                         }
@@ -625,7 +626,9 @@ impl CommandExecutor for PlaceStructureExecutor {
                     };
                     let snapshots: Vec<Vec<BlockStateId>> = scratch
                         .iter()
-                        .map(|chunk| snapshot_blocks(chunk, chunk.x, chunk.z, chunk_min_y, chunk_height))
+                        .map(|chunk| {
+                            snapshot_blocks(chunk, chunk.x, chunk.z, chunk_min_y, chunk_height)
+                        })
                         .collect();
 
                     // pieces read the heightmaps of neighbouring chunks too (vanilla reads the level): the original
@@ -659,7 +662,10 @@ impl CommandExecutor for PlaceStructureExecutor {
                     for chunk in &mut scratch {
                         let heights = heights.clone();
                         chunk.neighbour_heights = Some(std::sync::Arc::new(move |hm, x, z| {
-                            let index = SCRATCH_HEIGHT_MAPS.iter().position(|m| m == hm).unwrap_or(0);
+                            let index = SCRATCH_HEIGHT_MAPS
+                                .iter()
+                                .position(|m| m == hm)
+                                .unwrap_or(0);
                             heights.get(&(x >> 4, z >> 4)).map_or(i32::MIN, |maps| {
                                 maps[index][(((z & 15) * 16) + (x & 15)) as usize]
                             })
@@ -792,6 +798,10 @@ impl pumpkin_world::generation::feature::features::sculk::SculkLevel for WorldSc
 struct PlaceFeatureExecutor;
 
 impl CommandExecutor for PlaceFeatureExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let feature_id = context.get_argument::<Identifier>("feature")?;
         let feature_name = feature_id.to_string();
@@ -802,7 +812,7 @@ impl CommandExecutor for PlaceFeatureExecutor {
                     FEATURE_INVALID
                         .create_without_context(TextComponent::text(feature_name.clone()))
                 })?;
-        let configured = CONFIGURED_FEATURES.get(&configured_key).ok_or_else(|| {
+        let configured = configured_feature(configured_key).ok_or_else(|| {
             FEATURE_INVALID.create_without_context(TextComponent::text(feature_name.clone()))
         })?;
         // The placed-feature key only seeds position-dependent decorators; use the same-named
@@ -999,6 +1009,10 @@ fn apply_delta(
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistry) {
     registry.register_permission_or_panic(Permission::new(
         PERMISSION,

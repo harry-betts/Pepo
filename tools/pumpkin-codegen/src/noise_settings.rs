@@ -186,7 +186,7 @@ impl ToTokens for ParameterPointStruct {
 /// Deserialized noise-shape configuration controlling terrain cell dimensions.
 #[derive(Deserialize, Clone)]
 pub struct GenerationShapeConfigStruct {
-    pub min_y: i8,
+    pub min_y: i16,
     pub height: u16,
     #[serde(default)]
     pub size_horizontal: u8,
@@ -242,6 +242,33 @@ impl ToTokens for NoiseSettingsStruct {
                 spawn_target: &[#(#spawn_target),*],
             }
         ));
+    }
+}
+
+/// Whether a material rule (or one it names) places ore veins.
+fn has_ore_vein(rule: &serde_json::Value) -> bool {
+    match rule {
+        serde_json::Value::String(id) => {
+            let path =
+                std::path::Path::new("../../assets/datapack/data/minecraft/worldgen/material_rule")
+                    .join(format!(
+                        "{}.json",
+                        id.strip_prefix("minecraft:").unwrap_or(id)
+                    ));
+            fs::read_to_string(&path)
+                .ok()
+                .and_then(|content| serde_json::from_str(&content).ok())
+                .is_some_and(|value| has_ore_vein(&value))
+        }
+        serde_json::Value::Object(rule) => {
+            rule.get("type").and_then(|t| t.as_str()) == Some("minecraft:ore_vein")
+                || rule
+                    .values()
+                    .any(|value| !value.is_string() && has_ore_vein(value))
+                || rule.get("then_run").is_some_and(has_ore_vein)
+        }
+        serde_json::Value::Array(list) => list.iter().any(has_ore_vein),
+        _ => false,
     }
 }
 
@@ -303,7 +330,13 @@ pub fn build() -> TokenStream {
 
         let aquifers_enabled =
             noise_settings.aquifers.is_some() || noise_settings.aquifers_enabled.unwrap_or(false);
-        let ore_veins_enabled = noise_settings.ore_veins_enabled.unwrap_or(aquifers_enabled);
+        // veins are `ore_vein` entries of the material rule: caves and floating islands have them without aquifers
+        let ore_veins_enabled = noise_settings.ore_veins_enabled.unwrap_or_else(|| {
+            noise_settings
+                .material_rule
+                .as_ref()
+                .is_some_and(has_ore_vein)
+        });
 
         let spawn_target: Vec<ParameterPointStruct> = noise_settings
             .spawn_target
@@ -383,7 +416,7 @@ pub fn build() -> TokenStream {
 
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub struct GenerationShapeConfig {
-            pub min_y: i8,
+            pub min_y: i16,
             pub height: u16,
             pub size_horizontal: u8,
             pub size_vertical: u8,
@@ -408,7 +441,7 @@ pub fn build() -> TokenStream {
             }
 
             #[must_use]
-            pub fn trim_height(&self, bottom_y: i8, top_y: u16) -> Self {
+            pub fn trim_height(&self, bottom_y: i16, top_y: u16) -> Self {
                 let new_min = self.min_y.max(bottom_y);
                 let this_top = if self.min_y >= 0 {
                     self.height + self.min_y as u16

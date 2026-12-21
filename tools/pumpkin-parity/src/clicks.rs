@@ -56,7 +56,11 @@ impl InventoryPlayer for ClickPlayer {
         self.xp.load(std::sync::atomic::Ordering::Relaxed)
     }
     fn add_experience_levels(&self, levels: i32) {
-        let v = self.xp.load(std::sync::atomic::Ordering::Relaxed).saturating_add(levels).max(0);
+        let v = self
+            .xp
+            .load(std::sync::atomic::Ordering::Relaxed)
+            .saturating_add(levels)
+            .max(0);
         self.xp.store(v, std::sync::atomic::Ordering::Relaxed);
     }
     fn enchantment_seed(&self) -> i32 {
@@ -88,20 +92,32 @@ impl InventoryPlayer for ClickPlayer {
         if matches!(c, pumpkin_data::statistic::StatisticCategory::Custom)
             && id == pumpkin_data::statistic::CustomStatistic::EnchantItem as i32
         {
-            self.stats.lock().unwrap().push(format!("custom:minecraft:enchant_item*{a}"));
+            self.stats
+                .lock()
+                .unwrap()
+                .push(format!("custom:minecraft:enchant_item*{a}"));
         }
         if matches!(c, pumpkin_data::statistic::StatisticCategory::Custom)
             && id == pumpkin_data::statistic::CustomStatistic::TradedWithVillager as i32
         {
-            self.stats.lock().unwrap().push(format!("custom:minecraft:traded_with_villager*{a}"));
+            self.stats
+                .lock()
+                .unwrap()
+                .push(format!("custom:minecraft:traded_with_villager*{a}"));
         }
         if matches!(c, pumpkin_data::statistic::StatisticCategory::Crafted) {
             let item = pumpkin_data::item::Item::from_id(id as u16).unwrap();
-            self.stats.lock().unwrap().push(format!("crafted:minecraft:{}*{a}", item.registry_key));
+            self.stats
+                .lock()
+                .unwrap()
+                .push(format!("crafted:minecraft:{}*{a}", item.registry_key));
         }
     }
     fn play_block_sound(&self, s: pumpkin_data::sound::Sound, _p: f32) {
-        self.events.lock().unwrap().push(format!("snd:minecraft:{}", s.to_name()));
+        self.events
+            .lock()
+            .unwrap()
+            .push(format!("snd:minecraft:{}", s.to_name()));
     }
     fn game_time(&self) -> i64 {
         self.time.load(std::sync::atomic::Ordering::Relaxed)
@@ -119,7 +135,10 @@ impl InventoryPlayer for ClickPlayer {
         if xp_sum > 0 {
             self.orbs.lock().unwrap().push(v);
             // ExperienceOrb.award follows with its own world-stream draws (not recorded by the oracle, but they advance it)
-            pumpkin_core::entity::experience_orb::ExperienceOrbEntity::award_level_draws(v as u32, |b| rng.next_bounded_i32(b));
+            pumpkin_core::entity::experience_orb::ExperienceOrbEntity::award_level_draws(
+                v as u32,
+                |b| rng.next_bounded_i32(b),
+            );
         }
     }
 }
@@ -139,7 +158,11 @@ pub(crate) fn offer_from_json(o: &Value) -> pumpkin_protocol::java::client::play
     pumpkin_protocol::java::client::play::MerchantOffer {
         base_cost_a: ser(&o["a"]),
         output: ser(&o["r"]),
-        cost_b: if o["b"].is_null() { None } else { Some(ser(&o["b"])) },
+        cost_b: if o["b"].is_null() {
+            None
+        } else {
+            Some(ser(&o["b"]))
+        },
         reward_exp: o["rew"].as_bool().unwrap(),
         uses: o["uses"].as_i64().unwrap() as i32,
         max_uses: o["max"].as_i64().unwrap() as i32,
@@ -164,22 +187,44 @@ struct CustomRecipes(u64);
 
 impl pumpkin_inventory::crafting::recipe_provider::RecipeProvider for CustomRecipes {
     fn get_dynamic_recipes(&self) -> Vec<pumpkin_protocol::codec::recipe::DynamicRecipe> {
-        use pumpkin_protocol::codec::recipe::{
-            DynamicRecipe, OwnedCraftingRecipe, OwnedRecipeIngredient as I, OwnedRecipeResult as R, OwnedSmithingTransformRecipe,
-            OwnedSmithingTrimRecipe, OwnedStonecutterRecipe,
-        };
         use pumpkin_data::recipes::RecipeCategoryTypes;
+        use pumpkin_protocol::codec::recipe::{
+            DynamicRecipe, OwnedCraftingRecipe, OwnedRecipeIngredient as I, OwnedRecipeResult as R,
+            OwnedSmithingTransformRecipe, OwnedSmithingTrimRecipe, OwnedStonecutterRecipe,
+        };
         let s = |id: &str| I::Simple(format!("minecraft:{id}"));
         let t = |id: &str| I::Tagged(id.to_owned());
-        let r = |id: &str, count: u8| R { item_id: format!("minecraft:{id}"), count, components: None, patch: Default::default() };
+        let r = |id: &str, count: u8| R {
+            item_id: format!("minecraft:{id}"),
+            count,
+            components: None,
+            patch: Default::default(),
+        };
         let sc = |n: &str, ingredient: I, result: R| {
-            DynamicRecipe::Stonecutting(OwnedStonecutterRecipe { recipe_id: n.to_owned(), group: None, ingredient, result })
+            DynamicRecipe::Stonecutting(OwnedStonecutterRecipe {
+                recipe_id: n.to_owned(),
+                group: None,
+                ingredient,
+                result,
+            })
         };
         let tf = |n: &str, template: I, base: I, addition: I, result: R| {
-            DynamicRecipe::SmithingTransform(OwnedSmithingTransformRecipe { recipe_id: n.to_owned(), template: Some(template), base, addition: Some(addition), result })
+            DynamicRecipe::SmithingTransform(OwnedSmithingTransformRecipe {
+                recipe_id: n.to_owned(),
+                template: Some(template),
+                base,
+                addition: Some(addition),
+                result,
+            })
         };
         let tr = |n: &str, template: I, base: I, addition: I, pattern: &str| {
-            DynamicRecipe::SmithingTrim(OwnedSmithingTrimRecipe { recipe_id: n.to_owned(), template: Some(template), base, addition: Some(addition), pattern: format!("minecraft:{pattern}") })
+            DynamicRecipe::SmithingTrim(OwnedSmithingTrimRecipe {
+                recipe_id: n.to_owned(),
+                template: Some(template),
+                base,
+                addition: Some(addition),
+                pattern: format!("minecraft:{pattern}"),
+            })
         };
         if self.0 == 2 {
             return vec![
@@ -237,7 +282,10 @@ fn cview(s: &ItemStack) -> Value {
         o.insert("max".into(), json!(s.get_max_stack_size()));
         if let Some(b) = s.get_data_component::<BundleContentsImpl>() {
             o.insert("sel".into(), json!(b.selected));
-            o.insert("bundle".into(), Value::Array(b.items.iter().map(cview).collect()));
+            o.insert(
+                "bundle".into(),
+                Value::Array(b.items.iter().map(cview).collect()),
+            );
         }
     }
     v
@@ -260,7 +308,12 @@ pub fn bundle(corpus: &str, out: &mut impl Write) {
     for line in corpus.lines().filter(|l| !l.trim().is_empty()) {
         let c: Value = serde_json::from_str(line).unwrap();
         let mut b = BundleContentsImpl::new(
-            c["start"].as_array().unwrap().iter().map(stack_from_json).collect(),
+            c["start"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(stack_from_json)
+                .collect(),
         );
         b.selected = c["sel"].as_i64().unwrap_or(-1) as i32;
         let mut rs = Vec::new();
@@ -337,7 +390,8 @@ impl Inventory for MountEquip {
         1
     }
     fn is_valid_slot_for(&self, _slot: usize, stack: &ItemStack) -> bool {
-        pumpkin_core::entity::mob::equipment::is_equippable_in_slot(self.entity, stack, &self.slot) && self.usable
+        pumpkin_core::entity::mob::equipment::is_equippable_in_slot(self.entity, stack, &self.slot)
+            && self.usable
     }
     fn as_any(&self) -> &dyn Any {
         self
@@ -350,7 +404,9 @@ fn mount_handler(c: &Value, inv: &Arc<PlayerInventory>) -> Box<dyn ScreenHandler
     use pumpkin_data::entity::EntityType;
     let kind = c["kind"].as_str().unwrap();
     let cols = c["cols"].as_u64().unwrap_or(0) as usize;
-    let ok = c.get("alive").is_none_or(|v| v.as_bool().unwrap()) && !c["baby"].as_bool().unwrap_or(false) && c["tamed"].as_bool().unwrap_or(false);
+    let ok = c.get("alive").is_none_or(|v| v.as_bool().unwrap())
+        && !c["baby"].as_bool().unwrap_or(false)
+        && c["tamed"].as_bool().unwrap_or(false);
     let (entity, saddle_gate, body_gate) = match kind {
         "horse" => (&EntityType::HORSE, false, false),
         "llama" => (&EntityType::LLAMA, false, false),
@@ -358,15 +414,30 @@ fn mount_handler(c: &Value, inv: &Arc<PlayerInventory>) -> Box<dyn ScreenHandler
         _ => (&EntityType::NAUTILUS, true, true),
     };
     let mk = |slot: EquipmentSlot, gate: bool| -> Arc<dyn Inventory> {
-        Arc::new(MountEquip { stack: Mutex::new(ItemStack::EMPTY.clone()), slot, entity, usable: !gate || ok })
+        Arc::new(MountEquip {
+            stack: Mutex::new(ItemStack::EMPTY.clone()),
+            slot,
+            entity,
+            usable: !gate || ok,
+        })
     };
     let saddle = mk(EquipmentSlot::SADDLE, saddle_gate);
     let body = mk(EquipmentSlot::BODY, body_gate);
-    let cont: Arc<dyn Inventory> = Arc::new(SimpleInventory::new(pumpkin_inventory::mount_screen_handler::MountScreenHandler::get_inventory_size(cols)));
+    let cont: Arc<dyn Inventory> = Arc::new(SimpleInventory::new(
+        pumpkin_inventory::mount_screen_handler::MountScreenHandler::get_inventory_size(cols),
+    ));
     if kind == "nautilus" {
-        Box::new(pumpkin_inventory::mount_screen_handler::NautilusInventoryScreenHandler::new(1, inv, cont, saddle, body, cols))
+        Box::new(
+            pumpkin_inventory::mount_screen_handler::NautilusInventoryScreenHandler::new(
+                1, inv, cont, saddle, body, cols,
+            ),
+        )
     } else {
-        Box::new(pumpkin_inventory::mount_screen_handler::MountScreenHandler::new(1, inv, cont, saddle, body, cols))
+        Box::new(
+            pumpkin_inventory::mount_screen_handler::MountScreenHandler::new(
+                1, inv, cont, saddle, body, cols,
+            ),
+        )
     }
 }
 
@@ -399,27 +470,40 @@ fn one(line: &str) -> Value {
             events: Mutex::new(Vec::new()),
             stats: Mutex::new(Vec::new()),
             orbs: Mutex::new(Vec::new()),
-            rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(12345)),
+            rng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(
+                12345,
+            )),
             xp: std::sync::atomic::AtomicI32::new(c["xp"].as_i64().unwrap_or(0) as i32),
             seed: std::sync::atomic::AtomicI32::new(c["seed"].as_i64().unwrap_or(0) as i32),
-            prng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(777)),
+            prng: Mutex::new(pumpkin_util::random::legacy_rand::LegacyRand::from_seed(
+                777,
+            )),
         };
-        let pack: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> = c.get("pack").map(|p| {
-            let recipes = p
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|e| {
-                    let id = e[0].as_str().unwrap();
-                    let (ns, name) = id.split_once(':').unwrap();
-                    pumpkin_core::data::datapack::recipe_loader::parse_recipe(ns, name, e[1].as_str().unwrap())
+        let pack: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
+            c.get("pack").map(|p| {
+                let recipes = p
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|e| {
+                        let id = e[0].as_str().unwrap();
+                        let (ns, name) = id.split_once(':').unwrap();
+                        pumpkin_core::data::datapack::recipe_loader::parse_recipe(
+                            ns,
+                            name,
+                            e[1].as_str().unwrap(),
+                        )
                         .unwrap_or_else(|| panic!("pack recipe {id} rejected"))
-                })
-                .collect();
-            Arc::new(PackRecipes(recipes)) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>
-        });
+                    })
+                    .collect();
+                Arc::new(PackRecipes(recipes))
+                    as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>
+            });
         let custom: Option<Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>> =
-            c.get("custom").map(|v| Arc::new(CustomRecipes(v.as_u64().unwrap_or(1))) as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>);
+            c.get("custom").map(|v| {
+                Arc::new(CustomRecipes(v.as_u64().unwrap_or(1)))
+                    as Arc<dyn pumpkin_inventory::crafting::recipe_provider::RecipeProvider>
+            });
         // merchant menu: the stub merchant's records (trade events, villager xp, notifications)
         let mrec: Arc<Mutex<MerchantRec>> = Arc::new(Mutex::new(MerchantRec {
             trades: Vec::new(),
@@ -512,22 +596,33 @@ fn one(line: &str) -> Value {
             "loom" | "smithing" => 4,
             _ => 0,
         };
-        if c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < station_slots)) {
+        if c["setup"].as_array().unwrap().iter().any(|e| {
+            e.get("m")
+                .is_some_and(|m| m.as_u64().unwrap() < station_slots)
+        }) {
             handler.on_slots_changed();
         }
         // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the offers
-        if c["menu"].as_str() == Some("enchant") && c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < 2)) {
+        if c["menu"].as_str() == Some("enchant")
+            && c["setup"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < 2))
+        {
             handler.as_any_mut().downcast_mut::<pumpkin_inventory::enchanting::enchanting_screen_handler::EnchantingTableScreenHandler>().unwrap().update_enchantments(&player);
         }
         // vanilla: Slot.set -> setChanged -> slotsChanged recomputes the result slot
-        if let Some(g) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>() {
+        if let Some(g) = handler
+            .as_any_mut()
+            .downcast_mut::<pumpkin_inventory::grindstone_screen_handler::GrindstoneScreenHandler>(
+        ) {
             g.create_result();
         }
-        if let Some(m) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>() {
-            if c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < 2)) {
+        if let Some(m) = handler.as_any_mut().downcast_mut::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>()
+            && c["setup"].as_array().unwrap().iter().any(|e| e.get("m").is_some_and(|m| m.as_u64().unwrap() < 2)) {
                 m.update_result_slot();
             }
-        }
         let craft = matches!(c["menu"].as_str(), Some("craft2" | "craft3"));
         // the server calls send_content_updates after every click packet; it recomputes the crafting result slot
         // (vanilla recomputes it synchronously on every grid change)
@@ -552,13 +647,18 @@ fn one(line: &str) -> Value {
                     continue;
                 }
                 "TICK" => {
-                    player.time.fetch_add(k[0].as_i64().unwrap(), std::sync::atomic::Ordering::Relaxed);
+                    player
+                        .time
+                        .fetch_add(k[0].as_i64().unwrap(), std::sync::atomic::Ordering::Relaxed);
                     continue;
                 }
                 _ => {}
             }
             if k[2].as_str() == Some("SELECT") {
-                handler.set_selected_bundle_item_index(k[0].as_i64().unwrap() as i32, k[1].as_i64().unwrap() as i32);
+                handler.set_selected_bundle_item_index(
+                    k[0].as_i64().unwrap() as i32,
+                    k[1].as_i64().unwrap() as i32,
+                );
                 continue;
             }
             handler.on_slot_click(
@@ -571,8 +671,18 @@ fn one(line: &str) -> Value {
                 handler.send_content_updates();
             }
         }
-        let m: serde_json::Map<String, Value> = handler.get_behaviour().slots.iter().enumerate().filter(|(_, s)| !s.get_cloned_stack().is_empty()).map(|(n, s)| (n.to_string(), cview(&s.get_cloned_stack()))).collect();
-        let i: serde_json::Map<String, Value> = (0..=40usize).filter(|n| !inv.get_stack(*n).is_empty()).map(|n| (n.to_string(), cview(&inv.get_stack(n)))).collect();
+        let m: serde_json::Map<String, Value> = handler
+            .get_behaviour()
+            .slots
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| !s.get_cloned_stack().is_empty())
+            .map(|(n, s)| (n.to_string(), cview(&s.get_cloned_stack())))
+            .collect();
+        let i: serde_json::Map<String, Value> = (0..=40usize)
+            .filter(|n| !inv.get_stack(*n).is_empty())
+            .map(|n| (n.to_string(), cview(&inv.get_stack(n))))
+            .collect();
         let cur = cview(&handler.get_behaviour().cursor_stack.lock().unwrap());
         let d: Vec<Value> = player.dropped.lock().unwrap().iter().map(cview).collect();
         let mut r = json!({"m": m, "i": i, "c": cur, "d": d});
@@ -600,9 +710,19 @@ fn one(line: &str) -> Value {
             let h = any.downcast_ref::<pumpkin_inventory::merchant::merchant_screen_handler::MerchantScreenHandler>().unwrap();
             x.insert("trades".into(), json!(m.trades));
             x.insert("vxp".into(), json!(m.xp));
-            x.insert("uses".into(), json!(h.offers().iter().map(|o| o.uses).collect::<Vec<_>>()));
+            x.insert(
+                "uses".into(),
+                json!(h.offers().iter().map(|o| o.uses).collect::<Vec<_>>()),
+            );
             x.insert("tp".into(), json!(m.closed));
-            x.insert("tu".into(), json!(m.updated.last().map_or("none".to_string(), |b| b.to_string())));
+            x.insert(
+                "tu".into(),
+                json!(
+                    m.updated
+                        .last()
+                        .map_or("none".to_string(), |b| b.to_string())
+                ),
+            );
         }
         if craft {
             x.insert("craft".into(), json!(true));

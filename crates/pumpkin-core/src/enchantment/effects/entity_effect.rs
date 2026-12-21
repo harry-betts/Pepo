@@ -87,7 +87,9 @@ impl EnchantmentEntityEffectExt for EnchantmentEntityEffect {
             } => {
                 // vanilla `PlaySoundEffect`: the sound of the level (clamped into the list), a sampled volume and pitch
                 if let Some(sound) = sounds
-                    .get((enchantment_level.max(1) as usize - 1).min(sounds.len().saturating_sub(1)))
+                    .get(
+                        (enchantment_level.max(1) as usize - 1).min(sounds.len().saturating_sub(1)),
+                    )
                     .and_then(|name| pumpkin_data::sound::Sound::from_name(name))
                 {
                     let mut random = pumpkin_util::random::RandomGenerator::Xoroshiro(

@@ -266,7 +266,10 @@ impl ProjectileOwner {
             self.has_been_shot.store(shot, Relaxed);
         }
         if let Some(can_break) = nbt.get("can_break") {
-            *self.can_break.lock().unwrap_or_else(PoisonError::into_inner) = Some(can_break.clone());
+            *self
+                .can_break
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(can_break.clone());
         }
     }
 
@@ -277,7 +280,12 @@ impl ProjectileOwner {
                 "Owner" => self.owner.clear(),
                 "LeftOwner" => self.left_owner.store(false, Relaxed),
                 "HasBeenShot" => self.has_been_shot.store(false, Relaxed),
-                "can_break" => *self.can_break.lock().unwrap_or_else(PoisonError::into_inner) = None,
+                "can_break" => {
+                    *self
+                        .can_break
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner) = None;
+                }
                 _ => {}
             }
         }

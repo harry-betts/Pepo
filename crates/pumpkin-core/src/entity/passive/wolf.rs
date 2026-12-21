@@ -82,13 +82,22 @@ fn wolf_armor_cracks(armor: &ItemStack) -> CrackinessLevel {
 /// `pale` is the priority 0 fallback. No biome matches two variants, so the pick is deterministic.
 fn wolf_variant_for_biome(biome_name: &str) -> WolfVariant {
     let bare = biome_name.strip_prefix("minecraft:").unwrap_or(biome_name);
-    if tag::WorldgenBiome::MINECRAFT_IS_JUNGLE.names().contains(&bare) {
+    if tag::WorldgenBiome::MINECRAFT_IS_JUNGLE
+        .names()
+        .contains(&bare)
+    {
         return WolfVariant::Rusty;
     }
-    if tag::WorldgenBiome::MINECRAFT_IS_SAVANNA.names().contains(&bare) {
+    if tag::WorldgenBiome::MINECRAFT_IS_SAVANNA
+        .names()
+        .contains(&bare)
+    {
         return WolfVariant::Spotted;
     }
-    if tag::WorldgenBiome::MINECRAFT_IS_BADLANDS.names().contains(&bare) {
+    if tag::WorldgenBiome::MINECRAFT_IS_BADLANDS
+        .names()
+        .contains(&bare)
+    {
         return WolfVariant::Striped;
     }
     match bare {
@@ -624,15 +633,15 @@ impl Mob for WolfEntity {
         group_data: Option<crate::entity::mob::spawn::SpawnGroupData>,
     ) -> Option<crate::entity::mob::spawn::SpawnGroupData> {
         use crate::entity::mob::spawn::SpawnGroupData;
-        let (variant, group_size) = match group_data {
-            Some(SpawnGroupData::WolfPack {
-                variant,
-                group_size,
-            }) => (variant, group_size),
-            _ => {
-                let biome = world.get_biome(&self.get_entity().block_pos.load());
-                (wolf_variant_for_biome(biome.registry_id), 0)
-            }
+        let (variant, group_size) = if let Some(SpawnGroupData::WolfPack {
+            variant,
+            group_size,
+        }) = group_data
+        {
+            (variant, group_size)
+        } else {
+            let biome = world.get_biome(&self.get_entity().block_pos.load());
+            (wolf_variant_for_biome(biome.registry_id), 0)
         };
         self.set_variant(variant);
         let sound_variants = WolfSoundVariant::ALL;
@@ -660,10 +669,9 @@ impl Mob for WolfEntity {
             entity.set_synced_data(pumpkin_data::tracked_data::wolf::BABY_ID, true);
         }
         // Vanilla defaults (red collar, classic sound variant): only sent once they change.
-        entity.synched_data.define(
-            pumpkin_data::tracked_data::wolf::COLLAR_COLOR,
-            VarInt(14),
-        );
+        entity
+            .synched_data
+            .define(pumpkin_data::tracked_data::wolf::COLLAR_COLOR, VarInt(14));
         entity.synched_data.define(
             pumpkin_data::tracked_data::wolf::DATA_SOUND_VARIANT_ID,
             VarInt(WolfSoundVariant::Classic as i32),

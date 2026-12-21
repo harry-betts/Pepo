@@ -327,7 +327,7 @@ impl crate::generation::height_limit::HeightLimitView for TestGridCache {
     fn height(&self) -> u16 {
         self.chunks[&self.center_pos].height()
     }
-    fn bottom_y(&self) -> i8 {
+    fn bottom_y(&self) -> i16 {
         self.chunks[&self.center_pos].bottom_y()
     }
 }

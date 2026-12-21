@@ -320,15 +320,14 @@ mod tests {
         let mut map = ItemStack::new(1, &Item::FILLED_MAP);
         map.patch
             .push((DataComponent::MapId, Some(MapIdImpl { id: 1 }.to_dyn())));
+        #[expect(
+            deprecated,
+            reason = "this crate has no use for the translation macros"
+        )]
+        let name = pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[]);
         map.patch.push((
             DataComponent::ItemName,
-            Some(
-                ItemNameImpl {
-                    name: pumpkin_util::text::TextComponent::translate("filled_map.mansion", &[])
-                        .into(),
-                }
-                .to_dyn(),
-            ),
+            Some(ItemNameImpl { name: name.into() }.to_dyn()),
         ));
 
         for output in [dyed, stew, map] {

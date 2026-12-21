@@ -182,9 +182,12 @@ async fn execute_method(
                         whitelist_guard
                             .whitelist
                             .push(WhitelistEntry::new(uuid, name));
-                        server.management_hub.broadcast_player_added_to_allowlist(
-                            &PlayerDto::new(Some(uuid), p.name.clone()),
-                        );
+                        server
+                            .management_hub
+                            .broadcast_player_added_to_allowlist(&PlayerDto::new(
+                                Some(uuid),
+                                p.name.clone(),
+                            ));
                     }
                 }
                 whitelist_guard.save();
@@ -313,18 +316,16 @@ async fn execute_method(
                     );
                     ban_guard.banned_players.retain(|b| b.uuid != uuid);
                     ban_guard.banned_players.push(entry);
-                    server
-                        .management_hub
-                        .broadcast_player_banned(&UserBanDto {
-                            player: PlayerDto::new(Some(uuid), ban.player.name.clone()),
-                            reason: ban.reason.clone(),
-                            source: Some(
-                                ban.source
-                                    .clone()
-                                    .unwrap_or_else(|| "Management server".to_string()),
-                            ),
-                            expires: ban.expires.clone(),
-                        });
+                    server.management_hub.broadcast_player_banned(&UserBanDto {
+                        player: PlayerDto::new(Some(uuid), ban.player.name.clone()),
+                        reason: ban.reason.clone(),
+                        source: Some(
+                            ban.source
+                                .clone()
+                                .unwrap_or_else(|| "Management server".to_string()),
+                        ),
+                        expires: ban.expires.clone(),
+                    });
 
                     for player in server.get_all_players() {
                         if player.gameprofile.id == uuid {

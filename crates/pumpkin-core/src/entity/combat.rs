@@ -115,6 +115,7 @@ pub fn can_smash_attack(attacker: &LivingEntity) -> bool {
 }
 
 /// Vanilla `MaceItem.getAttackDamageBonus`, before the enchantment part.
+#[must_use]
 pub fn mace_smash_damage_bonus(fall_distance: f64) -> f64 {
     if fall_distance <= 3.0 {
         4.0 * fall_distance
@@ -220,7 +221,9 @@ fn mace_smash_can_knockback(
 
 /// Scales a knockback `strength` by a living entity's knockback resistance,
 /// mirroring vanilla `LivingEntity.knockback`: `strength *= 1.0 - resistance`.
+///
 /// A resistance of 1.0 (iron golem, warden, ...) cancels the knockback entirely.
+#[must_use]
 pub fn knockback_after_resistance(strength: f64, resistance: f64) -> f64 {
     strength * (1.0 - resistance)
 }
@@ -374,7 +377,7 @@ pub fn scale_damage_for_difficulty(mut damage: f32, difficulty: pumpkin_util::Di
 
 /// Vanilla `DamageSource.scalesWithDifficulty`.
 #[must_use]
-pub fn damage_scales_with_difficulty(
+pub const fn damage_scales_with_difficulty(
     scaling: &pumpkin_data::damage::DamageScaling,
     causing_is_living_non_player: bool,
 ) -> bool {
@@ -423,25 +426,27 @@ impl FallLocation {
     ) -> Option<Self> {
         if let Some(pos) = living.climbing_pos.load() {
             let block = world.get_block(&pos);
-            return Some(if block == &pumpkin_data::Block::LADDER
-                || block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_TRAPDOORS)
-            {
-                Self::Ladder
-            } else if block == &pumpkin_data::Block::VINE {
-                Self::Vines
-            } else if block == &pumpkin_data::Block::WEEPING_VINES
-                || block == &pumpkin_data::Block::WEEPING_VINES_PLANT
-            {
-                Self::WeepingVines
-            } else if block == &pumpkin_data::Block::TWISTING_VINES
-                || block == &pumpkin_data::Block::TWISTING_VINES_PLANT
-            {
-                Self::TwistingVines
-            } else if block == &pumpkin_data::Block::SCAFFOLDING {
-                Self::Scaffolding
-            } else {
-                Self::OtherClimbable
-            });
+            return Some(
+                if block == &pumpkin_data::Block::LADDER
+                    || block.has_tag(&pumpkin_data::tag::Block::MINECRAFT_TRAPDOORS)
+                {
+                    Self::Ladder
+                } else if block == &pumpkin_data::Block::VINE {
+                    Self::Vines
+                } else if block == &pumpkin_data::Block::WEEPING_VINES
+                    || block == &pumpkin_data::Block::WEEPING_VINES_PLANT
+                {
+                    Self::WeepingVines
+                } else if block == &pumpkin_data::Block::TWISTING_VINES
+                    || block == &pumpkin_data::Block::TWISTING_VINES_PLANT
+                {
+                    Self::TwistingVines
+                } else if block == &pumpkin_data::Block::SCAFFOLDING {
+                    Self::Scaffolding
+                } else {
+                    Self::OtherClimbable
+                },
+            );
         }
         living.entity.is_in_water().then_some(Self::Water)
     }

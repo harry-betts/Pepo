@@ -1,14 +1,16 @@
-//! Vanilla `StructureTemplate.placeInWorld` shape pass (`StructurePlaceSettings.knownShape == false`): once the template
-//! blocks are placed, every placed block recomputes its connection state from its final neighbours
-//! (`Block.updateFromNeighbourShapes`: fences, walls, glass panes / iron bars, stairs). Neighbours outside the chunk being
+//! Vanilla `StructureTemplate.placeInWorld` shape pass (`StructurePlaceSettings.knownShape == false`).
+//!
+//! Once the template blocks are placed, every placed block recomputes its connection state from its final neighbours (`Block.updateFromNeighbourShapes`: fences, walls, glass panes / iron bars, stairs).
+//!
+//! Neighbours outside the chunk being
 //! generated cannot be read, so a side that faces one keeps the state the template saved.
 use std::collections::HashSet;
 
 use pumpkin_data::block_properties::{
-    DoubleBlockHalf, EastWall, HorizontalFacing, NorthWall, OakFenceGateLikeProperties as Gate,
-    OakDoorLikeProperties as Door, OakFenceLikeProperties as FenceLike, SnowBrickWallLikeProperties as Wall,
-    SouthWall,
-    StairsShape, WestWall, WhiteWoolStairsLikeProperties as Stairs,
+    DoubleBlockHalf, EastWall, HorizontalFacing, NorthWall, OakDoorLikeProperties as Door,
+    OakFenceGateLikeProperties as Gate, OakFenceLikeProperties as FenceLike,
+    SnowBrickWallLikeProperties as Wall, SouthWall, StairsShape, WestWall,
+    WhiteWoolStairsLikeProperties as Stairs,
 };
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::{Block, BlockDirection, BlockState, BlockStateId};
@@ -35,7 +37,7 @@ fn is_exception_for_connection(block: &Block) -> bool {
         || block.has_tag(&tag::Block::MINECRAFT_SHULKER_BOXES)
 }
 
-fn dir(facing: HorizontalFacing) -> BlockDirection {
+const fn dir(facing: HorizontalFacing) -> BlockDirection {
     BlockDirection::from_cardinal_direction(facing)
 }
 
@@ -83,7 +85,7 @@ impl ShapeLevel for RegionLevel<'_> {
 
 type Reader<'a> = &'a dyn ShapeLevel;
 
-fn set_side(props: &mut FenceLike, side: HorizontalFacing, value: bool) {
+const fn set_side(props: &mut FenceLike, side: HorizontalFacing, value: bool) {
     match side {
         HorizontalFacing::North => props.north = value,
         HorizontalFacing::South => props.south = value,
@@ -98,7 +100,10 @@ fn fence_connects(from: &Block, to: &Block, to_state: &BlockState, side: Horizon
             == to.has_tag(&tag::Block::MINECRAFT_WOODEN_FENCES));
     let gate = to.has_tag(&tag::Block::MINECRAFT_FENCE_GATES) && {
         let gate_props = Gate::from_state_id(to_state.id);
-        let gate_axis_x = matches!(gate_props.facing, HorizontalFacing::East | HorizontalFacing::West);
+        let gate_axis_x = matches!(
+            gate_props.facing,
+            HorizontalFacing::East | HorizontalFacing::West
+        );
         let side_axis_x = matches!(side, HorizontalFacing::East | HorizontalFacing::West);
         // the gate must face along the other axis than the connection
         gate_axis_x != side_axis_x
@@ -148,6 +153,10 @@ enum WallShape {
     Tall,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 fn wall_side(props: &Wall, side: HorizontalFacing) -> WallShape {
     let none = match side {
         HorizontalFacing::North => props.north == NorthWall::None,
@@ -164,10 +173,14 @@ fn wall_side(props: &Wall, side: HorizontalFacing) -> WallShape {
         HorizontalFacing::East => props.east == EastWall::Tall,
         HorizontalFacing::West => props.west == WestWall::Tall,
     };
-    if tall { WallShape::Tall } else { WallShape::Low }
+    if tall {
+        WallShape::Tall
+    } else {
+        WallShape::Low
+    }
 }
 
-fn set_wall_side(props: &mut Wall, side: HorizontalFacing, shape: WallShape) {
+const fn set_wall_side(props: &mut Wall, side: HorizontalFacing, shape: WallShape) {
     match side {
         HorizontalFacing::North => {
             props.north = match shape {
@@ -200,7 +213,12 @@ fn set_wall_side(props: &mut Wall, side: HorizontalFacing, shape: WallShape) {
     }
 }
 
-fn wall_connects(block: &Block, side: HorizontalFacing, other_block: &Block, other: &BlockState) -> bool {
+fn wall_connects(
+    block: &Block,
+    side: HorizontalFacing,
+    other_block: &Block,
+    other: &BlockState,
+) -> bool {
     let not_exception = !is_exception_for_connection(other_block);
     let mut connected = other_block == block
         || (not_exception
@@ -211,7 +229,8 @@ fn wall_connects(block: &Block, side: HorizontalFacing, other_block: &Block, oth
         || other_block.has_tag(&tag::Block::C_GLASS_PANES);
     if !connected && other_block.has_tag(&tag::Block::MINECRAFT_FENCE_GATES) {
         let gate = Gate::from_state_id(other.id);
-        if gate.facing == side.rotate_clockwise() || gate.facing == side.rotate_counter_clockwise() {
+        if gate.facing == side.rotate_clockwise() || gate.facing == side.rotate_counter_clockwise()
+        {
             connected = true;
         }
     }
@@ -259,7 +278,11 @@ fn update_wall(reader: Reader<'_>, pos: Vector3<i32>, id: BlockStateId) -> Block
                 }
                 _ => false,
             };
-            if raise { WallShape::Tall } else { WallShape::Low }
+            if raise {
+                WallShape::Tall
+            } else {
+                WallShape::Low
+            }
         } else {
             WallShape::None
         };
@@ -309,6 +332,10 @@ fn stairs_at(reader: Reader<'_>, p: Vector3<i32>) -> Option<Stairs> {
 }
 
 /// `StairBlock.getStairsShape`. `None` when a neighbour it needs is outside the readable area.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 fn stairs_shape(reader: Reader<'_>, pos: Vector3<i32>, state: &Stairs) -> Option<StairsShape> {
     let same_axis = |a: HorizontalFacing, b: HorizontalFacing| {
         matches!(a, HorizontalFacing::East | HorizontalFacing::West)
@@ -358,7 +385,9 @@ fn updated_state(level: Reader<'_>, pos: Vector3<i32>) -> Option<BlockStateId> {
         update_fence(level, pos, id)
     } else if block.has_tag(&tag::Block::MINECRAFT_WALLS) {
         update_wall(level, pos, id)
-    } else if block.has_tag(&tag::Block::C_GLASS_PANES) || block.has_tag(&tag::Block::MINECRAFT_BARS) {
+    } else if block.has_tag(&tag::Block::C_GLASS_PANES)
+        || block.has_tag(&tag::Block::MINECRAFT_BARS)
+    {
         update_pane(level, pos, id)
     } else if block.has_tag(&tag::Block::MINECRAFT_DOORS) {
         // `DoorBlock.updateShape`: each half copies facing / open / hinge / powered from the other half
@@ -397,7 +426,14 @@ fn updated_state(level: Reader<'_>, pos: Vector3<i32>) -> Option<BlockStateId> {
 }
 
 fn run_pass(level: &mut dyn ShapeLevel, placed: &HashSet<(i32, i32, i32)>, with_edges: bool) {
-    const DIRS: [(i32, i32, i32); 6] = [(-1, 0, 0), (1, 0, 0), (0, 0, -1), (0, 0, 1), (0, -1, 0), (0, 1, 0)];
+    const DIRS: [(i32, i32, i32); 6] = [
+        (-1, 0, 0),
+        (1, 0, 0),
+        (0, 0, -1),
+        (0, 0, 1),
+        (0, -1, 0),
+        (0, 1, 0),
+    ];
     if with_edges {
         // vanilla `updateShapeAtEdge`: a neighbour of a placed block that the template did not place is updated too
         let mut edge: Vec<(i32, i32, i32)> = Vec::new();
@@ -429,6 +465,7 @@ fn run_pass(level: &mut dyn ShapeLevel, placed: &HashSet<(i32, i32, i32)>, with_
 }
 
 /// Runs the shape pass over `placed` (world positions inside `bounds`), lowest block first, inside one chunk.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn update_shapes_after_placement(
     chunk: &mut ProtoChunk,
     placed: &HashSet<(i32, i32, i32)>,
@@ -437,8 +474,11 @@ pub fn update_shapes_after_placement(
     run_pass(&mut ChunkLevel { chunk, bounds }, placed, false);
 }
 
-/// The same pass through the 3x3 generation region (vanilla `WorldGenRegion`): neighbours in the adjacent chunks are read, and
-/// the outside neighbours of the placed blocks are updated as well (`updateShapeAtEdge`).
+/// The same pass through the 3x3 generation region (vanilla `WorldGenRegion`).
+///
+/// Neighbours in the adjacent chunks are read, and the outside neighbours of the placed blocks are updated as well (`updateShapeAtEdge`).
+///
+#[expect(clippy::implicit_hasher, reason = "the sets are the default hasher's")]
 pub fn update_shapes_in_region(cache: &mut dyn GenerationCache, placed: &HashSet<(i32, i32, i32)>) {
     run_pass(&mut RegionLevel { cache }, placed, true);
 }

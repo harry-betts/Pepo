@@ -174,6 +174,9 @@ fn block_entities_survive_chunk_data_resume() {
     let world_gen = get_world_gen(seed, Dimension::OVERWORLD, false, Vec::new(), String::new());
 
     let mut proto = ProtoChunk::new(3, -2, &world_gen);
+    // the block entity must sit on a block that holds one, else the conversion drops it (vanilla removes the entity of
+    // a replaced block)
+    proto.set_block_state(49, 64, -31, pumpkin_data::Block::CHEST.default_state);
     let mut chest = NbtCompound::new();
     chest.put_string("id", "minecraft:chest".to_string());
     chest.put_int("x", 49);
@@ -227,12 +230,14 @@ fn heightmap_roundtrip_through_chunk_data_resume() {
     // a chunk saved before the carvers had finished is not resumed
     let mut early = Chunk::Proto(Box::new(ProtoChunk::new(cx, cz, &world_gen)));
     {
-        let Chunk::Proto(p) = &mut early else { unreachable!() };
+        let Chunk::Proto(p) = &mut early else {
+            unreachable!()
+        };
         p.step_to_biomes(generator);
         p.set_structure_starts(generator);
         p.set_structure_references(generator);
         p.step_to_noise(generator);
-    }
+    };
     early.upgrade_to_level_chunk(&Dimension::OVERWORLD, &LightingEngineConfig::Default);
     let Chunk::Level(early_data) = early else {
         unreachable!()
@@ -257,9 +262,7 @@ fn heightmap_roundtrip_through_chunk_data_resume() {
     let top = bottom + proto.height() as i32;
     let before: Vec<_> = (0..16i32)
         .flat_map(|z| (0..16i32).map(move |x| (x, z)))
-        .flat_map(|(x, z)| {
-            (bottom..top).map(move |y| Vector3::new(cx * 16 + x, y, cz * 16 + z))
-        })
+        .flat_map(|(x, z)| (bottom..top).map(move |y| Vector3::new(cx * 16 + x, y, cz * 16 + z)))
         .map(|p| proto.get_block_state(&p))
         .collect();
 
@@ -290,10 +293,11 @@ fn heightmap_roundtrip_through_chunk_data_resume() {
 
     let after: Vec<_> = (0..16i32)
         .flat_map(|z| (0..16i32).map(move |x| (x, z)))
-        .flat_map(|(x, z)| {
-            (bottom..top).map(move |y| Vector3::new(cx * 16 + x, y, cz * 16 + z))
-        })
+        .flat_map(|(x, z)| (bottom..top).map(move |y| Vector3::new(cx * 16 + x, y, cz * 16 + z)))
         .map(|p| resumed.get_block_state(&p))
         .collect();
-    assert!(before == after, "resumed chunk differs from the chunk that was saved");
+    assert!(
+        before == after,
+        "resumed chunk differs from the chunk that was saved"
+    );
 }

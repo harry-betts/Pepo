@@ -1,3 +1,4 @@
+use crate::generation::proto_chunk::schedule_placed_fluid;
 use pumpkin_data::{BlockDirection, BlockState};
 use pumpkin_util::{math::position::BlockPos, random::RandomGenerator};
 
@@ -132,6 +133,7 @@ impl SpringFeatureFeature {
         }
         if valid == self.rock_count && air == self.hole_count {
             chunk.set_block_state(&pos.0, self.state);
+            schedule_placed_fluid(chunk, &pos.0, self.state.id);
             return true;
         }
         false

@@ -15,8 +15,9 @@ use crate::generation::noise::router::surface_height_sampler::{
 };
 use crate::generation::surface::rule::try_apply_material_rule;
 use crate::generation::surface::terrain::SurfaceTerrainBuilder;
-use crate::generation::surface::{MaterialRuleContext, steep_material_condition};
+use crate::generation::surface::{MaterialRuleContext, steep_from_heights};
 use crate::generation::{biome_coords, section_coords};
+use pumpkin_data::BlockStateId;
 use pumpkin_data::block_state::BlockState;
 use pumpkin_data::carver::{CarverAdditionalConfig, CarverConfig};
 #[cfg(test)]
@@ -24,7 +25,6 @@ use pumpkin_data::dimension::Dimension;
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::material_rule::MaterialRule;
 use pumpkin_data::tag::{self, Taggable};
-use pumpkin_data::BlockStateId;
 use pumpkin_util::math::vector2::Vector2;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::{RandomGenerator, RandomImpl};
@@ -55,7 +55,7 @@ impl CarverBlockIds {
 }
 
 pub struct CarvingContext<'a> {
-    pub min_y: i8,
+    pub min_y: i16,
     pub height: u16,
     pub random_config: &'a GlobalRandomConfig,
     pub surface_noise: &'a DoublePerlinNoiseSampler,
@@ -63,6 +63,8 @@ pub struct CarvingContext<'a> {
     pub terrain_builder: &'a SurfaceTerrainBuilder,
     pub sea_level: i32,
     pub default_block: &'static BlockState,
+    /// The chunk's surface heights before carving: vanilla takes the `steep` gradient from the uncarved noise column.
+    pub uncarved_heights: [i16; crate::chunk::CHUNK_AREA],
     pub default_fluid: &'static BlockState,
     pub surface_rule: &'a MaterialRule,
     pub surface_height_sampler: SurfaceHeightEstimateSampler<'a>,
@@ -79,6 +81,10 @@ pub struct CarveRun<'a, 'b> {
 }
 
 impl CarvingContext<'_> {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments are the ones the vanilla method takes"
+    )]
     pub fn top_material(
         &mut self,
         chunk: &mut ProtoChunk,
@@ -100,6 +106,19 @@ impl CarvingContext<'_> {
             self.secondary_noise,
             self.sea_level,
         );
+        context.surface_level = self
+            .biome_source
+            .and_then(|generator| generator.surface_rule_level.as_ref())
+            .map(|level| {
+                SurfaceHeightEstimateSampler::generate(
+                    level,
+                    &crate::generation::noise::router::surface_height_sampler::SurfaceHeightSamplerBuilderOptions::new(
+                        i32::from(self.min_y),
+                        i32::from(self.min_y) + i32::from(self.height),
+                        8,
+                    ),
+                )
+            });
         context.init_horizontal(x, z);
         context.set_steep_material_condition(steep);
         context.init_vertical(1, stone_depth_below, y, fluid_height);
@@ -217,7 +236,7 @@ pub trait Carver {
         random: &mut RandomGenerator,
         chunk_pos: &Vector2<i32>,
         carver_chunk_pos: &Vector2<i32>,
-        min_gen_y: i8,
+        min_gen_y: i16,
         gen_depth: u16,
         sea_level: i32,
         legacy_random_source: bool,
@@ -266,13 +285,15 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
 
             let carvers = generator.uniform_carvers.unwrap_or_else(|| {
                 multi_noise_sampler.as_mut().map_or(&[][..], |sampler| {
-                    supplier
-                        .biome(
-                            biome_coords::from_block(section_coords::section_to_block(carver_x)),
-                            0,
-                            biome_coords::from_block(section_coords::section_to_block(carver_z)),
-                            sampler,
-                        )
+                    let biome = supplier.biome(
+                        biome_coords::from_block(section_coords::section_to_block(carver_x)),
+                        0,
+                        biome_coords::from_block(section_coords::section_to_block(carver_z)),
+                        sampler,
+                    );
+                    // the registry entry, which a data pack may have replaced
+                    pumpkin_data::chunk::Biome::from_id(biome.id)
+                        .unwrap_or(biome)
                         .carvers
                 })
             });
@@ -354,7 +375,7 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
         );
 
         let mut context = CarvingContext {
-            min_y: generator.dimension.min_y as i8,
+            min_y: generator.dimension.min_y as i16,
             height: generator.dimension.logical_height as u16,
             random_config: &generator.random_config,
             surface_noise: &generator.terrain_cache.surface_noise,
@@ -362,6 +383,7 @@ pub fn carve(chunk: &mut ProtoChunk, generator: &VanillaGenerator) {
             terrain_builder: &generator.terrain_cache.terrain_builder,
             sea_level: generator.settings.sea_level,
             default_block: generator.settings.default_block,
+            uncarved_heights: [0; crate::chunk::CHUNK_AREA],
             default_fluid: generator.settings.default_fluid,
             surface_rule: generator.surface_rule,
             surface_height_sampler,
@@ -400,10 +422,12 @@ fn apply_carving_mask_filtered(
     let chunk_x = run.chunk.x;
     let chunk_z = run.chunk.z;
     let top_of_world = run.chunk.bottom_y() as i32 + run.chunk.height() as i32 - 1;
+    run.ctx.uncarved_heights = run.chunk.flat_surface_height_map;
 
     // vanilla walks the whole noise column top down in one pass, so depths count the cells that are carved away in it:
     // snapshot every masked column before its first run is carved
-    let mut columns: rustc_hash::FxHashMap<(usize, usize), std::sync::Arc<[u8]>> = rustc_hash::FxHashMap::default();
+    let mut columns: rustc_hash::FxHashMap<(usize, usize), std::sync::Arc<[u8]>> =
+        rustc_hash::FxHashMap::default();
     mask.visit(|x, z, bottom_y, top_y| {
         let world_x = (chunk_x << 4) + x as i32;
         let world_z = (chunk_z << 4) + z as i32;
@@ -413,7 +437,10 @@ fn apply_carving_mask_filtered(
                 let min_y = run.chunk.bottom_y() as i32;
                 (min_y..=top_of_world)
                     .map(|y| {
-                        let b = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(world_x, y, world_z)));
+                        let b = BlockState::from_id(
+                            run.chunk
+                                .get_block_state(&Vector3::new(world_x, y, world_z)),
+                        );
                         if b.is_air() {
                             0
                         } else if b.is_liquid() {
@@ -448,6 +475,10 @@ struct ColumnCarve {
 
 impl ColumnCarve {
     /// State just above `top_y`, before anything at or below it is carved.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature matches its siblings"
+    )]
     fn below(
         run: &CarveRun,
         x: i32,
@@ -464,13 +495,17 @@ impl ColumnCarve {
             top_carved: false,
         };
         for y in top_y + 1..=top_of_world {
-            let (air, liquid) = if let Some(pre) = &pre {
-                let kind = pre[(y - min_y) as usize];
-                (kind == 0, kind == 1)
-            } else {
-                let block = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(x, y, z)));
-                (block.is_air(), block.is_liquid())
-            };
+            let (air, liquid) = pre.as_ref().map_or_else(
+                || {
+                    let block =
+                        BlockState::from_id(run.chunk.get_block_state(&Vector3::new(x, y, z)));
+                    (block.is_air(), block.is_liquid())
+                },
+                |pre| {
+                    let kind = pre[(y - min_y) as usize];
+                    (kind == 0, kind == 1)
+                },
+            );
             if air {
                 break;
             }
@@ -517,10 +552,11 @@ impl ColumnCarve {
                 let not_solid = if let Some(pre) = &self.pre {
                     pre[(y - stone_depth_below - min_y) as usize] != 2
                 } else {
-                    let below = BlockState::from_id(
-                        run.chunk
-                            .get_block_state(&Vector3::new(x, y - stone_depth_below, z)),
-                    );
+                    let below = BlockState::from_id(run.chunk.get_block_state(&Vector3::new(
+                        x,
+                        y - stone_depth_below,
+                        z,
+                    )));
                     below.is_air() || below.is_liquid()
                 };
                 if not_solid {
@@ -528,8 +564,23 @@ impl ColumnCarve {
                 }
                 stone_depth_below += 1;
             }
-            let steep = steep_material_condition(run.chunk, x, z);
-            let top = run.ctx.top_material(run.chunk, x, y, z, stone_depth_below, self.fluid_height, steep);
+            let steep = steep_from_heights(
+                |x, z| {
+                    let index = ProtoChunk::local_position_to_height_map_index(x, z);
+                    i32::from(run.ctx.uncarved_heights[index]) + 1
+                },
+                x,
+                z,
+            );
+            let top = run.ctx.top_material(
+                run.chunk,
+                x,
+                y,
+                z,
+                stone_depth_below,
+                self.fluid_height,
+                steep,
+            );
             if let Some(top_material) = top {
                 run.chunk.set_block_state(x, y, z, top_material);
                 schedule_fluid_tick_for_state(run.chunk, x, y, z, top_material);
@@ -573,6 +624,9 @@ fn overworld_carve_state(
         result
             .state
             .map(|state| (state, result.should_schedule_fluid_update))
+    } else if y < run.ctx.sea_level.min(-54) {
+        // vanilla's fluid picker (also without aquifers, as in the `caves` settings): lava at the bottom
+        Some((run.ids.lava, false))
     } else if y < run.ctx.sea_level {
         Some((run.ctx.default_fluid, false))
     } else {
@@ -640,7 +694,7 @@ fn with_carve_run_options<F>(
         )
     });
     let mut context = CarvingContext {
-        min_y: generator.dimension.min_y as i8,
+        min_y: generator.dimension.min_y as i16,
         height: generator.dimension.logical_height as u16,
         random_config: &generator.random_config,
         surface_noise: &generator.terrain_cache.surface_noise,
@@ -648,6 +702,7 @@ fn with_carve_run_options<F>(
         terrain_builder: &generator.terrain_cache.terrain_builder,
         sea_level: generator.settings.sea_level,
         default_block: generator.settings.default_block,
+        uncarved_heights: [0; crate::chunk::CHUNK_AREA],
         default_fluid: generator.settings.default_fluid,
         surface_rule: surface_rule.unwrap_or(generator.surface_rule),
         surface_height_sampler,
@@ -667,6 +722,7 @@ fn with_carve_run_options<F>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::generation::surface::steep_material_condition;
     use pumpkin_data::Block;
     use pumpkin_data::material_rule::{
         BlockMaterialRule, ConditionMaterialRule, MaterialCondition, SequenceMaterialRule,
@@ -712,8 +768,10 @@ mod tests {
     ) -> BlockStateId {
         let (x, z) = (4, 5);
         run.chunk.set_block_state(x, 71, z, above);
-        run.chunk.set_block_state(x, 72, z, Block::AIR.default_state);
-        run.chunk.set_block_state(x, 70, z, Block::STONE.default_state);
+        run.chunk
+            .set_block_state(x, 72, z, Block::AIR.default_state);
+        run.chunk
+            .set_block_state(x, 70, z, Block::STONE.default_state);
         run.chunk.set_block_state(x, 69, z, below);
         let mut column = ColumnCarve::below(run, x, 70, z, 100, None);
         column.visit(run, x, 70, z, carve);

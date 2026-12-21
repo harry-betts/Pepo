@@ -225,7 +225,10 @@ impl EntityBase for FireballEntity {
         nbt.put_double("acceleration_power", self.get_acceleration_power());
         crate::entity::projectile::write_item_key(
             nbt,
-            &self.item_stack.read().unwrap_or_else(std::sync::PoisonError::into_inner),
+            &self
+                .item_stack
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
         );
         // vanilla `LargeFireball`: `putByte("ExplosionPower", (byte) explosionPower)`
         nbt.put_byte("ExplosionPower", self.get_explosion_power() as i8);

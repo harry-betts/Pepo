@@ -3,8 +3,8 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
-use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::damage::DamageType;
+use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::tag::Taggable;
 use pumpkin_data::{
@@ -70,7 +70,7 @@ impl CreeperEntity {
             data.define(pumpkin_data::tracked_data::creeper::CHARGED, false);
             data.define(pumpkin_data::tracked_data::creeper::IS_IGNITED, false);
             data.define(pumpkin_data::tracked_data::creeper::FUSE_ID, VarInt(-1));
-        }
+        };
         let mob_weak: Weak<dyn Mob> = {
             let mob_arc: Arc<dyn Mob> = mob_arc.clone();
             Arc::downgrade(&mob_arc)
@@ -213,7 +213,9 @@ impl CreeperEntity {
                 let victim_entity = victim.get_entity();
                 if victim_entity.entity_id == entity.entity_id
                     || already_dead.contains(&victim_entity.entity_id)
-                    || !victim.get_living_entity().is_some_and(|l| l.health.load() <= 0.0)
+                    || !victim
+                        .get_living_entity()
+                        .is_some_and(|l| l.health.load() <= 0.0)
                 {
                     continue;
                 }
@@ -404,10 +406,10 @@ impl Mob for CreeperEntity {
         self.ignited.store(true, Ordering::Relaxed);
         entity.set_synced_data(pumpkin_data::tracked_data::creeper::IS_IGNITED, true);
 
-        if !item_stack.is_damageable() {
-            item_stack.decrement_unless_creative(player.gamemode.load(), 1);
-        } else {
+        if item_stack.is_damageable() {
             let _ = player.damage_item_stack(item_stack, 1);
+        } else {
+            item_stack.decrement_unless_creative(player.gamemode.load(), 1);
         }
 
         true

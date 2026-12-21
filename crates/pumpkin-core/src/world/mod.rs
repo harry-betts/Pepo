@@ -36,6 +36,7 @@ pub mod generation_cache;
 pub mod loot;
 pub mod map;
 mod neighbor_updater;
+pub mod patrol_spawner;
 pub mod phantom_spawner;
 pub mod poi_scan;
 pub mod portal;
@@ -45,10 +46,9 @@ pub mod raid;
 pub mod random_sequences;
 pub mod stopwatches;
 pub mod time;
-pub mod waypoint;
 pub mod village_siege;
-pub mod patrol_spawner;
 pub mod wandering_trader_spawner;
+pub mod waypoint;
 pub mod world_random;
 
 use crate::block::RandomTickArgs;
@@ -297,6 +297,7 @@ pub struct World {
     natural_spawn_chunk_cache: std::sync::Mutex<NaturalSpawnChunkCache>,
     pub active_chunks: RwLock<Arc<FxHashSet<Vector2<i32>>>>,
     /// vanilla `Level.random` / `Level.randValue` (see `world_random`).
+    #[expect(clippy::struct_field_names, reason = "vanilla's `Level.random` stream")]
     world_random: std::sync::Mutex<world_random::WorldRandom>,
     pub(crate) navigation_change_sequence: std::sync::atomic::AtomicU64,
     /// Entities spawned by ticking entities, with their sequential order.
@@ -453,6 +454,10 @@ impl World {
 
     /// Like [`Self::load`], with the server-wide scoreboard shared between the dimensions.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn load_with_scoreboard(
         level: Arc<Level>,
         level_info: Arc<ArcSwap<LevelData>>,
@@ -483,11 +488,12 @@ impl World {
         let poi_chunk_receiver = level.chunk_listener.add_global_chunk_listener();
         // vanilla `ServerLevel` creates the fight when the dimension TYPE has `has_ender_dragon_fight` (the built-in
         // `the_end` type, or a data-pack type with the flag)
-        let dragon_fight = dimension.has_ender_dragon_fight
-            .then(|| std::sync::Mutex::new(dragon_fight::DragonFight::new_with_seed(
+        let dragon_fight = dimension.has_ender_dragon_fight.then(|| {
+            std::sync::Mutex::new(dragon_fight::DragonFight::new_with_seed(
                 level.seed.0,
                 pumpkin_util::math::position::BlockPos::new(0, 0, 0),
-            )));
+            ))
+        });
 
         let custom_data_path = level
             .level_folder
@@ -591,7 +597,7 @@ impl World {
                 data.rain_time = info.rain_time;
                 data.thundering = info.thundering;
                 data.thunder_time = info.thunder_time;
-            }
+            };
             let mut weather = world
                 .weather
                 .lock()
@@ -794,6 +800,10 @@ impl World {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn update_active_chunks(&self) {
         let sim_dist = self.server.upgrade().map_or(10, |s| {
             s.advanced_config.networking.java.simulation_distance.get()
@@ -1238,10 +1248,7 @@ impl World {
 
     /// Vanilla `ServerPlayer.onEffectAdded/onEffectsRemoved` send the effect packet to the player's own connection only; other
     /// entities' effects go to everyone tracking them.
-    fn send_mob_effect_packet<
-        J: ClientPacket + Sync,
-        B: BClientPacket + Sync,
-    >(
+    fn send_mob_effect_packet<J: ClientPacket + Sync, B: BClientPacket + Sync>(
         &self,
         entity: &Entity,
         je_packet: &J,
@@ -1719,7 +1726,8 @@ impl World {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .session_id;
 
-        let link = crate::net::chat::SignedMessageLink::new(index, sender.gameprofile.id, session_id);
+        let link =
+            crate::net::chat::SignedMessageLink::new(index, sender.gameprofile.id, session_id);
         let signed_body = crate::net::chat::SignedMessageBody::new(
             chat_message.message.to_string(),
             chat_message.timestamp,
@@ -1971,7 +1979,10 @@ impl World {
         // encoding `/particle item` writes; `CParticle` converts it for older clients.
         let mut data = Vec::new();
         if ItemStackSerializer::from(stack.clone())
-            .write_template_with_version(&mut data, &pumpkin_util::version::JavaMinecraftVersion::V_26_4)
+            .write_template_with_version(
+                &mut data,
+                &pumpkin_util::version::JavaMinecraftVersion::V_26_4,
+            )
             .is_err()
         {
             return;
@@ -2042,7 +2053,8 @@ impl World {
         let radius_sq = radius * radius;
         let players = self.players.load();
         let recipients = players.iter().filter(|p| {
-            !except.contains(&p.gameprofile.id) && p.position().squared_distance_to_vec(position) < radius_sq
+            !except.contains(&p.gameprofile.id)
+                && p.position().squared_distance_to_vec(position) < radius_sq
         });
         let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
         Self::broadcast_java_grouped(packet, recipients_by_version);
@@ -2206,7 +2218,11 @@ impl World {
 
         let players = self.players.load();
         // Vanilla `PlayerList.broadcast`: true 3D distance, radius 16 (16 * volume above 1.0).
-        let radius = if volume > 1.0 { f64::from(volume) * 16.0 } else { 16.0 };
+        let radius = if volume > 1.0 {
+            f64::from(volume) * 16.0
+        } else {
+            16.0
+        };
         let radius_sq = radius * radius;
         let recipients = players.iter().filter(|p| {
             let center = p.get_entity().chunk_pos.load();
@@ -2289,7 +2305,11 @@ impl World {
             }
 
             let center = p.get_entity().chunk_pos.load();
-            let radius = if volume > 1.0 { f64::from(volume) * 16.0 } else { 16.0 };
+            let radius = if volume > 1.0 {
+                f64::from(volume) * 16.0
+            } else {
+                16.0
+            };
             is_within_chebyshev_distance(chunk_pos, center, audible_chunks)
                 && p.position().squared_distance_to_vec(position) < radius * radius
         });
@@ -2409,8 +2429,8 @@ impl World {
             for entity in self.entities.load().iter() {
                 if let Some(frame) = entity
                     .cast_any()
-                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>()
-                    && active_chunks.contains(&entity.get_entity().chunk_pos.load())
+                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>(
+                ) && active_chunks.contains(&entity.get_entity().chunk_pos.load())
                 {
                     frame.tracker_tick(server);
                 }
@@ -2431,7 +2451,7 @@ impl World {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .tick(locator_bar, &players);
-        }
+        };
         let player_elapsed = t_players.elapsed();
 
         let entities_to_tick = self.entities.load();
@@ -2455,7 +2475,11 @@ impl World {
                     return None;
                 }
                 // spawned by a player packet this tick: its first tick is the next one
-                if entity.get_entity().skip_next_tick.swap(false, Ordering::Relaxed) {
+                if entity
+                    .get_entity()
+                    .skip_next_tick
+                    .swap(false, Ordering::Relaxed)
+                {
                     return None;
                 }
                 Some((entity, entity_chunk))
@@ -2535,7 +2559,14 @@ impl World {
             if base.has_vehicle() {
                 base.velocity.store(Vector3::default());
             }
+            let y_before_tick = base.pos.load().y;
             entity.tick(entity.as_ref(), server_ref);
+            // Vanilla projectiles move through `Entity.move`: the distance their position really changed by (after the
+            // hit clipped it) is their fall distance
+            if crate::entity::projectile::is_projectile(base.entity_type) {
+                let nudge = base.fall_nudge_y.swap(0.0);
+                base.count_fall_distance(base.pos.load().y - y_before_tick + nudge);
+            }
             // Vanilla runs `applyEffectsFromBlocks` (entityInside) every tick for these types; Pumpkin's own tick only
             // does so for items, orbs, TNT, falling blocks and living entities.
             if base.is_alive() && crate::entity::applies_block_effects_after_tick(base.entity_type)
@@ -2961,7 +2992,10 @@ impl World {
         }
         let (advance_time, advance_weather) = {
             let info = self.level_info.load();
-            (info.game_rules.advance_time, info.game_rules.advance_weather)
+            (
+                info.game_rules.advance_time,
+                info.game_rules.advance_weather,
+            )
         };
         if advance_time {
             let level_time = {
@@ -2989,7 +3023,6 @@ impl World {
         }
     }
 
-    #[expect(clippy::too_many_lines)]
     pub fn tick_chunks(self: &Arc<Self>) {
         const INHABITED_TIME_BATCH_SIZE: usize = 1024;
         let active_chunks = self
@@ -3170,14 +3203,14 @@ impl World {
         let (block, fluid) = self.get_block_and_fluid(pos);
         let state = self.get_block_state_id(pos);
         if world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-rt] {} {} {} {} random={:x}",
                 pos.0.x,
                 pos.0.y,
                 pos.0.z,
                 block.name,
                 self.world_random().random.state()
-            );
+            ));
         }
         if pumpkin_data::block_properties::has_random_ticks(state)
             && let Some(pumpkin_block) = self.block_registry.get_pumpkin_block(block.id)
@@ -3228,7 +3261,10 @@ impl World {
             let (chunk_x, chunk_z) = (pos.x * 16, pos.y * 16);
             if world_random::parity_trace() {
                 let st = self.world_random().random.state();
-                eprintln!("[parity-chunk] {} {} random={st:x}", pos.x, pos.y);
+                crate::trace_line(format_args!(
+                    "[parity-chunk] {} {} random={st:x}",
+                    pos.x, pos.y
+                ));
             }
             {
                 let mut wr = self.world_random();
@@ -3293,10 +3329,11 @@ impl World {
                     let y_base = min_y + (i as i32 * 16);
                     for _ in 0..speed {
                         let (x, y, z) = wr.block_random_pos(chunk_x, y_base, chunk_z, 15);
-                        let Some(state) = chunk
-                            .section
-                            .get_block_absolute_y((x & 15) as usize, y, (z & 15) as usize)
-                        else {
+                        let Some(state) = chunk.section.get_block_absolute_y(
+                            (x & 15) as usize,
+                            y,
+                            (z & 15) as usize,
+                        ) else {
                             continue;
                         };
                         if pumpkin_data::block_properties::has_random_ticks(state)
@@ -3574,7 +3611,8 @@ impl World {
                 if let Some(entity_block) = self.get_block_entity(&pos)
                     && let Some(piston) = entity_block
                         .as_any()
-                        .downcast_ref::<crate::block::entities::piston::PistonBlockEntity>()
+                        .downcast_ref::<crate::block::entities::piston::PistonBlockEntity>(
+                    )
                 {
                     for shape in piston.collision_boxes() {
                         if shape.intersects(&bounding_box) {
@@ -3617,7 +3655,8 @@ impl World {
                 if let Some(entity_block) = self.get_block_entity(&pos)
                     && let Some(piston) = entity_block
                         .as_any()
-                        .downcast_ref::<crate::block::entities::piston::PistonBlockEntity>()
+                        .downcast_ref::<crate::block::entities::piston::PistonBlockEntity>(
+                    )
                 {
                     let mut collided = false;
                     for shape in piston.collision_boxes() {
@@ -4894,14 +4933,18 @@ impl World {
                 vec![0, 0]
             };
             client
-                .send_packet(&pumpkin_protocol::java::client::play::CUpdateRecipes::new(&data))
+                .send_packet(&pumpkin_protocol::java::client::play::CUpdateRecipes::new(
+                    &data,
+                ))
                 .await;
         }
         player.send_permission_lvl_update();
         // Vanilla `placeNewPlayer` sends the player's syncable attributes (in the player attribute map's order).
         if matches!(player.client.as_ref(), crate::net::ClientPlatform::Java(_)) {
             use pumpkin_data::attributes::Attributes;
-            use pumpkin_protocol::java::client::play::{AttributeModifier, CUpdateAttributes, Property};
+            use pumpkin_protocol::java::client::play::{
+                AttributeModifier, CUpdateAttributes, Property,
+            };
             let living = &player.living_entity;
             // Vanilla's attribute map creates instances lazily: a returning player (saved attributes, created by the first
             // ticks) lists `armor` and `armor_toughness` in the join packet while a brand new one does not have them yet.
@@ -4928,7 +4971,9 @@ impl World {
                     .map(|inst| {
                         inst.modifiers
                             .iter()
-                            .map(|m| AttributeModifier::new(m.id.clone(), m.amount, m.operation as i8))
+                            .map(|m| {
+                                AttributeModifier::new(m.id.clone(), m.amount, m.operation as i8)
+                            })
                             .collect()
                     })
                     .unwrap_or_default();
@@ -4940,7 +4985,10 @@ impl World {
             })
             .collect();
             client
-                .send_packet(&CUpdateAttributes::new(player.living_entity.entity.entity_id.into(), props))
+                .send_packet(&CUpdateAttributes::new(
+                    player.living_entity.entity.entity_id.into(),
+                    props,
+                ))
                 .await;
         }
         {
@@ -5286,7 +5334,9 @@ impl World {
             // Vanilla logs `Name[/ip:port] logged in with entity id N at (x, y, z)` (`log-ips` = `scrub_ips` off).
             let addr = player.client.address().to_string();
             let addr = if base_config.scrub_ips {
-                addr.chars().map(|c| if c == '.' || c == ':' { c } else { 'x' }).collect()
+                addr.chars()
+                    .map(|c| if c == '.' || c == ':' { c } else { 'x' })
+                    .collect()
             } else {
                 addr
             };
@@ -5300,7 +5350,7 @@ impl World {
                 pos.y,
                 pos.z
             );
-        }
+        };
         if !event.cancelled {
             self.broadcast_system_message_except(&event.join_message, player.gameprofile.id);
             // TODO: Switch to structured logging, e.g. info!(player = %name, "connected")
@@ -5676,10 +5726,7 @@ impl World {
         let start = rand::rng().random_range(0..k);
         for p in 0..k {
             let q = (start + stride * p) % k;
-            let (x, z) = (
-                sx + (q % side) as i32 - r,
-                sz + (q / side) as i32 - r,
-            );
+            let (x, z) = (sx + (q % side) as i32 - r, sz + (q / side) as i32 - r);
             if let Some(y) = self.level_respawn_y(x, z)
                 && self.spot_is_clear(&BlockPos::new(x, y, z))
             {
@@ -5710,6 +5757,10 @@ impl World {
         (sx, y, sz)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub async fn respawn_player(self: &Arc<Self>, player: &Arc<Player>, alive: bool) {
         // vanilla builds a new `ServerPlayer` on respawn: its `lastRecorded*` fields start over, so every scoreboard criterion is pushed again
         for slot in &player.last_recorded_criteria {
@@ -5782,7 +5833,12 @@ impl World {
 
             // Vanilla `PlayerSpawnFinder.findSpawn` with respawn radius 0 (radius clamped to 1): the 3x3 candidate
             // columns around the world spawn, then `fixupSpawnHeight` on the suggestion itself.
-            let radius = default_world.level_info.load().game_rules.respawn_radius.max(0);
+            let radius = default_world
+                .level_info
+                .load()
+                .game_rules
+                .respawn_radius
+                .max(0);
             let reach = radius.min(64) as i32 + 1;
             for cx in (spawn_x - reach) >> 4..=(spawn_x + reach) >> 4 {
                 for cz in (spawn_z - reach) >> 4..=(spawn_z + reach) >> 4 {
@@ -7553,6 +7609,10 @@ impl World {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn break_block(
         self: &Arc<Self>,
         position: &BlockPos,
@@ -7601,7 +7661,8 @@ impl World {
             && let Some(heart) = self.get_block_entity(position)
             && let Some(heart) = heart
                 .as_any()
-                .downcast_ref::<crate::block::entities::creaking_heart::CreakingHeartBlockEntity>()
+                .downcast_ref::<crate::block::entities::creaking_heart::CreakingHeartBlockEntity>(
+            )
         {
             heart.remove_protector(
                 self,
@@ -8050,7 +8111,7 @@ impl World {
             .biome_zoom_seed
             .get_or_init(|| pumpkin_world::biome::hash_seed(self.level.seed.0));
         let cell = pumpkin_world::generation::biome::get_biome_blend(
-            self.dimension.min_y as i8,
+            self.dimension.min_y as i16,
             self.dimension.height as u16,
             seed,
             position.0.x,
@@ -8136,12 +8197,8 @@ impl World {
         } else {
             delay
         };
-        self.level.schedule_fluid_tick(
-            Self::canonical_fluid(fluid),
-            block_pos,
-            delay,
-            priority,
-        );
+        self.level
+            .schedule_fluid_tick(Self::canonical_fluid(fluid), block_pos, delay, priority);
     }
 
     /// Vanilla keys a scheduled fluid tick by the fluid type of the cell (`fluidState.getType()`), so a tick scheduled by a waterlogged
@@ -8182,13 +8239,13 @@ impl World {
         let spawn_pos = {
             let mut wr = self.world_random();
             if world_random::parity_trace() {
-                eprintln!(
+                crate::trace_line(format_args!(
                     "[parity-pop] {},{},{} random={:x}",
                     pos.0.x,
                     pos.0.y,
                     pos.0.z,
                     wr.random.state()
-                );
+                ));
             }
             let dx = wr.random.next_f64() * 0.5 - 0.25;
             let dy = wr.random.next_f64() * 0.5 - 0.25;
@@ -8472,11 +8529,8 @@ impl World {
         data: i32,
     ) {
         let players = self.players.load();
-        let recipients = Self::level_event_recipients(
-            &players,
-            position,
-            Some(except.get_entity().entity_uuid),
-        );
+        let recipients =
+            Self::level_event_recipients(&players, position, Some(except.get_entity().entity_uuid));
         Self::broadcast_java_grouped(
             &CWorldEvent::new(world_event as i32, position, data, false),
             Self::collect_java_recipients_by_version(recipients),
@@ -8484,11 +8538,11 @@ impl World {
     }
 
     /// Vanilla `ServerLevel.levelEvent`: `PlayerList.broadcast` to players within 64 blocks.
-    fn level_event_recipients<'a>(
-        players: &'a [Arc<Player>],
+    fn level_event_recipients(
+        players: &[Arc<Player>],
         position: BlockPos,
         except: Option<uuid::Uuid>,
-    ) -> impl Iterator<Item = &'a Arc<Player>> {
+    ) -> impl Iterator<Item = &Arc<Player>> {
         let origin = position.0.to_f64();
         players.iter().filter(move |p| {
             except != Some(p.get_entity().entity_uuid)
@@ -9165,7 +9219,10 @@ impl World {
     fn index_game_event_listener(&self, entity: &Arc<dyn BlockEntity>) {
         let pos = entity.get_position();
         let chunk_pos = pos.chunk_position();
-        let mut listeners = self.game_event_block_listeners.entry(chunk_pos).or_default();
+        let mut listeners = self
+            .game_event_block_listeners
+            .entry(chunk_pos)
+            .or_default();
         listeners.retain(|other| other.get_position() != pos);
         if entity.game_event_listener().is_some() {
             listeners.push(entity.clone());
@@ -9236,7 +9293,8 @@ impl World {
     }
 
     pub fn add_block_entity(&self, block_entity: Arc<dyn BlockEntity>) {
-        if block_entity.resource_location() == crate::block::entities::piston::PistonBlockEntity::ID {
+        if block_entity.resource_location() == crate::block::entities::piston::PistonBlockEntity::ID
+        {
             crate::block::entities::piston::mark_piston_active(self.get_world_age());
         }
         let block_pos = block_entity.get_position();
@@ -9275,7 +9333,8 @@ impl World {
         }
 
         self.level.read_chunk_sync(&chunk_pos, |chunk| {
-            if !has_update_tag && entity_id != crate::block::entities::piston::PistonBlockEntity::ID {
+            if !has_update_tag && entity_id != crate::block::entities::piston::PistonBlockEntity::ID
+            {
                 // Vanilla lists every block entity of a chunk in the chunk packet (without a tag when it has no
                 // client data). The packet is built from the chunk alone, so a new chest or furnace leaves a
                 // marker there; the next save replaces it with the full data (`save_block_entities`). Moving piston
@@ -9374,26 +9433,36 @@ impl World {
                 .get(&chunk_pos)
                 .is_some_and(|m| m.contains_key(&pos));
             if !already_loaded && let Some(entity) = self.get_block_entity(&pos) {
-                self.update_block_entity(&entity);
+                // the Java chunk packet already carried this block entity (vanilla sends no separate
+                // `block_entity_data` when a loaded chunk's entities come alive)
+                self.refresh_block_entity(&entity, false);
             }
         }
     }
 
     pub fn update_block_entity(&self, block_entity: &Arc<dyn BlockEntity>) {
+        self.refresh_block_entity(block_entity, true);
+    }
+
+    /// Writes the update tag back to the chunk and tells the Bedrock watchers; `send_java` also sends the Java
+    /// `block_entity_data` packet.
+    fn refresh_block_entity(&self, block_entity: &Arc<dyn BlockEntity>, send_java: bool) {
         let block_pos = block_entity.get_position();
         let chunk_pos = block_pos.chunk_position();
         let block_entity_nbt = Self::java_update_tag(block_entity.as_ref());
 
         if let Some(nbt) = &block_entity_nbt {
-            let bytes = pumpkin_nbt::Nbt::from(nbt.clone()).write_unnamed();
-            self.broadcast_to_chunk(
-                chunk_pos,
-                &CBlockEntityData::new(
-                    block_entity.get_position(),
-                    VarInt(block_entity.get_id() as i32),
-                    bytes.as_ref().into(),
-                ),
-            );
+            if send_java {
+                let bytes = pumpkin_nbt::Nbt::from(nbt.clone()).write_unnamed();
+                self.broadcast_to_chunk(
+                    chunk_pos,
+                    &CBlockEntityData::new(
+                        block_entity.get_position(),
+                        VarInt(block_entity.get_id() as i32),
+                        bytes.as_ref().into(),
+                    ),
+                );
+            }
             let mut full_nbt = nbt.clone();
             full_nbt.put_string("id", block_entity.resource_location().to_string());
             let pos = block_entity.get_position();

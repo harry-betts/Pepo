@@ -20,6 +20,10 @@ use crate::{
 pub struct CorridorLeftTurnPiece {
     pub piece: NetherFortressPiece,
     pub contains_chest: bool,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
+    /// Vanilla `Chest` (still needs one) as saved.
+    pub saved_needs_chest: bool,
 }
 
 impl CorridorLeftTurnPiece {
@@ -48,6 +52,8 @@ impl CorridorLeftTurnPiece {
         Some(Box::new(Self {
             piece,
             contains_chest,
+            saved_needs_chest: contains_chest,
+            placed_now: 0,
         }))
     }
 }
@@ -58,6 +64,16 @@ impl StructurePieceBase for CorridorLeftTurnPiece {
     }
     fn get_structure_piece(&self) -> &StructurePiece {
         &self.piece.piece
+    }
+
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        if bits != 0 {
+            self.saved_needs_chest = false;
+        }
     }
 
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
@@ -109,6 +125,7 @@ impl StructurePieceBase for CorridorLeftTurnPiece {
             let chest_pos = p.offset_pos(3, 2, 3);
             if bb.contains_pos(&chest_pos) {
                 self.contains_chest = false;
+                self.placed_now = 1;
                 p.add_chest(
                     chunk,
                     &bb,

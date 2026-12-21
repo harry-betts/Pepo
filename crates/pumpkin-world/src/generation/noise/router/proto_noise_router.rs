@@ -1,8 +1,8 @@
 use pumpkin_data::{
     chunk::DoublePerlinNoiseParameters,
     noise_router::{
-        BaseNoiseFunctionComponent, BaseNoiseRouters, BinaryOperation, LinearOperation,
-        UnaryOperation,
+        BaseNoiseFunctionComponent, BaseNoiseRouters, BaseSurfaceEstimator, BaseVeinRouter,
+        BinaryOperation, LinearOperation, UnaryOperation,
     },
 };
 use pumpkin_util::random::{legacy_rand::LegacyRand, xoroshiro128::XoroshiroSplitter};
@@ -15,6 +15,7 @@ use crate::{
     },
 };
 
+use super::density_function::pack::{DomainWarp, Upscale};
 use super::{
     chunk_noise_router::{ChunkNoiseFunctionComponent, StaticChunkNoiseFunctionComponentImpl},
     density_function::{
@@ -136,6 +137,8 @@ pub enum DependentProtoNoiseFunctionComponent {
     Lerp(Lerp),
     Rounding(Rounding),
     Slice(Slice),
+    Upscale(Box<Upscale>),
+    DomainWarp(DomainWarp),
 }
 
 impl NoiseFunctionComponentRange for DependentProtoNoiseFunctionComponent {
@@ -154,6 +157,8 @@ impl NoiseFunctionComponentRange for DependentProtoNoiseFunctionComponent {
             Self::Lerp(l) => l.min(),
             Self::Rounding(r) => r.min(),
             Self::Slice(s) => s.min(),
+            Self::Upscale(u) => u.min(),
+            Self::DomainWarp(d) => d.min(),
         }
     }
 
@@ -172,6 +177,8 @@ impl NoiseFunctionComponentRange for DependentProtoNoiseFunctionComponent {
             Self::Lerp(l) => l.max(),
             Self::Rounding(r) => r.max(),
             Self::Slice(s) => s.max(),
+            Self::Upscale(u) => u.max(),
+            Self::DomainWarp(d) => d.max(),
         }
     }
 }
@@ -196,6 +203,8 @@ impl StaticChunkNoiseFunctionComponentImpl for DependentProtoNoiseFunctionCompon
             Self::Lerp(l) => l.sample(component_stack, pos),
             Self::Rounding(r) => r.sample(component_stack, pos),
             Self::Slice(s) => s.sample(component_stack, pos),
+            Self::Upscale(u) => u.sample(component_stack, pos),
+            Self::DomainWarp(d) => d.sample(component_stack, pos),
         }
     }
 
@@ -227,6 +236,8 @@ impl StaticChunkNoiseFunctionComponentImpl for DependentProtoNoiseFunctionCompon
             Self::Lerp(l) => l.sample_volume(component_stack, buffer, volume),
             Self::Rounding(r) => r.sample_volume(component_stack, buffer, volume),
             Self::Slice(s) => s.sample_volume(component_stack, buffer, volume),
+            Self::Upscale(u) => u.sample_volume(component_stack, buffer, volume),
+            Self::DomainWarp(d) => d.sample_volume(component_stack, buffer, volume),
         }
     }
 }
@@ -629,6 +640,27 @@ impl ProtoNoiseRouters {
                         )),
                     )
                 }
+                BaseNoiseFunctionComponent::Upscale { input_index, data } => {
+                    ProtoNoiseFunctionComponent::Dependent(
+                        DependentProtoNoiseFunctionComponent::Upscale(Box::new(Upscale::new(
+                            *input_index,
+                            data,
+                            stack[*input_index].min(),
+                            stack[*input_index].max(),
+                        ))),
+                    )
+                }
+                BaseNoiseFunctionComponent::DomainWarp {
+                    input_index,
+                    offset_indices,
+                } => ProtoNoiseFunctionComponent::Dependent(
+                    DependentProtoNoiseFunctionComponent::DomainWarp(DomainWarp::new(
+                        *input_index,
+                        *offset_indices,
+                        stack[*input_index].min(),
+                        stack[*input_index].max(),
+                    )),
+                ),
                 BaseNoiseFunctionComponent::Slice {
                     input_index,
                     axis,
@@ -796,6 +828,35 @@ impl ProtoNoiseRouters {
         }
 
         stack.into()
+    }
+
+    #[must_use]
+    pub fn generate_surface(
+        base: &BaseSurfaceEstimator,
+        random_config: &GlobalRandomConfig,
+    ) -> ProtoSurfaceEstimator {
+        ProtoSurfaceEstimator {
+            full_component_stack: Self::generate_proto_stack(
+                base.full_component_stack,
+                random_config,
+            ),
+        }
+    }
+
+    #[must_use]
+    pub fn generate_vein(
+        base: &BaseVeinRouter,
+        random_config: &GlobalRandomConfig,
+    ) -> ProtoVeinRouter {
+        ProtoVeinRouter {
+            full_component_stack: Self::generate_proto_stack(
+                base.full_component_stack,
+                random_config,
+            ),
+            vein_toggle: base.vein_toggle,
+            vein_ridged: base.vein_ridged,
+            vein_gap: base.vein_gap,
+        }
     }
 
     #[must_use]

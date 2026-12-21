@@ -93,11 +93,7 @@ fn offset_by(pos: &BlockPos, dir: BlockDirection, n: i32) -> BlockPos {
 
 /// The chain part of the block at `pos` when it is a connectable shelf with this facing (vanilla
 /// `SideChainNeighbor`), `None` for an `EmptyNeighbor`.
-fn neighbor_part(
-    world: &World,
-    pos: &BlockPos,
-    facing: HorizontalFacing,
-) -> Option<SideChainPart> {
+fn neighbor_part(world: &World, pos: &BlockPos, facing: HorizontalFacing) -> Option<SideChainPart> {
     let id = world.get_block_state_id(pos);
     if !is_connectable(id) {
         return None;
@@ -153,7 +149,11 @@ fn set_part(world: &Arc<World>, pos: &BlockPos, part: SideChainPart) {
 }
 
 /// Vanilla `SideChainPartBlock.updateNeighborsAfterPoweringDown`.
-fn update_neighbors_after_powering_down(world: &Arc<World>, pos: &BlockPos, state_id: BlockStateId) {
+fn update_neighbors_after_powering_down(
+    world: &Arc<World>,
+    pos: &BlockPos,
+    state_id: BlockStateId,
+) {
     if !is_shelf(state_id) {
         return;
     }
@@ -359,7 +359,7 @@ impl BlockBehaviour for ShelfBlock {
         {
             let entity = ShelfBlockEntity::new(*args.position);
             args.world.add_block_entity(Arc::new(entity));
-        }
+        };
         // vanilla `ShelfBlock.onPlace`
         if AcaciaShelfLikeProperties::from_state_id(args.state_id).powered {
             update_self_and_neighbors_on_powering_up(
@@ -436,9 +436,8 @@ impl BlockBehaviour for ShelfBlock {
         let Some(shelf) = block_entity.as_any().downcast_ref::<ShelfBlockEntity>() else {
             return BlockActionResult::Pass;
         };
-        let props = AcaciaShelfLikeProperties::from_state_id(
-            args.world.get_block_state_id(args.position),
-        );
+        let props =
+            AcaciaShelfLikeProperties::from_state_id(args.world.get_block_state_id(args.position));
         let Some(slot) = hit_slot(*args.hit.face, args.hit.cursor_pos, props.facing) else {
             return BlockActionResult::Pass;
         };

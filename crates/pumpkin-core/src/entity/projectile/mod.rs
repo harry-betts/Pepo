@@ -42,7 +42,7 @@ pub fn lerp_rotation(mut old: f32, new: f32) -> f32 {
     while new - old >= 180.0 {
         old += 360.0;
     }
-    old + 0.2_f32 * (new - old)
+    old + 0.2f32 * (new - old)
 }
 
 /// Vanilla `Projectile.updateRotation` / the rotation part of `AbstractArrow.tick`: turn 20 percent towards the
@@ -61,12 +61,16 @@ pub fn update_rotation_towards_motion(entity: &Entity, delta: Vector3<f64>) {
 }
 
 /// Vanilla `ThrowableItemProjectile` / `Fireball` `addAdditionalSaveData`: the shown stack under `Item`.
-pub fn write_item_key(nbt: &mut pumpkin_nbt::compound::NbtCompound, stack: &pumpkin_data::item_stack::ItemStack) {
+pub fn write_item_key(
+    nbt: &mut pumpkin_nbt::compound::NbtCompound,
+    stack: &pumpkin_data::item_stack::ItemStack,
+) {
     let mut item = pumpkin_nbt::compound::NbtCompound::new();
     stack.copy_with_count(1).write_item_stack(&mut item);
     nbt.put_compound("Item", item);
 }
 
+#[must_use]
 pub fn is_projectile(entity_type: &EntityType) -> bool {
     *entity_type == EntityType::ARROW
         || *entity_type == EntityType::TRIDENT
@@ -128,14 +132,16 @@ pub fn can_be_hit_by_projectile(target: &dyn EntityBase) -> bool {
 
 /// Vanilla `AbstractArrow.canHitEntity`: an arrow of a player passes through the players it may not harm.
 #[must_use]
-pub fn spares_teammate(world: &World, owner: &owner::ProjectileOwner, target: &dyn EntityBase) -> bool {
+pub fn spares_teammate(
+    world: &World,
+    owner: &owner::ProjectileOwner,
+    target: &dyn EntityBase,
+) -> bool {
     target.get_player().is_some()
-        && owner
-            .get_player(world)
-            .is_some_and(|owner| {
-                let target_ref: &dyn EntityBase = owner.as_ref();
-                !target_ref.do_teams_allow_damage(target)
-            })
+        && owner.get_player(world).is_some_and(|owner| {
+            let target_ref: &dyn EntityBase = owner.as_ref();
+            !target_ref.do_teams_allow_damage(target)
+        })
 }
 
 /// Helper to apply projectile spawned enchantment effects matching vanilla `Projectile::applyOnProjectileSpawned`.
@@ -176,7 +182,9 @@ impl ThrownItemEntity {
         owner_pos.y += owner.get_eye_height() - 0.1;
         entity.set_pos(owner_pos);
         // Vanilla `Projectile.getAddEntityPacket`: the spawn packet's data is the owner's entity id.
-        entity.data.store(owner.entity_id, std::sync::atomic::Ordering::Relaxed);
+        entity
+            .data
+            .store(owner.entity_id, std::sync::atomic::Ordering::Relaxed);
         Self {
             entity,
             owner: owner::ProjectileOwner::new(Some(owner)),
@@ -228,6 +236,7 @@ impl ThrownItemEntity {
 
 /// Vanilla `ProjectileUtil.computeMargin`: the target box grows 0.05 per tick of age (after 2) up to 0.3.
 #[must_use]
+#[expect(clippy::manual_clamp, reason = "the NaN handling must match vanilla's")]
 pub fn hit_margin(projectile: &Entity) -> f64 {
     let age = projectile.tick_count.load(Ordering::Relaxed) - 2;
     f64::from((age as f32 / 20.0).min(0.3).max(0.0))
@@ -243,11 +252,20 @@ impl ThrownItemEntity {
 
     /// Vanilla `AbstractHurtingProjectile.tick`: `applyInertia` first (`(delta + delta.normalize() * accelerationPower) *
     /// inertia`, inertia 0.8 in water), then the move and collisions; no further drag or gravity.
-    pub fn process_hurting_tick(&self, caller: &dyn EntityBase, acceleration_power: f64, air_inertia: f64) {
+    pub fn process_hurting_tick(
+        &self,
+        caller: &dyn EntityBase,
+        acceleration_power: f64,
+        air_inertia: f64,
+    ) {
         let entity = self.get_entity();
         // the water state of this tick (vanilla `applyInertia` reads `isInWater` set by the previous tick's update)
         // `getInertia()` is a float (0.95F / 0.8F), widened to double in the vector scale
-        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) { 0.8_f32 } else { air_inertia as f32 });
+        let inertia = f64::from(if entity.touching_water.load(Ordering::Relaxed) {
+            0.8f32
+        } else {
+            air_inertia as f32
+        });
         let velocity = entity.velocity.load();
         if velocity.length() > 1e-6 {
             let scaled = velocity
@@ -266,7 +284,15 @@ impl ThrownItemEntity {
     }
 
     /// Like [`Self::process_tick`], with the velocity multiplier overridden (`Some(1.0)` for no drag).
-    pub fn process_tick_with_inertia(&self, caller: &dyn EntityBase, inertia_override: Option<f64>) {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
+    pub fn process_tick_with_inertia(
+        &self,
+        caller: &dyn EntityBase,
+        inertia_override: Option<f64>,
+    ) {
         let entity = self.get_entity();
         let world = entity.world.load();
 
@@ -285,9 +311,9 @@ impl ThrownItemEntity {
         // vanilla `ThrowableProjectile.applyInertia`: float 0.8F in water, `getAirDrag()` float 0.99F otherwise
         let inertia = inertia_override.unwrap_or_else(|| {
             f64::from(if entity.touching_water.load(Ordering::Relaxed) {
-                0.8_f32
+                0.8f32
             } else {
-                0.99_f32
+                0.99f32
             })
         });
         velocity = velocity.multiply(inertia, inertia, inertia);
@@ -473,8 +499,11 @@ impl ThrownItemEntity {
     }
 }
 
-/// Vanilla `Projectile.hitTargetOrDeflectSelf` for an entity hit: `Entity.deflection` is `REVERSE` for the `deflects_projectiles` types
-/// (the breeze), and `Breeze.deflection` lets its own and ordinary wind charges through. A deflected projectile has no `onHit`,
+/// Vanilla `Projectile.hitTargetOrDeflectSelf` for an entity hit.
+///
+/// `Entity.deflection` is `REVERSE` for the `deflects_projectiles` types (the breeze), and `Breeze.deflection` lets its own and ordinary wind charges through.
+///
+/// A deflected projectile has no `onHit`,
 /// and the same entity (`lastDeflectedBy`) does not turn it a second time.
 pub fn deflect_off_entity(
     projectile: &dyn EntityBase,
@@ -508,7 +537,8 @@ pub fn deflect_off_entity(
             &target_entity.pos.load(),
         );
     }
-    crate::entity::projectile_deflection::ProjectileDeflectionType::Simple.deflect(projectile, Some(target));
+    crate::entity::projectile_deflection::ProjectileDeflectionType::Simple
+        .deflect(projectile, Some(target));
     true
 }
 
@@ -553,7 +583,11 @@ fn calculate_ray_intersection(
 /// The face of the collision box `bb` through which the move `start + t * dir` enters it (vanilla `AABB.clip`): the axis whose
 /// slab is entered last, ties going to x, then y, then z. Derived from the box rather than from the block grid, so a hit on a
 /// fence gate, bell, button, ... (a box inside the block cell) reports the face actually struck.
-pub(crate) fn box_hit_face(start: &Vector3<f64>, dir: &Vector3<f64>, bb: &BoundingBox) -> BlockDirection {
+pub(crate) fn box_hit_face(
+    start: &Vector3<f64>,
+    dir: &Vector3<f64>,
+    bb: &BoundingBox,
+) -> BlockDirection {
     let b_min = [bb.min.x, bb.min.y, bb.min.z];
     let b_max = [bb.max.x, bb.max.y, bb.max.z];
     let s = [start.x, start.y, start.z];
@@ -563,7 +597,11 @@ pub(crate) fn box_hit_face(start: &Vector3<f64>, dir: &Vector3<f64>, bb: &Boundi
         if d[i].abs() < 1e-9 {
             continue;
         }
-        let entry = if d[i] > 0.0 { (b_min[i] - s[i]) / d[i] } else { (b_max[i] - s[i]) / d[i] };
+        let entry = if d[i] > 0.0 {
+            (b_min[i] - s[i]) / d[i]
+        } else {
+            (b_max[i] - s[i]) / d[i]
+        };
         if best.is_none_or(|(_, t)| entry > t) {
             best = Some((i, entry));
         }
@@ -606,7 +644,10 @@ impl ProjectileHit {
     /// Vanilla `Context.of(projectile, level.getBlockState(pos))` of a block hit (`None` for an entity hit): the block
     /// that sculk listeners test against `#dampens_vibrations`.
     #[must_use]
-    pub fn land_event_block(&self, world: &crate::world::World) -> Option<&'static pumpkin_data::Block> {
+    pub fn land_event_block(
+        &self,
+        world: &crate::world::World,
+    ) -> Option<&'static pumpkin_data::Block> {
         match self {
             Self::Block { pos, .. } => Some(world.get_block(pos)),
             Self::Entity { .. } => None,

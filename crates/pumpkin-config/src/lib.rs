@@ -261,6 +261,10 @@ pub struct BasicConfiguration {
     /// Comma separated data packs disabled when a world is created (`initial-disabled-packs`).
     #[serde(alias = "initial-disabled-packs")]
     pub initial_disabled_packs: String,
+    /// Whether a world created by the server generates structures (`generate-structures`). Existing worlds keep their
+    /// own setting.
+    #[serde(alias = "generate-structures")]
+    pub generate_structures: bool,
 }
 
 impl Default for BasicConfiguration {
@@ -294,6 +298,7 @@ impl Default for BasicConfiguration {
             generator_settings: "{}".to_string(),
             initial_enabled_packs: "vanilla".to_string(),
             initial_disabled_packs: String::new(),
+            generate_structures: true,
         }
     }
 }

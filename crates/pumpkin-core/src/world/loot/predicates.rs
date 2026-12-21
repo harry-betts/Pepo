@@ -4,10 +4,7 @@ use pumpkin_data::{
     data_component::DataComponent,
     data_component_impl::{
         BundleContentsImpl, ContainerImpl, DataComponentImpl, EnchantmentsImpl, EquipmentSlot,
-        JukeboxPlayableImpl,
-        basic::{CustomDataImpl, DamageImpl},
-        combat::StoredEnchantmentsImpl,
-        read_data,
+        JukeboxPlayableImpl, basic::DamageImpl, combat::StoredEnchantmentsImpl, read_data,
     },
     item_stack::ItemStack,
 };
@@ -178,15 +175,15 @@ fn entity_matches(
                     },
                 )
             }
-            "periodic_tick" => expected.as_i64().is_some_and(|period| {
-                period > 0
-                    && i64::from(
-                        params
-                            .known_tick_count
-                            .unwrap_or_else(|| entity.get_entity().tick_count.load(Ordering::Relaxed)),
-                    ) % period
-                        == 0
-            }),
+            "periodic_tick" => {
+                expected.as_i64().is_some_and(|period| {
+                    period > 0
+                        && i64::from(params.known_tick_count.unwrap_or_else(|| {
+                            entity.get_entity().tick_count.load(Ordering::Relaxed)
+                        })) % period
+                            == 0
+                })
+            }
             "entity_tags" => {
                 let tags = entity
                     .get_entity()
@@ -320,6 +317,10 @@ fn entity_matches(
     )
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 fn match_type_specific(
     kind: &str,
     obj: &serde_json::Map<String, Value>,
@@ -444,7 +445,14 @@ fn match_type_specific(
                     })
                 })
             });
-            gm_ok && lvl_ok && look_ok && food_ok && stats_ok && recipes_ok && advancements_ok && input_ok
+            gm_ok
+                && lvl_ok
+                && look_ok
+                && food_ok
+                && stats_ok
+                && recipes_ok
+                && advancements_ok
+                && input_ok
         }
         "lightning" => {
             let Some(bolt) = entity
@@ -471,7 +479,9 @@ fn match_type_specific(
 
 /// The stacks of a `SlotRanges` name (`container.3`, `hotbar.*`, `armor.head`, `weapon.mainhand`, `enderchest.*`, ...).
 fn slot_range_stacks(entity: &dyn EntityBase, range: &str) -> Vec<ItemStack> {
-    let (group, index) = range.split_once('.').map_or((range, None), |(g, i)| (g, Some(i)));
+    let (group, index) = range
+        .split_once('.')
+        .map_or((range, None), |(g, i)| (g, Some(i)));
     let numbered = |len: usize, offset: usize, wildcard_ok: bool| -> Vec<usize> {
         match index {
             Some("*") if wildcard_ok => (offset..offset + len).collect(),
@@ -827,15 +837,10 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
                     "enchantments" => match_enchantments(tool, requirements, false),
                     "stored_enchantments" => match_enchantments(tool, requirements, true),
                     "damage" => match_damage(tool, requirements),
-                    "custom_data" => {
+                    "custom_data" | "potion_contents" => {
                         crate::entity::player::advancement::item_components::parse_predicate(
-                            key, requirements,
-                        )
-                        .matches(tool)
-                    }
-                    "potion_contents" => {
-                        crate::entity::player::advancement::item_components::parse_predicate(
-                            key, requirements,
+                            key,
+                            requirements,
                         )
                         .matches(tool)
                     }
@@ -874,9 +879,11 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
                                 requirements
                                     .as_object()
                                     .is_some_and(serde_json::Map::is_empty)
-                                    && DataComponent::try_from_name(other).is_some_and(|component| {
-                                        get_item_data_component(tool, component).is_some()
-                                    })
+                                    && DataComponent::try_from_name(other).is_some_and(
+                                        |component| {
+                                            get_item_data_component(tool, component).is_some()
+                                        },
+                                    )
                             }
                             check => check.matches(tool),
                         }
@@ -890,6 +897,7 @@ pub(super) fn item_matches(tool: &ItemStack, predicate: &Value) -> bool {
 }
 
 /// `ContainerPredicate` / `BundlePredicate`: `{items: CollectionPredicate<ItemPredicate>}`.
+#[expect(clippy::ref_option, reason = "the signature matches its siblings")]
 fn match_collection(items: &Option<Vec<&ItemStack>>, requirements: &Value) -> bool {
     let Some(items) = items else {
         return false;
@@ -929,10 +937,7 @@ pub(super) fn item_predicate_valid(predicate: &Value) -> bool {
         let Some(o) = v.as_object() else {
             return false;
         };
-        let bound = |k: &str| match o.get(k) {
-            None => Some(None),
-            Some(b) => b.as_i64().map(Some),
-        };
+        let bound = |k: &str| o.get(k).map_or(Some(None), |b| b.as_i64().map(Some));
         match (bound("min"), bound("max")) {
             (Some(Some(min)), Some(Some(max))) => min <= max,
             (Some(_), Some(_)) => true,
@@ -942,13 +947,13 @@ pub(super) fn item_predicate_valid(predicate: &Value) -> bool {
     fn items_valid(v: &Value) -> bool {
         let one = |name: &Value| {
             name.as_str().is_some_and(|name| {
-                name.strip_prefix('#').map_or(false, |tag| {
-                    pumpkin_data::item::Item::AIR.is_tagged_with(tag).is_some()
-                }) || (!name.starts_with('#')
-                    && pumpkin_data::item::Item::from_registry_key(
-                        name.strip_prefix("minecraft:").unwrap_or(name),
-                    )
-                    .is_some())
+                name.strip_prefix('#')
+                    .is_some_and(|tag| pumpkin_data::item::Item::AIR.is_tagged_with(tag).is_some())
+                    || (!name.starts_with('#')
+                        && pumpkin_data::item::Item::from_registry_key(
+                            name.strip_prefix("minecraft:").unwrap_or(name),
+                        )
+                        .is_some())
             })
         };
         v.as_array()
@@ -1161,7 +1166,10 @@ pub(super) fn matches_location(
                         .all(|(k, v)| match k.strip_prefix("minecraft:").unwrap_or(k) {
                             "fluids" | "fluid" => holder_set_matches(v, |name| {
                                 name.strip_prefix('#').map_or_else(
-                                    || fluid.name == name.strip_prefix("minecraft:").unwrap_or(name),
+                                    || {
+                                        fluid.name
+                                            == name.strip_prefix("minecraft:").unwrap_or(name)
+                                    },
                                     |tag| fluid.is_tagged_with(tag) == Some(true),
                                 )
                             }),
@@ -1170,7 +1178,9 @@ pub(super) fn matches_location(
                                 props.iter().all(|(name, wanted)| {
                                     let actual = match name.as_str() {
                                         // a source has only `level` (8): vanilla 26.4 measured, `falling` exists on flowing states
-                                        "falling" if !state.is_empty && !state.is_source => Some(state.falling.to_string()),
+                                        "falling" if !state.is_empty && !state.is_source => {
+                                            Some(state.falling.to_string())
+                                        }
                                         "level" if !state.is_empty => Some(state.level.to_string()),
                                         _ => None,
                                     };
@@ -1178,13 +1188,18 @@ pub(super) fn matches_location(
                                         Value::String(text) => *text == actual,
                                         Value::Bool(flag) => flag.to_string() == actual,
                                         Value::Number(n) => n.to_string() == actual,
-                                        Value::Object(range) => actual.parse::<i64>().is_ok_and(|n| {
-                                            range.get("min").and_then(Value::as_i64).is_none_or(|m| n >= m)
-                                                && range
-                                                    .get("max")
+                                        Value::Object(range) => {
+                                            actual.parse::<i64>().is_ok_and(|n| {
+                                                range
+                                                    .get("min")
                                                     .and_then(Value::as_i64)
-                                                    .is_none_or(|m| n <= m)
-                                        }),
+                                                    .is_none_or(|m| n >= m)
+                                                    && range
+                                                        .get("max")
+                                                        .and_then(Value::as_i64)
+                                                        .is_none_or(|m| n <= m)
+                                            })
+                                        }
                                         _ => false,
                                     })
                                 })

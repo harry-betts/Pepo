@@ -64,8 +64,14 @@ impl BlockEntity for HangingSignBlockEntity {
 
     fn chunk_data_nbt(&self) -> Option<NbtCompound> {
         let mut nbt = NbtCompound::new();
-        nbt.put("front_text", crate::block::entities::sign::wire_sign_text(&self.front_text));
-        nbt.put("back_text", crate::block::entities::sign::wire_sign_text(&self.back_text));
+        nbt.put(
+            "front_text",
+            crate::block::entities::sign::wire_sign_text(&self.front_text),
+        );
+        nbt.put(
+            "back_text",
+            crate::block::entities::sign::wire_sign_text(&self.back_text),
+        );
         nbt.put_bool("is_waxed", self.is_waxed.load(Ordering::Relaxed));
         crate::block::entities::sign::write_allow_op_features(&mut nbt, &self.allow_op_features);
         Some(nbt)

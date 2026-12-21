@@ -1,16 +1,16 @@
 use crate::block::entities::BlockEntity;
+use crate::entity::EntityBase;
+use crate::entity::ai::brain::memory::types;
 use crate::world::World;
 use crossbeam::atomic::AtomicCell;
 use pumpkin_data::block_properties::HorizontalFacing;
-use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_nbt::compound::NbtCompound;
-use pumpkin_util::math::position::BlockPos;
-use crate::entity::EntityBase;
-use crate::entity::ai::brain::memory::types;
 use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::potion::Effect;
+use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::Taggable;
+use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::boundingbox::BoundingBox;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use std::any::Any;
 use std::sync::{Arc, Mutex};
@@ -131,8 +131,9 @@ impl BellBlockEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
             .is_some_and(|list| {
-                list.iter()
-                    .any(|e| self.alive_within(e.as_ref(), HEAR_BELL_RADIUS) && Self::is_raider(e.as_ref()))
+                list.iter().any(|e| {
+                    self.alive_within(e.as_ref(), HEAR_BELL_RADIUS) && Self::is_raider(e.as_ref())
+                })
             })
     }
 

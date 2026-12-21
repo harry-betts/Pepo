@@ -115,7 +115,7 @@ pub const CANYON: CarverConfig = CarverConfig {
 pub const CAVE: CarverConfig = CarverConfig {
     probability: 0.15f32,
     y: HeightProvider::Uniform(UniformHeightProvider {
-        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 8i8 }),
+        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 8i16 }),
         max_inclusive: YOffset::Absolute(Absolute { absolute: 180i16 }),
     }),
     additional: CarverAdditionalConfig::Cave(CaveCarverConfig {
@@ -144,7 +144,7 @@ pub const CAVE: CarverConfig = CarverConfig {
 pub const CAVE_EXTRA_UNDERGROUND: CarverConfig = CarverConfig {
     probability: 0.07f32,
     y: HeightProvider::Uniform(UniformHeightProvider {
-        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 8i8 }),
+        min_inclusive: YOffset::AboveBottom(AboveBottom { above_bottom: 8i16 }),
         max_inclusive: YOffset::Absolute(Absolute { absolute: 47i16 }),
     }),
     additional: CarverAdditionalConfig::Cave(CaveCarverConfig {
@@ -174,7 +174,7 @@ pub const NETHER_CAVE: CarverConfig = CarverConfig {
     probability: 0.2f32,
     y: HeightProvider::Uniform(UniformHeightProvider {
         min_inclusive: YOffset::Absolute(Absolute { absolute: 0i16 }),
-        max_inclusive: YOffset::BelowTop(BelowTop { below_top: 1i8 }),
+        max_inclusive: YOffset::BelowTop(BelowTop { below_top: 1i16 }),
     }),
     additional: CarverAdditionalConfig::Cave(CaveCarverConfig {
         count: IntProvider::Object(NormalIntProvider::VeryBiasedToBottom(

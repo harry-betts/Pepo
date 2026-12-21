@@ -4,6 +4,7 @@ use pumpkin_data::recipes::RecipeIngredientTypes;
 use pumpkin_inventory::player::player_inventory::PlayerInventory;
 use pumpkin_protocol::codec::recipe::{DynamicRecipe, OwnedRecipeIngredient};
 
+#[must_use]
 pub fn displayable_dynamic_recipes(recipes: &[DynamicRecipe]) -> Vec<&DynamicRecipe> {
     recipes
         .iter()
@@ -89,6 +90,10 @@ fn allocate_ingredients(
     order.sort_by_key(|index| candidates[*index].len());
     let mut assignments = vec![None; ingredients.len()];
 
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the helper sits next to its only use"
+    )]
     fn assign(
         ingredient: usize,
         candidates: &[Vec<usize>],
@@ -199,6 +204,7 @@ pub fn select_craft_ingredients(
 
 /// Like [`compute_biggest_craftable`] but over an explicit stack pool (vanilla `StackedItemContents`
 /// holding the player's inventory plus the current input slots).
+#[must_use]
 pub fn compute_biggest_craftable_in(
     ingredients: &[GenericIngredient<'_>],
     stacks: &[ItemStack],
@@ -212,6 +218,7 @@ pub fn compute_biggest_craftable_in(
 }
 
 /// Like [`select_craft_ingredients`] but over an explicit stack pool.
+#[must_use]
 pub fn select_craft_ingredients_in(
     ingredients: &[GenericIngredient<'_>],
     stacks: &[ItemStack],
@@ -267,15 +274,13 @@ mod tests {
             GenericIngredient::Vanilla(&FLEXIBLE),
             GenericIngredient::Vanilla(&OAK_ONLY),
         ];
-        let inventory = PlayerInventory::new(
-            Arc::new(Mutex::new(EntityEquipment::new())),
-            Arc::new(Default::default()),
-        );
+        let inventory =
+            PlayerInventory::new(Arc::new(Mutex::new(EntityEquipment::new())), Arc::default());
         {
             let mut slots = inventory.main_inventory.write().unwrap();
             slots[0] = ItemStack::new(1, &Item::OAK_PLANKS);
             slots[1] = ItemStack::new(1, &Item::SPRUCE_PLANKS);
-        }
+        };
 
         assert_eq!(compute_biggest_craftable(&ingredients, &inventory), 1);
     }
@@ -309,10 +314,8 @@ mod tests {
     #[test]
     fn biggest_craftable_respects_non_stackable_ingredient_limits() {
         let ingredients = [GenericIngredient::Vanilla(&SWORD_ONLY)];
-        let inventory = PlayerInventory::new(
-            Arc::new(Mutex::new(EntityEquipment::new())),
-            Arc::new(Default::default()),
-        );
+        let inventory =
+            PlayerInventory::new(Arc::new(Mutex::new(EntityEquipment::new())), Arc::default());
         inventory.main_inventory.write().unwrap()[0] = ItemStack::new(2, &Item::DIAMOND_SWORD);
 
         assert_eq!(compute_biggest_craftable(&ingredients, &inventory), 1);
@@ -340,7 +343,7 @@ mod tests {
                     item_id: "minecraft:iron_ingot".to_owned(),
                     count: 1,
                     components: None,
-                    patch: Default::default(),
+                    patch: pumpkin_protocol::codec::recipe::StaticComponents::default(),
                 },
             })),
             DynamicRecipe::Crafting(OwnedCraftingRecipe::Shapeless {
@@ -352,7 +355,7 @@ mod tests {
                     item_id: "minecraft:stone".to_owned(),
                     count: 1,
                     components: None,
-                    patch: Default::default(),
+                    patch: pumpkin_protocol::codec::recipe::StaticComponents::default(),
                 },
             }),
         ];

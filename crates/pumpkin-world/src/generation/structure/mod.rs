@@ -36,8 +36,8 @@ pub mod height_sampler;
 pub mod piece;
 pub mod piece_nbt;
 pub mod placement;
-pub mod spawn_overrides;
 pub mod shiftable_piece;
+pub mod spawn_overrides;
 pub mod structures;
 pub mod template;
 
@@ -233,6 +233,7 @@ pub fn try_generate_structure(
 }
 
 #[must_use]
+#[expect(clippy::neg_cmp_op_on_partial_ord, reason = "vanilla's NaN behaviour")]
 pub fn lazily_generate_structure(
     key: &StructureKeys,
     structure: &Structure,

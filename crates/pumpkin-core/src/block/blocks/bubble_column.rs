@@ -85,7 +85,7 @@ fn water_source_state() -> BlockStateId {
 }
 
 fn bubble_column_state(drag: bool) -> BlockStateId {
-    BubbleColumnLikeProperties { r#drag: drag }.to_state_id(&Block::BUBBLE_COLUMN)
+    BubbleColumnLikeProperties { drag }.to_state_id(&Block::BUBBLE_COLUMN)
 }
 
 /// Vanilla `BubbleColumnBlock.getColumnState(block, below, state)`.
@@ -180,9 +180,9 @@ impl BlockBehaviour for BubbleColumnBlock {
         // `onInsideBubbleColumn`
         if at_surface
             && args
-            .entity
-            .cast_any()
-            .is::<crate::entity::vehicle::boat::BoatEntity>()
+                .entity
+                .cast_any()
+                .is::<crate::entity::vehicle::boat::BoatEntity>()
         {
             return;
         }

@@ -166,11 +166,8 @@ pub trait TamableAnimal: Animal {
                 crate::entity::player::advancement::trigger::AdvancementTrigger::TameAnimal {
                     entity_type: format!("minecraft:{}", entity.entity_type.resource_name),
                 },
-                crate::entity::player::advancement::context::TriggerContext::complete().entity_by_id(
-                    "entity",
-                    &world,
-                    entity.entity_id,
-                ),
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .entity_by_id("entity", &world, entity.entity_id),
             );
         }
     }

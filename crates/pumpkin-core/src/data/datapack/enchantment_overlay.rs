@@ -1,6 +1,8 @@
-//! Attribute effects of data pack enchantments with built-in ids (`pumpkin_data::dynamic_enchantments`): the
-//! `minecraft:attributes` entries of the pack's enchantment JSON replace the compiled-in ones of the enchantment with
-//! that id. The `minecraft:location_changed` and `minecraft:tick` entries of every pack enchantment go to
+//! Attribute effects of data pack enchantments with built-in ids (`pumpkin_data::dynamic_enchantments`).
+//!
+//! The `minecraft:attributes` entries of the pack's enchantment JSON replace the compiled-in ones of the enchantment with that id.
+//!
+//! The `minecraft:location_changed` and `minecraft:tick` entries of every pack enchantment go to
 //! `enchantment::conditions`, which evaluates their `requirements`.
 
 use std::collections::HashMap;
@@ -110,6 +112,7 @@ fn pack_enchantments(
 
 /// Phase 1 of a data pack load, before the tags are resolved: reserves ids for the pack enchantments the build does
 /// not have, so that tags (`#minecraft:in_enchanting_table`, exclusive sets) can name them.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn declare(registries: &HashMap<String, HashMap<String, RegistryEntryData>>) {
     let names = pack_enchantments(registries)
         .map(|entries| {
@@ -165,11 +168,21 @@ fn holder_set(
         }
         // a tag the pack defines or changed: its members as they are now
         let (names, ids) = pumpkin_data::dynamic_tags::lookup(key as usize, &full)
-            .map(|(names, ids)| (names.iter().map(|n| (*n).to_owned()).collect(), ids.to_vec()))
+            .map(|(names, ids)| {
+                (
+                    names.iter().map(|n| (*n).to_owned()).collect(),
+                    ids.to_vec(),
+                )
+            })
             .or_else(|| {
                 pumpkin_data::tag::get_latest_map(key)
                     .get(full.as_str())
-                    .map(|t| (t.names().iter().map(|n| (*n).to_owned()).collect(), t.ids().to_vec()))
+                    .map(|t| {
+                        (
+                            t.names().iter().map(|n| (*n).to_owned()).collect(),
+                            t.ids().to_vec(),
+                        )
+                    })
             })?;
         return Some(leak_tag(names, ids));
     }
@@ -178,7 +191,12 @@ fn holder_set(
     for value in values {
         if let Some(id) = id_of(&value) {
             ids.push(id);
-            names.push(value.strip_prefix("minecraft:").unwrap_or(&value).to_owned());
+            names.push(
+                value
+                    .strip_prefix("minecraft:")
+                    .unwrap_or(&value)
+                    .to_owned(),
+            );
         }
     }
     Some(leak_tag(names, ids))
@@ -241,13 +259,15 @@ fn build(id: u8, full: &str, root: &NbtCompound) -> Enchantment {
     let items = |name: &str| {
         root.get(name).and_then(|set| {
             holder_set(set, item_key, |n| {
-                pumpkin_data::item::Item::from_registry_key(n.strip_prefix("minecraft:").unwrap_or(n))
-                    .map(|i| i.id)
+                pumpkin_data::item::Item::from_registry_key(
+                    n.strip_prefix("minecraft:").unwrap_or(n),
+                )
+                .map(|i| i.id)
             })
         })
     };
-    let supported_items = items("supported_items")
-        .unwrap_or_else(|| leak_tag(Vec::new(), Vec::new()));
+    let supported_items =
+        items("supported_items").unwrap_or_else(|| leak_tag(Vec::new(), Vec::new()));
     let primary_items = items("primary_items");
     let exclusive_set = root.get("exclusive_set").and_then(|set| {
         holder_set(set, enchantment_key, |n| {
@@ -265,13 +285,14 @@ fn build(id: u8, full: &str, root: &NbtCompound) -> Enchantment {
         _ => Vec::new(),
     };
     let effects = root.get_compound("effects");
-    let attributes: Vec<EnchantmentAttributeEffect> = match effects.and_then(|e| e.get("minecraft:attributes")) {
-        Some(NbtTag::List(list)) => list
-            .iter()
-            .filter_map(|t| t.extract_compound().and_then(attribute_effect))
-            .collect(),
-        _ => Vec::new(),
-    };
+    let attributes: Vec<EnchantmentAttributeEffect> =
+        match effects.and_then(|e| e.get("minecraft:attributes")) {
+            Some(NbtTag::List(list)) => list
+                .iter()
+                .filter_map(|t| t.extract_compound().and_then(attribute_effect))
+                .collect(),
+            _ => Vec::new(),
+        };
     let flag = |name: &str| effects.is_some_and(|e| e.get(name).is_some());
     Enchantment {
         id,
@@ -318,9 +339,11 @@ fn build(id: u8, full: &str, root: &NbtCompound) -> Enchantment {
     }
 }
 
-/// Rebuilds the overlay from the loaded `minecraft:enchantment` registry entries (call after every data pack load, after
-/// [`declare`] and the tags): the attribute effects of data pack enchantments with built-in ids, the enchantments with
-/// new ids, the registry order clients were sent and the conditions of every pack enchantment.
+/// Rebuilds the overlay from the loaded `minecraft:enchantment` registry entries (call after every data pack load, after [`declare`] and the tags).
+///
+/// The attribute effects of data pack enchantments with built-in ids, the enchantments with new ids, the registry order clients were sent and the conditions of every pack enchantment.
+///
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn install(
     registries: &HashMap<String, HashMap<String, RegistryEntryData>>,
     registry_order: &[String],

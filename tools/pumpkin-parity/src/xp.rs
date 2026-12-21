@@ -27,7 +27,11 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             states.push(format!(
                 "{}:0x{:08x}:{}:{}",
                 s.level,
-                if s.progress.is_nan() { 0x7fc0_0000 } else { s.progress.to_bits() },
+                if s.progress.is_nan() {
+                    0x7fc0_0000
+                } else {
+                    s.progress.to_bits()
+                },
                 s.total,
                 s.xp_needed_for_next_level()
             ));

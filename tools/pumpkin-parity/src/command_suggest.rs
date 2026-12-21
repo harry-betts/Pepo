@@ -13,7 +13,10 @@ fn digest(texts: &[String]) -> String {
 }
 
 pub fn run(corpus: &str, out: &mut impl Write) {
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     let root = std::env::temp_dir().join(format!("pumpkin-suggest-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     rt.block_on(async {
@@ -25,15 +28,36 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             let texts: Vec<String> = s
                 .suggestions
                 .iter()
-                .map(|x| x.text.cached_text().to_string().replace('\t', "\\t").replace('\n', "\\n"))
+                .map(|x| {
+                    x.text
+                        .cached_text()
+                        .to_string()
+                        .replace('\t', "\\t")
+                        .replace('\n', "\\n")
+                })
                 .collect();
-            let head = texts.iter().take(if std::env::var("CS_FULL").is_ok() { usize::MAX } else { 12 }).cloned().collect::<Vec<_>>().join("\t");
+            let head = texts
+                .iter()
+                .take(if std::env::var("CS_FULL").is_ok() {
+                    usize::MAX
+                } else {
+                    12
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\t");
             let (start, end) = if texts.is_empty() {
                 (0, 0)
             } else {
                 (s.range.start, s.range.end)
             };
-            writeln!(out, "{start}-{end}|{}|{}|{head}", texts.len(), digest(&texts)).unwrap();
+            writeln!(
+                out,
+                "{start}-{end}|{}|{}|{head}",
+                texts.len(),
+                digest(&texts)
+            )
+            .unwrap();
         }
     });
     let _ = std::fs::remove_dir_all(&root);

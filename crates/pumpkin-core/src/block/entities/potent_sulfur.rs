@@ -57,10 +57,7 @@ impl BlockEntity for PotentSulfurBlockEntity {
 
     fn write_nbt(&self, nbt: &mut NbtCompound) {
         // vanilla `saveAdditional` writes the countdown always (-1 while idle)
-        nbt.put_int(
-            "countdown",
-            self.waiting_countdown.load(Ordering::Relaxed),
-        );
+        nbt.put_int("countdown", self.waiting_countdown.load(Ordering::Relaxed));
     }
 
     fn tick(&self, world: &Arc<World>) {

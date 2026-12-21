@@ -222,8 +222,8 @@ impl TemptGoal {
             }
             TemptNavigation::MoveControl => {
                 let pos = mob.get_entity().pos.load();
-                let wanted = pos
-                    + (player.get_entity().get_eye_pos() - pos) * rand::random::<f64>();
+                let wanted =
+                    pos + (player.get_entity().get_eye_pos() - pos) * rand::random::<f64>();
                 mob.get_mob_entity()
                     .steered()
                     .move_control()

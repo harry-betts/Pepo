@@ -1,6 +1,6 @@
-//! Vanilla `ChunkAccess.postProcessing`: positions that generation marked (`markPosForPostprocessing`) and that
-//! `LevelChunk.postProcessGeneration` revisits once the chunk starts ticking (bubble columns above structure magma,
-//! mushrooms that cannot survive, fences / torches / ladders / bars of structure pieces).
+//! Vanilla `ChunkAccess.postProcessing`: positions that generation marked (`markPosForPostprocessing`).
+//!
+//! And that `LevelChunk.postProcessGeneration` revisits once the chunk starts ticking (bubble columns above structure magma, mushrooms that cannot survive, fences / torches / ladders / bars of structure pieces).
 //!
 //! An entry is `section_index << 16 | packed`, where `packed` is vanilla `ProtoChunk.packOffsetCoordinates`
 //! (`x | y << 4 | z << 8`, each 0..15): 4 bytes per mark, nothing at all for the (usual) chunk without marks.

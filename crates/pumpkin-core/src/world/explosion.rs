@@ -89,6 +89,7 @@ pub trait ExplosionDamageCalculator: Send + Sync {
     }
 
     /// Calculates the damage amount to deal to the entity given the exposure.
+    #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
     fn get_entity_damage_amount(
         &self,
         explosion: &Explosion,
@@ -841,7 +842,7 @@ impl Explosion {
                     );
                 }
                 if let Some(f) = list.first() {
-                    eprintln!(
+                    crate::trace_line(format_args!(
                         "[parity-shuf] n={} hash={:x} first={},{},{} random={:x}",
                         list.len(),
                         h,
@@ -849,7 +850,7 @@ impl Explosion {
                         f.0.y,
                         f.0.z,
                         random.random.state()
-                    );
+                    ));
                 }
             }
             let mut i = list.len();
@@ -891,6 +892,7 @@ impl Explosion {
 
     /// Vanilla `ServerExplosion.createFire`: `nextInt(3) == 0` per position (in the shuffled order), then fire on air above
     /// a solid block.
+    #[expect(clippy::unused_self, reason = "the signature matches its siblings")]
     fn create_fire(&self, world: &Arc<World>, list: &[BlockPos]) {
         for pos in list {
             if world.random_int(3) != 0 {
@@ -913,6 +915,10 @@ impl Explosion {
     }
 
     /// Vanilla `ServerExplosion.explode`: returns the number of affected blocks and the knockback applied to each hit player.
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     pub fn explode(&self, world: &Arc<World>) -> ExplosionOutcome {
         // Parity harness only: projectile hits can run on several threads, and two explosions drawing from the one world stream at once
         // cannot be compared with single-threaded vanilla. Serialise them (nested explosions on the same thread pass).
@@ -924,14 +930,14 @@ impl Explosion {
                 .reseed_for_explosion(self.pos.x, self.pos.y, self.pos.z);
         }
         if world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-expl] {:x} {:x} {:x} r={:x} random={:x}",
                 world_random::quantize_explosion_coord(self.pos.x),
                 world_random::quantize_explosion_coord(self.pos.y),
                 world_random::quantize_explosion_coord(self.pos.z),
                 self.power.to_bits(),
                 world.world_random().random.state()
-            );
+            ));
         }
 
         let mut list = self.calculate_exploded_positions(world);
@@ -1011,7 +1017,7 @@ fn parity_explosion_guard() -> ParityExplosionGuard {
 /// and returns zero below `1.0E-5f`.
 fn vanilla_normalize(v: Vector3<f64>) -> Vector3<f64> {
     let d = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
-    if d < f64::from(1.0E-5_f32) {
+    if d < f64::from(1.0E-5f32) {
         Vector3::new(0.0, 0.0, 0.0)
     } else {
         Vector3::new(v.x / d, v.y / d, v.z / d)
@@ -1098,7 +1104,7 @@ struct JavaHashSet {
 }
 
 impl JavaHashSet {
-    fn spread_hash(pos: &BlockPos) -> u32 {
+    const fn spread_hash(pos: &BlockPos) -> u32 {
         let h = (pos.0.y.wrapping_add(pos.0.z.wrapping_mul(31)))
             .wrapping_mul(31)
             .wrapping_add(pos.0.x) as u32;
@@ -1242,7 +1248,9 @@ impl JavaHashSet {
             return;
         }
         let index = (self.table.len() - 1) & hash as usize;
-        let Some(head) = self.table[index] else { return };
+        let Some(head) = self.table[index] else {
+            return;
+        };
         let mut previous: Option<usize> = None;
         let mut cursor = Some(head);
         while let Some(node) = cursor {
@@ -1272,19 +1280,22 @@ impl JavaHashSet {
             loop {
                 let dir = Self::direction(h, self.nodes[p].hash);
                 let xp = p;
-                let child = if dir <= 0 { self.nodes[p].left } else { self.nodes[p].right };
-                match child {
-                    Some(c) => p = c,
-                    None => {
-                        self.nodes[x].parent = Some(xp);
-                        if dir <= 0 {
-                            self.nodes[xp].left = Some(x);
-                        } else {
-                            self.nodes[xp].right = Some(x);
-                        }
-                        root = Some(self.balance_insertion(root.unwrap_or(x), x));
-                        break;
+                let child = if dir <= 0 {
+                    self.nodes[p].left
+                } else {
+                    self.nodes[p].right
+                };
+                if let Some(c) = child {
+                    p = c;
+                } else {
+                    self.nodes[x].parent = Some(xp);
+                    if dir <= 0 {
+                        self.nodes[xp].left = Some(x);
+                    } else {
+                        self.nodes[xp].right = Some(x);
                     }
+                    root = Some(self.balance_insertion(root.unwrap_or(x), x));
+                    break;
                 }
             }
         }
@@ -1311,28 +1322,31 @@ impl JavaHashSet {
         loop {
             let dir = Self::direction(h, self.nodes[p].hash);
             let xp = p;
-            let child = if dir <= 0 { self.nodes[p].left } else { self.nodes[p].right };
-            match child {
-                Some(c) => p = c,
-                None => {
-                    let xpn = self.nodes[xp].next;
-                    self.nodes[x].next = xpn;
-                    if dir <= 0 {
-                        self.nodes[xp].left = Some(x);
-                    } else {
-                        self.nodes[xp].right = Some(x);
-                    }
-                    self.nodes[xp].next = Some(x);
-                    self.nodes[x].parent = Some(xp);
-                    self.nodes[x].prev = Some(xp);
-                    self.nodes[x].is_tree = true;
-                    if let Some(xpn) = xpn {
-                        self.nodes[xpn].prev = Some(x);
-                    }
-                    let new_root = self.balance_insertion(root, x);
-                    self.move_root_to_front(new_root);
-                    return;
+            let child = if dir <= 0 {
+                self.nodes[p].left
+            } else {
+                self.nodes[p].right
+            };
+            if let Some(c) = child {
+                p = c;
+            } else {
+                let xpn = self.nodes[xp].next;
+                self.nodes[x].next = xpn;
+                if dir <= 0 {
+                    self.nodes[xp].left = Some(x);
+                } else {
+                    self.nodes[xp].right = Some(x);
                 }
+                self.nodes[xp].next = Some(x);
+                self.nodes[x].parent = Some(xp);
+                self.nodes[x].prev = Some(xp);
+                self.nodes[x].is_tree = true;
+                if let Some(xpn) = xpn {
+                    self.nodes[xpn].prev = Some(x);
+                }
+                let new_root = self.balance_insertion(root, x);
+                self.move_root_to_front(new_root);
+                return;
             }
         }
     }
@@ -1405,6 +1419,10 @@ impl JavaHashSet {
     }
 
     /// `TreeNode.balanceInsertion`.
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn balance_insertion(&mut self, mut root: usize, mut x: usize) -> usize {
         self.nodes[x].red = true;
         loop {
@@ -1543,9 +1561,7 @@ mod tests {
                 let y = ((s as u64 >> 20) % 31) as i32;
                 let z = ((s as u64 >> 3) % 3000) as i32;
                 let pos = BlockPos::new(x, y, z);
-                if super::JavaHashSet::spread_hash(&pos) & 63 == target
-                    && seen.insert((x, y, z))
-                {
+                if super::JavaHashSet::spread_hash(&pos) & 63 == target && seen.insert((x, y, z)) {
                     order.push(pos);
                 }
             }

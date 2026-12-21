@@ -18,7 +18,7 @@ impl MobEffect for SaturationMobEffect {
             player.hunger_manager.add_hunger(hunger);
             player
                 .hunger_manager
-                .add_saturation(f32::from(hunger) * 1.0_f32 * 2.0);
+                .add_saturation(f32::from(hunger) * 1.0f32 * 2.0);
         }
     }
 }

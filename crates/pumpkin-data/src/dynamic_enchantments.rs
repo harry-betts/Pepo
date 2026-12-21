@@ -48,7 +48,9 @@ fn entry(enchantment: &Enchantment) -> Option<&'static Entry> {
 
 /// The `minecraft:attributes` effects in force for the enchantment.
 #[must_use]
-pub fn attribute_effects(enchantment: &'static Enchantment) -> &'static [EnchantmentAttributeEffect] {
+pub fn attribute_effects(
+    enchantment: &'static Enchantment,
+) -> &'static [EnchantmentAttributeEffect] {
     entry(enchantment).map_or(enchantment.effects.attributes, |e| e.attributes)
 }
 
@@ -182,7 +184,10 @@ pub fn from_internal_id(id: u8) -> Option<&'static Enchantment> {
     if usize::from(id) < built_in_count() {
         return Enchantment::from_id(id);
     }
-    registry()?.extras.get(usize::from(id) - built_in_count()).copied()
+    registry()?
+        .extras
+        .get(usize::from(id) - built_in_count())
+        .copied()
 }
 
 /// Every enchantment: the built-in ones, then the pack ones.
@@ -247,7 +252,12 @@ mod tests {
         // vanilla sorts a registry by path: `aardvark` goes before `aqua_affinity`
         let mut order: Vec<String> = Enchantment::ALL
             .iter()
-            .map(|e| format!("minecraft:{}", e.name.strip_prefix("minecraft:").unwrap_or(e.name)))
+            .map(|e| {
+                format!(
+                    "minecraft:{}",
+                    e.name.strip_prefix("minecraft:").unwrap_or(e.name)
+                )
+            })
             .collect();
         order.insert(0, "custom:aardvark".to_owned());
         install_extras(vec![extra], &order);
@@ -256,12 +266,18 @@ mod tests {
         assert_eq!(network_id(aardvark), 0);
         assert_eq!(network_id(&Enchantment::AQUA_AFFINITY), 1);
         assert_eq!(from_network_id(0).unwrap().name, "custom:aardvark");
-        assert_eq!(from_network_id(1).unwrap().name, Enchantment::AQUA_AFFINITY.name);
+        assert_eq!(
+            from_network_id(1).unwrap().name,
+            Enchantment::AQUA_AFFINITY.name
+        );
         assert_eq!(from_internal_id(ids[0]).unwrap().name, "custom:aardvark");
         assert_eq!(all().len(), Enchantment::ALL.len() + 1);
 
         declare(Vec::new());
-        assert_eq!(network_id(&Enchantment::AQUA_AFFINITY), u32::from(Enchantment::AQUA_AFFINITY.id));
+        assert_eq!(
+            network_id(&Enchantment::AQUA_AFFINITY),
+            u32::from(Enchantment::AQUA_AFFINITY.id)
+        );
         assert!(lookup("custom:aardvark").is_none());
     }
 }

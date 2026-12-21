@@ -456,7 +456,9 @@ pub async fn can_not_join(
 }
 
 /// Vanilla `PlayerList.canPlayerLogin` last check: a full server refuses with `multiplayer.disconnect.server_full`
-/// unless the profile is an operator whose `ops.json` entry has `bypassesPlayerLimit`. It runs after the ban and
+/// unless the profile is an operator whose `ops.json` entry has `bypassesPlayerLimit`.
+///
+/// It runs after the ban and
 /// whitelist checks, once the profile is known (online mode: after authentication).
 pub fn server_full_for(profile: &GameProfile, server: &Server) -> Option<TextComponent> {
     let max_players = server.advanced_config.networking.java.max_players;

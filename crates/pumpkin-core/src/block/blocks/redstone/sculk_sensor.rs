@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use crate::block::entities::calibrated_sculk_sensor::CalibratedSculkSensorBlockEntity;
 use crate::block::entities::sculk_sensor::SculkSensorBlockEntity;
+use crate::block::entities::vibration::{
+    VibrationInfo, distance_between_blocks, redstone_strength_for_distance, source_entity,
+};
 use crate::block::{
     BlockBehaviour, BlockMetadata, EmitsRedstonePowerArgs, GetComparatorOutputArgs,
     GetRedstonePowerArgs, GetStateForNeighborUpdateArgs, OnEntityStepArgs, OnPlaceArgs,
     OnScheduledTickArgs, OnStateReplacedArgs, PathComputationType, PlacedArgs,
-};
-use crate::block::entities::vibration::{
-    VibrationInfo, distance_between_blocks, redstone_strength_for_distance, source_entity,
 };
 use crate::entity::EntityBase;
 use crate::world::World;
@@ -156,21 +156,18 @@ impl SculkSensorBlock {
         source: Option<&dyn EntityBase>,
     ) {
         let state_id = world.get_block_state(pos).id;
-        let waterlogged;
-        let new_state;
-        if block.id == BlockId::CALIBRATED_SCULK_SENSOR {
+
+        let (waterlogged, new_state) = if block.id == BlockId::CALIBRATED_SCULK_SENSOR {
             let mut props = CalibratedSculkSensorLikeProperties::from_state_id(state_id);
             props.sculk_sensor_phase = SculkSensorPhase::Active;
             props.power = power;
-            waterlogged = props.waterlogged;
-            new_state = props.to_state_id(block);
+            (props.waterlogged, props.to_state_id(block))
         } else {
             let mut props = SculkSensorLikeProperties::from_state_id(state_id);
             props.sculk_sensor_phase = SculkSensorPhase::Active;
             props.power = power;
-            waterlogged = props.waterlogged;
-            new_state = props.to_state_id(block);
-        }
+            (props.waterlogged, props.to_state_id(block))
+        };
         world.set_block_state(pos, new_state, BlockFlags::NOTIFY_ALL);
         // Vanilla `CalibratedSculkSensorBlock.getActiveTicks` is 10, a plain sensor's 30.
         let active_ticks = if block.id == BlockId::CALIBRATED_SCULK_SENSOR {

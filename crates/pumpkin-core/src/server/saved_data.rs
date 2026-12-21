@@ -40,13 +40,14 @@ fn dimension_by_name(name: &str) -> Option<pumpkin_data::dimension::Dimension> {
 fn read_saved_data(path: &Path) -> Option<NbtCompound> {
     let file = std::fs::File::open(path).ok()?;
     match pumpkin_nbt::nbt_compress::read_gzip_compound_tag(file) {
-        Ok(mut root) => match root.child_tags.remove("data") {
-            Some(NbtTag::Compound(data)) => Some(data),
-            _ => {
+        Ok(mut root) => {
+            if let Some(NbtTag::Compound(data)) = root.child_tags.remove("data") {
+                Some(data)
+            } else {
                 error!("Malformed {}", path.display());
                 None
             }
-        },
+        }
         Err(err) => {
             error!("Failed to read {}: {err}", path.display());
             None
@@ -290,7 +291,8 @@ impl Server {
         if let Some(data) = read_saved_data(&root.join(MAPS_DIR).join(MAP_LAST_ID_FILE))
             && let Some(last) = data.get_int("map")
         {
-            self.map_id.fetch_max(last.saturating_add(1), Ordering::SeqCst);
+            self.map_id
+                .fetch_max(last.saturating_add(1), Ordering::SeqCst);
         }
         let Ok(entries) = std::fs::read_dir(root.join(MAPS_DIR)) else {
             return;
@@ -344,7 +346,11 @@ impl Server {
                 // a component: a plain string or a compound with `text`
                 let name = banner
                     .get_string("name")
-                    .or_else(|| banner.get_compound("name").and_then(|c| c.get_string("text")))
+                    .or_else(|| {
+                        banner
+                            .get_compound("name")
+                            .and_then(|c| c.get_string("text"))
+                    })
                     .map(ToString::to_string);
                 map.restore_banner_marker(MapBannerMarker {
                     pos: pumpkin_util::math::position::BlockPos::new(bx, by, bz),
@@ -372,7 +378,8 @@ impl Server {
             self.map_manager
                 .maps
                 .insert(id, std::sync::Arc::new(std::sync::Mutex::new(map)));
-            self.map_id.fetch_max(id.saturating_add(1), Ordering::SeqCst);
+            self.map_id
+                .fetch_max(id.saturating_add(1), Ordering::SeqCst);
         }
     }
 
@@ -471,12 +478,11 @@ impl Server {
             );
         }
         let mut bars = NbtCompound::new();
-        for bar in self
+        for bar in &self
             .bossbars
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .custom_bossbars
-            .iter()
         {
             bars.put_compound(bar.0, bossbar_to_nbt(bar.1));
         }
@@ -533,11 +539,7 @@ impl Server {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .to_nbt();
-                write_saved_data(
-                    &path.with_file_name(DRAGON_FIGHT_FILE),
-                    data_version,
-                    data,
-                );
+                write_saved_data(&path.with_file_name(DRAGON_FIGHT_FILE), data_version, data);
             }
         }
         self.save_maps(world_path, data_version);
@@ -546,7 +548,7 @@ impl Server {
 
 /// The per-level saved data of `dimensions/<ns>/<path>/data/minecraft/` (world border, raids, dragon fight); also used
 /// for data-pack dimensions, which are created after `load_saved_data`.
-pub(crate) fn load_world_saved_data(world: &World) {
+pub fn load_world_saved_data(world: &World) {
     let path = world
         .level
         .level_folder

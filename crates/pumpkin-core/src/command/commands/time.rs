@@ -211,7 +211,7 @@ impl<S: CommandSource> ArgumentType<S> for ClockScopedArgumentType {
     }
 }
 
-fn timeline_argument() -> RegistryIdArgumentType {
+const fn timeline_argument() -> RegistryIdArgumentType {
     RegistryIdArgumentType::resource(Identifier::vanilla_static("timeline")).known_ids(
         "minecraft:timeline",
         &[

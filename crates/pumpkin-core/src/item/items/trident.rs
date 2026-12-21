@@ -85,16 +85,23 @@ impl TridentItem {
 
         player.living_entity.start_auto_spin_attack(20, 8.0);
         // vanilla `TridentItem.releaseUsing`: an on-ground player hops 1.2 blocks up
-        if player.get_entity().on_ground.load(std::sync::atomic::Ordering::Relaxed) {
+        if player
+            .get_entity()
+            .on_ground
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
             let pos = player.get_entity().pos.load();
-            player
-                .get_entity()
-                .set_pos(Vector3::new(pos.x, pos.y + f64::from(1.1999999_f32), pos.z));
+            player.get_entity().set_pos(Vector3::new(
+                pos.x,
+                pos.y + f64::from(1.1999999f32),
+                pos.z,
+            ));
         }
         player.release_shoulders();
 
         // vanilla `pickHighestLevel(stack, TRIDENT_SOUND).orElse(TRIDENT_THROW)`
-        let sound = crate::enchantment::engine::trident_sound(stack).unwrap_or(Sound::ItemTridentThrow);
+        let sound =
+            crate::enchantment::engine::trident_sound(stack).unwrap_or(Sound::ItemTridentThrow);
         // `Level.playSound(null, player, ..)`: an entity bound sound
         world.play_sound_at_entity(sound, SoundCategory::Players, player.get_entity(), 1.0, 1.0);
 

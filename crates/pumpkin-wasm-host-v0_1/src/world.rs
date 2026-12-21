@@ -791,10 +791,8 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
         count: i32,
     ) -> wasmtime::Result<()> {
         let world_ref = self.get(&world)?;
-        let particle_data =
-            pumpkin_data::particle::Particle::from_id(particle as u16).ok_or_else(|| {
-                wasmtime::Error::msg(format!("Unknown particle ID: {}", particle as u16))
-            })?;
+        let particle_data = internal_particle(particle)
+            .ok_or_else(|| wasmtime::Error::msg(format!("Unknown particle: {particle:?}")))?;
 
         world_ref.spawn_particle(
             pumpkin_util::math::vector3::Vector3::new(pos.0, pos.1, pos.2),
@@ -2268,12 +2266,28 @@ pub(crate) fn to_wit_biome(
     Ok(unsafe { std::mem::transmute::<u8, pumpkin::plugin::biomes::Biome>(index as u8) })
 }
 
+/// The server's particle of the plugin API's (frozen v0.1) one: by name, as the server's ids moved on with the game.
+fn internal_particle(
+    particle: pumpkin::plugin::particles::Particle,
+) -> Option<pumpkin_data::particle::Particle> {
+    let mut name = String::new();
+    // `Particle::HappyVillager`
+    let debug = format!("{particle:?}");
+    for c in debug.rsplit("::").next().unwrap_or_default().chars() {
+        if c.is_ascii_uppercase() && !name.is_empty() {
+            name.push('_');
+        }
+        name.push(c.to_ascii_lowercase());
+    }
+    pumpkin_data::particle::Particle::from_name(&name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn wit_particle_ids_match_internal_particle_ids() {
+    fn wit_particles_map_to_the_internal_ones() {
         let cases = [
             (
                 pumpkin::plugin::particles::Particle::AngryVillager,
@@ -2290,10 +2304,7 @@ mod tests {
         ];
 
         for (wit, internal) in cases {
-            assert_eq!(
-                pumpkin_data::particle::Particle::from_id(wit as u16),
-                Some(internal)
-            );
+            assert_eq!(internal_particle(wit), Some(internal));
         }
     }
 }

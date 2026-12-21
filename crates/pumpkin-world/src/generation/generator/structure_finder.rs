@@ -150,6 +150,7 @@ fn locate_offset(structure_set: &StructureSet) -> i32 {
     }
 }
 
+#[must_use]
 pub fn find_nearest_structure_start_in_sets(
     origin: BlockPos,
     searches: &[(&StructureSet, &[pumpkin_data::structures::StructureKeys])],
@@ -162,8 +163,10 @@ pub fn find_nearest_structure_start_in_sets(
 /// A start that was already handed to an explorer map: `(structure, start chunk x, start chunk z)`.
 pub type KnownStart<'a> = &'a dyn Fn(pumpkin_data::structures::StructureKeys, i32, i32) -> bool;
 
-/// [`find_nearest_structure_start_in_sets`] for `exploration_map` with `skip_existing_chunks` (vanilla
-/// `findNearestMapStructure(.., skipKnownStructures = true)`): a start for which `known` is true counts as not present.
+/// [`find_nearest_structure_start_in_sets`] for `exploration_map` with `skip_existing_chunks` (vanilla `findNearestMapStructure(, skipKnownStructures = true)`).
+///
+/// A start for which `known` is true counts as not present.
+///
 #[must_use]
 pub fn find_nearest_unknown_structure_start_in_sets(
     origin: BlockPos,
@@ -222,11 +225,8 @@ fn search_structure_starts(
         }
         for &(chunk_x, chunk_z) in global_cache.get_stronghold_chunks() {
             for &key in target_structures {
-                let start = global_cache.get_or_compute_structure_start(
-                    key,
-                    chunk_x,
-                    chunk_z,
-                    || {
+                let start =
+                    global_cache.get_or_compute_structure_start(key, chunk_x, chunk_z, || {
                         let settings = noise_generator.settings;
                         let mut height_sampler = NoiseHeightSampler::new(noise_generator);
                         let mut biome_sampler =
@@ -256,8 +256,7 @@ fn search_structure_starts(
                             biome_supplier,
                             &mut biome_sampler,
                         )
-                    },
-                );
+                    });
                 if start.is_none() || known.is_some_and(|known| known(key, chunk_x, chunk_z)) {
                     continue;
                 }
@@ -276,9 +275,7 @@ fn search_structure_starts(
                 };
                 if nearest_concentric
                     .as_ref()
-                    .is_none_or(|(_, _, current_distance)| {
-                        center_distance_sq < *current_distance
-                    })
+                    .is_none_or(|(_, _, current_distance)| center_distance_sq < *current_distance)
                 {
                     nearest_concentric = Some((found, key, center_distance_sq));
                 }
@@ -399,11 +396,11 @@ fn search_structure_starts(
                             distance_sq: dx * dx + dz * dz,
                         };
                         if std::env::var_os("PARITY_TRACE").is_some() {
-                            eprintln!(
+                            crate::trace_line(format_args!(
                                 "[PARITY_TRACE locate] {} radius={radius} chunk=({chunk_x},{chunk_z}) dist={:.0}",
                                 key.to_name(),
                                 found.distance_sq.sqrt()
-                            );
+                            ));
                         }
                         if nearest_random
                             .as_ref()

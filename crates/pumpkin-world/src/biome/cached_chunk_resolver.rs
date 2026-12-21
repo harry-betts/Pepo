@@ -359,6 +359,7 @@ pub fn ensure_block_biomes(
         chunk.section.set_block_biomes(resolver.fill_sections());
         return;
     }
-    let sections = CachedChunkBiomeResolver::new(chunk, loaded_chunks, biome_zoom_seed).fill_sections();
+    let sections =
+        CachedChunkBiomeResolver::new(chunk, loaded_chunks, biome_zoom_seed).fill_sections();
     chunk.section.set_block_biomes(sections);
 }

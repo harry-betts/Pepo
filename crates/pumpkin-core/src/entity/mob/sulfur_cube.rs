@@ -261,9 +261,9 @@ impl SulfurCubeEntity {
         {
             // Vanilla `defineSynchedData` defaults: not sent in the spawn metadata until they change.
             let data = &sulfur_cube.mob_entity.living_entity.entity.synched_data;
-            data.define(tracked_data::sulfur_cube::ID_SIZE, 1_i32);
-            data.define(tracked_data::sulfur_cube::MAX_FUSE, -1_i32);
-        }
+            data.define(tracked_data::sulfur_cube::ID_SIZE, 1i32);
+            data.define(tracked_data::sulfur_cube::MAX_FUSE, -1i32);
+        };
         sulfur_cube.set_size(1, false);
 
         sulfur_cube
@@ -1172,7 +1172,7 @@ impl Mob for SulfurCubeEntity {
                     },
                     // vanilla `PlayerShearedEquipmentTrigger`: the sheared `item` and the sheared `entity`
                     crate::entity::player::advancement::context::TriggerContext::complete()
-                        .item("item", sheared_item.clone())
+                        .item("item", sheared_item)
                         .entity_by_id("entity", &world, entity.entity_id),
                 );
                 return true;

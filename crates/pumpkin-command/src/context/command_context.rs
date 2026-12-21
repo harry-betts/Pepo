@@ -197,8 +197,10 @@ pub struct ContextChain<'a, S: CommandSource = DummySource> {
     execute: Arc<CommandContext<'a, S>>,
 }
 
-const FORK_LIMIT_REACHED: CommandErrorType<1> =
-    CommandErrorType::new(translation::java::COMMAND_FORKLIMIT, translation::java::COMMAND_FORKLIMIT);
+const FORK_LIMIT_REACHED: CommandErrorType<1> = CommandErrorType::new(
+    translation::java::COMMAND_FORKLIMIT,
+    translation::java::COMMAND_FORKLIMIT,
+);
 
 impl<'a, S: CommandSource> ContextChain<'a, S> {
     /// Creates a new chain of contexts from a vector of them and one to execute.

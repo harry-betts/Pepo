@@ -687,7 +687,12 @@ impl ItemBehaviour for FilledBucketItem {
             };
 
             // Vanilla `playEmptySound(player, ..)` excludes the acting player.
-            world.play_sound_expect(player, get_empty_sound(item), sound_category, &place_pos.to_f64());
+            world.play_sound_expect(
+                player,
+                get_empty_sound(item),
+                sound_category,
+                &place_pos.to_f64(),
+            );
             world.emit_game_event(GameEvent::FluidPlace.name(), place_pos.to_f64());
         } else if get_mob_for_bucket(item).is_some() && should_evaporate_in_nether(item, &world) {
             world.play_sound_expect(

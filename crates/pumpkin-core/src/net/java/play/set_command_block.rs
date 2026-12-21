@@ -2,6 +2,10 @@
 use super::*;
 
 impl JavaClient {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn handle_set_command_block(&self, player: &Arc<Player>, command: &SSetCommandBlock<'_>) {
         // Vanilla `ServerPlayer.canUseGameMasterBlocks` (creative and game master permission), refused with a message.
         if !player.is_creative() || player.permission_lvl.load() < PermissionLvl::Two {
@@ -86,7 +90,12 @@ impl JavaClient {
 
             // vanilla: `advMode.setCommand.success` with the command, only for a non-empty command
             if !command.command.is_empty() {
-                let enabled = player.world().level_info.load().game_rules.command_blocks_work;
+                let enabled = player
+                    .world()
+                    .level_info
+                    .load()
+                    .game_rules
+                    .command_blocks_work;
                 player.send_system_message(&TextComponent::translate(
                     if enabled {
                         "advMode.setCommand.success"

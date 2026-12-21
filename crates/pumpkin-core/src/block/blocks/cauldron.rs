@@ -111,7 +111,12 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::BUCKET));
+                fill_result(
+                    args.item_stack,
+                    args.player,
+                    args.world,
+                    ItemStack::new(1, &Item::BUCKET),
+                );
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::FillCauldron as i32,
@@ -129,7 +134,12 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::BUCKET));
+                fill_result(
+                    args.item_stack,
+                    args.player,
+                    args.world,
+                    ItemStack::new(1, &Item::BUCKET),
+                );
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::FillCauldron as i32,
@@ -147,7 +157,12 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::BUCKET));
+                fill_result(
+                    args.item_stack,
+                    args.player,
+                    args.world,
+                    ItemStack::new(1, &Item::BUCKET),
+                );
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::FillCauldron as i32,
@@ -165,7 +180,12 @@ impl BlockBehaviour for CauldronBlock {
                     SoundCategory::Blocks,
                     &args.position.to_f64(),
                 );
-                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::GLASS_BOTTLE));
+                fill_result(
+                    args.item_stack,
+                    args.player,
+                    args.world,
+                    ItemStack::new(1, &Item::GLASS_BOTTLE),
+                );
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
@@ -208,7 +228,12 @@ impl BlockBehaviour for CauldronBlock {
                 );
                 args.world
                     .play_sound(sound, SoundCategory::Blocks, &args.position.to_f64());
-                fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, result_item));
+                fill_result(
+                    args.item_stack,
+                    args.player,
+                    args.world,
+                    ItemStack::new(1, result_item),
+                );
                 args.player.increment_stat(
                     pumpkin_data::statistic::StatisticCategory::Custom,
                     pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
@@ -222,7 +247,8 @@ impl BlockBehaviour for CauldronBlock {
             let state_id = args.world.get_block_state_id(args.position);
             let props = WaterCauldronLikeProperties::from_state_id(state_id);
             if props.level > 0 {
-                if item_id == Item::POTION.id && is_water_potion(args.item_stack) && props.level < 3 {
+                if item_id == Item::POTION.id && is_water_potion(args.item_stack) && props.level < 3
+                {
                     let next_level = props.level + 1;
                     let new_state_id = Block::WATER_CAULDRON
                         .from_properties(&[pumpkin_data::Property::Level(next_level)])
@@ -234,7 +260,12 @@ impl BlockBehaviour for CauldronBlock {
                         SoundCategory::Blocks,
                         &args.position.to_f64(),
                     );
-                    fill_result(args.item_stack, args.player, args.world, ItemStack::new(1, &Item::GLASS_BOTTLE));
+                    fill_result(
+                        args.item_stack,
+                        args.player,
+                        args.world,
+                        ItemStack::new(1, &Item::GLASS_BOTTLE),
+                    );
                     args.player.increment_stat(
                         pumpkin_data::statistic::StatisticCategory::Custom,
                         pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,
@@ -268,7 +299,12 @@ impl BlockBehaviour for CauldronBlock {
                         SoundCategory::Blocks,
                         &args.position.to_f64(),
                     );
-                    fill_result(args.item_stack, args.player, args.world, crate::item::items::glass_bottle::water_bottle());
+                    fill_result(
+                        args.item_stack,
+                        args.player,
+                        args.world,
+                        crate::item::items::glass_bottle::water_bottle(),
+                    );
                     args.player.increment_stat(
                         pumpkin_data::statistic::StatisticCategory::Custom,
                         pumpkin_data::statistic::CustomStatistic::UseCauldron as i32,

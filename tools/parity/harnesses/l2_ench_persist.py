@@ -53,6 +53,13 @@ def facts(srv, prefix, with_item=False):
                ("armor_stand", "data get entity 00000001-0000-0002-0000-000300000004")]
     if with_item:     # an item entity does not survive a restart on Pumpkin without a player nearby (KNOWN_ISSUES 31f)
         queries.append(("item_entity", "data get entity 00000001-0000-0002-0000-000300000005"))
+    # entities of a freshly loaded chunk come alive a little after its blocks (Pumpkin: next ticks): wait for the stand to exist
+    # (a stand that never appears still fails below), instead of a fixed pause that depends on the machine load
+    end = time.time() + 30
+    while time.time() < end:
+        if any("passed" in l for l in P.q(srv, "execute if entity 00000001-0000-0002-0000-000300000004", 0.5)):
+            break
+        time.sleep(0.5)
     for name, cmd in queries:
         flat = P.snbt_flat(P.q(srv, cmd, 0.5), ())
         out[f"{prefix}{name}"] = {k: v for k, v in flat.items() if "enchant" in k} if isinstance(flat, dict) else flat

@@ -46,13 +46,11 @@ use crate::world::chunker::get_view_distance;
 /// entity's own tick of the same game tick (the other entities show the state of the previous tick).
 fn syncs_after_tick(name: &str) -> bool {
     // Round 10 tried `false` here: entity12 went from 7 to 136 mismatches, so the post-tick order stays.
-    name.ends_with("_boat")
-        || name.ends_with("_raft")
-        || name.ends_with("minecart")
-        // entity11: thrown projectiles stay on the post-tick order (round 12 tried the pre-tick order: entity11 went
-        // from 18 to 26 mismatches, so it was put back)
-        // thrown projectiles use the pre-tick order (r10 data: vanilla's bot jitters +-1 tick on them, the change
-        // sequence matches; entity11 compares with `shift=1`)
+    name.ends_with("_boat") || name.ends_with("_raft") || name.ends_with("minecart")
+    // entity11: thrown projectiles stay on the post-tick order (round 12 tried the pre-tick order: entity11 went
+    // from 18 to 26 mismatches, so it was put back)
+    // thrown projectiles use the pre-tick order (r10 data: vanilla's bot jitters +-1 tick on them, the change
+    // sequence matches; entity11 compares with `shift=1`)
 }
 
 fn encode_pos(value: f64) -> i64 {
@@ -129,7 +127,8 @@ impl TrackedEntity {
         ];
         // Vanilla `ServerEntity` ctor: sync state starts at the current values.
         // a new player is on the ground in vanilla's `ServerEntity` constructor snapshot (its first walk packet sends a relative move)
-        base.sent_on_ground.store(on_ground || entity.get_player().is_some(), Relaxed);
+        base.sent_on_ground
+            .store(on_ground || entity.get_player().is_some(), Relaxed);
         base.last_sent_pos.store(pos);
         base.last_sent_velocity.store(base.velocity.load());
         base.last_sent_pitch.store(rot[0], Relaxed);
@@ -625,8 +624,23 @@ impl TrackedEntity {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    /// Vanilla `ServerEntity.addPairing`: everything a player needs to see the entity travels in one bundle.
     pub fn add_pairing(&self, player: &Arc<Player>) {
+        if let ClientPlatform::Java(client) = player.client.as_ref() {
+            let delimiter =
+                client.serialize_packet(&pumpkin_protocol::java::client::play::CBundleDelimiter);
+            if let Ok(data) = delimiter {
+                client.try_enqueue_packet(data.clone());
+                self.add_pairing_packets(player);
+                client.try_enqueue_packet(data);
+                return;
+            }
+        }
+        self.add_pairing_packets(player);
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn add_pairing_packets(&self, player: &Arc<Player>) {
         tracing::debug!(
             "pairing entity {} ({}) with {}: living={} equipment_lock_ok={}",
             self.entity_id,
@@ -720,9 +734,10 @@ impl TrackedEntity {
             // vanilla: the constructor's health stays dirty until the first `sendChanges`, so a living entity paired
             // before its first tracker pass sends the health twice (pairing packet, then the dirty packet)
             if self.tick_count.load(Relaxed) == 0 && self.entity.get_player().is_none() {
-                living.entity.synched_data.force_dirty(
-                    &pumpkin_data::tracked_data::living_entity::DATA_HEALTH_ID,
-                );
+                living
+                    .entity
+                    .synched_data
+                    .force_dirty(&pumpkin_data::tracked_data::living_entity::DATA_HEALTH_ID);
             }
         }
         if let ClientPlatform::Java(client) = player.client.as_ref() {
@@ -731,7 +746,10 @@ impl TrackedEntity {
                 .entity
                 .get_entity()
                 .synched_data
-                .get_non_default_values_for_entity(&version, self.entity.get_entity().entity_type.id)
+                .get_non_default_values_for_entity(
+                    &version,
+                    self.entity.get_entity().entity_type.id,
+                )
             {
                 let packet = CSetEntityMetadata::new(self.entity_id.into(), non_default);
                 if let Ok(packet_data) = JavaClient::serialize_packet_for_version(&packet, version)
@@ -742,13 +760,13 @@ impl TrackedEntity {
         }
 
         if crate::parity_trace() && self.entity.get_living_entity().is_some() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE pairing] entity={} type={} player={} java={}",
                 self.entity_id,
                 self.entity.get_entity().entity_type.resource_name,
                 player.gameprofile.name,
                 matches!(player.client.as_ref(), ClientPlatform::Java(_))
-            );
+            ));
         }
         // Vanilla `ServerEntity.sendPairingData`: a living entity's syncable attribute instances (a mob's movement speed)
         if self.entity.get_player().is_none()
@@ -813,13 +831,13 @@ impl TrackedEntity {
                 })
                 .collect();
             if crate::parity_trace() {
-                eprintln!(
+                crate::trace_line(format_args!(
                     "[PARITY_TRACE pairing_attributes] entity={} type={} player={} properties={}",
                     self.entity_id,
                     self.entity.get_entity().entity_type.resource_name,
                     player.gameprofile.name,
                     properties.len()
-                );
+                ));
             }
             if !properties.is_empty() {
                 let packet = CUpdateAttributes::new(self.entity_id.into(), properties);
@@ -1490,7 +1508,8 @@ impl EntityTracker {
     /// movement sync. The parity probe calls it after a console command: vanilla's frozen server loop flushes
     /// `sendChanges` in an idle pass right after the command, so its observers see the change in the same tick.
     pub fn flush_pending_data(&self) {
-        let tracked: Vec<Arc<TrackedEntity>> = self.entity_map.iter().map(|e| e.value().clone()).collect();
+        let tracked: Vec<Arc<TrackedEntity>> =
+            self.entity_map.iter().map(|e| e.value().clone()).collect();
         for tracked in tracked {
             if tracked.entity.get_player().is_some() {
                 continue;
@@ -1519,6 +1538,10 @@ impl EntityTracker {
             .for_each(|tracked| tracked.send_changes(world));
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn update_all(&self, world: &World) {
         let players = world.players.load();
         let all_snapshots: Vec<PlayerViewSnapshot<'_>> = players
@@ -1602,7 +1625,9 @@ impl EntityTracker {
                         i16::try_from(encode_pos(pos.y) - encode_pos(base.y)),
                         i16::try_from(encode_pos(pos.z) - encode_pos(base.z)),
                     ) {
-                        (Ok(x), Ok(y), Ok(z)) if entity.sent_on_ground.load(Relaxed) == on_ground => {
+                        (Ok(x), Ok(y), Ok(z))
+                            if entity.sent_on_ground.load(Relaxed) == on_ground =>
+                        {
                             Some(Vector3::new(x, y, z))
                         }
                         _ => None,

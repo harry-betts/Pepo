@@ -10,8 +10,8 @@ use pumpkin_data::{
     tag::{self, Taggable},
 };
 use pumpkin_nbt::compound::NbtCompound;
-use pumpkin_world::world::BlockFlags;
 use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
+use pumpkin_world::world::BlockFlags;
 
 pub struct EndCrystalEntity {
     entity: Entity,
@@ -169,8 +169,8 @@ impl EntityBase for EndCrystalEntity {
             for dragon in world.entities.load().iter() {
                 if let Some(ender_dragon) = dragon
                     .cast_any()
-                    .downcast_ref::<crate::entity::boss::ender_dragon::EnderDragonEntity>()
-                {
+                    .downcast_ref::<crate::entity::boss::ender_dragon::EnderDragonEntity>(
+                ) {
                     ender_dragon.on_crystal_destroyed(
                         dragon.as_ref(),
                         self.entity.entity_uuid,
@@ -180,7 +180,9 @@ impl EntityBase for EndCrystalEntity {
                 }
             }
             // Deferred to the fight tick: the fight's own tick explodes crystals while holding its lock.
-            crate::world::dragon_fight::DragonFight::queue_crystal_destroyed(self.entity.entity_uuid);
+            crate::world::dragon_fight::DragonFight::queue_crystal_destroyed(
+                self.entity.entity_uuid,
+            );
         }
 
         true

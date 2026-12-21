@@ -21,14 +21,17 @@ impl Sensor for BreezeAttackEntitySensor {
     fn do_tick(&mut self, tick: &mut BrainTick<'_>) {
         NearestLivingEntitySensor.do_tick(tick);
         let ctx = tick.visibility();
-        let target = tick.state.get(types::NEAREST_LIVING_ENTITIES).and_then(|all| {
-            all.iter()
-                .find(|entity| {
-                    EntityPredicate::ExceptCreativeOrSpectator.test(entity.get_entity())
-                        && is_entity_attackable(&ctx, entity.as_ref())
-                })
-                .cloned()
-        });
+        let target = tick
+            .state
+            .get(types::NEAREST_LIVING_ENTITIES)
+            .and_then(|all| {
+                all.iter()
+                    .find(|entity| {
+                        EntityPredicate::ExceptCreativeOrSpectator.test(entity.get_entity())
+                            && is_entity_attackable(&ctx, entity.as_ref())
+                    })
+                    .cloned()
+            });
         tick.state.set_optional(types::NEAREST_ATTACKABLE, target);
     }
 }

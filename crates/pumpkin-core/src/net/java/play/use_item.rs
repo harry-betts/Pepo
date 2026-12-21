@@ -4,6 +4,10 @@ use pumpkin_util::math::wrap_degrees;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 impl JavaClient {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn handle_use_item(&self, player: &Arc<Player>, use_item: &SUseItem, server: &Arc<Server>) {
         if !player.has_client_loaded() {
             return;
@@ -110,7 +114,12 @@ impl JavaClient {
         // the items whose own `use()` awards the stat in vanilla and that Pumpkin does not count itself
         let counts_on_use = matches!(
             item_for_use.registry_key,
-            "ender_pearl" | "experience_bottle" | "splash_potion" | "lingering_potion" | "writable_book" | "written_book"
+            "ender_pearl"
+                | "experience_bottle"
+                | "splash_potion"
+                | "lingering_potion"
+                | "writable_book"
+                | "written_book"
         );
         if !use_started
             && counts_on_use
@@ -182,8 +191,7 @@ impl JavaClient {
             // `Equippable.swapWithEquipmentSlot`: curse of binding blocks the swap outside creative.
             if !current_equipped.is_empty()
                 && player.gamemode.load() != pumpkin_util::GameMode::Creative
-                && current_equipped
-                    .get_enchantment_level(&pumpkin_data::Enchantment::BINDING_CURSE)
+                && current_equipped.get_enchantment_level(&pumpkin_data::Enchantment::BINDING_CURSE)
                     > 0
             {
                 return;

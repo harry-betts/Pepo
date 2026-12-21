@@ -912,7 +912,8 @@ impl EnderDragonEntity {
         const TARGETING_RANGE: f64 = 64.0;
         let world = self.mob_entity.living_entity.entity.world.load_full();
         let players = world.players.load();
-        let attackable = |p: &Arc<Player>| p.living_entity.is_alive() && !p.is_spectator() && !p.is_creative();
+        let attackable =
+            |p: &Arc<Player>| p.living_entity.is_alive() && !p.is_spectator() && !p.is_creative();
         let player = attacker
             .and_then(|attacker| attacker.get_player())
             .and_then(|attacker| {
@@ -922,7 +923,11 @@ impl EnderDragonEntity {
             })
             .or_else(|| {
                 let distance = |p: &Arc<Player>| {
-                    p.living_entity.entity.pos.load().distance_squared(crystal_pos)
+                    p.living_entity
+                        .entity
+                        .pos
+                        .load()
+                        .distance_squared(crystal_pos)
                 };
                 players
                     .iter()
@@ -948,9 +953,7 @@ impl EnderDragonEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             == EnderDragonPhase::Circling;
-        if circling
-            && let Some(player) = player.filter(|p| attackable(p))
-        {
+        if circling && let Some(player) = player.filter(|p| attackable(p)) {
             *self
                 .target_player
                 .lock()
@@ -1024,6 +1027,10 @@ impl Mob for EnderDragonEntity {
         }
     }
 
+    #[expect(
+        clippy::if_same_then_else,
+        reason = "the branches follow vanilla's cases"
+    )]
     fn on_damage(&self, damage_type: DamageType, _source: Option<&dyn EntityBase>) {
         let living = &self.mob_entity.living_entity;
         if damage_type == DamageType::GENERIC_KILL {

@@ -30,6 +30,7 @@ use crate::block::blocks::creaking_heart::CreakingHeartBlock;
 use crate::block::blocks::decorated_pot::DecoratedPotBlock;
 use crate::block::blocks::dirt_path::DirtPathBlock;
 use crate::block::blocks::doors::DoorBlock;
+use crate::block::blocks::dripstone::DripstoneBlock;
 use crate::block::blocks::end_gateway::EndGatewayBlock;
 use crate::block::blocks::end_portal::EndPortalBlock;
 use crate::block::blocks::end_portal_frame::EndPortalFrameBlock;
@@ -153,7 +154,6 @@ use crate::block::blocks::sniffer_egg::SnifferEggBlock;
 use crate::block::blocks::snow::LayeredSnowBlock;
 use crate::block::blocks::soul_sand::SoulSandBlock;
 use crate::block::blocks::spawner::SpawnerBlock;
-use crate::block::blocks::dripstone::DripstoneBlock;
 use crate::block::blocks::speleothem::SpeleothemBlock;
 use crate::block::blocks::sponge::{SpongeBlock, WetSpongeBlock};
 use crate::block::blocks::spreading_snowy_block::{MyceliumBlock, PodzolBlock};
@@ -192,9 +192,9 @@ use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::sound::SoundCategory;
 use pumpkin_data::tag::{self, Taggable};
 use pumpkin_data::{Block, BlockDirection, BlockId, BlockState};
-use pumpkin_data::sound::SoundCategory;
 use pumpkin_inventory::screen_handler::ScreenHandlerFactory;
 use pumpkin_protocol::java::server::play::SUseItemOn;
 use pumpkin_util::math::boundingbox::BoundingBox;
@@ -791,6 +791,7 @@ impl BlockRegistry {
     }
 
     #[expect(clippy::too_many_lines)]
+    #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
     pub fn place_block(
         &self,
         player: &Arc<Player>,
@@ -1026,12 +1027,11 @@ impl BlockRegistry {
             crate::entity::player::advancement::trigger::AdvancementTrigger::PlacedBlock {
                 block_id: format!("minecraft:{}", placed_block.name),
             },
-            crate::entity::player::advancement::context::TriggerContext::complete()
-                .block_location(
-                    &world,
-                    &final_block_pos,
-                    held_stack.as_ref().unwrap_or(&ItemStack::EMPTY),
-                ),
+            crate::entity::player::advancement::context::TriggerContext::complete().block_location(
+                &world,
+                &final_block_pos,
+                held_stack.as_ref().unwrap_or(ItemStack::EMPTY),
+            ),
         );
 
         Ok(Some((final_block_pos, new_state)))
@@ -1586,7 +1586,7 @@ impl BlockRegistry {
         neighbor_state_id: BlockStateId,
     ) -> BlockStateId {
         let pumpkin_block = self.get_pumpkin_block(block.id);
-        let new_state_id = if let Some(pumpkin_block) = pumpkin_block {
+        let new_state_id = pumpkin_block.map_or(state_id, |pumpkin_block| {
             pumpkin_block.get_state_for_neighbor_update(GetStateForNeighborUpdateArgs {
                 world,
                 block,
@@ -1596,9 +1596,7 @@ impl BlockRegistry {
                 neighbor_position: neighbor_location,
                 neighbor_state_id,
             })
-        } else {
-            state_id
-        };
+        });
         // Every vanilla `SimpleWaterloggedBlock.updateShape` of a waterlogged state schedules a water tick.
         if new_state_id.is_waterlogged() {
             world.schedule_fluid_tick(

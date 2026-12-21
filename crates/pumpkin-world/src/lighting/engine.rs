@@ -267,23 +267,12 @@ impl<P: LightProvider> LightPropagator<P> {
         self.decrease_queue.clear();
     }
 
+    /// Spreads the queued cells over the chunks of `cache`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn propagate(&mut self, cache: &mut Cache) {
-        let min_x = cache.x * 16;
-        let min_z = cache.z * 16;
-        let max_x = min_x + cache.size * 16;
-        let max_z = min_z + cache.size * 16;
-        self.propagate_with_bounds(cache, min_x, max_x, min_z, max_z);
-    }
-
-    #[expect(clippy::too_many_lines)]
-    pub fn propagate_with_bounds(
-        &mut self,
-        cache: &mut Cache,
-        min_x: i32,
-        max_x: i32,
-        min_z: i32,
-        max_z: i32,
-    ) {
         if self.queue.is_empty() {
             return;
         }
@@ -292,12 +281,6 @@ impl<P: LightProvider> LightPropagator<P> {
         let cache_size = cache.size;
         let min_y = cache.bottom_y() as i32;
         let max_y = min_y + cache.height() as i32;
-
-        let size_x = (max_x - min_x).max(0) as usize;
-        let size_z = (max_z - min_z).max(0) as usize;
-        let size_y = (max_y - min_y) as usize;
-        self.visited
-            .ensure_capacity(min_x, min_y, min_z, size_x, size_y, size_z);
 
         let mut last_id = BlockStateId::AIR;
         let mut last_op = 0u8;
@@ -323,10 +306,6 @@ impl<P: LightProvider> LightPropagator<P> {
                 let nx = neighbor_pos.0.x;
                 let ny = neighbor_pos.0.y;
                 let nz = neighbor_pos.0.z;
-
-                if self.visited.is_visited(nx, ny, nz) {
-                    continue;
-                }
 
                 if ny < min_y || ny >= max_y {
                     continue;
@@ -427,7 +406,9 @@ impl<P: LightProvider> LightPropagator<P> {
                         }
                     }
 
-                    if new_level > 1 && self.visited.test_and_set(nx, ny, nz) {
+                    // every raise is passed on: the stored light is the maximum over all paths, whatever order
+                    // the chunks around were lit in
+                    if new_level > 1 {
                         self.queue.push_back(PropagationEntry {
                             pos: neighbor_pos,
                             skip_direction: Some(dir.opposite()),
@@ -492,6 +473,12 @@ impl<P: LightProvider> LightPropagator<P> {
 
 /// Opacity of the step from the block above (`above`) into `state` going down (vanilla `getLightDampeningInto`).
 #[inline]
+/// Sky light one step down a column: it falls freely only while it is full (15); below a block that dims it, air takes a
+/// level too, like every other step.
+fn column_light(light: i32, opacity: i32) -> i32 {
+    light - if light < 15 { opacity.max(1) } else { opacity }
+}
+
 fn column_opacity(above: BlockStateId, state: BlockStateId, opacity: i32) -> i32 {
     if (above != BlockStateId::AIR || state != BlockStateId::AIR)
         && merged_face_occludes(above.to_state(), state.to_state(), BlockDirection::Down)
@@ -562,8 +549,10 @@ impl BlockLightPropagator {
                             let section_idx = (local_y_proto >> 4) as usize;
                             let local_y = (y & 15) as usize;
                             if section_idx < c.light.block_light.len() {
-                                c.light.block_light[section_idx]
-                                    .set(local_x, local_y, local_z, emission);
+                                let section = &mut c.light.block_light[section_idx];
+                                if emission > section.get(local_x, local_y, local_z) {
+                                    section.set(local_x, local_y, local_z, emission);
+                                }
                             }
                             let pos = BlockPos(Vector3::new(x, y, z));
                             self.queue.push_back(PropagationEntry {
@@ -593,8 +582,10 @@ impl BlockLightPropagator {
                             let section_idx = ((y - min_y) >> 4) as usize;
                             let local_y = (y & 15) as usize;
                             if section_idx < light_engine.block_light.len() {
-                                light_engine.block_light[section_idx]
-                                    .set(local_x, local_y, local_z, emission);
+                                let section = &mut light_engine.block_light[section_idx];
+                                if emission > section.get(local_x, local_y, local_z) {
+                                    section.set(local_x, local_y, local_z, emission);
+                                }
                             }
                             let pos = BlockPos(Vector3::new(x, y, z));
                             self.queue.push_back(PropagationEntry {
@@ -735,14 +726,16 @@ impl SkyLightPropagator {
 
                             let opacity = column_opacity(prev_id, state_id, opacity);
                             prev_id = state_id;
-                            light = light.saturating_sub(opacity);
+                            light = column_light(light, opacity);
                             let light_val = if light <= 0 { 0 } else { light as u8 };
                             let section_idx = (local_y_proto >> 4) as usize;
                             let local_y = (y & 15) as usize;
 
                             if section_idx < sky_len {
-                                c.light.sky_light[section_idx]
-                                    .set(local_x, local_y, local_z, light_val);
+                                let section = &mut c.light.sky_light[section_idx];
+                                if light_val > section.get(local_x, local_y, local_z) {
+                                    section.set(local_x, local_y, local_z, light_val);
+                                }
                             }
 
                             if light <= 0 {
@@ -784,12 +777,14 @@ impl SkyLightPropagator {
 
                             let opacity = column_opacity(prev_id, state_id, opacity);
                             prev_id = state_id;
-                            light = light.saturating_sub(opacity);
+                            light = column_light(light, opacity);
                             let light_val = if light <= 0 { 0 } else { light as u8 };
 
                             if section_idx < light_engine.sky_light.len() {
-                                light_engine.sky_light[section_idx]
-                                    .set(local_x, local_y, local_z, light_val);
+                                let section = &mut light_engine.sky_light[section_idx];
+                                if light_val > section.get(local_x, local_y, local_z) {
+                                    section.set(local_x, local_y, local_z, light_val);
+                                }
                             }
 
                             if light <= 0 {
@@ -878,7 +873,9 @@ impl SkyLightPropagator {
             }
         }
 
-        self.propagate_with_bounds(cache, start_x, end_x, start_z, end_z);
+        // over all loaded neighbours, not only the ring around this chunk: what a neighbour would not carry further
+        // by itself must not depend on whether it was lit before or after this chunk
+        self.propagate(cache);
     }
 }
 

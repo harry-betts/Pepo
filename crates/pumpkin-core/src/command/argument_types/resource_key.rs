@@ -66,7 +66,10 @@ impl ArgumentType<CommandSource> for ResourceKeyArgument {
             ));
         }
         if self.0 == ADVANCEMENT_REGISTRY
-            && !pumpkin_command::resource_lookup::resource_known("advancement", &identifier.to_string())
+            && !pumpkin_command::resource_lookup::resource_known(
+                "advancement",
+                &identifier.to_string(),
+            )
         {
             // 26.4 reads advancements with a `ResourceArgument`: unknown ids fail at parse time
             return Err(ERROR_RESOURCE_NOT_FOUND.create(
@@ -97,7 +100,7 @@ impl ArgumentType<CommandSource> for ResourceKeyArgument {
                     .map(|a| a.id.to_string()),
             );
             suggestions_builder
-                .filter_and_suggest_iter(advancements.into_iter())
+                .filter_and_suggest_iter(advancements)
                 .build()
         } else if self.0 == BIOME_REGISTRY {
             let biomes = pumpkin_data::biome::Biome::ALL
@@ -168,10 +171,10 @@ impl ResourceKeyArgument {
                 }
             })
             .ok_or_else(|| {
-            ERROR_INVALID_ADVANCEMENT.create_without_context(TextComponent::text(
-                resource_key.identifier.to_string(),
-            ))
-        })
+                ERROR_INVALID_ADVANCEMENT.create_without_context(TextComponent::text(
+                    resource_key.identifier.to_string(),
+                ))
+            })
     }
 
     /// Returns a [`CommandContext`]'s parsed resource key argument as a [`Biome`](pumpkin_data::biome::Biome).

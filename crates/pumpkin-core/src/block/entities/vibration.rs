@@ -131,7 +131,9 @@ impl VibrationSystem {
         if travel < 0 {
             return Self::new();
         }
-        let current = listener.get_compound("event").and_then(VibrationInfo::read_nbt);
+        let current = listener
+            .get_compound("event")
+            .and_then(VibrationInfo::read_nbt);
         Self {
             data: Mutex::new(VibrationData {
                 reload_particle: current.is_some(),
@@ -220,18 +222,14 @@ impl VibrationSystem {
         let time = world.get_world_age();
         let distance = (source_position - destination).length() as f32;
         let mut data = self.lock();
-        if data
-            .candidate
-            .as_ref()
-            .is_none_or(|(previous, tick)| {
-                // vanilla `VibrationSelector.shouldReplaceVibration`: same tick only; closer wins, a tie goes to the
-                // higher frequency
-                *tick == time
-                    && (distance < previous.distance
-                        || (distance == previous.distance
-                            && event.vibration_frequency() > previous.event.vibration_frequency()))
-            })
-        {
+        if data.candidate.as_ref().is_none_or(|(previous, tick)| {
+            // vanilla `VibrationSelector.shouldReplaceVibration`: same tick only; closer wins, a tie goes to the
+            // higher frequency
+            *tick == time
+                && (distance < previous.distance
+                    || (distance == previous.distance
+                        && event.vibration_frequency() > previous.event.vibration_frequency()))
+        }) {
             data.candidate = Some((
                 VibrationInfo {
                     event,

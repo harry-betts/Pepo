@@ -62,8 +62,10 @@ pub const fn trade_xp(villager_xp: i32, level: i32, offer_xp: i32) -> (i32, bool
     (xp, can_level_up(level) && xp >= get_max_xp_per_level(level))
 }
 
-/// The special price diff of one offer after `Villager.updateSpecialPrices` (`resetSpecialPriceDiff`, the reputation
-/// discount `-floor(reputation * priceMultiplier)` and the Hero of the Village discount, computed in float like vanilla).
+/// The special price diff of one offer after `Villager.updateSpecialPrices`.
+///
+/// The special price diff of one offer after `Villager.updateSpecialPrices` (`resetSpecialPriceDiff`, the reputation discount `-floor(reputation * priceMultiplier)` and the Hero of the Village discount, computed in float like vanilla).
+///
 #[must_use]
 pub fn special_price_diff(
     reputation: i32,
@@ -83,8 +85,10 @@ pub fn special_price_diff(
     diff
 }
 
-/// The restock bookkeeping of `Villager` (`lastRestockGameTime`, `lastRestockCheckDay`, `numberOfRestocksToday`) with the
-/// arithmetic of `shouldRestock` / `allowedToRestock` / `needsToRestock` / `restock` / `catchUpDemand` as pure functions.
+/// The restock bookkeeping of `Villager`.
+///
+/// The restock bookkeeping of `Villager` (`lastRestockGameTime`, `lastRestockCheckDay`, `numberOfRestocksToday`) with the arithmetic of `shouldRestock` / `allowedToRestock` / `needsToRestock` / `restock` / `catchUpDemand` as pure functions.
+///
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RestockState {
     pub last_restock_time: i64,

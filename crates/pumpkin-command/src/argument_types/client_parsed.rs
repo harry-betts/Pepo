@@ -94,6 +94,7 @@ impl IdStringArgumentType {
 }
 
 /// Vanilla's `ResourceOrIdArgument` grammar: an identifier, or else an inline SNBT value.
+///
 /// Yields the identifier as `namespace:path`, or the raw SNBT text for an inline definition
 /// (which no registry lookup resolves yet). Empty or non-identifier, non-SNBT input fails with the
 /// SNBT parser's error, like vanilla.
@@ -127,8 +128,10 @@ static ERROR_NO_SUCH_ELEMENT: crate::errors::error_types::CommandErrorType<2> =
         pumpkin_data::translation::java::ARGUMENT_RESOURCE_OR_ID_NO_SUCH_ELEMENT,
     );
 
-/// [`ResourceOrIdStringArgumentType`] over a registry: an id the server's registry lookup does not know fails at parse time
-/// with `argument.resource_or_id.no_such_element` (the cursor after the id), like vanilla's `ResourceOrIdArgument`.
+/// [`ResourceOrIdStringArgumentType`] over a registry.
+///
+/// An id the server's registry lookup does not know fails at parse time with `argument.resource_or_id.no_such_element` (the cursor after the id), like vanilla's `ResourceOrIdArgument`.
+///
 pub struct CheckedResourceOrIdArgumentType(pub &'static str);
 
 impl<S: CommandSource> ArgumentType<S> for CheckedResourceOrIdArgumentType {
@@ -191,7 +194,9 @@ impl<S: CommandSource> ArgumentType<S> for EnumNameArgumentType {
         _context: &CommandContext<S>,
         builder: SuggestionsBuilder,
     ) -> Suggestions {
-        builder.filter_and_suggest_iter(self.0.iter().map(|s| (*s).to_owned())).build()
+        builder
+            .filter_and_suggest_iter(self.0.iter().map(|s| (*s).to_owned()))
+            .build()
     }
 }
 
@@ -218,7 +223,9 @@ impl<S: CommandSource> ArgumentType<S> for CheckedWordArgumentType {
         if self.cursor_at_start {
             reader.set_cursor(start);
         }
-        Err(self.error.create(reader, pumpkin_util::text::TextComponent::text(word)))
+        Err(self
+            .error
+            .create(reader, pumpkin_util::text::TextComponent::text(word)))
     }
 
     fn client_side_parser(&self) -> JavaClientArgumentType {

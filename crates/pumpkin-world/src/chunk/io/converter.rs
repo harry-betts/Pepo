@@ -162,6 +162,10 @@ fn transcode_chunks<Src: RegionFile, Dst: RegionFile>(
     Ok(count)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the arguments are the ones the vanilla method takes"
+)]
 fn convert_into_dst<Dst: RegionFile>(
     src_path: &Path,
     src_format: RegionFormat,
@@ -393,11 +397,11 @@ pub fn convert_world(
     }
 
     // a vanilla chunk file carries its structure starts: derive them from the seed like the level does while it saves (D45)
-    let seed = crate::world_info::data_files::read_world_gen_settings(root_folder).map(|settings| settings.seed);
+    let seed = crate::world_info::data_files::read_world_gen_settings(root_folder)
+        .map(|settings| settings.seed);
     let mut total = ConversionStats::default();
     for dim_folder in dim_folders {
-        let dimension = if dim_folder == root_folder
-            || dim_folder.ends_with("minecraft/overworld")
+        let dimension = if dim_folder == root_folder || dim_folder.ends_with("minecraft/overworld")
         {
             Some(pumpkin_data::dimension::Dimension::OVERWORLD)
         } else if dim_folder.ends_with("DIM-1") || dim_folder.ends_with("minecraft/the_nether") {
@@ -417,7 +421,11 @@ pub fn convert_world(
         for subfolder in ["region", "entities"] {
             let folder = dim_folder.join(subfolder);
             if folder.is_dir() {
-                let ctx = if subfolder == "region" { ctx.as_deref() } else { None };
+                let ctx = if subfolder == "region" {
+                    ctx.as_deref()
+                } else {
+                    None
+                };
                 total.add(convert_folder_with(&folder, target, remove_source, ctx)?);
             }
         }
@@ -438,8 +446,8 @@ pub fn parse_chunk_config(format: &str, anvil_default: AnvilChunkConfig) -> Opti
 
 #[cfg(test)]
 mod tests {
-    use crate::chunk::save_context::ChunkSaveContext;
-use super::*;
+    use super::*;
+
     use bytes::Bytes;
     use tempfile::TempDir;
 

@@ -96,7 +96,7 @@ impl EntityBase for DragonFireballEntity {
             pos,
             &pumpkin_data::entity::EntityType::AREA_EFFECT_CLOUD,
         );
-        let radius = 3.0_f32;
+        let radius = 3.0f32;
         let duration = 600;
         let cloud = crate::entity::area_effect_cloud::AreaEffectCloudEntity::create(
             cloud_entity,

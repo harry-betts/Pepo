@@ -32,7 +32,7 @@ struct Packed {
 /// Packed sections are shared between clones (a clone costs one reference count per section); the first write
 /// to a section turns the writer's copy into its own flat cube.
 #[derive(Clone)]
-pub(crate) struct ProtoBlocks {
+pub struct ProtoBlocks {
     sections: Vec<Section>,
 }
 
@@ -67,8 +67,16 @@ impl ProtoBlocks {
     }
 
     /// Sets a block, returns false when it was already that value (nothing changed).
+    #[inline]
     pub(crate) fn set(&mut self, index: usize, value: BlockStateId) -> bool {
         let section_index = index / VOLUME;
+        // The common case while generating: the section already is a flat cube.
+        if let Some(Section::Dense(cube)) = self.sections.get_mut(section_index) {
+            let slot = &mut cube[index % VOLUME];
+            let changed = *slot != value;
+            *slot = value;
+            return changed;
+        }
         if section_index >= self.sections.len() {
             if value == BlockStateId::AIR {
                 return false;
@@ -93,10 +101,10 @@ impl ProtoBlocks {
     /// Folds every flat cube into the smallest representation.
     pub(crate) fn compact(&mut self) {
         for section in &mut self.sections {
-            if let Section::Dense(cube) = section {
-                if let Some(packed) = pack(cube) {
-                    *section = packed;
-                }
+            if let Section::Dense(cube) = section
+                && let Some(packed) = pack(cube)
+            {
+                *section = packed;
             }
         }
         self.sections.shrink_to_fit();
@@ -183,9 +191,7 @@ impl ProtoBlocks {
                 .map(|s| match s {
                     Section::Uniform(_) => 0,
                     Section::Dense(_) => VOLUME * 2,
-                    Section::Packed4(p) | Section::Packed8(p) => {
-                        p.palette.len() * 2 + p.data.len()
-                    }
+                    Section::Packed4(p) | Section::Packed8(p) => p.palette.len() * 2 + p.data.len(),
                 })
                 .sum::<usize>()
     }
@@ -245,7 +251,7 @@ fn pack(cube: &[BlockStateId; VOLUME]) -> Option<Section> {
     let palette = palette.into_boxed_slice();
     if palette.len() <= 16 {
         let mut data = vec![0u8; VOLUME / 2].into_boxed_slice();
-        for (pair, out) in indices.chunks_exact(2).zip(data.iter_mut()) {
+        for (pair, out) in indices.as_chunks::<2>().0.iter().zip(data.iter_mut()) {
             *out = pair[0] | (pair[1] << 4);
         }
         Some(Section::Packed4(Arc::new(Packed { palette, data })))

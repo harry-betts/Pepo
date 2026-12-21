@@ -34,10 +34,14 @@ fn modifier(m: &VillagerTradeModifier) -> String {
 /// Exact component constraint of the cost stack the villager asks for (vanilla `wants.components`), in the data-pack JSON form.
 fn wants_components(t: &VillagerTrade) -> String {
     use pumpkin_data::data_component_impl::PotionContentsImpl;
-    let stack = pumpkin_core::entity::passive::villager::trade_cost_stack(t.wants.item, t.wants.count);
+    let stack =
+        pumpkin_core::entity::passive::villager::trade_cost_stack(t.wants.item, t.wants.count);
     match stack.get_data_component::<PotionContentsImpl>() {
         Some(p) => {
-            let name = p.potion_id.and_then(|id| pumpkin_data::potion::Potion::from_id(id as u8)).map_or("?", |p| p.name);
+            let name = p
+                .potion_id
+                .and_then(|id| pumpkin_data::potion::Potion::from_id(id as u8))
+                .map_or("?", |p| p.name);
             format!("{{\"minecraft:potion_contents\":{{\"potion\":\"minecraft:{name}\"}}}}")
         }
         None => String::new(),
@@ -45,7 +49,10 @@ fn wants_components(t: &VillagerTrade) -> String {
 }
 
 fn trade(t: &VillagerTrade) -> Value {
-    let (bid, bcount) = t.wants_b.as_ref().map_or((String::new(), 0), |b| (item_id(b.item), b.count));
+    let (bid, bcount) = t
+        .wants_b
+        .as_ref()
+        .map_or((String::new(), 0), |b| (item_id(b.item), b.count));
     let mut types: Vec<&str> = t.allowed_types.iter().map(|v| v.to_name()).collect();
     types.sort_unstable();
     json!([
@@ -68,9 +75,18 @@ fn one(id: &str) -> Value {
     let (prof, set) = id.split_once('/').unwrap();
     let (amount, trades): (i32, &[VillagerTrade]) = if prof == "wandering_trader" {
         match set {
-            "buying" => (pumpkin_core::entity::passive::wandering_trader::BUYING_TRADES as i32, pumpkin_data::villager::TRADES_WANDERING_TRADER_BUYING),
-            "common" => (pumpkin_core::entity::passive::wandering_trader::COMMON_TRADES as i32, pumpkin_data::villager::TRADES_WANDERING_TRADER_COMMON),
-            _ => (pumpkin_core::entity::passive::wandering_trader::UNCOMMON_TRADES as i32, pumpkin_data::villager::TRADES_WANDERING_TRADER_UNCOMMON),
+            "buying" => (
+                pumpkin_core::entity::passive::wandering_trader::BUYING_TRADES as i32,
+                pumpkin_data::villager::TRADES_WANDERING_TRADER_BUYING,
+            ),
+            "common" => (
+                pumpkin_core::entity::passive::wandering_trader::COMMON_TRADES as i32,
+                pumpkin_data::villager::TRADES_WANDERING_TRADER_COMMON,
+            ),
+            _ => (
+                pumpkin_core::entity::passive::wandering_trader::UNCOMMON_TRADES as i32,
+                pumpkin_data::villager::TRADES_WANDERING_TRADER_UNCOMMON,
+            ),
         }
     } else {
         let level: i32 = set.strip_prefix("level_").unwrap().parse().unwrap();

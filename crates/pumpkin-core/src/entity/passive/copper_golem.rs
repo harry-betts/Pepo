@@ -17,8 +17,8 @@ use pumpkin_util::math::position::BlockPos;
 use crate::entity::{
     Entity, EntityBase,
     ai::goal::{
-        escape_danger::EscapeDangerGoal,
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal, swim::SwimGoal,
+        escape_danger::EscapeDangerGoal, look_around::RandomLookAroundGoal,
+        look_at_entity::LookAtEntityGoal, swim::SwimGoal,
         transport_items_between_containers::TransportItemsBetweenContainersGoal,
         wander_around::WanderAroundGoal,
     },
@@ -184,7 +184,8 @@ impl CopperGolemEntity {
             CopperGolemPose, CopperGolemStatueLikeProperties, HorizontalFacing,
         };
         let entity = self.get_entity();
-        let mut props = CopperGolemStatueLikeProperties::default(&Block::OXIDIZED_COPPER_GOLEM_STATUE);
+        let mut props =
+            CopperGolemStatueLikeProperties::default(&Block::OXIDIZED_COPPER_GOLEM_STATUE);
         props.copper_golem_pose = match rand::random_range(0..4) {
             0 => CopperGolemPose::Standing,
             1 => CopperGolemPose::Sitting,
@@ -204,7 +205,9 @@ impl CopperGolemEntity {
         );
         if world.get_block_entity(pos).is_none() {
             world.add_block_entity(Arc::new(
-                crate::block::entities::copper_golem_statue::CopperGolemStatueBlockEntity::new(*pos),
+                crate::block::entities::copper_golem_statue::CopperGolemStatueBlockEntity::new(
+                    *pos,
+                ),
             ));
         }
         entity.remove();
@@ -416,10 +419,13 @@ impl Mob for CopperGolemEntity {
                 .entity_equipment
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .get(&EquipmentSlot::MAIN_HAND)
-                .clone();
+                .get(&EquipmentSlot::MAIN_HAND);
             if !held.is_empty() {
-                crate::entity::ai::brain::behavior::utils::throw_item(self, held, player.position());
+                crate::entity::ai::brain::behavior::utils::throw_item(
+                    self,
+                    held,
+                    player.position(),
+                );
                 self.mob_entity
                     .set_item_slot(&EquipmentSlot::MAIN_HAND, ItemStack::EMPTY.clone());
                 return true;
@@ -440,8 +446,16 @@ impl Mob for CopperGolemEntity {
         if item_stack.item.id == Item::HONEYCOMB.id
             && self.next_weathering_tick.load(Ordering::Relaxed) != -2
         {
-            world.sync_world_event(pumpkin_data::world::WorldEvent::ParticlesWaxOn, block_pos, 0);
-            world.play_sound(Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &entity.pos.load());
+            world.sync_world_event(
+                pumpkin_data::world::WorldEvent::ParticlesWaxOn,
+                block_pos,
+                0,
+            );
+            world.play_sound(
+                Sound::ItemHoneycombWaxOn,
+                SoundCategory::Blocks,
+                &entity.pos.load(),
+            );
             self.next_weathering_tick.store(-2, Ordering::Relaxed);
             item_stack.decrement_unless_creative(player.gamemode.load(), 1);
             return true;

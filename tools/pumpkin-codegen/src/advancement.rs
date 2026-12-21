@@ -1865,7 +1865,9 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
                     a.iter()
                         .filter_map(|e| {
                             e.get("predicate")
-                                .and_then(|p| p.get("minecraft:entity_type").or_else(|| p.get("type")))
+                                .and_then(|p| {
+                                    p.get("minecraft:entity_type").or_else(|| p.get("type"))
+                                })
                                 .and_then(|t| t.as_str())
                                 .map(ToString::to_string)
                         })

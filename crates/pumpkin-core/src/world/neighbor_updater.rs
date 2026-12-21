@@ -97,8 +97,14 @@ impl<W: Clone> UpdateStack<W> {
                         "block updates chained beyond {}, updates starting at {} have been skipped; the cascade started with {}, the last executed were [{}]",
                         self.limit,
                         kind.position(),
-                        self.first.as_ref().map_or_else(|| "?".to_string(), UpdateKind::describe),
-                        self.recent.iter().map(UpdateKind::describe).collect::<Vec<_>>().join(", ")
+                        self.first
+                            .as_ref()
+                            .map_or_else(|| "?".to_string(), UpdateKind::describe),
+                        self.recent
+                            .iter()
+                            .map(UpdateKind::describe)
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     );
                 }
                 return;

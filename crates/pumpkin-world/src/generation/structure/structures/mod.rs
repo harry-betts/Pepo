@@ -51,6 +51,15 @@ pub trait StructurePieceBase: Send + Sync {
 
     fn as_any(&self) -> &dyn std::any::Any;
 
+    /// What the last placement put down that vanilla records on the piece (chests, spawners), as piece specific
+    /// bits; forgets it.
+    fn take_placed(&mut self) -> u8 {
+        0
+    }
+
+    /// Records `bits` of [`Self::take_placed`] in the piece's saved form: the chunk that placed them now holds them.
+    fn commit_placed(&mut self, _bits: u8) {}
+
     fn bounding_box(&self) -> BlockBox {
         self.get_structure_piece().bounding_box
     }
@@ -352,7 +361,10 @@ impl StructurePiece {
         // vanilla `isReplaceableByStructures`: `state.liquid()` is only water, lava and bubble column blocks; the
         // flag behind `BlockState::is_liquid` also covers waterlogged and aquatic states (fluid present)
         state.is_air()
-            || matches!(block.id, BlockId::WATER | BlockId::LAVA | BlockId::BUBBLE_COLUMN)
+            || matches!(
+                block.id,
+                BlockId::WATER | BlockId::LAVA | BlockId::BUBBLE_COLUMN
+            )
             || block == &Block::GLOW_LICHEN
             || block == &Block::SEAGRASS
             || block == &Block::TALL_SEAGRASS
@@ -448,7 +460,7 @@ impl StructurePiece {
 
         if let Some(protected) = &self.protected_blocks {
             let current = world.get_block_state(&block_pos).to_block();
-            if protected.iter().any(|b| *b == current) {
+            if protected.contains(&current) {
                 return;
             }
         }
@@ -708,6 +720,57 @@ impl StructurePieceBase for StructurePiece {
 }
 
 /// Holds all the pieces that make up a generated structure instance.
+///
+/// Bits a placement of one piece left ([`StructurePieceBase::take_placed`]), to commit when the placing chunk takes its
+/// decoration: the saved start then says "placed" only for blocks that are in a generated chunk, as vanilla's does.
+#[derive(Clone)]
+pub struct PlacedMark {
+    pub collector: Arc<Mutex<StructurePiecesCollector>>,
+    pub piece: usize,
+    pub bits: u8,
+}
+
+impl PlacedMark {
+    pub fn commit(&self) {
+        let mut collector = self
+            .collector
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(piece) = collector.pieces.get_mut(self.piece) {
+            piece.commit_placed(self.bits);
+        }
+    }
+}
+
+thread_local! {
+    static PLACED_MARKS: std::cell::RefCell<Vec<PlacedMark>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The marks of the placements this thread ran since the last call.
+#[must_use]
+pub fn take_placed_marks() -> Vec<PlacedMark> {
+    PLACED_MARKS.with(|marks| std::mem::take(&mut *marks.borrow_mut()))
+}
+
+/// Queues what the placement just run left on the pieces of `collector`.
+pub fn collect_placed_marks(
+    arc: &Arc<Mutex<StructurePiecesCollector>>,
+    collector: &mut StructurePiecesCollector,
+) {
+    for (index, piece) in collector.pieces.iter_mut().enumerate() {
+        let bits = piece.take_placed();
+        if bits != 0 {
+            PLACED_MARKS.with(|marks| {
+                marks.borrow_mut().push(PlacedMark {
+                    collector: arc.clone(),
+                    piece: index,
+                    bits,
+                });
+            });
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct StructurePiecesCollector {
     pub pieces: Vec<Box<dyn StructurePieceBase>>,
@@ -986,7 +1049,11 @@ impl StructureGeneratorContext<'_> {
         let x = self.chunk_x * 16 + 8;
         let z = self.chunk_z * 16 + 8;
         let y = self.height_sampler.as_deref_mut().map_or(fallback_y, |s| {
-            (if ocean_floor { s.estimate_ocean_floor_height(x, z) } else { s.estimate_height(x, z) }) - 1
+            (if ocean_floor {
+                s.estimate_ocean_floor_height(x, z)
+            } else {
+                s.estimate_height(x, z)
+            }) - 1
         });
         BlockPos::new(x, y, z)
     }
@@ -1017,10 +1084,17 @@ impl StructureGeneratorContext<'_> {
 /// `ScatteredFeaturePiece.updateAverageGroundHeight`). Which chunk is first depends on thread timing, so the outcome
 /// is defined as if this chunk, which is within one chunk of every chunk the piece reaches, was first.
 #[must_use]
-pub fn canonical_chunk_box(bb: &BlockBox, like: &BlockBox) -> BlockBox {
+pub const fn canonical_chunk_box(bb: &BlockBox, like: &BlockBox) -> BlockBox {
     let cx = ((bb.min.x + bb.max.x) >> 1) >> 4;
     let cz = ((bb.min.z + bb.max.z) >> 1) >> 4;
-    BlockBox::new(cx << 4, like.min.y, cz << 4, (cx << 4) + 15, like.max.y, (cz << 4) + 15)
+    BlockBox::new(
+        cx << 4,
+        like.min.y,
+        cz << 4,
+        (cx << 4) + 15,
+        like.max.y,
+        (cz << 4) + 15,
+    )
 }
 
 thread_local! {
@@ -1033,7 +1107,9 @@ pub fn set_placement_stream(stream: Option<(u64, u64)>) {
     PLACEMENT_STREAM.with(|s| s.set(stream));
 }
 
-/// A random for decisions of a piece that must not depend on the chunk that happens to place it first. Vanilla draws
+/// A random for decisions of a piece that must not depend on the chunk that happens to place it first.
+///
+/// Vanilla draws
 /// them from the stream of the first chunk that places the piece (the stream `setFeatureSeed` gives that chunk for this
 /// structure kind), which depends on the order chunks are generated in: the chunk holding the centre of the box stands
 /// in for it, with the very stream vanilla would give it, so the draws follow vanilla's distribution (and its values
@@ -1043,13 +1119,21 @@ pub fn canonical_random(seed: i64, bb: &BlockBox, salt: i64) -> RandomGenerator 
     if let Some((index, step)) = PLACEMENT_STREAM.with(std::cell::Cell::get) {
         let cx = ((bb.min.x + bb.max.x) >> 1) >> 4;
         let cz = ((bb.min.z + bb.max.z) >> 1) >> 4;
-        let population = pumpkin_util::random::worldgen_random::WorldgenRandom::get_population_seed(seed as u64, cx << 4, cz << 4);
-        return RandomGenerator::Worldgen(pumpkin_util::random::worldgen_random::WorldgenRandom::from_seed(pumpkin_util::random::get_decorator_seed(
-            population, index, step,
-        )));
+        let population = pumpkin_util::random::worldgen_random::WorldgenRandom::get_population_seed(
+            seed as u64,
+            cx << 4,
+            cz << 4,
+        );
+        return RandomGenerator::Worldgen(
+            pumpkin_util::random::worldgen_random::WorldgenRandom::from_seed(
+                pumpkin_util::random::get_decorator_seed(population, index, step),
+            ),
+        );
     }
     let key = pumpkin_util::random::hash_block_pos(bb.min.x, 0, bb.min.z);
-    RandomGenerator::Legacy(LegacyRand::from_seed((seed ^ key ^ salt.wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64)) as u64))
+    RandomGenerator::Legacy(LegacyRand::from_seed(
+        (seed ^ key ^ salt.wrapping_mul(0x9E37_79B9_7F4A_7C15u64 as i64)) as u64,
+    ))
 }
 
 #[must_use]
@@ -1073,6 +1157,10 @@ pub enum StructureInstance {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::items_after_test_module,
+    reason = "the tests sit next to the code they check"
+)]
 mod structure_random_tests {
     use super::*;
 
@@ -1099,7 +1187,7 @@ mod structure_random_tests {
 }
 
 /// Vanilla `StructurePiece.SHAPE_CHECK_BLOCKS`.
-fn is_shape_check_block(state: pumpkin_data::BlockStateId) -> bool {
+const fn is_shape_check_block(state: pumpkin_data::BlockStateId) -> bool {
     use pumpkin_data::BlockId;
     matches!(
         state.to_block_id(),
@@ -1120,7 +1208,9 @@ fn is_shape_check_block(state: pumpkin_data::BlockStateId) -> bool {
 
 /// The fluid of a placed state (vanilla `level.getFluidState(pos)` right after `setBlock`): water and lava blocks and
 /// waterlogged blocks (kelp, seagrass and bubble columns are not placed by structure pieces).
-fn placed_fluid(state: pumpkin_data::BlockStateId) -> Option<&'static pumpkin_data::fluid::Fluid> {
+const fn placed_fluid(
+    state: pumpkin_data::BlockStateId,
+) -> Option<&'static pumpkin_data::fluid::Fluid> {
     use pumpkin_data::BlockId;
     use pumpkin_data::fluid::Fluid;
     if state.is_waterlogged() {

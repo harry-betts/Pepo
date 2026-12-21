@@ -60,7 +60,12 @@ impl MineshaftType {
     #[must_use]
     pub const fn protected_blocks(self) -> [&'static Block; 4] {
         match self {
-            Self::Normal => [&Block::OAK_PLANKS, &Block::OAK_LOG, &Block::OAK_FENCE, &Block::IRON_CHAIN],
+            Self::Normal => [
+                &Block::OAK_PLANKS,
+                &Block::OAK_LOG,
+                &Block::OAK_FENCE,
+                &Block::IRON_CHAIN,
+            ],
             Self::Mesa => [
                 &Block::DARK_OAK_PLANKS,
                 &Block::DARK_OAK_LOG,
@@ -328,7 +333,10 @@ thread_local! {
 }
 
 /// Clamped box of vanilla `MineShaftPiece.isInInvalidLocation` and its middle block.
-fn invalid_location_box(piece_bb: &BlockBox, chunk_box: &BlockBox) -> Option<(i32, i32, i32, i32, i32, i32)> {
+fn invalid_location_box(
+    piece_bb: &BlockBox,
+    chunk_box: &BlockBox,
+) -> Option<(i32, i32, i32, i32, i32, i32)> {
     let x0 = (piece_bb.min.x - 1).max(chunk_box.min.x);
     let y0 = (piece_bb.min.y - 1).max(chunk_box.min.y);
     let z0 = (piece_bb.min.z - 1).max(chunk_box.min.z);
@@ -359,7 +367,13 @@ fn place_with_region_biome<P: StructurePieceBase>(
         let blocking = biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id;
         REGION_BLOCKING_BIOME.with(|c| c.set(Some(blocking)));
     }
-    piece.place(cache.get_center_chunk_mut(), block_registry, random, seed, chunk_box);
+    piece.place(
+        cache.get_center_chunk_mut(),
+        block_registry,
+        random,
+        seed,
+        chunk_box,
+    );
     REGION_BLOCKING_BIOME.with(|c| c.set(None));
     true
 }
@@ -374,16 +388,18 @@ fn is_in_invalid_location(piece_bb: &BlockBox, chunk: &ProtoChunk, chunk_box: &B
     // vanilla `LevelAccessor.getBiome(pos)` on the generation region is the fuzzy `BiomeManager.getBiome` lookup (the
     // `mineshaft_blocking` tag holds `deep_dark` only), not the stored quart under the position; a fuzzed quart that lies in
     // a neighbouring chunk is resolved by the region path (`place_with_region_biome`), else it keeps the raw quart
-    let blocking = REGION_BLOCKING_BIOME.with(std::cell::Cell::get).unwrap_or_else(|| {
-        let fuzzy = chunk.get_terrain_gen_biome_pos(mid_x, mid_y, mid_z);
-        let in_chunk = (fuzzy.x >> 2) == chunk.x && (fuzzy.z >> 2) == chunk.z;
-        let biome = if in_chunk {
-            chunk.get_biome(fuzzy.x, fuzzy.y, fuzzy.z)
-        } else {
-            chunk.get_biome(mid_x >> 2, mid_y >> 2, mid_z >> 2)
-        };
-        biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id
-    });
+    let blocking = REGION_BLOCKING_BIOME
+        .with(std::cell::Cell::get)
+        .unwrap_or_else(|| {
+            let fuzzy = chunk.get_terrain_gen_biome_pos(mid_x, mid_y, mid_z);
+            let in_chunk = (fuzzy.x >> 2) == chunk.x && (fuzzy.z >> 2) == chunk.z;
+            let biome = if in_chunk {
+                chunk.get_biome(fuzzy.x, fuzzy.y, fuzzy.z)
+            } else {
+                chunk.get_biome(mid_x >> 2, mid_y >> 2, mid_z >> 2)
+            };
+            biome.id == pumpkin_data::chunk::Biome::DEEP_DARK.id
+        });
     if blocking {
         return true;
     }
@@ -435,7 +451,7 @@ fn place_block(
 ) {
     if let Some(protected) = &piece.protected_blocks {
         let current = chunk.get_block_state(&Vector3::new(x, y, z)).to_block();
-        if protected.iter().any(|b| *b == current) {
+        if protected.contains(&current) {
             return;
         }
     }
@@ -745,6 +761,8 @@ pub struct MineShaftCorridor {
     pub spider_corridor: bool,
     pub has_placed_spider: bool,
     pub num_sections: i32,
+    /// [`StructurePieceBase::take_placed`].
+    placed_now: u8,
 }
 
 impl MineShaftCorridor {
@@ -779,6 +797,7 @@ impl MineShaftCorridor {
             has_rails,
             spider_corridor,
             has_placed_spider: false,
+            placed_now: 0,
             num_sections,
         }
     }
@@ -1396,6 +1415,14 @@ impl StructurePieceBase for MineShaftCorridor {
         &self.piece
     }
 
+    fn take_placed(&mut self) -> u8 {
+        std::mem::take(&mut self.placed_now)
+    }
+
+    fn commit_placed(&mut self, bits: u8) {
+        self.has_placed_spider |= bits != 0;
+    }
+
     fn get_structure_piece_mut(&mut self) -> &mut StructurePiece {
         &mut self.piece
     }
@@ -1495,6 +1522,8 @@ impl StructurePieceBase for MineShaftCorridor {
                     && self.is_interior(chunk, 1, 0, spawner_z, chunk_box)
                 {
                     placed_spider_here = true;
+                    // only the saved form (vanilla `hps`) reads it, once the chunk has the spawner
+                    self.placed_now = 1;
                     chunk.set_block_state(
                         spawner_pos.x,
                         spawner_pos.y,

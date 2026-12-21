@@ -72,7 +72,7 @@ impl EntityBase for LlamaSpitEntity {
         let entity = self.get_entity();
         if entity.is_alive() {
             let mut velocity = entity.velocity.load();
-            let drag = f64::from(0.99_f32);
+            let drag = f64::from(0.99f32);
             velocity = velocity.multiply(drag, drag, drag);
             if !entity.has_no_gravity() {
                 velocity.y -= LLAMA_SPIT_GRAVITY;

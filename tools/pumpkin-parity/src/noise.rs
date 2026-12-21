@@ -1,10 +1,8 @@
 use pumpkin_util::noise::{
-    perlin::{NormalNoise, Noise, PerlinNoise, SmearedPerlinNoise},
+    perlin::{Noise, NormalNoise, PerlinNoise, SmearedPerlinNoise},
     simplex::SimplexNoiseSampler,
 };
-use pumpkin_util::random::{
-    RandomGenerator, legacy_rand::LegacyRand, xoroshiro128::Xoroshiro,
-};
+use pumpkin_util::random::{RandomGenerator, legacy_rand::LegacyRand, xoroshiro128::Xoroshiro};
 use std::io::Write;
 
 fn d(s: &str) -> f64 {
@@ -25,11 +23,17 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         let sampler: Box<dyn Fn(f64, f64, f64, bool) -> u32> = match k[0] {
             "perlin" => {
                 let n = PerlinNoise::new(&mut r);
-                Box::new(move |x, y, z, two| n.get(x, if two { 0.0 } else { y }, if two { y } else { z }).to_bits())
+                Box::new(move |x, y, z, two| {
+                    n.get(x, if two { 0.0 } else { y }, if two { y } else { z })
+                        .to_bits()
+                })
             }
             "smeared" => {
                 let n = SmearedPerlinNoise::new(&mut r, d(k[1]));
-                Box::new(move |x, y, z, two| n.get(x, if two { 0.0 } else { y }, if two { y } else { z }).to_bits())
+                Box::new(move |x, y, z, two| {
+                    n.get(x, if two { 0.0 } else { y }, if two { y } else { z })
+                        .to_bits()
+                })
             }
             "simplex" => {
                 let n = SimplexNoiseSampler::new(&mut r);
@@ -44,8 +48,16 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             }
             "normal" | "normal_legacy" => {
                 let amps: Vec<f64> = k[2].split(',').map(d).collect();
-                let n = NormalNoise::new(&mut r, k[1].parse().unwrap(), &amps, k[0] == "normal_legacy");
-                Box::new(move |x, y, z, two| n.get(x, if two { 0.0 } else { y }, if two { y } else { z }).to_bits())
+                let n = NormalNoise::new(
+                    &mut r,
+                    k[1].parse().unwrap(),
+                    &amps,
+                    k[0] == "normal_legacy",
+                );
+                Box::new(move |x, y, z, two| {
+                    n.get(x, if two { 0.0 } else { y }, if two { y } else { z })
+                        .to_bits()
+                })
             }
             o => panic!("noise {o}"),
         };

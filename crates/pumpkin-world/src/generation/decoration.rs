@@ -28,8 +28,10 @@ use super::proto_blocks::ProtoBlocks;
 use super::proto_chunk::ProtoChunk;
 use crate::tick::ScheduledTick;
 
-/// Nanoseconds spent by the decoration stages, for the cost report of `tools/parity` (`PUMPKIN_DECORATION_STATS`): the
-/// features run, collecting the changes, applying them in `Features`, and how many chunks went through each.
+/// Nanoseconds spent by the decoration stages, for the cost report of `tools/parity` (`PUMPKIN_DECORATION_STATS`).
+///
+/// The features run, collecting the changes, applying them in `Features`, and how many chunks went through each.
+///
 pub static STATS_NS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 pub static STATS_COUNT: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
@@ -66,7 +68,7 @@ pub struct TargetDelta {
 
 impl TargetDelta {
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.blocks.is_empty()
             && self.block_entities.is_empty()
             && self.structure_entities.is_empty()
@@ -75,7 +77,7 @@ impl TargetDelta {
             && self.post_processing.is_empty()
     }
 
-    fn heap_bytes(&self) -> usize {
+    const fn heap_bytes(&self) -> usize {
         self.blocks.capacity() * size_of::<(u32, BlockStateId)>()
             + self.post_processing.capacity() * 4
             + (self.fluid_ticks.capacity() + self.block_ticks.capacity()) * 40
@@ -93,6 +95,8 @@ pub struct Decoration {
     /// What the first pass (`Decorate`) wrote, against the carved area alone: only the chunks that come after this one
     /// in the fixed order read it, as the context of their second pass; dropped once all of them have run it.
     pub pre: Vec<TargetDelta>,
+    /// Chests and spawners the chunk's structure placement put into itself, recorded on the pieces when it merges.
+    pub marks: Vec<super::structure::structures::PlacedMark>,
 }
 
 impl Decoration {
@@ -106,7 +110,11 @@ impl Decoration {
     /// Approximate heap use, for the memory report.
     #[must_use]
     pub fn heap_bytes(&self) -> usize {
-        self.targets.iter().chain(self.pre.iter()).map(TargetDelta::heap_bytes).sum()
+        self.targets
+            .iter()
+            .chain(self.pre.iter())
+            .map(TargetDelta::heap_bytes)
+            .sum()
     }
 
     /// The same decoration without the part aimed at the chunk itself: what is still needed by the neighbours once
@@ -123,6 +131,7 @@ impl Decoration {
                 .cloned()
                 .collect(),
             pre: Vec::new(),
+            marks: Vec::new(),
         }
     }
 
@@ -139,6 +148,7 @@ impl Decoration {
                 .cloned()
                 .collect(),
             pre: Vec::new(),
+            marks: Vec::new(),
         }
     }
 }
@@ -195,9 +205,10 @@ impl ChunkMark {
     }
 }
 
-/// Collects the [`Decoration`] of chunk `(x, z)` from the working copies it ran on: `work` holds the nine chunks in
-/// `dx * 3 + dz` order (`None` for a neighbour that cannot be written, a finished chunk of an old world), `marks`
-/// their states from before the run.
+/// Collects the [`Decoration`] of chunk `(x, z)` from the working copies it ran on.
+///
+/// `work` holds the nine chunks in `dx * 3 + dz` order (`None` for a neighbour that cannot be written, a finished chunk of an old world), `marks` their states from before the run.
+///
 #[must_use]
 pub fn collect(
     x: i32,
@@ -223,6 +234,7 @@ pub fn collect(
         z,
         targets,
         pre: Vec::new(),
+        marks: Vec::new(),
     }
 }
 
@@ -335,7 +347,11 @@ impl Decoration {
             x: root.get_int("x")?,
             z: root.get_int("z")?,
             targets: Self::deltas_from_nbt(root.get_list("targets")?)?,
-            pre: root.get_list("pre").and_then(Self::deltas_from_nbt).unwrap_or_default(),
+            pre: root
+                .get_list("pre")
+                .and_then(Self::deltas_from_nbt)
+                .unwrap_or_default(),
+            marks: Vec::new(),
         })
     }
 
@@ -348,7 +364,7 @@ impl Decoration {
                 dz: c.get_byte("dz")?,
                 ..TargetDelta::default()
             };
-            for pair in c.get_int_array("blocks")?.chunks_exact(2) {
+            for pair in c.get_int_array("blocks")?.as_chunks::<2>().0 {
                 t.blocks
                     .push((pair[0] as u32, BlockStateId::new_or_air(pair[1] as u16)));
             }
@@ -420,12 +436,14 @@ mod tests {
             z: 0,
             targets: vec![delta(1, 0, 5, state(&Block::DIRT))],
             pre: Vec::new(),
+            marks: Vec::new(),
         });
         let from_east = Arc::new(Decoration {
             x: 1,
             z: 0,
             targets: vec![delta(-1, 0, 5, state(&Block::SAND))],
             pre: Vec::new(),
+            marks: Vec::new(),
         });
         let own = Arc::new(Decoration {
             pre: Vec::new(),
@@ -438,6 +456,7 @@ mod tests {
                 ],
                 ..TargetDelta::default()
             }],
+            marks: Vec::new(),
         });
         let mut results = Vec::new();
         for order in [
@@ -469,6 +488,7 @@ mod tests {
                 delta(-1, 1, 77, state(&Block::DIRT)),
                 delta(0, 0, 4095, state(&Block::STONE)),
             ],
+            marks: Vec::new(),
         };
         d.targets[0].post_processing = vec![1, 65537];
         let back = Decoration::from_nbt(&d.to_nbt()).expect("readable");

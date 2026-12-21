@@ -130,9 +130,10 @@ impl TemplateCache {
 
         // Check cache first
         if let Some(entry) = self.cache.get(&key) {
-            entry
-                .last_used
-                .store(self.clock.fetch_add(1, Ordering::Relaxed), Ordering::Relaxed);
+            entry.last_used.store(
+                self.clock.fetch_add(1, Ordering::Relaxed),
+                Ordering::Relaxed,
+            );
             return Ok(Arc::clone(&entry.template));
         }
 

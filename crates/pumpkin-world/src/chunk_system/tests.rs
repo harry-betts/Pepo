@@ -520,7 +520,11 @@ fn center_chunk_pyramid_prioritized_ahead_of_outer_rings() {
 fn dag_reset_only_when_quiescent_and_frees_slots() {
     let mut graph = DAG::default();
     let keys: Vec<NodeKey> = (0..4000)
-        .map(|i| graph.nodes.insert(Node::new(ChunkPos::new(i, 0), StagedChunkEnum::Empty)))
+        .map(|i| {
+            graph
+                .nodes
+                .insert(Node::new(ChunkPos::new(i, 0), StagedChunkEnum::Empty))
+        })
         .collect();
     for pair in keys.windows(2) {
         graph.add_edge(pair[0], pair[1]);

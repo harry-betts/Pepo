@@ -648,8 +648,9 @@ impl NbtPath {
                                 _ => false,
                             };
                             if !inserted {
-                                return Err(ERROR_INVALID_INDEX
-                                    .create_without_context(TextComponent::text(index.to_string())));
+                                return Err(ERROR_INVALID_INDEX.create_without_context(
+                                    TextComponent::text(index.to_string()),
+                                ));
                             }
                             modified = true;
                         }
@@ -756,19 +757,19 @@ fn parse_node(
         }
         '[' => {
             reader.skip();
-            let next = match reader.peek() {
-                Some(c) => c,
-                // Vanilla's `peek` throws past the end; Brigadier wraps it as a generic command error.
-                None => {
-                    // `StringIndexOutOfBoundsException` text: the failing index is the end of the whole input
-                    let length = reader.string().encode_utf16().count();
-                    return Err(crate::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create(
+            let next = if let Some(c) = reader.peek() {
+                c
+            } else {
+                // `StringIndexOutOfBoundsException` text: the failing index is the end of the whole input
+                let length = reader.string().encode_utf16().count();
+                return Err(
+                    crate::errors::error_types::DISPATCHER_PARSE_EXCEPTION.create(
                         reader,
                         TextComponent::text(format!(
                             "Index {length} out of bounds for length {length}"
                         )),
-                    ));
-                }
+                    ),
+                );
             };
             if next == '{' {
                 let pattern = parse_compound_pattern(reader)?;
@@ -837,7 +838,6 @@ fn parse_compound_pattern(reader: &mut StringReader) -> Result<NbtCompound, Comm
         _ => Err(ERROR_INVALID_NODE.create(reader)),
     }
 }
-
 
 /// A numeric tag as the integer a typed array stores (vanilla `NumericTag.longValue()`: floating values floor).
 fn numeric_value(tag: &NbtTag) -> Option<i64> {

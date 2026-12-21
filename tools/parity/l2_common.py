@@ -14,6 +14,7 @@ Written without being run (the coordinator debugs). Not a harness: no NAME/AREA/
   on `h`'s log with the flattened disconnect text, a success a `login_ok` event and the extra bot is closed again.
 * small scenario helpers: `bn`, `give`, `U`, `probe`, `store`.
 """
+import os
 import ast
 import hashlib
 import json
@@ -297,8 +298,10 @@ class RawBot(ConnBot):
             except Exception as e:  # noqa: BLE001 - a layout surprise shows up as an event, not a crash
                 d = {"parse_error": type(e).__name__ + ":" + str(e)[:60]}
             self._syn("p:" + name, d)
+        elif st == "config" and name == "update_tags" and "canonical_cfg_tags" in self.raw:
+            self._syn("cfg:update_tags", canon_tags(payload))
         elif st == "config" and name in self.cfg:
-            self._syn("cfg:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload).hexdigest()[:16]})
+            self._syn("cfg:" + name, {"len": len(payload), "sha1": hashlib.sha1(payload).hexdigest()[:16], **({"hex": payload.hex()[:int(os.environ.get("PARITY_CFG_HEX", "0"))]} if os.environ.get("PARITY_CFG_HEX") else {})})
         super()._handle(pid, payload)
 
 

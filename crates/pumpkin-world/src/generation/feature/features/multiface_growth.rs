@@ -21,7 +21,7 @@ impl MultifaceGrowthFeature {
     pub fn generate<T: GenerationCache>(
         &self,
         chunk: &mut T,
-        _min_y: i8,
+        _min_y: i16,
         _height: u16,
         _feature: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
@@ -172,6 +172,7 @@ impl MultifaceGrowthFeature {
 
     /// `SculkVeinSpreaderConfig.stateCanBeReplaced`: no growth against sculk / catalyst / a moving piston, a diagonal
     /// (manhattan 2) spread needs an unobstructed source corner, only source water or no fluid, no fire.
+    #[expect(clippy::unused_self, reason = "the signature matches its siblings")]
     fn sculk_can_replace<T: GenerationCache>(
         &self,
         chunk: &T,
@@ -201,10 +202,7 @@ impl MultifaceGrowthFeature {
             }
         }
         let id = existing.to_block_id();
-        if id == Block::FIRE.id || id == Block::SOUL_FIRE.id {
-            return false;
-        }
-        true
+        !(id == Block::FIRE.id || id == Block::SOUL_FIRE.id)
     }
 
     fn can_spread_into<T: GenerationCache>(

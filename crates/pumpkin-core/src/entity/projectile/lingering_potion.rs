@@ -115,6 +115,10 @@ impl EntityBase for LingeringPotionEntity {
         self
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn on_hit(&self, hit: crate::entity::projectile::ProjectileHit) {
         let world = self.get_entity().world.load();
         let hit_pos = hit.hit_pos();
@@ -193,10 +197,14 @@ impl EntityBase for LingeringPotionEntity {
         world.broadcast_level_event(
             block_pos,
             // vanilla `PotionContents.getColor` is opaque ARGB
-            &CWorldEvent::new(event_id, block_pos, color | 0xFF00_0000_u32 as i32, false),
+            &CWorldEvent::new(event_id, block_pos, color | 0xFF00_0000u32 as i32, false),
         );
         // vanilla `AbstractThrownPotion.onHit`: the glass-break sound event unless silent
-        if !self.get_entity().silent.load(std::sync::atomic::Ordering::Relaxed) {
+        if !self
+            .get_entity()
+            .silent
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
             world.sync_world_event(
                 if has_instant {
                     pumpkin_data::world::WorldEvent::SoundInstantPotionSplash

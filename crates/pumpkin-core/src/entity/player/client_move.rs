@@ -198,9 +198,11 @@ impl Player {
             return ClientMoveOutcome::Ignored;
         }
 
+        // Vanilla 26.4 `containsInvalidValues`: only NaN makes a position invalid (an infinite coordinate is clamped to
+        // the world limit below and then refused as "moved too quickly"); the rotation must be finite.
         if requested
             .position
-            .is_some_and(|p| !(p.x.is_finite() && p.y.is_finite() && p.z.is_finite()))
+            .is_some_and(|p| p.x.is_nan() || p.y.is_nan() || p.z.is_nan())
             || requested.yaw.is_some_and(|yaw| !yaw.is_finite())
             || requested.pitch.is_some_and(|pitch| !pitch.is_finite())
             || requested.head_yaw.is_some_and(|yaw| !yaw.is_finite())

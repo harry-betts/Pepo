@@ -4,7 +4,11 @@ use pumpkin_data::material_rule::MaterialRule;
 use pumpkin_data::noise_router::BaseNoiseRouters;
 use pumpkin_data::noise_settings::NoiseSettings;
 
-use super::noise::router::proto_noise_router::ProtoNoiseRouters;
+use super::noise::router::chunk_noise_router::ChunkVeinRouter;
+use super::noise::router::density_volume::{DensityBuffer, DensityVolume};
+use super::noise::router::proto_noise_router::{
+    ProtoNoiseRouters, ProtoSurfaceEstimator, ProtoVeinRouter,
+};
 use crate::generation::proto_chunk::TerrainCache;
 use crate::generation::{GlobalRandomConfig, Seed};
 
@@ -151,6 +155,17 @@ pub struct VanillaGenerator {
     pub dimension: Dimension,
     pub settings: &'static NoiseSettings,
     pub surface_rule: &'static MaterialRule,
+    /// Vein routers of a data pack surface rule's `ore_vein` entries (empty for the built-in rules).
+    pub ore_vein_routers: Box<[ProtoVeinRouter]>,
+    /// The spawn search of data pack noise settings: the compiled density functions and their target ranges.
+    spawn_search: Option<(
+        Box<[ProtoVeinRouter]>,
+        std::sync::Arc<crate::generation::pack::SpawnSearch>,
+    )>,
+    /// [`crate::generation::pack::GeneratorTables::unmatched_block`].
+    pub unmatched_block: Option<pumpkin_data::BlockStateId>,
+    /// [`crate::generation::pack::GeneratorTables::surface_rule_level`].
+    pub surface_rule_level: Option<ProtoSurfaceEstimator>,
     pub biome_supplier: crate::biome::ActiveBiomeSupplier,
     pub biome_mixer_seed: i64,
 
@@ -186,7 +201,7 @@ impl VanillaGenerator {
         wanted: &[StructureKeys],
     ) -> bool {
         let dimension = &self.dimension;
-        let bottom_y = dimension.min_y as i8;
+        let bottom_y = dimension.min_y as i16;
         let shape = self
             .settings
             .shape
@@ -212,8 +227,47 @@ impl VanillaGenerator {
         })
     }
 
+    /// Vanilla `SpawnTargetPoint.sampleFitness` of the best target at the column `x`, `z`.
+    fn spawn_fitness(
+        routers: &[ProtoVeinRouter],
+        search: &crate::generation::pack::SpawnSearch,
+        x: i32,
+        z: i32,
+    ) -> i64 {
+        // sampled at the biome cell's corner
+        let volume = DensityVolume::with_block_step(1, 1, 1, x & !3, 0, z & !3);
+        let values: Vec<i64> = routers
+            .iter()
+            .map(|router| {
+                let mut buffer = DensityBuffer::acquire(&volume);
+                ChunkVeinRouter::generate(router).vein_toggle_volume(&mut buffer, &volume);
+                (buffer[0] * 10000.0) as i64
+            })
+            .collect();
+        search
+            .targets
+            .iter()
+            .map(|ranges| {
+                ranges
+                    .iter()
+                    .map(|(function, range)| {
+                        let value = values.get(*function).copied().unwrap_or(0);
+                        let distance = (range.min - value).max(value - range.max).max(0);
+                        distance * distance
+                    })
+                    .sum()
+            })
+            .min()
+            .unwrap_or(i64::MAX)
+    }
+
     #[must_use]
     pub fn find_spawn_position(&self) -> pumpkin_util::math::position::BlockPos {
+        if let Some((routers, search)) = &self.spawn_search {
+            return crate::biome::position_finder::SpawnFinder::search(|x, z| {
+                Self::spawn_fitness(routers, search, x, z)
+            });
+        }
         if self.settings.spawn_target.is_empty() {
             return pumpkin_util::math::position::BlockPos::ZERO;
         }
@@ -244,24 +298,110 @@ impl VanillaGenerator {
         biome_source: Option<&crate::world_info::BiomeSource>,
         structure_overrides: Option<&[String]>,
     ) -> Self {
-        let settings = settings_name
-            .and_then(NoiseSettings::from_name)
-            .unwrap_or_else(|| NoiseSettings::from_dimension(&dimension));
-        let surface_rule = settings_name
-            .and_then(MaterialRule::from_name)
-            .unwrap_or_else(|| MaterialRule::from_dimension(&dimension));
+        let tables = pack_tables(&dimension, settings_name);
+        Self::new_from(
+            seed,
+            dimension,
+            settings_name,
+            tables,
+            biome_source,
+            structure_overrides,
+        )
+    }
+
+    /// A generator for the noise settings written inline in a data pack dimension.
+    #[must_use]
+    pub fn new_with_tables(
+        seed: Seed,
+        dimension: Dimension,
+        tables: &std::sync::Arc<crate::generation::pack::GeneratorTables>,
+        biome_source: Option<&crate::world_info::BiomeSource>,
+        structure_overrides: Option<&[String]>,
+    ) -> Self {
+        Self::new_from(
+            seed,
+            dimension,
+            None,
+            Some(tables.clone()),
+            biome_source,
+            structure_overrides,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature matches its siblings"
+    )]
+    fn new_from(
+        seed: Seed,
+        dimension: Dimension,
+        settings_name: Option<&str>,
+        tables: Option<std::sync::Arc<crate::generation::pack::GeneratorTables>>,
+        biome_source: Option<&crate::world_info::BiomeSource>,
+        structure_overrides: Option<&[String]>,
+    ) -> Self {
+        let (settings, surface_rule, base, vein_routers, noise_overrides) =
+            tables.as_ref().map_or_else(
+                || {
+                    (
+                        settings_name
+                            .and_then(NoiseSettings::from_name)
+                            .unwrap_or_else(|| NoiseSettings::from_dimension(&dimension)),
+                        settings_name
+                            .and_then(MaterialRule::from_name)
+                            .unwrap_or_else(|| MaterialRule::from_dimension(&dimension)),
+                        settings_name
+                            .and_then(BaseNoiseRouters::from_name)
+                            .unwrap_or_else(|| BaseNoiseRouters::from_dimension(&dimension)),
+                        &[][..],
+                        None,
+                    )
+                },
+                |tables| {
+                    (
+                        tables.settings,
+                        tables.surface_rule,
+                        tables.routers,
+                        tables.vein_routers,
+                        Some(tables.noise_overrides.clone()),
+                    )
+                },
+            );
         let biome_supplier =
             crate::biome::ActiveBiomeSupplier::from_biome_source(biome_source, &dimension);
-        let random_config = GlobalRandomConfig::new(seed.0, settings.legacy_random_source);
-
-        let base = settings_name
-            .and_then(BaseNoiseRouters::from_name)
-            .unwrap_or_else(|| BaseNoiseRouters::from_dimension(&dimension));
-        let terrain_cache = TerrainCache::from_random(&random_config);
+        let mut random_config = GlobalRandomConfig::new(seed.0, settings.legacy_random_source);
+        random_config.feature_order =
+            crate::generation::feature_order::FeatureOrder::of_source(biome_source)
+                .map(std::sync::Arc::new);
+        let terrain_cache = TerrainCache::from_random_with(&random_config, &|parameters| {
+            noise_overrides
+                .as_ref()
+                .and_then(|overrides| overrides.get(&parameters.id).copied())
+                .unwrap_or(parameters)
+        });
 
         let default_block = settings.default_block;
         let base_router = ProtoNoiseRouters::generate(base, &random_config);
+        let ore_vein_routers = vein_routers
+            .iter()
+            .map(|router| ProtoNoiseRouters::generate_vein(router, &random_config))
+            .collect();
         let biome_mixer_seed = crate::biome::hash_seed(seed.0);
+        let spawn_search = tables
+            .as_ref()
+            .and_then(|tables| tables.spawn.clone())
+            .map(|search| {
+                let routers = search
+                    .functions
+                    .iter()
+                    .map(|router| ProtoNoiseRouters::generate_vein(router, &random_config))
+                    .collect();
+                (routers, search)
+            });
 
         let mut structure_allowed_biomes = FxHashMap::default();
         for (i, set) in StructureSet::ALL.iter().enumerate() {
@@ -319,12 +459,21 @@ impl VanillaGenerator {
             crate::generation::structure::placement::GlobalStructureCache::new()
         };
 
+        let surface_rule_level = tables
+            .as_ref()
+            .and_then(|tables| tables.surface_rule_level)
+            .map(|level| ProtoNoiseRouters::generate_surface(level, &random_config));
+
         Self {
+            surface_rule_level,
             random_config,
             base_router,
             dimension,
             settings,
             surface_rule,
+            ore_vein_routers,
+            spawn_search,
+            unmatched_block: tables.as_ref().and_then(|tables| tables.unmatched_block),
             biome_supplier,
             biome_mixer_seed,
             terrain_cache,
@@ -342,6 +491,41 @@ impl VanillaGenerator {
 impl GeneratorInit for VanillaGenerator {
     fn new(seed: Seed, dimension: Dimension) -> Self {
         Self::new_with_settings(seed, dimension, None)
+    }
+}
+
+/// The run time tables for `settings_name` (or the dimension's own noise settings) when a data pack defines them, or
+/// overrides something vanilla's are made of. A pack that does not load keeps the built-in tables.
+fn pack_tables(
+    dimension: &Dimension,
+    settings_name: Option<&str>,
+) -> Option<std::sync::Arc<crate::generation::pack::GeneratorTables>> {
+    let pack = crate::generation::pack::active()?;
+    let id = settings_name.map_or_else(
+        || {
+            if dimension.same_type_as(&Dimension::OVERWORLD) {
+                "minecraft:overworld".to_owned()
+            } else if dimension.same_type_as(&Dimension::THE_NETHER) {
+                "minecraft:nether".to_owned()
+            } else {
+                "minecraft:end".to_owned()
+            }
+        },
+        crate::generation::pack::full_id,
+    );
+    let built_in = NoiseSettings::from_name(&id).is_some() && id.starts_with("minecraft:");
+    if built_in && !pack.overrides_vanilla() {
+        return None;
+    }
+    match pack.tables_for_id(&id) {
+        Ok(tables) => (!built_in || tables.uses_pack).then(|| {
+            tracing::info!("Noise settings {id} come from the data packs");
+            tables
+        }),
+        Err(error) => {
+            tracing::error!("Noise settings {id} from the data packs do not load: {error}");
+            None
+        }
     }
 }
 

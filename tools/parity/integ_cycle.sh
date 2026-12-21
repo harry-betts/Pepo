@@ -41,7 +41,7 @@ stream() {
     spec=${SPECS[$i]}; [ -z "$spec" ] && continue
     h=${spec%%=*}; envs=""; [[ $spec == *=* ]] && envs=${spec#*=}
     [ -e "tools/parity/harnesses/$h.py" ] || { echo "$(date +%H:%M) $h MISSING" >> "$S"; continue; }
-    env $envs PARITY_NO_BUILD=1 CARGO_TARGET_DIR="$WT/target" LIVE_PRIO=1 nice -n 10 tools/parity/live_slot.sh timeout 7200 \
+    env $envs PARITY_NO_BUILD=1 CARGO_TARGET_DIR="$WT/target" LIVE_PRIO=1 nice -n 10 tools/parity/live_slot.sh timeout "${CYCLE_TIMEOUT:-7200}" \
       python3 tools/parity/parity.py --show 40 "$h" > "$Q/${TAG}_$h.out" 2>&1
     echo "$(date +%H:%M) $h rc=$? $(grep -E "^\[$h\] [0-9]+ cases" "$Q/${TAG}_$h.out" | tail -1)" >> "$S"
   done

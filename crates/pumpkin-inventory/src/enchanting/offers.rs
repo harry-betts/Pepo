@@ -1,5 +1,7 @@
 //! Pure enchanting-table logic: level costs, the enchantments offered for a slot and the clue shown to the
-//! player. It follows vanilla's `EnchantmentMenu.slotsChanged` / `EnchantmentHelper` step by step, including every
+//! player.
+//!
+//! It follows vanilla's `EnchantmentMenu.slotsChanged` / `EnchantmentHelper` step by step, including every
 //! random draw, so the same enchantment seed gives the same offers (`tools/parity/harnesses/enchanting.py`).
 
 use pumpkin_data::Enchantment;
@@ -29,12 +31,20 @@ fn enchantability(item: &ItemStack) -> i32 {
 }
 
 /// `EnchantmentHelper.getEnchantmentCost` for one slot.
-pub fn enchantment_cost(random: &mut LegacyRand, slot: i32, bookshelves: i32, item: &ItemStack) -> i32 {
+pub fn enchantment_cost(
+    random: &mut LegacyRand,
+    slot: i32,
+    bookshelves: i32,
+    item: &ItemStack,
+) -> i32 {
     if enchantability(item) <= 0 {
         return 0;
     }
     let bookshelves = bookshelves.min(15);
-    let base = random.next_bounded_i32(8) + 1 + (bookshelves >> 1) + random.next_bounded_i32(bookshelves + 1);
+    let base = random.next_bounded_i32(8)
+        + 1
+        + (bookshelves >> 1)
+        + random.next_bounded_i32(bookshelves + 1);
     match slot {
         0 => (base / 3).max(1),
         1 => base * 2 / 3 + 1,
@@ -51,6 +61,7 @@ fn table_enchantments() -> impl Iterator<Item = &'static Enchantment> {
 }
 
 /// `EnchantmentHelper.getAvailableEnchantmentResults` over the enchanting table candidates.
+#[must_use]
 pub fn available(level: i32, item: &ItemStack) -> Vec<(&'static Enchantment, i32)> {
     available_from(level, item, table_enchantments())
 }
@@ -102,7 +113,12 @@ pub fn select_enchantments(
     item: &ItemStack,
     cost: i32,
 ) -> Vec<(&'static Enchantment, i32)> {
-    select_enchantments_from(random, item, cost, &table_enchantments().collect::<Vec<_>>())
+    select_enchantments_from(
+        random,
+        item,
+        cost,
+        &table_enchantments().collect::<Vec<_>>(),
+    )
 }
 
 /// `EnchantmentHelper.selectEnchantments` with explicit candidates.
@@ -117,7 +133,8 @@ pub fn select_enchantments_from(
     if item.get_data_component::<EnchantableImpl>().is_none() {
         return results;
     }
-    let mut level = cost + 1 + random.next_bounded_i32(e / 4 + 1) + random.next_bounded_i32(e / 4 + 1);
+    let mut level =
+        cost + 1 + random.next_bounded_i32(e / 4 + 1) + random.next_bounded_i32(e / 4 + 1);
     let bonus = (random.next_f32() + random.next_f32() - 1.0) * 0.15;
     level = java_round(level as f32 + level as f32 * bonus).max(1);
 
@@ -145,6 +162,7 @@ pub fn select_enchantments_from(
 
 /// `EnchantmentMenu.getEnchantmentList`: seeds the random with `seed + slot`; books lose one random
 /// enchantment when several were selected. The (continued) random is returned for the clue draw.
+#[must_use]
 pub fn enchantment_list(
     seed: i32,
     slot: i32,

@@ -49,14 +49,20 @@ fn num(tag: &NbtTag) -> Option<i64> {
 }
 
 /// A text component: string, list or compound.
-fn is_text(tag: &NbtTag) -> bool {
-    matches!(tag, NbtTag::String(_) | NbtTag::List(_) | NbtTag::Compound(_))
+const fn is_text(tag: &NbtTag) -> bool {
+    matches!(
+        tag,
+        NbtTag::String(_) | NbtTag::List(_) | NbtTag::Compound(_)
+    )
 }
 
 fn is_button(tag: &NbtTag) -> bool {
-    let NbtTag::Compound(c) = tag else { return false };
+    let NbtTag::Compound(c) = tag else {
+        return false;
+    };
     c.get("label").is_some_and(is_text)
-        && c.get("width").is_none_or(|w| num(w).is_some_and(|w| (1..=1024).contains(&w)))
+        && c.get("width")
+            .is_none_or(|w| num(w).is_some_and(|w| (1..=1024).contains(&w)))
 }
 
 fn known_dialog_id(tag: &NbtTag) -> bool {
@@ -67,8 +73,12 @@ fn known_dialog_id(tag: &NbtTag) -> bool {
 /// types and the numeric bounds of the five dialog types. Deeper nested content (body elements, inputs,
 /// click actions) is only checked for its container shape.
 fn valid_dialog(tag: &NbtTag) -> bool {
-    let NbtTag::Compound(c) = tag else { return false };
-    let Some(NbtTag::String(ty)) = c.get("type") else { return false };
+    let NbtTag::Compound(c) = tag else {
+        return false;
+    };
+    let Some(NbtTag::String(ty)) = c.get("type") else {
+        return false;
+    };
     if !c.get("title").is_some_and(is_text) {
         return false;
     }
@@ -88,13 +98,19 @@ fn valid_dialog(tag: &NbtTag) -> bool {
             _ => return false,
         }
     }
-    if c.get("body").is_some_and(|b| !matches!(b, NbtTag::List(_) | NbtTag::Compound(_))) {
+    if c.get("body")
+        .is_some_and(|b| !matches!(b, NbtTag::List(_) | NbtTag::Compound(_)))
+    {
         return false;
     }
-    if c.get("inputs").is_some_and(|b| !matches!(b, NbtTag::List(_))) {
+    if c.get("inputs")
+        .is_some_and(|b| !matches!(b, NbtTag::List(_)))
+    {
         return false;
     }
-    let columns_ok = c.get("columns").is_none_or(|n| num(n).is_some_and(|n| n >= 1));
+    let columns_ok = c
+        .get("columns")
+        .is_none_or(|n| num(n).is_some_and(|n| n >= 1));
     let ty = ty.strip_prefix("minecraft:").unwrap_or(ty);
     match ty {
         "notice" => c.get("action").is_none_or(is_button),
@@ -110,7 +126,9 @@ fn valid_dialog(tag: &NbtTag) -> bool {
                 && c.get("exit_action").is_none_or(is_button)
                 && match c.get("dialogs") {
                     Some(t @ NbtTag::String(_)) => known_dialog_id(t),
-                    Some(NbtTag::List(l)) => l.iter().all(|d| known_dialog_id(d) || valid_dialog(d)),
+                    Some(NbtTag::List(l)) => {
+                        l.iter().all(|d| known_dialog_id(d) || valid_dialog(d))
+                    }
                     Some(t @ NbtTag::Compound(_)) => valid_dialog(t),
                     _ => false,
                 }
@@ -128,16 +146,15 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for DialogArgumentType {
         if reader.peek() == Some('{') {
             let compound = ArgumentType::<S>::parse(&NbtCompoundArgumentType, reader)?;
             if !valid_dialog(&NbtTag::Compound(compound.clone())) {
-                return Err(ERROR_FAILED_TO_PARSE.create(
-                    reader,
-                    pumpkin_util::text::TextComponent::text("dialog"),
-                ));
+                return Err(ERROR_FAILED_TO_PARSE
+                    .create(reader, pumpkin_util::text::TextComponent::text("dialog")));
             }
             Ok(DialogArg::Nbt(compound))
         } else if reader.peek().is_some_and(|c| !Identifier::is_valid_char(c)) {
             // Not an id and not a compound: vanilla hands the text to the SNBT parser.
             crate::snbt::SnbtParser::parse_for_commands(reader)?;
-            Err(ERROR_FAILED_TO_PARSE.create(reader, pumpkin_util::text::TextComponent::text("dialog")))
+            Err(ERROR_FAILED_TO_PARSE
+                .create(reader, pumpkin_util::text::TextComponent::text("dialog")))
         } else {
             let id = Identifier::from_reader(reader)?;
             // Vanilla looks the id up in the dialog registry at parse time; only the built-in

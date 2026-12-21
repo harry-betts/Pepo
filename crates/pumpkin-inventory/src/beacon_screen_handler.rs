@@ -64,6 +64,10 @@ pub struct BeaconScreenHandler {
 
 impl BeaconScreenHandler {
     /// Creates a new beacon screen handler.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature matches its siblings"
+    )]
     fn new(
         sync_id: u8,
         player_inventory: &Arc<PlayerInventory>,

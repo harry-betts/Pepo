@@ -1,7 +1,8 @@
 use pumpkin_data::{Block, BlockState, noise_settings::NoiseSettings};
+use pumpkin_util::random::{RandomDeriver, RandomDeriverImpl as _};
 use pumpkin_util::{
     math::{clamped_map, floor_div, vector3::Vector3},
-    random::{RandomImpl, xoroshiro128::XoroshiroSplitter},
+    random::RandomImpl,
 };
 
 use crate::generation::{
@@ -169,14 +170,9 @@ impl<'a> CarverAquiferSampler<'a> {
                 should_schedule_fluid_update: false,
             };
         };
-        let router = self
-            .router
-            .get_or_insert_with(|| {
-                ChunkNoiseRouter::generate_aquifer_with_blender(
-                    self.base_router,
-                    self.blender.clone(),
-                )
-            });
+        let router = self.router.get_or_insert_with(|| {
+            ChunkNoiseRouter::generate_aquifer_with_blender(self.base_router, self.blender.clone())
+        });
         let (state, should_schedule_fluid_update) =
             self.aquifer
                 .apply_internal(router, pos, height_estimator, density);
@@ -193,14 +189,9 @@ impl<'a> CarverAquiferSampler<'a> {
         density: f32,
         height_estimator: &mut SurfaceHeightEstimateSampler<'a>,
     ) -> CarverAquiferResult {
-        let router = self
-            .router
-            .get_or_insert_with(|| {
-                ChunkNoiseRouter::generate_aquifer_with_blender(
-                    self.base_router,
-                    self.blender.clone(),
-                )
-            });
+        let router = self.router.get_or_insert_with(|| {
+            ChunkNoiseRouter::generate_aquifer_with_blender(self.base_router, self.blender.clone())
+        });
         let (state, should_schedule_fluid_update) =
             self.aquifer
                 .apply_internal(router, pos, height_estimator, density);
@@ -262,7 +253,8 @@ impl WorldAquiferSampler {
     /// Heap bytes (diagnostics).
     #[must_use]
     pub fn heap_bytes(&self) -> usize {
-        self.levels.len() * std::mem::size_of::<Option<FluidLevel>>() + self.packed_positions.len() * 8
+        self.levels.len() * std::mem::size_of::<Option<FluidLevel>>()
+            + self.packed_positions.len() * 8
     }
 
     const CHUNK_POS_OFFSETS: [(i8, i8); 13] = [
@@ -285,8 +277,8 @@ impl WorldAquiferSampler {
     pub fn new(
         chunk_x: i32,
         chunk_z: i32,
-        random_deriver: &XoroshiroSplitter,
-        minimum_y: i8,
+        random_deriver: &RandomDeriver,
+        minimum_y: i16,
         height: u16,
         fluid_level: StandardChunkFluidLevelSampler,
     ) -> Self {
@@ -470,8 +462,7 @@ impl WorldAquiferSampler {
                 };
 
                 let r = if (-2.0..=2.0).contains(&q) {
-                    *barrier_sample
-                        .get_or_insert_with(|| f64::from(router.barrier_noise(pos)))
+                    *barrier_sample.get_or_insert_with(|| f64::from(router.barrier_noise(pos)))
                 } else {
                     0.0
                 };
@@ -1921,7 +1912,7 @@ mod random_positions_and_hypot {
                 &level2,
             );
             assert!(
-                (calculated - f64::from(result)).abs() < 1e-4,
+                (calculated - result).abs() < 1e-4,
                 "Failed at pos={pos:?}: got {calculated}, expected {result}"
             );
         }

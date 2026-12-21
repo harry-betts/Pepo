@@ -98,7 +98,11 @@ impl ServerPlayerData {
         player.write_nbt(&mut nbt);
 
         if self.storage.is_save_enabled() {
-            Self::write_stats_file(&self.stats_dir, &player.gameprofile.id, &Self::stats_json(player));
+            Self::write_stats_file(
+                &self.stats_dir,
+                &player.gameprofile.id,
+                &Self::stats_json(player),
+            );
         }
         let result = self.storage.save_player_data(&player.gameprofile.id, nbt);
         self.leaving

@@ -116,7 +116,7 @@ impl Goal for GuardianAttackGoal {
             }
         } else if self.attack_time >= self.attack_duration {
             let world = mob_entity.living_entity.entity.world.load_full();
-            let mut damage = 1.0_f32;
+            let mut damage = 1.0f32;
             if world.level_info.load().difficulty == Difficulty::Hard {
                 damage += 2.0;
             }

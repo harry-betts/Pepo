@@ -44,7 +44,9 @@ fn activities(_mob: &dyn Mob) -> Vec<ActivityData> {
             0,
             vec![
                 Box::new(Timed::new(Swim::new(0.8))),
-                Box::new(Timed::new(AnimalPanic::new(SPEED_MULTIPLIER_WHEN_PANICKING))),
+                Box::new(Timed::new(AnimalPanic::new(
+                    SPEED_MULTIPLIER_WHEN_PANICKING,
+                ))),
                 Box::new(Timed::new(LookAtTargetSink::new(45, 90))),
                 Box::new(Timed::new(MoveToTargetSink::default())),
                 Box::new(CountDownCooldownTicks::new(

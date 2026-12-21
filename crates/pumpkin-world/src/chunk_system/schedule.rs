@@ -433,9 +433,7 @@ impl GenerationSchedule {
     }
 
     /// Ensure that the dependency chain for `req_stage` exists on `holder` (for chunk at
-    /// `chunk_pos`) and wire it to depend on `dependency_task`.
-    ///
-    /// Bumps `holder.dependency_stage` (NOT `target_stage`) to at least `req_stage` so
+    /// `chunk_pos`) and wire it to depend on `dependency_task`, bumps `holder.dependency_stage` (NOT `target_stage`) to at least `req_stage` so
     /// that neighbor chunks pulled in as generation dependencies are not discarded before
     /// their dependency is satisfied. `target_stage` is left alone so the level-change
     /// bookkeeping invariant (`old_stage == holder.target_stage`) is never violated.
@@ -1245,7 +1243,12 @@ impl GenerationSchedule {
                 if let Chunk::Proto(proto) = &mut chunk {
                     holder.decoration = proto.decoration_spill.take();
                     if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some() {
-                        eprintln!("decoration trace: load {:?} stage {:?} decoration {}", pos, proto.stage, holder.decoration.is_some());
+                        crate::trace_line(format_args!(
+                            "decoration trace: load {:?} stage {:?} decoration {}",
+                            pos,
+                            proto.stage,
+                            holder.decoration.is_some()
+                        ));
                     }
                 }
                 if holder.chunk.is_some() {
@@ -1414,17 +1417,24 @@ impl GenerationSchedule {
                     holder.decoration = Some(decoration);
                 }
                 if std::env::var_os("PUMPKIN_TRACE_DECORATION_MEM").is_some() {
-                    let (n, bytes, cells) = self.chunk_map.values().filter_map(|h| h.decoration.as_ref()).fold(
-                        (0usize, 0usize, 0usize),
-                        |(n, b, c), d| (n + 1, b + d.heap_bytes(), c + d.targets.iter().map(|t| t.blocks.len()).sum::<usize>()),
-                    );
-                    eprintln!(
+                    let (n, bytes, cells) = self
+                        .chunk_map
+                        .values()
+                        .filter_map(|h| h.decoration.as_ref())
+                        .fold((0usize, 0usize, 0usize), |(n, b, c), d| {
+                            (
+                                n + 1,
+                                b + d.heap_bytes(),
+                                c + d.targets.iter().map(|t| t.blocks.len()).sum::<usize>(),
+                            )
+                        });
+                    crate::trace_line(format_args!(
                         "decoration mem: holders {} with decoration {} ({} cells, {} KB)",
                         self.chunk_map.len(),
                         n,
                         cells,
                         bytes / 1024
-                    );
+                    ));
                 }
                 if self
                     .chunk_map
@@ -1520,6 +1530,10 @@ impl GenerationSchedule {
     }
 
     #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn work(mut self, level: &Arc<Level>) {
         debug!(
             "schedule thread start id: {:?} name: {}",
@@ -1582,20 +1596,28 @@ impl GenerationSchedule {
                         None => none += 1,
                     }
                 }
-                eprintln!(
+                crate::trace_line(format_args!(
                     "MEMSTAT-DAG nodes={}/{} edges={}/{} waiting={} queue={}",
-                    self.graph.nodes.len(), self.graph.nodes.capacity(), self.graph.edges.len(), self.graph.edges.capacity(), self.waiting_for_chunks.len(), self.queue.len()
-                );
-                eprintln!(
+                    self.graph.nodes.len(),
+                    self.graph.nodes.capacity(),
+                    self.graph.edges.len(),
+                    self.graph.edges.capacity(),
+                    self.waiting_for_chunks.len(),
+                    self.queue.len()
+                ));
+                crate::trace_line(format_args!(
                     "MEMSTAT-PROTO per-proto: aquifer={} hcache={} starts={} refs={} stages={stages:?}",
-                    aq / proto.max(1), hc / proto.max(1), st / proto.max(1), sr / proto.max(1)
-                );
-                eprintln!(
+                    aq / proto.max(1),
+                    hc / proto.max(1),
+                    st / proto.max(1),
+                    sr / proto.max(1)
+                ));
+                crate::trace_line(format_args!(
                     "MEMSTAT-HOLDERS holders={} level={lvl} proto={proto} (proto block bytes avg {}) empty={none} public={}",
                     self.chunk_map.len(),
                     pb / proto.max(1),
                     self.public_chunk_map.len()
-                );
+                ));
             }
 
             // 2. Process all pending chunk results from workers
@@ -1780,7 +1802,10 @@ impl GenerationSchedule {
                             if complete {
                                 cache.set_surface_biomes(neighborhood);
                             } else if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some() {
-                                eprintln!("decoration trace: block biomes of {:?} cannot be baked from its 3x3 area", node.pos);
+                                crate::trace_line(format_args!(
+                                    "decoration trace: block biomes of {:?} cannot be baked from its 3x3 area",
+                                    node.pos
+                                ));
                             }
                         }
 
@@ -1806,7 +1831,10 @@ impl GenerationSchedule {
                             cache.set_surface_biomes(neighborhood);
                         }
 
-                        if matches!(node.stage, StagedChunkEnum::Decorate | StagedChunkEnum::Refine) {
+                        if matches!(
+                            node.stage,
+                            StagedChunkEnum::Decorate | StagedChunkEnum::Refine
+                        ) {
                             // The features read the carved 3x3 area: private copies of the neighbours (their blocks
                             // are shared copy-on-write), so no neighbour is held while this runs.
                             let mut neighbours: [Option<Chunk>; 9] = std::array::from_fn(|_| None);
@@ -1830,7 +1858,10 @@ impl GenerationSchedule {
                             cache.set_decorate_neighbours(Box::new(neighbours));
                         }
 
-                        if matches!(node.stage, StagedChunkEnum::Refine | StagedChunkEnum::Features) {
+                        if matches!(
+                            node.stage,
+                            StagedChunkEnum::Refine | StagedChunkEnum::Features
+                        ) {
                             for dx in -1..=1 {
                                 for dz in -1..=1 {
                                     if let Some(decoration) = self
@@ -1839,15 +1870,16 @@ impl GenerationSchedule {
                                         .and_then(|holder| holder.decoration.as_ref())
                                     {
                                         cache.decoration_sources.push(decoration.clone());
-                                    } else if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some() {
+                                    } else if std::env::var_os("PUMPKIN_TRACE_DECORATION").is_some()
+                                    {
                                         let n = self.chunk_map.get(&node.pos.add_raw(dx, dz));
-                                        eprintln!(
+                                        crate::trace_line(format_args!(
                                             "decoration trace: merge of {:?} has no decoration of {:?} (holder {}, stage {:?})",
                                             node.pos,
                                             node.pos.add_raw(dx, dz),
                                             n.is_some(),
                                             n.map(|h| h.current_stage),
-                                        );
+                                        ));
                                     }
                                 }
                             }
@@ -1864,7 +1896,10 @@ impl GenerationSchedule {
                                 let holder =
                                     self.chunk_map.get_mut(&new_pos).expect("holder exists");
                                 let mut tmp = None;
-                                if matches!(node.stage, StagedChunkEnum::Decorate | StagedChunkEnum::Refine) {
+                                if matches!(
+                                    node.stage,
+                                    StagedChunkEnum::Decorate | StagedChunkEnum::Refine
+                                ) {
                                     // the chunk stays in its holder (neighbours read it while this task runs); the
                                     // copy that comes back replaces it
                                     tmp = holder.chunk.as_ref().map(snapshot_chunk);
@@ -1938,16 +1973,18 @@ impl GenerationSchedule {
                         // Old-terrain blending needs the nearby old chunks read first. That read is async (and
                         // uses rayon internally), so it must not run on a generation worker: prefetch on the
                         // runtime, then hand the job to the pool.
-                        let handle = if matches!(stage, StagedChunkEnum::Biomes | StagedChunkEnum::Noise)
-                            && crate::chunk_system::blending::enabled(&level_for_blend)
-                        {
-                            level_for_blend.rt_handle.get().cloned()
-                        } else {
-                            None
-                        };
+                        let handle =
+                            if matches!(stage, StagedChunkEnum::Biomes | StagedChunkEnum::Noise)
+                                && crate::chunk_system::blending::enabled(&level_for_blend)
+                            {
+                                level_for_blend.rt_handle.get().cloned()
+                            } else {
+                                None
+                            };
                         if let Some(handle) = handle {
                             handle.spawn(async move {
-                                crate::chunk_system::blending::prefetch(&level_for_blend, pos).await;
+                                crate::chunk_system::blending::prefetch(&level_for_blend, pos)
+                                    .await;
                                 pool.spawn(job);
                             });
                         } else {

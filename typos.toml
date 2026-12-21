@@ -1,8 +1,13 @@
 [files]
-extend-exclude = ["assets/", "crates/pumpkin-data/src/generated", "tools/parity/", "docs/parity/", "tools/multiversion/", "tools/pumpkin-parity/"]
+# vanilla data and generated code; old-format fixtures hold vanilla's misspelled keys
+extend-exclude = ["assets/", "crates/pumpkin-data/src/generated", "crates/pumpkin-world/src/datafix/fixtures", "tools/parity/", "docs/parity/", "tools/multiversion/", "tools/pumpkin-parity/"]
 
 [default]
-extend-ignore-re = ["TF46N7AVRJ5PNOUJONAKO5PN3BP7JGB3UTQMBK7S"]
+extend-ignore-re = [
+    "TF46N7AVRJ5PNOUJONAKO5PN3BP7JGB3UTQMBK7S",
+    # commit hashes
+    "\\b[0-9a-f]{8,10}\\b",
+]
 
 [default.extend-words]
 handled = "handled"
@@ -22,10 +27,27 @@ Neigbour = "Neigbour"
 shs = "shs"
 replaceables = "replaceables"
 convertable = "convertable"
+# short identifiers
+clen = "clen"
+inh = "inh"
+iy = "iy"
+iz = "iz"
+mis = "mis"
+nect = "nect"
+sur = "sur"
+thr = "thr"
+tru = "tru"
+# a player name of a test
+wil = "wil"
+# vanilla spellings
+acceptible = "acceptible"
+attachement = "attachement"
+neigbour = "neigbour"
 
 [default.extend-identifiers]
 # Vanilla method names
 areMergable = "areMergable"
 isMergable = "isMergable"
 isAcceptibleReturnOwner = "isAcceptibleReturnOwner"
+isValidSpawnPostitionForType = "isValidSpawnPostitionForType"
 FLOWING_UPDATE_SIMULARITY = "FLOWING_UPDATE_SIMULARITY"

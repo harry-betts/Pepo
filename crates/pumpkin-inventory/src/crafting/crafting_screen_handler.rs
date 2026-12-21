@@ -20,7 +20,9 @@ use std::any::Any;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
-use super::recipe_provider::{GenericRecipe, RecipeProvider, effective_dynamic_recipes, split_recipe_id};
+use super::recipe_provider::{
+    GenericRecipe, RecipeProvider, effective_dynamic_recipes, split_recipe_id,
+};
 use super::recipes::{RecipeFinderScreenHandler, RecipeInputInventory};
 use crate::crafting::crafting_inventory::CraftingInventory;
 use crate::player::player_inventory::PlayerInventory;
@@ -43,8 +45,8 @@ use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessingImpl};
 use pumpkin_data::enchantment::Enchantment;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::recipes::{
-    CRAFTING_RECIPE_IDS, CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL, RecipeIngredientTypes,
-    RecipeResultStruct, SpecialRecipeKind,
+    CRAFTING_RECIPE_IDS, CraftingRecipeTypes, RECIPES_CRAFTING, RECIPES_SPECIAL,
+    RecipeIngredientTypes, RecipeResultStruct, SpecialRecipeKind,
 };
 use pumpkin_data::screen::WindowType;
 use pumpkin_data::statistic::StatisticCategory;
@@ -125,6 +127,10 @@ fn perfect_matching(matrix: &[Vec<bool>], ingredients: usize) -> bool {
     if matrix.len() != ingredients {
         return false;
     }
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the helper sits next to its only use"
+    )]
     fn assign(matrix: &[Vec<bool>], stack: usize, used: &mut Vec<bool>) -> bool {
         if stack == matrix.len() {
             return true;
@@ -506,6 +512,10 @@ fn recipe_matches(
 }
 
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 pub fn match_crafting_recipe(
     inventory: &dyn RecipeInputInventory,
     provider: Option<&dyn RecipeProvider>,
@@ -535,7 +545,9 @@ pub fn match_crafting_recipe(
     let input_height = bottom_y + 1 - top_y;
 
     // a data pack recipe with a built-in recipe's id replaces it (ITEM-08g), whatever its recipe type
-    let all_dynamic = provider.map(RecipeProvider::get_dynamic_recipes).unwrap_or_default();
+    let all_dynamic = provider
+        .map(RecipeProvider::get_dynamic_recipes)
+        .unwrap_or_default();
     let (_, overridden) = effective_dynamic_recipes(&all_dynamic);
     for (recipe_index, recipe) in RECIPES_CRAFTING.iter().enumerate() {
         if !overridden.is_empty()
@@ -564,7 +576,9 @@ pub fn match_crafting_recipe(
     // Map cloning is the transmute form whose empty result keeps the input
     // item and whose material range allows more than one occupied map slot.
     // data pack special / dye / imbue / transmute recipes, compiled to the built-in table shape at load time
-    let dyn_recipes = provider.map(RecipeProvider::get_dynamic_recipes).unwrap_or_default();
+    let dyn_recipes = provider
+        .map(RecipeProvider::get_dynamic_recipes)
+        .unwrap_or_default();
     let dyn_specials: Vec<&'static pumpkin_data::recipes::SpecialRecipe> = dyn_recipes
         .iter()
         .filter_map(|d| match d {
@@ -1436,12 +1450,10 @@ impl Slot for ResultSlot {
         self.refill_output();
     }
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
-        let (recipe_remaining, recipe_id) = self
-            .match_recipe()
-            .map_or_else(
-                || (Vec::new(), None),
-                |recipe| (recipe.remaining_items, recipe.recipe_id),
-            );
+        let (recipe_remaining, recipe_id) = self.match_recipe().map_or_else(
+            || (Vec::new(), None),
+            |recipe| (recipe.remaining_items, recipe.recipe_id),
+        );
         // `CraftingRecipe.defaultCraftingReminder`: every ingredient's own crafting remainder (bucket, bottle ...);
         // recipes with their own remainder (banner duplication) replace the entry of that slot
         let mut remaining_items: Vec<(usize, ItemStack)> = Vec::new();
@@ -1465,7 +1477,11 @@ impl Slot for ResultSlot {
         player.increment_stat(
             StatisticCategory::Crafted,
             stack.item.id as i32,
-            if requested > 0 { requested } else { stack.item_count as i32 },
+            if requested > 0 {
+                requested
+            } else {
+                stack.item_count as i32
+            },
         );
         player.on_recipe_crafted(stack, recipe_id.as_deref());
         for i in 0..self.inventory.size() {

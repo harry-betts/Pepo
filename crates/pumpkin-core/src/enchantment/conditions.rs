@@ -1,7 +1,7 @@
-//! Helpers of the enchantment engine (`engine`): the NBT -> JSON conversion of a registry entry, and the cheap per-tick gate
-//! of the `minecraft:tick` effects (D105, D117): every `minecraft:tick` entry of every definition in force only matches on
-//! ticks that are a multiple of the `periodic_tick` period in its `requirements`, so most entities skip the evaluation with
-//! one modulo.
+//! Helpers of the enchantment engine (`engine`): the NBT -> JSON conversion of a registry entry.
+//!
+//! And the cheap per-tick gate of the `minecraft:tick` effects (D105, D117): every `minecraft:tick` entry of every definition in force only matches on ticks that are a multiple of the `periodic_tick` period in its `requirements`, so most entities skip the evaluation with one modulo.
+//!
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -24,7 +24,7 @@ pub(crate) fn nbt_to_json(tag: &NbtTag) -> Value {
         NbtTag::IntArray(v) => Value::Array(v.iter().map(|n| Value::from(*n)).collect()),
         NbtTag::LongArray(v) => Value::Array(v.iter().map(|n| Value::from(*n)).collect()),
         NbtTag::ByteArray(v) => Value::Array(v.iter().map(|n| Value::from(*n)).collect()),
-        _ => Value::Null,
+        NbtTag::End => Value::Null,
     }
 }
 
@@ -67,9 +67,11 @@ fn periods_in(value: &Value, out: &mut Vec<u32>) {
     }
 }
 
-/// Every tick of an entity that wears an enchantment with `minecraft:tick` effects would have to be checked; this is
-/// the largest period `n` such that no entry can match on a tick that is not a multiple of `n` (0: no enchantment has a
-/// tick effect). Lets the per-tick call skip nearly every entity with one modulo.
+/// Every tick of an entity that wears an enchantment with `minecraft:tick` effects would have to be checked.
+///
+/// This is the largest period `n` such that no entry can match on a tick that is not a multiple of `n` (0: no enchantment has a tick effect).
+///
+/// Lets the per-tick call skip nearly every entity with one modulo.
 #[must_use]
 pub fn tick_period() -> u32 {
     let cached = TICK_PERIOD.load(Ordering::Relaxed);
@@ -90,4 +92,3 @@ pub fn tick_period() -> u32 {
     TICK_PERIOD.store(period, Ordering::Relaxed);
     period
 }
-

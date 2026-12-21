@@ -1,6 +1,6 @@
-//! The `components` and `predicates` parts of an item predicate (vanilla `DataComponentMatchers`): exact component
-//! values and the typed component predicates (`custom_data`, `potion_contents`, `container`, `bundle_contents`,
-//! `attribute_modifiers`, `stored_enchantments`), evaluated against an `ItemStack`.
+//! The `components` and `predicates` parts of an item predicate (vanilla `DataComponentMatchers`).
+//!
+//! Exact component values and the typed component predicates (`custom_data`, `potion_contents`, `container`, `bundle_contents`, `attribute_modifiers`, `stored_enchantments`), evaluated against an `ItemStack`.
 //!
 //! The collection predicates (`contains` / `counts` / `size`) follow vanilla's `CollectionPredicate`.
 
@@ -76,15 +76,15 @@ pub enum ComponentCheck {
 }
 
 /// Parses the entries of `components` (exact values).
+#[must_use]
 pub fn parse_components(components: &serde_json::Map<String, Value>) -> Vec<ComponentCheck> {
     components
         .iter()
         .map(|(name, value)| {
             // a `!` prefix asks for the absence of the component
-            DataComponent::try_from_name(name)
-                .map_or(ComponentCheck::Unsupported, |c| {
-                    ComponentCheck::Exact(c, value.clone())
-                })
+            DataComponent::try_from_name(name).map_or(ComponentCheck::Unsupported, |c| {
+                ComponentCheck::Exact(c, value.clone())
+            })
         })
         .collect()
 }
@@ -100,7 +100,9 @@ pub fn parse_predicate(name: &str, value: &Value) -> ComponentCheck {
         },
         "container" => ComponentCheck::Container(value.get("items").cloned()),
         "bundle_contents" => ComponentCheck::Bundle(value.get("items").cloned()),
-        "attribute_modifiers" => ComponentCheck::AttributeModifiers(value.get("modifiers").cloned()),
+        "attribute_modifiers" => {
+            ComponentCheck::AttributeModifiers(value.get("modifiers").cloned())
+        }
         "stored_enchantments" => ComponentCheck::StoredEnchantments(
             value
                 .as_array()
@@ -131,15 +133,24 @@ pub fn parse_predicate(name: &str, value: &Value) -> ComponentCheck {
             ComponentCheck::Jukebox(value.get("song").and_then(TagOrIdMatcher::from_value))
         }
         "written_book_content" => ComponentCheck::WrittenBook {
-            author: value.get("author").and_then(Value::as_str).map(str::to_owned),
-            title: value.get("title").and_then(Value::as_str).map(str::to_owned),
+            author: value
+                .get("author")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            title: value
+                .get("title")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             generation: value.get("generation").and_then(IntBounds::from_value),
             resolved: value.get("resolved").and_then(Value::as_bool),
             pages: value.get("pages").cloned(),
         },
         "writable_book_content" => ComponentCheck::WritableBook(value.get("pages").cloned()),
         "firework_explosion" => ComponentCheck::FireworkExplosion {
-            shape: value.get("shape").and_then(Value::as_str).map(str::to_owned),
+            shape: value
+                .get("shape")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             twinkle: value.get("has_twinkle").and_then(Value::as_bool),
             trail: value.get("has_trail").and_then(Value::as_bool),
         },
@@ -154,6 +165,10 @@ pub fn parse_predicate(name: &str, value: &Value) -> ComponentCheck {
 
 impl ComponentCheck {
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn matches(&self, stack: &ItemStack) -> bool {
         match self {
             Self::Exact(component, expected) => stack
@@ -254,7 +269,7 @@ impl ComponentCheck {
             Self::Trim { material, pattern } => {
                 let Some(NbtTag::Compound(trim)) = stack
                     .get_data_component_by_id(DataComponent::Trim)
-                    .map(|c| c.write_data())
+                    .map(pumpkin_data::data_component_impl::DataComponentImpl::write_data)
                 else {
                     return false;
                 };
@@ -263,7 +278,9 @@ impl ComponentCheck {
                     set.as_ref().is_none_or(|s| {
                         s.patterns.is_empty()
                             || actual.is_some_and(|a| {
-                                s.patterns.iter().any(|p| super::predicate::matches_id(p, &a))
+                                s.patterns
+                                    .iter()
+                                    .any(|p| super::predicate::matches_id(p, &a))
                             })
                     })
                 };
@@ -272,14 +289,16 @@ impl ComponentCheck {
             Self::Jukebox(song) => {
                 let Some(NbtTag::Compound(c)) = stack
                     .get_data_component_by_id(DataComponent::JukeboxPlayable)
-                    .map(|c| c.write_data())
+                    .map(pumpkin_data::data_component_impl::DataComponentImpl::write_data)
                 else {
                     return false;
                 };
                 song.as_ref().is_none_or(|s| {
                     s.patterns.is_empty()
                         || c.get_string("song").is_some_and(|actual| {
-                            s.patterns.iter().any(|p| super::predicate::matches_id(p, actual))
+                            s.patterns
+                                .iter()
+                                .any(|p| super::predicate::matches_id(p, actual))
                         })
                 })
             }
@@ -302,10 +321,12 @@ impl ComponentCheck {
                         .is_none_or(|g| g.matches(i64::from(book.generation)))
                     && resolved.is_none_or(|r| r == book.resolved)
                     && pages.as_ref().is_none_or(|p| {
-                        let pages: Vec<&pumpkin_util::text::TextComponent> = book.pages.iter().collect();
+                        let pages: Vec<&pumpkin_util::text::TextComponent> =
+                            book.pages.iter().collect();
                         collection_matches(p, &pages, |expected, page| {
-                            pumpkin_util::text::TextComponent::from_nbt(&json_value_to_nbt(expected))
-                                == **page
+                            pumpkin_util::text::TextComponent::from_nbt(&json_value_to_nbt(
+                                expected,
+                            )) == **page
                         })
                     })
             }
@@ -333,8 +354,8 @@ impl ComponentCheck {
                 explosions,
                 flight_duration,
             } => {
-                let Some(fireworks) = stack
-                    .get_data_component::<pumpkin_data::data_component_impl::FireworksImpl>()
+                let Some(fireworks) =
+                    stack.get_data_component::<pumpkin_data::data_component_impl::FireworksImpl>()
                 else {
                     return false;
                 };
@@ -414,16 +435,26 @@ fn effect_instance_matches(predicate: &Value, effect: &EffectView) -> bool {
     })
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 fn item_matches(predicate: &Value, stack: &&ItemStack) -> bool {
     ItemPredicate::from_value(predicate).matches_stack(stack)
 }
 
 /// `AttributeModifiersPredicate.EntryPredicate`: attribute (holder set), id, amount, operation, slot; every present one.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the signature matches its siblings and the trait"
+)]
 fn modifier_matches(
     predicate: &Value,
     modifier: &&pumpkin_data::data_component_impl::Modifier,
 ) -> bool {
-    if let Some(attribute) = predicate.get("attribute").and_then(TagOrIdMatcher::from_value)
+    if let Some(attribute) = predicate
+        .get("attribute")
+        .and_then(TagOrIdMatcher::from_value)
         && !attribute.patterns.is_empty()
         && !attribute
             .patterns
@@ -438,8 +469,14 @@ fn modifier_matches(
         return false;
     }
     if let Some(bounds) = predicate.get("amount") {
-        let min = bounds.get("min").and_then(Value::as_f64).or_else(|| bounds.as_f64());
-        let max = bounds.get("max").and_then(Value::as_f64).or_else(|| bounds.as_f64());
+        let min = bounds
+            .get("min")
+            .and_then(Value::as_f64)
+            .or_else(|| bounds.as_f64());
+        let max = bounds
+            .get("max")
+            .and_then(Value::as_f64)
+            .or_else(|| bounds.as_f64());
         if min.is_some_and(|m| modifier.amount < m) || max.is_some_and(|m| modifier.amount > m) {
             return false;
         }
@@ -542,9 +579,10 @@ pub(crate) fn nbt_predicate(value: &Value) -> Option<NbtTag> {
     }
 }
 
-/// Vanilla `NbtUtils.compareNbt(expected, actual, true)`: compounds match key by key (a missing key in `actual` fails), a
-/// non-empty expected list needs every element to match some actual element (an empty one needs an empty actual list), anything
-/// else must be equal and of the same type.
+/// Vanilla `NbtUtils.compareNbt(expected, actual, true)`.
+///
+/// Compounds match key by key (a missing key in `actual` fails), a non-empty expected list needs every element to match some actual element (an empty one needs an empty actual list), anything else must be equal and of the same type.
+///
 #[must_use]
 pub fn compare_nbt(expected: &NbtTag, actual: &NbtTag) -> bool {
     match (expected, actual) {
@@ -594,15 +632,30 @@ mod tests {
             }],
             custom_name: None,
         });
-        let predicate = |effects: Value| {
-            json!({"predicates": {"minecraft:potion_contents": {"effects": effects}}})
-        };
+        let predicate = |effects: Value| json!({"predicates": {"minecraft:potion_contents": {"effects": effects}}});
         // a custom effect (amplifier 2) and the potion's own instant health
-        assert!(matches(&stack, &predicate(json!({"contains": [{"minecraft:speed": {"amplifier": {"min": 2}}}]}))));
-        assert!(!matches(&stack, &predicate(json!({"contains": [{"minecraft:speed": {"amplifier": {"min": 3}}}]}))));
-        assert!(matches(&stack, &predicate(json!({"contains": [{"minecraft:instant_health": {}}], "size": 2}))));
-        assert!(!matches(&stack, &predicate(json!({"contains": [{"minecraft:regeneration": {}}]}))));
-        assert!(matches(&stack, &predicate(json!({"count": [{"test": {"minecraft:speed": {"visible": true}}, "count": 1}]}))));
+        assert!(matches(
+            &stack,
+            &predicate(json!({"contains": [{"minecraft:speed": {"amplifier": {"min": 2}}}]}))
+        ));
+        assert!(!matches(
+            &stack,
+            &predicate(json!({"contains": [{"minecraft:speed": {"amplifier": {"min": 3}}}]}))
+        ));
+        assert!(matches(
+            &stack,
+            &predicate(json!({"contains": [{"minecraft:instant_health": {}}], "size": 2}))
+        ));
+        assert!(!matches(
+            &stack,
+            &predicate(json!({"contains": [{"minecraft:regeneration": {}}]}))
+        ));
+        assert!(matches(
+            &stack,
+            &predicate(
+                json!({"count": [{"test": {"minecraft:speed": {"visible": true}}, "count": 1}]})
+            )
+        ));
     }
 
     #[test]
@@ -616,23 +669,44 @@ mod tests {
         );
         let mut rocket = ItemStack::new(1, &Item::FIREWORK_ROCKET);
         rocket.set_data_component(FireworksImpl::new(2, vec![explosion.clone()]));
-        assert!(matches(&rocket, &json!({"predicates": {"minecraft:fireworks": {
-            "flight_duration": {"min": 2}, "explosions": {"contains": [{"shape": "star", "has_trail": true}]}}}})));
-        assert!(!matches(&rocket, &json!({"predicates": {"minecraft:fireworks": {
-            "explosions": {"contains": [{"shape": "burst"}]}}}})));
-        assert!(!matches(&rocket, &json!({"predicates": {"minecraft:fireworks": {"flight_duration": {"min": 3}}}})));
+        assert!(matches(
+            &rocket,
+            &json!({"predicates": {"minecraft:fireworks": {
+            "flight_duration": {"min": 2}, "explosions": {"contains": [{"shape": "star", "has_trail": true}]}}}})
+        ));
+        assert!(!matches(
+            &rocket,
+            &json!({"predicates": {"minecraft:fireworks": {
+            "explosions": {"contains": [{"shape": "burst"}]}}}})
+        ));
+        assert!(!matches(
+            &rocket,
+            &json!({"predicates": {"minecraft:fireworks": {"flight_duration": {"min": 3}}}})
+        ));
         let mut star = ItemStack::new(1, &Item::FIREWORK_STAR);
         star.set_data_component(explosion);
-        assert!(matches(&star, &json!({"predicates": {"minecraft:firework_explosion": {"shape": "star", "has_twinkle": false}}})));
-        assert!(!matches(&star, &json!({"predicates": {"minecraft:firework_explosion": {"has_twinkle": true}}})));
+        assert!(matches(
+            &star,
+            &json!({"predicates": {"minecraft:firework_explosion": {"shape": "star", "has_twinkle": false}}})
+        ));
+        assert!(!matches(
+            &star,
+            &json!({"predicates": {"minecraft:firework_explosion": {"has_twinkle": true}}})
+        ));
 
         let mut writable = ItemStack::new(1, &Item::WRITABLE_BOOK);
         writable.set_data_component(WritableBookContentImpl {
             pages: vec!["one".to_string(), "two".to_string()],
         });
-        assert!(matches(&writable, &json!({"predicates": {"minecraft:writable_book_content": {
-            "pages": {"contains": ["two"], "size": 2}}}})));
-        assert!(!matches(&writable, &json!({"predicates": {"minecraft:writable_book_content": {"pages": {"contains": ["three"]}}}})));
+        assert!(matches(
+            &writable,
+            &json!({"predicates": {"minecraft:writable_book_content": {
+            "pages": {"contains": ["two"], "size": 2}}}})
+        ));
+        assert!(!matches(
+            &writable,
+            &json!({"predicates": {"minecraft:writable_book_content": {"pages": {"contains": ["three"]}}}})
+        ));
 
         let mut written = ItemStack::new(1, &Item::WRITTEN_BOOK);
         written.set_data_component(WrittenBookContentImpl {
@@ -642,9 +716,15 @@ mod tests {
             pages: vec![TextComponent::text("hello")],
             resolved: false,
         });
-        assert!(matches(&written, &json!({"predicates": {"minecraft:written_book_content": {
-            "author": "A", "pages": {"contains": ["hello"]}}}})));
-        assert!(!matches(&written, &json!({"predicates": {"minecraft:written_book_content": {"pages": {"contains": ["bye"]}}}})));
+        assert!(matches(
+            &written,
+            &json!({"predicates": {"minecraft:written_book_content": {
+            "author": "A", "pages": {"contains": ["hello"]}}}})
+        ));
+        assert!(!matches(
+            &written,
+            &json!({"predicates": {"minecraft:written_book_content": {"pages": {"contains": ["bye"]}}}})
+        ));
     }
 
     #[test]
@@ -653,8 +733,17 @@ mod tests {
         stack.set_data_component(VillagerVariantImpl {
             value: "minecraft:desert".into(),
         });
-        assert!(matches(&stack, &json!({"predicates": {"minecraft:villager/variant": "minecraft:desert"}})));
-        assert!(matches(&stack, &json!({"predicates": {"minecraft:villager/variant": ["minecraft:plains", "minecraft:desert"]}})));
-        assert!(!matches(&stack, &json!({"predicates": {"minecraft:villager/variant": "minecraft:plains"}})));
+        assert!(matches(
+            &stack,
+            &json!({"predicates": {"minecraft:villager/variant": "minecraft:desert"}})
+        ));
+        assert!(matches(
+            &stack,
+            &json!({"predicates": {"minecraft:villager/variant": ["minecraft:plains", "minecraft:desert"]}})
+        ));
+        assert!(!matches(
+            &stack,
+            &json!({"predicates": {"minecraft:villager/variant": "minecraft:plains"}})
+        ));
     }
 }

@@ -11,7 +11,10 @@ fn key(e: &pumpkin_command::errors::command_syntax_error::CommandSyntaxError) ->
 }
 
 pub fn run(corpus: &str, out: &mut impl Write) {
-    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
     let root = std::env::temp_dir().join(format!("pumpkin-parse-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     rt.block_on(async {
@@ -31,7 +34,11 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                 for pn in &c.nodes {
                     let n = &tree[pn.node];
                     let nm = n.name();
-                    nodes.push(if matches!(n, AttachedNode::Argument(_)) { format!("<{nm}>") } else { nm });
+                    nodes.push(if matches!(n, AttachedNode::Argument(_)) {
+                        format!("<{nm}>")
+                    } else {
+                        nm
+                    });
                 }
                 cur = c.child.as_deref();
             }
@@ -41,7 +48,11 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                 .map(|(id, e)| {
                     let n = &tree[*id];
                     let nm = n.name();
-                    let nm = if matches!(n, AttachedNode::Argument(_)) { format!("<{nm}>") } else { nm };
+                    let nm = if matches!(n, AttachedNode::Argument(_)) {
+                        format!("<{nm}>")
+                    } else {
+                        nm
+                    };
                     let cursor = e.context.as_ref().map_or(-1, |c| c.cursor as i64);
                     format!("{nm}@{cursor}:{}", key(e))
                 })

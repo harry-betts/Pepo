@@ -94,9 +94,9 @@ pub mod item_steerable;
 pub mod lightning;
 pub mod living;
 pub mod marker;
-pub mod ominous_item_spawner;
 pub mod mining;
 pub mod mob;
+pub mod ominous_item_spawner;
 pub mod passive;
 pub mod player;
 pub mod projectile;
@@ -602,7 +602,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
                 fire_ticks.load(Ordering::Relaxed).max(0) + 1,
                 Ordering::Relaxed,
             );
-        }
+        };
         let cause = lightning.get_cause();
         self.damage_with_context(
             caller,
@@ -841,7 +841,11 @@ pub trait EntityBase: Send + Sync + std::any::Any {
                         pumpkin_data::tracked_data::entity::DATA_SHARED_FLAGS_ID,
                         shared_flags,
                     )
-                    .write_for_entity(&mut buf, &version, entity.entity_type.id);
+                    .write_for_entity(
+                        &mut buf,
+                        &version,
+                        entity.entity_type.id,
+                    );
                     buf.put_u8(255);
                     buf.into_boxed_slice()
                 })
@@ -1612,6 +1616,12 @@ pub struct Entity {
     /// Vanilla `Entity.fallDistance` of non-living entities (boats, minecarts, items, ...); living entities keep
     /// theirs in `LivingEntity::fall_distance`.
     pub fall_distance: AtomicCell<f64>,
+    /// What the last `move_entity` of a non-living entity added to `fall_distance`: vanilla runs the block effects
+    /// (cobweb `makeStuckInBlock` resets the distance) before it counts the move, so only this much survives.
+    pub fall_added_by_last_move: AtomicCell<f64>,
+    /// How far above the hit position a stuck projectile was nudged back this tick (vanilla `setPos` after the move, which
+    /// the fall distance does not count): the world tick adds it to the vertical move it counts.
+    pub fall_nudge_y: AtomicCell<f64>,
     /// Indicates the fluid height
     pub water_height: AtomicCell<f64>,
     /// Indicates whether the entity is touching lava
@@ -1957,6 +1967,8 @@ impl Entity {
             on_ground: AtomicBool::new(false),
             touching_water: AtomicBool::new(false),
             fall_distance: AtomicCell::new(0.0),
+            fall_added_by_last_move: AtomicCell::new(0.0),
+            fall_nudge_y: AtomicCell::new(0.0),
             water_height: AtomicCell::new(0.0),
             touching_lava: AtomicBool::new(false),
             lava_height: AtomicCell::new(0.0),
@@ -2042,7 +2054,10 @@ impl Entity {
                 // Vanilla `Entity` defines these with the defaults the client assumes, so `packNonDefaultValues`
                 // and dirty updates leave them out while they have not changed.
                 let data = synched_entity_data::SynchedEntityData::new();
-                data.define(tracked_data::entity::DATA_AIR_SUPPLY_ID, VarInt(breath::MAX_AIR));
+                data.define(
+                    tracked_data::entity::DATA_AIR_SUPPLY_ID,
+                    VarInt(breath::MAX_AIR),
+                );
                 data.define(tracked_data::entity::DATA_CUSTOM_NAME_VISIBLE, false);
                 data.define(tracked_data::entity::DATA_SILENT, false);
                 data.define(tracked_data::entity::DATA_NO_GRAVITY, false);
@@ -2494,6 +2509,7 @@ impl Entity {
     }
 
     /// Changes this entity's pitch and yaw to look at target
+    #[expect(clippy::imprecise_flops, reason = "the rounding must match vanilla's")]
     pub fn look_at(&self, target: Vector3<f64>) {
         let position = self.pos.load();
         let delta = target.sub(&position);
@@ -2825,7 +2841,9 @@ impl Entity {
                         let (dx, dy, dz) = (c.x - feet.x, c.y - feet.y, c.z - feet.z);
                         let d = dx * dx + dy * dy + dz * dz;
                         let better = best.is_none_or(|(bd, bp)| {
-                            d < bd || (d == bd && (pos.0.y, pos.0.z, pos.0.x) < (bp.0.y, bp.0.z, bp.0.x))
+                            d < bd
+                                || (d == bd
+                                    && (pos.0.y, pos.0.z, pos.0.x) < (bp.0.y, bp.0.z, bp.0.x))
                         });
                         if better {
                             best = Some((d, pos));
@@ -3306,7 +3324,7 @@ impl Entity {
     /// Vanilla `EntityFluidInteraction.CurrentAccumulator.applyTo`.
     fn push_by_fluid(&self, speed: f64, mut push: Vector3<f64>, n: usize) {
         // an accumulated current shorter than sqrt(1e-5) is ignored
-        if n == 0 || push.length_squared() < f64::from(1.0e-5_f32) {
+        if n == 0 || push.length_squared() < f64::from(1.0e-5f32) {
             return;
         }
         if self.entity_type == &EntityType::PLAYER {
@@ -3462,6 +3480,24 @@ impl Entity {
         if f == 1f32 { g } else { f }
     }
 
+    /// 26.4 `Entity.updateFallDistanceAndCheckFallDamage` for a mover that does not go through [`Self::move_entity`]
+    /// (projectiles move by their motion): a downward move adds to the fall distance, the fluid the entity is in
+    /// scales it (nothing is left in water, lava halves it).
+    pub fn count_fall_distance(&self, moved_y: f64) {
+        if moved_y >= 0.0 {
+            return;
+        }
+        let multiplier = if self.touching_water.load(Ordering::SeqCst) {
+            0.0
+        } else if self.touching_lava.load(Ordering::SeqCst) {
+            0.5
+        } else {
+            1.0
+        };
+        self.fall_distance
+            .store((self.fall_distance.load() - moved_y) * multiplier);
+    }
+
     pub fn move_pos(&self, delta: Vector3<f64>) {
         self.set_pos(self.pos.load() + delta);
     }
@@ -3501,6 +3537,7 @@ impl Entity {
 
         // Vanilla `Entity.move`: a collided move shorter than 0.0003 blocks does not change the position when
         // the requested move was clearly longer (a resting item pressing into the floor stays put).
+        let pos_before_move = self.pos.load();
         let moved_sq = final_move.length_squared();
         if moved_sq > 1.0E-7 || motion.length_squared() - moved_sq < 1.0E-7 {
             self.move_pos(final_move);
@@ -3543,13 +3580,12 @@ impl Entity {
         if let Some(living) = caller.get_living_entity() {
             living.fall(caller, final_move.y, on_ground);
         } else {
+            self.fall_added_by_last_move.store(0.0);
             // Vanilla `Entity.checkFallDamage` (boats only count a fall that has no water below the supporting block)
             if on_ground {
                 // Vanilla `Entity.checkFallDamage`: landing with a positive fall distance emits `HIT_GROUND`
                 // (items track their own distance and emit it in `ItemEntity`).
-                if self.fall_distance.load() > 0.0
-                    && self.entity_type.id != EntityType::ITEM.id
-                {
+                if self.fall_distance.load() > 0.0 && self.entity_type.id != EntityType::ITEM.id {
                     self.emit_own_game_event(caller, GameEvent::HitGround);
                 }
                 self.fall_distance.store(0.0);
@@ -3561,9 +3597,12 @@ impl Entity {
                 let in_water = self.touching_water.load(Ordering::SeqCst)
                     || is_boat && {
                         let world = self.world.load();
-                        let (fluid, state) = world.get_fluid_and_fluid_state(&self.block_pos.load());
+                        let (fluid, state) =
+                            world.get_fluid_and_fluid_state(&self.block_pos.load());
                         !state.is_empty && fluid.matches_type(&Fluid::WATER)
                     };
+                // 26.4 counts the distance the position really changed by (a double difference of the two positions)
+                let moved_y = self.pos.load().y - pos_before_move.y;
                 let multiplier = if in_water {
                     0.0
                 } else if self.touching_lava.load(Ordering::SeqCst) {
@@ -3571,9 +3610,9 @@ impl Entity {
                 } else {
                     1.0
                 };
-                self.fall_distance.store(
-                    (self.fall_distance.load() - f64::from(final_move.y as f32)) * multiplier,
-                );
+                self.fall_distance
+                    .store((self.fall_distance.load() - moved_y) * multiplier);
+                self.fall_added_by_last_move.store(-moved_y * multiplier);
             }
         }
 
@@ -3641,7 +3680,7 @@ impl Entity {
                         ];
                         let o = [c0.x, c0.y, c0.z];
                         let d = [c1.x - c0.x, c1.y - c0.y, c1.z - c0.z];
-                        let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+                        let (mut t0, mut t1) = (0.0f64, 1.0f64);
                         let mut hit = true;
                         for i in 0..3 {
                             if d[i].abs() < 1.0E-7 {
@@ -3660,10 +3699,14 @@ impl Entity {
                             }
                         }
                         if hit {
+                            // vanilla `LavaFluid.entityInside` runs once per lava block the entity's path touched (an item
+                            // takes the 4.0 lava damage twice from two blocks)
                             world
                                 .block_registry
                                 .on_entity_collision_fluid(fluid, caller);
-                            return;
+                            if self.is_removed() {
+                                return;
+                            }
                         }
                     }
                 }
@@ -3693,7 +3736,7 @@ impl Entity {
         if !horizontal && !vertical {
             return delta;
         }
-        let mut bounciness = 0.0_f64; // `getEntityBounciness` is 0 for everything that is not a bouncy mob
+        let mut bounciness = 0.0f64; // `getEntityBounciness` is 0 for everything that is not a bouncy mob
         let original = delta;
         if x_collision {
             delta.x = -original.x * bounciness + 0.0; // `+ 0.0` turns -0.0 into 0.0 (what vanilla's save data shows)
@@ -3709,12 +3752,12 @@ impl Entity {
                 {
                     0.0
                 } else {
-                    bounciness.max(f64::from(block.bounce_restitution * 0.8_f32))
+                    bounciness.max(f64::from(block.bounce_restitution * 0.8f32))
                 };
             }
             let (target, drag) = if bounciness > 0.0 {
                 let ratio = final_move.y / original.y;
-                (ratio * gravity, 1.0 + ratio * (f64::from(0.98_f32) - 1.0))
+                (ratio * gravity, 1.0 + ratio * (f64::from(0.98f32) - 1.0))
             } else {
                 (0.0, 1.0)
             };
@@ -4074,7 +4117,8 @@ impl Entity {
                                 *player
                                     .pending_teleport_relatives
                                     .lock()
-                                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(flags);
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                                    Some(flags);
                                 player.try_send_client_packet(
                                     &pumpkin_protocol::java::client::play::CWorldEvent::new(
                                         1032,
@@ -4379,7 +4423,7 @@ impl Entity {
     /// Removes the `Entity` from their current `World`
     pub fn remove(&self) {
         if crate::parity_trace() && self.entity_type == &EntityType::ITEM {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE item_remove] id={} pos={:?} from:\n{}",
                 self.entity_id,
                 self.pos.load(),
@@ -4390,7 +4434,7 @@ impl Entity {
                     .take(8)
                     .collect::<Vec<_>>()
                     .join("\n")
-            );
+            ));
         }
         self.world.load().remove_entity(self);
     }
@@ -5894,6 +5938,10 @@ impl Entity {
         clippy::needless_pass_by_value,
         reason = "callers pass owned Arc for vehicle and passenger"
     )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn add_passenger(&self, vehicle: Arc<dyn EntityBase>, passenger: Arc<dyn EntityBase>) {
         // A vehicle can't ride one of its own passengers.
         let passenger_id = passenger.get_entity().entity_id;
@@ -6544,6 +6592,10 @@ impl Entity {
         }
         if let Some(living) = caller.get_living_entity() {
             living.fall_distance.store(0f32);
+        } else {
+            // Vanilla `makeStuckInBlock` resets the distance before the move is counted.
+            self.fall_distance
+                .store(self.fall_added_by_last_move.load());
         }
         self.movement_multiplier.store(multiplier);
     }
@@ -6627,9 +6679,10 @@ impl Entity {
         nbt.put(
             "Motion",
             NbtTag::List(vec![
-                velocity.x.into(),
-                velocity.y.into(),
-                velocity.z.into(),
+                // `+ 0.0` turns -0.0 into 0.0: vanilla never writes a negative zero.
+                (velocity.x + 0.0).into(),
+                (velocity.y + 0.0).into(),
+                (velocity.z + 0.0).into(),
             ]),
         );
         nbt.put(
@@ -6642,7 +6695,11 @@ impl Entity {
         // vanilla `remainingFireTicks` rests at `-getFireImmuneTicks()` (0, the player 20); Pumpkin's -1 means "not burning"
         let fire = self.fire_ticks.load(Relaxed);
         let fire = if fire < 0 {
-            if self.entity_type == &EntityType::PLAYER { -20 } else { 0 }
+            if self.entity_type == &EntityType::PLAYER {
+                -20
+            } else {
+                0
+            }
         } else {
             fire
         };

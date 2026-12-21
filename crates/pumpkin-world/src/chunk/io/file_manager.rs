@@ -27,8 +27,8 @@ use crate::{
     level::LevelFolder,
 };
 
-use crate::chunk::save_context::ChunkSaveContext;
 use super::{FileIO, LoadedData, RegionFile, region_chunk_index, region_of, run_blocking};
+use crate::chunk::save_context::ChunkSaveContext;
 
 /// A region nobody touched for this long is closed, once its staged chunks are written.
 const REGION_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -366,7 +366,10 @@ impl<R: RegionFile, D: SingleChunkDataSerializer> ChunkFileManager<R, D> {
     async fn flush_entries(&self, sync: bool, only_due: bool) {
         let entries = self.entries();
         join_all(entries.iter().map(|entry| async {
-            if let Err(err) = entry.save_pending(self.config.clone(), self.save_context.get().cloned()).await {
+            if let Err(err) = entry
+                .save_pending(self.config.clone(), self.save_context.get().cloned())
+                .await
+            {
                 error!("Failed saving pending chunks: {err}");
             }
         }))
@@ -496,7 +499,7 @@ where
     ) -> Result<(), ChunkWritingError> {
         let mut entries = FxHashMap::default();
         for (pos, chunk) in chunks_data {
-            if chunk.is_dirty() {
+            if chunk.is_dirty() && !crate::datafix::is_refused(pos.x, pos.y) {
                 let region = region_of(pos);
                 let entry = entries.entry(region).or_insert_with(|| {
                     self.entry(region, D::file_path(folder, &R::file_name(region)))
@@ -509,11 +512,9 @@ where
             }
         }
 
-        let results = join_all(
-            entries
-                .values()
-                .map(|entry| entry.save_pending(self.config.clone(), self.save_context.get().cloned())),
-        )
+        let results = join_all(entries.values().map(|entry| {
+            entry.save_pending(self.config.clone(), self.save_context.get().cloned())
+        }))
         .await;
         results.into_iter().find(Result::is_err).unwrap_or(Ok(()))
     }

@@ -166,11 +166,11 @@ fn split_var_int(data: &[u8]) -> Option<(i32, usize)> {
 
 /// The particle options of `particle` with the ids inside them (a block state, an item) in the client's
 /// numbering. Borrowed as is for the current version and for every particle type without ids.
-fn particle_data_for<'d>(
+fn particle_data_for(
     version: JavaMinecraftVersion,
     particle: i32,
-    data: &'d [u8],
-) -> std::borrow::Cow<'d, [u8]> {
+    data: &[u8],
+) -> std::borrow::Cow<'_, [u8]> {
     use pumpkin_data::particle::Particle;
     use std::borrow::Cow;
     if pumpkin_data::multiversion::tables(version).is_none() {
@@ -208,8 +208,7 @@ fn particle_data_for<'d>(
             let Some((count, m)) = split_var_int(&data[n..]) else {
                 return Cow::Borrowed(data);
             };
-            let mapped =
-                crate::java::multiversion::item(version, u16::try_from(item).unwrap_or(0));
+            let mapped = crate::java::multiversion::item(version, u16::try_from(item).unwrap_or(0));
             let rest = &data[n + m..];
             let mut out = Vec::with_capacity(data.len());
             if version < JavaMinecraftVersion::V_26_1 {
@@ -485,9 +484,16 @@ mod tests {
         let mut stack = enc(i32::from(last_item));
         stack.extend(enc(3));
         stack.extend([0, 0]);
-        let got = particle_data_for(JavaMinecraftVersion::V_1_21_11, Particle::Item as i32, &stack);
+        let got = particle_data_for(
+            JavaMinecraftVersion::V_1_21_11,
+            Particle::Item as i32,
+            &stack,
+        );
         let mut want = enc(3);
-        want.extend(enc(i32::from(item(JavaMinecraftVersion::V_1_21_11, last_item))));
+        want.extend(enc(i32::from(item(
+            JavaMinecraftVersion::V_1_21_11,
+            last_item,
+        ))));
         want.extend([0, 0]);
         assert_eq!(&*got, want.as_slice());
         // The current version and particles without ids keep the bytes.

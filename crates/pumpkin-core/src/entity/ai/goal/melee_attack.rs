@@ -77,7 +77,10 @@ impl MeleeAttackGoal {
 
     /// Does not start while `counter` is above zero.
     #[must_use]
-    pub fn start_delayed_while(mut self, counter: std::sync::Arc<std::sync::atomic::AtomicI32>) -> Self {
+    pub fn start_delayed_while(
+        mut self,
+        counter: std::sync::Arc<std::sync::atomic::AtomicI32>,
+    ) -> Self {
         self.start_delay = Some(counter);
         self
     }

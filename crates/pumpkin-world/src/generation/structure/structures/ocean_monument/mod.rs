@@ -52,7 +52,8 @@ pub(crate) fn has_valid_biomes(
 ) -> bool {
     let start_x = get_center_x(chunk_x);
     let start_z = get_center_z(chunk_z);
-    let start_biomes = pumpkin_data::tag::WorldgenBiome::MINECRAFT_HAS_STRUCTURE_OCEAN_MONUMENT.ids();
+    let start_biomes =
+        pumpkin_data::tag::WorldgenBiome::MINECRAFT_HAS_STRUCTURE_OCEAN_MONUMENT.ids();
     if !start_biomes.contains(
         &(biome_supplier
             .biome(
@@ -87,7 +88,8 @@ pub(crate) fn surrounding_biomes_valid(
     let max_y = biome_coords::from_block(sea_level + 29);
     let min_z = biome_coords::from_block(center_z - 29);
     let max_z = biome_coords::from_block(center_z + 29);
-    let allowed = pumpkin_data::tag::WorldgenBiome::MINECRAFT_REQUIRED_OCEAN_MONUMENT_SURROUNDING.ids();
+    let allowed =
+        pumpkin_data::tag::WorldgenBiome::MINECRAFT_REQUIRED_OCEAN_MONUMENT_SURROUNDING.ids();
 
     (min_x..=max_x).all(|x| {
         (min_z..=max_z).all(|z| {
@@ -106,7 +108,13 @@ pub fn place_surrounding_biomes_valid(
 ) -> bool {
     let mut sampler = MultiNoiseSampler::generate(&generator.base_router.multi_noise);
     let supplier: &dyn BiomeSupplier = &crate::biome::MultiNoiseBiomeSupplier::OVERWORLD;
-    surrounding_biomes_valid(supplier, &mut sampler, chunk_x, chunk_z, generator.settings.sea_level)
+    surrounding_biomes_valid(
+        supplier,
+        &mut sampler,
+        chunk_x,
+        chunk_z,
+        generator.settings.sea_level,
+    )
 }
 
 impl StructureGenerator for OceanMonumentGenerator {

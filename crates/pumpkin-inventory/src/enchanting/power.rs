@@ -24,12 +24,19 @@ pub fn bookshelf_offsets() -> Vec<(i32, i32, i32)> {
 }
 
 /// `EnchantingTableBlock.isValidBookShelf` for one offset; `block_at` answers the block at an offset from the table.
-pub fn is_valid_bookshelf(block_at: &impl Fn(i32, i32, i32) -> &'static Block, off: (i32, i32, i32)) -> bool {
+pub fn is_valid_bookshelf(
+    block_at: &impl Fn(i32, i32, i32) -> &'static Block,
+    off: (i32, i32, i32),
+) -> bool {
     block_at(off.0, off.1, off.2).has_tag(&BlockTag::MINECRAFT_ENCHANTMENT_POWER_PROVIDER)
-        && block_at(off.0 / 2, off.1, off.2 / 2).has_tag(&BlockTag::MINECRAFT_ENCHANTMENT_POWER_TRANSMITTER)
+        && block_at(off.0 / 2, off.1, off.2 / 2)
+            .has_tag(&BlockTag::MINECRAFT_ENCHANTMENT_POWER_TRANSMITTER)
 }
 
 /// Number of valid bookshelf positions (uncapped: `EnchantmentHelper.getEnchantmentCost` caps it at 15).
 pub fn count_bookshelves(block_at: &impl Fn(i32, i32, i32) -> &'static Block) -> i32 {
-    bookshelf_offsets().into_iter().filter(|o| is_valid_bookshelf(block_at, *o)).count() as i32
+    bookshelf_offsets()
+        .into_iter()
+        .filter(|o| is_valid_bookshelf(block_at, *o))
+        .count() as i32
 }

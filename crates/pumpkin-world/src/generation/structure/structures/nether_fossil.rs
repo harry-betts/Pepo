@@ -79,7 +79,7 @@ impl StructureGenerator for NetherFossilGenerator {
         let initial_y = if let Some(hp) = structure.and_then(|s| s.start_height) {
             hp.get(
                 &mut context.random,
-                context.min_y as i8,
+                context.min_y as i16,
                 context.height,
                 context.sea_level,
             )

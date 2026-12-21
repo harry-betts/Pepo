@@ -16,9 +16,7 @@ use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::brain::{Brain, memory::PackedMemories},
-    ai::control::{
-        Control, MoveControlTrait, flying_move_control::FlyingMoveControl,
-    },
+    ai::control::{Control, MoveControlTrait, flying_move_control::FlyingMoveControl},
     ai::goal::{Controls, Goal, swim::SwimGoal, tempt::TemptGoal},
     ai::pathfinder::Navigator,
     mob::{
@@ -72,7 +70,7 @@ impl HappyGhastEntity {
             *navigator = Navigator::flying();
             navigator.set_can_float(true);
             navigator.set_required_path_length(48.0);
-        }
+        };
         *mob_arc
             .mob_entity
             .move_control
@@ -139,8 +137,7 @@ impl HappyGhastEntity {
             RESTRICTION_RADIUS
         };
         let pos = entity.block_pos.load();
-        if mob.has_position_target()
-            && mob.position_target_range.load(Ordering::Relaxed) == radius
+        if mob.has_position_target() && mob.position_target_range.load(Ordering::Relaxed) == radius
         {
             let slack = i64::from(radius + HOME_SLACK);
             let home = mob.position_target.load();
@@ -265,7 +262,7 @@ impl AdultOnly {
         mob.cast_any()
             .downcast_ref::<HappyGhastEntity>()
             .is_some_and(|ghast| {
-                !ghast.is_baby() && !(self.unless_still && ghast.is_on_still_timeout())
+                !(ghast.is_baby() || self.unless_still && ghast.is_on_still_timeout())
             })
     }
 }
@@ -373,7 +370,10 @@ impl Mob for HappyGhastEntity {
     /// Vanilla `HappyGhast.travel`: `travelFlying` at `flyingSpeed * 5 / 3` in every medium.
     fn travel(&self, caller: &dyn EntityBase) -> bool {
         let living = &self.mob_entity.living_entity;
-        let speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED) as f32 * 5.0 / 3.0;
+        let speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED)
+            as f32
+            * 5.0
+            / 3.0;
         living.travel_flying_uniform(caller, speed);
         true
     }
@@ -426,12 +426,10 @@ impl Mob for HappyGhastEntity {
         if jump {
             vertical += 0.5;
         }
-        let flying_speed = living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED);
-        let ridden = Vector3::new(
-            f64::from(xxa),
-            f64::from(vertical),
-            f64::from(forward_part),
-        ) * (3.9 * flying_speed);
+        let flying_speed =
+            living.get_attribute_value(&pumpkin_data::attributes::Attributes::FLYING_SPEED);
+        let ridden = Vector3::new(f64::from(xxa), f64::from(vertical), f64::from(forward_part))
+            * (3.9 * flying_speed);
 
         let old_yaw = entity.yaw.load();
         let wrapped = pumpkin_util::math::wrap_degrees(rider_entity.yaw.load() - old_yaw);

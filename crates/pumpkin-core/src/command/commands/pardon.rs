@@ -59,12 +59,12 @@ impl CommandExecutor for PardonExecutor {
 
             if let Some(idx) = idx {
                 lock.banned_players.remove(idx);
-                server
-                    .management_hub
-                    .broadcast_player_unbanned(&crate::net::management::dto::PlayerDto::new(
+                server.management_hub.broadcast_player_unbanned(
+                    &crate::net::management::dto::PlayerDto::new(
                         Some(target.id),
                         Some(target.name.clone()),
-                    ));
+                    ),
+                );
                 context.source.send_feedback(
                     TextComponent::translate_cross(
                         translation::java::COMMANDS_PARDON_SUCCESS,

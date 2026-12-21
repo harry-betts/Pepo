@@ -13,7 +13,8 @@ use super::BlockEntity;
 
 /// World age of the latest tick at which a piston block entity existed (any world): `World::get_block_collisions` scans
 /// the ring of cells around a box for moving pistons only shortly after.
-static PISTON_ACTIVE_AGE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+static PISTON_ACTIVE_AGE: std::sync::atomic::AtomicI64 =
+    std::sync::atomic::AtomicI64::new(i64::MIN);
 
 pub fn mark_piston_active(age: i64) {
     PISTON_ACTIVE_AGE.fetch_max(age, Ordering::Relaxed);
@@ -85,7 +86,9 @@ impl PistonBlockEntity {
     /// piston head at its animated offset (short arm in the last quarter), and the extended base while retracting.
     #[must_use]
     pub fn collision_boxes(&self) -> Vec<BoundingBox> {
-        use pumpkin_data::block_properties::{PistonHeadLikeProperties, PistonType, StickyPistonLikeProperties};
+        use pumpkin_data::block_properties::{
+            PistonHeadLikeProperties, PistonType, StickyPistonLikeProperties,
+        };
         let progress = self.current_progress.load();
         let moved_block = Block::from_state_id(self.pushed_block_state.id);
         let mut out = Vec::new();
@@ -124,7 +127,11 @@ impl PistonBlockEntity {
         };
         let mut head = PistonHeadLikeProperties::default(&Block::PISTON_HEAD);
         head.facing = self.facing.to_facing();
-        head.r#type = if sticky { PistonType::Sticky } else { PistonType::Normal };
+        head.r#type = if sticky {
+            PistonType::Sticky
+        } else {
+            PistonType::Normal
+        };
         head.short = self.extending != (1.0 - progress < 0.25);
         let head_state = BlockState::from_id(head.to_state_id(&Block::PISTON_HEAD));
         out.extend(
@@ -190,11 +197,11 @@ impl PistonBlockEntity {
             let sticky = moved_block == &Block::SLIME_BLOCK || moved_block == &Block::HONEY_BLOCK;
             if !sticky
                 && (entity_aabb.min.x >= swept.max.x
-                || entity_aabb.max.x <= swept.min.x
-                || entity_aabb.min.y >= swept.max.y
-                || entity_aabb.max.y <= swept.min.y
-                || entity_aabb.min.z >= swept.max.z
-                || entity_aabb.max.z <= swept.min.z)
+                    || entity_aabb.max.x <= swept.min.x
+                    || entity_aabb.min.y >= swept.max.y
+                    || entity_aabb.max.y <= swept.min.y
+                    || entity_aabb.min.z >= swept.max.z
+                    || entity_aabb.max.z <= swept.min.z)
             {
                 continue;
             }
@@ -270,7 +277,9 @@ impl PistonBlockEntity {
                 return;
             };
             let amount = [movement.x, movement.y, movement.z][axis];
-            let mut entry = PISTON_DELTAS.entry(base.entity_id).or_insert((age, [0.0; 3]));
+            let mut entry = PISTON_DELTAS
+                .entry(base.entity_id)
+                .or_insert((age, [0.0; 3]));
             if entry.0 != age {
                 *entry = (age, [0.0; 3]);
             }

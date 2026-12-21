@@ -102,6 +102,14 @@ pub fn build() -> TokenStream {
     let count = json.len();
 
     quote! {
+        /// How the octaves of a noise are scaled when it is not the parity form its octaves imply.
+        #[derive(Clone, Copy, PartialEq, Debug)]
+        pub enum NoiseNormalization {
+            Enabled,
+            Disabled,
+            Legacy,
+        }
+
         pub struct DoublePerlinNoiseParameters {
             pub id: usize,
             pub first_octave: i32,
@@ -109,6 +117,8 @@ pub fn build() -> TokenStream {
             pub lo: u64,
             pub hi: u64,
             pub string_hash: i32,
+            /// `(base_amplitude, normalize)` of a data pack noise; `None` for the generated (vanilla) ones.
+            pub shape: Option<(f64, NoiseNormalization)>,
         }
 
         impl DoublePerlinNoiseParameters {
@@ -122,7 +132,7 @@ pub fn build() -> TokenStream {
                 hi: u64,
                 string_hash: i32,
             ) -> Self {
-                Self { id, first_octave, amplitudes, lo, hi, string_hash }
+                Self { id, first_octave, amplitudes, lo, hi, string_hash, shape: None }
             }
 
             pub fn id_to_parameters(id: &str) -> Option<&'static DoublePerlinNoiseParameters> {

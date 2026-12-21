@@ -44,7 +44,11 @@ impl ViewerCountTrackerExt for ViewerCountTracker {
             world.flush_synced_block_events();
             // Vanilla `incrementOpeners`: the first opener schedules a recheck (5 ticks; Pumpkin's open lands a tick
             // after vanilla's, so the first interval is 3).
-            if old == 0 && current > 0 && entity.rechecks_openers() && self.recheck.load(Ordering::Relaxed) == 0 {
+            if old == 0
+                && current > 0
+                && entity.rechecks_openers()
+                && self.recheck.load(Ordering::Relaxed) == 0
+            {
                 self.recheck.store(3, Ordering::Relaxed);
                 return;
             }

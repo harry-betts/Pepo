@@ -585,8 +585,12 @@ pub fn drop_loot(
         let mut amount = experience.experience.get(&mut random);
         // vanilla `EnchantmentHelper.processBlockExperience`: the tool's `block_experience` effects (Silk Touch sets 0)
         if let Some(tool) = params.tool.as_ref() {
-            amount = crate::enchantment::engine::modify_block_experience(tool, Some(world), amount as f32)
-                .max(0.0) as i32;
+            amount = crate::enchantment::engine::modify_block_experience(
+                tool,
+                Some(world),
+                amount as f32,
+            )
+            .max(0.0) as i32;
         }
         if amount > 0 {
             let mut event = crate::plugin::block::block_exp::BlockExpEvent {
@@ -747,9 +751,11 @@ pub(crate) fn projectile_may_break(
         None => world.server.upgrade().is_none_or(|server| {
             server.basic_config.default_gamemode != pumpkin_util::GameMode::Adventure
         }),
-        Some(owner) => owner.get_player().map_or(rules.game_rules.mob_griefing, |player| {
-            player.gamemode.load() != pumpkin_util::GameMode::Adventure
-        }),
+        Some(owner) => owner
+            .get_player()
+            .map_or(rules.game_rules.mob_griefing, |player| {
+                player.gamemode.load() != pumpkin_util::GameMode::Adventure
+            }),
     }
 }
 

@@ -144,28 +144,25 @@ impl ClientPacket for CWaypoint<'_> {
         write.write_uuid(&self.waypoint.identifier)?;
 
         // Waypoint.Icon.STREAM_CODEC: style resource key, Optional<RGB colour> (three bytes).
-        match &self.waypoint.icon {
-            Some(icon) => {
-                let style = icon.style.unwrap_or("default");
-                if style.contains(':') {
-                    write.write_string(style)?;
-                } else {
-                    write.write_string(&format!("minecraft:{style}"))?;
-                }
-                if let Some(color) = icon.color {
-                    write.write_bool(true)?;
-                    let [_, r, g, b] = color.to_be_bytes();
-                    write.write_u8(r)?;
-                    write.write_u8(g)?;
-                    write.write_u8(b)?;
-                } else {
-                    write.write_bool(false)?;
-                }
+        if let Some(icon) = &self.waypoint.icon {
+            let style = icon.style.unwrap_or("default");
+            if style.contains(':') {
+                write.write_string(style)?;
+            } else {
+                write.write_string(&format!("minecraft:{style}"))?;
             }
-            None => {
-                write.write_string("minecraft:default")?;
+            if let Some(color) = icon.color {
+                write.write_bool(true)?;
+                let [_, r, g, b] = color.to_be_bytes();
+                write.write_u8(r)?;
+                write.write_u8(g)?;
+                write.write_u8(b)?;
+            } else {
                 write.write_bool(false)?;
             }
+        } else {
+            write.write_string("minecraft:default")?;
+            write.write_bool(false)?;
         }
 
         // TrackedWaypoint.Type: EMPTY, VEC3I, CHUNK, AZIMUTH.

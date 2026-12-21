@@ -79,7 +79,6 @@ const ERROR_NO_SUCH_PROVIDER: CommandErrorType<2> = CommandErrorType::new(
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ProviderArg {
-    Number(f64),
     Nbt(NbtCompound),
     Id(Identifier),
 }
@@ -101,7 +100,11 @@ impl ArgumentType<CommandSource> for ProviderArgumentType {
         }
 
         let id = Identifier::from_reader(reader)?;
-        let registry = if self.0 { "context_float_provider" } else { "context_int_provider" };
+        let registry = if self.0 {
+            "context_float_provider"
+        } else {
+            "context_int_provider"
+        };
         if !pumpkin_command::resource_lookup::resource_known(registry, &id.to_string()) {
             return Err(ERROR_NO_SUCH_PROVIDER.create(
                 reader,
@@ -973,8 +976,6 @@ fn evaluate_int(
     ctx: &ComputeContext,
 ) -> Result<(i64, Option<String>), CommandSyntaxError> {
     match provider {
-        #[allow(clippy::cast_possible_truncation)]
-        ProviderArg::Number(n) => Ok((*n as i64, None)),
         ProviderArg::Nbt(compound) => {
             let val = evaluate_compound_int(compound, ctx)?;
             Ok((val, None))
@@ -992,7 +993,6 @@ fn evaluate_float(
     ctx: &ComputeContext,
 ) -> Result<(f64, Option<String>), CommandSyntaxError> {
     match provider {
-        ProviderArg::Number(n) => Ok((*n, None)),
         ProviderArg::Nbt(compound) => {
             let val = evaluate_compound_float(compound, ctx)?;
             Ok((val, None))
@@ -1169,7 +1169,7 @@ impl SuggestionProvider for ContextFloatProviderSuggestionProvider {
 
 /// Evaluates the `provider` argument of the current command as an int or float number provider and returns
 /// the NBT value `data modify ... compute` stores (`IntTag` / `FloatTag`, no scaling).
-pub(crate) fn compute_value_tag(
+pub fn compute_value_tag(
     context: &CommandContext,
     target_type: TargetType,
     float: bool,
@@ -1192,7 +1192,7 @@ pub(crate) fn compute_value_tag(
 }
 
 /// `integer <provider>` / `float <provider>` nodes with a custom executor per kind (used by `data modify`).
-pub(crate) fn provider_nodes_with<B: ArgumentBuilder, E1, E2>(
+pub fn provider_nodes_with<B: ArgumentBuilder, E1, E2>(
     builder: B,
     target_type: TargetType,
     int_executor: E1,

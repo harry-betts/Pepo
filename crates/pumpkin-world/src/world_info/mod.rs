@@ -11,11 +11,11 @@ use tracing::warn;
 pub mod anvil;
 pub mod data_files;
 
-// Constraint: disk biome palette serialization changed in 1.21.5
-pub const MINIMUM_SUPPORTED_WORLD_DATA_VERSION: i32 = 4435; // 1.21.9
+// older data is upgraded while loading (`datafix`)
+pub const MINIMUM_SUPPORTED_WORLD_DATA_VERSION: i32 = crate::datafix::MINIMUM_DATA_VERSION; // 1.18
 pub const MAXIMUM_SUPPORTED_WORLD_DATA_VERSION: i32 = pumpkin_data::game_version::WORLD_VERSION;
 
-pub const MINIMUM_SUPPORTED_LEVEL_VERSION: i32 = 19132; // 1.21.9
+pub const MINIMUM_SUPPORTED_LEVEL_VERSION: i32 = 19132;
 pub const MAXIMUM_SUPPORTED_LEVEL_VERSION: i32 = 19133; // 1.21.9
 
 pub trait WorldInfoReader {
@@ -194,6 +194,13 @@ pub struct WorldGenSettings {
     pub seed: i64,
     #[serde(default)]
     pub dimensions: Dimensions,
+    /// Vanilla `WorldOptions.generateStructures`.
+    #[serde(default = "default_generate_structures")]
+    pub generate_structures: bool,
+}
+
+const fn default_generate_structures() -> bool {
+    true
 }
 
 impl Default for WorldGenSettings {
@@ -518,6 +525,7 @@ impl WorldGenSettings {
             Self {
                 dimensions,
                 seed: seed.0 as i64,
+                generate_structures: true,
             }
         })
     }
@@ -551,6 +559,7 @@ impl WorldGenSettings {
         Self {
             dimensions: preset.dimensions.clone(),
             seed: seed.0 as i64,
+            generate_structures: true,
         }
     }
 
@@ -638,13 +647,25 @@ impl LevelData {
                         Some(GeneratorSettings::Reference(name)) => Some(name.as_str()),
                         _ => None,
                     };
-                    let spawn = crate::generation::generator::VanillaGenerator::new_with_all_settings(
-                        seed,
-                        pumpkin_data::dimension::Dimension::OVERWORLD,
-                        settings_name,
-                        generator.biome_source.as_ref(),
-                        None,
-                    )
+                    let tables = match &generator.settings {
+                        Some(GeneratorSettings::Compound(document)) => {
+                            crate::generation::pack::inline_tables(document)
+                        }
+                        _ => None,
+                    };
+                    let spawn = tables.map_or_else(|| crate::generation::generator::VanillaGenerator::new_with_all_settings(
+                                seed,
+                                pumpkin_data::dimension::Dimension::OVERWORLD,
+                                settings_name,
+                                generator.biome_source.as_ref(),
+                                None,
+                            ), |tables| crate::generation::generator::VanillaGenerator::new_with_tables(
+                                seed,
+                                pumpkin_data::dimension::Dimension::OVERWORLD,
+                                &tables,
+                                generator.biome_source.as_ref(),
+                                None,
+                            ))
                     .find_spawn_position();
                     data.spawn_x = spawn.0.x;
                     data.spawn_z = spawn.0.z;
@@ -739,7 +760,9 @@ pub enum WorldInfoError {
     MissingWorldSeed,
     #[error("Serialization error: {0}")]
     SerializationError(String),
-    #[error("Unsupported world data version: {0}")]
+    #[error(
+        "Unsupported world data version: {0}. Worlds from 1.18 (DataVersion 2860) up to this version can be opened; upgrade an older world with the vanilla server first (java -jar server.jar --forceUpgrade). Nothing was written."
+    )]
     UnsupportedDataVersion(i32),
     #[error("Unsupported world level version: {0}")]
     UnsupportedLevelVersion(i32),

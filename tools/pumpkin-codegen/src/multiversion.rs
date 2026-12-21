@@ -50,7 +50,12 @@ pub const PACKET_TABLES: [(&str, &str, &str); 9] = [
 /// Packets that were renamed without changing what they are: (direction, phase, current name, older name).
 const PACKET_RENAMES: [(&str, &str, &str, &str); 4] = [
     ("clientbound", "login", "key", "hello"),
-    ("clientbound", "login", "setup_compression", "login_compression"),
+    (
+        "clientbound",
+        "login",
+        "setup_compression",
+        "login_compression",
+    ),
     ("serverbound", "play", "punch", "swing"),
     ("serverbound", "play", "spectator_action", "spectate_entity"),
 ];
@@ -153,7 +158,11 @@ fn packet_table(current: &VersionData, old: &VersionData, dir: &str, phase: &str
         .get(dir)
         .and_then(|p| p.get(phase))
         .unwrap_or(&empty);
-    let old_list = old.packets.get(dir).and_then(|p| p.get(phase)).unwrap_or(&empty);
+    let old_list = old
+        .packets
+        .get(dir)
+        .and_then(|p| p.get(phase))
+        .unwrap_or(&empty);
     let old_ids: HashMap<&str, usize> = old_list
         .iter()
         .enumerate()
@@ -230,7 +239,9 @@ fn fallback_block<'a>(
         return b;
     }
     if let Some(b) = pick(&|b| {
-        schema(b) == want && has_collision.get(&b.0).copied().unwrap_or(true) == solid && b.0 != "air"
+        schema(b) == want
+            && has_collision.get(&b.0).copied().unwrap_or(true) == solid
+            && b.0 != "air"
     }) {
         return b;
     }
@@ -241,7 +252,8 @@ fn fallback_block<'a>(
 /// `current state id -> older state id`.
 fn block_state_table(current: &VersionData, old: &VersionData) -> Vec<u16> {
     let pumpkin_blocks: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(crate::asset_path("blocks.json")).unwrap()).unwrap();
+        serde_json::from_str(&fs::read_to_string(crate::asset_path("blocks.json")).unwrap())
+            .unwrap();
     let mut has_collision = HashMap::new();
     for b in pumpkin_blocks["blocks"].as_array().unwrap() {
         let solid = b["states"]
@@ -302,7 +314,11 @@ fn bits_for(count: usize) -> u8 {
 
 /// `current entry id -> older entry id` by name (-1 when missing).
 fn by_name(current: &[String], old: &[String]) -> Vec<i32> {
-    let ids: HashMap<&str, usize> = old.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+    let ids: HashMap<&str, usize> = old
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.as_str(), i))
+        .collect();
     current
         .iter()
         .map(|n| ids.get(n.as_str()).map_or(-1, |&i| i as i32))
@@ -312,7 +328,11 @@ fn by_name(current: &[String], old: &[String]) -> Vec<i32> {
 /// Like [`by_name`] for a wire registry, following [`REGISTRY_RENAMES`]. `to_current` maps `from` (an older
 /// version's entries) to ids in `to` (the current entries), otherwise `from` is the current list.
 fn by_name_renamed(registry: &str, from: &[String], to: &[String], to_current: bool) -> Vec<i32> {
-    let ids: HashMap<&str, usize> = to.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+    let ids: HashMap<&str, usize> = to
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.as_str(), i))
+        .collect();
     from.iter()
         .map(|n| {
             let mut found = ids.get(n.as_str()).copied();
@@ -321,7 +341,11 @@ fn by_name_renamed(registry: &str, from: &[String], to: &[String], to_current: b
                     if reg != registry {
                         continue;
                     }
-                    let (want_from, want_to) = if to_current { (older, new) } else { (new, older) };
+                    let (want_from, want_to) = if to_current {
+                        (older, new)
+                    } else {
+                        (new, older)
+                    };
                     if n == want_from {
                         found = ids.get(want_to).copied();
                     }
@@ -334,10 +358,18 @@ fn by_name_renamed(registry: &str, from: &[String], to: &[String], to_current: b
 
 /// Item ids with a fallback for items the older version doesn't have: the item of the fallback block, else
 /// the old item sharing the last name token and most tokens, else stone.
-fn item_table(current: &VersionData, old: &VersionData, block_map: &HashMap<String, String>) -> Vec<u16> {
+fn item_table(
+    current: &VersionData,
+    old: &VersionData,
+    block_map: &HashMap<String, String>,
+) -> Vec<u16> {
     let cur = &current.registries["item"];
     let old_items = &old.registries["item"];
-    let ids: HashMap<&str, usize> = old_items.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+    let ids: HashMap<&str, usize> = old_items
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.as_str(), i))
+        .collect();
     cur.iter()
         .map(|n| {
             if let Some(&i) = ids.get(n.as_str()) {
@@ -363,7 +395,10 @@ fn item_table(current: &VersionData, old: &VersionData, block_map: &HashMap<Stri
                 .filter(|(_, o)| tokens(o).last() == Some(&last))
                 .max_by_key(|(_, o)| {
                     let ot = tokens(o);
-                    (t.iter().filter(|x| ot.contains(x)).count(), std::cmp::Reverse(o.len()))
+                    (
+                        t.iter().filter(|x| ot.contains(x)).count(),
+                        std::cmp::Reverse(o.len()),
+                    )
                 });
             best.map_or(ids["stone"], |(i, _)| i) as u16
         })
@@ -396,9 +431,16 @@ fn entity_data_table(current: &VersionData, old: &VersionData) -> Vec<Vec<u8>> {
             let field = |f: &str| f.rsplit('.').next().unwrap_or(f).to_string();
             let mut by_name: HashMap<String, Vec<(u8, &str)>> = HashMap::new();
             for (f, id, ser) in old_fields {
-                by_name.entry(field(f)).or_default().push((*id, ser.as_str()));
+                by_name
+                    .entry(field(f))
+                    .or_default()
+                    .push((*id, ser.as_str()));
             }
-            let len = cur.iter().map(|(_, id, _)| usize::from(*id) + 1).max().unwrap_or(0);
+            let len = cur
+                .iter()
+                .map(|(_, id, _)| usize::from(*id) + 1)
+                .max()
+                .unwrap_or(0);
             let mut table = vec![255u8; len];
             let mut identity = true;
             for (f, id, ser) in cur {
@@ -507,7 +549,8 @@ pub(crate) fn build() -> TokenStream {
         let mut registry_rows = Vec::new();
         let mut registry_back_rows = Vec::new();
         for reg in WIRE_REGISTRIES {
-            let (Some(cur), Some(o)) = (current.registries.get(reg), old.registries.get(reg)) else {
+            let (Some(cur), Some(o)) = (current.registries.get(reg), old.registries.get(reg))
+            else {
                 continue;
             };
             if cur == o {
@@ -533,7 +576,10 @@ pub(crate) fn build() -> TokenStream {
                 data_remaps.push(quote! { (#lit, #fwd) });
             }
         }
-        let biome_count = old.data_registries.get("worldgen/biome").map_or(1, Vec::len);
+        let biome_count = old
+            .data_registries
+            .get("worldgen/biome")
+            .map_or(1, Vec::len);
         let biome_bits = bits_for(biome_count);
 
         let entity_data = entity_data_table(current, old)
@@ -543,7 +589,10 @@ pub(crate) fn build() -> TokenStream {
             .into_iter()
             .map(|(cur_id, old_id)| quote! { (#cur_id, #old_id) });
 
-        let builtin_names = old.registries.keys().map(|n| LitStr::new(n, Span::call_site()));
+        let builtin_names = old
+            .registries
+            .keys()
+            .map(|n| LitStr::new(n, Span::call_site()));
         version_defs.push(quote! {
             pub static #static_ident: VersionTables = VersionTables {
                 version: #ident,
@@ -566,7 +615,10 @@ pub(crate) fn build() -> TokenStream {
         match_arms.push(quote! { #ident => Some(&#static_ident), });
         native.push(ident);
     }
-    let lowest = native.last().cloned().unwrap_or_else(|| current_ident.clone());
+    let lowest = native
+        .last()
+        .cloned()
+        .unwrap_or_else(|| current_ident.clone());
     let current_lists = current.data_registries.iter().map(|(reg, names)| {
         let lit = LitStr::new(reg, Span::call_site());
         let entries = names.iter().map(|n| LitStr::new(n, Span::call_site()));

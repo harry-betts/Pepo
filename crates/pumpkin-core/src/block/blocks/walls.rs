@@ -100,8 +100,10 @@ pub fn compute_wall_state(
     let w_none = wall_props.west == WestWall::None;
     let above_is_raised_wall = block_above.has_tag(&tag::Block::MINECRAFT_WALLS)
         && WallProperties::from_state_id(block_above_state.id).up;
-    let not_straight = (n_none && s_none && e_none && w_none) || n_none != s_none || e_none != w_none;
-    let straight_tall = (wall_props.north == NorthWall::Tall && wall_props.south == SouthWall::Tall)
+    let not_straight =
+        (n_none && s_none && e_none && w_none) || n_none != s_none || e_none != w_none;
+    let straight_tall = (wall_props.north == NorthWall::Tall
+        && wall_props.south == SouthWall::Tall)
         || (wall_props.east == EastWall::Tall && wall_props.west == WestWall::Tall);
 
     wall_props.up = if above_is_raised_wall || not_straight {
@@ -110,7 +112,10 @@ pub fn compute_wall_state(
         false
     } else {
         block_above.has_tag(&tag::Block::MINECRAFT_WALL_POST_OVERRIDE)
-            || is_covered(&above_face, (7.0 / 16.0, 9.0 / 16.0, 7.0 / 16.0, 9.0 / 16.0))
+            || is_covered(
+                &above_face,
+                (7.0 / 16.0, 9.0 / 16.0, 7.0 / 16.0, 9.0 / 16.0),
+            )
     };
     wall_props.to_state_id(block)
 }
@@ -136,6 +141,7 @@ fn arm_test_box(direction: HorizontalFacing) -> (f64, f64, f64, f64) {
 }
 
 /// Vanilla `WallBlock.isCovered`: the test rectangle lies inside the union of the footprint rectangles.
+#[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
 pub(crate) fn is_covered(face: &[(f64, f64, f64, f64)], test: (f64, f64, f64, f64)) -> bool {
     const EPS: f64 = 1.0e-7;
     let mut xs = vec![test.0, test.1];

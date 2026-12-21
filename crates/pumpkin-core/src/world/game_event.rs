@@ -178,7 +178,8 @@ impl World {
                         || section.x > section_max.x
                         || section.y > section_max.y
                         || section.z > section_max.z
-                        || listener_block.squared_distance(&center) > listener_radius * listener_radius
+                        || listener_block.squared_distance(&center)
+                            > listener_radius * listener_radius
                     {
                         continue;
                     }

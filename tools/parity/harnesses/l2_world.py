@@ -576,16 +576,18 @@ def world01_custom_dimension_caves_islands(S):
             p = probe(S, len(cells))
             sb = f"l2c{len(cells)}"
             S.cmd(f"scoreboard objectives add {sb} dummy", tick=1)
-            S.cmd(f"scoreboard players set #t {sb} 0", tick=30)
+            S.cmd(f"scoreboard players set #t {sb} 0", tick=250)
             for y0 in range(lo, hi, 64):   # fill is limited to 32768 blocks: 64 layers of a chunk per command
                 S.cmd(f"execute in parity:{d} run execute store result score #p {sb} run "
-                      f"fill 0 {y0} 0 15 {y0 + 63} 15 minecraft:glass replace minecraft:{block}", tick=30)
-                S.cmd(f"scoreboard players operation #t {sb} += #p {sb}", tick=30)
-            S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #t {sb}", tick=31)
+                      f"fill 0 {y0} 0 15 {y0 + 63} 15 minecraft:glass replace minecraft:{block}", tick=250)
+                S.cmd(f"scoreboard players operation #t {sb} += #p {sb}", tick=250)
+            S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run scoreboard players get #t {sb}", tick=251)
+            # probed late: the water falling from generated springs is still flowing for ~200 ticks, and which of the two
+            # servers is a few blocks ahead at a given tick is only when the forced chunk started ticking
             S.record(p, "AbsorptionAmount", mode="final",
-                     known="D104: the `caves` / `floating_islands` terrain differs from vanilla by a fraction of a percent of the blocks "
-                           "(stone 14988 vs 15066, water 25 vs 1 of a chunk; bedrock, biome, ceiling and dimension equal): router "
-                           "final_density ULP differences and aquifer draws" if block != "bedrock" else "")
+                     known="D3: ore blobs and a mineshaft overlap in the order neighbouring chunks were decorated (18500/18488); "
+                           "terrain and isolated decoration of these settings are identical (datapack_worldgen.py builtin)"
+                     if d == "islands_test" and block == "stone" else "")
             cells.append(p)
 
 
@@ -650,7 +652,7 @@ if DATAPACKS:
     SCENARIOS.append(("world01_custom_dimensions_flat_debug", world01_custom_dimensions_flat_debug, 22))
     SCENARIOS.append(("world01_custom_dimension_noise", world01_custom_dimension_noise, 26))
     SCENARIOS.append(("world01_custom_dimension_biome_sources", world01_custom_dimension_biome_sources, 34))
-    SCENARIOS.append(("world01_custom_dimension_caves_islands", world01_custom_dimension_caves_islands, 38))
+    SCENARIOS.append(("world01_custom_dimension_caves_islands", world01_custom_dimension_caves_islands, 262))
 
 
 # ================================================================================================ GEN part

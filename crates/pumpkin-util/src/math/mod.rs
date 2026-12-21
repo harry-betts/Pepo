@@ -6,8 +6,8 @@ pub mod bit_storage;
 pub mod block_box;
 pub mod boundingbox;
 pub mod bounds;
-pub mod euler_angle;
 pub mod clock_marker;
+pub mod euler_angle;
 pub mod experience;
 pub mod float_provider;
 pub mod int_provider;
@@ -270,6 +270,10 @@ pub fn length_squared_2d_f32(x: f32, y: f32) -> f32 {
 }
 
 #[must_use]
+#[expect(
+    clippy::imprecise_flops,
+    reason = "vanilla `Mth.sqrt(x * x + y * y)`, hypot rounds differently"
+)]
 pub fn length_2d(x: f64, y: f64) -> f64 {
     (x * x + y * y).sqrt()
 }

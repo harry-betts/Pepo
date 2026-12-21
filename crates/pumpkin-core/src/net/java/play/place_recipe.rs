@@ -1,6 +1,6 @@
-use pumpkin_inventory::crafting::recipe_provider::RecipeProvider;
 #[allow(clippy::wildcard_imports)]
 use super::*;
+use pumpkin_inventory::crafting::recipe_provider::RecipeProvider;
 
 impl JavaClient {
     #[allow(clippy::too_many_lines)]
@@ -89,6 +89,10 @@ impl JavaClient {
             return;
         }
 
+        #[expect(
+            clippy::items_after_statements,
+            reason = "the helper sits next to its only use"
+        )]
         enum Source<'a> {
             Crafting(&'a CraftingRecipeTypes),
             Cooking(&'a CookingRecipeType),
@@ -267,7 +271,8 @@ impl JavaClient {
             }
         };
 
-        let grid_stacks: Vec<ItemStack> = input_idx.iter().map(|&i| menu_inv.get_stack(i)).collect();
+        let grid_stacks: Vec<ItemStack> =
+            input_idx.iter().map(|&i| menu_inv.get_stack(i)).collect();
         let main_stacks = || -> Vec<ItemStack> {
             player
                 .inventory
@@ -371,9 +376,11 @@ impl JavaClient {
         let recipe_matches = ingredient_slots
             .iter()
             .zip(grid_stacks.iter())
-            .all(|(ing, stack)| match ing {
-                None => stack.is_empty(),
-                Some(ingredient) => !stack.is_empty() && ingredient.match_item(stack.item),
+            .all(|(ing, stack)| {
+                ing.as_ref().map_or_else(
+                    || stack.is_empty(),
+                    |ingredient| !stack.is_empty() && ingredient.match_item(stack.item),
+                )
             });
 
         if recipe_matches {
@@ -410,11 +417,9 @@ impl JavaClient {
 
         clear_grid();
 
-        let Some(selected_ingredients) = select_craft_ingredients_in(
-            &active_ingredients,
-            &main_stacks(),
-            amount_to_craft,
-        ) else {
+        let Some(selected_ingredients) =
+            select_craft_ingredients_in(&active_ingredients, &main_stacks(), amount_to_craft)
+        else {
             flush();
             return;
         };

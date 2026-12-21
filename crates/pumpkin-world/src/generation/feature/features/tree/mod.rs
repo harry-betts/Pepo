@@ -304,6 +304,10 @@ impl TreeFeature {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn get_updated_edge_state<T: GenerationCache>(
         chunk: &T,
         pos: BlockPos,
@@ -367,10 +371,9 @@ impl TreeFeature {
             if !survives {
                 return Some(Block::AIR.default_state);
             }
-            let updated =
-                super::simple_block::SimpleBlockFeature::updated_pale_moss_carpet_state(
-                    props, chunk, pos, false,
-                );
+            let updated = super::simple_block::SimpleBlockFeature::updated_pale_moss_carpet_state(
+                props, chunk, pos, false,
+            );
             let has_faces = updated.bottom
                 || updated.north != NorthWall::None
                 || updated.east != EastWall::None

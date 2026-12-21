@@ -39,7 +39,10 @@ fn send_damage_result(
         TextComponent::translate_cross(
             translation::java::COMMANDS_DAMAGE_SUCCESS,
             translation::bedrock::COMMANDS_DAMAGE_SUCCESS,
-            [TextComponent::text(JavaNumber::java_string(&amount)), target_name],
+            [
+                TextComponent::text(JavaNumber::java_string(&amount)),
+                target_name,
+            ],
         ),
         true,
     );

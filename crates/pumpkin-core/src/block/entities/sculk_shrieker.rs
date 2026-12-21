@@ -1,14 +1,14 @@
 use super::BlockEntity;
 use super::vibration::{VibrationSystem, source_entity};
-use crate::world::game_event::{GameEventContext, GameEventListener};
-use pumpkin_data::game_event::GameEvent;
-use pumpkin_data::tag;
-use pumpkin_data::block_properties::SculkShriekerLikeProperties;
-use pumpkin_util::math::vector3::Vector3;
 use crate::block::blocks::sculk::sculk_shrieker::SculkShriekerBlock;
 use crate::world::World;
+use crate::world::game_event::{GameEventContext, GameEventListener};
+use pumpkin_data::block_properties::SculkShriekerLikeProperties;
+use pumpkin_data::game_event::GameEvent;
+use pumpkin_data::tag;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_util::math::vector3::Vector3;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -58,8 +58,7 @@ impl BlockEntity for SculkShriekerBlockEntity {
     fn tick(&self, world: &Arc<World>) {
         self.vibration.tick(world, self.position, |world, info| {
             if let Some(source) = source_entity(world, &info)
-                && let Some(player) =
-                    SculkShriekerBlock::try_get_player(world, source.get_entity())
+                && let Some(player) = SculkShriekerBlock::try_get_player(world, source.get_entity())
             {
                 SculkShriekerBlock::try_shriek(world, &self.position, &player);
             }

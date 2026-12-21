@@ -1,9 +1,9 @@
-use crate::generation::feature::configured_features::CONFIGURED_FEATURES;
+use crate::generation::feature::configured_features::configured_feature;
+use crate::generation::feature::placed_features::Feature;
 use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockState,
     block_properties::{LadderLikeProperties, SeaPickleLikeProperties},
-    configured_feature::ConfiguredFeature,
     tag,
 };
 use pumpkin_util::{
@@ -18,11 +18,15 @@ pub mod coral_tree;
 pub struct CoralFeature;
 
 impl CoralFeature {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments are the ones the vanilla method takes"
+    )]
     pub fn generate_coral_feature<T: GenerationCache>(
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
-        feature_id: ConfiguredFeature,
-        min_y: i8,
+        shape: &Feature,
+        min_y: i16,
         height: u16,
         feature_name: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
@@ -35,7 +39,10 @@ impl CoralFeature {
         {
             return false;
         }
-        let Some(feature) = CONFIGURED_FEATURES.get(&feature_id) else {
+        let Some(feature) = (match shape {
+            Feature::Named(name) => configured_feature(*name),
+            Feature::Inlined(feature) => Some(feature.as_ref()),
+        }) else {
             return false;
         };
         feature.generate(

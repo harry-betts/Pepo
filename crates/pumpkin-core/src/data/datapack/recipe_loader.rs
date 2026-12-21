@@ -118,6 +118,7 @@ fn optional<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.get(key).filter(|v| !v.is_null())
 }
 
+#[must_use]
 pub fn parse_recipe(namespace: &str, name: &str, json_str: &str) -> Option<DynamicRecipe> {
     let json_str = json_str.strip_prefix('\u{feff}').unwrap_or(json_str);
     let value: Value = serde_json::from_str(json_str).ok()?;
@@ -377,8 +378,7 @@ fn check_component_value(key: &str, v: &Value) -> Option<()> {
         return Some(());
     }
     match name.strip_prefix("minecraft:").unwrap_or(name) {
-        "repair_cost" => (json_int(v)? >= 0).then_some(()),
-        "damage" => (json_int(v)? >= 0).then_some(()),
+        "repair_cost" | "damage" => (json_int(v)? >= 0).then_some(()),
         "enchantment_glint_override" => v.as_bool().map(|_| ()),
         "trim" => {
             let o = v.as_object()?;
@@ -483,6 +483,10 @@ fn parse_cooking_category(value: &Value) -> Option<RecipeCategoryTypes> {
 }
 
 /// `group`: an optional string.
+#[expect(
+    clippy::option_option,
+    reason = "the outer option says whether it is known, the inner is the value"
+)]
 fn parse_group(value: &Value) -> Option<Option<String>> {
     match optional(value, "group") {
         None => Some(None),
@@ -784,11 +788,12 @@ fn parse_stonecutting(recipe_id: String, value: &Value) -> Option<OwnedStonecutt
 }
 
 /// An optional ingredient field: absent = `None`, present must be a valid ingredient.
+#[expect(
+    clippy::option_option,
+    reason = "the outer option says whether it is known, the inner is the value"
+)]
 fn parse_optional_ingredient(value: &Value, key: &str) -> Option<Option<OwnedRecipeIngredient>> {
-    match optional(value, key) {
-        None => Some(None),
-        Some(v) => parse_ingredient(v).map(Some),
-    }
+    optional(value, key).map_or(Some(None), |v| parse_ingredient(v).map(Some))
 }
 
 fn parse_smithing_transform(

@@ -52,11 +52,7 @@ impl RegistryIdArgumentType {
 
     /// Validate parsed ids against `ids` (a vanilla `ResourceArgument` over `registry`).
     #[must_use]
-    pub const fn known_ids(
-        mut self,
-        registry: &'static str,
-        ids: &'static [&'static str],
-    ) -> Self {
+    pub const fn known_ids(mut self, registry: &'static str, ids: &'static [&'static str]) -> Self {
         self.known = Some((registry, ids));
         self
     }
@@ -161,7 +157,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for RegistryIdArgumentType
         if let Some((registry, or_id)) = self.lookup
             && !crate::resource_lookup::resource_known(registry, &id.to_string())
         {
-            let error = if or_id { &ERROR_NO_SUCH_ELEMENT } else { &ERROR_UNKNOWN_RESOURCE };
+            let error = if or_id {
+                &ERROR_NO_SUCH_ELEMENT
+            } else {
+                &ERROR_UNKNOWN_RESOURCE
+            };
             return Err(error.create(
                 reader,
                 pumpkin_util::text::TextComponent::text(id.to_string()),

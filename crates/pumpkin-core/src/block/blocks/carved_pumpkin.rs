@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use pumpkin_data::tag::Taggable;
 use pumpkin_data::block_properties::HorizontalFacing;
+use pumpkin_data::tag::Taggable;
 use pumpkin_data::{
     Block, BlockDirection, BlockId, BlockStateId,
     block_properties::{ChestLikeProperties, ChestType, WallTorchLikeProperties},
@@ -115,7 +115,7 @@ pub struct GolemPattern {
 }
 
 impl GolemPattern {
-    fn entity_name(&self) -> &'static str {
+    const fn entity_name(&self) -> &'static str {
         match self.golem {
             Golem::Snow => "snow_golem",
             Golem::Iron => "iron_golem",
@@ -144,7 +144,7 @@ fn cell_matches(world: &Arc<World>, cell: Cell, pos: &BlockPos) -> bool {
     }
 }
 
-fn cross(a: Vector3<i32>, b: Vector3<i32>) -> Vector3<i32> {
+const fn cross(a: Vector3<i32>, b: Vector3<i32>) -> Vector3<i32> {
     Vector3::new(
         a.y * b.z - a.z * b.y,
         a.z * b.x - a.x * b.z,
@@ -287,7 +287,9 @@ fn copper_chest_state(
     if chest_type == ChestType::Single {
         return Some(state_id);
     }
-    Some(super::chests::least_oxidized_connected_chest(world, chest, state_id, pos))
+    Some(super::chests::least_oxidized_connected_chest(
+        world, chest, state_id, pos,
+    ))
 }
 
 fn spawn_golem(world: &Arc<World>, pattern: &GolemPattern) {

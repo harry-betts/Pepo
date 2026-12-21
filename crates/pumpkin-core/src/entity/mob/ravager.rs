@@ -117,11 +117,9 @@ impl RavagerEntity {
         let dx = other.x - me.x;
         let dz = other.z - me.z;
         let d = (dx * dx + dz * dz).max(0.001);
-        target.get_entity().push_by(Vector3::new(
-            dx / d * 4.0,
-            0.2,
-            dz / d * 4.0,
-        ));
+        target
+            .get_entity()
+            .push_by(Vector3::new(dx / d * 4.0, 0.2, dz / d * 4.0));
     }
 
     /// Vanilla `Ravager.roar`: everything alive within 4 blocks that is not a ravager (and, without `mobGriefing`, not an
@@ -284,7 +282,10 @@ impl Mob for RavagerEntity {
         } else {
             self.strong_knockback(blocker);
         }
-        blocker.get_entity().velocity_dirty.store(true, Ordering::SeqCst);
+        blocker
+            .get_entity()
+            .velocity_dirty
+            .store(true, Ordering::SeqCst);
     }
 
     /// Vanilla `Ravager.aiStep` (after `Raider.aiStep`): speed lerp (0 while immobile), leaf breaking on a horizontal
@@ -298,7 +299,13 @@ impl Mob for RavagerEntity {
         if self.is_mob_immobile() {
             living.set_attribute_base(&Attributes::MOVEMENT_SPEED, 0.0);
         } else {
-            let goal = if self.mob_entity.target.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some() {
+            let goal = if self
+                .mob_entity
+                .target
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some()
+            {
                 0.35
             } else {
                 0.3

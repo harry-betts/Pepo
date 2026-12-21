@@ -27,7 +27,6 @@ use crate::entity::item::ItemEntity;
 use crate::entity::lightning::LightningBoltEntity;
 use crate::entity::living::LivingEntity;
 use crate::entity::marker::MarkerEntity;
-use crate::entity::ominous_item_spawner::OminousItemSpawnerEntity;
 use crate::entity::mob::bat::{self, BatEntity};
 use crate::entity::mob::blaze::BlazeEntity;
 use crate::entity::mob::breeze::BreezeEntity;
@@ -68,6 +67,7 @@ use crate::entity::mob::zombie::{
     drowned::DrownedEntity, frostbite::FrostbiteEntity, husk::HuskEntity, zombie::ZombieEntity,
 };
 use crate::entity::mob::zombified_piglin::ZombifiedPiglinEntity;
+use crate::entity::ominous_item_spawner::OminousItemSpawnerEntity;
 use crate::entity::passive::allay::AllayEntity;
 use crate::entity::passive::armadillo::ArmadilloEntity;
 use crate::entity::passive::axolotl::AxolotlEntity;
@@ -116,6 +116,7 @@ use crate::entity::passive::zombie_horse::ZombieHorseEntity;
 use crate::entity::passive::zombie_nautilus::ZombieNautilusEntity;
 use crate::entity::projectile::ThrownItemEntity;
 use crate::entity::projectile::arrow::ArrowEntity;
+use crate::entity::projectile::dragon_fireball::DragonFireballEntity;
 use crate::entity::projectile::egg::EggEntity;
 use crate::entity::projectile::ender_pearl::EnderPearlEntity;
 use crate::entity::projectile::experience_bottle::ExperienceBottleEntity;
@@ -127,7 +128,6 @@ use crate::entity::projectile::lingering_potion::LingeringPotionEntity;
 use crate::entity::projectile::llama_spit::LlamaSpitEntity;
 use crate::entity::projectile::shulker_bullet::ShulkerBulletEntity;
 use crate::entity::projectile::small_fireball::SmallFireballEntity;
-use crate::entity::projectile::dragon_fireball::DragonFireballEntity;
 use crate::entity::projectile::snowball::SnowballEntity;
 use crate::entity::projectile::splash_potion::SplashPotionEntity;
 use crate::entity::projectile::trident::TridentEntity;
@@ -513,8 +513,10 @@ pub fn is_allowed_in_peaceful(entity_type: &'static EntityType) -> bool {
         .any(|t| t.id == entity_type.id)
 }
 
-/// `SpawnPlacements.checkSpawnRules(type, level, reason, pos, random)`: the generic peaceful gate followed by the
-/// predicate registered for the type in vanilla's `SpawnPlacements` (types without a registration always pass).
+/// `SpawnPlacements.checkSpawnRules(type, level, reason, pos, random)`.
+///
+/// The generic peaceful gate followed by the predicate registered for the type in vanilla's `SpawnPlacements` (types without a registration always pass).
+///
 /// Every random draw goes through [`crate::entity::spawn_rand`] in vanilla's order, so a scripted source can compare
 /// draw order and bounds against the vanilla oracle.
 #[expect(clippy::too_many_lines)]

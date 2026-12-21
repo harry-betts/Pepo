@@ -3,9 +3,9 @@ use std::sync::Arc;
 use pumpkin_data::block_properties::TurtleEggLikeProperties;
 use pumpkin_data::entity::{EntityPose, EntityType};
 use pumpkin_data::game_event::GameEvent;
-use pumpkin_data::world::WorldEvent;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_data::tag::Taggable;
+use pumpkin_data::world::WorldEvent;
 use pumpkin_data::{Block, BlockStateId, tag};
 use pumpkin_macros::pumpkin_block;
 use pumpkin_util::math::position::BlockPos;
@@ -169,7 +169,7 @@ impl BlockBehaviour for TurtleEggBlock {
             let in_window = args.world.dimension.has_skylight
                 && !args.world.dimension.has_fixed_time
                 && (21062..21905).contains(&(args.world.get_time_of_day().rem_euclid(24000)));
-            if in_window { 1.0_f32 } else { 0.002_f32 }
+            if in_window { 1.0f32 } else { 0.002f32 }
         };
         let should_update = args.world.random_float() < chance;
         // vanilla evaluates `shouldUpdateHatchLevel` (which draws) before `onSand`
@@ -198,8 +198,10 @@ impl BlockBehaviour for TurtleEggBlock {
                 pitch,
             );
             // vanilla: `BLOCK_CHANGE` after the cracking step
-            args.world
-                .emit_game_event(GameEvent::BlockChange.name(), args.position.to_centered_f64());
+            args.world.emit_game_event(
+                GameEvent::BlockChange.name(),
+                args.position.to_centered_f64(),
+            );
         } else {
             // vanilla order: the hatch sound (volume 0.7, pitch `0.9 + random.nextFloat() * 0.2`, the draw advances the
             // level random), then `removeBlock`, `BLOCK_DESTROY`, and one destroy level event per egg (`levelEvent(2001)`)
@@ -223,8 +225,10 @@ impl BlockBehaviour for TurtleEggBlock {
             args.world
                 .set_block_state(args.position, replacement, BlockFlags::NOTIFY_ALL);
             // vanilla: `BLOCK_DESTROY` after the removal
-            args.world
-                .emit_game_event(GameEvent::BlockDestroy.name(), args.position.to_centered_f64());
+            args.world.emit_game_event(
+                GameEvent::BlockDestroy.name(),
+                args.position.to_centered_f64(),
+            );
             for _ in 0..props.eggs {
                 args.world.sync_world_event(
                     WorldEvent::ParticlesAndSoundDestroyBlock,

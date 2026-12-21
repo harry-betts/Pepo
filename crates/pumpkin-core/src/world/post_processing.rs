@@ -58,7 +58,10 @@ impl World {
         let mut kept = Vec::new();
         for pos in marks {
             let (lx, lz) = (pos.0.x & 15, pos.0.z & 15);
-            if (lx == 0 && !west) || (lx == 15 && !east) || (lz == 0 && !north) || (lz == 15 && !south)
+            if (lx == 0 && !west)
+                || (lx == 15 && !east)
+                || (lz == 0 && !north)
+                || (lz == 15 && !south)
             {
                 kept.push(pos);
                 continue;

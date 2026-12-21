@@ -79,7 +79,9 @@ impl ClientPacket for CRespawn {
                 write.write_all(&dim_bytes)?;
             } else {
                 // 1.16 - 1.16.1 and 1.19 - 1.20.1: the dimension TYPE identifier
-                write.write_string(legacy_dimension_type_name(&self.player_spawn_info.dimension))?;
+                write.write_string(legacy_dimension_type_name(
+                    &self.player_spawn_info.dimension,
+                ))?;
             }
             write.write_string(self.player_spawn_info.dimension.minecraft_name)?;
             write.write_i64_be(self.player_spawn_info.hashed_seed)?;

@@ -5,9 +5,9 @@ use pumpkin_data::Block;
 use pumpkin_macros::pumpkin_block;
 
 use crate::block::entities::end_gateway::EndGatewayBlockEntity;
+use crate::block::{BlockBehaviour, OnEntityCollisionArgs, OnSyncedBlockEventArgs, PlacedArgs};
 use crate::entity::EntityBase;
 use pumpkin_util::math::position::BlockPos;
-use crate::block::{BlockBehaviour, OnEntityCollisionArgs, OnSyncedBlockEventArgs, PlacedArgs};
 
 #[pumpkin_block("minecraft:end_gateway")]
 pub struct EndGatewayBlock;

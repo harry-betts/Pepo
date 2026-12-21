@@ -281,12 +281,15 @@ impl Player {
         }
 
         if crate::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[PARITY_TRACE adv] {} {trigger_type} listeners={} matched={:?}",
                 self.gameprofile.name,
                 listeners.len(),
-                matched.iter().map(|(a, c)| format!("{}/{c}", a.id)).collect::<Vec<_>>()
-            );
+                matched
+                    .iter()
+                    .map(|(a, c)| format!("{}/{c}", a.id))
+                    .collect::<Vec<_>>()
+            ));
         }
         if matched.is_empty() {
             return true;
@@ -324,7 +327,11 @@ impl Player {
     }
 
     /// [`Self::trigger_advancement`] with the live objects of the trigger (see `advancement::context`).
-    pub fn trigger_advancement_with(&self, trigger: AdvancementTrigger, context: context::TriggerContext) {
+    pub fn trigger_advancement_with(
+        &self,
+        trigger: AdvancementTrigger,
+        context: context::TriggerContext,
+    ) {
         context::with_context(context, || self.trigger_advancement(trigger));
     }
 
@@ -348,21 +355,23 @@ impl Player {
         let context = context::TriggerContext::complete()
             .item("item", result.clone())
             .entity_of("villager", villager);
-        context::with_context(context, || self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
-            CriterionConditions::VillagerTrade {
-                player_min_y,
-                item,
-                villager: villager_predicate,
-            } => {
-                player_min_y.is_none_or(|min| pos.y >= min)
-                    && item.as_ref().is_none_or(|p| p.matches_stack(result))
-                    && villager_predicate.as_ref().is_none_or(|p| {
-                        crate::world::loot::evaluate_predicate_value(p, &params)
-                    })
-            }
-            CriterionConditions::Custom { .. } => true,
-            _ => false,
-        }));
+        context::with_context(context, || {
+            self.trigger_criterion_event("minecraft:villager_trade", |cond| match cond {
+                CriterionConditions::VillagerTrade {
+                    player_min_y,
+                    item,
+                    villager: villager_predicate,
+                } => {
+                    player_min_y.is_none_or(|min| pos.y >= min)
+                        && item.as_ref().is_none_or(|p| p.matches_stack(result))
+                        && villager_predicate.as_ref().is_none_or(|p| {
+                            crate::world::loot::evaluate_predicate_value(p, &params)
+                        })
+                }
+                CriterionConditions::Custom { .. } => true,
+                _ => false,
+            })
+        });
     }
 
     /// Evaluates data-driven advancement triggers for the player.
@@ -398,7 +407,7 @@ impl Player {
                         enchants,
                         damage: stack
                             .get_max_damage()
-                            .map(|max| (stack.get_damage(), i32::from(max))),
+                            .map(|max| (stack.get_damage(), max)),
                         custom_name: stack
                             .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
                             .map(|n| n.name.clone().get_text()),
@@ -440,7 +449,7 @@ impl Player {
                     let main_inv: Vec<_> = main_inv
                         .map(|g| g.iter().cloned().collect())
                         .unwrap_or_default();
-                    for stack in main_inv.iter() {
+                    for stack in &main_inv {
                         if stack.is_empty() {
                             slots_empty += 1;
                         } else {
@@ -478,7 +487,7 @@ impl Player {
                         }
                     }
                     slots_empty += 5 - present;
-                }
+                };
                 let facts: Vec<predicate::ItemFacts<'_>> = snaps
                     .iter()
                     .map(|s| predicate::ItemFacts {
@@ -491,16 +500,20 @@ impl Player {
                     })
                     .collect();
 
-                let delivered = self.trigger_criterion_event("minecraft:inventory_changed", |cond| match cond {
-                    CriterionConditions::InventoryChanged(pred) => {
-                        pred.matches_facts(&facts, slots_full, slots_empty, slots_occupied)
-                    }
-                    CriterionConditions::Custom { .. } => true,
-                    _ => false,
-                });
+                let delivered = self.trigger_criterion_event(
+                    "minecraft:inventory_changed",
+                    |cond| match cond {
+                        CriterionConditions::InventoryChanged(pred) => {
+                            pred.matches_facts(&facts, slots_full, slots_empty, slots_occupied)
+                        }
+                        CriterionConditions::Custom { .. } => true,
+                        _ => false,
+                    },
+                );
                 // a busy lock must not swallow the trigger: evaluate again next tick
                 if !delivered || !inventory_readable {
-                    self.inventory_changed.store(true, std::sync::atomic::Ordering::Relaxed);
+                    self.inventory_changed
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
                 }
             }
 
@@ -731,7 +744,9 @@ impl Player {
 
             AdvancementTrigger::PlayerHurtEntity { dealt } => {
                 self.trigger_criterion_event("minecraft:player_hurt_entity", |cond| match cond {
-                    CriterionConditions::PlayerHurtEntity(pred) => pred.matches(false, false, Some(dealt)),
+                    CriterionConditions::PlayerHurtEntity(pred) => {
+                        pred.matches(false, false, Some(dealt))
+                    }
                     CriterionConditions::Custom { .. } => true,
                     _ => false,
                 });
@@ -941,7 +956,9 @@ impl Player {
                             if !item.matches(&item_id, 1, &[]) {
                                 return false;
                             }
-                            if exp_durability.as_ref().is_some_and(|b| !b.matches(durability))
+                            if exp_durability
+                                .as_ref()
+                                .is_some_and(|b| !b.matches(durability))
                                 || exp_delta.as_ref().is_some_and(|b| !b.matches(delta))
                             {
                                 return false;

@@ -31,7 +31,7 @@ impl BreezeEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             navigator.set_pathfinding_malus(PathType::DangerTrapdoor, -1.0);
             navigator.set_pathfinding_malus(PathType::DamageFire, -1.0);
-        }
+        };
         Arc::new(Self { mob_entity })
     }
 }

@@ -990,7 +990,11 @@ impl StructureTemplate {
 
     /// Loads a structure template from gzipped NBT bytes.
     pub fn from_nbt_bytes(bytes: &[u8]) -> Result<Self, TemplateError> {
-        let compound = read_gzip_compound_tag(Cursor::new(bytes))?;
+        let mut compound = read_gzip_compound_tag(Cursor::new(bytes))?;
+        // old data packs ship templates of the version they were made with
+        if let Some(version) = compound.get_int("DataVersion") {
+            crate::datafix::upgrade_template(&mut compound, version);
+        }
         Self::from_nbt_compound(&compound)
     }
 

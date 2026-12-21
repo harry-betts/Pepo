@@ -1,7 +1,7 @@
-//! `pack.mcmeta` `overlays` and `filter` sections (vanilla `OverlayMetadataSection`,
-//! `ResourceFilterSection`).
+//! The `overlays` and `filter` sections of `pack.mcmeta`.
 //!
-//! The loaders walk real directories; the files that vanilla would not see (shadowed by an
+//! `pack.mcmeta` `overlays` and `filter` sections (vanilla `OverlayMetadataSection`,
+//! `ResourceFilterSection`), the loaders walk real directories; the files that vanilla would not see (shadowed by an
 //! overlay of the same pack, or blocked by the filter of a higher pack) are collected up front
 //! and skipped by [`read_dir`]. Packs without overlays and without filters above them cost
 //! nothing: their files are not walked a second time.
@@ -17,10 +17,8 @@ use serde_json::Value;
 use tracing::warn;
 
 /// Data pack format of the supported version (`version.json` `data_major`, `data_minor`).
-pub const DATA_PACK_FORMAT: (u64, u64) = (
-    pumpkin_data::game_version::DATA_PACK_FORMAT_MAJOR as u64,
-    0,
-);
+pub const DATA_PACK_FORMAT: (u64, u64) =
+    (pumpkin_data::game_version::DATA_PACK_FORMAT_MAJOR as u64, 0);
 
 /// One `filter.block` entry. A missing part matches everything; patterns match substrings
 /// (`java.util.regex.Pattern.asPredicate`).
@@ -121,14 +119,16 @@ pub fn parse_pack_sections(mcmeta: &Value) -> PackSections {
         .and_then(Value::as_array)
     {
         let compile = |entry: &Value, key: &str| -> Result<Option<Regex>, ()> {
-            match entry.get(key) {
-                None => Ok(None),
-                Some(value) => value
-                    .as_str()
-                    .and_then(|pattern| Regex::new(pattern).ok())
-                    .map(Some)
-                    .ok_or(()),
-            }
+            entry.get(key).map_or_else(
+                || Ok(None),
+                |value| {
+                    value
+                        .as_str()
+                        .and_then(|pattern| Regex::new(pattern).ok())
+                        .map(Some)
+                        .ok_or(())
+                },
+            )
         };
         let patterns: Result<Vec<_>, ()> = block
             .iter()
@@ -140,9 +140,10 @@ pub fn parse_pack_sections(mcmeta: &Value) -> PackSections {
             })
             .collect();
         // Vanilla rejects the whole section when one pattern does not compile.
-        match patterns {
-            Ok(patterns) => sections.filter = patterns,
-            Err(()) => warn!("Broken pack filter section, ignoring it"),
+        if let Ok(patterns) = patterns {
+            sections.filter = patterns;
+        } else {
+            warn!("Broken pack filter section, ignoring it");
         }
     }
 
@@ -174,10 +175,7 @@ pub fn pack_roots(pack_path: &Path, sections: &PackSections) -> Vec<PathBuf> {
 
 /// The files of `roots` that must not be loaded.
 #[must_use]
-pub fn hidden_files(
-    roots: &[PathBuf],
-    higher_filters: &[IdentifierPattern],
-) -> HashSet<PathBuf> {
+pub fn hidden_files(roots: &[PathBuf], higher_filters: &[IdentifierPattern]) -> HashSet<PathBuf> {
     let mut hidden = HashSet::new();
     if roots.len() < 2 && higher_filters.is_empty() {
         return hidden;
@@ -229,6 +227,7 @@ thread_local! {
 pub struct ActiveGuard(());
 
 #[must_use]
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn activate(roots: Vec<PathBuf>, hidden: Arc<HashSet<PathBuf>>) -> ActiveGuard {
     ACTIVE.set(ActivePack { roots, hidden });
     ActiveGuard(())

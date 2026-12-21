@@ -12,14 +12,20 @@ macro_rules! include_json {
     };
 }
 
+/// One line of a trace to stderr, which the parity harness and the memory report read.
+#[expect(clippy::print_stderr, reason = "stderr is where these traces go")]
+pub fn trace_line(line: std::fmt::Arguments<'_>) {
+    eprintln!("{line}");
+}
+
 pub mod biome;
 pub mod block;
 pub mod chunk;
 pub mod chunk_system;
 pub mod clip;
 pub mod cylindrical_chunk_iterator;
-pub mod datafix;
 pub mod data;
+pub mod datafix;
 pub mod dimension;
 pub mod generation;
 pub mod level;

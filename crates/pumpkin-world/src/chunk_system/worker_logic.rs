@@ -64,21 +64,21 @@ fn process_loaded_chunk(chunk: Arc<crate::chunk::ChunkData>, level: &Level) -> C
     if chunk.status == ChunkStatus::Full {
         let needs_relight = needs_relighting(&chunk, level.lighting_config);
         if needs_relight {
-            debug!(
-                "Chunk {pos:?} has uniform lighting, downgrading to Features stage for relighting"
-            );
+            debug!("Chunk {pos:?} has no light stored: relighting it");
 
             let mut proto = load_proto_chunk(&chunk, level);
 
             // Clear all lighting data
             let section_count = proto.light.sky_light.len();
             proto.light.sky_light = (0..section_count)
-                .map(|_| LightContainer::new_empty(15))
+                // lighting only ever raises a cell
+                .map(|_| LightContainer::new_empty(0))
                 .collect();
             proto.light.block_light = (0..section_count)
                 .map(|_| LightContainer::new_empty(0))
                 .collect();
             proto.stage = StagedChunkEnum::Features;
+            proto.relight_of = Some(chunk);
             Chunk::Proto(Box::new(proto))
         } else {
             Chunk::Level(chunk)

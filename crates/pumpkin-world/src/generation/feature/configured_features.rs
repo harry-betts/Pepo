@@ -56,9 +56,9 @@ use super::features::{
     root_system::RootSystemFeature,
     scattered_ore::ScatteredOreFeature,
     sculk_patch::SculkPatchFeature,
-    sequence::SequenceFeature,
     sea_pickle::SeaPickleFeature,
     seagrass::SeagrassFeature,
+    sequence::SequenceFeature,
     simple_block::SimpleBlockFeature,
     simple_random_selector::SimpleRandomFeature,
     single_block_pillar::SingleBlockPillarFeature,
@@ -85,6 +85,15 @@ use crate::world::WorldPortalExt;
 pub static CONFIGURED_FEATURES: LazyLock<
     HashMap<pumpkin_data::configured_feature::ConfiguredFeature, ConfiguredFeature>,
 > = LazyLock::new(build_configured_features);
+
+/// The configured feature `key` stands for: a data pack's replacement, or the built-in one.
+#[must_use]
+pub fn configured_feature(
+    key: pumpkin_data::configured_feature::ConfiguredFeature,
+) -> Option<&'static ConfiguredFeature> {
+    crate::generation::pack::content::configured_override(key)
+        .or_else(|| CONFIGURED_FEATURES.get(&key))
+}
 
 pub static BONE_MEAL_FEATURES: LazyLock<
     HashSet<pumpkin_data::configured_feature::ConfiguredFeature>,
@@ -184,7 +193,7 @@ impl ConfiguredFeature {
         &self,
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
-        min_y: i8,
+        min_y: i16,
         height: u16,
         feature_name: pumpkin_data::placed_feature::PlacedFeature, // This placed feature
         random: &mut RandomGenerator,

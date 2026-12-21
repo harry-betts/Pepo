@@ -50,7 +50,9 @@ struct Bot {
 }
 
 fn encode_pos(x: i32, y: i32, z: i32) -> i64 {
-    ((i64::from(x) & 0x3FF_FFFF) << 38) | ((i64::from(z) & 0x3FF_FFFF) << 12) | (i64::from(y) & 0xFFF)
+    ((i64::from(x) & 0x3FF_FFFF) << 38)
+        | ((i64::from(z) & 0x3FF_FFFF) << 12)
+        | (i64::from(y) & 0xFFF)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -77,11 +79,21 @@ impl Bot {
 
     async fn send(&mut self, name: &str, payload: Vec<u8>) -> Result<(), String> {
         let id = self.id_of(name)?;
-        writeln!(self.dump, "serverbound {} {name} {}", self.phase, hex(&payload)).map_err(|e| e.to_string())?;
+        writeln!(
+            self.dump,
+            "serverbound {} {name} {}",
+            self.phase,
+            hex(&payload)
+        )
+        .map_err(|e| e.to_string())?;
         let mut buf = Vec::with_capacity(payload.len() + 5);
-        buf.write_var_int(&VarInt(id)).map_err(|e| format!("{e:?}"))?;
+        buf.write_var_int(&VarInt(id))
+            .map_err(|e| format!("{e:?}"))?;
         buf.extend_from_slice(&payload);
-        self.writer.write_packet(Bytes::from(buf)).await.map_err(|e| e.to_string())?;
+        self.writer
+            .write_packet(Bytes::from(buf))
+            .await
+            .map_err(|e| e.to_string())?;
         self.writer.flush().await.map_err(|e| e.to_string())
     }
 
@@ -95,7 +107,13 @@ impl Bot {
         let name = self
             .name_of("clientbound", packet.id)
             .ok_or_else(|| format!("unknown clientbound {} id {}", self.phase, packet.id))?;
-        writeln!(self.dump, "clientbound {} {name} {}", self.phase, hex(&packet.payload)).map_err(|e| e.to_string())?;
+        writeln!(
+            self.dump,
+            "clientbound {} {name} {}",
+            self.phase,
+            hex(&packet.payload)
+        )
+        .map_err(|e| e.to_string())?;
         let mut r = &packet.payload[..];
         match name.as_str() {
             "keep_alive" => {
@@ -110,7 +128,8 @@ impl Bot {
                 return Err(format!("disconnected: {}", hex(&packet.payload)));
             }
             "chunk_batch_finished" => {
-                self.send("chunk_batch_received", 20.0f32.to_be_bytes().to_vec()).await?;
+                self.send("chunk_batch_received", 20.0f32.to_be_bytes().to_vec())
+                    .await?;
             }
             "level_chunk_with_light" => self.chunks += 1,
             "block_update" => {
@@ -118,7 +137,9 @@ impl Bot {
                 let state = r.get_var_int().map_err(|e| e.to_string())?.0;
                 self.block_updates.push((pos, state));
             }
-            "system_chat" | "player_chat" | "disguised_chat" => self.chat_seen.push(hex(&packet.payload)),
+            "system_chat" | "player_chat" | "disguised_chat" => {
+                self.chat_seen.push(hex(&packet.payload))
+            }
             "player_position" => {
                 let teleport = r.get_var_int().map_err(|e| e.to_string())?.0;
                 let x = r.get_f64_be().map_err(|e| e.to_string())?;
@@ -126,7 +147,8 @@ impl Bot {
                 let z = r.get_f64_be().map_err(|e| e.to_string())?;
                 self.pos = (x, y, z);
                 let mut p = Vec::new();
-                p.write_var_int(&VarInt(teleport)).map_err(|e| format!("{e:?}"))?;
+                p.write_var_int(&VarInt(teleport))
+                    .map_err(|e| format!("{e:?}"))?;
                 if self.protocol >= 777 {
                     // 26.3 echoes the position and rotation it accepted.
                     for v in [x, y, z] {
@@ -168,7 +190,13 @@ fn string(s: &str) -> Vec<u8> {
     p
 }
 
-async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Result<String, String> {
+async fn run(
+    addr: &str,
+    protocol: i32,
+    ids: Ids,
+    dump: &str,
+    name: &str,
+) -> Result<String, String> {
     let stream = TcpStream::connect(addr).await.map_err(|e| e.to_string())?;
     let _ = stream.set_nodelay(true);
     let (r, w) = stream.into_split();
@@ -187,7 +215,8 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
     };
 
     let mut p = Vec::new();
-    p.write_var_int(&VarInt(protocol)).map_err(|e| format!("{e:?}"))?;
+    p.write_var_int(&VarInt(protocol))
+        .map_err(|e| format!("{e:?}"))?;
     p.extend(string("127.0.0.1"));
     p.extend_from_slice(&25565u16.to_be_bytes());
     p.write_var_int(&VarInt(2)).map_err(|e| format!("{e:?}"))?;
@@ -241,7 +270,10 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
     let mut saw_login = false;
     while !(saw_login && bot.pos.1 != 0.0 && bot.chunks >= 9) {
         if start.elapsed() > Duration::from_secs(60) {
-            return Err(format!("join incomplete: login={saw_login} chunks={}", bot.chunks));
+            return Err(format!(
+                "join incomplete: login={saw_login} chunks={}",
+                bot.chunks
+            ));
         }
         let (n, _) = bot.next().await?;
         if n == "login" {
@@ -273,11 +305,16 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
         }
         bot.pump_for(Duration::from_millis(100)).await?;
     }
-    let (bx, by, bz) = ((x0 + 2.0).floor() as i32, y0.floor() as i32, z0.floor() as i32);
+    let (bx, by, bz) = (
+        (x0 + 2.0).floor() as i32,
+        y0.floor() as i32,
+        z0.floor() as i32,
+    );
     let (px, py, pz) = (bx + 2, by, bz);
 
     bot.command("gamemode creative").await?;
-    bot.command(&format!("setblock {px} {} {pz} stone", py - 1)).await?;
+    bot.command(&format!("setblock {px} {} {pz} stone", py - 1))
+        .await?;
     bot.command(&format!("setblock {px} {py} {pz} air")).await?;
     bot.command("give @s stone 1").await?;
     bot.pump_for(Duration::from_secs(2)).await?;
@@ -297,11 +334,15 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
     }
     p.push(0); // inside block
     p.push(0); // world border hit
-    p.write_var_int(&VarInt(bot.sequence)).map_err(|e| format!("{e:?}"))?;
+    p.write_var_int(&VarInt(bot.sequence))
+        .map_err(|e| format!("{e:?}"))?;
     bot.send("use_item_on", p).await?;
     bot.pump_for(Duration::from_secs(2)).await?;
     let target = encode_pos(px, py, pz);
-    let placed = bot.block_updates.iter().any(|&(pos, state)| pos == target && state != 0);
+    let placed = bot
+        .block_updates
+        .iter()
+        .any(|&(pos, state)| pos == target && state != 0);
 
     // Chat.
     let message = format!("hello from protocol {protocol}");
@@ -325,10 +366,14 @@ async fn run(addr: &str, protocol: i32, ids: Ids, dump: &str, name: &str) -> Res
     p.write_var_int(&VarInt(0)).map_err(|e| format!("{e:?}"))?; // start destroy
     p.extend_from_slice(&target.to_be_bytes());
     p.push(1);
-    p.write_var_int(&VarInt(bot.sequence)).map_err(|e| format!("{e:?}"))?;
+    p.write_var_int(&VarInt(bot.sequence))
+        .map_err(|e| format!("{e:?}"))?;
     bot.send("player_action", p).await?;
     bot.pump_for(Duration::from_secs(2)).await?;
-    let broken = bot.block_updates.iter().any(|&(pos, state)| pos == target && state == 0);
+    let broken = bot
+        .block_updates
+        .iter()
+        .any(|&(pos, state)| pos == target && state == 0);
 
     bot.dump.flush().map_err(|e| e.to_string())?;
     let summary = format!(

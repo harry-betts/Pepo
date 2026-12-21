@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/pumpkin",
+    "crates/pumpkin-worldgen-json",
     "crates/pumpkin-core",
     "crates/pumpkin-api-macros",
     "crates/pumpkin-auth",
@@ -236,6 +237,7 @@ pumpkin-plugin-api = { path = "crates/pumpkin-plugin-api", default-features = fa
 pumpkin-plugin-runtime = { path = "crates/pumpkin-plugin-runtime", default-features = false }
 pumpkin-protocol = { path = "crates/pumpkin-protocol", default-features = false }
 pumpkin-util = { path = "crates/pumpkin-util", default-features = false }
+pumpkin-worldgen-json = { path = "crates/pumpkin-worldgen-json" }
 pumpkin-wasm-host = { path = "crates/pumpkin-wasm-host", default-features = false }
 pumpkin-wasm-host-common = { path = "crates/pumpkin-wasm-host-common", default-features = false }
 pumpkin-wasm-host-v0_1 = { path = "crates/pumpkin-wasm-host-v0_1", default-features = false }

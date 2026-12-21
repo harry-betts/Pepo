@@ -300,6 +300,20 @@ pub enum PlacedFeature {
     WildflowersMeadow,
     YellowPoplar,
     YellowPoplarLeafLitter,
+    #[doc = r" A data pack's own placed feature: an index into [`custom_names`]."]
+    Custom(u16),
+}
+static CUSTOM_NAMES: std::sync::RwLock<Vec<&'static str>> = std::sync::RwLock::new(Vec::new());
+#[doc = r" The data packs' own placed features, in [`PlacedFeature::Custom`] order."]
+pub fn set_custom_names(names: Vec<&'static str>) {
+    *CUSTOM_NAMES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = names;
+}
+fn custom_names() -> std::sync::RwLockReadGuard<'static, Vec<&'static str>> {
+    CUSTOM_NAMES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 impl PlacedFeature {
     pub fn from_name(name: &str) -> Option<Self> {
@@ -604,10 +618,16 @@ impl PlacedFeature {
             "wildflowers_meadow" => Some(Self::WildflowersMeadow),
             "yellow_poplar" => Some(Self::YellowPoplar),
             "yellow_poplar_leaf_litter" => Some(Self::YellowPoplarLeafLitter),
-            _ => None,
+            _ => custom_names()
+                .iter()
+                .position(|custom| *custom == name)
+                .and_then(|index| u16::try_from(index).ok())
+                .map(Self::Custom),
         }
     }
-    pub const fn to_name(&self) -> &'static str {
+    #[doc = r" The registry path, or `namespace:path` for a data pack's own."]
+    #[must_use]
+    pub fn to_name(&self) -> &'static str {
         match self {
             Self::Acacia => "acacia",
             Self::AcaciaChecked => "acacia_checked",
@@ -908,6 +928,10 @@ impl PlacedFeature {
             Self::WildflowersMeadow => "wildflowers_meadow",
             Self::YellowPoplar => "yellow_poplar",
             Self::YellowPoplarLeafLitter => "yellow_poplar_leaf_litter",
+            Self::Custom(index) => custom_names()
+                .get(usize::from(*index))
+                .copied()
+                .unwrap_or("unknown"),
         }
     }
     #[must_use]

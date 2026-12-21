@@ -77,7 +77,7 @@ impl HeightLimitView for ScratchRegion {
         self.chunks[0].height()
     }
 
-    fn bottom_y(&self) -> i8 {
+    fn bottom_y(&self) -> i16 {
         self.chunks[0].bottom_y()
     }
 }
@@ -169,8 +169,9 @@ impl GenerationCache for ScratchRegion {
     }
 
     fn top_motion_blocking_block_no_leaves_height_exclusive(&self, x: i32, z: i32) -> i32 {
-        self.at(x, z)
-            .map_or(0, |c| c.top_motion_blocking_block_no_leaves_height_exclusive(x, z))
+        self.at(x, z).map_or(0, |c| {
+            c.top_motion_blocking_block_no_leaves_height_exclusive(x, z)
+        })
     }
 
     fn get_top_y(&self, heightmap: &HeightMap, x: i32, z: i32) -> i32 {
@@ -178,11 +179,13 @@ impl GenerationCache for ScratchRegion {
     }
 
     fn top_block_height_exclusive(&self, x: i32, z: i32) -> i32 {
-        self.at(x, z).map_or(0, |c| c.top_block_height_exclusive(x, z))
+        self.at(x, z)
+            .map_or(0, |c| c.top_block_height_exclusive(x, z))
     }
 
     fn ocean_floor_height_exclusive(&self, x: i32, z: i32) -> i32 {
-        self.at(x, z).map_or(0, |c| c.ocean_floor_height_exclusive(x, z))
+        self.at(x, z)
+            .map_or(0, |c| c.ocean_floor_height_exclusive(x, z))
     }
 
     fn is_air(&self, local_pos: &Vector3<i32>) -> bool {

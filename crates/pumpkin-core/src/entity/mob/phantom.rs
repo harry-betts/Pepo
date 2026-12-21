@@ -274,7 +274,7 @@ impl MoveControlTrait for PhantomMoveControl {
         let angle = tdz.atan2(tdx) as f32;
         let a = wrap_degrees(prev + 90.0);
         // vanilla `angle * 57.295776F` (not the rounder `f32::to_degrees` constant)
-        let b = wrap_degrees(angle * 57.295_776_f32);
+        let b = wrap_degrees(angle * 57.295_776f32);
         let yaw = approach_degrees(a, b, Self::MAX_TURN) - 90.0;
         entity.yaw.store(yaw);
         entity.body_yaw.store(yaw);

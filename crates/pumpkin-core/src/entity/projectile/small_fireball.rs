@@ -49,7 +49,10 @@ impl EntityBase for SmallFireballEntity {
     }
 
     fn write_custom_nbt(&self, nbt: &mut pumpkin_nbt::compound::NbtCompound) {
-        crate::entity::projectile::write_item_key(nbt, &pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::FIRE_CHARGE));
+        crate::entity::projectile::write_item_key(
+            nbt,
+            &pumpkin_data::item_stack::ItemStack::new(1, &pumpkin_data::item::Item::FIRE_CHARGE),
+        );
         nbt.put_double("acceleration_power", INITIAL_ACCELERATION_POWER);
     }
 
@@ -107,10 +110,10 @@ impl EntityBase for SmallFireballEntity {
                         pumpkin_data::damage::DamageType::FIREBALL,
                     );
                 } else {
-                    entity.get_entity().fire_ticks.store(
-                        remaining_fire_ticks,
-                        std::sync::atomic::Ordering::Relaxed,
-                    );
+                    entity
+                        .get_entity()
+                        .fire_ticks
+                        .store(remaining_fire_ticks, std::sync::atomic::Ordering::Relaxed);
                 }
             }
             ProjectileHit::Block { pos, face, .. } => {

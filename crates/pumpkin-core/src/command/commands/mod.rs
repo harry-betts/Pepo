@@ -19,7 +19,6 @@ mod damage;
 pub(crate) mod data;
 mod datapack;
 mod debug;
-mod profiler;
 pub mod defaultgamemode;
 mod deop;
 mod dialog;
@@ -55,6 +54,7 @@ mod playsound;
 mod plugin;
 mod plugins;
 mod posteffect;
+mod profiler;
 mod pumpkin;
 mod raid;
 mod random;
@@ -217,8 +217,20 @@ fn apply_vanilla_child_order(dispatcher: &mut CommandDispatcher) {
         (
             &["execute"],
             &[
-                "run", "if", "unless", "as", "at", "store", "positioned", "rotated", "facing", "align",
-                "anchored", "in", "summon", "on",
+                "run",
+                "if",
+                "unless",
+                "as",
+                "at",
+                "store",
+                "positioned",
+                "rotated",
+                "facing",
+                "align",
+                "anchored",
+                "in",
+                "summon",
+                "on",
             ],
         ),
         (&["bossbar"], &["add", "remove", "list", "set", "get"]),
@@ -230,8 +242,8 @@ fn apply_vanilla_child_order(dispatcher: &mut CommandDispatcher) {
         (
             &["stopsound", "targets"],
             &[
-                "*", "master", "music", "record", "weather", "block", "hostile", "neutral", "player",
-                "ambient", "voice", "ui",
+                "*", "master", "music", "record", "weather", "block", "hostile", "neutral",
+                "player", "ambient", "voice", "ui",
             ],
         ),
         (&["tag", "targets"], &["add", "remove", "list"]),

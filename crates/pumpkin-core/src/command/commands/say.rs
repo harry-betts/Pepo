@@ -23,7 +23,8 @@ impl CommandExecutor for Executor {
         // Vanilla echoes the broadcast to the server log (`[Server] text`, `[Name] text`).
         tracing::info!("[{}] {msg}", context.source.display_name.clone().get_text());
 
-        if let Some((player, message)) = crate::net::chat::signed_command_message(context, ARG_MESSAGE)
+        if let Some((player, message)) =
+            crate::net::chat::signed_command_message(context, ARG_MESSAGE)
         {
             context.server().broadcast_chat_message(
                 &message,

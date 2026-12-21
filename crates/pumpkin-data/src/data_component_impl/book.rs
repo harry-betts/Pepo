@@ -36,7 +36,9 @@ fn text_component_tag(component: &TextComponent) -> NbtTag {
     // vanilla's component codec writes an unstyled plain text component as a bare string
     let base = &component.0;
     let raw = match &*base.content {
-        pumpkin_util::text::TextContent::Text { text } if base.style.is_empty() && base.extra.is_empty() => {
+        pumpkin_util::text::TextContent::Text { text }
+            if base.style.is_empty() && base.extra.is_empty() =>
+        {
             NbtTag::String(text.to_string().into_boxed_str())
         }
         _ => NbtTag::Compound(base.to_nbt_compound()),

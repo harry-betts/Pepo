@@ -1,7 +1,7 @@
-//! Evaluation of `ResolvableInt` / `ResolvableFloat` values (a constant, or a reference to a `context_int_provider` /
-//! `context_float_provider`) for gameplay that has no loot context (the brewing stand's fuel).
+//! Evaluation of `ResolvableInt` / `ResolvableFloat` values.
 //!
-//! Constants and chains of references to constant providers are evaluated; providers that need a world context
+//! Evaluation of `ResolvableInt` / `ResolvableFloat` values (a constant, or a reference to a `context_int_provider` /
+//! `context_float_provider`) for gameplay that has no loot context (the brewing stand's fuel), constants and chains of references to constant providers are evaluated; providers that need a world context
 //! (`conditional`, `number_dispatcher`, `score`, ...) are not, and resolve to `None` (callers use vanilla's default).
 
 use pumpkin_data::data_component_impl::{ResolvableFloat, ResolvableInt};

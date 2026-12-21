@@ -1,8 +1,8 @@
 """Live L3 data fixing of old-format entity NBT (ENTITY-16): entity chunk files (`dimensions/minecraft/overworld/entities/r.*.mca`) written by this harness with a `DataVersion`
 of 1.20.1 (3465) and entities in the formats of that version (`HandItems` / `ArmorItems`, `Count:1b` + `tag`, JSON `CustomName`, `Attributes` with `generic.` ids, `ActiveEffects`
 with numeric ids, `Saddle`, `Color`, `CollarColor`, villager `Offers.Recipes`, ...) are given to both servers before their first boot. Vanilla runs its DataFixers when the chunk
-loads, so `data get entity` shows the current format; the top-level keys of each entity (the keys vanilla reports for the type) are compared after 5 ticks. Pumpkin has no
-DataFixer chain (`DataVersion` is written, never read), so every format that changed since 3465 shows as a mismatch of that key (docs/parity/L3_BLOCKERS.md)."""
+loads, so `data get entity` shows the current format; the top-level keys of each entity (the keys vanilla reports for the type) are compared after 5 ticks. Pumpkin upgrades the
+same data while loading (`pumpkin-world/src/datafix/`)."""
 import functools
 import struct
 import sys
@@ -34,6 +34,13 @@ OLD = {
     "item": 'Item:{id:"minecraft:stone",Count:5b},Age:100s,PickupDelay:10s',
     "cat": P + ",CatType:1,CollarColor:3b",
     "horse": P + ',Tame:1b,Variant:259,ArmorItem:{id:"minecraft:iron_horse_armor",Count:1b},SaddleItem:{id:"minecraft:saddle",Count:1b}',
+    "donkey": P + ',Tame:1b,ChestedHorse:1b,Items:[{Slot:2b,id:"minecraft:chain",Count:2b},{Slot:16b,id:"minecraft:grass",Count:1b}]',
+    "llama": P + ',DecorItem:{id:"minecraft:red_carpet",Count:1b}',
+    "item_frame": 'Facing:1b,Invulnerable:1b,Item:{id:"minecraft:grass",Count:1b,tag:{display:{Name:\'{"text":"Framed"}\'}}}',
+    "chest_minecart": 'Invulnerable:1b,NoGravity:1b,Items:[{Slot:0b,id:"minecraft:potion",Count:1b,tag:{Potion:"minecraft:swiftness"}},{Slot:1b,id:"minecraft:scute",Count:1b}]',
+    "enderman": P + ',carriedBlockState:{Name:"minecraft:grass"}',
+    "turtle": P + ',HomePosX:1,HomePosY:2,HomePosZ:3',
+    "tnt_minecart": 'Invulnerable:1b,NoGravity:1b,TNTFuse:-1',
 }
 TYPES = list(OLD)
 KNOWN = "load-tick phase: a chunk-loaded entity has ticked two more times in Pumpkin than in vanilla when the probe runs (Age, effect duration, gossip decay), and an armor stand loaded with Fire:-1s reads back 0, and the helmet of the zombie that burns in daylight loses a random amount of durability (none of these is a data fixer difference)"
@@ -45,7 +52,9 @@ EXTRA_KEYS = {
     "pig": ["equipment"], "sheep": ["Color", "Sheared"],
     "armor_stand": ["equipment", "Pose", "ShowArms", "NoBasePlate", "DisabledSlots"],
     "villager": ["Offers", "VillagerData", "Xp"], "wolf": ["CollarColor", "collar"], "cat": ["variant", "CollarColor", "collar"],
-    "horse": ["equipment", "Tame", "Variant"], "item": ["Item", "Age", "PickupDelay"],
+    "horse": ["equipment", "Tame", "Variant"], "item": ["Item", "Age", "PickupDelay"], "donkey": ["Items", "ChestedHorse", "Tame"],
+    "llama": ["equipment"], "item_frame": ["Item", "Facing"], "chest_minecart": ["Items"], "enderman": ["carriedBlockState"],
+    "turtle": ["home_pos"], "tnt_minecart": ["fuse"],
 }
 
 
@@ -57,7 +66,7 @@ def _entity(idx, n, t, x, z):
 
 
 def entity16_datafix_1_20(S):
-    """ENTITY-16: data fixing of old-format NBT: entities of DataVersion 3465 (zombie, pig, sheep, armor_stand, villager, wolf, item, cat, horse) from an entity chunk file; the saved keys are compared after the fix-up on load."""
+    """ENTITY-16: data fixing of old-format NBT: entities of DataVersion 3465 (zombie, pig, sheep, armor_stand, villager, wolf, item, cat, horse, donkey, llama, item frame, chest minecart, enderman, turtle, TNT minecart) from an entity chunk file; the saved keys are compared after the fix-up on load."""
     S.rules(difficulty="normal", time=6000)
     S.extent = (-32, -32, 32, 32)
     S.fill(-12, -1, -12, 12, -1, 12, "stone")

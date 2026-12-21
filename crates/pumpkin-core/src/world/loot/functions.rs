@@ -126,7 +126,7 @@ fn explosion(value: &Value, base: FireworkExplosionImpl) -> FireworkExplosionImp
     }
 }
 
-fn small_ball() -> FireworkExplosionImpl {
+const fn small_ball() -> FireworkExplosionImpl {
     FireworkExplosionImpl {
         shape: FireworkExplosionShape::SmallBall,
         colors: Vec::new(),
@@ -527,10 +527,10 @@ impl Generator<'_, '_> {
                     }
                 });
                 if let Some(title) = p.get("title").and_then(|t| raw_value(t).as_str()) {
-                    book.title = title.to_owned();
+                    title.clone_into(&mut book.title);
                 }
                 if let Some(author) = p.get("author").and_then(Value::as_str) {
-                    book.author = author.to_owned();
+                    author.clone_into(&mut book.author);
                 }
                 if let Some(generation) = p.get("generation").and_then(Value::as_i64) {
                     book.generation = generation.clamp(0, 3) as i32;
@@ -687,6 +687,10 @@ impl Generator<'_, '_> {
     }
 
     /// `CopyCustomDataFunction`: NBT paths from an entity, block entity or command storage into `custom_data`.
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature matches its siblings"
+    )]
     fn copy_custom_data(&mut self, p: &Value, stack: &mut Stack) {
         let Some(source) = p.get("source") else {
             return;

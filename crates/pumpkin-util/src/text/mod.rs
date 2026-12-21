@@ -117,7 +117,12 @@ impl TextComponentBase {
             } => {
                 compound.put_string("translate", translate.to_string());
                 // vanilla's `command.unknown.command` carries no argument (Pumpkin keeps it for the Bedrock text)
-                if !with.is_empty() && !matches!(translate.as_ref(), "command.unknown.command" | "commands.pardon.failed") {
+                if !with.is_empty()
+                    && !matches!(
+                        translate.as_ref(),
+                        "command.unknown.command" | "commands.pardon.failed"
+                    )
+                {
                     let list = with
                         .iter()
                         .map(|w| w.to_nbt_tag_for_version(version))
@@ -513,7 +518,12 @@ impl TextComponentBase {
                     "translate".to_string(),
                     serde_json::Value::String(translate.to_string()),
                 );
-                if !with.is_empty() && !matches!(translate.as_ref(), "command.unknown.command" | "commands.pardon.failed") {
+                if !with.is_empty()
+                    && !matches!(
+                        translate.as_ref(),
+                        "command.unknown.command" | "commands.pardon.failed"
+                    )
+                {
                     let list: Vec<serde_json::Value> = with
                         .iter()
                         .map(|w| w.to_json_value_for_version(version))
@@ -556,7 +566,10 @@ impl TextComponentBase {
                 storage,
                 separator,
             } => {
-                map.insert("nbt".to_string(), serde_json::Value::String(nbt.to_string()));
+                map.insert(
+                    "nbt".to_string(),
+                    serde_json::Value::String(nbt.to_string()),
+                );
                 if *interpret {
                     map.insert("interpret".to_string(), serde_json::Value::Bool(true));
                 }
@@ -567,7 +580,10 @@ impl TextComponentBase {
                     ("separator", separator),
                 ] {
                     if let Some(value) = value {
-                        map.insert(key.to_string(), serde_json::Value::String(value.to_string()));
+                        map.insert(
+                            key.to_string(),
+                            serde_json::Value::String(value.to_string()),
+                        );
                     }
                 }
             }
@@ -2442,10 +2458,10 @@ mod test {
         assert_eq!(
             hover.get("uuid"),
             Some(&pumpkin_nbt::tag::NbtTag::IntArray(vec![
-                0x6ba1_a740_u32 as i32,
-                0x9a3b_4b7c_u32 as i32,
-                0x8f2c_8f5a_u32 as i32,
-                0x5c1a_0a11_u32 as i32,
+                0x6ba1_a740u32 as i32,
+                0x9a3b_4b7cu32 as i32,
+                0x8f2c_8f5au32 as i32,
+                0x5c1a_0a11u32 as i32,
             ]))
         );
         assert!(hover.get_compound("entity").is_none());

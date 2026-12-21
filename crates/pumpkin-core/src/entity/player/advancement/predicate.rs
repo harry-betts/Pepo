@@ -287,9 +287,7 @@ impl ItemPredicate {
             key: stack.item.registry_key,
             count: u32::from(stack.item_count),
             enchants: &enchants,
-            damage: stack
-                .get_max_damage()
-                .map(|max| (stack.get_damage(), i32::from(max))),
+            damage: stack.get_max_damage().map(|max| (stack.get_damage(), max)),
             custom_name: stack
                 .get_data_component::<pumpkin_data::data_component_impl::CustomNameImpl>()
                 .map(|n| n.name.clone().get_text()),
@@ -340,7 +338,11 @@ impl ItemPredicate {
             let Some(stack) = facts.stack else {
                 return false;
             };
-            if !self.component_checks.iter().all(|check| check.matches(stack)) {
+            if !self
+                .component_checks
+                .iter()
+                .all(|check| check.matches(stack))
+            {
                 return false;
             }
         }
@@ -348,7 +350,9 @@ impl ItemPredicate {
             let matched = enchantments.iter().any(|(name, level)| {
                 matches_tag_or_id(RegistryKey::Enchantment, &target_ench.enchantment, name)
                     && i64::from(*level) >= target_ench.min_level
-                    && target_ench.max_level.is_none_or(|max| i64::from(*level) <= max)
+                    && target_ench
+                        .max_level
+                        .is_none_or(|max| i64::from(*level) <= max)
             });
             if !matched {
                 return false;
@@ -402,7 +406,10 @@ impl ItemPredicate {
                             .and_then(IntBounds::from_value)
                             .or(durability);
                     }
-                    other => component_checks.push(super::item_components::parse_predicate(other, value)),
+                    other => {
+                        component_checks
+                            .push(super::item_components::parse_predicate(other, value));
+                    }
                 }
             }
         }
@@ -1110,9 +1117,9 @@ impl DamagePredicate {
                     return false;
                 }
             }
-            let entity_ok = |m: &Option<TagOrIdMatcher>, e: Option<(&'static str, i32)>| match m {
-                None => true,
-                Some(m) => e.is_some_and(|(t, _)| m.matches(RegistryKey::EntityType, t)),
+            let entity_ok = |m: &Option<TagOrIdMatcher>, e: Option<(&'static str, i32)>| {
+                m.as_ref()
+                    .is_none_or(|m| e.is_some_and(|(t, _)| m.matches(RegistryKey::EntityType, t)))
             };
             if !entity_ok(&self.source_entity, ctx.source_entity)
                 || !entity_ok(&self.type_source_entity, ctx.source_entity)
@@ -1322,8 +1329,10 @@ impl TargetHitPredicate {
     }
 }
 
-/// Vanilla `KilledByArrowTrigger.TriggerInstance.matches`: the weapon predicate first, then every victim predicate against its
-/// own victim (each victim answers once), then the count of distinct victim types.
+/// Vanilla `KilledByArrowTrigger.TriggerInstance.matches`.
+///
+/// The weapon predicate first, then every victim predicate against its own victim (each victim answers once), then the count of distinct victim types.
+///
 #[must_use]
 pub fn killed_by_arrow_matches(
     victims_pred: &[EntityPredicate],
@@ -1648,7 +1657,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                                 })
                                 .collect(),
                             ..Default::default()
-})
+                        })
                         .collect();
                 let slots = ic.slots.map(|s| InventorySlotsPredicate {
                     empty: (s.empty_min.is_some() || s.empty_max.is_some()).then_some(IntBounds {
@@ -1701,7 +1710,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 durability: None,
                 enchantments: Vec::new(),
                 ..Default::default()
-}),
+            }),
             AC::PlacedBlock { block, item } => Self::PlacedBlock(PlacedBlockPredicate {
                 block: block.map(|b| TagOrIdMatcher {
                     patterns: vec![b.to_string()],
@@ -1714,7 +1723,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     durability: None,
                     enchantments: Vec::new(),
                     ..Default::default()
-}),
+                }),
             }),
             AC::EnterBlock(b) => Self::EnterBlock(TagOrIdMatcher {
                 patterns: vec![b.to_string()],
@@ -1737,7 +1746,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 durability: None,
                 enchantments: Vec::new(),
                 ..Default::default()
-}),
+            }),
             AC::FishingRodHooked(item) => Self::FishingRodHooked(ItemPredicate {
                 items: Some(TagOrIdMatcher {
                     patterns: item.items.iter().map(ToString::to_string).collect(),
@@ -1746,7 +1755,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 durability: None,
                 enchantments: Vec::new(),
                 ..Default::default()
-}),
+            }),
             AC::UsingItem { item, looking_at } => Self::UsingItem {
                 item: ItemPredicate {
                     items: (!item.items.is_empty() || item.tag.is_some()).then_some(
@@ -1769,7 +1778,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     durability: None,
                     enchantments: Vec::new(),
                     ..Default::default()
-},
+                },
                 looking_at: looking_at.map(|l| TagOrIdMatcher {
                     patterns: vec![l.to_string()],
                 }),
@@ -1782,7 +1791,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 durability: None,
                 enchantments: Vec::new(),
                 ..Default::default()
-}),
+            }),
             AC::EntityHurtPlayer(d) => Self::EntityHurtPlayer(DamagePredicate {
                 blocked: d.blocked,
                 deflector: d.is_projectile,
@@ -1916,7 +1925,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                     durability: None,
                     enchantments: Vec::new(),
                     ..Default::default()
-},
+                },
                 vehicle_type: vehicle_type.map(|v| TagOrIdMatcher {
                     patterns: vec![v.to_string()],
                 }),
@@ -1976,7 +1985,7 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
                 durability: None,
                 enchantments: Vec::new(),
                 ..Default::default()
-}),
+            }),
             AC::AvoidVibration => Self::AvoidVibration,
             AC::BeeNestDestroyed {
                 block,
@@ -2204,7 +2213,9 @@ impl CriterionConditions {
                     .and_then(Value::as_array)
                     .map(|a| a.iter().map(parse_entity_pred).collect())
                     .unwrap_or_default(),
-                unique_types: val.get("unique_entity_types").and_then(IntBounds::from_value),
+                unique_types: val
+                    .get("unique_entity_types")
+                    .and_then(IntBounds::from_value),
                 weapon: val.get("fired_from_weapon").map(ItemPredicate::from_value),
             },
             "minecraft:any_block_use" => Self::AnyBlockUse,
@@ -2310,7 +2321,9 @@ impl CriterionConditions {
                     })
                     .and_then(TagOrIdMatcher::from_value);
                 Self::ItemDurabilityChanged {
-                    item: val.get("item").map_or_else(ItemPredicate::default, ItemPredicate::from_value),
+                    item: val
+                        .get("item")
+                        .map_or_else(ItemPredicate::default, ItemPredicate::from_value),
                     vehicle_type,
                     durability: val.get("durability").and_then(IntBounds::from_value),
                     delta: val.get("delta").and_then(IntBounds::from_value),

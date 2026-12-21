@@ -98,8 +98,10 @@ fn get_archaeology_loot(
     ItemStack::new(1, &Item::SNORT_POTTERY_SHERD)
 }
 
+/// Vanilla `BrushableBlockEntity.unpackLootTable`.
+///
 /// Vanilla `BrushableBlockEntity.unpackLootTable`: the first brush rolls the stored loot table (with the `player_generates_container_loot`
-/// trigger) into the content item. A block entity with neither table nor item keeps Pumpkin's default archaeology table.
+/// trigger) into the content item, a block entity with neither table nor item keeps Pumpkin's default archaeology table.
 pub fn unpack_brush_loot(
     world: &Arc<World>,
     brush_be: &BrushableBlockBlockEntity,

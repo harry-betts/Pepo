@@ -1,5 +1,7 @@
 //! The enchantment effect engine (D105): vanilla `Enchantment` / `EnchantmentHelper` over the effect components of the
-//! enchantment definitions. The definitions of the built-in enchantments come from the compiled-in registry (the NBT the
+//! enchantment definitions.
+//!
+//! The definitions of the built-in enchantments come from the compiled-in registry (the NBT the
 //! client receives), a data pack's definition of the same id replaces them, and a pack's enchantment with a new id adds one;
 //! all of them are read once per data pack load into typed, leaked effect lists (`parse::compile`), so a hit only walks the
 //! lists of the enchantments that are really on the items, and the `requirements` of an effect (a loot predicate) are
@@ -9,7 +11,6 @@
 use std::sync::{Arc, LazyLock, RwLock};
 
 use pumpkin_data::Enchantment;
-use pumpkin_data::tag::Taggable as _;
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::data_component_impl::{EnchantmentsImpl, EquipmentSlot};
 use pumpkin_data::enchantment::{
@@ -17,6 +18,7 @@ use pumpkin_data::enchantment::{
 };
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
+use pumpkin_data::tag::Taggable as _;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::{RandomGenerator, get_seed, xoroshiro128::Xoroshiro};
@@ -34,9 +36,10 @@ fn new_random() -> RandomGenerator {
     RandomGenerator::Xoroshiro(Xoroshiro::from_seed(get_seed()))
 }
 
-/// The `requirements` of an effect, compiled once at load: the shapes nearly every vanilla definition uses (the damage
-/// source's tags, the type of the victim / attacker) are checked directly; anything else goes through the loot predicate
-/// evaluator with the JSON (`evaluate_predicate_value`).
+/// The `requirements` of an effect, compiled once at load.
+///
+/// The shapes nearly every vanilla definition uses (the damage source's tags, the type of the victim / attacker) are checked directly; anything else goes through the loot predicate evaluator with the JSON (`evaluate_predicate_value`).
+///
 #[derive(Debug, Clone)]
 pub enum Req {
     Always,
@@ -57,7 +60,10 @@ impl Req {
         let Some(value) = requirements else {
             return Self::Always;
         };
-        let kind = value.get("type").and_then(Value::as_str).map(|k| k.strip_prefix("minecraft:").unwrap_or(k));
+        let kind = value
+            .get("type")
+            .and_then(Value::as_str)
+            .map(|k| k.strip_prefix("minecraft:").unwrap_or(k));
         match kind {
             Some("damage_source_properties") => {
                 if let Some(predicate) = value.get("predicate").and_then(Value::as_object)
@@ -88,9 +94,14 @@ impl Req {
                 if let Some(target) = target
                     && let Some(predicate) = value.get("predicate").and_then(Value::as_object)
                     && predicate.len() == 1
-                    && let Some(name) = predicate.get("minecraft:entity_type").and_then(Value::as_str)
+                    && let Some(name) = predicate
+                        .get("minecraft:entity_type")
+                        .and_then(Value::as_str)
                 {
-                    return Self::EntityType { target, name: name.to_owned() };
+                    return Self::EntityType {
+                        target,
+                        name: name.to_owned(),
+                    };
                 }
             }
             _ => {}
@@ -140,7 +151,11 @@ impl<T> Cond<T> {
     #[must_use]
     pub fn new(requirements: Option<Value>, effect: T) -> Self {
         let compiled = Req::compile(requirements.as_ref());
-        Self { requirements, compiled, effect }
+        Self {
+            requirements,
+            compiled,
+            effect,
+        }
     }
 
     #[inline]
@@ -222,11 +237,15 @@ static BUILT_IN: LazyLock<Table> = LazyLock::new(|| {
         };
         let mut cursor = std::io::Cursor::new(entry.data);
         let mut reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
-        let Some(root) = pumpkin_nbt::Nbt::read_unnamed(&mut reader).ok().map(|nbt| nbt.root_tag) else {
+        let Some(root) = pumpkin_nbt::Nbt::read_unnamed(&mut reader)
+            .ok()
+            .map(|nbt| nbt.root_tag)
+        else {
             continue;
         };
         if let Some(effects) = effects_json(&root) {
-            table[usize::from(enchantment.id)] = Some(Box::leak(Box::new(super::parse::compile(&effects))));
+            table[usize::from(enchantment.id)] =
+                Some(Box::leak(Box::new(super::parse::compile(&effects))));
         }
     }
     table
@@ -248,7 +267,9 @@ pub fn install(entries: impl IntoIterator<Item = (u8, NbtCompound)>) {
         table[usize::from(id)] = Some(Box::leak(Box::new(compiled)));
         any = true;
     }
-    *PACKS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = any.then(|| Arc::new(table));
+    *PACKS
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = any.then(|| Arc::new(table));
     super::conditions::reset_tick_period();
 }
 
@@ -305,7 +326,11 @@ pub struct DamageCtx<'a> {
     pub damage_type: DamageType,
 }
 
-fn damage_params<'a>(world: &'a World, ctx: &DamageCtx<'a>, level: i32) -> LootContextParameters<'a> {
+fn damage_params<'a>(
+    world: &'a World,
+    ctx: &DamageCtx<'a>,
+    level: i32,
+) -> LootContextParameters<'a> {
     LootContextParameters {
         world: Some(world),
         this_entity: Some(ctx.victim),
@@ -318,7 +343,11 @@ fn damage_params<'a>(world: &'a World, ctx: &DamageCtx<'a>, level: i32) -> LootC
     }
 }
 
-fn item_params<'a>(world: Option<&'a World>, stack: &ItemStack, level: i32) -> LootContextParameters<'a> {
+fn item_params<'a>(
+    world: Option<&'a World>,
+    stack: &ItemStack,
+    level: i32,
+) -> LootContextParameters<'a> {
     LootContextParameters {
         world,
         tool: Some(stack.clone()),
@@ -327,7 +356,11 @@ fn item_params<'a>(world: Option<&'a World>, stack: &ItemStack, level: i32) -> L
     }
 }
 
-fn entity_params<'a>(world: &'a World, entity: &'a dyn EntityBase, level: i32) -> LootContextParameters<'a> {
+fn entity_params<'a>(
+    world: &'a World,
+    entity: &'a dyn EntityBase,
+    level: i32,
+) -> LootContextParameters<'a> {
     LootContextParameters {
         world: Some(world),
         this_entity: Some(entity),
@@ -352,7 +385,10 @@ fn world_of(entity: &dyn EntityBase) -> Arc<World> {
 
 /// The enchantments of a stack (vanilla `runIterationOnItem`).
 #[inline]
-pub fn for_item(stack: &ItemStack, mut visit: impl FnMut(&'static Enchantment, i32, &'static Compiled)) {
+pub fn for_item(
+    stack: &ItemStack,
+    mut visit: impl FnMut(&'static Enchantment, i32, &'static Compiled),
+) {
     if stack.is_empty() {
         return;
     }
@@ -372,7 +408,11 @@ pub fn for_item_in_slot(
     mut visit: impl FnMut(&'static Enchantment, i32, &'static Compiled),
 ) {
     for_item(stack, |enchantment, level, compiled| {
-        if enchantment.slots.iter().any(|group| attribute_modifier_slot_matches(group, slot)) {
+        if enchantment
+            .slots
+            .iter()
+            .any(|group| attribute_modifier_slot_matches(group, slot))
+        {
             visit(enchantment, level, compiled);
         }
     });
@@ -490,7 +530,13 @@ pub fn damage_protection(ctx: &DamageCtx<'_>) -> f32 {
         }
         let world = world.get_or_insert_with(|| world_of(ctx.victim));
         let params = damage_params(world, ctx, level);
-        value = run_values(&compiled.damage_protection, level, &params, &mut random, value);
+        value = run_values(
+            &compiled.damage_protection,
+            level,
+            &params,
+            &mut random,
+            value,
+        );
     });
     value
 }
@@ -506,7 +552,10 @@ pub fn is_immune_to_damage(ctx: &DamageCtx<'_>) -> bool {
         }
         let world = world.get_or_insert_with(|| world_of(ctx.victim));
         let params = damage_params(world, ctx, level);
-        immune = compiled.damage_immunity.iter().any(|entry| entry.matches(&params));
+        immune = compiled
+            .damage_immunity
+            .iter()
+            .any(|entry| entry.matches(&params));
     });
     immune
 }
@@ -571,7 +620,11 @@ pub fn modify_block_experience(tool: &ItemStack, world: Option<&World>, base: f3
 
 /// Vanilla `EnchantmentHelper.modifyDurabilityToRepairFromXp`.
 #[must_use]
-pub fn modify_durability_to_repair_from_xp(stack: &ItemStack, world: Option<&World>, base: f32) -> f32 {
+pub fn modify_durability_to_repair_from_xp(
+    stack: &ItemStack,
+    world: Option<&World>,
+    base: f32,
+) -> f32 {
     item_filtered(stack, stack, world, base, |c| &c.repair_with_xp)
 }
 
@@ -579,13 +632,20 @@ pub fn modify_durability_to_repair_from_xp(stack: &ItemStack, world: Option<&Wor
 #[must_use]
 pub fn has_repair_with_xp(stack: &ItemStack) -> bool {
     let mut found = false;
-    for_item(stack, |_, _, compiled| found |= !compiled.repair_with_xp.is_empty());
+    for_item(stack, |_, _, compiled| {
+        found |= !compiled.repair_with_xp.is_empty();
+    });
     found
 }
 
 /// Vanilla `EnchantmentHelper.processAmmoUse(level, weapon, ammo, count)`: the weapon's enchantments, the ammo is `tool`.
 #[must_use]
-pub fn process_ammo_use(weapon: &ItemStack, ammo: &ItemStack, world: Option<&World>, base: f32) -> f32 {
+pub fn process_ammo_use(
+    weapon: &ItemStack,
+    ammo: &ItemStack,
+    world: Option<&World>,
+    base: f32,
+) -> f32 {
     item_filtered(weapon, ammo, world, base, |c| &c.ammo_use)
 }
 
@@ -699,7 +759,10 @@ pub fn trident_spin_attack_strength(stack: &ItemStack, base: f32) -> f32 {
 /// Vanilla `EnchantmentHelper.pickHighestLevel(stack, CROSSBOW_CHARGING_SOUNDS)`: the entry of the enchantment with the
 /// highest level that has any, indexed by that level (clamped into the list).
 #[must_use]
-pub fn crossbow_charging_sounds(stack: &ItemStack) -> Option<(Option<Sound>, Option<Sound>, Option<Sound>)> {
+#[expect(clippy::type_complexity, reason = "a one-off tuple of this algorithm")]
+pub fn crossbow_charging_sounds(
+    stack: &ItemStack,
+) -> Option<(Option<Sound>, Option<Sound>, Option<Sound>)> {
     let mut best: Option<(i32, (Option<Sound>, Option<Sound>, Option<Sound>))> = None;
     for_item(stack, |_, level, compiled| {
         let list = &compiled.crossbow_charging_sounds;
@@ -727,7 +790,9 @@ pub fn trident_sound(stack: &ItemStack) -> Option<Sound> {
 #[must_use]
 pub fn any_equipment_flag(entity: &dyn EntityBase, flag: impl Fn(&Compiled) -> bool) -> bool {
     let mut found = false;
-    for_equipment(entity, |_, _, _, level, compiled| found |= level > 0 && flag(compiled));
+    for_equipment(entity, |_, _, _, level, compiled| {
+        found |= level > 0 && flag(compiled);
+    });
     found
 }
 
@@ -758,7 +823,11 @@ pub fn apply_effect(
             }
         }
         EnchantmentEntityEffect::ChangeItemDamage { amount } => {
-            let Some(InUse { holder, slot: Some(slot) }) = in_use else {
+            let Some(InUse {
+                holder,
+                slot: Some(slot),
+            }) = in_use
+            else {
                 return;
             };
             let amount = amount.calculate(level) as i32;
@@ -769,7 +838,11 @@ pub fn apply_effect(
             }
         }
         // vanilla `PlaySoundEffect`: the sound of the level, sampled volume and pitch, in the sound source of the entity
-        EnchantmentEntityEffect::PlaySoundList { sounds, volume, pitch } => {
+        EnchantmentEntityEffect::PlaySoundList {
+            sounds,
+            volume,
+            pitch,
+        } => {
             let Some(sound) = sounds
                 .get((level.max(1) as usize - 1).min(sounds.len().saturating_sub(1)))
                 .and_then(|name| Sound::from_name(name))
@@ -782,13 +855,23 @@ pub fn apply_effect(
                 .get_player_by_id(target.entity_id)
                 .map(|player| player as Arc<dyn EntityBase>)
                 .or_else(|| world.get_entity_by_id(target.entity_id))
-                .map_or(pumpkin_data::sound::SoundCategory::Players, |entity| entity.sound_source());
+                .map_or(pumpkin_data::sound::SoundCategory::Players, |entity| {
+                    entity.sound_source()
+                });
             world.play_sound_fine(sound, category, &position, volume, pitch);
         }
         // vanilla `DamageEntity.apply`: `new DamageSource(type, item.owner())`, the holder of the item is the cause
-        EnchantmentEntityEffect::DamageEntity { min_damage, max_damage, damage_type } => {
-            let damage = super::effects::DamageEntity::new(min_damage.clone(), max_damage.clone(), *damage_type)
-                .calculate_damage(level, &mut new_random());
+        EnchantmentEntityEffect::DamageEntity {
+            min_damage,
+            max_damage,
+            damage_type,
+        } => {
+            let damage = super::effects::DamageEntity::new(
+                min_damage.clone(),
+                max_damage.clone(),
+                *damage_type,
+            )
+            .calculate_damage(level, &mut new_random());
             let target = world
                 .get_player_by_id(target.entity_id)
                 .map(|player| player as Arc<dyn EntityBase>)
@@ -814,8 +897,10 @@ pub fn apply_effect(
     }
 }
 
-/// Vanilla `EnchantmentHelper.doPostAttackEffectsWithItemSource`: the victim's own equipment (`enchanted: victim`) and the
-/// `item_source` of the attacker (`enchanted: attacker`; the attacker's main hand when it is a living entity).
+/// Vanilla `EnchantmentHelper.doPostAttackEffectsWithItemSource`.
+///
+/// The victim's own equipment (`enchanted: victim`) and the `item_source` of the attacker (`enchanted: attacker`; the attacker's main hand when it is a living entity).
+///
 pub fn do_post_attack_effects(ctx: &DamageCtx<'_>, item_source: Option<&ItemStack>) {
     do_post_attack_victim_effects(ctx);
     if let Some(item) = item_source {
@@ -845,7 +930,14 @@ fn run_post_attack(
         let params = damage_params(world, ctx, level);
         if entry.cond.matches(&params) {
             let target = affected.get_entity();
-            apply_effect(&entry.cond.effect, world, level, Some(in_use), target, target.pos.load());
+            apply_effect(
+                &entry.cond.effect,
+                world,
+                level,
+                Some(in_use),
+                target,
+                target.pos.load(),
+            );
         }
     }
 }
@@ -864,7 +956,10 @@ pub fn do_post_attack_victim_effects(ctx: &DamageCtx<'_>) {
                 compiled,
                 level,
                 EnchantmentTarget::Victim,
-                InUse { holder: ctx.victim, slot: Some(slot) },
+                InUse {
+                    holder: ctx.victim,
+                    slot: Some(slot),
+                },
             );
         }
     });
@@ -874,18 +969,23 @@ pub fn do_post_attack_victim_effects(ctx: &DamageCtx<'_>) {
 pub fn do_post_attack_item_effects(ctx: &DamageCtx<'_>, item: &ItemStack) {
     let world = world_of(ctx.victim);
     match ctx.attacker.filter(|a| a.get_living_entity().is_some()) {
-        Some(attacker) => for_item_in_slot(item, &EquipmentSlot::MAIN_HAND, |_, level, compiled| {
-            if !compiled.post_attack.is_empty() {
-                run_post_attack(
-                    ctx,
-                    &world,
-                    compiled,
-                    level,
-                    EnchantmentTarget::Attacker,
-                    InUse { holder: attacker, slot: Some(&EquipmentSlot::MAIN_HAND) },
-                );
-            }
-        }),
+        Some(attacker) => {
+            for_item_in_slot(item, &EquipmentSlot::MAIN_HAND, |_, level, compiled| {
+                if !compiled.post_attack.is_empty() {
+                    run_post_attack(
+                        ctx,
+                        &world,
+                        compiled,
+                        level,
+                        EnchantmentTarget::Attacker,
+                        InUse {
+                            holder: attacker,
+                            slot: Some(&EquipmentSlot::MAIN_HAND),
+                        },
+                    );
+                }
+            });
+        }
         None => for_item(item, |_, level, compiled| {
             if !compiled.post_attack.is_empty() {
                 run_post_attack(
@@ -894,7 +994,10 @@ pub fn do_post_attack_item_effects(ctx: &DamageCtx<'_>, item: &ItemStack) {
                     compiled,
                     level,
                     EnchantmentTarget::Attacker,
-                    InUse { holder: ctx.victim, slot: None },
+                    InUse {
+                        holder: ctx.victim,
+                        slot: None,
+                    },
                 );
             }
         }),
@@ -913,7 +1016,10 @@ pub fn do_post_piercing_attack_effects(user: &dyn EntityBase, weapon: &ItemStack
                     &entry.effect,
                     &world,
                     level,
-                    Some(InUse { holder: user, slot: Some(&EquipmentSlot::MAIN_HAND) }),
+                    Some(InUse {
+                        holder: user,
+                        slot: Some(&EquipmentSlot::MAIN_HAND),
+                    }),
                     entity,
                     entity.pos.load(),
                 );
@@ -998,6 +1104,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn built_in_definitions_are_read_from_the_registry() {
         let sharpness = effects_of(&Enchantment::SHARPNESS).unwrap();
         assert_eq!(sharpness.damage.len(), 1);
@@ -1007,12 +1117,21 @@ mod tests {
         assert!((value - 2.0).abs() < 1e-6, "{value}");
 
         let smite = effects_of(&Enchantment::SMITE).unwrap();
-        assert!(smite.damage[0].requirements.is_some(), "smite needs `#sensitive_to_smite`");
+        assert!(
+            smite.damage[0].requirements.is_some(),
+            "smite needs `#sensitive_to_smite`"
+        );
 
         let thorns = effects_of(&Enchantment::THORNS).unwrap();
         assert_eq!(thorns.post_attack.len(), 1);
-        assert_eq!(thorns.post_attack[0].enchanted, Some(EnchantmentTarget::Victim));
-        assert_eq!(thorns.post_attack[0].affected, Some(EnchantmentTarget::Attacker));
+        assert_eq!(
+            thorns.post_attack[0].enchanted,
+            Some(EnchantmentTarget::Victim)
+        );
+        assert_eq!(
+            thorns.post_attack[0].affected,
+            Some(EnchantmentTarget::Attacker)
+        );
 
         let unbreaking = effects_of(&Enchantment::UNBREAKING).unwrap();
         assert_eq!(unbreaking.item_damage.len(), 2);
@@ -1020,49 +1139,180 @@ mod tests {
         let riptide = effects_of(&Enchantment::RIPTIDE).unwrap();
         assert_eq!(riptide.trident_sounds.len(), 3);
         // base 1.5 plus 0.75 per level above the first
-        let strength = riptide.trident_spin_attack_strength.as_ref().unwrap().process(3, &mut rng(), 0.0);
+        let strength = riptide
+            .trident_spin_attack_strength
+            .as_ref()
+            .unwrap()
+            .process(3, &mut rng(), 0.0);
         assert!((strength - 3.0).abs() < 1e-6);
 
         let quick_charge = effects_of(&Enchantment::QUICK_CHARGE).unwrap();
         assert_eq!(quick_charge.crossbow_charging_sounds.len(), 3);
-        let seconds = quick_charge.crossbow_charge_time.as_ref().unwrap().process(2, &mut rng(), 1.25);
+        let seconds =
+            quick_charge
+                .crossbow_charge_time
+                .as_ref()
+                .unwrap()
+                .process(2, &mut rng(), 1.25);
         assert!((seconds - 0.75).abs() < 1e-6);
 
-        assert!(!effects_of(&Enchantment::SOUL_SPEED).unwrap().location_changed.is_empty());
-        assert!(!effects_of(&Enchantment::SOUL_SPEED).unwrap().tick.is_empty());
-        assert!(effects_of(&Enchantment::BINDING_CURSE).unwrap().prevent_armor_change);
-        assert!(effects_of(&Enchantment::VANISHING_CURSE).unwrap().prevent_equipment_drop);
-        assert!(!effects_of(&Enchantment::FROST_WALKER).unwrap().damage_immunity.is_empty());
-        assert!(!effects_of(&Enchantment::MENDING).unwrap().repair_with_xp.is_empty());
-        assert!(!effects_of(&Enchantment::SILK_TOUCH).unwrap().block_experience.is_empty());
-        assert!(!effects_of(&Enchantment::LOYALTY).unwrap().trident_return_acceleration.is_empty());
-        assert!(!effects_of(&Enchantment::LURE).unwrap().fishing_time_reduction.is_empty());
-        assert!(!effects_of(&Enchantment::LUCK_OF_THE_SEA).unwrap().fishing_luck_bonus.is_empty());
-        assert!(!effects_of(&Enchantment::LOOTING).unwrap().equipment_drops.is_empty());
-        assert!(!effects_of(&Enchantment::MULTISHOT).unwrap().projectile_count.is_empty());
-        assert!(!effects_of(&Enchantment::MULTISHOT).unwrap().projectile_spread.is_empty());
-        assert!(!effects_of(&Enchantment::PIERCING).unwrap().projectile_piercing.is_empty());
-        assert!(!effects_of(&Enchantment::INFINITY).unwrap().ammo_use.is_empty());
-        assert!(!effects_of(&Enchantment::FLAME).unwrap().projectile_spawned.is_empty());
-        assert!(!effects_of(&Enchantment::CHANNELING).unwrap().hit_block.is_empty());
-        assert!(!effects_of(&Enchantment::LUNGE).unwrap().post_piercing_attack.is_empty());
-        assert!(!effects_of(&Enchantment::DENSITY).unwrap().smash_damage_per_fallen_block.is_empty());
-        assert!(!effects_of(&Enchantment::BREACH).unwrap().armor_effectiveness.is_empty());
-        assert!(!effects_of(&Enchantment::PROTECTION).unwrap().damage_protection.is_empty());
-        assert!(!effects_of(&Enchantment::KNOCKBACK).unwrap().knockback.is_empty());
-        assert!(!effects_of(&Enchantment::DEPTH_STRIDER).unwrap().attributes.is_empty());
+        assert!(
+            !effects_of(&Enchantment::SOUL_SPEED)
+                .unwrap()
+                .location_changed
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::SOUL_SPEED)
+                .unwrap()
+                .tick
+                .is_empty()
+        );
+        assert!(
+            effects_of(&Enchantment::BINDING_CURSE)
+                .unwrap()
+                .prevent_armor_change
+        );
+        assert!(
+            effects_of(&Enchantment::VANISHING_CURSE)
+                .unwrap()
+                .prevent_equipment_drop
+        );
+        assert!(
+            !effects_of(&Enchantment::FROST_WALKER)
+                .unwrap()
+                .damage_immunity
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::MENDING)
+                .unwrap()
+                .repair_with_xp
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::SILK_TOUCH)
+                .unwrap()
+                .block_experience
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::LOYALTY)
+                .unwrap()
+                .trident_return_acceleration
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::LURE)
+                .unwrap()
+                .fishing_time_reduction
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::LUCK_OF_THE_SEA)
+                .unwrap()
+                .fishing_luck_bonus
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::LOOTING)
+                .unwrap()
+                .equipment_drops
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::MULTISHOT)
+                .unwrap()
+                .projectile_count
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::MULTISHOT)
+                .unwrap()
+                .projectile_spread
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::PIERCING)
+                .unwrap()
+                .projectile_piercing
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::INFINITY)
+                .unwrap()
+                .ammo_use
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::FLAME)
+                .unwrap()
+                .projectile_spawned
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::CHANNELING)
+                .unwrap()
+                .hit_block
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::LUNGE)
+                .unwrap()
+                .post_piercing_attack
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::DENSITY)
+                .unwrap()
+                .smash_damage_per_fallen_block
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::BREACH)
+                .unwrap()
+                .armor_effectiveness
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::PROTECTION)
+                .unwrap()
+                .damage_protection
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::KNOCKBACK)
+                .unwrap()
+                .knockback
+                .is_empty()
+        );
+        assert!(
+            !effects_of(&Enchantment::DEPTH_STRIDER)
+                .unwrap()
+                .attributes
+                .is_empty()
+        );
     }
 
     #[test]
     fn value_effects_follow_vanilla() {
         let add = ValueEffect::Add(LevelBasedValue::Constant(2.0));
         let multiply = ValueEffect::Multiply(LevelBasedValue::Constant(3.0));
-        let all = ValueEffect::AllOf(vec![add.clone(), multiply.clone()]);
+        let all = ValueEffect::AllOf(vec![add, multiply]);
         assert_eq!(all.process(1, &mut rng(), 1.0), 9.0);
-        assert_eq!(ValueEffect::Set(LevelBasedValue::Constant(5.0)).process(1, &mut rng(), 1.0), 5.0);
+        assert_eq!(
+            ValueEffect::Set(LevelBasedValue::Constant(5.0)).process(1, &mut rng(), 1.0),
+            5.0
+        );
         // a chance of 0 removes nothing, a chance of 1 removes every unit
-        assert_eq!(ValueEffect::RemoveBinomial(LevelBasedValue::Constant(0.0)).process(1, &mut rng(), 7.0), 7.0);
-        assert_eq!(ValueEffect::RemoveBinomial(LevelBasedValue::Constant(1.0)).process(1, &mut rng(), 7.0), 0.0);
+        assert_eq!(
+            ValueEffect::RemoveBinomial(LevelBasedValue::Constant(0.0)).process(1, &mut rng(), 7.0),
+            7.0
+        );
+        assert_eq!(
+            ValueEffect::RemoveBinomial(LevelBasedValue::Constant(1.0)).process(1, &mut rng(), 7.0),
+            0.0
+        );
     }
 
     #[test]
@@ -1075,7 +1325,12 @@ mod tests {
         root.put_compound("effects", NbtCompound::new());
         install(vec![(Enchantment::SHARPNESS.id, root)]);
         // the pack entry has no effects: the built-in sharpness damage is hidden
-        assert!(effects_of(&Enchantment::SHARPNESS).unwrap().damage.is_empty());
+        assert!(
+            effects_of(&Enchantment::SHARPNESS)
+                .unwrap()
+                .damage
+                .is_empty()
+        );
         install(Vec::new());
         assert_eq!(effects_of(&Enchantment::SHARPNESS).unwrap().damage.len(), 1);
     }
@@ -1083,6 +1338,7 @@ mod tests {
     /// The cost of walking the effect lists of an enchanted stack on a hit (no JSON walk: the lists are compiled and the
     /// common requirement shapes are checked directly). Prints ns per walk; run with `--nocapture`.
     #[test]
+    #[expect(clippy::print_stdout, reason = "a timing report of a test")]
     fn walking_the_effect_lists_of_a_stack_is_cheap() {
         let mut stack = ItemStack::new(1, &pumpkin_data::item::Item::DIAMOND_SWORD);
         stack.add_enchantment(&Enchantment::SHARPNESS, 5);

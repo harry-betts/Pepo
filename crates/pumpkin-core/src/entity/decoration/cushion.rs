@@ -146,10 +146,15 @@ impl EntityBase for CushionEntity {
         // vanilla `Cushion.addAdditionalSaveData`: `color` is the dye name; the block position is saved like a hanging entity's
         nbt.put_string(
             "color",
-            pumpkin_data::dye_color::DyeColor::by_id_or_white(i32::from(self.color())).name().to_string(),
+            pumpkin_data::dye_color::DyeColor::by_id_or_white(i32::from(self.color()))
+                .name()
+                .to_string(),
         );
         let pos = self.entity.block_pos.load();
-        nbt.put("block_pos", pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]));
+        nbt.put(
+            "block_pos",
+            pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]),
+        );
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {

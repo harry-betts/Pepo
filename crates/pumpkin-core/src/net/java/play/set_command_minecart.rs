@@ -16,7 +16,8 @@ impl JavaClient {
                 == pumpkin_data::entity::EntityType::COMMAND_BLOCK_MINECART.id
                 && let Some(minecart) = entity
                     .cast_any()
-                    .downcast_ref::<crate::entity::vehicle::minecart::MinecartEntity>()
+                    .downcast_ref::<crate::entity::vehicle::minecart::MinecartEntity>(
+                )
             {
                 minecart.set_command(packet.command, packet.track_output);
             }

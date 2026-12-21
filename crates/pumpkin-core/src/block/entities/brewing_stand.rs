@@ -259,11 +259,11 @@ impl BrewingStandBlockEntity {
         // Vanilla `getUses` / `getSpeedMultiplier`: the fuel stack's `brewing_fuel` component, its references
         // resolved through the data pack's context providers (defaults: 20 uses, speed 1.0).
         let (uses, speed) = {
-            let fuel = self
-                .items
-                .read()
-                .ok()
-                .and_then(|items| items[Self::FUEL_SLOT].get_data_component::<BrewingFuelImpl>().cloned());
+            let fuel = self.items.read().ok().and_then(|items| {
+                items[Self::FUEL_SLOT]
+                    .get_data_component::<BrewingFuelImpl>()
+                    .cloned()
+            });
             match (fuel, world.server.upgrade()) {
                 (Some(fuel), Some(server)) => (
                     crate::data::datapack::context_number::resolve_int(
@@ -309,7 +309,8 @@ impl BrewingStandBlockEntity {
             }
             self.fuel.store(fuel_power, Ordering::Relaxed);
             self.total_fuel.store(fuel_power, Ordering::Relaxed);
-            self.speed_multiplier.store(speed.to_bits(), Ordering::Relaxed);
+            self.speed_multiplier
+                .store(speed.to_bits(), Ordering::Relaxed);
             let remainder = slot.item.crafting_remainder;
             slot.decrement(1);
             if let Some(remainder) = remainder {

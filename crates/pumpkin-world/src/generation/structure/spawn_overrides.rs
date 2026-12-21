@@ -1,5 +1,7 @@
+//! Structures whose `spawn_overrides` change what spawns inside them.
+//!
 //! Structures whose `spawn_overrides` change what spawns inside them (vanilla `ChunkGenerator.getMobsAt` with
-//! `StructureManager.getStructureAt` / `getStructureWithPieceAt`). Loaded chunks keep no structure starts, so the boxes
+//! `StructureManager.getStructureAt` / `getStructureWithPieceAt`), loaded chunks keep no structure starts, so the boxes
 //! that matter for spawning are saved with the chunk's custom data when it is generated.
 
 use pumpkin_data::structures::StructureKeys;
@@ -42,7 +44,12 @@ pub fn collect_spawn_structures(proto: &ProtoChunk) -> Option<NbtTag> {
             };
             (*key, collector)
         })
-        .chain(proto.structure_references.iter().map(|(key, collector)| (*key, collector)));
+        .chain(
+            proto
+                .structure_references
+                .iter()
+                .map(|(key, collector)| (*key, collector)),
+        );
     for (key, collector) in sources {
         if !SPAWN_OVERRIDE_STRUCTURES.contains(&key) {
             continue;
@@ -81,13 +88,7 @@ pub fn structures_at(tag: &NbtTag, x: i32, y: i32, z: i32) -> Vec<(StructureKeys
         return hits;
     };
     let contains = |b: &[i32]| -> bool {
-        b.len() >= 6
-            && x >= b[0]
-            && x <= b[3]
-            && y >= b[1]
-            && y <= b[4]
-            && z >= b[2]
-            && z <= b[5]
+        b.len() >= 6 && x >= b[0] && x <= b[3] && y >= b[1] && y <= b[4] && z >= b[2] && z <= b[5]
     };
     for item in list {
         let Some(entry) = item.extract_compound() else {
@@ -96,12 +97,10 @@ pub fn structures_at(tag: &NbtTag, x: i32, y: i32, z: i32) -> Vec<(StructureKeys
         let Some(key) = entry.get_string("id").and_then(StructureKeys::from_name) else {
             continue;
         };
-        let full = entry
-            .get_int_array("bb")
-            .is_some_and(|b| contains(b));
+        let full = entry.get_int_array("bb").is_some_and(&contains);
         let piece = entry
             .get_int_array("pieces")
-            .is_some_and(|p| p.chunks_exact(6).any(contains));
+            .is_some_and(|p| p.as_chunks::<6>().0.iter().any(|c| contains(c)));
         if full || piece {
             hits.push((key, full, piece));
         }

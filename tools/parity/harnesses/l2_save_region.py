@@ -344,7 +344,7 @@ def _dim_region_dir(world, dim):
     return None
 
 
-def _console_lines(srv, cmd, rx, timeout=120):
+def _console_lines(srv, cmd, rx, timeout=120, tag=None):
     srv.drain()
     srv.cmd(cmd)
     end = time.time() + timeout
@@ -356,7 +356,7 @@ def _console_lines(srv, cmd, rx, timeout=120):
         m = re.search(rx, line)
         if m:
             return m
-        if "Could not find" in line or "Unknown or incomplete" in line or "Incorrect argument" in line:
+        if ("Could not find" in line and (tag is None or tag in line)) or "Unknown or incomplete" in line or "Incorrect argument" in line:
             return None
     return None
 
@@ -390,7 +390,7 @@ def _pieces_session(kind, workdir, chunks):
                 for name in names:
                     for ox, oz in PIECE_ORIGINS:
                         m = _console_lines(srv, f"execute in minecraft:{dim} positioned {ox} 64 {oz} run locate structure minecraft:{name}",
-                                           r"nearest .*? is at \[(-?\d+), (~|-?\d+), (-?\d+)\]", 90)
+                                           rf"nearest minecraft:{re.escape(name)} is at \[(-?\d+), (~|-?\d+), (-?\d+)\]", 90, tag=f"minecraft:{name}")
                         if m:
                             located.setdefault((dim, name), set()).add((int(m.group(1)) >> 4, int(m.group(3)) >> 4))
             chunks = {}
@@ -514,6 +514,8 @@ def _vanilla_on(world_src, workdir, chunks, locate=()):
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copytree(world_src, root / "world", ignore=shutil.ignore_patterns("session.lock"))
+    # the cross-load forces whole waves of structure neighbourhoods: 1.5 GB ended in a GC spiral that never reached `stop`
+    os.environ.setdefault("PARITY_XMX", "4096m")
     srv = e2e_import.vanilla(lab, root)
 
     def drain():
@@ -562,7 +564,7 @@ def _vanilla_on(world_src, workdir, chunks, locate=()):
             time.sleep(6)
         for dim, name in locate:
             m = _console_lines(srv, f"execute in minecraft:{dim} positioned 0 64 0 run locate structure minecraft:{name}",
-                               r"nearest .*? is at \[(-?\d+), (~|-?\d+), (-?\d+)\]", 90)
+                               rf"nearest minecraft:{re.escape(name)} is at \[(-?\d+), (~|-?\d+), (-?\d+)\]", 90, tag=f"minecraft:{name}")
             answers[(dim, name)] = (int(m.group(1)), int(m.group(3))) if m else None
         srv.cmd("save-all flush")
         time.sleep(10)

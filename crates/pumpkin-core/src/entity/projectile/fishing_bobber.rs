@@ -5,24 +5,24 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use crate::entity::experience_orb::ExperienceOrbEntity;
 use crate::entity::item::ItemEntity;
 use crate::entity::projectile::{ProjectileHit, can_be_hit_by_projectile};
+use crate::world::World;
 use crate::world::loot::{LootContextParameters, LootTableHandle, generate_loot_from_handle};
 use crate::{
     entity::{Entity, EntityBase, living::LivingEntity, player::Player},
     server::Server,
 };
+use pumpkin_data::Block;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::entity::{EntityStatus, EntityType};
-use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::fluid::Fluid;
 use pumpkin_data::item::Item;
+use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_data::Block;
-use pumpkin_util::math::position::BlockPos;
-use crate::world::World;
 use pumpkin_data::tag::Taggable;
 use pumpkin_protocol::bedrock::server::ActorEventID;
 use pumpkin_util::math::boundingbox::BoundingBox;
+use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
@@ -113,13 +113,19 @@ impl FishingBobberEntity {
         self.entity.remove();
     }
 
-
     fn set_biting(&self, entity: &Entity, biting: bool) {
         self.biting.store(biting, Ordering::Relaxed);
-        entity.set_synced_data(pumpkin_data::tracked_data::fishing_bobber::DATA_BITING, biting);
+        entity.set_synced_data(
+            pumpkin_data::tracked_data::fishing_bobber::DATA_BITING,
+            biting,
+        );
     }
 
     /// vanilla `FishingHook.catchingFish`
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn catching_fish(&self, world: &Arc<World>, entity: &Entity, pos: &BlockPos) {
         let mut rng = rand::rng();
         let mut i = 1;
@@ -236,10 +242,8 @@ impl FishingBobberEntity {
                 }
             }
             if lured <= 0 {
-                self.fish_angle.store(
-                    rng.random_range(0.0f32..360.0).to_bits(),
-                    Ordering::Relaxed,
-                );
+                self.fish_angle
+                    .store(rng.random_range(0.0f32..360.0).to_bits(), Ordering::Relaxed);
                 self.time_until_hooked
                     .store(rng.random_range(20..=80), Ordering::Relaxed);
             }
@@ -287,6 +291,10 @@ impl FishingBobberEntity {
         true
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn reel_in(&self, player: &Player, rod: &ItemStack) -> i32 {
         let world = self.entity.world.load();
         let hooked_id = self.hooked_entity_id.load(Ordering::Relaxed);
@@ -303,27 +311,27 @@ impl FishingBobberEntity {
                 .add_velocity((player_pos - bobber_pos).multiply(0.1, 0.1, 0.1));
             // vanilla `FishingHook.retrieve`: `fishing_rod_hooked` also fires for a hooked entity (no loot); an item
             // condition is then tested against a hooked item entity
-            let hooked_stack = hooked
-                .cast_any()
-                .downcast_ref::<ItemEntity>()
-                .map(|item| {
-                    item.get_item_stack()
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .clone()
-                });
+            let hooked_stack = hooked.cast_any().downcast_ref::<ItemEntity>().map(|item| {
+                item.get_item_stack()
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone()
+            });
             let item_id = hooked_stack.as_ref().map_or_else(String::new, |stack| {
                 format!("minecraft:{}", stack.item.registry_key)
             });
             // vanilla `FishingRodHookedTrigger`: the `rod`, the hooked `entity` and the `item`
-            let mut context = crate::entity::player::advancement::context::TriggerContext::complete()
-                .item("rod", rod.clone())
-                .entity("entity", hooked.clone());
+            let mut context =
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .item("rod", rod.clone())
+                    .entity("entity", hooked.clone());
             if let Some(stack) = hooked_stack {
                 context = context.item("item", stack);
             }
             player.trigger_advancement_with(
-                crate::entity::player::advancement::trigger::AdvancementTrigger::FishedItem { item_id },
+                crate::entity::player::advancement::trigger::AdvancementTrigger::FishedItem {
+                    item_id,
+                },
                 context,
             );
             world.send_entity_status(
@@ -337,9 +345,8 @@ impl FishingBobberEntity {
                 5
             };
         } else if self.bite_countdown.load(Ordering::Relaxed) > 0 {
-            let luck =
-                crate::enchantment::engine::fishing_luck_bonus(rod, player, 0.0)
-                    + player.living_entity.get_attribute_value(&Attributes::LUCK) as f32;
+            let luck = crate::enchantment::engine::fishing_luck_bonus(rod, player, 0.0)
+                + player.living_entity.get_attribute_value(&Attributes::LUCK) as f32;
             let bobber_pos = self.entity.pos.load();
             let player_pos = player.get_entity().pos.load();
             let params = LootContextParameters {
@@ -482,11 +489,7 @@ impl FishingBobberEntity {
                 d += d.signum() * 0.1;
             }
             let r = f64::from(rand::rng().random::<f32>());
-            velocity = Vector3::new(
-                velocity.x * 0.9,
-                velocity.y - d * r * 0.2,
-                velocity.z * 0.9,
-            );
+            velocity = Vector3::new(velocity.x * 0.9, velocity.y - d * r * 0.2, velocity.z * 0.9);
             if self.bite_countdown.load(Ordering::Relaxed) > 0
                 || self.time_until_hooked.load(Ordering::Relaxed) > 0
             {
@@ -503,7 +506,8 @@ impl FishingBobberEntity {
                     .store((out_of_water - 1).max(0), Ordering::Relaxed);
                 if self.biting.load(Ordering::Relaxed) {
                     let mut rng = rand::rng();
-                    velocity.y -= 0.1 * f64::from(rng.random::<f32>()) * f64::from(rng.random::<f32>());
+                    velocity.y -=
+                        0.1 * f64::from(rng.random::<f32>()) * f64::from(rng.random::<f32>());
                 }
                 self.catching_fish(&world, entity, &block_pos);
             } else {
@@ -564,7 +568,11 @@ impl FishingBobberEntity {
             // vanilla `ProjectileUtil.getHitResultOnMoveVector`: the move ray against the target box grown by `computeMargin`
             // (0 for the first two ticks, then 0.05 per tick up to 0.3), not a swept box
             let margin = super::hit_margin(entity);
-            let ebb = cand.get_entity().bounding_box.load().expand(margin, margin, margin);
+            let ebb = cand
+                .get_entity()
+                .bounding_box
+                .load()
+                .expand(margin, margin, margin);
             if super::calculate_ray_intersection(&start_pos, &velocity, &ebb).is_some() {
                 self.hooked_entity_id
                     .store(cand.get_entity().entity_id, Ordering::Relaxed);

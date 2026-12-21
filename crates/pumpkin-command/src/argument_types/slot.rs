@@ -67,11 +67,13 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for SlotArgumentType {
 impl_copy_get!(SlotArgumentType, usize);
 
 /// Mirrors vanilla's `SlotSourceArgument`: a slot range name, else a slot-source resource id,
-/// else an inline SNBT slot source. Only slot range names resolve here; anything else yields an
+/// else an inline SNBT slot source.
+///
+/// Only slot range names resolve here; anything else yields an
 /// empty range that is rejected with `slot.unknown` when the argument is read at execution.
 pub struct SlotsArgumentType;
 
-fn is_identifier_char(c: char) -> bool {
+const fn is_identifier_char(c: char) -> bool {
     matches!(c, '0'..='9' | 'a'..='z' | '_' | ':' | '/' | '.' | '-')
 }
 
@@ -92,7 +94,11 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for SlotsArgumentType {
             }
             // vanilla resolves the id against the slot source registry while parsing
             let id = &reader.string()[start..reader.cursor()];
-            let id = if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") };
+            let id = if id.contains(':') {
+                id.to_owned()
+            } else {
+                format!("minecraft:{id}")
+            };
             if !crate::resource_lookup::resource_known("slot_source", &id) {
                 return Err(ERROR_UNKNOWN_SLOT_SOURCE.create(
                     reader,
@@ -129,7 +135,7 @@ impl SlotsArgumentType {
         context: &CommandContext<S>,
         name: &str,
     ) -> Result<&'static [usize], CommandSyntaxError> {
-        let slots: &'static [usize] = *context.get_argument::<&'static [usize]>(name)?;
+        let slots: &'static [usize] = context.get_argument::<&'static [usize]>(name)?;
         if slots.is_empty() {
             let text = context
                 .arguments
@@ -158,7 +164,8 @@ impl SlotsArgumentType {
                 .get(name)
                 .map(|a| a.range.substring_slice(context.input.as_str()).to_string())
                 .unwrap_or_default();
-            Err(ONLY_SINGLE_SLOT_ALLOWED_ERROR_TYPE.create_without_context(TextComponent::text(text)))
+            Err(ONLY_SINGLE_SLOT_ALLOWED_ERROR_TYPE
+                .create_without_context(TextComponent::text(text)))
         }
     }
 }

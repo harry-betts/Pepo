@@ -1,6 +1,7 @@
 use crate::context::string_range::StringRange;
 use crate::errors::command_syntax_error::CommandSyntaxError;
 use crate::errors::error_types::LITERAL_INCORRECT;
+use crate::node::ChildMap;
 use crate::node::detached::GlobalNodeId;
 use crate::node::tree::ROOT_NODE_ID;
 use crate::node::{
@@ -10,7 +11,6 @@ use crate::node::{
 use crate::source::{CommandSource, DummySource};
 use crate::string_reader::StringReader;
 use pumpkin_util::text::TextComponent;
-use crate::node::ChildMap;
 use std::num::NonZero;
 
 /// Represents the unique integral number

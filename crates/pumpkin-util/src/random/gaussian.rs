@@ -52,7 +52,7 @@ impl DoubleDouble {
 fn gaussian_log(x: f64) -> f64 {
     let bits = x.to_bits();
     let exponent = ((bits >> 52) & 0x7ff) as i32 - 1023;
-    let mantissa = f64::from_bits((bits & ((1_u64 << 52) - 1)) | (1023_u64 << 52));
+    let mantissa = f64::from_bits((bits & ((1u64 << 52) - 1)) | (1023u64 << 52));
 
     let (mantissa, exponent) = if mantissa > std::f64::consts::SQRT_2 {
         (mantissa * 0.5, exponent + 1)
@@ -72,6 +72,10 @@ fn gaussian_log(x: f64) -> f64 {
     let log_mantissa = sum.mul(DoubleDouble::from(2.0));
 
     // The low part preserves the bits lost when ln(2) is rounded to f64.
+    #[expect(
+        clippy::approx_constant,
+        reason = "the high part of a double-double ln 2, with its own low part"
+    )]
     let ln_2 = DoubleDouble {
         hi: 0.693_147_180_559_945_3,
         lo: 2.319_046_813_846_299_6e-17,

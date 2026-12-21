@@ -226,7 +226,8 @@ impl PaintingEntity {
             target.0.z - step.z,
         ));
         let world = self.entity.world.load();
-        Self::painting_fits(&world, location, face, variant) && !super::overlaps_hanging(&self.entity)
+        Self::painting_fits(&world, location, face, variant)
+            && !super::overlaps_hanging(&self.entity)
     }
 
     fn drop_and_remove(&self, caused_by: Option<&dyn EntityBase>) {
@@ -275,7 +276,10 @@ impl EntityBase for PaintingEntity {
         nbt.put_string("variant", variant_str);
         // vanilla `HangingEntity` saves its block position
         let pos = self.entity.block_pos.load();
-        nbt.put("block_pos", pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]));
+        nbt.put(
+            "block_pos",
+            pumpkin_nbt::tag::NbtTag::IntArray(vec![pos.0.x, pos.0.y, pos.0.z]),
+        );
     }
 
     fn read_custom_nbt(&self, nbt: &NbtCompound) {
@@ -312,9 +316,17 @@ impl EntityBase for PaintingEntity {
         let variant = self.variant();
         let cell = self.entity.block_pos.load();
         let off = facing.to_offset();
-        let wall = BlockPos(Vector3::new(cell.0.x - off.x, cell.0.y - off.y, cell.0.z - off.z));
-        self.entity
-            .set_pos(Self::calculate_center_pos(wall, facing, variant.width(), variant.height()));
+        let wall = BlockPos(Vector3::new(
+            cell.0.x - off.x,
+            cell.0.y - off.y,
+            cell.0.z - off.z,
+        ));
+        self.entity.set_pos(Self::calculate_center_pos(
+            wall,
+            facing,
+            variant.width(),
+            variant.height(),
+        ));
         super::set_hanging_rotation(&self.entity, index);
     }
 

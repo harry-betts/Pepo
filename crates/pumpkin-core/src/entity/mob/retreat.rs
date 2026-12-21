@@ -16,6 +16,7 @@ use crate::entity::mob::piglin::PiglinEntity;
 use crate::world::World;
 
 /// `RETREAT_DURATION`: 5 to 20 seconds.
+#[must_use]
 pub fn retreat_ticks() -> i32 {
     rand::rng().random_range(100..=400)
 }

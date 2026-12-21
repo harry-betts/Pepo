@@ -52,18 +52,15 @@ fn join_function_lines(content: &str) -> Vec<String> {
     let mut pending: Option<String> = None;
     for raw in content.lines() {
         let line = raw.trim_end();
-        let joined = match pending.take() {
-            Some(mut previous) => {
-                previous.push_str(line.trim_start());
-                previous
+        let joined = if let Some(mut previous) = pending.take() {
+            previous.push_str(line.trim_start());
+            previous
+        } else {
+            let line = line.trim_start();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
             }
-            None => {
-                let line = line.trim_start();
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                line.to_owned()
-            }
+            line.to_owned()
         };
         if let Some(stripped) = joined.strip_suffix('\\') {
             pending = Some(stripped.to_owned());

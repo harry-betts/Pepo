@@ -312,7 +312,7 @@ impl HopperBlockEntity {
         }
         let (block, state) = world.get_block_and_state(pos_up);
         // vanilla: a full-collision block above blocks the suction unless it is tagged `does_not_block_hoppers`
-        if !(state.is_full_cube() && !block.has_tag(&tag::Block::MINECRAFT_DOES_NOT_BLOCK_HOPPERS)) {
+        if !state.is_full_cube() || block.has_tag(&tag::Block::MINECRAFT_DOES_NOT_BLOCK_HOPPERS) {
             let pos_up_f = pos_up.to_f64();
             // vanilla `Hopper.SUCK_AABB`: `Block.column(16, 11, 32)` moved to the hopper, i.e. y from 11/16 above the hopper
             // (5/16 below the block above it) to two blocks above it
@@ -464,7 +464,9 @@ impl HopperBlockEntity {
         use crate::block::blocks::composter::ComposterBlock;
         use pumpkin_data::block_properties::ComposterLikeProperties;
         use pumpkin_data::data_component_impl::CompostableImpl;
-        if facing != FacingHopper::Down || world.get_block(target) != &pumpkin_data::Block::COMPOSTER {
+        if facing != FacingHopper::Down
+            || world.get_block(target) != &pumpkin_data::Block::COMPOSTER
+        {
             return false;
         }
         let state_id = world.get_block_state_id(target);
@@ -479,7 +481,13 @@ impl HopperBlockEntity {
             let Some(mut extraction) = self.take_one(slot) else {
                 continue;
             };
-            let new_state = ComposterBlock::insert_item(None, state_id, world, &mut extraction.one_item, target);
+            let new_state = ComposterBlock::insert_item(
+                None,
+                state_id,
+                world,
+                &mut extraction.one_item,
+                target,
+            );
             world.sync_world_event(
                 pumpkin_data::world::WorldEvent::ComposterFill,
                 *target,
@@ -500,14 +508,15 @@ impl HopperBlockEntity {
             entity.unpack_loot_for_access(world);
             entity.get_inventory()
         });
-        let (container, face) = match block_container {
-            Some(container) => (Some(container), Some(Self::opposite_face(&facing))),
-            // Vanilla falls back to a container entity; entities are not sided.
-            None => (
-                Self::entity_container_at(world, target.to_centered_f64()),
-                None,
-            ),
-        };
+        let (container, face) = block_container.map_or_else(
+            || {
+                (
+                    Self::entity_container_at(world, target.to_centered_f64()),
+                    None,
+                )
+            },
+            |container| (Some(container), Some(Self::opposite_face(&facing))),
+        );
         if let Some(container) = container {
             // vanilla `isFullContainer`: only the slots reachable through the face count
             let is_full = face
@@ -568,7 +577,11 @@ impl HopperBlockEntity {
         false
     }
     /// The face of the target container a hopper facing `facing` pushes into.
-    fn opposite_face(facing: &FacingHopper) -> pumpkin_data::BlockDirection {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the signature matches its siblings and the trait"
+    )]
+    const fn opposite_face(facing: &FacingHopper) -> pumpkin_data::BlockDirection {
         use pumpkin_data::BlockDirection;
         match facing {
             FacingHopper::Down => BlockDirection::Up,

@@ -113,9 +113,7 @@ impl BlockDirection {
     }
 
     /// Vanilla `Direction.Plane.HORIZONTAL.getRandomDirection`: `nextInt(4)` over `[NORTH, EAST,
-    /// SOUTH, WEST]`.
-    ///
-    /// The bound is the full length (a `len() - 1` here made the last direction unreachable) and
+    /// SOUTH, WEST]`, the bound is the full length (a `len() - 1` here made the last direction unreachable) and
     /// the order is [`Self::horizontal_worldgen`], not [`Self::horizontal`], so a given draw picks
     /// the direction vanilla picks.
     pub fn random_horizontal(random: &mut RandomGenerator) -> HorizontalFacing {

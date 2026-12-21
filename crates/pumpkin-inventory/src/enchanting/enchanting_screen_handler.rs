@@ -3,7 +3,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crate::inventory::Inventory;
-use pumpkin_data::data_component_impl::{EnchantableImpl, EnchantmentsImpl, StoredEnchantmentsImpl};
+use pumpkin_data::data_component_impl::{
+    EnchantableImpl, EnchantmentsImpl, StoredEnchantmentsImpl,
+};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::screen::WindowType;
@@ -13,8 +15,8 @@ use pumpkin_data::statistic::{CustomStatistic, StatisticCategory};
 use crate::{
     player::player_inventory::PlayerInventory,
     screen_handler::{
-        InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour, ScreenProperty,
-        offer_or_drop_stack,
+        InventoryPlayer, PropertySyncListener, ScreenHandler, ScreenHandlerBehaviour,
+        ScreenProperty, offer_or_drop_stack,
     },
     slot::{NormalSlot, Slot},
     window_property::PropertyDelegate,
@@ -150,8 +152,14 @@ impl EnchantingTableScreenHandler {
         handler.add_listener(Arc::new(PropertySyncListener));
 
         // Enchanting slots: 0 is item, 1 is lapis
-        handler.add_slot(Arc::new(ItemSlot(NormalSlot::new(inventory.clone(), 0), handler.dirty.clone())));
-        handler.add_slot(Arc::new(LapisSlot::new(inventory.clone(), handler.dirty.clone())));
+        handler.add_slot(Arc::new(ItemSlot(
+            NormalSlot::new(inventory.clone(), 0),
+            handler.dirty.clone(),
+        )));
+        handler.add_slot(Arc::new(LapisSlot::new(
+            inventory.clone(),
+            handler.dirty.clone(),
+        )));
 
         let player_inventory: Arc<dyn Inventory> = player_inventory.clone();
         handler.add_player_slots(&player_inventory);
@@ -185,7 +193,8 @@ impl EnchantingTableScreenHandler {
             for i in 0..3 {
                 self.level_requirements[i] = offers.costs[i];
                 if let Some((e, l)) = offers.clues[i] {
-                    self.enchantment_id[i] = pumpkin_data::dynamic_enchantments::network_id(e) as i32;
+                    self.enchantment_id[i] =
+                        pumpkin_data::dynamic_enchantments::network_id(e) as i32;
                     self.enchantment_level[i] = l;
                 } else {
                     self.enchantment_id[i] = -1;
@@ -214,7 +223,12 @@ impl EnchantingTableScreenHandler {
 
     /// `ItemStack.enchant`: `EnchantmentHelper.updateEnchantments` with `upgrade` (keeps the higher level) on the
     /// `stored_enchantments` component of enchanted books and on `enchantments` otherwise.
-    fn enchant(stack: &mut ItemStack, stored: bool, enchant: &'static pumpkin_data::Enchantment, level: i32) {
+    fn enchant(
+        stack: &mut ItemStack,
+        stored: bool,
+        enchant: &'static pumpkin_data::Enchantment,
+        level: i32,
+    ) {
         use std::borrow::Cow;
         let mut list: Vec<(&'static pumpkin_data::Enchantment, i32)> = if stored {
             stack
@@ -233,9 +247,13 @@ impl EnchantingTableScreenHandler {
             list.push((enchant, level));
         }
         if stored {
-            stack.set_data_component(StoredEnchantmentsImpl { enchantment: Cow::Owned(list) });
+            stack.set_data_component(StoredEnchantmentsImpl {
+                enchantment: Cow::Owned(list),
+            });
         } else {
-            stack.set_data_component(EnchantmentsImpl { enchantment: Cow::Owned(list) });
+            stack.set_data_component(EnchantmentsImpl {
+                enchantment: Cow::Owned(list),
+            });
         }
     }
 

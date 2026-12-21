@@ -127,7 +127,8 @@ impl DebugStickItem {
                 true,
             );
         } else {
-            let cur_idx = stored_prop.and_then(|stored| prop_names.iter().position(|name| *name == stored));
+            let cur_idx =
+                stored_prop.and_then(|stored| prop_names.iter().position(|name| *name == stored));
             let is_backward = player.get_entity().is_sneaking();
             // 26.3 `Util.findNextInIterable` / `findPreviousInIterable`: nothing selected yet gives the first / last property
             let new_idx = match (cur_idx, is_backward) {

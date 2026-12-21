@@ -788,10 +788,12 @@ impl MobEntity {
             .and_then(|navigator| navigator.get_path().cloned());
         self.with_brain(mob, |brain| {
             if let Some(path) = navigation_path
-                && brain.get(crate::entity::ai::brain::memory::types::PATH).is_some_and(|remembered| {
-                    remembered.same_route(&path)
-                        && remembered.get_next_node_index() != path.get_next_node_index()
-                })
+                && brain
+                    .get(crate::entity::ai::brain::memory::types::PATH)
+                    .is_some_and(|remembered| {
+                        remembered.same_route(&path)
+                            && remembered.get_next_node_index() != path.get_next_node_index()
+                    })
             {
                 brain.set(crate::entity::ai::brain::memory::types::PATH, path);
             }
@@ -809,8 +811,14 @@ impl MobEntity {
             && i64::from(self.living_entity.entity.tick_count.load(Relaxed)) - since < 100;
         if self.panicking.load(Relaxed) || recent {
             let key = self.living_entity.entity.entity_type;
-            if key == &EntityType::GOAT || key == &EntityType::SNIFFER || key == &EntityType::COPPER_GOLEM {
-                let mut memories = brain_nbt.get_compound("memories").cloned().unwrap_or_default();
+            if key == &EntityType::GOAT
+                || key == &EntityType::SNIFFER
+                || key == &EntityType::COPPER_GOLEM
+            {
+                let mut memories = brain_nbt
+                    .get_compound("memories")
+                    .cloned()
+                    .unwrap_or_default();
                 let mut value = NbtCompound::new();
                 value.put_bool("value", true);
                 memories.put_compound("minecraft:is_panicking", value);
@@ -819,7 +827,10 @@ impl MobEntity {
         }
         let danger = mob.danger_memory_ticks();
         if danger > 0 {
-            let mut memories = brain_nbt.get_compound("memories").cloned().unwrap_or_default();
+            let mut memories = brain_nbt
+                .get_compound("memories")
+                .cloned()
+                .unwrap_or_default();
             let mut value = NbtCompound::new();
             value.put_bool("value", true);
             value.put_long("ttl", i64::from(danger));
@@ -1158,11 +1169,9 @@ impl MobEntity {
     /// Brightness at the mob's eye (sky and block light) reaches daylight.
     pub fn is_in_daylight(&self) -> bool {
         let entity = &self.living_entity.entity;
-        entity
-            .world
-            .load()
-            .get_light_level_dependent_magic_value(&pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos()))
-            >= DAYLIGHT_BRIGHTNESS
+        entity.world.load().get_light_level_dependent_magic_value(
+            &pumpkin_util::math::position::BlockPos::floored_v(entity.get_eye_pos()),
+        ) >= DAYLIGHT_BRIGHTNESS
     }
 
     pub fn mob_interact(
@@ -1566,6 +1575,10 @@ impl MobEntity {
 
 /// The random source of a mob's goals ([`Mob::get_random`]): the thread's generator, or in tests a generator seeded with
 /// [`seed_mob_random_for_test`] so that a goal's random draws repeat.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the seeded generator is only used in tests"
+)]
 pub enum MobRng {
     Thread(rand::rngs::ThreadRng),
     Seeded(rand::rngs::StdRng),
@@ -1925,7 +1938,9 @@ pub trait Mob: EntityBase + Send + Sync {
         let data = &self.get_mob_entity().living_entity.entity.synched_data;
         let entity_type = self.get_mob_entity().living_entity.entity.entity_type.id;
         self.mob_metadata().and_then(|m| {
-            m.to_java_spawn_metadata_skipping(version, entity_type, |tracked| data.contains(tracked))
+            m.to_java_spawn_metadata_skipping(version, entity_type, |tracked| {
+                data.contains(tracked)
+            })
         })
     }
 
@@ -2052,7 +2067,7 @@ pub trait Mob: EntityBase + Send + Sync {
                 },
                 // vanilla `PlayerShearedEquipmentTrigger`: the sheared `item` and the sheared `entity`
                 crate::entity::player::advancement::context::TriggerContext::complete()
-                    .item("item", sheared_stack.clone())
+                    .item("item", sheared_stack)
                     .entity_by_id("entity", &world, entity.entity_id),
             );
         }
@@ -2194,7 +2209,11 @@ pub trait Mob: EntityBase + Send + Sync {
     /// Vanilla `LivingEntity.travelRidden` for a mount whose player rider steers it through the server-side
     /// input (item-steered pig and strider, happy ghast): the server ticks the mount's rotation and travels it.
     /// Returns false for mounts whose movement is client authoritative (horse family, D2): their velocity is zeroed.
-    fn server_ridden_travel(&self, _caller: &dyn EntityBase, _rider: &crate::entity::player::Player) -> bool {
+    fn server_ridden_travel(
+        &self,
+        _caller: &dyn EntityBase,
+        _rider: &crate::entity::player::Player,
+    ) -> bool {
         false
     }
 
@@ -2358,10 +2377,14 @@ pub trait Mob: EntityBase + Send + Sync {
     fn do_hurt_target(&self, target: &dyn EntityBase) -> bool {
         // the damage source's attacker must be the full mob (`get_mob()` is Some), not the bare `Entity`
         let entity = self.get_entity();
-        match entity.world.load().get_entity_by_id(entity.entity_id) {
-            Some(full) => self.get_mob_entity().try_attack(full.as_ref(), target),
-            None => self.get_mob_entity().try_attack(entity, target),
-        }
+        entity
+            .world
+            .load()
+            .get_entity_by_id(entity.entity_id)
+            .map_or_else(
+                || self.get_mob_entity().try_attack(entity, target),
+                |full| self.get_mob_entity().try_attack(full.as_ref(), target),
+            )
     }
 
     fn do_push(&self, _entity: &Arc<dyn EntityBase>) {}
@@ -3247,7 +3270,10 @@ impl<T: Mob + Send + 'static> EntityBase for T {
             return custom;
         }
         self.mob_type_name().unwrap_or_else(|| {
-            let key = format!("entity.minecraft.{}", self.get_entity().entity_type.resource_name);
+            let key = format!(
+                "entity.minecraft.{}",
+                self.get_entity().entity_type.resource_name
+            );
             pumpkin_util::text::TextComponent::translate_cross(key.clone(), key, [])
         })
     }

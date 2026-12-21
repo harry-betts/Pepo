@@ -174,7 +174,7 @@ fn case(t: &[&str]) -> String {
         "height" => {
             let p = height_provider(&serde_json::from_str(t[7]).unwrap());
             let mut r = rng(t[1], t[2].parse().unwrap());
-            let (min_y, h, sea_level): (i8, u16, i32) = (
+            let (min_y, h, sea_level): (i16, u16, i32) = (
                 t[4].parse().unwrap(),
                 t[5].parse().unwrap(),
                 t[6].parse().unwrap(),
@@ -189,7 +189,7 @@ fn case(t: &[&str]) -> String {
         "structure_height" => {
             let p = structure_height_provider(&serde_json::from_str(t[7]).unwrap());
             let mut r = rng(t[1], t[2].parse().unwrap());
-            let (min_y, h, sea_level): (i8, u16, i32) = (
+            let (min_y, h, sea_level): (i16, u16, i32) = (
                 t[4].parse().unwrap(),
                 t[5].parse().unwrap(),
                 t[6].parse().unwrap(),
@@ -205,7 +205,7 @@ fn case(t: &[&str]) -> String {
             let p1 = structure_height_provider(&serde_json::from_str(t[7]).unwrap());
             let p2 = structure_height_provider(&serde_json::from_str(t[8]).unwrap());
             let mut r = rng(t[1], t[2].parse().unwrap());
-            let (min_y, h, sea_level): (i8, u16, i32) = (
+            let (min_y, h, sea_level): (i16, u16, i32) = (
                 t[4].parse().unwrap(),
                 t[5].parse().unwrap(),
                 t[6].parse().unwrap(),
@@ -220,7 +220,7 @@ fn case(t: &[&str]) -> String {
             let p1 = height_provider(&serde_json::from_str(t[7]).unwrap());
             let p2 = height_provider(&serde_json::from_str(t[8]).unwrap());
             let mut r = rng(t[1], t[2].parse().unwrap());
-            let (min_y, h, sea_level): (i8, u16, i32) = (
+            let (min_y, h, sea_level): (i16, u16, i32) = (
                 t[4].parse().unwrap(),
                 t[5].parse().unwrap(),
                 t[6].parse().unwrap(),
@@ -235,7 +235,7 @@ fn case(t: &[&str]) -> String {
             let p1 = carver_height_provider(&serde_json::from_str(t[7]).unwrap());
             let p2 = carver_height_provider(&serde_json::from_str(t[8]).unwrap());
             let mut r = rng(t[1], t[2].parse().unwrap());
-            let (min_y, h, sea_level): (i8, u16, i32) = (
+            let (min_y, h, sea_level): (i16, u16, i32) = (
                 t[4].parse().unwrap(),
                 t[5].parse().unwrap(),
                 t[6].parse().unwrap(),
@@ -254,7 +254,7 @@ fn case(t: &[&str]) -> String {
         "carver_height" => {
             let p = carver_height_provider(&serde_json::from_str(t[7]).unwrap());
             let mut r = rng(t[1], t[2].parse().unwrap());
-            let (min_y, h, sea_level): (i8, u16, i32) = (
+            let (min_y, h, sea_level): (i16, u16, i32) = (
                 t[4].parse().unwrap(),
                 t[5].parse().unwrap(),
                 t[6].parse().unwrap(),

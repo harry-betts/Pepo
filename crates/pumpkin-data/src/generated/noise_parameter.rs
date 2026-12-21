@@ -1,4 +1,11 @@
 /* This file is generated. Do not edit manually. */
+#[doc = r" How the octaves of a noise are scaled when it is not the parity form its octaves imply."]
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum NoiseNormalization {
+    Enabled,
+    Disabled,
+    Legacy,
+}
 pub struct DoublePerlinNoiseParameters {
     pub id: usize,
     pub first_octave: i32,
@@ -6,6 +13,8 @@ pub struct DoublePerlinNoiseParameters {
     pub lo: u64,
     pub hi: u64,
     pub string_hash: i32,
+    #[doc = r" `(base_amplitude, normalize)` of a data pack noise; `None` for the generated (vanilla) ones."]
+    pub shape: Option<(f64, NoiseNormalization)>,
 }
 impl DoublePerlinNoiseParameters {
     pub const COUNT: usize = 65usize;
@@ -24,6 +33,7 @@ impl DoublePerlinNoiseParameters {
             lo,
             hi,
             string_hash,
+            shape: None,
         }
     }
     pub fn id_to_parameters(id: &str) -> Option<&'static DoublePerlinNoiseParameters> {

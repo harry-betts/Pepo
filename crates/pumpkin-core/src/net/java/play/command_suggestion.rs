@@ -18,7 +18,7 @@ impl JavaClient {
         let last_word_start = cmd
             .char_indices()
             .rfind(|(_, c)| c.is_whitespace())
-            .map_or(-1_isize, |(i, _)| i as isize);
+            .map_or(-1isize, |(i, _)| i as isize);
 
         let mut suggestions = server
             .command_dispatcher

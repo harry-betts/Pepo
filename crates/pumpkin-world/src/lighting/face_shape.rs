@@ -1,6 +1,8 @@
-//! Face occlusion for blocks that use their shape for light occlusion (slabs, stairs, farmland, snow layers, ...),
-//! mirroring vanilla `Shapes.mergedFaceOccludes` without a per-state table: the face of the outline shape is rasterised
-//! on the fly into a 16x16 bit grid. It only runs when one of the two blocks uses its shape, which is rare.
+//! Face occlusion for blocks that use their shape for light occlusion (slabs, stairs, farmland, snow layers, ...), mirroring vanilla `Shapes.mergedFaceOccludes` without a per-state table.
+//!
+//! The face of the outline shape is rasterised on the fly into a 16x16 bit grid.
+//!
+//! It only runs when one of the two blocks uses its shape, which is rare.
 
 use pumpkin_data::block_properties::COLLISION_SHAPES;
 use pumpkin_data::{BlockDirection, BlockState};
@@ -14,7 +16,7 @@ type Face = [u16; GRID];
 
 /// Min/max of a box along `axis` (0 = x, 1 = y, 2 = z) and the extents along the two other axes.
 #[inline]
-fn extents(
+const fn extents(
     b: &pumpkin_util::math::boundingbox::BoundingBox,
     axis: usize,
 ) -> ([f64; 2], [f64; 2], [f64; 2]) {
@@ -76,9 +78,11 @@ fn face(state: &BlockState, axis: usize, hi: bool) -> Face {
     out
 }
 
-/// Vanilla `Shapes.mergedFaceOccludes(from shape, to shape, dir)` for the occlusion shapes of two block states
-/// (`LightEngine.getLightDampeningInto` returns 16 when this is true): the faces the two blocks show to each other
-/// together cover the whole cell face. A block that does not use its shape contributes an empty face.
+/// Vanilla `Shapes.mergedFaceOccludes(from shape, to shape, dir)` for the occlusion shapes of two block states (`LightEngine.getLightDampeningInto` returns 16 when this is true).
+///
+/// The faces the two blocks show to each other together cover the whole cell face.
+///
+/// A block that does not use its shape contributes an empty face.
 #[must_use]
 pub fn merged_face_occludes(from: &BlockState, to: &BlockState, dir: BlockDirection) -> bool {
     let from_uses = LightEngine::uses_shape_for_light_occlusion(from);

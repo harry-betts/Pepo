@@ -538,6 +538,10 @@ impl Generator<'_, '_> {
         }
         true
     }
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn create(
         &mut self,
         candidate: &Candidate<'_>,
@@ -602,7 +606,11 @@ impl Generator<'_, '_> {
                 }
             }
             // Other dynamic drops emit nothing without a block-registered callback.
-            Kind::Dynamic(_) => {}
+            Kind::Dynamic(_)
+            | Kind::Empty
+            | Kind::Alternatives(_)
+            | Kind::Group(_)
+            | Kind::Sequence(_) => {}
             Kind::Tag(name, _) => {
                 for name in Item::get_tag_values(name).unwrap_or_default() {
                     if let Some(item) =
@@ -645,7 +653,6 @@ impl Generator<'_, '_> {
                     self.emit(stack, functions, output);
                 }
             }
-            Kind::Empty | Kind::Alternatives(_) | Kind::Group(_) | Kind::Sequence(_) => {}
         }
     }
     fn emit(&mut self, mut stack: Stack, functions: &[Functions<'_>], output: &mut Vec<Stack>) {

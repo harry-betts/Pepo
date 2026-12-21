@@ -29,7 +29,7 @@ pub fn player_destroy_speed(
     }
     if let Some(amp) = fatigue_amplifier {
         // Vanilla uses Math.pow(0.3, amplifier + 1).
-        speed *= 0.3_f64.powf(f64::from(amp.wrapping_add(1))) as f32;
+        speed *= 0.3f64.powf(f64::from(amp.wrapping_add(1))) as f32;
     }
     speed *= block_break_speed as f32;
     if let Some(submerged) = submerged_mining_speed {

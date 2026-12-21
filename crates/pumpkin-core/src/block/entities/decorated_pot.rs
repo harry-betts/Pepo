@@ -24,14 +24,23 @@ fn sherds_from_tag(tag: &NbtTag) -> Option<Vec<NbtTag>> {
             .collect(),
         NbtTag::List(list) => list
             .iter()
-            .map(|t| t.extract_string().map(ToString::to_string).unwrap_or_default())
+            .map(|t| {
+                t.extract_string()
+                    .map(ToString::to_string)
+                    .unwrap_or_default()
+            })
             .collect(),
         _ => return None,
     };
     if sides.iter().all(String::is_empty) {
         return None;
     }
-    Some(sides.into_iter().map(|s| NbtTag::String(s.into())).collect())
+    Some(
+        sides
+            .into_iter()
+            .map(|s| NbtTag::String(s.into()))
+            .collect(),
+    )
 }
 
 /// Writes the vanilla 26.x `sherds` object (`{back:{id:..},left:{id:..},..}`, absent sides omitted).

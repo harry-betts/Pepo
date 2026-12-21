@@ -42,7 +42,8 @@ impl ItemBasedSteering {
             self.boosting.store(true, Ordering::Relaxed);
             self.boost_time.store(0, Ordering::Relaxed);
             let random_range = Self::MAX_BOOST_TIME - Self::MIN_BOOST_TIME + 1;
-            let random_time = (rand::random::<u32>() % random_range as u32) as i32 + Self::MIN_BOOST_TIME;
+            let random_time =
+                (rand::random::<u32>() % random_range as u32) as i32 + Self::MIN_BOOST_TIME;
             self.boost_time_total.store(random_time, Ordering::Relaxed);
             true
         }
@@ -106,9 +107,14 @@ impl ItemBasedSteering {
     }
 }
 
-/// Vanilla `Pig.tickRidden` / `Strider.tickRidden`: a mount steered by its player rider takes the rider's yaw and half of the rider's pitch
-/// (`setRot(player.getYRot(), player.getXRot() * 0.5F)`, then the previous, body and head yaw follow).
-pub fn adopt_rider_rotation(entity: &crate::entity::Entity, rider: Option<std::sync::Arc<dyn crate::entity::EntityBase>>) {
+/// Vanilla `Pig.tickRidden` / `Strider.tickRidden`.
+///
+/// A mount steered by its player rider takes the rider's yaw and half of the rider's pitch (`setRot(player.getYRot(), player.getXRot() * 0.5F)`, then the previous, body and head yaw follow).
+///
+pub fn adopt_rider_rotation(
+    entity: &crate::entity::Entity,
+    rider: Option<std::sync::Arc<dyn crate::entity::EntityBase>>,
+) {
     let Some(rider) = rider else {
         return;
     };

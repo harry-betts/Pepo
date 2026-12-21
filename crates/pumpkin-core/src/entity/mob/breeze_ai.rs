@@ -156,12 +156,11 @@ fn set_pose(tick: &BrainTick<'_>, pose: EntityPose) {
 /// `Breeze.getFiringYPosition`: feet + height / 2 + 0.3 (as a float constant).
 fn firing_y(tick: &BrainTick<'_>) -> f64 {
     let entity = tick.mob.get_entity();
-    entity.pos.load().y
-        + f64::from(entity.entity_dimension.load().height / 2.0)
-        + f64::from(0.3_f32)
+    entity.pos.load().y + f64::from(entity.entity_dimension.load().height / 2.0) + f64::from(0.3f32)
 }
 
 /// `Entity.lookAt(EYES, pos)`.
+#[expect(clippy::imprecise_flops, reason = "the rounding must match vanilla's")]
 fn look_at_from_eyes(tick: &BrainTick<'_>, target: Vector3<f64>) {
     let entity = tick.mob.get_entity();
     let delta = target - entity.get_eye_pos();
@@ -216,7 +215,8 @@ fn random_point_in_middle_circle(tick: &BrainTick<'_>, target: &dyn EntityBase) 
     let to_target = target.get_entity().pos.load() - breeze_pos;
     let alpha: f64 = tick.mob.get_random().random();
     let distance = to_target.length()
-        - (JUMP_CIRCLE_MIDDLE_RADIUS + alpha * (JUMP_CIRCLE_INNER_RADIUS - JUMP_CIRCLE_MIDDLE_RADIUS));
+        - (JUMP_CIRCLE_MIDDLE_RADIUS
+            + alpha * (JUMP_CIRCLE_INNER_RADIUS - JUMP_CIRCLE_MIDDLE_RADIUS));
     breeze_pos + to_target.normalize() * distance
 }
 
@@ -262,7 +262,7 @@ fn at_bottom_center_of(pos: &BlockPos) -> Vector3<f64> {
     )
 }
 
-fn containing(pos: Vector3<f64>) -> BlockPos {
+const fn containing(pos: Vector3<f64>) -> BlockPos {
     BlockPos::new(
         pos.x.floor() as i32,
         pos.y.floor() as i32,
@@ -359,7 +359,11 @@ impl Shoot {
         let target_entity = target.get_entity();
         let target_pos = target_entity.pos.load();
         // `target.getY(passenger ? 0.8 : 0.3)`.
-        let fraction = if target_entity.has_vehicle() { 0.8 } else { 0.3 };
+        let fraction = if target_entity.has_vehicle() {
+            0.8
+        } else {
+            0.3
+        };
         let target_y =
             target_pos.y + f64::from(target_entity.entity_dimension.load().height) * fraction;
         // `Projectile.spawnProjectileUsingShoot(.., 0.7F, 5 - difficulty * 4)`.
@@ -369,12 +373,9 @@ impl Shoot {
             pumpkin_util::Difficulty::Normal => 2,
             pumpkin_util::Difficulty::Hard => 3,
         };
-        let uncertainty = f64::from((5 - difficulty_id * 4_i32).abs());
-        let wind_entity = crate::entity::Entity::new(
-            tick.world.clone(),
-            spawn,
-            &EntityType::BREEZE_WIND_CHARGE,
-        );
+        let uncertainty = f64::from((5 - difficulty_id * 4i32).abs());
+        let wind_entity =
+            crate::entity::Entity::new(tick.world.clone(), spawn, &EntityType::BREEZE_WIND_CHARGE);
         let thrown = ThrownItemEntity::new(wind_entity, entity, WIND_CHARGE_GRAVITY);
         thrown.entity.set_pos(spawn);
         thrown.set_velocity(
@@ -438,11 +439,8 @@ impl Behavior for Shoot {
         if attack_target(tick).is_some() {
             set_pose(tick, EntityPose::Shooting);
         }
-        tick.state.set_with_expiry(
-            types::BREEZE_SHOOT_CHARGING,
-            (),
-            SHOOT_INITIAL_DELAY_TICKS,
-        );
+        tick.state
+            .set_with_expiry(types::BREEZE_SHOOT_CHARGING, (), SHOOT_INITIAL_DELAY_TICKS);
         let pos = tick.mob.get_entity().pos.load();
         tick.world.play_sound_fine(
             Sound::EntityBreezeInhale,
@@ -467,7 +465,9 @@ impl Behavior for Shoot {
             return;
         };
         look_at_from_eyes(tick, target.get_entity().pos.load());
-        if tick.state.has_memory_value(types::BREEZE_SHOOT_CHARGING.id())
+        if tick
+            .state
+            .has_memory_value(types::BREEZE_SHOOT_CHARGING.id())
             || tick
                 .state
                 .has_memory_value(types::BREEZE_SHOOT_RECOVERING.id())
@@ -506,9 +506,7 @@ impl Behavior for ShootWhenStuck {
     fn check_extra_start_conditions(&mut self, tick: &mut BrainTick<'_>) -> bool {
         let entity = tick.mob.get_entity();
         let living = &tick.mob.get_mob_entity().living_entity;
-        entity.has_vehicle()
-            || entity.is_in_water()
-            || living.has_effect(&StatusEffect::LEVITATION)
+        entity.has_vehicle() || entity.is_in_water() || living.has_effect(&StatusEffect::LEVITATION)
     }
 
     fn can_still_use(&mut self, _tick: &mut BrainTick<'_>) -> bool {
@@ -546,6 +544,10 @@ impl Behavior for Slide {
             && pose(tick) == EntityPose::Standing
     }
 
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn start(&mut self, tick: &mut BrainTick<'_>) {
         let Some(target) = attack_target(tick) else {
             return;
@@ -722,7 +724,9 @@ impl LongJump {
     }
 
     fn is_finished_inhaling(tick: &BrainTick<'_>) -> bool {
-        !tick.state.has_memory_value(types::BREEZE_JUMP_INHALING.id())
+        !tick
+            .state
+            .has_memory_value(types::BREEZE_JUMP_INHALING.id())
             && pose(tick) == EntityPose::Inhaling
     }
 
@@ -730,7 +734,9 @@ impl LongJump {
         let jumping = pose(tick) == EntityPose::LongJumping;
         let on_ground = tick.mob.get_entity().on_ground.load(Relaxed);
         let in_water_not_leaving = tick.mob.get_entity().is_in_water()
-            && !tick.state.has_memory_value(types::BREEZE_LEAVING_WATER.id());
+            && !tick
+                .state
+                .has_memory_value(types::BREEZE_LEAVING_WATER.id());
         jumping && (on_ground || in_water_not_leaving)
     }
 }
@@ -754,18 +760,28 @@ impl Behavior for LongJump {
 
     fn can_still_use(&mut self, tick: &mut BrainTick<'_>) -> bool {
         pose(tick) != EntityPose::Standing
-            && !tick.state.has_memory_value(types::BREEZE_JUMP_COOLDOWN.id())
+            && !tick
+                .state
+                .has_memory_value(types::BREEZE_JUMP_COOLDOWN.id())
     }
 
     fn start(&mut self, tick: &mut BrainTick<'_>) {
-        if !tick.state.has_memory_value(types::BREEZE_JUMP_INHALING.id()) {
+        if !tick
+            .state
+            .has_memory_value(types::BREEZE_JUMP_INHALING.id())
+        {
             tick.state
                 .set_with_expiry(types::BREEZE_JUMP_INHALING, (), INHALING_DURATION_TICKS);
         }
         set_pose(tick, EntityPose::Inhaling);
         let pos = tick.mob.get_entity().pos.load();
-        tick.world
-            .play_sound_fine(Sound::EntityBreezeCharge, SoundCategory::Hostile, &pos, 1.0, 1.0);
+        tick.world.play_sound_fine(
+            Sound::EntityBreezeCharge,
+            SoundCategory::Hostile,
+            &pos,
+            1.0,
+            1.0,
+        );
         if let Some(jump_target) = tick.state.get(types::BREEZE_JUMP_TARGET).copied() {
             look_at_from_eyes(tick, at_center_of(&jump_target));
         }

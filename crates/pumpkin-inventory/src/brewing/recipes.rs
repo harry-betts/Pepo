@@ -1,6 +1,8 @@
-//! The brewing recipes in effect: the built-in `BREWING_RECIPES` minus the ones a data pack recipe of the same
-//! identifier replaced (vanilla's recipe registry holds one recipe per id whatever its type), plus the item ids
-//! the data pack brewing recipes accept (for the stand's slot validity).
+//! The brewing recipes in effect.
+//!
+//! The built-in `BREWING_RECIPES` minus the ones a data pack recipe of the same identifier replaced (vanilla's recipe
+//! registry holds one recipe per id whatever its type), plus the item ids the data pack brewing recipes accept (for the
+//! stand's slot validity).
 //!
 //! While no data pack recipe exists the cost is one relaxed atomic load.
 

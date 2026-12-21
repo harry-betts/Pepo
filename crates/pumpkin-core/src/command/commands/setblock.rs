@@ -39,6 +39,10 @@ enum Mode {
 struct SetBlockExecutor(Mode);
 
 impl CommandExecutor for SetBlockExecutor {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let input = BlockStateArgumentType::get(context, "block")?;
         let input_state_id = input.state_id;
@@ -73,7 +77,7 @@ impl CommandExecutor for SetBlockExecutor {
                 let in_props = in_props.to_props();
                 for i in 0..props.len().min(64) {
                     if input.defined_mask & (1u64 << i) != 0 {
-                        props[i] = in_props[i].clone();
+                        props[i] = in_props[i];
                     }
                 }
                 input.block.from_properties(&props).to_state_id(input.block)
@@ -107,7 +111,7 @@ impl CommandExecutor for SetBlockExecutor {
                 nbt
             });
             if let Some(tag) = &input.nbt {
-                apply_block_entity_nbt(&world, &pos, tag);
+                apply_block_entity_nbt(world, &pos, tag);
             }
             let after = world.get_block_entity(&pos).map(|be| {
                 let mut nbt = NbtCompound::new();
@@ -125,99 +129,103 @@ impl CommandExecutor for SetBlockExecutor {
             true
         } else {
             match mode {
-            Mode::Destroy => {
-                // vanilla `destroyBlock` leaves the fluid's legacy block behind (a liquid block stays as it is), and
-                // placing the state that is then already there fails
-                let old_block = Block::from_state_id(world.get_block_state_id(&pos));
-                if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
-                    // vanilla `destroyBlock(pos, true)`: drops the loot and runs the block entity side effects
-                    if world
-                        .break_block(&pos, None, BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE)
-                        .is_some()
-                    {
-                        // vanilla `Level.destroyBlock`: BLOCK_DESTROY at the block centre, no source entity
-                        world.emit_game_event_affecting_block(
-                            pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
-                            pos.to_centered_f64(),
-                            &crate::world::game_event::GameEventContext {
-                                source_entity: None,
-                            },
-                            old_block,
-                        );
+                Mode::Destroy => {
+                    // vanilla `destroyBlock` leaves the fluid's legacy block behind (a liquid block stays as it is), and
+                    // placing the state that is then already there fails
+                    let old_block = Block::from_state_id(world.get_block_state_id(&pos));
+                    if old_block.id != Block::WATER.id && old_block.id != Block::LAVA.id {
+                        // vanilla `destroyBlock(pos, true)`: drops the loot and runs the block entity side effects
+                        if world
+                            .break_block(
+                                &pos,
+                                None,
+                                BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                            )
+                            .is_some()
+                        {
+                            // vanilla `Level.destroyBlock`: BLOCK_DESTROY at the block centre, no source entity
+                            world.emit_game_event_affecting_block(
+                                pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
+                                pos.to_centered_f64(),
+                                &crate::world::game_event::GameEventContext {
+                                    source_entity: None,
+                                },
+                                old_block,
+                            );
+                        }
                     }
-                }
-                // vanilla: placing is skipped (and the command succeeds) when the target is air and the cell is air
-                // after `destroyBlock`; otherwise `BlockInput.place` fails on the state that is already there
-                if pumpkin_data::BlockState::from_id(block_state_id).is_air()
-                    && world.get_block_state(&pos).is_air()
-                {
-                    return {
-                        context.source.send_feedback(
-                            TextComponent::translate_cross(
-                                pumpkin_data::translation::java::COMMANDS_SETBLOCK_SUCCESS,
-                                pumpkin_data::translation::bedrock::COMMANDS_SETBLOCK_SUCCESS,
-                                [
-                                    TextComponent::text(pos.0.x.to_string()),
-                                    TextComponent::text(pos.0.y.to_string()),
-                                    TextComponent::text(pos.0.z.to_string()),
-                                ],
-                            ),
-                            true,
-                        );
-                        Ok(1)
-                    };
-                }
-                if world.get_block_state_id(&pos) == block_state_id {
-                    return Err(ERROR_FAILED.create_without_context());
-                }
-                world.set_block_state(
-                    &pos,
-                    block_state_id,
-                    BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
-                );
-                true
-            }
-            Mode::Replace => {
-                // vanilla places with `UPDATE_CLIENTS | UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS`: the replaced block entity
-                // does not drop its contents (jukebox record, container items)
-                // vanilla `SetBlockCommand` passes flag 2 only (no neighbour / shape update) and then calls
-                // `updateNeighboursOnBlockSet`; a lone door / bed / tall plant half does not create its partner
-                // (that is `setPlacedBy` of the item), which Pumpkin's `placed` callback does
-                let new_block = Block::from_state_id(block_state_id);
-                let old_state_id = world.get_block_state_id(&pos);
-                world.set_block_state(
-                    &pos,
-                    block_state_id,
-                    BlockFlags::NOTIFY_LISTENERS
-                        | BlockFlags::FORCE_STATE
-                        | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
-                        | if creates_partner_on_placed(new_block) {
-                            BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
-                        } else {
-                            BlockFlags::empty()
-                        },
-                );
-                world.update_neighbours_on_block_set(&pos, old_state_id);
-                true
-            }
-            Mode::Keep => {
-                let old_state = world.get_block_state(&pos);
-                if old_state.is_air() {
+                    // vanilla: placing is skipped (and the command succeeds) when the target is air and the cell is air
+                    // after `destroyBlock`; otherwise `BlockInput.place` fails on the state that is already there
+                    if pumpkin_data::BlockState::from_id(block_state_id).is_air()
+                        && world.get_block_state(&pos).is_air()
+                    {
+                        return {
+                            context.source.send_feedback(
+                                TextComponent::translate_cross(
+                                    pumpkin_data::translation::java::COMMANDS_SETBLOCK_SUCCESS,
+                                    pumpkin_data::translation::bedrock::COMMANDS_SETBLOCK_SUCCESS,
+                                    [
+                                        TextComponent::text(pos.0.x.to_string()),
+                                        TextComponent::text(pos.0.y.to_string()),
+                                        TextComponent::text(pos.0.z.to_string()),
+                                    ],
+                                ),
+                                true,
+                            );
+                            Ok(1)
+                        };
+                    }
+                    if world.get_block_state_id(&pos) == block_state_id {
+                        return Err(ERROR_FAILED.create_without_context());
+                    }
                     world.set_block_state(
                         &pos,
                         block_state_id,
                         BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
                     );
                     true
-                } else {
-                    false
                 }
-            }
-            Mode::Strict => {
-                world.set_block_state(
-                    &pos,
-                    block_state_id,
-                    BlockFlags::NOTIFY_LISTENERS
+                Mode::Replace => {
+                    // vanilla places with `UPDATE_CLIENTS | UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS`: the replaced block entity
+                    // does not drop its contents (jukebox record, container items)
+                    // vanilla `SetBlockCommand` passes flag 2 only (no neighbour / shape update) and then calls
+                    // `updateNeighboursOnBlockSet`; a lone door / bed / tall plant half does not create its partner
+                    // (that is `setPlacedBy` of the item), which Pumpkin's `placed` callback does
+                    let new_block = Block::from_state_id(block_state_id);
+                    let old_state_id = world.get_block_state_id(&pos);
+                    world.set_block_state(
+                        &pos,
+                        block_state_id,
+                        BlockFlags::NOTIFY_LISTENERS
+                            | BlockFlags::FORCE_STATE
+                            | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
+                            | if creates_partner_on_placed(new_block) {
+                                BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
+                            } else {
+                                BlockFlags::empty()
+                            },
+                    );
+                    world.update_neighbours_on_block_set(&pos, old_state_id);
+                    true
+                }
+                Mode::Keep => {
+                    let old_state = world.get_block_state(&pos);
+                    if old_state.is_air() {
+                        world.set_block_state(
+                            &pos,
+                            block_state_id,
+                            BlockFlags::NOTIFY_ALL | BlockFlags::FORCE_STATE,
+                        );
+                        true
+                    } else {
+                        false
+                    }
+                }
+                Mode::Strict => {
+                    world.set_block_state(
+                        &pos,
+                        block_state_id,
+                        BlockFlags::NOTIFY_LISTENERS
                         | BlockFlags::SKIP_BLOCK_ADDED_CALLBACK
                         | BlockFlags::SKIP_BLOCK_ENTITY_REPLACED_CALLBACK
                         // vanilla `SetBlockCommand` strict = `UPDATE_SKIP_ALL_SIDEEFFECTS` (816): includes
@@ -225,16 +233,16 @@ impl CommandExecutor for SetBlockExecutor {
                         | BlockFlags::UPDATE_KNOWN_SHAPE
                         | BlockFlags::SKIP_DROPS
                         | BlockFlags::FORCE_STATE,
-                );
-                true
-            }
+                    );
+                    true
+                }
             }
         };
 
         if success {
             // vanilla `BlockInput.place`: the NBT of the argument is loaded into the block entity that placing created
             if !same_state_nbt && let Some(tag) = &input.nbt {
-                apply_block_entity_nbt(&world, &pos, tag);
+                apply_block_entity_nbt(world, &pos, tag);
             }
             // vanilla sends block changes at the end of the tick (ChunkHolder.broadcastChanges), not per command
             context.source.send_feedback(
@@ -296,7 +304,7 @@ fn apply_block_entity_nbt(
         let was_auto = saved.get_bool("auto") == Some(true);
         for (key, value) in &tag.child_tags {
             if !matches!(&**key, "id" | "x" | "y" | "z") {
-                full.put(&**key, value.clone());
+                full.put(key, value.clone());
             }
         }
         if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {

@@ -51,7 +51,9 @@ impl ProjectileWeaponItem {
             ArrowEntity::new_shot_with_weapon(arrow_entity, shooter, projectile, weapon, pickup);
 
         // the weapon's `damage` and `knockback` effects are applied when the arrow hits (`AbstractArrow.onHitEntity`)
-        arrow.set_pierce_level(EnchantmentHelper::process_projectile_piercing(weapon, projectile, 0));
+        arrow.set_pierce_level(EnchantmentHelper::process_projectile_piercing(
+            weapon, projectile, 0,
+        ));
 
         // Data-driven PROJECTILE_SPAWNED effects (e.g. Flame enchantment -> Ignite effect)
         arrow.apply_on_projectile_spawned(projectile);

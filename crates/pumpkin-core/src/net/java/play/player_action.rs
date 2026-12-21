@@ -114,7 +114,9 @@ impl JavaClient {
                         player.tick_counter.load(Ordering::Relaxed),
                         Ordering::Relaxed,
                     );
-                    player.mining_face.store(player_action.face, Ordering::Relaxed);
+                    player
+                        .mining_face
+                        .store(player_action.face, Ordering::Relaxed);
                     if !state.is_air() {
                         server
                             .block_registry

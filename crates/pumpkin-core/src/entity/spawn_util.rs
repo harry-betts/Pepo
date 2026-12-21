@@ -61,6 +61,7 @@ impl SpawnStrategy {
 }
 
 /// `BlockState.entityCanStandOn(..)`: the collision shape's top face is full.
+#[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
 pub(crate) fn is_face_full_up(state: &BlockState) -> bool {
     if state.is_full_cube() {
         return true;
@@ -74,8 +75,8 @@ pub(crate) fn is_face_full_up(state: &BlockState) -> bool {
     if tops.is_empty() {
         return false;
     }
-    let mut xs = vec![0.0_f64, 1.0];
-    let mut zs = vec![0.0_f64, 1.0];
+    let mut xs = vec![0.0f64, 1.0];
+    let mut zs = vec![0.0f64, 1.0];
     for shape in &tops {
         xs.extend([shape.min.x, shape.max.x]);
         zs.extend([shape.min.z, shape.max.z]);
@@ -90,9 +91,8 @@ pub(crate) fn is_face_full_up(state: &BlockState) -> bool {
             zs.windows(2).all(|z| {
                 z[1] - z[0] < 1.0e-7 || {
                     let cz = (z[0] + z[1]) * 0.5;
-                    tops.iter().any(|s| {
-                        s.min.x <= cx && cx <= s.max.x && s.min.z <= cz && cz <= s.max.z
-                    })
+                    tops.iter()
+                        .any(|s| s.min.x <= cx && cx <= s.max.x && s.min.z <= cz && cz <= s.max.z)
                 }
             })
         }
@@ -125,9 +125,10 @@ pub fn try_spawn_mob<T: Mob + 'static>(
     )
 }
 
-/// `try_spawn_mob` with vanilla's `EntityType.create(.., spawnReason, ..)` step: `finalize` runs on every created mob
-/// before its spawn checks, also on the ones that fail them and are discarded (a warden's agitated sound plays once per
-/// created warden).
+/// `try_spawn_mob` with vanilla's `EntityType.create(, spawnReason, ..)` step.
+///
+/// `finalize` runs on every created mob before its spawn checks, also on the ones that fail them and are discarded (a warden's agitated sound plays once per created warden).
+///
 #[expect(clippy::too_many_arguments)]
 pub fn try_spawn_mob_finalized<T: Mob + 'static>(
     entity_type: &'static EntityType,

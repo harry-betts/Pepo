@@ -6,13 +6,13 @@ use pumpkin_macros::pumpkin_block;
 
 use crate::block::entities::vault::VaultBlockEntity;
 use crate::block::registry::BlockActionResult;
-use pumpkin_data::item_stack::ItemStack;
-use pumpkin_util::math::position::BlockPos;
-use crate::entity::player::Player;
-use crate::world::World;
 use crate::block::{BlockBehaviour, OnPlaceArgs, PlacedArgs, UseWithItemArgs};
 use crate::entity::EntityBase;
+use crate::entity::player::Player;
+use crate::world::World;
 use crate::world::loot::{LootContextParameters, generate_loot_from_handle};
+use pumpkin_data::item_stack::ItemStack;
+use pumpkin_util::math::position::BlockPos;
 
 #[pumpkin_block("minecraft:vault")]
 pub struct VaultBlock;
@@ -55,8 +55,11 @@ impl BlockBehaviour for VaultBlock {
     }
 }
 
-/// The items of a vault loot table (`LootTable.getRandomItems`): with a player the `VAULT` loot context of `resolveItemsToEject`
-/// (origin, luck, this entity, tool), without one the display item context (origin only). `None` when the table is unknown.
+/// The items of a vault loot table (`LootTable.getRandomItems`).
+///
+/// With a player the `VAULT` loot context of `resolveItemsToEject` (origin, luck, this entity, tool), without one the display item context (origin only).
+///
+/// `None` when the table is unknown.
 pub fn vault_item_loot(
     world: &Arc<World>,
     pos: &BlockPos,

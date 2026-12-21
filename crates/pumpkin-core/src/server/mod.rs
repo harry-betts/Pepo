@@ -199,6 +199,26 @@ fn acquire_session_lock(world_path: &std::path::Path) -> Result<std::fs::File, W
     Ok(file)
 }
 
+/// Reads the noise generator documents of the packs a start with this selection loads (the enabled ones and the world
+/// packs not listed yet) and makes the generators created afterwards use them. Vanilla reads worldgen registries only
+/// at startup.
+fn install_pack_worldgen(world_path: &std::path::Path, enabled: &[String], disabled: &[String]) {
+    let datapacks = world_path.join("datapacks");
+    let mut selected = enabled.to_vec();
+    let mut discovered: Vec<String> = fs::read_dir(&datapacks)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| format!("file/{}", entry.file_name().to_string_lossy()))
+        .filter(|name| !selected.contains(name) && !disabled.contains(name))
+        .collect();
+    discovered.sort();
+    selected.append(&mut discovered);
+    let pack = crate::data::datapack::load_worldgen_documents(&datapacks, &selected);
+    pumpkin_world::generation::pack::install((!pack.is_empty()).then_some(pack));
+}
+
 impl Server {
     #[expect(clippy::too_many_lines)]
     pub async fn new(
@@ -225,6 +245,17 @@ impl Server {
 
         let block_registry = super::block::registry::default_registry();
 
+        // a chunk of an unsupported version found later stops the server cleanly, everything else is saved
+        pumpkin_world::datafix::set_stop_handler(crate::stop_server);
+
+        // a world saved by an older version: vanilla's folder layout and saved data files, before anything reads them
+        if let Err(err) = pumpkin_world::datafix::upgrade_world_folder(&world_path) {
+            error!("Failed to upgrade the world folder, nothing else was changed: {err}");
+            std::process::exit(1);
+        }
+
+        // data pack noise generators are read before the generators that use them exist
+        pumpkin_world::generation::pack::install(None);
         let level_info = match AnvilLevelInfo.read_world_info(&world_path) {
             Ok(level_info) => {
                 let dat_path = world_path.join(LEVEL_DAT_FILE_NAME);
@@ -243,12 +274,13 @@ impl Server {
                     basic_config.seed.0 as i64
                 );
                 // vanilla reads these properties only when it creates the world
-                let world_gen_settings = pumpkin_world::world_info::WorldGenSettings::from_properties(
-                    &basic_config.level_type,
-                    &basic_config.generator_settings,
-                    basic_config.seed,
-                );
-                let mut default_data = LevelData::new_world(world_gen_settings, basic_config.seed);
+                let mut world_gen_settings =
+                    pumpkin_world::world_info::WorldGenSettings::from_properties(
+                        &basic_config.level_type,
+                        &basic_config.generator_settings,
+                        basic_config.seed,
+                    );
+                world_gen_settings.generate_structures = basic_config.generate_structures;
                 let split = |list: &str| -> Vec<String> {
                     list.split(',')
                         .map(str::trim)
@@ -256,10 +288,20 @@ impl Server {
                         .map(ToString::to_string)
                         .collect()
                 };
-                default_data.data_packs.enabled = split(&basic_config.initial_enabled_packs);
-                default_data.data_packs.disabled = split(&basic_config.initial_disabled_packs);
+                let enabled = split(&basic_config.initial_enabled_packs);
+                let disabled = split(&basic_config.initial_disabled_packs);
+                // the spawn search of a new world already needs the packs' noise generators
+                install_pack_worldgen(&world_path, &enabled, &disabled);
+                let mut default_data = LevelData::new_world(world_gen_settings, basic_config.seed);
+                default_data.data_packs.enabled = enabled;
+                default_data.data_packs.disabled = disabled;
                 // the vanilla pack is required
-                if !default_data.data_packs.enabled.iter().any(|p| p == "vanilla") {
+                if !default_data
+                    .data_packs
+                    .enabled
+                    .iter()
+                    .any(|p| p == "vanilla")
+                {
                     default_data
                         .data_packs
                         .enabled
@@ -307,6 +349,11 @@ impl Server {
             level_info.difficulty = basic_config.default_difficulty;
         }
 
+        install_pack_worldgen(
+            &world_path,
+            &level_info.data_packs.enabled,
+            &level_info.data_packs.disabled,
+        );
         let seed = level_info.world_gen_settings.seed;
         let level_info = Arc::new(ArcSwap::new(Arc::new(level_info)));
 
@@ -538,18 +585,6 @@ impl Server {
 
         server.worlds.store(Arc::new(worlds_vec));
         server.load_saved_data(&world_path);
-        // Force-loaded chunks restored from `chunk_tickets.dat` keep their entities live without a watching player.
-        for world in server.worlds.load().iter() {
-            let forced: Vec<_> = world
-                .forced_chunks
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .iter()
-                .copied()
-                .collect();
-            world.spawn_forced_entity_chunks(forced);
-        }
-
         info!("All worlds loaded successfully.");
 
         // vanilla `MinecraftServer.configurePackRepository`: new world packs are enabled on every start
@@ -598,6 +633,20 @@ impl Server {
                 .plugin_manager
                 .fire(&server, &mut world_load_event)
                 .await;
+        }
+
+        // Force-loaded chunks restored from `chunk_tickets.dat` keep their entities live without a watching player.
+        // This runs after the data packs are loaded: the entities (items with a pack's enchantments, ...) are parsed
+        // against the packs' registries (before, the restore task raced the pack load and dropped such equipment).
+        for world in server.worlds.load().iter() {
+            let forced: Vec<_> = world
+                .forced_chunks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .copied()
+                .collect();
+            world.spawn_forced_entity_chunks(forced);
         }
 
         let source = crate::command::CommandSender::Console.into_source(&server);
@@ -730,7 +779,7 @@ impl Server {
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 info.day_time = time.time_of_day;
                 info.game_time = time.world_age;
-            }
+            };
             world.with_weather_data(|weather| {
                 info.clear_weather_time = weather.clear_weather_time;
                 info.raining = weather.raining;
@@ -800,6 +849,14 @@ impl Server {
     /// vanilla `MinecraftServer.reloadResources`: loads the `enabled` packs and, when every registry element of them
     /// decodes, makes `enabled` / `disabled` the world's pack selection. On registry errors (logged like vanilla
     /// `RegistryDataLoader`) nothing changes: the old data and selection are kept.
+    #[expect(
+        clippy::result_unit_err,
+        reason = "the error carries nothing: the reload keeps the old data and logs why"
+    )]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature matches its siblings"
+    )]
     pub fn reload_resources(
         &self,
         server: &Arc<Self>,
@@ -848,8 +905,7 @@ impl Server {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .join_sets();
-                let filter =
-                    crate::entity::player::recipe_book::recipe_filter(&known, &highlight);
+                let filter = crate::entity::player::recipe_book::recipe_filter(&known, &highlight);
                 let add_packet = pumpkin_protocol::java::client::play::CRecipeBookAdd::filtered(
                     true,
                     &dynamic_recipes,
@@ -1597,7 +1653,8 @@ impl Server {
 
         self.plugin_manager.tick_loaders(self);
         // vanilla `/schedule` events are keyed by the overworld's game time (`getGameTime()`), not by a server tick counter
-        self.scheduled_functions.tick(self, self.overworld_game_time());
+        self.scheduled_functions
+            .tick(self, self.overworld_game_time());
 
         self.sync_game_time();
 

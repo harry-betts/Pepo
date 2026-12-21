@@ -113,7 +113,13 @@ impl EnchantmentHelper {
                 .get_living_entity()
                 .map(|living| living.held_item(attacker))
         });
-        Self::on_post_attack_with_item_source(victim, weapon.as_ref(), attacker, direct_entity, damage_type);
+        Self::on_post_attack_with_item_source(
+            victim,
+            weapon.as_ref(),
+            attacker,
+            direct_entity,
+            damage_type,
+        );
     }
 
     /// Vanilla `EnchantmentHelper.doPostAttackEffectsWithItemSource`: the victim's equipment effects (Thorns hurts the
@@ -164,7 +170,11 @@ impl EnchantmentHelper {
 
     /// Computes projectile spread angle using the `projectile_spread` effects.
     #[must_use]
-    pub fn process_projectile_spread(weapon: &ItemStack, shooter: &Entity, base_spread: f32) -> f32 {
+    pub fn process_projectile_spread(
+        weapon: &ItemStack,
+        shooter: &Entity,
+        base_spread: f32,
+    ) -> f32 {
         if !weapon.has_enchantments() {
             return base_spread;
         }
@@ -175,7 +185,11 @@ impl EnchantmentHelper {
 
     /// Computes the projectile count using the `projectile_count` effects.
     #[must_use]
-    pub fn process_projectile_count(weapon: &ItemStack, shooter: &Entity, base_count: usize) -> usize {
+    pub fn process_projectile_count(
+        weapon: &ItemStack,
+        shooter: &Entity,
+        base_count: usize,
+    ) -> usize {
         if !weapon.has_enchantments() {
             return base_count;
         }
@@ -192,16 +206,13 @@ impl EnchantmentHelper {
         ammo: &ItemStack,
         base_piercing: u8,
     ) -> u8 {
-        super::engine::process_projectile_piercing(weapon, ammo, None, f32::from(base_piercing)) as u8
+        super::engine::process_projectile_piercing(weapon, ammo, None, f32::from(base_piercing))
+            as u8
     }
 
     /// Computes the ammo use using the `ammo_use` effects (e.g. Infinity: `requirements` match the ammo item).
     #[must_use]
-    pub fn process_ammo_use(
-        weapon: &ItemStack,
-        projectile: &ItemStack,
-        base_ammo: i32,
-    ) -> i32 {
+    pub fn process_ammo_use(weapon: &ItemStack, projectile: &ItemStack, base_ammo: i32) -> i32 {
         super::engine::process_ammo_use(weapon, projectile, None, base_ammo as f32) as i32
     }
 
@@ -239,8 +250,9 @@ impl EnchantmentHelper {
             }
             let pick = candidates[random.next_bounded_i32(candidates.len() as i32) as usize];
             let stack = &mut slots[pick];
-            let modified =
-                (Self::modify_durability_to_repair_from_xp(stack, None, amount as f32) as i32).max(0);
+            let modified = (Self::modify_durability_to_repair_from_xp(stack, None, amount as f32)
+                as i32)
+                .max(0);
             let damage = stack.get_damage();
             let repair = modified.min(damage);
             if repair > 0 {

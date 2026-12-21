@@ -16,11 +16,19 @@ use crate::generation::height_provider::HeightProvider;
 use crate::generation::proto_chunk::GenerationCache;
 use crate::world::WorldPortalExt;
 
-use super::configured_features::{CONFIGURED_FEATURES, ConfiguredFeature};
+use super::configured_features::{ConfiguredFeature, configured_feature};
 
 pub static PLACED_FEATURES: LazyLock<
     HashMap<pumpkin_data::placed_feature::PlacedFeature, PlacedFeature>,
 > = LazyLock::new(build_placed_features);
+
+/// The placed feature `key` stands for: a data pack's, or the built-in one.
+#[must_use]
+pub fn placed_feature(
+    key: pumpkin_data::placed_feature::PlacedFeature,
+) -> Option<&'static PlacedFeature> {
+    crate::generation::pack::content::placed_override(key).or_else(|| PLACED_FEATURES.get(&key))
+}
 
 pub enum PlacedFeatureWrapper {
     Direct(PlacedFeature),
@@ -31,7 +39,7 @@ impl PlacedFeatureWrapper {
     #[must_use]
     pub fn get(&self) -> Option<&PlacedFeature> {
         match self {
-            Self::Named(name) => PLACED_FEATURES.get(name),
+            Self::Named(name) => placed_feature(*name),
             Self::Direct(feature) => Some(feature),
         }
     }
@@ -61,7 +69,7 @@ impl PlacedFeature {
         pos: BlockPos,
     ) -> bool {
         let Some(feature) = (match &self.feature {
-            Feature::Named(name) => CONFIGURED_FEATURES.get(name),
+            Feature::Named(name) => configured_feature(*name),
             Feature::Inlined(feature) => Some(feature.as_ref()),
         }) else {
             return false;
@@ -75,7 +83,7 @@ impl PlacedFeature {
             ConfiguredFeature::Sequence(sequence) => {
                 for wrapper in &sequence.features {
                     let (name, placed) = match wrapper {
-                        PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                        PlacedFeatureWrapper::Named(name) => (*name, placed_feature(*name)),
                         PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
                     };
                     if !placed.is_some_and(|placed| {
@@ -90,7 +98,7 @@ impl PlacedFeature {
                 let mut any = false;
                 for wrapper in &overlay.features {
                     let (name, placed) = match wrapper {
-                        PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                        PlacedFeatureWrapper::Named(name) => (*name, placed_feature(*name)),
                         PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
                     };
                     if let Some(placed) = placed {
@@ -130,7 +138,7 @@ impl PlacedFeature {
         pos: BlockPos,
     ) -> bool {
         let Some(feature) = (match &self.feature {
-            Feature::Named(name) => CONFIGURED_FEATURES.get(name),
+            Feature::Named(name) => configured_feature(*name),
             Feature::Inlined(feature) => Some(feature.as_ref()),
         }) else {
             return false;
@@ -143,7 +151,7 @@ impl PlacedFeature {
         } else if let ConfiguredFeature::Sequence(sequence) = feature {
             for wrapper in &sequence.features {
                 let (name, placed) = match wrapper {
-                    PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                    PlacedFeatureWrapper::Named(name) => (*name, placed_feature(*name)),
                     PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
                 };
                 if !placed.is_some_and(|placed| {
@@ -157,7 +165,7 @@ impl PlacedFeature {
             let mut any = false;
             for wrapper in &overlay.features {
                 let (name, placed) = match wrapper {
-                    PlacedFeatureWrapper::Named(name) => (*name, PLACED_FEATURES.get(name)),
+                    PlacedFeatureWrapper::Named(name) => (*name, placed_feature(*name)),
                     PlacedFeatureWrapper::Direct(direct) => (feature_name, Some(direct)),
                 };
                 if let Some(placed) = placed {
@@ -185,14 +193,14 @@ impl PlacedFeature {
         &self,
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
-        min_y: i8,
+        min_y: i16,
         height: u16,
         feature_name: pumpkin_data::placed_feature::PlacedFeature, // This placed feature
         random: &mut RandomGenerator,
         pos: BlockPos,
     ) -> bool {
         let feature = match &self.feature {
-            Feature::Named(name) => CONFIGURED_FEATURES.get(name),
+            Feature::Named(name) => configured_feature(*name),
             Feature::Inlined(feature) => Some(feature.as_ref()),
         };
 
@@ -285,7 +293,7 @@ pub enum PlacementModifier {
     Offset(OffsetPlacementModifier),
     FixedPlacement(Vec<BlockPos>),
     Cuboid(CuboidPlacementModifier),
-    RandomlySelected(Vec<PlacementModifier>),
+    RandomlySelected(Vec<Self>),
 }
 
 impl PlacementModifier {
@@ -294,7 +302,7 @@ impl PlacementModifier {
         &self,
         chunk: &T,
         block_registry: &dyn WorldPortalExt,
-        min_y: i8,
+        min_y: i16,
         height: u16,
         sea_level: i32,
         feature: pumpkin_data::placed_feature::PlacedFeature,
@@ -479,7 +487,7 @@ impl CuboidPlacementModifier {
                     let edge_y = y == 0 || y == height - 1;
                     let edge_z = z == 0 || z == depth - 1;
                     if !self.include_edges
-                        && ((edge_x && edge_y) || (edge_z && edge_y) || (edge_x && edge_z))
+                        && (!(!edge_y || !edge_x && !edge_z) || (edge_x && edge_z))
                     {
                         continue;
                     }
@@ -536,9 +544,9 @@ impl CountOnEveryLayerPlacementModifier {
             bl = false;
             // Vanilla re-samples the count for every loop condition check (matters for
             // non-constant providers: each check consumes RNG).
-            let mut _j = 0;
-            while _j < self.count.get(random) {
-                _j += 1;
+            let mut j = 0;
+            while j < self.count.get(random) {
+                j += 1;
                 let x = random.next_bounded_i32(16) + pos.0.x;
                 let z = random.next_bounded_i32(16) + pos.0.z;
                 let y = chunk.top_motion_blocking_block_height_exclusive(x, z);
@@ -732,7 +740,7 @@ pub struct HeightRangePlacementModifier {
 impl HeightRangePlacementModifier {
     pub fn get_positions(
         &self,
-        min_y: i8,
+        min_y: i16,
         height: u16,
         sea_level: i32,
         random: &mut RandomGenerator,
@@ -752,7 +760,7 @@ impl HeightmapPlacementModifier {
     pub fn get_positions<T: GenerationCache>(
         &self,
         chunk: &T,
-        min_y: i8,
+        min_y: i16,
         _height: u16,
         _random: &mut RandomGenerator,
         pos: BlockPos,
@@ -825,7 +833,7 @@ impl crate::generation::height_limit::HeightLimitView for DynGenerationCache<'_>
     fn height(&self) -> u16 {
         self.0.height()
     }
-    fn bottom_y(&self) -> i8 {
+    fn bottom_y(&self) -> i16 {
         self.0.bottom_y()
     }
 }
@@ -843,7 +851,10 @@ impl crate::world::BlockAccessor for DynGenerationCache<'_> {
     fn get_block_and_state(
         &self,
         position: &BlockPos,
-    ) -> (&'static pumpkin_data::Block, &'static pumpkin_data::BlockState) {
+    ) -> (
+        &'static pumpkin_data::Block,
+        &'static pumpkin_data::BlockState,
+    ) {
         crate::world::BlockAccessor::get_block_and_state(self.0, position)
     }
     fn worldgen_without_skylight(&self) -> bool {
@@ -896,7 +907,8 @@ impl GenerationCache for DynGenerationCache<'_> {
         self.0.top_motion_blocking_block_height_exclusive(x, z)
     }
     fn top_motion_blocking_block_no_leaves_height_exclusive(&self, x: i32, z: i32) -> i32 {
-        self.0.top_motion_blocking_block_no_leaves_height_exclusive(x, z)
+        self.0
+            .top_motion_blocking_block_no_leaves_height_exclusive(x, z)
     }
     fn get_top_y(&self, heightmap: &HeightMap, x: i32, z: i32) -> i32 {
         self.0.get_top_y(heightmap, x, z)
@@ -916,7 +928,12 @@ impl GenerationCache for DynGenerationCache<'_> {
     fn is_air(&self, local_pos: &Vector3<i32>) -> bool {
         self.0.is_air(local_pos)
     }
-    fn get_biome_for_terrain_gen(&self, x: i32, y: i32, z: i32) -> &'static pumpkin_data::chunk::Biome {
+    fn get_biome_for_terrain_gen(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+    ) -> &'static pumpkin_data::chunk::Biome {
         self.0.get_biome_for_terrain_gen(x, y, z)
     }
     fn get_blending_data(

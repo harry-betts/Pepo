@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex};
 
 use pumpkin_data::Block;
 use pumpkin_data::effect::StatusEffect;
-use pumpkin_data::sound::{Sound, SoundCategory};
-use pumpkin_world::chunk::ChunkHeightmapType;
 use pumpkin_data::item_stack::ItemStack;
+use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
+use pumpkin_world::chunk::ChunkHeightmapType;
 
 use crate::block::entities::BlockEntity;
 use crate::world::World;
@@ -39,12 +39,32 @@ fn beam_color(block: &Block) -> Option<i32> {
     if block.id == Block::BEACON.id {
         return Some(0);
     }
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the helper sits next to its only use"
+    )]
     const COLORS: [&str; 16] = [
-        "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
-        "green", "red", "black",
+        "white",
+        "orange",
+        "magenta",
+        "light_blue",
+        "yellow",
+        "lime",
+        "pink",
+        "gray",
+        "light_gray",
+        "cyan",
+        "purple",
+        "blue",
+        "brown",
+        "green",
+        "red",
+        "black",
     ];
     let name = block.name;
-    let rest = name.strip_suffix("_stained_glass").or_else(|| name.strip_suffix("_stained_glass_pane"))?;
+    let rest = name
+        .strip_suffix("_stained_glass")
+        .or_else(|| name.strip_suffix("_stained_glass_pane"))?;
     COLORS.iter().position(|c| *c == rest).map(|i| i as i32)
 }
 
@@ -344,6 +364,15 @@ impl BlockEntity for BeaconBlockEntity {
 
     /// Vanilla `BeaconBlockEntity.tick`: the beam scan (10 blocks per tick, `lastCheckY`), the 80 tick effect pass (only with a
     /// beam: `beamSections` not empty), the activation / deactivation sounds and the construct beacon trigger.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
+    #[expect(clippy::manual_midpoint, reason = "the rounding must match vanilla's")]
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn tick(&self, world: &Arc<World>) {
         let p = self.position.0;
         let (x, y, z) = (p.x, p.y, p.z);
@@ -379,7 +408,8 @@ impl BlockEntity for BeaconBlockEntity {
                         checking.push((averaged, 1));
                     }
                 }
-            } else if checking.is_empty() || (state.opacity >= 15 && block.id != Block::BEDROCK.id) {
+            } else if checking.is_empty() || (state.opacity >= 15 && block.id != Block::BEDROCK.id)
+            {
                 checking.clear();
                 last_check_y = height;
                 break;
@@ -397,7 +427,8 @@ impl BlockEntity for BeaconBlockEntity {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .is_empty();
             if beam {
-                self.levels.store(self.update_base(world), Ordering::Relaxed);
+                self.levels
+                    .store(self.update_base(world), Ordering::Relaxed);
             }
             let levels = self.levels.load(Ordering::Relaxed);
             if levels > 0 && beam {
@@ -412,10 +443,11 @@ impl BlockEntity for BeaconBlockEntity {
         if last_check_y >= height {
             last_check_y = world.dimension.min_y - 1;
             let was_active = was_levels > 0;
-            *self
+            (*self
                 .beam_sections
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = checking.clone();
+                .unwrap_or_else(std::sync::PoisonError::into_inner))
+            .clone_from(&checking);
             let levels = self.levels.load(Ordering::Relaxed);
             let is_active = levels > 0;
             if !was_active && is_active {

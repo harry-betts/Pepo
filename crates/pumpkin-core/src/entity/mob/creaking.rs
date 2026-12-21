@@ -4,18 +4,18 @@ use std::sync::{
 };
 
 use crossbeam::atomic::AtomicCell;
-use pumpkin_data::block_properties::{CreakingHeartLikeProperties, CreakingHeartState};
-use pumpkin_data::game_event::GameEvent;
-use pumpkin_data::{Block, BlockState};
 use pumpkin_data::attributes::Attributes;
+use pumpkin_data::block_properties::{CreakingHeartLikeProperties, CreakingHeartState};
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::data_component_impl::EquipmentSlot;
-use pumpkin_data::entity::EntityType;
-use pumpkin_data::particle::Particle;
 use pumpkin_data::entity::EntityStatus;
-use pumpkin_protocol::bedrock::server::actor_event::ActorEventID;
+use pumpkin_data::entity::EntityType;
+use pumpkin_data::game_event::GameEvent;
+use pumpkin_data::particle::Particle;
 use pumpkin_data::sound::{Sound, SoundCategory};
+use pumpkin_data::{Block, BlockState};
 use pumpkin_nbt::compound::NbtCompound;
+use pumpkin_protocol::bedrock::server::actor_event::ActorEventID;
 use pumpkin_protocol::java::client::play::CEntityStatus;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
@@ -594,9 +594,7 @@ impl Mob for CreakingEntity {
             return Some(false);
         }
         // `blameSourceForDamage`: the player behind the hit (attacker, projectile owner)
-        let blamed = cause
-            .or(source)
-            .is_some_and(|e| e.get_player().is_some());
+        let blamed = cause.or(source).is_some_and(|e| e.get_player().is_some());
         // any living entity or `Projectile` as the direct entity, with or without an owner (dispenser shots)
         let direct_ok = source.is_some_and(|e| {
             e.get_living_entity().is_some()

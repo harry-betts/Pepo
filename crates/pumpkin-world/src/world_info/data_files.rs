@@ -54,12 +54,6 @@ pub struct WorldGenSettingsData {
     pub data_version: i32,
     #[serde(rename = "bonus_chest", default)]
     pub bonus_chest: bool,
-    #[serde(rename = "generate_structures", default = "default_true")]
-    pub generate_structures: bool,
-}
-
-const fn default_true() -> bool {
-    true
 }
 
 impl WorldGenSettingsData {
@@ -69,7 +63,6 @@ impl WorldGenSettingsData {
             settings,
             data_version,
             bonus_chest: false,
-            generate_structures: true,
         }
     }
 }
@@ -263,7 +256,10 @@ pub fn read_world_gen_settings(level_folder: &Path) -> Option<WorldGenSettings> 
 /// One `WorldGenSettings.dimensions` entry (vanilla `LevelStem`: `type` and `generator`); also the shape of a
 /// data-pack `dimension/*.json` file converted to NBT. `None` without a `generator` compound.
 #[must_use]
-pub fn dimension_from_nbt(dim_name: &str, dim_c: &NbtCompound) -> Option<crate::world_info::Dimension> {
+pub fn dimension_from_nbt(
+    dim_name: &str,
+    dim_c: &NbtCompound,
+) -> Option<crate::world_info::Dimension> {
     let dim_type = dim_c.get_string("type").unwrap_or(dim_name).to_string();
     let gen_c = dim_c.get_compound("generator")?;
     let generator_type = gen_c
@@ -333,7 +329,12 @@ fn read_world_gen_settings_file(path: &Path) -> Option<WorldGenSettings> {
                         }
                     }
                 }
-                Some(WorldGenSettings { seed, dimensions })
+                let generate_structures = c.get_bool("generate_structures").unwrap_or(true);
+                Some(WorldGenSettings {
+                    seed,
+                    dimensions,
+                    generate_structures,
+                })
             }
             Err(e) => {
                 warn!("Failed to deserialize {}: {e}", path.display());
@@ -369,7 +370,7 @@ pub fn write_world_gen_settings(
     let file = File::create(&path)?;
     let mut inner = NbtCompound::new();
     inner.put_long("seed", settings.seed);
-    inner.put_bool("generate_structures", true);
+    inner.put_bool("generate_structures", settings.generate_structures);
     inner.put_bool("bonus_chest", false);
 
     let mut dims_comp = NbtCompound::new();

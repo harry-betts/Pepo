@@ -24,3 +24,6 @@ serde_json.workspace = true
 serde.workspace = true
 uuid.workspace = true
 pumpkin-nbt.workspace = true
+
+# a test tool: the server's lint set is not applied
+[lints]

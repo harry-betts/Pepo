@@ -54,6 +54,10 @@ fn insert_cached(level: &Level, pos: ChunkPos, value: Option<Arc<BlendingColumns
 
 /// Non-blocking lookup: `None` = unknown (never probed), `Some(None)` = not an old chunk, `Some(Some(_))` = old.
 /// Map guards are never held across other map operations.
+#[expect(
+    clippy::option_option,
+    reason = "the outer option says whether it is known, the inner is the value"
+)]
 fn cached(level: &Level, pos: ChunkPos) -> Option<Option<Arc<BlendingColumns>>> {
     let hit = level.old_chunk_cache.get(&pos).map(|entry| entry.clone());
     if hit.is_some() {
@@ -118,8 +122,10 @@ fn circle_positions(center: ChunkPos) -> Vec<ChunkPos> {
     positions
 }
 
+/// Fills the old chunk cache ahead of generation.
+///
 /// Asynchronously fills `Level::old_chunk_cache` for everything [`blender_for`] will look at (the chunks within the
-/// blending range plus the neighbours of old ones). Must run on the tokio runtime, *before* the generation task is
+/// blending range plus the neighbours of old ones), must run on the tokio runtime, *before* the generation task is
 /// handed to the (rayon) generation pool: the region reader itself uses rayon, so generation workers must never
 /// wait for it.
 pub async fn prefetch(level: &Level, center: ChunkPos) {
@@ -138,7 +144,8 @@ pub async fn prefetch(level: &Level, center: ChunkPos) {
     for pos in &positions {
         if let Some(Some(_)) = cached(level, *pos) {
             for direction in Direction8::ALL {
-                let neighbour = ChunkPos::new(pos.x + direction.step_x(), pos.y + direction.step_z());
+                let neighbour =
+                    ChunkPos::new(pos.x + direction.step_x(), pos.y + direction.step_z());
                 if cached(level, neighbour).is_none() && !neighbours.contains(&neighbour) {
                     neighbours.push(neighbour);
                 }

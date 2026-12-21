@@ -449,7 +449,7 @@ impl JavaClient {
                     player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::DefaultBlockUse,
                         crate::entity::player::advancement::context::TriggerContext::complete()
-                            .block_location(world, position, &ItemStack::EMPTY),
+                            .block_location(world, position, ItemStack::EMPTY),
                     );
                 }
                 return (result, true);

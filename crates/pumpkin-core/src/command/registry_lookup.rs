@@ -34,7 +34,10 @@ fn lookup(registry: &str, id: &str) -> Option<bool> {
             path.is_some_and(|path| pumpkin_data::Advancement::from_name(path).is_some())
                 || crate::entity::player::advancement::find_dynamic_advancement(id).is_some()
                 || datapacks.is_some_and(|datapacks| {
-                    datapacks.get_advancement_ids().iter().any(|known| known == id)
+                    datapacks
+                        .get_advancement_ids()
+                        .iter()
+                        .any(|known| known == id)
                 })
         }
         "recipe" => {

@@ -424,20 +424,23 @@ fn perform(
     // Vanilla `CommandResponseTracker`: success names the only player with a change.
     let only_changed = changed_player.filter(|_| player_count == 1);
     let translate = if let [first_advancement] = advancements[..] {
-        if let Some(first_player) = only_changed {
-            TextComponent::translate(
-                format!("{}.one.to.one.success", action.get_key()),
-                [first_advancement.name(), first_player.get_display_name()],
-            )
-        } else {
-            TextComponent::translate(
-                format!("{}.one.to.many.success", action.get_key()),
-                [
-                    first_advancement.name(),
-                    TextComponent::text(player_count.to_string()),
-                ],
-            )
-        }
+        only_changed.map_or_else(
+            || {
+                TextComponent::translate(
+                    format!("{}.one.to.many.success", action.get_key()),
+                    [
+                        first_advancement.name(),
+                        TextComponent::text(player_count.to_string()),
+                    ],
+                )
+            },
+            |first_player| {
+                TextComponent::translate(
+                    format!("{}.one.to.one.success", action.get_key()),
+                    [first_advancement.name(), first_player.get_display_name()],
+                )
+            },
+        )
     } else if let Some(first) = only_changed {
         TextComponent::translate(
             format!("{}.many.to.one.success", action.get_key()),
@@ -527,25 +530,28 @@ pub fn perform_criterion(
             ]))
         }
     } else {
-        let translate = if let Some(first_player) = succeeded.filter(|_| count == 1) {
-            TextComponent::translate(
-                format!("{}.criterion.to.one.success", action.get_key()),
-                [
-                    TextComponent::text(criterion.to_owned()),
-                    advancement.name(),
-                    first_player.get_display_name(),
-                ],
-            )
-        } else {
-            TextComponent::translate(
-                format!("{}.criterion.to.many.success", action.get_key()),
-                [
-                    TextComponent::text(criterion.to_owned()),
-                    advancement.name(),
-                    TextComponent::text(count.to_string()),
-                ],
-            )
-        };
+        let translate = succeeded.filter(|_| count == 1).map_or_else(
+            || {
+                TextComponent::translate(
+                    format!("{}.criterion.to.many.success", action.get_key()),
+                    [
+                        TextComponent::text(criterion.to_owned()),
+                        advancement.name(),
+                        TextComponent::text(count.to_string()),
+                    ],
+                )
+            },
+            |first_player| {
+                TextComponent::translate(
+                    format!("{}.criterion.to.one.success", action.get_key()),
+                    [
+                        TextComponent::text(criterion.to_owned()),
+                        advancement.name(),
+                        first_player.get_display_name(),
+                    ],
+                )
+            },
+        );
         context.send_feedback(translate, true);
         Ok(count)
     }

@@ -407,7 +407,9 @@ pub struct BrewingFuelImpl {
 impl BrewingFuelImpl {
     /// The values of blaze powder.
     pub const DEFAULT: Self = Self {
-        uses: ResolvableInt::Reference(std::borrow::Cow::Borrowed("minecraft:brewing/uses_default")),
+        uses: ResolvableInt::Reference(std::borrow::Cow::Borrowed(
+            "minecraft:brewing/uses_default",
+        )),
         speed_multiplier: ResolvableFloat::Reference(std::borrow::Cow::Borrowed(
             "minecraft:brewing/speed_default",
         )),
@@ -660,7 +662,10 @@ impl BundleWeight {
         }
         let g = a.max(1);
         let sign = if den < 0 { -1 } else { 1 };
-        Self { num: sign * num / g, den: sign * den / g }
+        Self {
+            num: sign * num / g,
+            den: sign * den / g,
+        }
     }
     #[must_use]
     pub fn add(self, o: Self) -> Self {
@@ -694,7 +699,11 @@ impl PartialEq for BundleContentsImpl {
         // and component patches; stack network IDs are not part of the value.
         self.items.len() == other.items.len()
             && self.selected == other.selected
-            && self.items.iter().zip(&other.items).all(|(a, b)| a.are_equal(b))
+            && self
+                .items
+                .iter()
+                .zip(&other.items)
+                .all(|(a, b)| a.are_equal(b))
     }
 }
 impl Eq for BundleContentsImpl {}
@@ -708,11 +717,17 @@ impl BundleContentsImpl {
 
     #[must_use]
     pub const fn empty() -> Self {
-        Self { items: Vec::new(), selected: Self::NO_SELECTED_ITEM }
+        Self {
+            items: Vec::new(),
+            selected: Self::NO_SELECTED_ITEM,
+        }
     }
     #[must_use]
     pub const fn new(items: Vec<crate::item_stack::ItemStack>) -> Self {
-        Self { items, selected: Self::NO_SELECTED_ITEM }
+        Self {
+            items,
+            selected: Self::NO_SELECTED_ITEM,
+        }
     }
     pub fn read_data(tag: &NbtTag) -> Option<Self> {
         let mut items = Vec::new();
@@ -745,13 +760,20 @@ impl BundleContentsImpl {
         {
             return None;
         }
-        Some(BundleWeight::new(1, i64::from(stack.get_max_stack_size().max(1))))
+        Some(BundleWeight::new(
+            1,
+            i64::from(stack.get_max_stack_size().max(1)),
+        ))
     }
     /// Total weight of the contents (`BundleContents.weight`).
     #[must_use]
     pub fn weight(&self) -> BundleWeight {
         self.items.iter().fold(BundleWeight::ZERO, |w, s| {
-            w.add(Self::item_weight(s).unwrap_or(BundleWeight::ZERO).times(i64::from(s.item_count)))
+            w.add(
+                Self::item_weight(s)
+                    .unwrap_or(BundleWeight::ZERO)
+                    .times(i64::from(s.item_count)),
+            )
         })
     }
     /// Kept for callers that only need a coarse capacity check (1/64 units, rounded up).
@@ -796,7 +818,8 @@ impl BundleContentsImpl {
     }
     /// `BundleContents.Mutable.toggleSelectedItem`.
     pub fn toggle_selected_item(&mut self, index: i32) {
-        self.selected = if index == self.selected || index < 0 || index as usize >= self.items.len() {
+        self.selected = if index == self.selected || index < 0 || index as usize >= self.items.len()
+        {
             Self::NO_SELECTED_ITEM
         } else {
             index
@@ -877,7 +900,7 @@ impl DataComponentImpl for LodestoneTrackerImpl {
             compound.put_compound("target", target_compound);
         }
         if !self.tracked {
-            compound.put_bool("tracked", false);   // default true is omitted (codec `optionalFieldOf`)
+            compound.put_bool("tracked", false); // default true is omitted (codec `optionalFieldOf`)
         }
         NbtTag::Compound(compound)
     }
@@ -955,7 +978,12 @@ impl FireworkExplosionImpl {
         let compound = tag.extract_compound()?;
         let shape = FireworkExplosionShape::from_name(compound.get_string("shape")?)?;
         // `Codec.INT.listOf()`: an int array or a list of ints (`colors:[1]` in a command) both decode
-        let ints = |name: &str| compound.get(name).and_then(super::int_stream).unwrap_or_default();
+        let ints = |name: &str| {
+            compound
+                .get(name)
+                .and_then(super::int_stream)
+                .unwrap_or_default()
+        };
         let colors = ints("colors");
         let fade_colors = ints("fade_colors");
         let has_trail = compound.get_bool("has_trail").unwrap_or(false);
@@ -1050,7 +1078,8 @@ impl DataComponentImpl for FireworksImpl {
             compound.put_byte("flight_duration", self.flight_duration as i8);
         }
         if !self.explosions.is_empty() {
-            let explosions_list: Vec<NbtTag> = self.explosions.iter().map(|e| e.write_data()).collect();
+            let explosions_list: Vec<NbtTag> =
+                self.explosions.iter().map(|e| e.write_data()).collect();
             compound.put_list("explosions", explosions_list);
         }
         NbtTag::Compound(compound)

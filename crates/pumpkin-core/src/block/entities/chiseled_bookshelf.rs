@@ -268,7 +268,7 @@ impl Inventory for ChiseledBookshelfBlockEntity {
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             items[slot] = stack;
-        }
+        };
         self.mark_dirty();
         // Vanilla `setItem` -> `updateState(slot)` keeps the `slot_N_occupied` properties in sync.
         if let Some(world) = self.world.get().and_then(std::sync::Weak::upgrade) {

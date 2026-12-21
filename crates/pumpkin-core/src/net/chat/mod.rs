@@ -429,9 +429,12 @@ impl OutgoingChatMessage {
     }
 }
 
+/// Vanilla `MessageArgument.resolveChatMessage`.
+///
 /// Vanilla `MessageArgument.resolveChatMessage`: the verified signed message of the `message` argument `name` when the running
 /// command came in a verified `chat_command_signed` packet of the source player; `None` runs the command unsigned (the text
 /// then goes out as a disguised line).
+///
 #[must_use]
 pub fn signed_command_message(
     context: &crate::command::context::command_context::CommandContext,

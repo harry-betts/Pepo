@@ -124,12 +124,16 @@ pub(crate) fn build() -> TokenStream {
                                         if k == "offset"
                                             && let Value::Array(a) = val
                                             && a.len() == 3
-                                            && a.iter().all(|x| x.as_i64().is_some_and(|i| i32::try_from(i).is_ok()))
+                                            && a.iter().all(|x| {
+                                                x.as_i64().is_some_and(|i| i32::try_from(i).is_ok())
+                                            })
                                         {
                                             compound.put(
                                                 k,
                                                 pumpkin_nbt::tag::NbtTag::IntArray(
-                                                    a.iter().map(|x| x.as_i64().unwrap() as i32).collect(),
+                                                    a.iter()
+                                                        .map(|x| x.as_i64().unwrap() as i32)
+                                                        .collect(),
                                                 ),
                                             );
                                             continue;

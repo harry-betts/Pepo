@@ -58,8 +58,11 @@ impl ItemBehaviour for FireworkRocketItem {
             &EntityType::FIREWORK_ROCKET,
         );
         // vanilla `FireworkRocketItem.useOn`: `new FireworkRocketEntity(level, player, x, y, z, stack)` -> `setOwner(player)`
-        let entity =
-            FireworkRocketEntity::new_with_owner(entity, player.get_entity(), item.copy_with_count(1));
+        let entity = FireworkRocketEntity::new_with_owner(
+            entity,
+            player.get_entity(),
+            item.copy_with_count(1),
+        );
         world.spawn_entity(Arc::new(entity));
         item.decrement_unless_creative(player.gamemode.load(), 1);
         BlockActionResult::Success

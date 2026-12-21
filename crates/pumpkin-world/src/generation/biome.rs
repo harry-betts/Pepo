@@ -5,8 +5,9 @@ use pumpkin_util::math::{square_f64, vector3::Vector3};
 use super::biome_coords;
 
 // This blends biome boundaries, returning which biome to populate the surface on based on the seed
+#[must_use]
 pub fn get_biome_blend(
-    bottom_y: i8,
+    bottom_y: i16,
     height: u16,
     seed: i64,
     x: i32,
@@ -15,7 +16,25 @@ pub fn get_biome_blend(
 ) -> Vector3<i32> {
     // 26.4 reads the stored biome of the block (`ChunkAccess.getBiome`), which clamps the height to the chunk first:
     // a feature origin above the build limit sees the biome of the top block
-    let y = y.clamp(i32::from(bottom_y), i32::from(bottom_y) + i32::from(height) - 1);
+    let y = y.clamp(
+        i32::from(bottom_y),
+        i32::from(bottom_y) + i32::from(height) - 1,
+    );
+    get_biome_zoom(bottom_y, height, seed, x, y, z)
+}
+
+/// Vanilla `BiomeManager.getBiome` zoom on an unclamped position.
+///
+/// The fuzzy cell is chosen with the real `y` and only the resulting quart `y` is clamped to the dimension (`getBiomeForNoiseGen`). [`get_biome_blend`] clamps `y` first.
+#[must_use]
+pub fn get_biome_zoom(
+    bottom_y: i16,
+    height: u16,
+    seed: i64,
+    x: i32,
+    y: i32,
+    z: i32,
+) -> Vector3<i32> {
     // This is the "left" side of the biome boundary
     let offset_x = x - 2;
     let offset_y = y - 2;
@@ -133,6 +152,7 @@ fn cell_offsets(seed: i64, x: i32, y: i32, z: i32) -> CellOffsets {
 }
 
 // A random offset (+/- 0.0-0.8ish) for one corner of a biome cell
+#[must_use]
 pub const fn corner_offset(seed: i64, x: i32, y: i32, z: i32) -> [f64; 3] {
     let mix = salt_mix(seed, x as i64);
     let mix = salt_mix(mix, y as i64);
@@ -167,6 +187,7 @@ const fn score_permutation(
 }
 
 #[inline]
+#[must_use]
 pub const fn scale_mix(l: i64) -> f64 {
     // Shifting and then masking with 1023 (1024 - 1)
     // This is mathematically identical to floor_mod(l >> 24, 1024)
@@ -228,7 +249,7 @@ mod test {
 
         let seed = hash_seed((-777i64) as u64);
         for (i, (x, y, z, result_x, result_y, result_z)) in data.into_iter().enumerate() {
-            let result = get_biome_blend(i8::MIN, u16::MAX, seed, x, y, z);
+            let result = get_biome_blend(i16::from(i8::MIN), u16::MAX, seed, x, y, z);
             let expected = Vector3::new(result_x, result_y, result_z);
             assert_eq!(
                 result, expected,

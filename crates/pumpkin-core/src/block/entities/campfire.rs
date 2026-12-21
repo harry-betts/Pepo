@@ -123,18 +123,15 @@ impl BlockEntity for CampfireBlockEntity {
                 continue;
             }
 
-            let mut result =
-                find_cooking_recipe(stack.item, CookingRecipeKind::CampfireCooking)
-                    .and_then(
-                        crate::block::entities::furnace_like_block_entity::cooking_recipe_output,
-                    )
-                    .unwrap_or_else(|| stack.clone());
+            let mut result = find_cooking_recipe(stack.item, CookingRecipeKind::CampfireCooking)
+                .and_then(crate::block::entities::furnace_like_block_entity::cooking_recipe_output)
+                .unwrap_or_else(|| stack.clone());
 
             if let Some(server) = world.server.upgrade() {
                 let mut event = crate::plugin::api::events::block::block_cook::BlockCookEvent::new(
                     self.position,
                     world.clone(),
-                    stack.clone(),
+                    stack,
                     result.clone(),
                 );
                 server.plugin_manager.fire_blocking(&server, &mut event);

@@ -1,20 +1,24 @@
 use crate::{generation::proto_chunk::GenerationCache, world::WorldPortalExt};
-use pumpkin_data::{BlockDirection, configured_feature::ConfiguredFeature};
+use pumpkin_data::BlockDirection;
 use pumpkin_util::{
     math::position::BlockPos,
     random::{RandomGenerator, RandomImpl},
 };
 
 pub struct CoralClawFeature {
-    pub feature: ConfiguredFeature,
+    pub feature: crate::generation::feature::placed_features::Feature,
 }
 
 impl CoralClawFeature {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments are the ones the vanilla method takes"
+    )]
     pub fn generate<T: GenerationCache>(
         feature_config: &Self,
         chunk: &mut T,
         block_registry: &dyn WorldPortalExt,
-        min_y: i8,
+        min_y: i16,
         height: u16,
         feature_name: pumpkin_data::placed_feature::PlacedFeature,
         random: &mut RandomGenerator,
@@ -23,7 +27,7 @@ impl CoralClawFeature {
         if !super::CoralFeature::generate_coral_feature(
             chunk,
             block_registry,
-            feature_config.feature,
+            &feature_config.feature,
             min_y,
             height,
             feature_name,
@@ -66,7 +70,7 @@ impl CoralClawFeature {
                 if !super::CoralFeature::generate_coral_feature(
                     chunk,
                     block_registry,
-                    feature_config.feature,
+                    &feature_config.feature,
                     min_y,
                     height,
                     feature_name,
@@ -86,7 +90,7 @@ impl CoralClawFeature {
                 if !super::CoralFeature::generate_coral_feature(
                     chunk,
                     block_registry,
-                    feature_config.feature,
+                    &feature_config.feature,
                     min_y,
                     height,
                     feature_name,

@@ -85,8 +85,11 @@ impl WorldGenerationCache {
         // at the edge of the tree schedule their distance tick)
         for (pos, direction) in self.shape_edges {
             let neighbor = pos.offset(direction.to_offset());
-            self.world
-                .replace_with_state_for_neighbor_update(&pos, direction, BlockFlags::NOTIFY_LISTENERS);
+            self.world.replace_with_state_for_neighbor_update(
+                &pos,
+                direction,
+                BlockFlags::NOTIFY_LISTENERS,
+            );
             self.world.replace_with_state_for_neighbor_update(
                 &neighbor,
                 direction.opposite(),
@@ -106,8 +109,8 @@ impl HeightLimitView for WorldGenerationCache {
         self.world.dimension.height as u16
     }
 
-    fn bottom_y(&self) -> i8 {
-        self.world.dimension.min_y as i8
+    fn bottom_y(&self) -> i16 {
+        self.world.dimension.min_y as i16
     }
 }
 

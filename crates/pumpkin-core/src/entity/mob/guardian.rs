@@ -295,7 +295,7 @@ pub(super) fn travel_in_water(mob: &dyn Mob, caller: &dyn EntityBase, state: &Gu
     let mob_entity = mob.get_mob_entity();
     let living = &mob_entity.living_entity;
     let entity = &living.entity;
-    entity.update_velocity_from_input(living.movement_input.load(), f64::from(0.1_f32));
+    entity.update_velocity_from_input(living.movement_input.load(), f64::from(0.1f32));
     living.make_move(caller);
     let mut velocity = entity.velocity.load() * 0.9;
     if !state.is_moving() && mob_entity.get_target().is_none() {
@@ -454,7 +454,7 @@ impl Mob for GuardianEntity {
         travel_in_water(self, caller, &self.state);
     }
 
-    /// Vanilla `Guardian.aiStep` runs for NoAI guardians too: a guardian in water has its air supply refilled at once.
+    /// Vanilla `Guardian.aiStep` runs for `NoAI` guardians too: a guardian in water has its air supply refilled at once.
     fn post_tick(&self) {
         let entity = &self.mob_entity.living_entity.entity;
         if entity.is_alive() && entity.touching_water.load(Ordering::Relaxed) {

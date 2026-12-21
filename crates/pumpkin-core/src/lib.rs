@@ -19,7 +19,9 @@ use crate::net::bedrock::{
 use crate::net::java::JavaClient;
 use crate::net::java::pending::PendingConnection;
 use crate::net::{ClientPlatform, DisconnectReason, PacketHandlerResult, PacketRateLimiter};
-use crate::net::{lan_broadcast::LANBroadcast, management::ManagementServer, query, rcon::RconServer};
+use crate::net::{
+    lan_broadcast::LANBroadcast, management::ManagementServer, query, rcon::RconServer,
+};
 use crate::plugin::loader::PluginLoader;
 use crate::plugin::server::server_command::ServerCommandEvent;
 use crate::server::{Server, ticker::Ticker};
@@ -55,6 +57,12 @@ use tracing_subscriber::util::SubscriberInitExt;
 pub fn parity_trace() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("PARITY_TRACE").is_some())
+}
+
+/// One line of a trace to stderr, which the parity harness and the memory report read.
+#[expect(clippy::print_stderr, reason = "stderr is where these traces go")]
+pub fn trace_line(line: std::fmt::Arguments<'_>) {
+    eprintln!("{line}");
 }
 
 pub mod block;
@@ -285,7 +293,9 @@ pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConn
                     client.close();
                     client.await_tasks().await;
                 }
-                server.player_data_storage.mark_leaving(player.gameprofile.id);
+                server
+                    .player_data_storage
+                    .mark_leaving(player.gameprofile.id);
                 // Advancements before the player is removed: `remove_player` frees the profile for a new login, whose
                 // `Player::new` reads the advancement file at once (a quick rejoin would otherwise miss the progress
                 // and announce an already completed advancement again).
@@ -801,7 +811,9 @@ impl PumpkinServer {
                         client.progress_player_packets(&player).await;
                         client.close().await;
                         client.await_tasks().await;
-                        server.player_data_storage.mark_leaving(player.gameprofile.id);
+                        server
+                            .player_data_storage
+                            .mark_leaving(player.gameprofile.id);
                         player.remove().await;
                         server.remove_player(&player);
                         if let Err(error) = server.player_data_storage.handle_player_leave(&player)

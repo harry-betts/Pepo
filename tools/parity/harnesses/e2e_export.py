@@ -160,7 +160,7 @@ def run(lab, fresh=False, show=8):
         print(f"    {d[:700]}".replace("Pumpkin region", "vanilla region"))
     report["region_diffs"] = detail
     if EXT:
-        c2, m2, rep = ei.run_extended(perf, lab, anvil, world, RECT, chunks, cand, wroot, show)
+        c2, m2, rep = ei.run_extended(perf, lab, anvil, world, RECT, chunks, cand, wroot / "export-ext", show)  # own folder: e2e_import runs its own `import-ext-*` servers at the same time under a parallel cycle
         cases += c2
         mism += m2
         report["ext_report"] = rep

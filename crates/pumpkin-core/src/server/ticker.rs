@@ -49,6 +49,10 @@ impl Ticker {
     /// Runs the main server tick loop on a dedicated thread.
     /// `max_tick_time` is in milliseconds, `<= 0` runs without a watchdog. `may_pause` enables
     /// `pause-when-empty-seconds`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn run(server: &Arc<Server>, max_tick_time: i64, may_pause: bool) {
         // Single monotonic base, the schedule is plain nanosecond arithmetic.
         let base = Instant::now();
@@ -63,7 +67,7 @@ impl Ticker {
         });
 
         let watch = TickWatch::spawn(max_tick_time, server.stop_token.clone());
-        let mut empty_ticks = 0_i64;
+        let mut empty_ticks = 0i64;
 
         'ticker: loop {
             // Doubles as the tick-duration start, so the loop reads the clock twice.

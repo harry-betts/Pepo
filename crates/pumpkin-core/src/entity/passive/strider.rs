@@ -44,9 +44,7 @@ impl StriderEntity {
         let strider = Self {
             mob_entity,
             ageable_data: AgeableData::default(),
-            steering: ItemBasedSteering::new(
-                pumpkin_data::tracked_data::strider::DATA_BOOST_TIME,
-            ),
+            steering: ItemBasedSteering::new(pumpkin_data::tracked_data::strider::DATA_BOOST_TIME),
             suffocating: AtomicBool::new(false),
         };
         let mob_arc = Arc::new(strider);

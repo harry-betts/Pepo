@@ -109,7 +109,9 @@ impl ItemBehaviour for CrossbowItem {
             && Self::try_load_projectiles(player, hand, &mut stack)
         {
             player.world().play_sound_fine(
-                Self::charging_sounds(&stack).2.unwrap_or(Sound::ItemCrossbowLoadingEnd),
+                Self::charging_sounds(&stack)
+                    .2
+                    .unwrap_or(Sound::ItemCrossbowLoadingEnd),
                 SoundCategory::Players,
                 &player.position(),
                 1.0,
@@ -138,7 +140,9 @@ impl ItemBehaviour for CrossbowItem {
             && Self::try_load_projectiles(player, hand, &mut stack)
         {
             player.world().play_sound(
-                Self::charging_sounds(&stack).2.unwrap_or(Sound::ItemCrossbowLoadingEnd),
+                Self::charging_sounds(&stack)
+                    .2
+                    .unwrap_or(Sound::ItemCrossbowLoadingEnd),
                 SoundCategory::Players,
                 &player.position(),
             );
@@ -190,7 +194,12 @@ impl CrossbowItem {
             |slot| player.inventory().get_slot(slot).copy_with_count(1),
         );
 
-        let drawn = ProjectileWeaponItem::draw(stack, &projectile, is_creative, &player.living_entity.entity);
+        let drawn = ProjectileWeaponItem::draw(
+            stack,
+            &projectile,
+            is_creative,
+            &player.living_entity.entity,
+        );
         if drawn.is_empty() {
             return false;
         }

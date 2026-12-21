@@ -16,14 +16,31 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         let stack = ItemStack::new(1, item);
         if t[0] == "avail" {
             use pumpkin_util::random::{RandomImpl, legacy_rand::LegacyRand};
-            let mut r = LegacyRand::from_seed(i64::from(t[2].parse::<i32>().unwrap().wrapping_add(t[3].parse::<i32>().unwrap())) as u64);
+            let mut r = LegacyRand::from_seed(i64::from(
+                t[2].parse::<i32>()
+                    .unwrap()
+                    .wrapping_add(t[3].parse::<i32>().unwrap()),
+            ) as u64);
             let cost: i32 = t[4].parse().unwrap();
-            let ev = stack.get_data_component::<pumpkin_data::data_component_impl::EnchantableImpl>().unwrap().value;
-            let mut level = cost + 1 + r.next_bounded_i32(ev / 4 + 1) + r.next_bounded_i32(ev / 4 + 1);
+            let ev = stack
+                .get_data_component::<pumpkin_data::data_component_impl::EnchantableImpl>()
+                .unwrap()
+                .value;
+            let mut level =
+                cost + 1 + r.next_bounded_i32(ev / 4 + 1) + r.next_bounded_i32(ev / 4 + 1);
             let bonus = (r.next_f32() + r.next_f32() - 1.0) * 0.15;
             level = ((level as f32 + level as f32 * bonus + 0.5).floor() as i32).max(1);
             let list = pumpkin_inventory::enchanting::offers::available(level, &stack);
-            writeln!(out, "{}:{}", level, list.iter().map(|(e, l)| format!("{}:{}", e.name.trim_start_matches("minecraft:"), l)).collect::<Vec<_>>().join("+")).unwrap();
+            writeln!(
+                out,
+                "{}:{}",
+                level,
+                list.iter()
+                    .map(|(e, l)| format!("{}:{}", e.name.trim_start_matches("minecraft:"), l))
+                    .collect::<Vec<_>>()
+                    .join("+")
+            )
+            .unwrap();
             continue;
         }
         let seed: i32 = t[2].parse().unwrap();
@@ -32,7 +49,9 @@ pub fn run(corpus: &str, out: &mut impl Write) {
         let mut slots = Vec::new();
         for j in 0..3usize {
             let cost = offers.costs[j];
-            let clue = offers.clues[j].map_or("-".to_string(), |(e, l)| format!("{}:{}", e.name.trim_start_matches("minecraft:"), l));
+            let clue = offers.clues[j].map_or("-".to_string(), |(e, l)| {
+                format!("{}:{}", e.name.trim_start_matches("minecraft:"), l)
+            });
             let full = if cost > 0 {
                 enchantment_list(seed, j as i32, cost, &stack)
                     .0

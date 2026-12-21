@@ -57,10 +57,7 @@ impl World {
         // a still-or-flowing water *block* (not waterlogged), surrounded check: not all four sides water
         // vanilla `fluidState.is(Fluids.WATER)` is the still fluid type only: flowing water never freezes
         let (fluid, fluid_state) = self.get_fluid_and_fluid_state(pos);
-        if block != &Block::WATER
-            || !fluid.matches_type(&Fluid::WATER)
-            || !fluid_state.is_source
-        {
+        if block != &Block::WATER || !fluid.matches_type(&Fluid::WATER) || !fluid_state.is_source {
             return false;
         }
         !(self.is_water_at(&pos.west())
@@ -90,7 +87,7 @@ impl World {
         let above = BlockPos::new(x, top, z);
         let below = above.down();
         if super::world_random::parity_trace() {
-            eprintln!(
+            crate::trace_line(format_args!(
                 "[parity-prec] {x} {z} top={top} raining={} snow={} light={:?} below={} at_top={} opaque_at_top={} opaque_below={}",
                 self.is_raining(),
                 self.should_snow(&above),
@@ -99,7 +96,7 @@ impl World {
                 self.get_block(&above).name,
                 MotionBlocking.is_opaque(self.get_block_state(&above)),
                 MotionBlocking.is_opaque(self.get_block_state(&below))
-            );
+            ));
         }
         if self.should_freeze(&below) {
             self.set_block_state(&below, Block::ICE.default_state.id, BlockFlags::NOTIFY_ALL);

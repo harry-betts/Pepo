@@ -89,8 +89,11 @@ pub fn generate_single_chunk_with_radius(
     cache.chunks.swap_remove(mid)
 }
 
-/// Parity-harness hook: generate the 3x3 chunks around `(chunk_x, chunk_z)` up to the `Carvers` stage and
-/// run the `Features` stage for the centre chunk only (unless `run_features` is false, which dumps the terrain). Neighbours are not decorated, so the result does not
+/// Parity-harness hook: generate a chunk's neighbourhood and decorate only the centre chunk.
+///
+/// Parity-harness hook: generate the 3x3 chunks around `(chunk_x, chunk_z)` up to the `Carvers` stage and run the `Features` stage for the centre chunk only (unless `run_features` is false, which dumps the terrain).
+///
+/// Neighbours are not decorated, so the result does not
 /// depend on the scheduling order of neighbouring chunks (the vanilla counterpart requests a single chunk at
 /// status FEATURES). Returns the 9 chunks in `dx * 3 + dz` order (centre at index 4).
 pub fn generate_isolated_features(
@@ -524,15 +527,20 @@ mod tests {
         let area = generate_isolated_features(&world_gen, &registry, 40, 40, false);
         let hashes_before: Vec<u64> = area
             .iter()
-            .map(|c| c.get_proto_chunk().debug_hash_parts().iter().fold(0, |a, b| a ^ b.rotate_left(7)))
+            .map(|c| {
+                c.get_proto_chunk()
+                    .debug_hash_parts()
+                    .iter()
+                    .fold(0, |a, b| a ^ b.rotate_left(7))
+            })
             .collect();
 
         let decorate = |area: &[Chunk]| {
             let mut cache = Cache::new(39, 39, 3);
             for chunk in area {
-                cache
-                    .chunks
-                    .push(Chunk::Proto(Box::new(chunk.get_proto_chunk().clone_for_decoration())));
+                cache.chunks.push(Chunk::Proto(Box::new(
+                    chunk.get_proto_chunk().clone_for_decoration(),
+                )));
             }
             cache.advance(
                 StagedChunkEnum::Decorate,
@@ -549,8 +557,16 @@ mod tests {
 
         let hashes_after: Vec<u64> = area
             .iter()
-            .map(|c| c.get_proto_chunk().debug_hash_parts().iter().fold(0, |a, b| a ^ b.rotate_left(7)))
+            .map(|c| {
+                c.get_proto_chunk()
+                    .debug_hash_parts()
+                    .iter()
+                    .fold(0, |a, b| a ^ b.rotate_left(7))
+            })
             .collect();
-        assert_eq!(hashes_before, hashes_after, "decorating must not write into the carved chunks");
+        assert_eq!(
+            hashes_before, hashes_after,
+            "decorating must not write into the carved chunks"
+        );
     }
 }

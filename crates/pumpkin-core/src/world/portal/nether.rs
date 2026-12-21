@@ -619,11 +619,9 @@ impl NetherPortal {
             }
 
             // vanilla `getHeight` is the first free y above the top block
-            let heightmap_y = world.get_heightmap_height(
-                ChunkHeightmapType::MotionBlocking,
-                check_x,
-                check_z,
-            ) + 1;
+            let heightmap_y =
+                world.get_heightmap_height(ChunkHeightmapType::MotionBlocking, check_x, check_z)
+                    + 1;
             let mut y = heightmap_y.min(top_y_limit);
 
             while y >= min_y {
@@ -655,8 +653,7 @@ impl NetherPortal {
                         {
                             ideal_pos = Some((floor_pos, axis, dist));
                         }
-                        if ideal_pos.is_none()
-                            && acceptable_pos.as_ref().is_none_or(|p| p.2 > dist)
+                        if ideal_pos.is_none() && acceptable_pos.as_ref().is_none_or(|p| p.2 > dist)
                         {
                             acceptable_pos = Some((floor_pos, axis, dist));
                         }

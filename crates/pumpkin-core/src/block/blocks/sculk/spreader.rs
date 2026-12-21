@@ -140,7 +140,7 @@ fn has_fluid(world: &World, pos: BlockPos) -> bool {
 }
 
 /// Vanilla `MultifaceBlock.canAttachTo`.
-fn can_attach_to(state: BlockStateId, dir: BlockDirection) -> bool {
+const fn can_attach_to(state: BlockStateId, dir: BlockDirection) -> bool {
     state.to_state().is_side_solid(dir.opposite())
 }
 
@@ -303,12 +303,7 @@ fn spread_toward_direction(
 }
 
 /// Vanilla `MultifaceSpreader.spreadAll`: the number of faces placed.
-fn spread_all(
-    world: &Arc<World>,
-    state: BlockStateId,
-    pos: BlockPos,
-    types: &[SpreadType],
-) -> i32 {
+fn spread_all(world: &Arc<World>, state: BlockStateId, pos: BlockPos, types: &[SpreadType]) -> i32 {
     let mut placed = 0;
     for from_face in DIRS {
         if !can_spread_from(state, from_face) {
@@ -332,7 +327,7 @@ enum Behaviour {
     Vein,
 }
 
-fn behaviour_of(state: BlockStateId) -> Behaviour {
+const fn behaviour_of(state: BlockStateId) -> Behaviour {
     match state.to_block_id() {
         BlockId::SCULK => Behaviour::Sculk,
         BlockId::SCULK_VEIN => Behaviour::Vein,
@@ -388,7 +383,8 @@ fn vein_on_discharged(world: &Arc<World>, state: BlockStateId, pos: BlockPos) {
     }
     let mut props = GlowLichenLikeProperties::from_state_id(state);
     for dir in DIRS {
-        if has_face(state, dir) && state_at(world, relative(pos, dir)).to_block_id() == BlockId::SCULK
+        if has_face(state, dir)
+            && state_at(world, relative(pos, dir)).to_block_id() == BlockId::SCULK
         {
             set_face(&mut props, dir, false);
         }

@@ -141,6 +141,7 @@ fn intern(text: String) -> &'static str {
 }
 
 /// Parses a number provider from its JSON form.
+#[must_use]
 pub fn provider(value: &Value) -> Option<LootNumberProvider> {
     let name = kind(value);
     if EXPRESSION_PROVIDERS.contains(&name) {
@@ -290,11 +291,9 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
 
     fn conditions(&self, value: &Value) -> Condition {
         // 26.x key only: the codec ignores the pre-26 `conditions` key (unknown field), so such a condition never applies
-        value
-            .get("condition")
-            .map_or(Condition::None, |value| {
-                self.condition(value, 0).unwrap_or(Condition::Never)
-            })
+        value.get("condition").map_or(Condition::None, |value| {
+            self.condition(value, 0).unwrap_or(Condition::Never)
+        })
     }
 
     #[allow(clippy::too_many_lines)]
@@ -320,7 +319,11 @@ impl<R: Fn(&str) -> Option<Value>> Parser<'_, R> {
             "survives_explosion" => Condition::SurvivesExplosion,
             "killed_by_player" => Condition::KilledByPlayer,
             // a number provider (`{"type": "minecraft:enchantment_level", ..}`) is drawn when the condition is checked
-            "random_chance" if value.get("chance").is_some_and(|chance| !chance.is_number()) => {
+            "random_chance"
+                if value
+                    .get("chance")
+                    .is_some_and(|chance| !chance.is_number()) =>
+            {
                 Condition::Other(value.clone())
             }
             "random_chance" => Condition::RandomChance {
@@ -667,7 +670,12 @@ mod tests {
             let json = format!(
                 r#"{{"pools":[{{"rolls":1,"entries":[{{"type":"minecraft:item","name":"minecraft:diamond",{extra}}}]}}]}}"#
             );
-            parse_loot_table(&json).unwrap().pools.remove(0).entries.remove(0)
+            parse_loot_table(&json)
+                .unwrap()
+                .pools
+                .remove(0)
+                .entries
+                .remove(0)
         };
         let new = entry(
             r#""modifier":{"type":"minecraft:set_count","count":3},"condition":{"type":"minecraft:survives_explosion"}"#,

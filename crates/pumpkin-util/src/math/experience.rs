@@ -107,7 +107,7 @@ impl ExperienceState {
     #[must_use]
     pub const fn xp_needed_for_next_level(&self) -> i32 {
         if self.level >= 30 {
-            112_i32.wrapping_add(self.level.wrapping_sub(30).wrapping_mul(9))
+            112i32.wrapping_add(self.level.wrapping_sub(30).wrapping_mul(9))
         } else if self.level >= 15 {
             37 + (self.level - 15) * 5
         } else {
@@ -123,7 +123,7 @@ impl ExperienceState {
 
     /// `Player.giveExperienceLevels`. Returns `true` when the level is a multiple of five after a gain
     /// (the caller plays the level-up sound if it has not played recently).
-    pub fn give_levels(&mut self, levels: i32) -> bool {
+    pub const fn give_levels(&mut self, levels: i32) -> bool {
         self.level = self.level.saturating_add(levels);
         if self.level < 0 {
             self.level = 0;
@@ -188,7 +188,7 @@ impl ExperienceState {
     }
 
     /// `Player.onEnchantmentPerformed`: pays `cost` levels, keeping the progress fraction.
-    pub fn pay_levels(&mut self, cost: i32) {
+    pub const fn pay_levels(&mut self, cost: i32) {
         self.level = self.level.wrapping_sub(cost);
         if self.level < 0 {
             self.level = 0;

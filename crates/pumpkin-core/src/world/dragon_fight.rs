@@ -249,10 +249,7 @@ impl DragonFight {
             _ => None,
         };
         if let Some(gateways) = data.get_list("gateways") {
-            self.gateways = gateways
-                .iter()
-                .filter_map(NbtTag::extract_int)
-                .collect();
+            self.gateways = gateways.iter().filter_map(NbtTag::extract_int).collect();
         }
         self.respawn_crystals = data
             .get_list("respawn_crystals")
@@ -356,7 +353,9 @@ impl DragonFight {
         }
         self.arena_ticketed = wanted;
         let center = Vector2::new(self.origin.0.x >> 4, self.origin.0.z >> 4);
-        let level = pumpkin_world::chunk_system::ChunkLoading::get_level_from_view_distance(ARENA_TICKET_RADIUS);
+        let level = pumpkin_world::chunk_system::ChunkLoading::get_level_from_view_distance(
+            ARENA_TICKET_RADIUS,
+        );
         {
             let mut loading = world
                 .level
@@ -369,7 +368,7 @@ impl DragonFight {
                 loading.remove_ticket(center, level);
             }
             loading.send_change();
-        }
+        };
         // ticket level 33 - 9 = 24: entity ticking (level <= 31) reaches seven chunks
         let ticking_radius = i32::from(ARENA_TICKET_RADIUS) - 2;
         if wanted {

@@ -26,21 +26,18 @@
 //! - `-999` - Outside inventory (drop to world)
 
 use crate::{
+    inventory::{ComparableInventory, Inventory},
+    window_property::PropertyDelegate,
+};
+use crate::{
     player::player_inventory::PlayerInventory,
     slot::{NormalSlot, Slot},
     sync_handler::{SyncHandler, TrackedStack},
 };
-use crate::{
-    inventory::{ComparableInventory, Inventory},
-    window_property::PropertyDelegate,
-};
 use pumpkin_data::data_component_impl::BundleContentsImpl;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::{
-    Enchantment,
-    data_component_impl::EquipmentSlot,
-    screen::WindowType,
-    sound::Sound,
+    Enchantment, data_component_impl::EquipmentSlot, screen::WindowType, sound::Sound,
     statistic::StatisticCategory,
 };
 use pumpkin_protocol::{
@@ -628,7 +625,7 @@ pub trait ScreenHandler: Send + Sync {
     fn update_tracked_slot(&mut self, slot: usize, stack: ItemStack) {
         let behaviour = self.get_behaviour_mut();
         let other_stack = &behaviour.tracked_stacks[slot];
-        if !(other_stack.is_empty() && stack.is_empty()) && !other_stack.are_equal(&stack) {
+        if !(other_stack.are_equal(&stack) || other_stack.is_empty() && stack.is_empty()) {
             behaviour.tracked_stacks[slot] = stack.clone();
 
             for listener in &behaviour.listeners {
@@ -951,7 +948,7 @@ pub trait ScreenHandler: Send + Sync {
         let mut changed: Vec<(usize, ItemStack, ItemStack)> = Vec::new();
         for (i, old) in before {
             let now = self.get_behaviour().slots[i].get_stack();
-            if !old.are_equal(&now) && !(old.is_empty() && now.is_empty()) {
+            if !(old.are_equal(&now) || old.is_empty() && now.is_empty()) {
                 changed.push((i, old, now));
             }
         }
@@ -960,7 +957,9 @@ pub trait ScreenHandler: Send + Sync {
             let main = changed.iter().find(|(i, _, _)| *i == held_screen_slot);
             let off = changed.iter().find(|(i, _, _)| *i == 45);
             match (main, off) {
-                (Some((_, mo, mn)), Some((_, oo, on))) if mo.are_equal(on) && oo.are_equal(mn) => Some((mn.clone(), on.clone())),
+                (Some((_, mo, mn)), Some((_, oo, on))) if mo.are_equal(on) && oo.are_equal(mn) => {
+                    Some((mn.clone(), on.clone()))
+                }
                 _ => None,
             }
         };
@@ -979,7 +978,11 @@ pub trait ScreenHandler: Send + Sync {
             if let Some(eq) = eq {
                 player.enqueue_equipment_change(
                     &eq,
-                    if now.is_empty() { ItemStack::EMPTY } else { &now },
+                    if now.is_empty() {
+                        ItemStack::EMPTY
+                    } else {
+                        &now
+                    },
                 );
             }
         }
@@ -1026,16 +1029,18 @@ pub trait ScreenHandler: Send + Sync {
                     self.click_throw(slot_index as usize, button, player);
                 }
             }
-            SlotActionType::PickupAll => {
-                if valid {
-                    self.click_pickup_all(slot_index as usize, button, player);
-                }
+            SlotActionType::PickupAll if valid => {
+                self.click_pickup_all(slot_index as usize, button, player);
             }
             _ => {}
         }
     }
 
     /// Drag (`QUICK_CRAFT`) state machine of `doClick`.
+    #[expect(
+        clippy::if_same_then_else,
+        reason = "the branches follow vanilla's cases"
+    )]
     fn click_quick_craft(&mut self, slot_index: i32, button: i32, player: &dyn InventoryPlayer) {
         let expected = self.get_behaviour().quickcraft_status;
         let status = (button & 3) as u8;
@@ -1047,7 +1052,9 @@ pub trait ScreenHandler: Send + Sync {
         } else if status == 0 {
             let drag_type = ((button >> 2) & 3) as u8;
             self.get_behaviour_mut().quickcraft_type = drag_type;
-            if drag_type == 0 || drag_type == 1 || (drag_type == 2 && player.has_infinite_materials())
+            if drag_type == 0
+                || drag_type == 1
+                || (drag_type == 2 && player.has_infinite_materials())
             {
                 let b = self.get_behaviour_mut();
                 b.quickcraft_status = 1;
@@ -1188,12 +1195,15 @@ pub trait ScreenHandler: Send + Sync {
                     let n = if secondary { 1 } else { carried.item_count };
                     let rest = self.safe_insert(idx, carried, n);
                     self.set_carried(rest);
-                } else if grab && carried.item_count <= slot.get_max_item_count_for_stack(&carried) {
+                } else if grab && carried.item_count <= slot.get_max_item_count_for_stack(&carried)
+                {
                     self.set_carried(clicked);
                     slot.set_stack(carried);
                 }
             } else if grab && clicked.are_items_and_components_equal(&carried) {
-                let room = carried.get_max_stack_size().saturating_sub(carried.item_count);
+                let room = carried
+                    .get_max_stack_size()
+                    .saturating_sub(carried.item_count);
                 if let Some(taken) = slot.try_take_stack_range(clicked.item_count, room, player) {
                     let mut carried = carried;
                     carried.increment(taken.item_count);
@@ -1237,8 +1247,14 @@ pub trait ScreenHandler: Send + Sync {
         if is_bundle_item(clicked) {
             let mut bundle = clicked.clone();
             let mut carried_now = carried.clone();
-            let handled =
-                bundle_other_stacked_on_me(&mut bundle, &mut carried_now, &slot, secondary, player, access);
+            let handled = bundle_other_stacked_on_me(
+                &mut bundle,
+                &mut carried_now,
+                &slot,
+                secondary,
+                player,
+                access,
+            );
             slot.set_stack_no_callbacks(bundle);
             self.set_carried(carried_now);
             return handled;
@@ -1359,11 +1375,22 @@ fn take_for_throw<H: ScreenHandler + ?Sized>(
 }
 
 /// `AbstractContainerMenu.canItemQuickReplace`.
-fn can_item_quick_replace(slot: Option<&Arc<dyn Slot>>, stack: &ItemStack, ignore_size: bool) -> bool {
+fn can_item_quick_replace(
+    slot: Option<&Arc<dyn Slot>>,
+    stack: &ItemStack,
+    ignore_size: bool,
+) -> bool {
     let target = slot.map(|s| s.get_stack());
     let empty = target.as_ref().is_none_or(ItemStack::is_empty);
-    if !empty && let Some(target) = &target && stack.are_items_and_components_equal(target) {
-        let extra = if ignore_size { 0 } else { i32::from(stack.item_count) };
+    if !empty
+        && let Some(target) = &target
+        && stack.are_items_and_components_equal(target)
+    {
+        let extra = if ignore_size {
+            0
+        } else {
+            i32::from(stack.item_count)
+        };
         return i32::from(target.item_count) + extra <= i32::from(stack.get_max_stack_size());
     }
     empty
@@ -1410,7 +1437,10 @@ fn bundle_stacked_on_other(
     player: &dyn InventoryPlayer,
     access: ScreenAccess,
 ) -> bool {
-    let Some(mut contents) = bundle_stack.get_data_component::<BundleContentsImpl>().cloned() else {
+    let Some(mut contents) = bundle_stack
+        .get_data_component::<BundleContentsImpl>()
+        .cloned()
+    else {
         return false;
     };
     let target = slot.get_stack();
@@ -1474,7 +1504,10 @@ fn bundle_other_stacked_on_me(
     player: &dyn InventoryPlayer,
     access: ScreenAccess,
 ) -> bool {
-    let Some(mut contents) = bundle_stack.get_data_component::<BundleContentsImpl>().cloned() else {
+    let Some(mut contents) = bundle_stack
+        .get_data_component::<BundleContentsImpl>()
+        .cloned()
+    else {
         return false;
     };
     let modifiable = access.can_grab && access.can_put && slot.allow_modification(player);
@@ -1491,9 +1524,7 @@ fn bundle_other_stacked_on_me(
         }
         true
     } else if secondary && carried.is_empty() {
-        if modifiable
-            && let Some(removed) = contents.remove_one()
-        {
+        if modifiable && let Some(removed) = contents.remove_one() {
             bundle_sound(player, pumpkin_data::sound::Sound::ItemBundleRemoveOne);
             *carried = removed;
         }
@@ -1528,7 +1559,12 @@ pub trait ScreenHandlerListener: Send + Sync {
 pub struct PropertySyncListener;
 
 impl ScreenHandlerListener for PropertySyncListener {
-    fn on_property_update(&self, screen_handler: &ScreenHandlerBehaviour, property: u8, value: i32) {
+    fn on_property_update(
+        &self,
+        screen_handler: &ScreenHandlerBehaviour,
+        property: u8,
+        value: i32,
+    ) {
         if let Some(sync_handler) = screen_handler.sync_handler.as_ref() {
             sync_handler.update_property(screen_handler, i32::from(property), value);
         }

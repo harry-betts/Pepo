@@ -150,10 +150,7 @@ pub fn send_c_commands_packet(
 /// Keeps only the nodes the client can reach from the root (children and redirects), numbered in the breadth
 /// first order of vanilla `ClientboundCommandsPacket.enumerateNodes`. Nodes of hidden commands are not sent
 /// (a player without permissions gets a packet of a few hundred bytes instead of the whole tree).
-fn reachable_nodes(
-    nodes: Vec<ProtoNode<'_>>,
-    root: usize,
-) -> (Vec<ProtoNode<'_>>, usize) {
+fn reachable_nodes(nodes: Vec<ProtoNode<'_>>, root: usize) -> (Vec<ProtoNode<'_>>, usize) {
     let mut new_index: Vec<Option<usize>> = vec![None; nodes.len()];
     let mut order: Vec<usize> = Vec::new();
     let mut queue = std::collections::VecDeque::from([root]);
@@ -165,8 +162,12 @@ fn reachable_nodes(
         order.push(i);
         queue.extend(nodes[i].children.iter().map(|c| c.0 as usize));
         let redirect = match &nodes[i].node_type {
-            ProtoNodeType::Literal { redirect_target, .. }
-            | ProtoNodeType::Argument { redirect_target, .. } => *redirect_target,
+            ProtoNodeType::Literal {
+                redirect_target, ..
+            }
+            | ProtoNodeType::Argument {
+                redirect_target, ..
+            } => *redirect_target,
             ProtoNodeType::Root => None,
         };
         if let Some(r) = redirect {
@@ -183,9 +184,15 @@ fn reachable_nodes(
             .filter_map(|c| new_index[c.0 as usize].map(|n| VarInt(n as i32)))
             .collect();
         match &mut node.node_type {
-            ProtoNodeType::Literal { redirect_target, .. }
-            | ProtoNodeType::Argument { redirect_target, .. } => {
-                *redirect_target = redirect_target.and_then(|r| new_index[r as usize]).map(|n| n as i32);
+            ProtoNodeType::Literal {
+                redirect_target, ..
+            }
+            | ProtoNodeType::Argument {
+                redirect_target, ..
+            } => {
+                *redirect_target = redirect_target
+                    .and_then(|r| new_index[r as usize])
+                    .map(|n| n as i32);
             }
             ProtoNodeType::Root => {}
         }

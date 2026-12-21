@@ -12,8 +12,8 @@
 )]
 
 pub mod dynamic_enchantments;
-pub mod value_effect;
 pub mod dynamic_tags;
+pub mod value_effect;
 
 #[rustfmt::skip]
 #[path = "generated/chunk_view_lut.rs"]
@@ -512,6 +512,11 @@ pub use blocks::{Block, BlockId, SpawnFloorPredicate};
 #[rustfmt::skip]
 #[path = "generated/material_rule.rs"]
 pub mod material_rule;
+
+#[cfg(feature = "noise_settings")]
+#[rustfmt::skip]
+#[path = "generated/worldgen_json.rs"]
+pub mod worldgen_json;
 
 #[cfg(feature = "noise_settings")]
 #[rustfmt::skip]

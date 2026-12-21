@@ -8,7 +8,10 @@ use rustc_hash::FxHashSet;
 const SETTING_NAMES: [(&str, &str); 4] = [
     ("isGuiOpen", "isFilteringCraftable"),
     ("isFurnaceGuiOpen", "isFurnaceFilteringCraftable"),
-    ("isBlastingFurnaceGuiOpen", "isBlastingFurnaceFilteringCraftable"),
+    (
+        "isBlastingFurnaceGuiOpen",
+        "isBlastingFurnaceFilteringCraftable",
+    ),
     ("isSmokerGuiOpen", "isSmokerFilteringCraftable"),
 ];
 
@@ -61,12 +64,12 @@ impl RecipeBook {
 
     /// Number of known recipes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.known.len()
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.known.is_empty()
     }
 
@@ -90,7 +93,10 @@ impl RecipeBook {
     /// The known ids and the ids still to be highlighted, for the packet that lists the whole book.
     #[must_use]
     pub fn join_sets(&self) -> (FxHashSet<String>, FxHashSet<String>) {
-        (self.known_set.clone(), self.highlight.iter().cloned().collect())
+        (
+            self.known_set.clone(),
+            self.highlight.iter().cloned().collect(),
+        )
     }
 
     /// `[open, filtering]` per book type (crafting, furnace, blast furnace, smoker), for `CRecipeBookSettings`.
@@ -148,7 +154,10 @@ impl RecipeBook {
         }
         book.put_list(
             "recipes",
-            self.known.iter().map(|id| NbtTag::String(id.as_str().into())).collect(),
+            self.known
+                .iter()
+                .map(|id| NbtTag::String(id.as_str().into()))
+                .collect(),
         );
         book.put_list(
             "toBeDisplayed",
@@ -162,6 +171,7 @@ impl RecipeBook {
 }
 
 /// The filter of `CRecipeBookAdd::filtered`: a recipe is listed when `known` has it, highlighted when `highlight` has it.
+#[expect(clippy::implicit_hasher, reason = "the maps are the default hasher's")]
 pub fn recipe_filter<'a>(
     known: &'a FxHashSet<String>,
     highlight: &'a FxHashSet<String>,

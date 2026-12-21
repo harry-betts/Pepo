@@ -211,7 +211,9 @@ pub(crate) fn apply_stew_effect(
     }
 }
 
-/// The stack a trade asks for. Vanilla trade data constrains the cost by exact components; the only such cost in the built-in trades
+/// The stack a trade asks for.
+///
+/// Vanilla trade data constrains the cost by exact components; the only such cost in the built-in trades
 /// is the water bottle (`minecraft:potion_contents` = water), so a plain potion cost is the water bottle, never any potion.
 #[must_use]
 pub fn trade_cost_stack(item: &'static Item, count: i32) -> ItemStack {
@@ -1034,7 +1036,7 @@ impl VillagerEntity {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             state.restock(&mut offers, game_time);
-        }
+        };
         self.store_restock_state(state);
         self.notify_trading_player_offers_updated();
     }
@@ -1328,11 +1330,10 @@ impl ScreenHandlerFactory for VillagerEntity {
         }));
 
         handler.set_on_trade(move |offer_index| {
-            if let Some(villager) = self_weak.upgrade() {
-                villager.complete_trade(offer_index, &world, player_uuid)
-            } else {
-                None
-            }
+            self_weak.upgrade().map_or_else(
+                || None,
+                |villager| villager.complete_trade(offer_index, &world, player_uuid),
+            )
         });
 
         Some(Arc::new(std::sync::Mutex::new(handler)) as SharedScreenHandler)
@@ -1552,6 +1553,10 @@ impl Mob for VillagerEntity {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
         // Vanilla `LivingEntity.addAdditionalSaveData`: `sleeping_pos` while in bed.
         if let Some(bed) = *self
@@ -1559,7 +1564,10 @@ impl Mob for VillagerEntity {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
         {
-            nbt.put("sleeping_pos", NbtTag::IntArray(vec![bed.0.x, bed.0.y, bed.0.z]));
+            nbt.put(
+                "sleeping_pos",
+                NbtTag::IntArray(vec![bed.0.x, bed.0.y, bed.0.z]),
+            );
         }
         {
             let data = self
@@ -1662,7 +1670,7 @@ impl Mob for VillagerEntity {
                 inventory_list.push(NbtTag::Compound(item_compound));
             }
             nbt.put("Inventory", NbtTag::List(inventory_list));
-        }
+        };
 
         let gossip_entries = self
             .gossips

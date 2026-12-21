@@ -14,8 +14,7 @@ impl BlockBehaviour for NetherrackBlock {
         let above_block = args.world.get_block_state(&args.position.up());
 
         // vanilla `propagatesSkylightDown` (glass above is fine, fluids and full blocks are not)
-        if above_block.opacity != 0 || !args.world.is_loaded(&args.position.up())
-        {
+        if above_block.opacity != 0 || !args.world.is_loaded(&args.position.up()) {
             return false;
         }
 

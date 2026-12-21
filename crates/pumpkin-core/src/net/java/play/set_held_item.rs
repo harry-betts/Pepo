@@ -7,7 +7,10 @@ impl JavaClient {
         let slot = held.slot;
         if !(0..=8).contains(&slot) {
             // Vanilla `handleSetCarriedItem` only logs `tried to set an invalid carried item`.
-            warn!("{} tried to set an invalid carried item", player.gameprofile.name);
+            warn!(
+                "{} tried to set an invalid carried item",
+                player.gameprofile.name
+            );
             return;
         }
         let slot = slot as u8;

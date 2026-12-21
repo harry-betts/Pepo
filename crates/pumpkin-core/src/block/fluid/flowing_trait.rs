@@ -192,6 +192,10 @@ pub trait FlowingFluid: Send + Sync {
     }
 
     /// Vanilla `FlowingFluid.spreadToSides`.
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn spread_to_sides(&self, world: &Arc<World>, fluid: &Fluid, pos: &BlockPos, cur: &Fl) {
         let mut neighbor_amount = cur.amount - self.get_level_decrease_per_block(world);
         if cur.falling {
@@ -406,7 +410,10 @@ pub trait FlowingFluid: Send + Sync {
             if block.id != Block::WATER.id && block.id != Block::LAVA.id {
                 // 26.4 `FlowingFluid.spreadTo`: `level.destroyBlock(pos, true)` (drops, 2001, air with neighbour updates) before
                 // the fluid block is set
-                if world.break_block(pos, None, BlockFlags::NOTIFY_ALL).is_some() {
+                if world
+                    .break_block(pos, None, BlockFlags::NOTIFY_ALL)
+                    .is_some()
+                {
                     world.emit_game_event_affecting_block(
                         pumpkin_data::game_event::GameEvent::BlockDestroy.name(),
                         pos.to_centered_f64(),
@@ -458,7 +465,7 @@ pub struct Fl {
 
 impl Fl {
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fluid.id == Fluid::EMPTY.id
     }
 
@@ -468,6 +475,10 @@ impl Fl {
         self.source && fluid.matches_type(self.fluid)
     }
 
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the signature matches its siblings and the trait"
+    )]
     fn from_props(fluid: &Fluid, props: &FlowingFluidProperties) -> Self {
         let source = props.level == Level::L8 && props.falling != Falling::True;
         Self {

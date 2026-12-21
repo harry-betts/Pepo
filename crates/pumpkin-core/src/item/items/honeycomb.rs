@@ -69,12 +69,16 @@ pub(crate) fn try_wax_block_by(
     block: &Block,
     actor: Option<&Player>,
 ) -> bool {
-    let wax_effects = |pos: BlockPos, sound_pos: Vector3<f64>| match actor {
-        Some(p) => {
+    let wax_effects = |pos: BlockPos, sound_pos: Vector3<f64>| {
+        if let Some(p) = actor {
             world.sync_world_event_except(p, WorldEvent::ParticlesWaxOn, pos, 0);
-            world.play_sound_expect(p, Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &sound_pos);
-        }
-        None => {
+            world.play_sound_expect(
+                p,
+                Sound::ItemHoneycombWaxOn,
+                SoundCategory::Blocks,
+                &sound_pos,
+            );
+        } else {
             world.sync_world_event(WorldEvent::ParticlesWaxOn, pos, 0);
             world.play_sound(Sound::ItemHoneycombWaxOn, SoundCategory::Blocks, &sound_pos);
         }
@@ -126,7 +130,10 @@ pub(crate) fn try_wax_block_by(
                     neighbor_new_state,
                     BlockFlags::NOTIFY_LISTENERS,
                 );
-                world.emit_game_event(GameEvent::BlockChange.name(), neighbor_pos.to_centered_f64());
+                world.emit_game_event(
+                    GameEvent::BlockChange.name(),
+                    neighbor_pos.to_centered_f64(),
+                );
                 wax_effects(neighbor_pos, location.to_f64());
             }
         }

@@ -243,7 +243,9 @@ impl Chunk {
         let biome_min_y = biome_coords::from_block(dimension.min_y);
         let block_sections = (0..total_sections)
             .map(|section_index| {
-                if section_index * BlockPalette::VOLUME >= proto_chunk.flat_block_map.populated_len() {
+                if section_index * BlockPalette::VOLUME
+                    >= proto_chunk.flat_block_map.populated_len()
+                {
                     return BlockPalette::Homogeneous(BlockStateId::AIR);
                 }
                 BlockPalette::from_fn(|x, y, z| {
@@ -292,6 +294,10 @@ impl Chunk {
         heightmaps
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn upgrade_to_level_chunk(
         &mut self,
         dimension: &Dimension,
@@ -322,15 +328,53 @@ impl Chunk {
             Self::Level(_) => panic!("Cannot upgrade a Level chunk"),
         };
 
-        let proto_chunk = *proto_chunk_box;
+        let mut proto_chunk = *proto_chunk_box;
 
-        let spawn_structures = crate::generation::structure::spawn_overrides::collect_spawn_structures(
-            &proto_chunk,
-        );
+        if let Some(chunk) = proto_chunk.relight_of.take() {
+            if proto_chunk.stage >= StagedChunkEnum::Lighting
+                && *lighting_config == LightingEngineConfig::Default
+            {
+                let mut light = proto_chunk.light;
+                light.compact();
+                *chunk
+                    .light_engine
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = light;
+                chunk
+                    .light_populated
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+                chunk
+                    .dirty
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            *self = Self::Level(chunk);
+            return;
+        }
+        let spawn_structures =
+            crate::generation::structure::spawn_overrides::collect_spawn_structures(&proto_chunk);
         let start_snapshots =
             crate::generation::structure::piece_nbt::collect_start_snapshots(&proto_chunk);
         let sections = Self::build_level_sections(&proto_chunk, dimension);
         let heightmaps = Self::build_level_heightmaps(&proto_chunk, dimension.min_y);
+
+        // Convert pending block entities from structure generation to actual block entities. Vanilla
+        // `LevelChunk.setBlockState` removes a block entity when its block is replaced by one that holds none, so
+        // an entity whose block a later feature overwrote is not saved (vanilla logs "Invalid block entity" for it).
+        let mut pending_block_entities = FxHashMap::default();
+        for nbt in std::mem::take(&mut proto_chunk.pending_block_entities) {
+            if let Some(x) = nbt.get_int("x")
+                && let Some(y) = nbt.get_int("y")
+                && let Some(z) = nbt.get_int("z")
+            {
+                let state = proto_chunk
+                    .get_block_state(&pumpkin_util::math::vector3::Vector3::new(x, y, z));
+                if pumpkin_data::BlockState::from_id(state).block_entity_type == u16::MAX {
+                    continue;
+                }
+                pending_block_entities
+                    .insert(pumpkin_util::math::position::BlockPos::new(x, y, z), nbt);
+            }
+        }
 
         // Move the light data instead of cloning it
         // By taking ownership of proto_chunk, we can move the light data directly
@@ -341,18 +385,6 @@ impl Chunk {
         // Only mark lit if past the lighting stage, and the lighting config is "default" ("full" and "dark" modes skip proper lighting)
         let is_lit = proto_chunk.stage >= StagedChunkEnum::Lighting
             && *lighting_config == LightingEngineConfig::Default;
-
-        // Convert pending block entities from structure generation to actual block entities
-        let mut pending_block_entities = FxHashMap::default();
-        for nbt in proto_chunk.pending_block_entities {
-            if let Some(x) = nbt.get_int("x")
-                && let Some(y) = nbt.get_int("y")
-                && let Some(z) = nbt.get_int("z")
-            {
-                pending_block_entities
-                    .insert(pumpkin_util::math::position::BlockPos::new(x, y, z), nbt);
-            }
-        }
 
         let chunk = ChunkData {
             light_engine: Mutex::new(light_data),
@@ -432,14 +464,24 @@ mod tests {
         use pumpkin_util::math::vector2::Vector2;
         use pumpkin_util::world_seed::Seed;
 
-        let world_gen = get_world_gen(Seed(1), Dimension::OVERWORLD, false, Vec::new(), String::new());
+        let world_gen = get_world_gen(
+            Seed(1),
+            Dimension::OVERWORLD,
+            false,
+            Vec::new(),
+            String::new(),
+        );
         let mut proto = crate::ProtoChunk::new(3, 4, &world_gen);
-        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
-        for cell in proto.flat_biome_map.iter_mut() {
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        for cell in &mut proto.flat_biome_map {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            *cell = if state % 5 == 0 { (state >> 9) as u8 % 7 } else { 1 };
+            *cell = if state.is_multiple_of(5) {
+                (state >> 9) as u8 % 7
+            } else {
+                1
+            };
         }
         let expected = proto.flat_biome_map.clone();
         let height_quarts = usize::from(proto.height()) >> 2;
@@ -447,7 +489,9 @@ mod tests {
         proto.stage = StagedChunkEnum::Full;
         let mut chunk = Chunk::Proto(Box::new(proto));
         chunk.upgrade_to_level_chunk(&Dimension::OVERWORLD, &LightingEngineConfig::Default);
-        let Chunk::Level(data) = chunk else { unreachable!() };
+        let Chunk::Level(data) = chunk else {
+            unreachable!()
+        };
         // block resolution biomes that are not just the cells repeated
         let sections: Vec<SectionBiomePalette> = data
             .section
@@ -465,7 +509,8 @@ mod tests {
         data.section.set_block_biomes(sections.into_boxed_slice());
 
         let bytes = data.internal_to_bytes();
-        let loaded = crate::chunk::ChunkData::internal_from_bytes(&bytes, Vector2::new(3, 4)).expect("chunk reads back");
+        let loaded = crate::chunk::ChunkData::internal_from_bytes(&bytes, Vector2::new(3, 4))
+            .expect("chunk reads back");
         for x in 0..4 {
             for y in 0..height_quarts {
                 for z in 0..4 {
@@ -473,12 +518,25 @@ mod tests {
                         .section
                         .get_rough_biome_absolute_y(x << 2, (bottom_quart + y as i32) << 2, z << 2)
                         .unwrap();
-                    assert_eq!(got, expected[height_quarts * 4 * x + 4 * y + z], "cell {x} {y} {z}");
+                    assert_eq!(
+                        got,
+                        expected[height_quarts * 4 * x + 4 * y + z],
+                        "cell {x} {y} {z}"
+                    );
                 }
             }
         }
-        assert!(loaded.section.has_block_biomes(), "the zoomed biomes are read back too");
-        assert_eq!(loaded.section.get_block_biome_absolute_y(1, i32::from(data.section.min_y as i16), 2), data.section.get_block_biome_absolute_y(1, i32::from(data.section.min_y as i16), 2));
+        assert!(
+            loaded.section.has_block_biomes(),
+            "the zoomed biomes are read back too"
+        );
+        assert_eq!(
+            loaded
+                .section
+                .get_block_biome_absolute_y(1, i32::from(data.section.min_y as i16), 2),
+            data.section
+                .get_block_biome_absolute_y(1, i32::from(data.section.min_y as i16), 2)
+        );
     }
 
     /// The noise cells of a finished chunk are those of the chunk it was made from, whatever the biome mix.
@@ -490,32 +548,52 @@ mod tests {
         use pumpkin_data::dimension::Dimension;
         use pumpkin_util::world_seed::Seed;
 
-        let world_gen = get_world_gen(Seed(1), Dimension::OVERWORLD, false, Vec::new(), String::new());
-        let mut state = 0x2545_F491_4F6C_DD1D_u64;
+        let world_gen = get_world_gen(
+            Seed(1),
+            Dimension::OVERWORLD,
+            false,
+            Vec::new(),
+            String::new(),
+        );
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
         for trial in 0..60 {
             let mut proto = crate::ProtoChunk::new(trial, -trial, &world_gen);
             let distinct = 2 + (trial as u64 % 9);
-            for cell in proto.flat_biome_map.iter_mut() {
+            for cell in &mut proto.flat_biome_map {
                 state ^= state << 13;
                 state ^= state >> 7;
                 state ^= state << 17;
                 // mostly runs of one biome with a few others mixed in, like real terrain
-                *cell = if state % 11 == 0 { (state >> 8) as u8 % distinct as u8 } else { (trial % 5) as u8 };
+                *cell = if state.is_multiple_of(11) {
+                    (state >> 8) as u8 % distinct as u8
+                } else {
+                    (trial % 5) as u8
+                };
             }
             let expected = proto.flat_biome_map.clone();
             let bottom_quart = i32::from(proto.bottom_y()) >> 2;
             let height_quarts = usize::from(proto.height()) >> 2;
             let mut chunk = Chunk::Proto(Box::new(proto));
             chunk.upgrade_to_level_chunk(&Dimension::OVERWORLD, &LightingEngineConfig::Default);
-            let Chunk::Level(data) = chunk else { unreachable!() };
+            let Chunk::Level(data) = chunk else {
+                unreachable!()
+            };
             for x in 0..4 {
                 for y in 0..height_quarts {
                     for z in 0..4 {
                         let got = data
                             .section
-                            .get_rough_biome_absolute_y(x << 2, (bottom_quart + y as i32) << 2, z << 2)
+                            .get_rough_biome_absolute_y(
+                                x << 2,
+                                (bottom_quart + y as i32) << 2,
+                                z << 2,
+                            )
                             .unwrap();
-                        assert_eq!(got, expected[height_quarts * 4 * x + 4 * y + z], "trial {trial} cell {x} {y} {z}");
+                        assert_eq!(
+                            got,
+                            expected[height_quarts * 4 * x + 4 * y + z],
+                            "trial {trial} cell {x} {y} {z}"
+                        );
                     }
                 }
             }

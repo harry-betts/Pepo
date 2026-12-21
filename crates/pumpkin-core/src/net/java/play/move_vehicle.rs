@@ -7,6 +7,10 @@ use pumpkin_util::math::wrap_degrees;
 
 impl JavaClient {
     /// Vanilla `ServerGamePacketListenerImpl.handleMoveVehicle`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub fn handle_move_vehicle(&self, player: &Arc<Player>, packet: &SMoveVehicle) {
         // A movement packet was received this tick — tracked for SClientTickEnd zeroing.
         self.received_movement_this_tick

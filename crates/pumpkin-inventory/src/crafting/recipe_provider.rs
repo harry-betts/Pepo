@@ -37,7 +37,9 @@ pub fn split_recipe_id(id: &str) -> (&str, &str) {
     id.split_once(':').unwrap_or(("minecraft", id))
 }
 
-/// Vanilla `Identifier.compareTo`: path first, then namespace. The recipe registry is filled in this
+/// Vanilla `Identifier.compareTo`: path first, then namespace.
+///
+/// The recipe registry is filled in this
 /// order (`ResourceManagerRegistryLoadTask` sorts the loaded elements by identifier), so it is the
 /// order in which recipes of a type are tried and offered.
 #[must_use]
@@ -46,7 +48,9 @@ pub fn compare_recipe_ids(a: (&str, &str), b: (&str, &str)) -> std::cmp::Orderin
 }
 
 /// Data pack recipes after identifier resolution: a later pack's file replaces an earlier one with
-/// the same identifier, so only the last recipe per identifier is effective. Returns them together
+/// the same identifier, so only the last recipe per identifier is effective.
+///
+/// Returns them together
 /// with the set of identifier paths in the `minecraft` namespace they replace among the built-in
 /// recipes (a data pack file with a built-in's identifier replaces it whatever its recipe type).
 #[must_use]

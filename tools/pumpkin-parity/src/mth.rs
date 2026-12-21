@@ -12,10 +12,20 @@ fn i(s: &str) -> i32 {
 }
 fn of(v: f32) -> String {
     let v = if v.is_nan() { f32::NAN } else { v };
-    format!("0x{:08x}", if v.is_nan() { 0x7fc0_0000 } else { v.to_bits() })
+    format!(
+        "0x{:08x}",
+        if v.is_nan() { 0x7fc0_0000 } else { v.to_bits() }
+    )
 }
 fn od(v: f64) -> String {
-    format!("0x{:016x}", if v.is_nan() { 0x7ff8_0000_0000_0000 } else { v.to_bits() })
+    format!(
+        "0x{:016x}",
+        if v.is_nan() {
+            0x7ff8_0000_0000_0000
+        } else {
+            v.to_bits()
+        }
+    )
 }
 
 pub fn run(corpus: &str, out: &mut impl Write) {
@@ -52,10 +62,26 @@ pub fn run(corpus: &str, out: &mut impl Write) {
             "mapF" => of(m::map(f(t[1]), f(t[2]), f(t[3]), f(t[4]), f(t[5]))),
             "clampedMapD" => od(m::clamped_map(d(t[1]), d(t[2]), d(t[3]), d(t[4]), d(t[5]))),
             "clampedMapF" => of(m::clamped_map(f(t[1]), f(t[2]), f(t[3]), f(t[4]), f(t[5]))),
-            "lerp2D" => od(m::lerp2(d(t[1]), d(t[2]), d(t[3]), d(t[4]), d(t[5]), d(t[6]))),
+            "lerp2D" => od(m::lerp2(
+                d(t[1]),
+                d(t[2]),
+                d(t[3]),
+                d(t[4]),
+                d(t[5]),
+                d(t[6]),
+            )),
             "lerp3D" => od(m::lerp3(
-                d(t[1]), d(t[2]), d(t[3]), d(t[4]), d(t[5]), d(t[6]), d(t[7]), d(t[8]), d(t[9]),
-                d(t[10]), d(t[11]),
+                d(t[1]),
+                d(t[2]),
+                d(t[3]),
+                d(t[4]),
+                d(t[5]),
+                d(t[6]),
+                d(t[7]),
+                d(t[8]),
+                d(t[9]),
+                d(t[10]),
+                d(t[11]),
             )),
             "catmullrom" => of(m::catmullrom(f(t[1]), f(t[2]), f(t[3]), f(t[4]), f(t[5]))),
             "smoothstep" => of(m::smoothstep(f(t[1]))),

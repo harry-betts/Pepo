@@ -80,7 +80,9 @@ impl StructureGenerator for MansionGenerator {
         for piece in pieces {
             collector.add_piece(Box::new(piece));
         }
-        collector.after_place.push(Box::new(MansionFoundationPiece::new(piece_boxes)?));
+        collector
+            .after_place
+            .push(Box::new(MansionFoundationPiece::new(piece_boxes)?));
 
         Some(StructurePosition {
             start_pos: BlockPos::new(x, y, z),
@@ -242,7 +244,11 @@ impl MansionTemplatePiece {
         };
         (
             &self.template_name,
-            (self.template_position.x, self.template_position.y, self.template_position.z),
+            (
+                self.template_position.x,
+                self.template_position.y,
+                self.template_position.z,
+            ),
             self.rotation,
             mirror,
         )

@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// `BuriedTreasurePiece.isLiquid`: the water or lava block only, not every state that holds a fluid.
-fn is_liquid(state: &BlockState) -> bool {
+const fn is_liquid(state: &BlockState) -> bool {
     matches!(
         Block::from_state_id(state.id).id,
         pumpkin_data::BlockId::WATER | pumpkin_data::BlockId::LAVA

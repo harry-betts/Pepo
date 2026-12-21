@@ -318,7 +318,6 @@ impl EntityBase for AreaEffectCloudEntity {
         let reapplication_delay = get(&self.reapplication_delay);
         let radius_on_use = get(&self.radius_on_use);
         let duration_on_use = get(&self.duration_on_use);
-        let mut radius = radius;
         let mut duration = duration;
         for cand in candidates {
             let ent_id = cand.get_entity().entity_id;
@@ -337,17 +336,20 @@ impl EntityBase for AreaEffectCloudEntity {
                 continue;
             }
             // vanilla `noneMatch(canBeAffected)`
-            if !scaled.iter().any(|(eff, dur, amp, ambient, particles, icon)| {
-                living.can_be_affected(&pumpkin_data::potion::Effect {
-                    effect_type: eff,
-                    duration: *dur,
-                    amplifier: *amp,
-                    ambient: *ambient,
-                    show_particles: *particles,
-                    show_icon: *icon,
-                    blend: false,
+            if !scaled
+                .iter()
+                .any(|(eff, dur, amp, ambient, particles, icon)| {
+                    living.can_be_affected(&pumpkin_data::potion::Effect {
+                        effect_type: eff,
+                        duration: *dur,
+                        amplifier: *amp,
+                        ambient: *ambient,
+                        show_particles: *particles,
+                        show_icon: *icon,
+                        blend: false,
+                    })
                 })
-            }) {
+            {
                 continue;
             }
             let pe = cand.get_entity().pos.load();

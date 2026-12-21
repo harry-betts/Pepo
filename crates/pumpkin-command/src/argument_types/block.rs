@@ -88,6 +88,10 @@ pub struct BlockStateArgumentType;
 impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType {
     type Item = BlockInput;
 
+    #[expect(
+        clippy::useless_let_if_seq,
+        reason = "the branches follow vanilla's statements"
+    )]
     fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
         if reader.peek() == Some('#') {
             return Err(ERROR_TAG_DISALLOWED.create(reader));
@@ -122,13 +126,10 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for BlockStateArgumentType
         }
         let mut nbt = None;
         if reader.peek() == Some('{') {
-            nbt = Some(
-                ArgumentType::<crate::source::DummySource>::parse(
-                    &crate::argument_types::nbt::NbtCompoundArgumentType,
-                    reader,
-                )?
-                .clone(),
-            );
+            nbt = Some(ArgumentType::<crate::source::DummySource>::parse(
+                &crate::argument_types::nbt::NbtCompoundArgumentType,
+                reader,
+            )?);
         }
         Ok(BlockInput {
             block,

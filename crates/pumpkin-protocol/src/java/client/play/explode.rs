@@ -60,7 +60,10 @@ impl CExplosion {
 }
 
 /// A current particle type id as the client's version numbers it.
-fn particle_for(version: JavaMinecraftVersion, id: i32) -> Result<VarInt, crate::ser::WritingError> {
+fn particle_for(
+    version: JavaMinecraftVersion,
+    id: i32,
+) -> Result<VarInt, crate::ser::WritingError> {
     let mapped = crate::java::multiversion::registry(version, "particle_type", id);
     if mapped < 0 {
         return Err(crate::ser::WritingError::UnsupportedVersion(version));
@@ -69,6 +72,10 @@ fn particle_for(version: JavaMinecraftVersion, id: i32) -> Result<VarInt, crate:
 }
 
 impl ClientPacket for CExplosion {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn write_packet_data(
         &self,
         mut write: impl std::io::Write,
@@ -231,8 +238,14 @@ mod tests {
     #[test]
     fn explosion_particle_id_follows_the_clients_version() {
         // explosion_emitter: 29 in 26.3 and 26.2, 22 in 26.1 (26.1 lacks 7 particle types before it).
-        assert_eq!(encoded_particle_id(JavaMinecraftVersion::V_26_2), VarInt(29));
-        assert_eq!(encoded_particle_id(JavaMinecraftVersion::V_26_1), VarInt(22));
+        assert_eq!(
+            encoded_particle_id(JavaMinecraftVersion::V_26_2),
+            VarInt(29)
+        );
+        assert_eq!(
+            encoded_particle_id(JavaMinecraftVersion::V_26_1),
+            VarInt(22)
+        );
     }
 
     #[test]

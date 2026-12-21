@@ -89,7 +89,7 @@ use crate::{error::PumpkinError, server::Server};
 /// The version a client of `version` is encoded in: itself when natively supported, otherwise
 /// `CURRENT_MC_VERSION` (a plugin translates those).
 #[must_use]
-pub fn wire_version(version: JavaMinecraftVersion) -> JavaMinecraftVersion {
+pub const fn wire_version(version: JavaMinecraftVersion) -> JavaMinecraftVersion {
     if pumpkin_data::multiversion::tables(version).is_some() {
         version
     } else {
@@ -252,6 +252,10 @@ impl JavaClient {
         self.player.store(Arc::new(Some(player)));
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     pub async fn progress_player_packets(&self, player: &Arc<Player>, server: &Arc<Server>) {
         let Some(mut network_reader) = self
             .network_reader
@@ -345,7 +349,7 @@ impl JavaClient {
                     }
                     read_timeout
                         .as_mut()
-                        .reset(tokio::time::Instant::now() + (READ_TIMEOUT - idle));
+                        .reset(tokio::time::Instant::now() + READ_TIMEOUT.saturating_sub(idle));
                 }
 
                 // INCOMING PACKETS
@@ -438,8 +442,8 @@ impl JavaClient {
                     continue;
                 }
                 let biomes = chunk_data::section_biomes(&chunk, &level);
-                if let Err(err) = CChunkData::new(&chunk, &biomes)
-                    .write_packet_data(&mut buf, &version)
+                if let Err(err) =
+                    CChunkData::new(&chunk, &biomes).write_packet_data(&mut buf, &version)
                 {
                     error!("Failed to write chunk data: {err:?}");
                     serialized.push((pos, None));
@@ -971,32 +975,31 @@ impl JavaClient {
             }
             id if id == SChatCommandSigned::to_id(version) => {
                 let mut signed_payload = payload;
-                let (cmd, signed) = if let Ok(signed) =
-                    SChatCommandSigned::read(&mut signed_payload, &version)
-                {
-                    (
-                        signed.command.to_string(),
-                        Some(play::chat_command::SignedCommandData {
-                            timestamp: signed.timestamp,
-                            salt: signed.salt,
-                            argument_signatures: signed
-                                .argument_signatures
-                                .iter()
-                                .map(|a| (a.name.to_string(), a.signature.to_vec()))
-                                .collect(),
-                            message_count: signed.message_count.0,
-                            acknowledged: signed.acknowledged.to_vec(),
-                            checksum: signed.checksum,
-                        }),
-                    )
-                } else {
-                    (
-                        SChatCommand::read(&mut payload, &version)?
-                            .command
-                            .to_string(),
-                        None,
-                    )
-                };
+                let (cmd, signed) =
+                    if let Ok(signed) = SChatCommandSigned::read(&mut signed_payload, &version) {
+                        (
+                            signed.command.to_string(),
+                            Some(play::chat_command::SignedCommandData {
+                                timestamp: signed.timestamp,
+                                salt: signed.salt,
+                                argument_signatures: signed
+                                    .argument_signatures
+                                    .iter()
+                                    .map(|a| (a.name.to_string(), a.signature.to_vec()))
+                                    .collect(),
+                                message_count: signed.message_count.0,
+                                acknowledged: signed.acknowledged.to_vec(),
+                                checksum: signed.checksum,
+                            }),
+                        )
+                    } else {
+                        (
+                            SChatCommand::read(&mut payload, &version)?
+                                .command
+                                .to_string(),
+                            None,
+                        )
+                    };
                 let client_platform = player.client.clone();
                 let player_c = player.clone();
                 let server_c = server.clone();

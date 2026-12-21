@@ -19,7 +19,7 @@ use crate::command::argument_builder::{
 use crate::command::argument_types::argument_type::JavaClientArgumentType;
 use crate::command::argument_types::block_predicate::BlockPredicateArgumentType;
 use crate::command::argument_types::client_parsed::{
-    ClientParsed, EnumNameArgumentType, IdStringArgumentType, CheckedResourceOrIdArgumentType,
+    CheckedResourceOrIdArgumentType, ClientParsed, EnumNameArgumentType, IdStringArgumentType,
 };
 use crate::command::argument_types::coordinates::block_pos::BlockPosArgumentType;
 use crate::command::argument_types::coordinates::rotation::RotationArgumentType;
@@ -243,7 +243,7 @@ fn execute_if_entity_modifier(
 }
 
 /// SNBT -> JSON for an inline predicate (bytes `0b`/`1b` become booleans, like vanilla's codec leniency).
-pub(crate) fn inline_predicate_json(tag: &NbtTag) -> Option<serde_json::Value> {
+pub fn inline_predicate_json(tag: &NbtTag) -> Option<serde_json::Value> {
     use serde_json::Value;
     Some(match tag {
         NbtTag::Byte(v) => Value::Bool(*v != 0),
@@ -259,9 +259,11 @@ pub(crate) fn inline_predicate_json(tag: &NbtTag) -> Option<serde_json::Value> {
                 .map(|(k, v)| Some((k.to_string(), inline_predicate_json(v)?)))
                 .collect::<Option<_>>()?,
         ),
-        NbtTag::List(v) => {
-            Value::Array(v.iter().map(inline_predicate_json).collect::<Option<Vec<_>>>()?)
-        }
+        NbtTag::List(v) => Value::Array(
+            v.iter()
+                .map(inline_predicate_json)
+                .collect::<Option<Vec<_>>>()?,
+        ),
         _ => return None,
     })
 }
@@ -294,12 +296,13 @@ fn execute_if_predicate_modifier(context: &CommandContext) -> RedirectModifierRe
                 .arguments
                 .get("predicate")
                 .map_or(context.input.len(), |argument| argument.range.end);
-            let error_context = crate::command::errors::command_syntax_error::CommandSyntaxErrorContext {
-                input: context.input.clone(),
-                cursor,
-            };
+            let error_context =
+                crate::command::errors::command_syntax_error::CommandSyntaxErrorContext {
+                    input: context.input.clone(),
+                    cursor,
+                };
             let id = if predicate.contains(':') {
-                predicate.clone()
+                predicate
             } else {
                 format!("minecraft:{predicate}")
             };
@@ -706,7 +709,7 @@ fn count_block_slots(context: &CommandContext) -> Result<i32, CommandSyntaxError
     let world = context.source.world();
     let inventory = world
         .get_block_entity(&position)
-        .and_then(|block_entity| block_entity.get_inventory())
+        .and_then(crate::block::entities::BlockEntity::get_inventory)
         .ok_or_else(|| {
             ERROR_SLOTS_NOT_CONTAINER.create_without_context(
                 TextComponent::text(position.0.x.to_string()),
@@ -720,7 +723,7 @@ fn count_block_slots(context: &CommandContext) -> Result<i32, CommandSyntaxError
         .count() as i32)
 }
 
-fn equipment_slot_for_source(
+const fn equipment_slot_for_source(
     slot: usize,
 ) -> Option<pumpkin_data::data_component_impl::EquipmentSlot> {
     use pumpkin_data::data_component_impl::EquipmentSlot;
@@ -737,7 +740,7 @@ fn equipment_slot_for_source(
     }
 }
 
-pub(crate) fn entity_slot_stack(
+pub fn entity_slot_stack(
     entity: &dyn EntityBase,
     slot: usize,
 ) -> Option<pumpkin_data::item_stack::ItemStack> {
@@ -796,7 +799,7 @@ fn count_block_item_matches(context: &CommandContext) -> Result<i32, CommandSynt
     let world = context.source.world();
     let inventory = world
         .get_block_entity(&position)
-        .and_then(|block_entity| block_entity.get_inventory())
+        .and_then(crate::block::entities::BlockEntity::get_inventory)
         .ok_or_else(|| {
             ERROR_SLOTS_NOT_CONTAINER.create_without_context(
                 TextComponent::text(position.0.x.to_string()),

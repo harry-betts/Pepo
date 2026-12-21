@@ -1192,6 +1192,9 @@ def run(lab, fresh=False, show=8):
     empty.write_text("\n")
     anvil.set_defaults(lab.run_oracle("BlockDefaults", empty).splitlines())
     instances = scenarios()
+    # the 26.4 server's force-load of a shard (16.6k scenarios over 6 shards: 2.7k chunks each) runs out of the 1.5 GB default heap (OutOfMemoryError in the IO workers,
+    # then `force loaded` never appears); run it with `REDSTONE_SHARDS=12 REDSTONE_WORKERS=4 LIVE_MEM_MAX=0`
+    os.environ.setdefault("PARITY_XMX", "4096m")
     count = max(1, int(os.environ.get("REDSTONE_SHARDS", "6")))
     _SHARDS = _make_shards(lab, instances, count)
     _FRESH = fresh

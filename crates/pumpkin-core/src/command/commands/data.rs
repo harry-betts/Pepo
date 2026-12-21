@@ -11,6 +11,7 @@
     clippy::redundant_closure_for_method_calls
 )]
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use pumpkin_data::translation;
@@ -153,7 +154,9 @@ fn snbt_quote_and_escape(value: &str) -> String {
                 out.push('\\');
                 out.push(c);
             }
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\x{:02x}", c as u32);
+            }
             c => out.push(c),
         }
     }
@@ -199,7 +202,11 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::ByteArray(value) => {
             let mut content = TextComponent::text("[")
                 .add_child(TextComponent::text("B").color_named(NamedColor::Red))
-                .add_child(TextComponent::text(if value.is_empty() { ";" } else { "; " }));
+                .add_child(TextComponent::text(if value.is_empty() {
+                    ";"
+                } else {
+                    "; "
+                }));
 
             for (index, byte) in value.iter().take(128).enumerate() {
                 content = content
@@ -250,7 +257,8 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
                 let tag = &value.child_tags[key];
                 content = content
                     .add_child(
-                        TextComponent::text(format!("{}: ", snbt_key(key))).color_named(NamedColor::Aqua),
+                        TextComponent::text(format!("{}: ", snbt_key(key)))
+                            .color_named(NamedColor::Aqua),
                     )
                     .add_child(snbt_colorful_display(tag, 0));
                 if index < value.child_tags.len() - 1 {
@@ -265,7 +273,11 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::IntArray(value) => {
             let mut content = TextComponent::text("[")
                 .add_child(TextComponent::text("I").color_named(NamedColor::Red))
-                .add_child(TextComponent::text(if value.is_empty() { ";" } else { "; " }));
+                .add_child(TextComponent::text(if value.is_empty() {
+                    ";"
+                } else {
+                    "; "
+                }));
             for (index, int) in value.iter().take(128).enumerate() {
                 content = content
                     .add_child(TextComponent::text(format!("{int}")).color_named(NamedColor::Gold));
@@ -281,7 +293,11 @@ pub fn snbt_colorful_display(tag: &NbtTag, _depth: usize) -> TextComponent {
         NbtTag::LongArray(value) => {
             let mut content = TextComponent::text("[")
                 .add_child(TextComponent::text("L").color_named(NamedColor::Red))
-                .add_child(TextComponent::text(if value.is_empty() { ";" } else { "; " }));
+                .add_child(TextComponent::text(if value.is_empty() {
+                    ";"
+                } else {
+                    "; "
+                }));
             for (index, long) in value.iter().take(128).enumerate() {
                 content = content
                     .add_child(TextComponent::text(format!("{long}")).color_named(NamedColor::Gold))
@@ -410,7 +426,7 @@ impl DataAccessor for BlockDataAccessor {
             let was_auto = full.get_bool("auto") == Some(true);
             for (key, value) in &tag.child_tags {
                 if !matches!(&**key, "id" | "x" | "y" | "z") {
-                    full.put(&**key, value.clone());
+                    full.put(key, value.clone());
                 }
             }
             // keys removed from the snapshot (`data remove`) must disappear from the entity too
@@ -419,7 +435,11 @@ impl DataAccessor for BlockDataAccessor {
             });
             if let Some(new_entity) = crate::block::entities::block_entity_from_nbt(&full) {
                 self.world.add_block_entity(new_entity);
-                crate::block::blocks::command::CommandBlock::auto_loaded(&self.world, &self.pos, was_auto);
+                crate::block::blocks::command::CommandBlock::auto_loaded(
+                    &self.world,
+                    &self.pos,
+                    was_auto,
+                );
             }
             Ok(())
         } else {
@@ -569,7 +589,7 @@ fn get_as_text(tag: &NbtTag) -> Result<String, CommandSyntaxError> {
         NbtTag::Double(d) => Ok(d.to_string()),
         _ => Err(
             ERROR_EXPECTED_VALUE.create_without_context(TextComponent::text(
-                snbt_colorful_display(&tag, 0).get_text(),
+                snbt_colorful_display(tag, 0).get_text(),
             )),
         ),
     }
@@ -880,7 +900,7 @@ fn execute_modify(
                         }
                     } else {
                         return Err(ERROR_EXPECTED_OBJECT.create_without_context(
-                            TextComponent::text(snbt_colorful_display(&tag, 0).get_text()),
+                            TextComponent::text(snbt_colorful_display(tag, 0).get_text()),
                         ));
                     }
                 }
@@ -896,7 +916,7 @@ fn execute_modify(
                     for tag in &existing {
                         let NbtTag::Compound(old) = tag else {
                             return Err(ERROR_EXPECTED_OBJECT.create_without_context(
-                                TextComponent::text(snbt_colorful_display(&tag, 0).get_text()),
+                                TextComponent::text(snbt_colorful_display(tag, 0).get_text()),
                             ));
                         };
                         let mut new = old.clone();
@@ -1005,6 +1025,10 @@ fn make_target_arg(
 /// Children shared by every `data modify ... <mode>` node: `value`, `from`, `string`.
 /// Every source kind must live under ONE `from` and ONE `string` node (adding a second node with
 /// the same name would replace the first and drop the other kinds).
+#[expect(
+    clippy::items_after_statements,
+    reason = "the helper sits next to its only use"
+)]
 fn modify_source_nodes<B: ArgumentBuilder>(
     mut node: B,
     target_kind: TargetKind,

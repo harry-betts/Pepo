@@ -50,9 +50,7 @@ impl CommandExecutor for PardonIpExecutor {
                 || Err(ERROR_PARDONIP_FAILED.create_without_context()),
                 |idx| {
                     lock.banned_ips.remove(idx);
-                    server
-                        .management_hub
-                        .broadcast_ip_unbanned(&ip.to_string());
+                    server.management_hub.broadcast_ip_unbanned(&ip.to_string());
                     context.source.send_feedback(
                         TextComponent::translate_cross(
                             translation::java::COMMANDS_PARDONIP_SUCCESS,

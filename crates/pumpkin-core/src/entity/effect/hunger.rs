@@ -14,7 +14,7 @@ impl MobEffect for HungerMobEffect {
             && let Some(player) = entity.get_player()
         {
             // Vanilla `Player.causeFoodExhaustion(0.005F * (amplifier + 1))` every tick.
-            let exhaustion = 0.005_f32 * (f32::from(amplifier) + 1.0);
+            let exhaustion = 0.005f32 * (f32::from(amplifier) + 1.0);
             player.add_exhaustion(exhaustion);
         }
     }

@@ -113,7 +113,7 @@ impl ArmorStandEntity {
         // vanilla `ArmorStand.DATA_CLIENT_FLAGS` (small, arms, no base plate, marker), default 0
         living_entity.entity.synched_data.define(
             pumpkin_data::tracked_data::armor_stand::DATA_CLIENT_FLAGS,
-            0_i8,
+            0i8,
         );
 
         Self {

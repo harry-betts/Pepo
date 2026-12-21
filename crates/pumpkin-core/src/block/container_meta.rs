@@ -15,7 +15,7 @@ use crate::entity::player::Player;
 
 /// Vanilla `LockCode`: an `ItemPredicate` the player's main-hand stack has to match. `NO_LOCK` (an empty
 /// predicate) matches everything and is not written back.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LockCode(Option<Value>);
 
 impl LockCode {
@@ -219,16 +219,14 @@ impl ContainerMeta {
             .loot_table
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(key) = table.as_ref() {
+        table.as_ref().is_some_and(|key| {
             nbt.put_string("LootTable", key.clone());
             let seed = self.loot_table_seed.load(Ordering::Relaxed);
             if seed != 0 {
                 nbt.put_long("LootTableSeed", seed);
             }
             true
-        } else {
-            false
-        }
+        })
     }
 
     /// The raw `CustomName` tag (vanilla `BaseContainerBlockEntity.name`).
@@ -260,14 +258,22 @@ impl ContainerMeta {
 
     /// Vanilla `BaseContainerBlockEntity.collectImplicitComponents`: the custom name and the pending loot table (or,
     /// without one, the contents) of the block entity.
-    pub fn collect_components(&self, stack: &mut pumpkin_data::item_stack::ItemStack, items: &[pumpkin_data::item_stack::ItemStack]) {
+    pub fn collect_components(
+        &self,
+        stack: &mut pumpkin_data::item_stack::ItemStack,
+        items: &[pumpkin_data::item_stack::ItemStack],
+    ) {
         if let Some(name) = self.custom_name()
-            && let Some(component) = pumpkin_data::data_component_impl::CustomNameImpl::read_data(&name)
+            && let Some(component) =
+                pumpkin_data::data_component_impl::CustomNameImpl::read_data(&name)
         {
             stack.set_data_component(component);
         }
         if let Some((loot_table, seed)) = self.pending_loot() {
-            stack.set_data_component(pumpkin_data::data_component_impl::ContainerLootImpl { loot_table, seed });
+            stack.set_data_component(pumpkin_data::data_component_impl::ContainerLootImpl {
+                loot_table,
+                seed,
+            });
             return;
         }
         let contents: Vec<(u8, pumpkin_data::item_stack::ItemStack)> = items
@@ -277,7 +283,9 @@ impl ContainerMeta {
             .map(|(slot, item)| (slot as u8, item.clone()))
             .collect();
         if !contents.is_empty() {
-            stack.set_data_component(pumpkin_data::data_component_impl::ContainerImpl { items: contents });
+            stack.set_data_component(pumpkin_data::data_component_impl::ContainerImpl {
+                items: contents,
+            });
         }
     }
 
@@ -306,9 +314,11 @@ impl ContainerMeta {
     }
 }
 
-/// `RandomizableContainer.unpackLootTable(player)`: generates the pending loot of a block entity into its
-/// inventory (loot origin is the block centre, luck is the opener's `LUCK`), fires the loot advancement trigger
-/// and clears the table. Does nothing when no loot table is pending.
+/// `RandomizableContainer.unpackLootTable(player)`.
+///
+/// Generates the pending loot of a block entity into its inventory (loot origin is the block centre, luck is the opener's `LUCK`), fires the loot advancement trigger and clears the table.
+///
+/// Does nothing when no loot table is pending.
 pub fn unpack_loot_table(
     player: Option<&Player>,
     world: &crate::world::World,
@@ -353,9 +363,11 @@ pub fn unpack_loot_table(
     inventory.mark_dirty();
 }
 
-/// Vanilla `createMenu` gate of `RandomizableContainerBlockEntity` for the single-block containers (barrel,
-/// shulker box, hopper, dispenser, dropper, furnaces, ...): the lock must accept the player, a spectator may not
-/// open a container with pending loot, and the loot is generated before the menu is created. Returns `false` when
+/// Vanilla `createMenu` gate of `RandomizableContainerBlockEntity` for the single-block containers (barrel, shulker box, hopper, dispenser, dropper, furnaces, ...).
+///
+/// The lock must accept the player, a spectator may not open a container with pending loot, and the loot is generated before the menu is created.
+///
+/// Returns `false` when
 /// the menu must not open (the locked notification has been sent).
 pub fn can_open_container_block(
     player: &Player,
@@ -379,9 +391,11 @@ pub fn can_open_container_block(
     true
 }
 
-/// Vanilla `RandomizableContainerBlockEntity.getItem / removeItem / isEmpty / ...` call `unpackLootTable(null)`, so any
-/// non-player access (comparator read, hopper, dropper, dispenser) generates the pending loot (luck 0, no
-/// advancement). Pumpkin block entities have no world handle, so the access sites call this explicitly.
+/// Vanilla `RandomizableContainerBlockEntity.getItem / removeItem / isEmpty / ...` call `unpackLootTable(null)`.
+///
+/// So any non-player access (comparator read, hopper, dropper, dispenser) generates the pending loot (luck 0, no advancement).
+///
+/// Pumpkin block entities have no world handle, so the access sites call this explicitly.
 pub fn unpack_loot_table_for_access(
     world: &crate::world::World,
     position: &pumpkin_util::math::position::BlockPos,

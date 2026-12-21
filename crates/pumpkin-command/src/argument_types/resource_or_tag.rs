@@ -138,7 +138,11 @@ fn suggest_for_registry(registry: &Identifier, builder: SuggestionsBuilder) -> S
             .iter()
             .map(|&name| name.to_string())
             .collect();
-        suggest(builder, structures, tag_names(RegistryKey::WorldgenStructure))
+        suggest(
+            builder,
+            structures,
+            tag_names(RegistryKey::WorldgenStructure),
+        )
     } else if *registry == BIOME_REGISTRY {
         let biomes = pumpkin_data::biome::Biome::ALL
             .iter()
@@ -180,7 +184,11 @@ fn suggest_for_registry(registry: &Identifier, builder: SuggestionsBuilder) -> S
         .iter()
         .map(|&s| s.to_string())
         .collect();
-        suggest(builder, poi_types, tag_names(RegistryKey::PointOfInterestType))
+        suggest(
+            builder,
+            poi_types,
+            tag_names(RegistryKey::PointOfInterestType),
+        )
     } else {
         builder.build()
     }
@@ -279,11 +287,7 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument 
                     ));
                 }
 
-                let registry_key = if self.0 == BIOME_REGISTRY {
-                    Some(RegistryKey::WorldgenBiome)
-                } else {
-                    None
-                };
+                let registry_key = (self.0 == BIOME_REGISTRY).then_some(RegistryKey::WorldgenBiome);
 
                 if let Some(key) = registry_key
                     && tag::get_tag_values(key, &id.to_string()).is_none()

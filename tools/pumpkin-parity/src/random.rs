@@ -63,7 +63,10 @@ pub fn run(corpus: &str, out: &mut impl Write) {
                     format!("{}/{}", p.next_i64(), bits(p.next_f64()))
                 }
                 "pfs" => {
-                    let mut p = f.as_ref().unwrap().split_u64(o[1].parse::<i64>().unwrap() as u64);
+                    let mut p = f
+                        .as_ref()
+                        .unwrap()
+                        .split_u64(o[1].parse::<i64>().unwrap() as u64);
                     format!("{}/{}", p.next_i64(), bits(p.next_f64()))
                 }
                 "set" => {

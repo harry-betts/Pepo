@@ -14,9 +14,7 @@ use crate::inventory::SimpleInventory;
 use pumpkin_data::data_component_impl::{ProvidesTrimMaterialImpl, TrimImpl};
 use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
-use pumpkin_data::recipes::{
-    RECIPES_SMITHING_TRANSFORM, RECIPES_SMITHING_TRIM,
-};
+use pumpkin_data::recipes::{RECIPES_SMITHING_TRANSFORM, RECIPES_SMITHING_TRIM};
 use pumpkin_data::screen::WindowType;
 use pumpkin_data::statistic::StatisticCategory;
 use pumpkin_nbt::tag::NbtTag;
@@ -35,7 +33,11 @@ pub struct SmithingTableScreenHandler {
 /// A smithing recipe that matched the three inputs.
 enum SmithingMatch {
     /// Result item identifier and count.
-    Transform(String, u8, pumpkin_protocol::codec::recipe::StaticComponents),
+    Transform(
+        String,
+        u8,
+        pumpkin_protocol::codec::recipe::StaticComponents,
+    ),
     /// Trim pattern identifier.
     Trim(String),
 }
@@ -62,7 +64,9 @@ pub fn smithing_input_accepts(
         SmithingInput::Base => b.match_item(item),
         SmithingInput::Addition => a.match_item(item),
     };
-    let dynamic = provider.map(|p| p.get_dynamic_recipes()).unwrap_or_default();
+    let dynamic = provider
+        .map(|p| p.get_dynamic_recipes())
+        .unwrap_or_default();
     let (effective, overridden) = effective_dynamic_recipes(&dynamic);
     if RECIPES_SMITHING_TRANSFORM
         .iter()
@@ -192,15 +196,18 @@ impl SmithingTableScreenHandler {
                 && r.matches(template.item, base.item, addition.item)
         });
         // `Ingredient.testOptionalIngredient`: an absent ingredient needs an empty slot
-        let opt = |i: &Option<OwnedRecipeIngredient>, stack: &ItemStack| match i {
-            None => stack.is_empty(),
-            Some(i) => !stack.is_empty() && i.match_item(stack.item),
+        let opt = |i: &Option<OwnedRecipeIngredient>, stack: &ItemStack| {
+            i.as_ref().map_or_else(
+                || stack.is_empty(),
+                |i| !stack.is_empty() && i.match_item(stack.item),
+            )
         };
         let mut best: Option<((String, String), SmithingMatch)> = None;
         let mut offer = |key: (&str, &str), m: SmithingMatch| {
-            if best.as_ref().is_none_or(|(k, _)| {
-                compare_recipe_ids(key, (k.0.as_str(), k.1.as_str())).is_lt()
-            }) {
+            if best
+                .as_ref()
+                .is_none_or(|(k, _)| compare_recipe_ids(key, (k.0.as_str(), k.1.as_str())).is_lt())
+            {
                 best = Some(((key.0.to_owned(), key.1.to_owned()), m));
             }
         };
@@ -215,7 +222,10 @@ impl SmithingTableScreenHandler {
             );
         }
         if let Some(r) = builtin_trim {
-            offer(("minecraft", r.id), SmithingMatch::Trim(r.pattern.to_string()));
+            offer(
+                ("minecraft", r.id),
+                SmithingMatch::Trim(r.pattern.to_string()),
+            );
         }
         for d in effective {
             match d {
@@ -227,7 +237,11 @@ impl SmithingTableScreenHandler {
                 {
                     offer(
                         split_recipe_id(&r.recipe_id),
-                        SmithingMatch::Transform(r.result.item_id.clone(), r.result.count, r.result.patch),
+                        SmithingMatch::Transform(
+                            r.result.item_id.clone(),
+                            r.result.count,
+                            r.result.patch,
+                        ),
                     );
                 }
                 DynamicRecipe::SmithingTrim(r)
@@ -466,8 +480,16 @@ impl Slot for SmithingOutputSlot {
 
     fn on_take_item(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
         // an emptied stack reports Items.AIR (vanilla ItemStack.getItem)
-        let crafted_id = if stack.is_empty() { Item::AIR.id } else { stack.item.id };
-        player.increment_stat(StatisticCategory::Crafted, crafted_id as i32, stack.item_count as i32);
+        let crafted_id = if stack.is_empty() {
+            Item::AIR.id
+        } else {
+            stack.item.id
+        };
+        player.increment_stat(
+            StatisticCategory::Crafted,
+            crafted_id as i32,
+            stack.item_count as i32,
+        );
         self.input_inventory.remove_stack_specific(0, 1);
         self.input_inventory.remove_stack_specific(1, 1);
         self.input_inventory.remove_stack_specific(2, 1);

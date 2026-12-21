@@ -5,8 +5,6 @@ use std::sync::{
 };
 
 use pumpkin_data::block_properties::DoubleBlockHalf;
-use pumpkin_data::world::WorldEvent;
-use pumpkin_data::{Block, BlockState, BlockStateId, Property};
 use pumpkin_data::damage::DamageType;
 use pumpkin_data::effect::StatusEffect;
 use pumpkin_data::entity::EntityType;
@@ -14,6 +12,8 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_data::sound::Sound;
 use pumpkin_data::tag::{self, Taggable};
+use pumpkin_data::world::WorldEvent;
+use pumpkin_data::{Block, BlockState, BlockStateId, Property};
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use pumpkin_util::math::position::BlockPos;
@@ -32,11 +32,11 @@ use crate::entity::{
         look_control::LookControl,
     },
     ai::goal::{
-        Controls, Goal,
-        active_target::TargetCondition, breed::BreedGoal, follow_parent::FollowParentGoal,
-        look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
-        melee_attack::MeleeAttackGoal, reset_universal_anger::ResetUniversalAngerGoal,
-        revenge::RevengeGoal, swim::SwimGoal, tempt::TemptGoal,
+        Controls, Goal, active_target::TargetCondition, breed::BreedGoal,
+        follow_parent::FollowParentGoal, look_around::RandomLookAroundGoal,
+        look_at_entity::LookAtEntityGoal, melee_attack::MeleeAttackGoal,
+        reset_universal_anger::ResetUniversalAngerGoal, revenge::RevengeGoal, swim::SwimGoal,
+        tempt::TemptGoal,
     },
     ai::pathfinder::{Navigator, NavigatorGoal},
     ai::util::{air_and_water_random_pos, hover_random_pos},
@@ -192,12 +192,12 @@ impl BeeEntity {
             crops_grown_since_pollination: AtomicI32::new(0),
             time_since_sting: AtomicI32::new(0),
             under_water_ticks: AtomicI32::new(0),
-            remaining_cooldown_before_locating_new_hive: AtomicI32::new(
-                rand::random_range(20..=60),
-            ),
-            remaining_cooldown_before_locating_new_flower: AtomicI32::new(
-                rand::random_range(20..=60),
-            ),
+            remaining_cooldown_before_locating_new_hive: AtomicI32::new(rand::random_range(
+                20..=60,
+            )),
+            remaining_cooldown_before_locating_new_flower: AtomicI32::new(rand::random_range(
+                20..=60,
+            )),
             hive_pos: Mutex::new(None),
             saved_flower_pos: Mutex::new(None),
             pollinating: AtomicBool::new(false),
@@ -523,7 +523,7 @@ impl BeeEntity {
     fn update_rolling(&self) {
         let rolling = is_angry(self)
             && !self.has_stung()
-            && self.mob_entity.target.lock().ok().is_some_and(|t| {
+            && self.mob_entity.target.lock().is_ok_and(|t| {
                 t.as_ref().and_then(Weak::upgrade).is_some_and(|target| {
                     let a = target.get_entity().pos.load();
                     let b = self.get_entity().pos.load();
@@ -892,7 +892,7 @@ struct BeePollinateGoal {
 }
 
 impl BeePollinateGoal {
-    fn has_pollinated_long_enough(&self) -> bool {
+    const fn has_pollinated_long_enough(&self) -> bool {
         self.successful_pollinating_ticks > MIN_POLLINATION_TICKS
     }
 
@@ -949,12 +949,10 @@ impl BeePollinateGoal {
     /// Vanilla `setWantedPos`.
     fn set_wanted_pos(&self, mob: &dyn Mob) {
         if let Some(hover) = self.hover_pos {
-            mob.get_mob_entity().steered().move_control().set_wanted_position(
-                hover.x,
-                hover.y,
-                hover.z,
-                POLLINATE_SPEED_MODIFIER,
-            );
+            mob.get_mob_entity()
+                .steered()
+                .move_control()
+                .set_wanted_position(hover.x, hover.y, hover.z, POLLINATE_SPEED_MODIFIER);
         }
     }
 
@@ -1166,12 +1164,7 @@ impl Goal for BeeGoToKnownFlowerGoal {
             bee.drop_flower();
             return;
         }
-        if mob
-            .get_mob_entity()
-            .steered()
-            .navigator()
-            .is_in_progress()
-        {
+        if mob.get_mob_entity().steered().navigator().is_in_progress() {
             return;
         }
         if bee.is_too_far_away(&flower) {
@@ -1199,7 +1192,9 @@ impl BeeWanderGoal {
     /// Vanilla `findPos`.
     fn find_pos(bee: &BeeEntity) -> Option<Vector3<f64>> {
         let direction = match bee.hive_pos() {
-            Some(hive) if bee.is_hive_valid() && !bee.closer_than(&hive, Self::wander_threshold(bee)) => {
+            Some(hive)
+                if bee.is_hive_valid() && !bee.closer_than(&hive, Self::wander_threshold(bee)) =>
+            {
                 let own = bee.get_entity().pos.load();
                 Vector3::new(
                     f64::from(hive.0.x) + 0.5 - own.x,
@@ -1249,8 +1244,8 @@ impl Goal for BeeWanderGoal {
 
     fn should_continue(&mut self, mob: &dyn Mob) -> bool {
         let steered = mob.get_mob_entity().steered();
-        let in_progress = steered.navigator().is_in_progress();
-        in_progress
+
+        steered.navigator().is_in_progress()
     }
 
     fn start(&mut self, mob: &dyn Mob) {
@@ -1314,15 +1309,14 @@ impl BeeGrowCropGoal {
             Self::bump_age(block, state_id, 3)
         } else if block.id == Block::TORCHFLOWER_CROP.id {
             // `TorchflowerCropBlock.getStateForAge(2)` is the grown flower.
-            match Self::bump_age(block, state_id, 1) {
-                Some(next) => Some(next),
-                None => {
-                    let props = block.properties(state_id)?.to_props();
-                    props
-                        .iter()
-                        .any(|p| matches!(p, Property::Age(1)))
-                        .then_some(Block::TORCHFLOWER.default_state.id)
-                }
+            if let Some(next) = Self::bump_age(block, state_id, 1) {
+                Some(next)
+            } else {
+                let props = block.properties(state_id)?.to_props();
+                props
+                    .iter()
+                    .any(|p| matches!(p, Property::Age(1)))
+                    .then_some(Block::TORCHFLOWER.default_state.id)
             }
         } else if block.id == Block::CAVE_VINES.id || block.id == Block::CAVE_VINES_PLANT.id {
             // `BonemealableBlock.performBonemeal` grows the glow berries.
@@ -1537,7 +1531,11 @@ impl Mob for BeeEntity {
     fn do_hurt_target(&self, target: &dyn EntityBase) -> bool {
         let hit = self.mob_entity.try_attack(self.get_entity(), target);
         if crate::parity_trace() {
-            eprintln!("[PARITY_TRACE bee_sting] bee={} hit={hit} pos={:?}", self.get_entity().entity_id, self.get_entity().pos.load());
+            crate::trace_line(format_args!(
+                "[PARITY_TRACE bee_sting] bee={} hit={hit} pos={:?}",
+                self.get_entity().entity_id,
+                self.get_entity().pos.load()
+            ));
         }
         if hit {
             if let Some(living) = target.get_living_entity() {
@@ -1584,8 +1582,9 @@ impl Mob for BeeEntity {
         if stung {
             let time = self.time_since_sting.fetch_add(1, Ordering::Relaxed) + 1;
             if time % 5 == 0
-                && rand::random_range(0..(STING_DEATH_COUNTDOWN - time).clamp(1, STING_DEATH_COUNTDOWN))
-                    == 0
+                && rand::random_range(
+                    0..(STING_DEATH_COUNTDOWN - time).clamp(1, STING_DEATH_COUNTDOWN),
+                ) == 0
             {
                 living.damage(caller, living.health.load(), DamageType::GENERIC);
             }

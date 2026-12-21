@@ -6,6 +6,7 @@ use pumpkin_data::{
         WaterMaterialCondition,
     },
 };
+use pumpkin_util::random::{RandomDeriver, RandomDeriverImpl as _};
 use pumpkin_util::{
     math::{lerp2, vertical_surface_type::VerticalSurfaceType},
     random::{RandomImpl, xoroshiro128::XoroshiroSplitter},
@@ -20,7 +21,7 @@ use super::{
     noise::router::{
         chunk_noise_router::ChunkVeinRouter,
         density_volume::{DensityBuffer, DensityVolume},
-        proto_noise_router::DoublePerlinNoiseBuilder,
+        proto_noise_router::{DoublePerlinNoiseBuilder, ProtoVeinRouter},
         surface_height_sampler::SurfaceHeightEstimateSampler,
     },
 };
@@ -29,7 +30,7 @@ pub mod rule;
 pub mod terrain;
 
 pub struct MaterialRuleContext<'a> {
-    pub min_y: i8,
+    pub min_y: i16,
     pub height: u16,
     pub random_deriver: &'a XoroshiroSplitter,
     pub legacy_random_source: bool,
@@ -66,6 +67,25 @@ pub struct MaterialRuleContext<'a> {
     /// distinct noises, so a linear scan beats hashing here.
     noise_threshold_samplers: Vec<(usize, DoublePerlinNoiseSampler)>,
     pub vein_context: Option<&'a mut VeinContext<'a>>,
+    /// A data pack's `chunk_surface_level` when the rule evaluates it itself.
+    pub(crate) surface_level: Option<SurfaceHeightEstimateSampler<'a>>,
+    /// The `ore_vein` rules of a data pack surface rule.
+    pub(crate) density_veins: Option<DensityVeins<'a>>,
+}
+
+/// The vein densities of one chunk for data pack `ore_vein` rules, each filled when its rule is first reached.
+pub struct DensityVeins<'a> {
+    pub volume: DensityVolume,
+    pub routers: &'a [ProtoVeinRouter],
+    pub cache: Vec<Option<DensityVein<'a>>>,
+    pub ore_random_deriver: &'a RandomDeriver,
+}
+
+pub struct DensityVein<'a> {
+    router: ChunkVeinRouter<'a>,
+    density: DensityBuffer,
+    richness: Option<DensityBuffer>,
+    gap: Option<DensityBuffer>,
 }
 
 pub struct VeinContext<'a> {
@@ -73,7 +93,7 @@ pub struct VeinContext<'a> {
     pub vein_toggle: DensityBuffer,
     pub vein_ridged: Option<DensityBuffer>,
     pub router: ChunkVeinRouter<'a>,
-    pub ore_random_deriver: &'a XoroshiroSplitter,
+    pub ore_random_deriver: &'a RandomDeriver,
 }
 
 impl VeinContext<'_> {
@@ -129,7 +149,7 @@ impl VeinContext<'_> {
 impl<'a> MaterialRuleContext<'a> {
     #[expect(clippy::too_many_arguments)]
     pub const fn new(
-        min_y: i8,
+        min_y: i16,
         height: u16,
         random_deriver: &'a XoroshiroSplitter,
         legacy_random_source: bool,
@@ -169,7 +189,61 @@ impl<'a> MaterialRuleContext<'a> {
             steep_material_condition: None,
             noise_threshold_samplers: Vec::new(),
             vein_context: None,
+            density_veins: None,
+            surface_level: None,
         }
+    }
+
+    /// Vanilla `OreVeinRule`.
+    pub fn try_apply_density_ore_vein(
+        &mut self,
+        rule: &pumpkin_data::material_rule::DensityOreVeinMaterialRule,
+    ) -> Option<&'static pumpkin_data::BlockState> {
+        let (x, y, z) = (self.block_pos_x, self.block_pos_y, self.block_pos_z);
+        let veins = self.density_veins.as_mut()?;
+        let index = veins.volume.index_of_block(x, y, z)?;
+        let volume = veins.volume;
+        let routers = veins.routers;
+        let vein = veins.cache.get_mut(rule.router)?.get_or_insert_with(|| {
+            let mut router = ChunkVeinRouter::generate(&routers[rule.router]);
+            let mut density = DensityBuffer::acquire(&volume);
+            router.vein_toggle_volume(&mut density, &volume);
+            DensityVein {
+                router,
+                density,
+                richness: None,
+                gap: None,
+            }
+        });
+        let density = vein.density[index];
+        if density <= 0.0 {
+            return None;
+        }
+        let mut random = veins.ore_random_deriver.split_pos(x, y, z);
+        if random.next_f32() > density {
+            return None;
+        }
+        let router = &mut vein.router;
+        let richness = vein.richness.get_or_insert_with(|| {
+            let mut buffer = DensityBuffer::acquire(&volume);
+            router.vein_ridged_volume(&mut buffer, &volume);
+            buffer
+        })[index];
+        if random.next_f32() < richness {
+            let gap = vein.gap.get_or_insert_with(|| {
+                let mut buffer = DensityBuffer::acquire(&volume);
+                router.vein_gap_volume(&mut buffer, &volume);
+                buffer
+            })[index];
+            if gap < 0.0 {
+                return Some(if random.next_f32() < rule.raw_ore_chance {
+                    rule.raw_ore_block
+                } else {
+                    rule.ore_block
+                });
+            }
+        }
+        Some(rule.filler_block)
     }
 
     pub fn try_apply_ore_vein(
@@ -340,14 +414,24 @@ pub fn test_condition(
 
 #[must_use]
 pub fn steep_material_condition(chunk: &ProtoChunk, block_x: i32, block_z: i32) -> bool {
+    steep_from_heights(
+        |x, z| chunk.top_block_height_exclusive(x, z),
+        block_x,
+        block_z,
+    )
+}
+
+/// [`steep_material_condition`] over any column heights (the carvers use those from before carving).
+#[must_use]
+pub fn steep_from_heights(height: impl Fn(i32, i32) -> i32, block_x: i32, block_z: i32) -> bool {
     let local_x = block_x & 15;
     let local_z = block_z & 15;
 
     let local_z_sub = 0.max(local_z - 1);
     let local_z_add = 15.min(local_z + 1);
 
-    let sub_height = chunk.top_block_height_exclusive(local_x, local_z_sub);
-    let add_height = chunk.top_block_height_exclusive(local_x, local_z_add);
+    let sub_height = height(local_x, local_z_sub);
+    let add_height = height(local_x, local_z_add);
 
     if add_height >= sub_height + 4 {
         return true;
@@ -356,8 +440,8 @@ pub fn steep_material_condition(chunk: &ProtoChunk, block_x: i32, block_z: i32) 
     let local_x_sub = 0.max(local_x - 1);
     let local_x_add = 15.min(local_x + 1);
 
-    let sub_height = chunk.top_block_height_exclusive(local_x_sub, local_z);
-    let add_height = chunk.top_block_height_exclusive(local_x_add, local_z);
+    let sub_height = height(local_x_sub, local_z);
+    let add_height = height(local_x_add, local_z);
 
     sub_height >= add_height + 4
 }
@@ -380,7 +464,7 @@ pub const fn test_above_y_material(
         } else {
             0
         }
-        >= condition.anchor.get_y(context.min_y as i16, context.height)
+        >= condition.anchor.get_y(context.min_y, context.height)
             + context.run_depth * condition.surface_depth_multiplier
 }
 
@@ -419,6 +503,11 @@ pub fn estimate_surface_height(
     // (that variant gave 12..743 differing blocks per area, the interpolation 0..1).
     if context.last_est_heiht_unique_horizontal_pos_value != context.unique_horizontal_pos_value {
         context.last_est_heiht_unique_horizontal_pos_value = context.unique_horizontal_pos_value;
+        if let Some(level) = context.surface_level.as_mut() {
+            let surface = level.estimate_height_exact(context.block_pos_x, context.block_pos_z);
+            context.surface_min_y = surface.saturating_add(context.run_depth) - 8;
+            return context.surface_min_y;
+        }
         let x0 = context.block_pos_x & !15;
         let z0 = context.block_pos_z & !15;
         let packed = (i64::from(x0) << 32) ^ i64::from(z0 as u32);
@@ -542,10 +631,10 @@ pub fn test_vertical_gradient(
 ) -> bool {
     let true_at = condition
         .true_at_and_below
-        .get_y(context.min_y as i16, context.height);
+        .get_y(context.min_y, context.height);
     let false_at = condition
         .false_at_and_above
-        .get_y(context.min_y as i16, context.height);
+        .get_y(context.min_y, context.height);
 
     let block_y = context.block_pos_y;
     if block_y <= true_at {

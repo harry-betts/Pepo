@@ -16,24 +16,24 @@ use pumpkin_protocol::codec::var_int::VarInt;
 use pumpkin_util::math::vector3::Vector3;
 use rand::RngExt;
 
+use crate::entity::ai::control::{
+    smooth_swimming_look_control::SmoothSwimmingLookControl,
+    smooth_swimming_move_control::SmoothSwimmingMoveControl,
+};
+use crate::entity::ai::pathfinder::{Navigator, node::PathType};
 use crate::entity::{
     Entity, EntityBase,
     ageable::{AgeableData, AgeableMob},
     ai::goal::{
         active_target::ActiveTargetGoal, breed::BreedGoal, follow_parent::FollowParentGoal,
         look_around::RandomLookAroundGoal, look_at_entity::LookAtEntityGoal,
-        melee_attack::MeleeAttackGoal, tempt::TemptGoal,
-        try_find_water::TryFindWaterGoal, wander_around::WanderAroundGoal,
+        melee_attack::MeleeAttackGoal, tempt::TemptGoal, try_find_water::TryFindWaterGoal,
+        wander_around::WanderAroundGoal,
     },
     mob::{Mob, MobEntity},
     passive::animal::Animal,
     player::Player,
 };
-use crate::entity::ai::control::{
-    smooth_swimming_look_control::SmoothSwimmingLookControl,
-    smooth_swimming_move_control::SmoothSwimmingMoveControl,
-};
-use crate::entity::ai::pathfinder::{Navigator, node::PathType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(i32)]
@@ -424,11 +424,11 @@ impl Mob for AxolotlEntity {
         component: pumpkin_data::data_component::DataComponent,
     ) -> Option<Box<dyn pumpkin_data::data_component_impl::DataComponentImpl>> {
         match component {
-            pumpkin_data::data_component::DataComponent::AxolotlVariant => {
-                Some(Box::new(pumpkin_data::data_component_impl::AxolotlVariantImpl {
+            pumpkin_data::data_component::DataComponent::AxolotlVariant => Some(Box::new(
+                pumpkin_data::data_component_impl::AxolotlVariantImpl {
                     value: self.get_variant().name().into(),
-                }))
-            }
+                },
+            )),
             _ => None,
         }
     }
@@ -566,9 +566,10 @@ impl Mob for AxolotlEntity {
         entity
             .synched_data
             .define(pumpkin_data::tracked_data::axolotl::DATA_VARIANT, VarInt(0));
-        entity
-            .synched_data
-            .define(pumpkin_data::tracked_data::axolotl::DATA_PLAYING_DEAD, false);
+        entity.synched_data.define(
+            pumpkin_data::tracked_data::axolotl::DATA_PLAYING_DEAD,
+            false,
+        );
         entity
             .synched_data
             .define(pumpkin_data::tracked_data::axolotl::FROM_BUCKET, false);

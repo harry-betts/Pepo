@@ -42,7 +42,7 @@ impl JavaClient {
             // This may fix issues when the client sends the position while being teleported.
             player.get_entity().set_pos(*position);
             *awaiting_teleport = None;
-        }
+        };
         if reports_position {
             let before = player.get_entity().pos.load().y;
             let outcome = player.apply_client_move(

@@ -56,13 +56,15 @@ pub fn offer_cost_a(offer: &MerchantOffer) -> ItemStack {
 /// `MerchantOffer.satisfiedBy`.
 #[must_use]
 pub fn offer_satisfied_by(offer: &MerchantOffer, a: &ItemStack, b: &ItemStack) -> bool {
-    if !a.matches_item_cost(&offer.base_cost_a.0) || i32::from(a.item_count) < modified_cost_count(offer) {
+    if !a.matches_item_cost(&offer.base_cost_a.0)
+        || i32::from(a.item_count) < modified_cost_count(offer)
+    {
         return false;
     }
-    match &offer.cost_b {
-        Some(cost_b) => b.matches_item_cost(&cost_b.0) && b.item_count >= cost_b.0.item_count,
-        None => b.is_empty(),
-    }
+    offer.cost_b.as_ref().map_or_else(
+        || b.is_empty(),
+        |cost_b| b.matches_item_cost(&cost_b.0) && b.item_count >= cost_b.0.item_count,
+    )
 }
 
 /// `MerchantOffer.take`: shrinks both payments when they satisfy the offer.
@@ -114,7 +116,10 @@ impl MerchantCore {
 
     /// `MerchantContainer.setItem`: limit the size, then recompute for the payment slots.
     fn set_item(&self, slot: usize, mut stack: ItemStack) {
-        let max = self.inventory.get_max_count_per_stack().min(stack.get_max_stack_size());
+        let max = self
+            .inventory
+            .get_max_count_per_stack()
+            .min(stack.get_max_stack_size());
         if stack.item_count > max {
             stack.set_count(max);
         }
@@ -183,7 +188,11 @@ impl MerchantCore {
     /// `MerchantResultSlot.checkTakeAchievements`: `ItemStack.onCraftedBy(player, removeCount)`.
     fn check_take_achievements(&self, player: &dyn InventoryPlayer, stack: &ItemStack) {
         // an emptied stack reports Items.AIR (vanilla ItemStack.getItem)
-        let id = if stack.is_empty() { Item::AIR.id } else { stack.item.id };
+        let id = if stack.is_empty() {
+            Item::AIR.id
+        } else {
+            stack.item.id
+        };
         player.increment_stat(
             StatisticCategory::Crafted,
             id as i32,
@@ -369,8 +378,8 @@ impl MerchantScreenHandler {
                 continue;
             }
             let payment = self.inventory.get_stack(payment_slot);
-            if !payment.is_empty()
-                && !(source.are_items_and_components_equal(&payment)
+            if !(payment.is_empty()
+                || source.are_items_and_components_equal(&payment)
                     && payment.are_items_and_components_equal(&source))
             {
                 continue;
@@ -541,7 +550,10 @@ impl Slot for MerchantPaymentSlot {
     }
 
     fn take_stack(&self, amount: u8) -> ItemStack {
-        let removed = self.core.inventory.remove_stack_specific(self.index, amount);
+        let removed = self
+            .core
+            .inventory
+            .remove_stack_specific(self.index, amount);
         if !removed.is_empty() {
             self.core.update_sell_item();
         }

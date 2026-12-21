@@ -11,13 +11,10 @@ fn to_nbt(v: &Value) -> NbtTag {
     match v {
         Value::Null => NbtTag::End,
         Value::Bool(b) => NbtTag::Byte(i8::from(*b)),
-        Value::Number(n) => {
-            if let Some(i) = n.as_i64() {
-                i32::try_from(i).map_or(NbtTag::Long(i), NbtTag::Int)
-            } else {
-                NbtTag::Double(n.as_f64().unwrap_or(0.0))
-            }
-        }
+        Value::Number(n) => n.as_i64().map_or_else(
+            || NbtTag::Double(n.as_f64().unwrap_or(0.0)),
+            |i| i32::try_from(i).map_or(NbtTag::Long(i), NbtTag::Int),
+        ),
         Value::String(s) => NbtTag::String(s.as_str().into()),
         Value::Array(a) => NbtTag::List(a.iter().map(to_nbt).collect()),
         Value::Object(m) => {

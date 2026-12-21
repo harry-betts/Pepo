@@ -142,16 +142,12 @@ pub struct HeightRangeBlockPredicate {
 
 impl HeightRangeBlockPredicate {
     pub fn test<T: GenerationCache>(&self, chunk: &T, pos: &BlockPos) -> bool {
-        let min = self.min_inclusive.resolve_y(
-            chunk.bottom_y() as i16,
-            chunk.height(),
-            chunk.get_sea_level(),
-        );
-        let max = self.max_inclusive.resolve_y(
-            chunk.bottom_y() as i16,
-            chunk.height(),
-            chunk.get_sea_level(),
-        );
+        let min =
+            self.min_inclusive
+                .resolve_y(chunk.bottom_y(), chunk.height(), chunk.get_sea_level());
+        let max =
+            self.max_inclusive
+                .resolve_y(chunk.bottom_y(), chunk.height(), chunk.get_sea_level());
         pos.0.y >= min && pos.0.y <= max
     }
 
@@ -439,9 +435,8 @@ impl VolumeMatchBlockPredicate {
     fn positions(&self, pos: BlockPos) -> impl Iterator<Item = BlockPos> {
         let (min, max) = (self.min, self.max);
         (min.x..=max.x).flat_map(move |x| {
-            (min.z..=max.z).flat_map(move |z| {
-                (min.y..=max.y).map(move |y| pos.offset(Vector3::new(x, y, z)))
-            })
+            (min.z..=max.z)
+                .flat_map(move |z| (min.y..=max.y).map(move |y| pos.offset(Vector3::new(x, y, z))))
         })
     }
 

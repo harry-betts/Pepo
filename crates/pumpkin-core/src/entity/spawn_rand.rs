@@ -81,7 +81,7 @@ pub fn sample_int_provider(provider: &IntProvider) -> i32 {
         IntProvider::Object(NormalIntProvider::Uniform(_)) => {
             provider.get_min() + next_int(provider.get_max() - provider.get_min() + 1)
         }
-        other => {
+        other @ IntProvider::Object(_) => {
             let mut random = pumpkin_util::random::RandomGenerator::Xoroshiro(
                 pumpkin_util::random::xoroshiro128::Xoroshiro::from_seed(
                     pumpkin_util::random::get_seed(),

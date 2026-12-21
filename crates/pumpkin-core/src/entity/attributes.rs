@@ -236,7 +236,11 @@ pub fn pack_attributes(living: &LivingEntity) -> Vec<NbtTag> {
             // instance lazily: every ticking living entity holds (and saves) a movement speed instance
             // (also `Zombie.setBaby`, `setSprinting`).
             let touched_by_zombie = id == &Attributes::MOVEMENT_SPEED.id
-                && living.entity.tick_count.load(std::sync::atomic::Ordering::Relaxed) > 0;
+                && living
+                    .entity
+                    .tick_count
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                    > 0;
             if !touched_by_player_tick
                 && !touched_by_zombie
                 && !instance.touched
@@ -283,7 +287,8 @@ pub fn apply_attributes(living: &LivingEntity, packed: &[NbtTag]) {
     drop(attributes);
     // vanilla `AttributeInstance.load` marks the instance dirty: `/data merge entity` (full save) resends every
     // syncable instance it carried, in one packet at the next tracker pass (net05 tick 7)
-    if !loaded.is_empty() && living.entity.entity_type != &pumpkin_data::entity::EntityType::PLAYER {
+    if !loaded.is_empty() && living.entity.entity_type != &pumpkin_data::entity::EntityType::PLAYER
+    {
         send_attribute_updates_for_living(living, loaded);
     }
 }
@@ -312,8 +317,10 @@ pub fn send_attribute_updates_for_living(
     }
 }
 
-/// Like [`send_attribute_updates_for_living`] for changes vanilla makes in the entity tick (equipment modifiers,
-/// `detectEquipmentUpdates`): `sendChanges` already ran this tick, so the packet goes out one tick later.
+/// Like [`send_attribute_updates_for_living`] for changes vanilla makes in the entity tick (equipment modifiers, `detectEquipmentUpdates`).
+///
+/// `sendChanges` already ran this tick, so the packet goes out one tick later.
+///
 pub fn send_attribute_updates_deferred(
     living: &crate::entity::living::LivingEntity,
     attributes: Vec<Attributes>,
@@ -460,7 +467,11 @@ fn send_attribute_updates_now(
                 attribute_list: be_attributes,
                 tick: VarULong(0),
             };
-            world.send_to_tracking_players_and_self_editioned(&living.entity, &je_packet, &be_packet);
+            world.send_to_tracking_players_and_self_editioned(
+                &living.entity,
+                &je_packet,
+                &be_packet,
+            );
         }
     }
 }

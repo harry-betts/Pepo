@@ -185,6 +185,10 @@ fn storage_number(value: &Value, params: &LootContextParameters<'_>) -> Option<f
 }
 
 /// Vanilla `ContextIntProvider.getInt`: arithmetic errors give 0.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one flat sequence that follows vanilla's source"
+)]
 pub(super) fn int(
     value: &Value,
     params: &LootContextParameters<'_>,
@@ -375,7 +379,7 @@ pub(super) fn float(
 }
 
 /// Vanilla `LevelBasedValue` (a constant or one of the typed objects) at `level`.
-pub(crate) fn level_based_value(value: &Value, level: i32) -> f32 {
+pub fn level_based_value(value: &Value, level: i32) -> f32 {
     if let Some(number) = value.as_f64() {
         return number as f32;
     }
@@ -479,7 +483,9 @@ pub(super) fn matches_other(
         }
         // vanilla `RandomChance`: `chance` is a float provider
         "random_chance" => {
-            let chance = condition.get("chance").map_or(0.0, |v| float(v, params, rng));
+            let chance = condition
+                .get("chance")
+                .map_or(0.0, |v| float(v, params, rng));
             rng.next_f32() < chance
         }
         // vanilla `EnchantmentActiveCheck`: the effect is in force exactly when the context says so
@@ -495,7 +501,7 @@ pub(super) fn matches_other(
                 .get("entity")
                 .and_then(Value::as_str)
                 .and_then(|name| context_entity(name, params))
-                .map(|entity| entity.get_scoreboard_name())
+                .map(crate::entity::EntityBase::get_scoreboard_name)
             else {
                 return false;
             };

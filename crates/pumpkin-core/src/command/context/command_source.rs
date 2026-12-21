@@ -63,6 +63,10 @@ pub struct CommandSource {
     pub function_return_frames: Arc<Mutex<Vec<Option<ReturnValue>>>>,
     /// One-shot command result override used by `/function`: `Some(Some(v))` reports `v` when a frame returns,
     /// `Some(None)` reports nothing (a function that never ran `return` leaves result consumers untouched).
+    #[expect(
+        clippy::option_option,
+        reason = "unset, set to nothing, or set to a value"
+    )]
     command_result_override: Arc<Mutex<Option<Option<ReturnValue>>>>,
     pub entity_anchor: EntityAnchor,
 }
@@ -383,13 +387,15 @@ impl CommandSource {
     /// a way that the source faces the provided position and
     /// everything else from the `source` provided.
     #[must_use]
+    #[expect(clippy::imprecise_flops, reason = "the rounding must match vanilla's")]
     pub fn with_looking_at_pos(self, pos: Vector3<f64>) -> Self {
         let source_pos = self.entity_anchor.position_at_source(&self);
         let delta = pos.sub(&source_pos);
         // vanilla `CommandSourceStack.facing(Vec3)`: `Mth.atan2` (table based) and the `57.2957763671875` degree factor
         let horizontal_len = (delta.x * delta.x + delta.z * delta.z).sqrt();
         let pitch = -(pumpkin_util::math::atan2(delta.y, horizontal_len) * 57.295_776_367_187_5);
-        let yaw = (pumpkin_util::math::atan2(delta.z, delta.x) * 57.295_776_367_187_5) as f32 - 90.0;
+        let yaw =
+            (pumpkin_util::math::atan2(delta.z, delta.x) * 57.295_776_367_187_5) as f32 - 90.0;
         self.with_rotation(Vector2::new(wrap_degrees(pitch as f32), wrap_degrees(yaw)))
     }
 
@@ -633,23 +639,32 @@ impl pumpkin_command::source::CommandSource for CommandSource {
     fn fork_limit(&self) -> usize {
         // game rules are per level; a source without a world (the console) reads the overworld's
         let world = self.world.clone().or_else(|| {
-            self.server
-                .as_ref()
-                .map(|server| server.get_world_from_dimension(&pumpkin_data::dimension::Dimension::OVERWORLD))
+            self.server.as_ref().map(|server| {
+                server.get_world_from_dimension(&pumpkin_data::dimension::Dimension::OVERWORLD)
+            })
         });
         world.map_or(usize::MAX, |world| {
-            usize::try_from(world.level_info.load().game_rules.max_command_forks).unwrap_or(usize::MAX)
+            usize::try_from(world.level_info.load().game_rules.max_command_forks)
+                .unwrap_or(usize::MAX)
         })
     }
 
     fn command_limit(&self) -> usize {
         let world = self.world.clone().or_else(|| {
-            self.server
-                .as_ref()
-                .map(|server| server.get_world_from_dimension(&pumpkin_data::dimension::Dimension::OVERWORLD))
+            self.server.as_ref().map(|server| {
+                server.get_world_from_dimension(&pumpkin_data::dimension::Dimension::OVERWORLD)
+            })
         });
         world.map_or(usize::MAX, |world| {
-            usize::try_from(world.level_info.load().game_rules.max_command_sequence_length.max(1)).unwrap_or(usize::MAX)
+            usize::try_from(
+                world
+                    .level_info
+                    .load()
+                    .game_rules
+                    .max_command_sequence_length
+                    .max(1),
+            )
+            .unwrap_or(usize::MAX)
         })
     }
 

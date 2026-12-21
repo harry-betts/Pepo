@@ -379,6 +379,7 @@ impl<'a> ChunkNoiseRouter<'a> {
 
     /// Like [`Self::generate_aquifer`], but `blend_alpha` / `blend_offset` (inside `depth` / `erosion`) are backed by
     /// the chunk's old-terrain blender, as vanilla's noise chunk aquifer is.
+    #[must_use]
     pub fn generate_aquifer_with_blender(
         base: &'a ProtoNoiseRouter,
         blender: Option<std::sync::Arc<crate::generation::blender::Blender>>,

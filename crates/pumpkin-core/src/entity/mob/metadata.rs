@@ -42,22 +42,31 @@ impl JavaMetadataEntry {
     pub fn write(&self, writer: &mut Vec<u8>, version: &JavaMinecraftVersion, entity_type: u16) {
         match self {
             Self::Bool(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
+                let _ =
+                    Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::Byte(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
+                let _ =
+                    Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::VarInt(tracked, val) => {
-                let _ = Metadata::new(*tracked, VarInt(*val)).write_for_entity(writer, version, entity_type);
+                let _ = Metadata::new(*tracked, VarInt(*val)).write_for_entity(
+                    writer,
+                    version,
+                    entity_type,
+                );
             }
             Self::Int(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
+                let _ =
+                    Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::Float(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
+                let _ =
+                    Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
             Self::VillagerData(tracked, val) => {
-                let _ = Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
+                let _ =
+                    Metadata::new(*tracked, *val).write_for_entity(writer, version, entity_type);
             }
         }
     }
