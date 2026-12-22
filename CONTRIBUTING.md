@@ -9,7 +9,7 @@ Open an issue and say:
 - what you did
 - what you expected (what vanilla does)
 - what happened instead
-- your Minecraft version and the output of `/pumpkin` in game
+- your Minecraft version and your Pepo version (`pepo --version`, or `/pumpkin` in game)
 
 Logs or a small world that shows the problem help a lot.
 
@@ -19,10 +19,11 @@ Logs or a small world that shows the problem help a lot.
 2. Make your change.
 3. Check it:
    ```bash
-   cargo fmt
-   cargo clippy --all-targets
-   cargo test
+   cargo fmt --all
+   cargo clippy --workspace --all-targets --all-features
+   cargo test --workspace
    ```
+   These are the same checks that run on every pull request. Lint warnings count as errors there.
 4. Start the server, join with a real client and try the thing you changed.
 5. Open a pull request. Say what you changed and how you tested it. For anything you can see in game, add a screenshot or short clip.
 
@@ -54,3 +55,8 @@ cargo run -p pumpkin-codegen
 - `crates/pumpkin-protocol` – packets
 - `crates/pumpkin-data` – generated game data
 - `tools/parity` – tests against vanilla
+- `install.sh`, `install.ps1` – the installers; `.github/workflows/install-test.yml` runs them on every system
+
+## Making a release
+
+Set the version in `Cargo.toml`, then push a tag with the same number, like `v0.2.3`. GitHub builds the downloads, publishes the release and runs the installers against it. The tag and the `Cargo.toml` version have to match, because the server compares them to tell operators about updates.

@@ -60,6 +60,12 @@ static MAIN_THREAD: OnceLock<ThreadId> = OnceLock::new();
 #[allow(clippy::too_many_lines)]
 #[tokio::main]
 async fn main() {
+    // Answer `--version` before anything is read or written in the current folder.
+    if has_version_arg(std::env::args().skip(1)) {
+        print_version();
+        return;
+    }
+
     #[cfg(all(unix, not(target_env = "musl"), feature = "jemalloc"))]
     if std::env::var_os("PUMPKIN_MEMSTAT").is_some() {
         let _ = thread::Builder::new().name("jestat".into()).spawn(|| {
@@ -414,6 +420,18 @@ async fn setup_sighandler() -> io::Result<()> {
     }
 
     Ok(())
+}
+
+#[expect(
+    clippy::print_stdout,
+    reason = "the answer to --version goes to stdout, not the log"
+)]
+fn print_version() {
+    println!("{} {CARGO_PKG_VERSION}", env!("CARGO_BIN_NAME"));
+}
+
+fn has_version_arg(mut args: impl Iterator<Item = String>) -> bool {
+    args.any(|arg| arg == "--version" || arg == "-V")
 }
 
 fn has_init_settings_arg(mut args: impl Iterator<Item = String>) -> bool {

@@ -270,6 +270,10 @@ mod tests {
             "0.1.0-dev+26.2-26.45"
         ));
         assert!(!is_newer_version("0.2.1", "nightly"));
+        // Release tags are plain `vX.Y.Z`; the running version also carries build metadata.
+        assert!(is_newer_version("0.2.3+26.4-26.63", "v0.2.4"));
+        assert!(!is_newer_version("0.2.3+26.4-26.63", "v0.2.3"));
+        assert!(!is_newer_version("0.2.3+26.4-26.63", "v0.1.0"));
     }
 
     #[tokio::test]

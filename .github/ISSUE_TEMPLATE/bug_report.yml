@@ -26,8 +26,8 @@ body:
     id: version
     attributes:
       label: "Server Version / Commit"
-      description: "Provide your server version (Tip: Run `/pumpkin`)."
-      placeholder: "e.g., 1.0.0/39b4cb3"
+      description: "Provide your server version (run `pepo --version`, or `/pumpkin` in game)."
+      placeholder: "e.g., 0.2.3"
     validations:
       required: true
 

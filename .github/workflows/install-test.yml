@@ -1,0 +1,91 @@
+name: Installers
+
+# Runs install.sh and install.ps1 the way a user would, then starts the installed server once.
+# Runs when an installer changes, after every release, and by hand.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - install.sh
+      - install.ps1
+      - .github/workflows/install-test.yml
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to install, for example v0.2.3 (empty: the newest)"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install on ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: macos-arm64, os: macos-latest }
+          - { name: windows-x86_64, os: windows-latest }
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install, run again, then update (Linux and macOS)
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/pepo-bin"
+          echo "PEPO_BIN=$dir/pepo" >> "$GITHUB_ENV"
+          run() { if [ -n "$VERSION" ]; then sh install.sh --dir "$dir" --version "$VERSION"; else sh install.sh --dir "$dir"; fi; }
+          run | tee first.log
+          grep -q "^Installed Pepo" first.log
+          test -x "$dir/pepo"
+          run | tee second.log
+          grep -q "already installed" second.log
+          echo v0.0.1 > "$dir/.pepo-version"
+          run | tee third.log
+          grep -q "^Updated Pepo from v0.0.1" third.log
+          cat "$dir/.pepo-version"
+
+      - name: Install, run again, then update (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "pepo-bin"
+          $env:PEPO_INSTALL_DIR = $dir
+          if ($env:VERSION) { $env:PEPO_VERSION = $env:VERSION }
+          "PEPO_BIN=$dir\pepo.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $first = (./install.ps1 6>&1 | Out-String); Write-Host $first
+          if ($first -notmatch "Installed Pepo") { throw "first run did not install" }
+          if (-not (Test-Path "$dir\pepo.exe")) { throw "pepo.exe is missing" }
+          $second = (./install.ps1 6>&1 | Out-String); Write-Host $second
+          if ($second -notmatch "already installed") { throw "second run was not a no-op" }
+          Set-Content -Path "$dir\.pepo-version" -Value "v0.0.1" -Encoding ascii
+          $third = (./install.ps1 6>&1 | Out-String); Write-Host $third
+          if ($third -notmatch "Updated Pepo from v0.0.1") { throw "third run did not update" }
+
+      - name: Start the installed server once
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/server" && cd "$RUNNER_TEMP/server"
+          # Type `stop` into the console after a minute; the job timeout covers a server that never stops.
+          ( sleep 60; echo stop; sleep 60 ) | "$PEPO_BIN" > boot.log 2>&1 || true
+          tail -n 15 boot.log
+          grep -q "Server is now running" boot.log
+          grep -q "The server has stopped" boot.log
+          test -f pumpkin.toml

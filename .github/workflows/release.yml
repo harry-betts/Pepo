@@ -1,7 +1,8 @@
 name: Release
 
 # Builds Pepo for Linux, Windows and macOS and attaches the downloads to a GitHub release.
-# Push a tag like v0.1.0 to publish a release, or run this workflow by hand to just test the builds.
+# Push a tag like v0.2.3 to publish a release, or run this workflow by hand to just test the builds.
+# The tag has to match the version in Cargo.toml: the server compares the two to tell operators about updates.
 
 on:
   push:
@@ -14,7 +15,7 @@ on:
         type: boolean
         default: false
       tag_name:
-        description: "Tag for the release, for example v0.1.0"
+        description: "Tag for the release, for example v0.2.3"
         required: false
         type: string
 
@@ -28,8 +29,26 @@ env:
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
 
 jobs:
+  version:
+    name: Tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with the version in Cargo.toml
+        env:
+          TAG: ${{ inputs.tag_name || github.ref_name }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag_name != '') }}
+        run: |
+          cargo_version=$(sed -n '/^\[workspace.package\]/,/^\[workspace.dependencies\]/s/^version = "\([^"+]*\).*/\1/p' Cargo.toml)
+          echo "Cargo.toml: $cargo_version, tag: $TAG"
+          if [ "$IS_RELEASE" = "true" ] && [ "v$cargo_version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match the Cargo.toml version $cargo_version. Change one of them."
+            exit 1
+          fi
+
   build:
     name: Build (${{ matrix.name }})
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -85,7 +104,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag_name || github.ref_name }}
         run: |
+          # The installers check each download against this list.
+          (cd artifacts && sha256sum pepo-* > SHA256SUMS && cat SHA256SUMS)
           gh release create "$TAG" artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Pepo $TAG" \
             --generate-notes
+
+  installers:
+    name: Installers
+    needs: release
+    uses: ./.github/workflows/install-test.yml
+    with:
+      version: ${{ inputs.tag_name || github.ref_name }}

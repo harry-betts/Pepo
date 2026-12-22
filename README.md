@@ -10,11 +10,66 @@ It started as a fork of [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin), and mo
 - Clients on 1.21.11, 26.1, 26.2 and 26.3 can also join, but those are less tested than 26.4.
 - It's still young. Back up your worlds before opening them in Pepo, especially worlds from older Minecraft versions.
 
-## Running it
+## Install
 
-The easiest way is to get a ready-made build from the [releases page](https://github.com/hdbz1/Pepo/releases/latest). There are builds for Linux (x86_64 and arm64), Windows (x86_64) and macOS (Apple silicon). Unpack it and run `pepo` (`pepo.exe` on Windows) from your server folder. macOS may block it the first time because it isn't signed; allow it under System Settings, Privacy & Security.
+**Linux and macOS** – run this in a terminal:
 
-To build it yourself instead, you need [Rust](https://rustup.rs) installed.
+```bash
+curl -fsSL https://raw.githubusercontent.com/hdbz1/Pepo/main/install.sh | sh
+```
+
+**Windows** – run this in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/hdbz1/Pepo/main/install.ps1 | iex
+```
+
+This downloads the newest release and puts the `pepo` program in `~/.local/bin` (Windows: `%LOCALAPPDATA%\Pepo`). It doesn't need admin rights and doesn't touch anything else.
+
+There are builds for:
+
+- Linux, x86_64 and arm64 (needs glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 or later)
+- macOS on Apple silicon
+- Windows 10 and 11, 64-bit
+
+For anything else, [build it from source](#building-from-source).
+
+To put it somewhere else, or to pick a release:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hdbz1/Pepo/main/install.sh | sh -s -- --dir /opt/pepo --version v0.2.3
+```
+
+On Windows, set `$env:PEPO_INSTALL_DIR` or `$env:PEPO_VERSION` before running the command.
+
+If you'd rather not run a script, download the file for your system from the [releases page](https://github.com/hdbz1/Pepo/releases/latest), unpack it, and use the `pepo` program inside.
+
+## Update
+
+Run the install command again. It checks for a newer release and swaps the program if there is one. If you're already up to date it does nothing.
+
+You can update while a server is running. The running server keeps the old version until you restart it. Your worlds and settings are not touched.
+
+Pepo also tells operators when they join if a newer release is out.
+
+## Start a server
+
+Make a folder for your server and start Pepo inside it. Pepo keeps its settings and world in whatever folder you start it from.
+
+```bash
+mkdir ~/my-server && cd ~/my-server
+pepo
+```
+
+If your terminal says `pepo` isn't found, `~/.local/bin` isn't on your `PATH`. Use the full path (`~/.local/bin/pepo`) or add that folder to your `PATH`. On Windows, start it with `& "$env:LOCALAPPDATA\Pepo\pepo.exe"`.
+
+Connect in Minecraft to `localhost` (port 25565). Type `stop` in the console to shut down.
+
+To remove Pepo, delete the `pepo` program and the `.pepo-version` file next to it. Your server folders stay as they are.
+
+## Building from source
+
+You need [Rust](https://rustup.rs) installed.
 
 ```bash
 git clone https://github.com/hdbz1/Pepo.git
@@ -22,14 +77,7 @@ cd Pepo
 cargo build --release
 ```
 
-Make a folder for your server and start it from there. Pepo puts its settings and world in whatever folder you run it from.
-
-```bash
-mkdir ~/my-server && cd ~/my-server
-/path/to/Pepo/target/release/pepo
-```
-
-Connect in Minecraft to `localhost` (port 25565). Type `stop` in the console to shut down.
+The program is then at `target/release/pepo`.
 
 ## Settings
 

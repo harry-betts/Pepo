@@ -12,7 +12,7 @@ Game rules, crafting, mob stats, damage, hunger, redstone, fluids, commands, adv
 * **Random behaviour is not the same dice.** Where a mob wanders, when it jumps, which loot drops, crop growth and similar draws follow vanilla's rules and odds, but a given moment will not match a vanilla server. Over time the results are the same.
 * **World generation is repeatable but not identical in small details.** The same seed always gives the same world, on any machine, in any order you explore it. Terrain, biomes, caves and where structures stand match vanilla. The exact spot of some trees, ore veins and nether fungi, and a block or two of a few structures, can differ, because vanilla itself varies from run to run here.
 * **Old worlds.** Worlds from Minecraft 1.18 and later are upgraded when the server first opens them, and the old level data is kept as a backup. Worlds from before 1.18 are refused, and so are worlds from a newer version. Open an older world once in vanilla with `--forceUpgrade` first.
-* **Chunks around force-loaded areas.** Like vanilla, `/forceload` also keeps the two rings of chunks around the area, but Pepo does not tick the blocks in the first ring. You can turn the extra chunks off (see below).
+* **Chunks around force-loaded areas.** Like vanilla, `/forceload` also keeps the two rings of chunks around the area. In the first ring Pepo runs hoppers, furnaces and other machines, as vanilla does, but crops and other random growth only advance in the chunks you forced. You can turn the extra chunks off (see below).
 * **Chunks unload a little late.** A chunk can stay in memory for up to about 5 seconds after the last player leaves it.
 * **Timing can differ by one tick.** Some effects land one tick (a twentieth of a second) earlier or later than in vanilla, for example item pickup delay, a chest lid opening, a toast after `/give`, or two things changing in the same tick. Results and totals are the same.
 * **Light can lag by a tick.** After a block change, light updates at the start of the next tick, not the same instant.
@@ -25,12 +25,12 @@ Game rules, crafting, mob stats, damage, hunger, redstone, fluids, commands, adv
 * **Mounts are simulated by the server.** Pigs, striders and happy ghasts ridden by a player move by server physics. A normal client sees no difference.
 * **Some details of rare mobs and items are simplified.** A pig, goat or warden may start moving a tick or a few ticks earlier or later than in vanilla, a dying mob loses its potion effects a little earlier than in vanilla, and an instant effect given with a long duration is applied once.
 * **Some `server.properties` options have no setting.** For example `region-file-compression`, `sync-chunk-writes`, `rate-limit` and `max-world-size`. Pepo uses vanilla's default values for them.
-* **Offline-mode UUIDs follow vanilla's rule** since November 2026. Offline players on an older Pepo world get new UUIDs, so their player data and op or whitelist entries need to be moved.
+* **Offline-mode UUIDs follow vanilla's rule** since November 2026. Offline players in a world that was last run on Pumpkin get new UUIDs, so their player data and op or whitelist entries need to be moved.
 * **Extra features:** BungeeCord, Velocity and HAProxy forwarding, a plugin system, and Bedrock support (still in development).
 
 ## Settings you might want
 
-Everything is in `pumpkin.toml`.
+Everything is in `pumpkin.toml`, which Pepo writes into the server folder the first time it starts.
 
 * **RCON:** section `[networking.rcon]`, off by default. Set `enabled = true`.
 * **`world.decoration_passes`:** `1` by default. `2` makes trees, ores and fungi land closer to vanilla's layout, at the cost of about 50% more world generation CPU and 55% more RAM.

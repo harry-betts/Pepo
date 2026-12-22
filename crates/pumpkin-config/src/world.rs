@@ -27,7 +27,7 @@ pub struct LevelConfig {
     #[serde(default = "default_decoration_passes")]
     pub decoration_passes: u8,
     /// Keep the two rings of chunks around every `/forceload`ed chunk loaded, as vanilla does (they count as loaded for
-    /// `/fill`, `/clone` and `@e`, and are not ticked). Costs the memory of up to 24 extra chunks per isolated forced chunk
+    /// `/fill`, `/clone` and `@e`; block entities in the first ring tick, entities do not). Costs the memory of up to 24 extra chunks per isolated forced chunk
     /// (a forced area of n x m chunks adds 2 * (n + m + 4) * 2 chunks around it); `false` loads only the forced chunks.
     #[serde(default = "default_forceload_ring")]
     pub forceload_ring: bool,
