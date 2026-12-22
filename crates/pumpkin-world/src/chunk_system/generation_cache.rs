@@ -834,6 +834,7 @@ impl Cache {
             Chunk::Level(_) => None,
         });
         work.chunks[4].get_proto_chunk_mut().pristine_heights = Some(pristine);
+        work.chunks[4].get_proto_chunk_mut().structure_cells = Some(Vec::new());
         let run_started = std::time::Instant::now();
         decoration::STATS_NS[3].fetch_add(
             (run_started - started).as_nanos() as u64,
@@ -847,11 +848,13 @@ impl Cache {
             std::sync::atomic::Ordering::Relaxed,
         );
         let collect_started = std::time::Instant::now();
+        let structure_cells = work.chunks[4].get_proto_chunk_mut().structure_cells.take();
         let after: [Option<&ProtoChunk>; 9] = std::array::from_fn(|i| match &work.chunks[i] {
             Chunk::Proto(p) => Some(&**p),
             Chunk::Level(_) => None,
         });
         let mut result = decoration::collect(cx, cz, &after, &marks);
+        result.set_structure_cells(structure_cells.unwrap_or_default());
         result.marks = marks_placed;
         if second_pass {
             result.pre = own_pre;

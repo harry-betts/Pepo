@@ -252,6 +252,9 @@ pub struct ProtoChunk {
     /// pieces whose placement is fixed by the first chunk that places them read these, so the outcome does not
     /// depend on which chunk that is.
     pub pristine_heights: Option<Arc<PristineHeights>>,
+    /// Set on the centre chunk of a decoration run: collects the indices of the cells its structure pieces write
+    /// (see [`crate::generation::decoration::TargetDelta::structure`]).
+    pub(crate) structure_cells: Option<Vec<u32>>,
     /// Set for a finished chunk that only goes through the stages again to be lit (stored light missing): the chunk
     /// itself, which is what comes out again, with the new light. Nothing generation recomputes replaces its data.
     pub relight_of: Option<Arc<crate::chunk::ChunkData>>,
@@ -418,6 +421,7 @@ impl ProtoChunk {
             region_random: None,
             decoration_spill: None,
             pristine_heights: None,
+            structure_cells: None,
         }
     }
 
@@ -477,6 +481,15 @@ impl ProtoChunk {
             (self.z << 4) + local_z,
             state.to_state(),
         );
+    }
+
+    /// The block index of a pending block entity, if it lies in the height of the chunk.
+    pub(crate) fn block_entity_index(&self, nbt: &NbtCompound) -> Option<u32> {
+        let (x, y, z) = (nbt.get_int("x")?, nbt.get_int("y")?, nbt.get_int("z")?);
+        let local_y = y - i32::from(self.bottom_y());
+        (0..i32::from(self.height()))
+            .contains(&local_y)
+            .then(|| Self::local_pos_to_block_index(x & 15, local_y, z & 15) as u32)
     }
 
     #[must_use]
@@ -584,6 +597,7 @@ impl ProtoChunk {
             region_random: None,
             decoration_spill: None,
             pristine_heights: None,
+            structure_cells: None,
         }
     }
 
@@ -2059,24 +2073,53 @@ impl ProtoChunk {
                 continue;
             }
 
-            let decorator_seed = get_decorator_seed(population_seed, index as u64, step as u64);
-            let mut random = RandomGenerator::Worldgen(WorldgenRandom::from_seed(decorator_seed));
+            Self::place_structure_pieces(
+                cache,
+                block_registry,
+                &tasks,
+                (index as u64, step as u64),
+                population_seed,
+                world_seed,
+            );
+        }
+    }
 
-            crate::generation::structure::structures::set_placement_stream(Some((
-                index as u64,
-                step as u64,
-            )));
-            for collector_arc in tasks {
-                let mut collector = collector_arc
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                collector.generate_in_region(cache, block_registry, &mut random, world_seed);
-                crate::generation::structure::structures::collect_placed_marks(
-                    &collector_arc,
-                    &mut collector,
-                );
+    /// Places the pieces of one structure type that reach the centre chunk; `stream` is the type's index and step.
+    fn place_structure_pieces<T: GenerationCache>(
+        cache: &mut T,
+        block_registry: &dyn WorldPortalExt,
+        tasks: &[Arc<Mutex<StructurePiecesCollector>>],
+        stream: (u64, u64),
+        population_seed: u64,
+        world_seed: i64,
+    ) {
+        let decorator_seed = get_decorator_seed(population_seed, stream.0, stream.1);
+        let mut random = RandomGenerator::Worldgen(WorldgenRandom::from_seed(decorator_seed));
+
+        let center = cache.get_center_chunk();
+        let before = center
+            .structure_cells
+            .is_some()
+            .then(|| center.flat_block_map.clone());
+        crate::generation::structure::structures::set_placement_stream(Some(stream));
+        for collector_arc in tasks {
+            let mut collector = collector_arc
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            collector.generate_in_region(cache, block_registry, &mut random, world_seed);
+            crate::generation::structure::structures::collect_placed_marks(
+                collector_arc,
+                &mut collector,
+            );
+        }
+        crate::generation::structure::structures::set_placement_stream(None);
+        if let Some(before) = before {
+            let center = cache.get_center_chunk_mut();
+            if let Some(cells) = center.structure_cells.as_mut() {
+                center
+                    .flat_block_map
+                    .for_each_diff(&before, |index, _| cells.push(index as u32));
             }
-            crate::generation::structure::structures::set_placement_stream(None);
         }
     }
 

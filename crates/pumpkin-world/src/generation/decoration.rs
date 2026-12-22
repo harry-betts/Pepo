@@ -64,6 +64,9 @@ pub struct TargetDelta {
     pub fluid_ticks: Vec<ScheduledTick<&'static Fluid>>,
     pub block_ticks: Vec<ScheduledTick<&'static Block>>,
     pub post_processing: Vec<u32>,
+    /// Cells of the decorating chunk (only set for `dx == dz == 0`) that its structure pieces wrote, ascending. The
+    /// features of a chunk that merges later ran without seeing those pieces, so they may not overwrite them.
+    pub structure: Vec<u32>,
 }
 
 impl TargetDelta {
@@ -75,11 +78,12 @@ impl TargetDelta {
             && self.fluid_ticks.is_empty()
             && self.block_ticks.is_empty()
             && self.post_processing.is_empty()
+            && self.structure.is_empty()
     }
 
     const fn heap_bytes(&self) -> usize {
         self.blocks.capacity() * size_of::<(u32, BlockStateId)>()
-            + self.post_processing.capacity() * 4
+            + (self.post_processing.capacity() + self.structure.capacity()) * 4
             + (self.fluid_ticks.capacity() + self.block_ticks.capacity()) * 40
             + (self.block_entities.len() + self.structure_entities.len()) * 200
     }
@@ -115,6 +119,23 @@ impl Decoration {
             .chain(self.pre.iter())
             .map(TargetDelta::heap_bytes)
             .sum()
+    }
+
+    /// Records the cells of the decorating chunk that its structure pieces wrote.
+    pub(crate) fn set_structure_cells(&mut self, mut cells: Vec<u32>) {
+        if cells.is_empty() {
+            return;
+        }
+        cells.sort_unstable();
+        cells.dedup();
+        if let Some(own) = self.targets.iter_mut().find(|t| t.dx == 0 && t.dz == 0) {
+            own.structure = cells;
+        } else {
+            self.targets.push(TargetDelta {
+                structure: cells,
+                ..TargetDelta::default()
+            });
+        }
     }
 
     /// The same decoration without the part aimed at the chunk itself: what is still needed by the neighbours once
@@ -240,14 +261,29 @@ pub fn collect(
 
 /// Applies the deltas aimed at `chunk` by the given decorations. The order is fixed: ascending source chunk (`x`
 /// first, then `z`), whatever order the decorations are passed in or finished in.
+///
+/// Structure pieces are the exception to "the later source wins": a source that comes after the chunk itself does not
+/// write into the cells the chunk's own structure pieces placed. Its features ran on the area without those pieces
+/// (vanilla features see them and leave blocks such as bookshelves alone, or are overwritten by the piece).
 pub fn merge_into(chunk: &mut ProtoChunk, sources: &[Arc<Decoration>]) {
     let mut ordered: Vec<&Arc<Decoration>> = sources.iter().collect();
     ordered.sort_by_key(|d| (d.x, d.z));
+    let own = (chunk.x, chunk.z);
+    let structure = ordered
+        .iter()
+        .find(|d| (d.x, d.z) == own)
+        .and_then(|d| d.target(0, 0))
+        .map_or(&[][..], |t| t.structure.as_slice());
     for decoration in ordered {
         let Some(delta) = decoration.target(chunk.x - decoration.x, chunk.z - decoration.z) else {
             continue;
         };
-        chunk.apply_delta(delta);
+        let protected = if (decoration.x, decoration.z) > own {
+            structure
+        } else {
+            &[]
+        };
+        chunk.apply_delta_around(delta, protected);
     }
 }
 
@@ -255,11 +291,26 @@ impl ProtoChunk {
     /// Writes a recorded delta into this chunk: blocks through the normal setter (heightmaps follow), then the
     /// lists in recorded order.
     pub fn apply_delta(&mut self, delta: &TargetDelta) {
+        self.apply_delta_around(delta, &[]);
+    }
+
+    /// [`Self::apply_delta`] without the blocks and block entities at the `protected` indices (ascending).
+    fn apply_delta_around(&mut self, delta: &TargetDelta, protected: &[u32]) {
+        let is_protected = |index: u32| protected.binary_search(&index).is_ok();
         for &(index, state) in &delta.blocks {
-            self.set_block_state_by_index(index as usize, state);
+            if !is_protected(index) {
+                self.set_block_state_by_index(index as usize, state);
+            }
         }
-        self.pending_block_entities
-            .extend(delta.block_entities.iter().cloned());
+        let entities: Vec<NbtCompound> = delta
+            .block_entities
+            .iter()
+            .filter(|nbt| {
+                protected.is_empty() || !self.block_entity_index(nbt).is_some_and(is_protected)
+            })
+            .cloned()
+            .collect();
+        self.pending_block_entities.extend(entities);
         self.extend_pending_structure_entities(&delta.structure_entities);
         self.fluid_ticks.extend(delta.fluid_ticks.iter().cloned());
         self.block_ticks.extend(delta.block_ticks.iter().cloned());
@@ -296,6 +347,10 @@ impl Decoration {
             let mut c = NbtCompound::new();
             c.put_byte("dx", t.dx);
             c.put_byte("dz", t.dz);
+            c.put(
+                "structure",
+                NbtTag::IntArray(t.structure.iter().map(|&p| p as i32).collect()),
+            );
             let mut blocks = Vec::with_capacity(t.blocks.len() * 2);
             for &(index, state) in &t.blocks {
                 blocks.push(index as i32);
@@ -369,6 +424,10 @@ impl Decoration {
                     .push((pair[0] as u32, BlockStateId::new_or_air(pair[1] as u16)));
             }
             t.post_processing = c.get_int_array("post")?.iter().map(|&p| p as u32).collect();
+            t.structure = c
+                .get_int_array("structure")
+                .map(|a| a.iter().map(|&p| p as u32).collect())
+                .unwrap_or_default();
             let compounds = |name: &str| -> Vec<NbtCompound> {
                 c.get_list(name)
                     .map(|l| {
@@ -479,6 +538,33 @@ mod tests {
     }
 
     #[test]
+    fn a_later_chunks_features_do_not_overwrite_structure_pieces() {
+        let decoration = |x: i32, target: TargetDelta| {
+            Arc::new(Decoration {
+                x,
+                targets: vec![target],
+                ..Decoration::default()
+            })
+        };
+        let mut own = delta(0, 0, 5, state(&Block::BOOKSHELF));
+        own.structure = vec![5];
+        let mut east = delta(-1, 0, 5, state(&Block::CLAY));
+        east.blocks
+            .push((6, BlockStateId::new_or_air(state(&Block::CLAY))));
+        let mut target = chunk(0, 0);
+        merge_into(&mut target, &[decoration(1, east), decoration(0, own)]);
+        assert_eq!(
+            target.flat_block_map.get(5),
+            BlockStateId::new_or_air(state(&Block::BOOKSHELF))
+        );
+        // outside the pieces the later source still wins
+        assert_eq!(
+            target.flat_block_map.get(6),
+            BlockStateId::new_or_air(state(&Block::CLAY))
+        );
+    }
+
+    #[test]
     fn a_decoration_survives_the_chunk_file() {
         let mut d = Decoration {
             pre: Vec::new(),
@@ -491,12 +577,14 @@ mod tests {
             marks: Vec::new(),
         };
         d.targets[0].post_processing = vec![1, 65537];
+        d.targets[1].structure = vec![9, 4095];
         let back = Decoration::from_nbt(&d.to_nbt()).expect("readable");
         assert_eq!((back.x, back.z), (3, -4));
         assert_eq!(back.targets.len(), 2);
         assert_eq!(back.targets[0].blocks, d.targets[0].blocks);
         assert_eq!(back.targets[0].post_processing, vec![1, 65537]);
         assert_eq!((back.targets[1].dx, back.targets[1].dz), (0, 0));
+        assert_eq!(back.targets[1].structure, vec![9, 4095]);
         assert_eq!(back.spill_only().targets.len(), 1);
     }
 
