@@ -19,8 +19,7 @@ use rustc_hash::FxHashSet;
 use crate::command::argument_builder::{ArgumentBuilder, argument, command, literal};
 use crate::command::argument_types::resource_key::BIOME_REGISTRY;
 use crate::command::argument_types::resource_or_tag::{
-    POI_REGISTRY, ResourceOrTag, ResourceOrTagArgument, ResourceOrTagKeyArgument,
-    STRUCTURE_REGISTRY,
+    POI_REGISTRY, ResourceOrTag, ResourceOrTagArgument, STRUCTURE_REGISTRY,
 };
 use crate::command::context::command_context::CommandContext;
 use crate::command::errors::error_types::{CommandErrorType, LiteralCommandErrorType};
@@ -435,7 +434,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
                 literal("structure").then(
                     argument(
                         ARG_STRUCTURE,
-                        ResourceOrTagKeyArgument(STRUCTURE_REGISTRY.clone()),
+                        ResourceOrTagArgument(STRUCTURE_REGISTRY.clone()),
                     )
                     .executes(LocateStructureExecutor),
                 ),

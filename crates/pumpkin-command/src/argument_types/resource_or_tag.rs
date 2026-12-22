@@ -243,9 +243,8 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagKeyArgume
 /// registry.
 ///
 /// Validation happens at parse time where registry data is available, like
-/// vanilla's `ResourceOrTagArgument`: it currently covers biome ids and the
-/// tags of every registry with generated tag data; ids of registries without
-/// generated entry data (such as POI types) are accepted as-is.
+/// vanilla's `ResourceOrTagArgument`: it covers structure, biome, effect and
+/// POI ids and the structure and biome tags.
 pub struct ResourceOrTagArgument(pub Identifier);
 
 impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument {
@@ -263,7 +262,9 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument 
                         TextComponent::text(self.0.to_string()),
                     ));
                 }
-                let known = if self.0 == BIOME_REGISTRY {
+                let known = if self.0 == STRUCTURE_REGISTRY {
+                    StructureKeys::all_names().contains(&id.to_string().as_str())
+                } else if self.0 == BIOME_REGISTRY {
                     id.is_vanilla() && pumpkin_data::biome::Biome::from_name(id.path()).is_some()
                 } else if self.0 == MOB_EFFECT_REGISTRY {
                     find_mob_effect(id).is_some()
@@ -287,7 +288,13 @@ impl<S: crate::source::CommandSource> ArgumentType<S> for ResourceOrTagArgument 
                     ));
                 }
 
-                let registry_key = (self.0 == BIOME_REGISTRY).then_some(RegistryKey::WorldgenBiome);
+                let registry_key = if self.0 == BIOME_REGISTRY {
+                    Some(RegistryKey::WorldgenBiome)
+                } else if self.0 == STRUCTURE_REGISTRY {
+                    Some(RegistryKey::WorldgenStructure)
+                } else {
+                    None
+                };
 
                 if let Some(key) = registry_key
                     && tag::get_tag_values(key, &id.to_string()).is_none()

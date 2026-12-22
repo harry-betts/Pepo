@@ -251,6 +251,10 @@ impl BlockBehaviour for DoorBlock {
     }
 
     fn placed(&self, args: PlacedArgs<'_>) {
+        // Waxing, weathering and scraping swap one door for another: vanilla leaves the other half as it is.
+        if Block::from_state_id(args.old_state_id).has_tag(&tag::Block::MINECRAFT_DOORS) {
+            return;
+        }
         {
             let mut door_props = DoorProperties::from_state_id(args.state_id);
             door_props.half = DoubleBlockHalf::Upper;

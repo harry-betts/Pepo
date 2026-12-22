@@ -9,7 +9,6 @@ use pumpkin_data::entity::EntityType;
 use pumpkin_data::game_event::GameEvent;
 use pumpkin_data::sound::{Sound, SoundCategory};
 use pumpkin_macros::pumpkin_block_from_tag;
-use pumpkin_util::math::boundingbox::BoundingBox;
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_world::tick::TickPriority;
 use pumpkin_world::world::BlockFlags;
@@ -34,6 +33,19 @@ fn is_abstract_arrow(entity_type: &EntityType) -> bool {
     entity_type == &EntityType::ARROW
         || entity_type == &EntityType::SPECTRAL_ARROW
         || entity_type == &EntityType::TRIDENT
+}
+
+/// Vanilla `ButtonBlock.checkPressed`: the arrow has to touch the button's own shape, not just its block.
+fn arrow_touches_button(world: &Arc<World>, position: &BlockPos) -> bool {
+    world
+        .get_block_state(position)
+        .get_block_outline_shapes_at(position)
+        .any(|outline| {
+            world
+                .get_entities_at_box(&outline.at_pos(*position))
+                .iter()
+                .any(|e| is_abstract_arrow(e.get_entity().entity_type))
+        })
 }
 
 /// Vanilla `BlockSetType.buttonClickOn` / `buttonClickOff`.
@@ -79,7 +91,7 @@ impl BlockBehaviour for ButtonBlock {
     fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
         if !is_stone_button(args.block) {
             let entity_type = args.entity.get_entity().entity_type;
-            if is_abstract_arrow(entity_type) {
+            if is_abstract_arrow(entity_type) && arrow_touches_button(args.world, args.position) {
                 Self::press(args.world, args.position, None);
             }
         }
@@ -96,11 +108,7 @@ impl BlockBehaviour for ButtonBlock {
             let stay_pressed = if is_stone_button(args.block) {
                 false
             } else {
-                let aabb = BoundingBox::from_block(args.position);
-                args.world
-                    .get_entities_at_box(&aabb)
-                    .iter()
-                    .any(|e| is_abstract_arrow(e.get_entity().entity_type))
+                arrow_touches_button(args.world, args.position)
             };
 
             if stay_pressed {

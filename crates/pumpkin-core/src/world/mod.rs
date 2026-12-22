@@ -2621,18 +2621,13 @@ impl World {
         }
         let entity_elapsed = t_entities.elapsed();
 
+        // Vanilla ticks block entities in block-ticking chunks, which reach one chunk past the active (entity-ticking)
+        // ones: a hopper in the chunk next to a force-loaded one still works.
         let mut block_entities: Vec<Arc<dyn BlockEntity>> = Vec::new();
-        if self.block_entities.len() < active_chunks.len() {
-            for chunk_block_entities in &self.block_entities {
-                if active_chunks.contains(chunk_block_entities.key()) {
-                    block_entities.extend(chunk_block_entities.values().cloned());
-                }
-            }
-        } else {
-            for chunk_pos in active_chunks.iter() {
-                if let Some(chunk_block_entities) = self.block_entities.get(chunk_pos) {
-                    block_entities.extend(chunk_block_entities.values().cloned());
-                }
+        for chunk_block_entities in &self.block_entities {
+            let pos = *chunk_block_entities.key();
+            if active_chunks::is_block_ticking(&active_chunks, pos) {
+                block_entities.extend(chunk_block_entities.values().cloned());
             }
         }
         let block_entity_count = block_entities.len();

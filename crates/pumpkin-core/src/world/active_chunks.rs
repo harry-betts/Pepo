@@ -139,6 +139,13 @@ impl ActiveChunkTracker {
     }
 }
 
+/// Whether `pos` is active or next to an active chunk (vanilla's block-ticking level).
+#[must_use]
+pub fn is_block_ticking(active_chunks: &FxHashSet<Vector2<i32>>, pos: Vector2<i32>) -> bool {
+    active_chunks.contains(&pos)
+        || (-1..=1).any(|dx| (-1..=1).any(|dz| active_chunks.contains(&pos.add_raw(dx, dz))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,6 +155,14 @@ mod tests {
             center: Vector2::new(x, z),
             simulation_distance,
         }
+    }
+
+    #[test]
+    fn block_ticking_reaches_one_chunk_past_the_active_ones() {
+        let active: FxHashSet<_> = std::iter::once(Vector2::new(0, 0)).collect();
+
+        assert!(is_block_ticking(&active, Vector2::new(1, -1)));
+        assert!(!is_block_ticking(&active, Vector2::new(2, 0)));
     }
 
     #[test]
