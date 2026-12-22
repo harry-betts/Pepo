@@ -465,6 +465,9 @@ fn fill_blocks(
                 .map(|&(pos, old_id, _)| (pos, old_id)),
         );
         neighbour_updates.sort_by_key(|(pos, _)| (pos.0.z, pos.0.y, pos.0.x));
+        // The batch above collects chunk by chunk, layer by layer. Vanilla places in `betweenClosed` order (x fastest, then
+        // y, then z), and that order decides which scheduled ticks run first (water refilling around a sponge).
+        changed_positions.sort_by_key(|(pos, _, _)| (pos.0.z, pos.0.y, pos.0.x));
         for (pos, old_id, new_id) in changed_positions {
             let new_block = Block::from_state_id(new_id);
             if Block::from_state_id(old_id) != new_block
