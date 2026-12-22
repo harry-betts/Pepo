@@ -79,6 +79,19 @@ jobs:
           $third = (./install.ps1 6>&1 | Out-String); Write-Host $third
           if ($third -notmatch "Updated Pepo from v0.0.1") { throw "third run did not update" }
 
+      # Windows ships with PowerShell 5.1, which is what most people will paste the command into.
+      - name: Install with Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:PEPO_INSTALL_DIR = Join-Path $env:RUNNER_TEMP "pepo-bin-51"
+          if ($env:VERSION) { $env:PEPO_VERSION = $env:VERSION }
+          $first = (Get-Content ./install.ps1 -Raw | Invoke-Expression) 6>&1 | Out-String
+          if (-not (Test-Path "$env:PEPO_INSTALL_DIR\pepo.exe")) { throw "pepo.exe is missing" }
+          $second = (./install.ps1 6>&1 | Out-String); Write-Host $second
+          if ($second -notmatch "already installed") { throw "second run was not a no-op" }
+
       - name: Start the installed server once
         shell: bash
         run: |
