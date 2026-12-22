@@ -12,7 +12,9 @@ It started as a fork of [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin), and mo
 
 ## Running it
 
-You need [Rust](https://rustup.rs) installed.
+The easiest way is to get a ready-made build from the [releases page](https://github.com/hdbz1/Pepo/releases/latest). There are builds for Linux (x86_64 and arm64), Windows (x86_64) and macOS (Apple silicon). Unpack it and run `pepo` (`pepo.exe` on Windows) from your server folder. macOS may block it the first time because it isn't signed; allow it under System Settings, Privacy & Security.
+
+To build it yourself instead, you need [Rust](https://rustup.rs) installed.
 
 ```bash
 git clone https://github.com/hdbz1/Pepo.git
