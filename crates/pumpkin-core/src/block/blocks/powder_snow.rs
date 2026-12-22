@@ -100,7 +100,11 @@ impl BlockBehaviour for PowderSnowBlock {
         let stuck = args.entity.get_living_entity().is_none()
             || args.world.get_block(&entity.block_pos.load()) == &pumpkin_data::Block::POWDER_SNOW;
         if stuck {
-            entity.slow_movement(args.entity, args.state, Vector3::new(0.9, 1.5, 0.9));
+            entity.slow_movement(
+                args.entity,
+                args.state,
+                Vector3::new(f64::from(0.9f32), 1.5, f64::from(0.9f32)),
+            );
         }
 
         if entity.fire_ticks.load(std::sync::atomic::Ordering::Relaxed) > 0 {

@@ -14,7 +14,8 @@ impl BlockBehaviour for CobwebBlock {
         {
             Vector3::new(0.5, 0.25, 0.5)
         } else {
-            Vector3::new(0.25, 0.05, 0.25)
+            // vanilla writes these as `float`s
+            Vector3::new(0.25, f64::from(0.05f32), 0.25)
         };
         entity.slow_movement(args.entity, args.state, vec);
     }
