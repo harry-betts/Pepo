@@ -3301,7 +3301,24 @@ mod tests {
         );
     }
 
+    fn count_files(dir: &std::path::Path, extension: &str) -> usize {
+        std::fs::read_dir(dir).map_or(0, |entries| {
+            entries
+                .flatten()
+                .map(|entry| {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        count_files(&path, extension)
+                    } else {
+                        usize::from(path.extension().is_some_and(|ext| ext == extension))
+                    }
+                })
+                .sum()
+        })
+    }
+
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn vanilla_datapack_coverage_test() {
         let datapack_path = std::env::current_exe()
             .unwrap()
@@ -3352,21 +3369,6 @@ mod tests {
 
         let mut counts = super::PackContentCounts::default();
         super::load_pack_contents(&datapack_path, &mut acc, &mut counts);
-        fn count_files(dir: &std::path::Path, extension: &str) -> usize {
-            std::fs::read_dir(dir).map_or(0, |entries| {
-                entries
-                    .flatten()
-                    .map(|entry| {
-                        let path = entry.path();
-                        if path.is_dir() {
-                            count_files(&path, extension)
-                        } else {
-                            usize::from(path.extension().is_some_and(|ext| ext == extension))
-                        }
-                    })
-                    .sum()
-            })
-        }
         let minecraft = datapack_path.join("data/minecraft");
         let recipe_files = count_files(&minecraft.join("recipe"), "json");
         let loot_table_files = count_files(&minecraft.join("loot_table"), "json");
