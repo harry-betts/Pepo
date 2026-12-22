@@ -1,10 +1,10 @@
 # How Pepo differs from vanilla Minecraft
 
-This page is for people who run a Pepo server or play on one. It lists what you can notice. Pepo targets Minecraft Java Edition 26.4 and also lets some older clients, back to 1.21.11, join.
+This page is for people who run a Pepo server or play on one. It lists what you can notice. Pepo targets Minecraft Java Edition 26.4.1 and also lets some older clients, back to 1.21.11, join.
 
 ## What matches vanilla
 
-Game rules, crafting, mob stats, damage, hunger, redstone, fluids, commands, advancements, data packs, structures, terrain shape and biomes follow vanilla 26.4. They are checked against a real vanilla server, block by block and packet by packet. The differences below are the exceptions.
+Game rules, crafting, mob stats, damage, hunger, redstone, fluids, commands, advancements, data packs, structures, terrain shape and biomes follow vanilla 26.4.1. They are checked against a real vanilla server, block by block and packet by packet. The differences below are the exceptions.
 
 ## Where Pepo is deliberately different
 

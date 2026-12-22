@@ -6,8 +6,8 @@ It started as a fork of [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin), and mo
 
 ## Status
 
-- Works with Minecraft **26.4**.
-- Clients on 1.21.11, 26.1, 26.2 and 26.3 can also join, but those are less tested than 26.4.
+- Works with Minecraft **26.4.1**.
+- Clients on 1.21.11, 26.1, 26.2, 26.3 and 26.4 can also join. 26.4 is the same game as 26.4.1; the older ones are less tested.
 - It's still young. Back up your worlds before opening them in Pepo, especially worlds from older Minecraft versions.
 
 ## Install
@@ -37,7 +37,7 @@ For anything else, [build it from source](#building-from-source).
 To put it somewhere else, or to pick a release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hdbz1/Pepo/main/install.sh | sh -s -- --dir /opt/pepo --version v0.2.3
+curl -fsSL https://raw.githubusercontent.com/hdbz1/Pepo/main/install.sh | sh -s -- --dir /opt/pepo --version v0.2.4
 ```
 
 On Windows, set `$env:PEPO_INSTALL_DIR` or `$env:PEPO_VERSION` before running the command.

@@ -6,7 +6,7 @@ These tests run the same thing on a real vanilla server and on Pepo, then compar
 
 - Python 3
 - Java 25 or newer
-- The vanilla 26.4 jar and its libraries, laid out the way the Minecraft launcher does it. The tests look in `~/.cache/pumpkin-mc` first and then in `~/.minecraft`. The easy way: open 26.4 in the launcher once, and `~/.minecraft/versions/26.4/26.4.jar` will be there. If yours is somewhere else, set `PUMPKIN_MC_DIR` to the folder or `PUMPKIN_MC_JAR` to the jar.
+- The vanilla 26.4.1 jar and its libraries, laid out the way the Minecraft launcher does it. The tests look in `~/.cache/pumpkin-mc` first and then in `~/.minecraft`. The easy way: open 26.4.1 in the launcher once, and `~/.minecraft/versions/26.4.1/26.4.1.jar` will be there. If yours is somewhere else, set `PUMPKIN_MC_DIR` to the folder or `PUMPKIN_MC_JAR` to the jar.
 
 ## Running
 
