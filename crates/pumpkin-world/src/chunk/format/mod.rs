@@ -681,7 +681,7 @@ impl ChunkData {
             }
         }
 
-        Ok(Self {
+        let chunk = Self {
             section,
             heightmap: std::sync::Mutex::new(heightmaps),
             x: position.x,
@@ -700,7 +700,9 @@ impl ChunkData {
                 .and_then(crate::generation::blender::blending_data::BlendingData::from_nbt),
             inhabited_time: AtomicU64::new(root_tag.get_long("InhabitedTime").unwrap_or(0) as u64),
             custom_data: std::sync::Mutex::new(custom_data),
-        })
+        };
+        chunk.prime_missing_heightmaps();
+        Ok(chunk)
     }
 
     pub fn internal_to_bytes(&self) -> Bytes {

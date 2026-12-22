@@ -43,6 +43,9 @@ pub struct GameTestStructureBlock {
     pub test_mode: Option<TestBlockMode>,
 }
 
+/// 26.4: structures saved by it are read as they are.
+const OLDEST_SAME_FORMAT_DATA_VERSION: i32 = 5136;
+
 #[derive(Clone, Debug)]
 pub struct GameTestStructureTemplate {
     size: [i32; 3],
@@ -110,7 +113,8 @@ impl GameTestStructureTemplate {
         let data_version = structure
             .get_int("DataVersion")
             .ok_or_else(|| invalid_structure("Structure is missing integer 'DataVersion'"))?;
-        if data_version != CURRENT_MC_DATA_VERSION {
+        // A hotfix raises the data version without changing how structures are saved.
+        if !(OLDEST_SAME_FORMAT_DATA_VERSION..=CURRENT_MC_DATA_VERSION).contains(&data_version) {
             return Err(invalid_structure(format!(
                 "Unsupported structure DataVersion {data_version}; expected {CURRENT_MC_DATA_VERSION} for Minecraft {CURRENT_MC_VERSION}"
             )));
@@ -321,7 +325,7 @@ mod tests {
             .expect("creeper structure should contain valid NBT");
         assert!(GameTestStructureTemplate::from_nbt(&creeper_structure).is_ok());
 
-        structure.put_int("DataVersion", CURRENT_MC_DATA_VERSION - 1);
+        structure.put_int("DataVersion", OLDEST_SAME_FORMAT_DATA_VERSION - 1);
         assert!(matches!(
             GameTestStructureTemplate::from_nbt(&structure),
             Err(GameTestError::InvalidStructure(message)) if message.contains("Unsupported structure DataVersion")

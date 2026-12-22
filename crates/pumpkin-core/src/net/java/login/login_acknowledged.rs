@@ -134,7 +134,7 @@ impl PendingConnection {
             self.send_packet_now(&CKnownPacks::new(&known_packs)).await;
             return;
         }
-        let version_str = CURRENT_MC_VERSION.to_string();
+        let version_str = super::known_packs::core_pack_version(self.wire_version());
         let loaded_packs = server.datapack_manager.get_loaded_packs();
         let known_packs = server.get_known_packs(&version_str, &loaded_packs);
         self.send_packet_now(&CKnownPacks::new(&known_packs)).await;

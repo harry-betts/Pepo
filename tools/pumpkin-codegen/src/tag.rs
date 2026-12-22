@@ -310,7 +310,8 @@ fn load_datapack_tags(data_dir: &std::path::Path) -> TagTables {
 pub(crate) fn build() -> TokenStream {
     let versions = [("26_4", "V_26_4")];
 
-    let version_mapping = [("V_26_4", "V_26_4")];
+    // 26.4.1 has the same tags as 26.4
+    let version_mapping = [("V_26_4", "V_26_4"), ("V_26_4_1", "V_26_4")];
 
     // --- Load Global Assets ---
     let blocks_assets: BlockAssets =

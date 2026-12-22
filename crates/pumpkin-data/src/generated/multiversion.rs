@@ -115,7 +115,7 @@ fn lookup(rows: &[(&str, &[i32])], registry: &str, id: i32) -> i32 {
     }
 }
 #[doc = r" The version Pumpkin runs; its ids are the ones used everywhere inside the server."]
-pub const CURRENT: JavaMinecraftVersion = pumpkin_util::version::JavaMinecraftVersion::V_26_4;
+pub const CURRENT: JavaMinecraftVersion = pumpkin_util::version::JavaMinecraftVersion::V_26_4_1;
 #[doc = r" The oldest version Pumpkin can talk to natively."]
 pub const LOWEST_NATIVE: JavaMinecraftVersion =
     pumpkin_util::version::JavaMinecraftVersion::V_1_21_11;

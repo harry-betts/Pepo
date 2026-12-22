@@ -40,13 +40,13 @@ use pumpkin_util::text::TextComponent;
 use pumpkin_util::version::JavaMinecraftVersion;
 use std::io::Write;
 
-/// Version the samples are written in: 26.4, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check).
+/// Version the samples are written in: 26.4.1, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check).
 fn version() -> JavaMinecraftVersion {
     std::env::var("PARITY_MV_PROTOCOL")
         .ok()
         .and_then(|p| p.parse().ok())
         .map_or(
-            JavaMinecraftVersion::V_26_4,
+            JavaMinecraftVersion::V_26_4_1,
             JavaMinecraftVersion::from_protocol,
         )
 }

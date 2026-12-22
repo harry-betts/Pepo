@@ -1,7 +1,7 @@
 /* This file is generated. Do not edit manually. */
 use pumpkin_util::version::JavaMinecraftVersion;
 pub const CURRENT_MC_VERSION: JavaMinecraftVersion =
-    pumpkin_util::version::JavaMinecraftVersion::V_26_4;
+    pumpkin_util::version::JavaMinecraftVersion::V_26_4_1;
 #[doc = r" The oldest client version Pumpkin talks to natively (see `crate::multiversion`)."]
 pub const LOWEST_SUPPORTED_MC_VERSION: JavaMinecraftVersion = crate::multiversion::LOWEST_NATIVE;
 #[doc = r" Which protocol phase and direction a packet id belongs to."]

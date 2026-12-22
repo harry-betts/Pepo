@@ -5,14 +5,14 @@ use pumpkin_util::version::JavaMinecraftVersion;
 
 type Reader = fn(&[u8]) -> Result<usize, String>;
 
-/// Version the readers run in: 26.4, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check,
+/// Version the readers run in: 26.4.1, or the protocol in `PARITY_MV_PROTOCOL` (multi-version check,
 /// `tools/multiversion/serverbound.py`).
 fn version() -> JavaMinecraftVersion {
     std::env::var("PARITY_MV_PROTOCOL")
         .ok()
         .and_then(|p| p.parse().ok())
         .map_or(
-            JavaMinecraftVersion::V_26_4,
+            JavaMinecraftVersion::V_26_4_1,
             JavaMinecraftVersion::from_protocol,
         )
 }

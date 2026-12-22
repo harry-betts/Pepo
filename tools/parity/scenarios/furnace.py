@@ -23,7 +23,7 @@ RECIPE_TYPE = {"furnace": "minecraft:smelting", "blast_furnace": "minecraft:blas
 
 
 def _jar():
-    return Path(os.environ.get("PUMPKIN_MC_JAR", os.path.expanduser("~/.cache/pumpkin-mc/versions/26.4/26.4.jar")))
+    return Path(os.environ.get("PUMPKIN_MC_JAR", os.path.expanduser("~/.cache/pumpkin-mc/versions/26.4.1/26.4.1.jar")))
 
 
 _DATA = {}

@@ -485,7 +485,11 @@ fn i32_slice(v: &[i32]) -> TokenStream {
 pub(crate) fn build() -> TokenStream {
     let all = load_all();
     let current = &all[0];
-    let current_ident = version_ident(current.protocol);
+    // The newest dump is 26.4's. 26.4.1 has the same blocks, items, registries and packet ids, so it is the current
+    // version and both use the current tables.
+    let current_ident = version_ident(
+        pumpkin_util::version::JavaMinecraftVersion::V_26_4_1.protocol_version() as u32,
+    );
     let current_states: usize = current
         .blocks
         .iter()

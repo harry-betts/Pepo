@@ -239,6 +239,14 @@ pub fn upgrade_chunk(chunk: &mut NbtCompound, version: i32) {
         structure::fix(chunk);
     }
     blending_data(chunk, version);
+    // `ClearLevelChunkHeightmapsFix` (5138): these are rebuilt from the blocks when the chunk loads
+    if version < 5138
+        && let Some(heightmaps) = nbt::compound_mut(chunk, "Heightmaps")
+    {
+        for key in ["WORLD_SURFACE", "OCEAN_FLOOR", "MOTION_BLOCKING"] {
+            nbt::take(heightmaps, key);
+        }
+    }
     // `ChunkDeleteIgnoredLightDataFix` (3077), `ChunkDeleteLightFix` (3451, 4537): the chunk is lit again
     let relight = version < 4537;
     if relight {

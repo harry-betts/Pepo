@@ -2,6 +2,7 @@
 use super::*;
 use pumpkin_data::registry::{REGISTRY_V_26_4, RegistryEntryData};
 use pumpkin_protocol::KnownPack;
+use pumpkin_util::version::JavaMinecraftVersion;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -102,6 +103,16 @@ fn captured_registry_data(version: &str) -> Option<CapturedRegistries> {
             Some((registry, entries))
         })
         .collect()
+}
+
+/// The version string of vanilla's core pack that a client without its own version table is offered. A 26.4 client has
+/// the same data as 26.4.1 but knows its pack as "26.4".
+pub(super) fn core_pack_version(client: JavaMinecraftVersion) -> String {
+    if client == JavaMinecraftVersion::V_26_4 {
+        client.to_string()
+    } else {
+        CURRENT_MC_VERSION.to_string()
+    }
 }
 
 impl PendingConnection {
@@ -216,7 +227,7 @@ impl PendingConnection {
         } else {
             // Vanilla `RegistrySynchronization.packRegistry`: an entry the client has from a known pack goes without
             // data. Only unmodified vanilla entries are omitted; datapack additions and overrides keep their data.
-            let current = CURRENT_MC_VERSION.to_string();
+            let current = core_pack_version(self.wire_version());
             let knows_core = client_packs
                 .iter()
                 .any(|p| p.namespace == "minecraft" && p.id == "core" && p.version == current);

@@ -1,4 +1,4 @@
-"""Minecraft Java protocol primitives for the parity bot (protocol of `assets/packets.json`, 26.4 = 778).
+"""Minecraft Java protocol primitives for the parity bot (protocol of `assets/packets.json`, 26.4.1 = 779).
 
 Only what the bot needs: framing (with optional zlib compression), VarInt/VarLong, strings, UUIDs, block positions,
 network NBT (nameless root, skipped or decoded to Python values), `LpVec3` velocities and item stacks without data

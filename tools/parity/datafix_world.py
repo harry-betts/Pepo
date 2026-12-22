@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 CACHE = Path(os.environ.get("PUMPKIN_MC_CACHE", Path.home() / ".cache/pumpkin-mc"))
 WORK = REPO / ".local/datafix_world"
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CURRENT_JAR = CACHE / "versions/26.4/server.jar"
+CURRENT_JAR = CACHE / "versions/26.4.1/server.jar"
 
 
 class Server:

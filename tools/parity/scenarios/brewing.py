@@ -33,7 +33,7 @@ def _data():
     if _CACHE:
         return _CACHE["r"], _CACHE["p"], _CACHE["i"], _CACHE["f"]
     import lab
-    jar = Path(os.environ.get("PUMPKIN_MC_JAR", os.path.expanduser("~/.cache/pumpkin-mc/versions/26.4/26.4.jar")))
+    jar = Path(os.environ.get("PUMPKIN_MC_JAR", os.path.expanduser("~/.cache/pumpkin-mc/versions/26.4.1/26.4.1.jar")))
     z = zipfile.ZipFile(jar)
     recipes = []
     for n in sorted(z.namelist()):

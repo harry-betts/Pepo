@@ -1001,6 +1001,31 @@ impl ChunkData {
             .set_relative_block(relative_x, relative_y, relative_z, block_state_id);
     }
 
+    /// Rebuilds the heightmaps a saved chunk did not bring, as vanilla does when it loads one. Block changes only update a
+    /// heightmap, so a missing one would stay wrong.
+    pub fn prime_missing_heightmaps(&self) {
+        let mut heightmaps = self
+            .heightmap
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if heightmaps.world_surface.is_some()
+            && heightmaps.motion_blocking.is_some()
+            && heightmaps.motion_blocking_no_leaves.is_some()
+        {
+            return;
+        }
+        let rebuilt = self.calculate_heightmap();
+        heightmaps.world_surface = heightmaps.world_surface.take().or(rebuilt.world_surface);
+        heightmaps.motion_blocking = heightmaps
+            .motion_blocking
+            .take()
+            .or(rebuilt.motion_blocking);
+        heightmaps.motion_blocking_no_leaves = heightmaps
+            .motion_blocking_no_leaves
+            .take()
+            .or(rebuilt.motion_blocking_no_leaves);
+    }
+
     /// Full scan of all columns; block changes keep the stored heightmaps current incrementally.
     pub fn calculate_heightmap(&self) -> ChunkHeightmaps {
         let highest_non_empty_subchunk = self.get_highest_non_empty_subchunk();
