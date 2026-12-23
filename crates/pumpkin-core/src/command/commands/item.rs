@@ -152,6 +152,7 @@ impl CommandExecutor for BlockReplaceExecutor {
             SlotsArgumentType::get_single(context, "slots")?;
         }
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
+        super::give::check_item_argument(&parsed_stack)?;
         let count = if self.has_count {
             IntegerArgumentType::get(context, "count")?
         } else {
@@ -227,6 +228,7 @@ impl CommandExecutor for EntityReplaceExecutor {
         let targets = EntityArgumentType::get_entities(context, "target")?;
         let mojang_slot = SlotsArgumentType::get_single(context, "slots")?;
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
+        super::give::check_item_argument(&parsed_stack)?;
         let count = if self.has_count {
             IntegerArgumentType::get(context, "count")?
         } else {
@@ -456,6 +458,7 @@ impl CommandExecutor for ItemSetExecutor {
             stacks
         } else {
             let mut stack = ItemStackArgumentType::get(context, "item")?;
+            super::give::check_item_argument(&stack)?;
             stack.item_count = if self.has_count {
                 IntegerArgumentType::get(context, "count")? as u8
             } else {

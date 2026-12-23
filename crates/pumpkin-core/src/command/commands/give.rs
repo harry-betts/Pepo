@@ -12,6 +12,7 @@ use crate::command::argument_types::core::integer::IntegerArgumentType;
 use crate::command::argument_types::entity::EntityArgumentType;
 use crate::command::argument_types::item::ItemStackArgumentType;
 use crate::command::context::command_context::CommandContext;
+use crate::command::errors::command_syntax_error::CommandSyntaxError;
 use crate::command::errors::error_types::CommandErrorType;
 use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
@@ -24,6 +25,23 @@ const ERROR_TOO_MANY_ITEMS: CommandErrorType<2> = CommandErrorType::new(
     pumpkin_data::translation::java::COMMANDS_GIVE_FAILED_TOOMANYITEMS,
     pumpkin_data::translation::java::COMMANDS_GIVE_FAILED_TOOMANYITEMS,
 );
+
+const ERROR_MALFORMED_ITEM: CommandErrorType<1> = CommandErrorType::new(
+    pumpkin_data::translation::java::ARGUMENTS_ITEM_MALFORMED,
+    pumpkin_data::translation::java::ARGUMENTS_ITEM_MALFORMED,
+);
+
+/// Vanilla `ItemInput.createItemStack` -> `ItemStack.validateStrict`: an item that takes damage cannot also stack.
+pub fn check_item_argument(stack: &ItemStack) -> Result<(), CommandSyntaxError> {
+    if stack.get_max_damage().is_some() && stack.get_max_stack_size() > 1 {
+        return Err(
+            ERROR_MALFORMED_ITEM.create_without_context(TextComponent::text(
+                "Item cannot be both damageable and stackable",
+            )),
+        );
+    }
+    Ok(())
+}
 
 /// Vanilla `ItemStack.getDisplayName`: `[name]` as `chat.square_brackets` in the rarity colour
 /// with a `show_item` hover (`ItemStackTemplate`: `count` omitted when it is 1).
@@ -53,6 +71,7 @@ impl CommandExecutor for GiveExecutor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let targets = EntityArgumentType::get_players(context, "targets")?;
         let parsed_stack = ItemStackArgumentType::get(context, "item")?;
+        check_item_argument(&parsed_stack)?;
 
         let item_count = if self.has_count {
             IntegerArgumentType::get(context, "count")?
