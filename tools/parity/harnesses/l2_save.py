@@ -143,9 +143,6 @@ def _bes_body(S, BES):
     ps = [S.summon("zombie", -6.5 + k % 14, 0, 8.5 + k // 14, C.PNOAI, label=f"sp{k}_{S.idx}") for k in range(len(probes))]
     for p, (i, sn) in zip(ps, probes):
         known = ""
-        if sn.startswith("{sherds"):
-            known = ("D57: vanilla 26.x drops the `minecraft:pot_decorations` component of a `setblock decorated_pot{components:{..}}` (the pot "
-                     "keeps default sherds); Pumpkin applies it and saves `sherds` (more useful, same save format; DEVIATIONS.md)")
         store(S, p, 24, f"if data block {pos[i][0]} {Y} {pos[i][1]} {sn}", how="success", known=known)
 
 

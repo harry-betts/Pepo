@@ -39,6 +39,15 @@ const ERROR_FAILED_ITEMLESS: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_ENCHANT_FAILED_ITEMLESS,
 );
 
+/// Vanilla passes `getItemName().getString()`: the English name as plain text, whatever the player's language.
+fn english_name(item: &pumpkin_data::item::Item) -> TextComponent {
+    TextComponent::text(
+        item.translated_name()
+            .0
+            .get_text(pumpkin_util::translation::Locale::EnUs),
+    )
+}
+
 const ERROR_FAILED_INCOMPATIBLE: CommandErrorType<1> = CommandErrorType::new(
     translation::java::COMMANDS_ENCHANT_FAILED_INCOMPATIBLE,
     translation::java::COMMANDS_ENCHANT_FAILED_INCOMPATIBLE,
@@ -60,13 +69,13 @@ fn enchant_target(
     }
 
     if !enchantment.can_enchant(item.item) {
-        return Err(ERROR_FAILED_INCOMPATIBLE.create_without_context(item.item.translated_name()));
+        return Err(ERROR_FAILED_INCOMPATIBLE.create_without_context(english_name(item.item)));
     }
 
     if let Some(data) = item.get_data_component::<EnchantmentsImpl>()
         && !enchantment.is_enchantment_compatible(data)
     {
-        return Err(ERROR_FAILED_INCOMPATIBLE.create_without_context(item.item.translated_name()));
+        return Err(ERROR_FAILED_INCOMPATIBLE.create_without_context(english_name(item.item)));
     }
 
     item.enchant(enchantment, level);
