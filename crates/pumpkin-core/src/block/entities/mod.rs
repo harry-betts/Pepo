@@ -472,7 +472,7 @@ pub fn container_game_event(
     } else {
         pumpkin_data::game_event::GameEvent::ContainerClose
     };
-    let center = position.to_f64();
+    let center = position.0.to_f64();
     world.emit_game_event(
         event.name(),
         pumpkin_util::math::vector3::Vector3::new(center.x + 0.5, center.y + 0.5, center.z + 0.5),

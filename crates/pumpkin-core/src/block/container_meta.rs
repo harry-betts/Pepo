@@ -342,7 +342,7 @@ pub fn unpack_loot_table(
             },
         );
     }
-    let origin = position.to_f64();
+    let origin = position.0.to_f64();
     fill_chest_inventory_handle(
         &inventory,
         &table,

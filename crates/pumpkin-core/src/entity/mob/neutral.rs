@@ -332,7 +332,7 @@ pub fn tell_neutral_mobs_player_died(player: &dyn EntityBase, world: &World) {
         return;
     }
 
-    let pos = player.get_entity().block_pos.load().to_f64();
+    let pos = player.get_entity().block_pos.load().0.to_f64();
     let search_box = BoundingBox::new(pos, pos.add_raw(1.0, 1.0, 1.0)).expand(
         DEATH_NOTICE_RANGE_XZ,
         DEATH_NOTICE_RANGE_Y,

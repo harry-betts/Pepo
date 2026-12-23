@@ -384,7 +384,7 @@ impl JukeboxBlockEntity {
 
     fn spawn_music_particles(&self, world: &Arc<World>) {
         let y: f32 = 1.2 + if self.should_loop(world) { 1.0 } else { 0.0 };
-        let pos = self.position.to_f64().add_raw(0.5, f64::from(y), 0.5);
+        let pos = self.position.0.to_f64().add_raw(0.5, f64::from(y), 0.5);
         let random_color = rand::rng().random_range(0..4) as f32 / 24.0;
         world.spawn_particles(
             Particle::Note,
@@ -418,10 +418,10 @@ impl JukeboxBlockEntity {
         self.remove_the_item(world);
         let pos = self.position;
         let item_pos = if Self::is_in_playlist_mode(world, &pos) {
-            pos.to_f64().add_raw(0.5, f64::from(2.2f32), 0.5)
+            pos.0.to_f64().add_raw(0.5, f64::from(2.2f32), 0.5)
         } else {
             let mut rng = rand::rng();
-            pos.to_f64().add_raw(
+            pos.0.to_f64().add_raw(
                 0.5 + rng.random_range(-0.35..0.35),
                 1.01,
                 0.5 + rng.random_range(-0.35..0.35),

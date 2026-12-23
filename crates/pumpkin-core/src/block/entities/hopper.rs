@@ -313,7 +313,8 @@ impl HopperBlockEntity {
         let (block, state) = world.get_block_and_state(pos_up);
         // vanilla: a full-collision block above blocks the suction unless it is tagged `does_not_block_hoppers`
         if !state.is_full_cube() || block.has_tag(&tag::Block::MINECRAFT_DOES_NOT_BLOCK_HOPPERS) {
-            let pos_up_f = pos_up.to_f64();
+            // the block's corner: `BlockPos::to_f64` is its bottom centre
+            let pos_up_f = pos_up.0.to_f64();
             // vanilla `Hopper.SUCK_AABB`: `Block.column(16, 11, 32)` moved to the hopper, i.e. y from 11/16 above the hopper
             // (5/16 below the block above it) to two blocks above it
             let search_box = pumpkin_util::math::boundingbox::BoundingBox::new(
