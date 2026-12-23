@@ -166,7 +166,7 @@ impl ItemBehaviour for GlassBottleItem {
                 world.play_sound(
                     Sound::ItemBottleFill,
                     SoundCategory::Neutral,
-                    &hit_pos.to_f64(),
+                    &hit_pos.to_centered_f64(),
                 );
                 world.emit_game_event(GameEvent::FluidPickup.name(), hit_pos.to_centered_f64());
                 Self::turn_bottle_into_item(player, hand, held, water_bottle());
@@ -213,7 +213,7 @@ impl ItemBehaviour for GlassBottleItem {
         world.play_sound(
             Sound::ItemBottleFill,
             SoundCategory::Neutral,
-            &location.to_f64(),
+            &location.to_centered_f64(),
         );
         world.emit_game_event(GameEvent::FluidPickup.name(), location.to_centered_f64());
         player.increment_stat(StatisticCategory::Used, i32::from(Item::GLASS_BOTTLE.id), 1);

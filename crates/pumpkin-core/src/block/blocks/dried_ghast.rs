@@ -49,8 +49,11 @@ impl BlockBehaviour for DriedGhastBlock {
         } else {
             Sound::BlockDriedGhastPlace
         };
-        args.world
-            .play_sound(sound, SoundCategory::Blocks, &args.position.to_f64());
+        args.world.play_sound(
+            sound,
+            SoundCategory::Blocks,
+            &args.position.to_centered_f64(),
+        );
     }
 
     fn get_state_for_neighbor_update(
@@ -94,7 +97,7 @@ impl BlockBehaviour for DriedGhastBlock {
                 args.world.play_sound(
                     Sound::BlockDriedGhastTransition,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 props.hydration += 1;
                 args.world.set_block_state(

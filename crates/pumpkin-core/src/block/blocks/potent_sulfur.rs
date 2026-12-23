@@ -38,7 +38,7 @@ impl PotentSulfurBlock {
         ) {
             world.add_synced_block_event(*pos, 0, 0);
             if let Some(sound) = Self::get_eruption_start_sound(state) {
-                world.play_sound(sound, SoundCategory::Blocks, &pos.to_f64());
+                world.play_sound(sound, SoundCategory::Blocks, &pos.to_centered_f64());
             }
         }
     }

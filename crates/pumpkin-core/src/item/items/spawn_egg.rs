@@ -372,7 +372,10 @@ impl ItemBehaviour for SpawnEggItem {
                 world.get_player_by_uuid(player.gameprofile.id),
             ) {
                 item.decrement_unless_creative(player.gamemode.load(), 1);
-                world.emit_game_event(GameEvent::EntityPlace.name(), spawn_block_pos.to_f64());
+                world.emit_game_event(
+                    GameEvent::EntityPlace.name(),
+                    spawn_block_pos.to_centered_f64(),
+                );
             }
             BlockActionResult::Success
         } else {

@@ -191,7 +191,7 @@ impl BlockEntity for BellBlockEntity {
             world.play_sound_fine(
                 Sound::BlockBellResonate,
                 SoundCategory::Blocks,
-                &self.position.to_f64(),
+                &self.position.to_centered_f64(),
                 1.0,
                 1.0,
             );

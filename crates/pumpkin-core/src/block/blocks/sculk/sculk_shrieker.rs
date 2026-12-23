@@ -178,7 +178,13 @@ impl SculkShriekerBlock {
                 random.random_range(-radius..=radius),
             )
         };
-        world.play_sound_fine(sound, SoundCategory::Hostile, &sound_pos.to_f64(), 5.0, 1.0);
+        world.play_sound_fine(
+            sound,
+            SoundCategory::Hostile,
+            &sound_pos.to_centered_f64(),
+            5.0,
+            1.0,
+        );
     }
 }
 

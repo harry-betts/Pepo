@@ -27,7 +27,7 @@ impl crate::block::BlockBehaviour for PumpkinBlock {
         args.world.play_sound(
             pumpkin_data::sound::Sound::BlockPumpkinCarve,
             pumpkin_data::sound::SoundCategory::Blocks,
-            &args.position.to_f64(),
+            &args.position.to_centered_f64(),
         );
         args.world.set_block_state(
             args.position,

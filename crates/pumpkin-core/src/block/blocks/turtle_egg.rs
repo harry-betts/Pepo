@@ -65,7 +65,7 @@ impl TurtleEggBlock {
         world.play_sound(
             Sound::EntityTurtleEggBreak,
             SoundCategory::Blocks,
-            &pos.to_f64(),
+            &pos.to_centered_f64(),
         );
 
         let props = TurtleEggProperties::from_state_id(state_id);
@@ -193,7 +193,7 @@ impl BlockBehaviour for TurtleEggBlock {
             args.world.play_sound_raw(
                 Sound::EntityTurtleEggCrack as u16,
                 SoundCategory::Blocks,
-                &args.position.to_f64(),
+                &args.position.to_centered_f64(),
                 0.7,
                 pitch,
             );
@@ -209,7 +209,7 @@ impl BlockBehaviour for TurtleEggBlock {
             args.world.play_sound_raw(
                 Sound::EntityTurtleEggHatch as u16,
                 SoundCategory::Blocks,
-                &args.position.to_f64(),
+                &args.position.to_centered_f64(),
                 0.7,
                 pitch,
             );
@@ -262,7 +262,7 @@ impl BlockBehaviour for TurtleEggBlock {
         args.world.play_sound(
             Sound::EntityTurtleEggBreak,
             SoundCategory::Blocks,
-            &args.position.to_f64(),
+            &args.position.to_centered_f64(),
         );
     }
 }

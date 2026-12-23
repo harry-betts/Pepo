@@ -206,7 +206,7 @@ fn handle_growing_plant(
     world.play_sound(
         Sound::BlockGrowingPlantCrop,
         SoundCategory::Blocks,
-        &location.to_f64(),
+        &location.to_centered_f64(),
     );
     if player.gamemode.load() != pumpkin_util::GameMode::Creative {
         let _ = item.damage_item(1);
@@ -274,7 +274,7 @@ fn handle_beehive(
     world.play_sound(
         Sound::BlockBeehiveShear,
         SoundCategory::Blocks,
-        &location.to_f64(),
+        &location.to_centered_f64(),
     );
 
     for drop_item in drops {
@@ -317,7 +317,7 @@ fn handle_pumpkin(
         world.play_sound(
             Sound::BlockPumpkinCarve,
             SoundCategory::Blocks,
-            &location.to_f64(),
+            &location.to_centered_f64(),
         );
 
         let drop_pos = location.to_centered_f64();

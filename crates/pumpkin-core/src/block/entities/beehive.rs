@@ -308,7 +308,7 @@ impl BeehiveBlockEntity {
         world.play_sound(
             Sound::BlockBeehiveExit,
             SoundCategory::Blocks,
-            &pos.to_f64(),
+            &pos.to_centered_f64(),
         );
         // vanilla `releaseOccupant`: `BLOCK_CHANGE` with the released bee as the source, before it is added
         world.emit_game_event_with_context(
@@ -416,7 +416,7 @@ impl BeehiveBlockEntity {
         world.play_sound(
             Sound::BlockBeehiveEnter,
             SoundCategory::Blocks,
-            &self.position.to_f64(),
+            &self.position.to_centered_f64(),
         );
         // vanilla `addOccupant`: `BLOCK_CHANGE` with the bee as the source before it is discarded
         world.emit_game_event_with_context(

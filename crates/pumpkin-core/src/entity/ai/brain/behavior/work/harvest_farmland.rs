@@ -181,7 +181,7 @@ impl Behavior for HarvestFarmland {
                         tick.world.play_sound(
                             Sound::ItemCropPlant,
                             SoundCategory::Blocks,
-                            &farmland_pos.to_f64(),
+                            &farmland_pos.to_centered_f64(),
                         );
                         slot.decrement(1);
                         if slot.item_count == 0 {

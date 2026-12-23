@@ -913,7 +913,7 @@ impl CopperGolemStatueBlock {
         world.play_sound(
             Sound::EntityCopperGolemBecomeStatue,
             SoundCategory::Blocks,
-            &pos.to_f64(),
+            &pos.to_centered_f64(),
         );
         // vanilla `updatePose`: `BLOCK_CHANGE` with the player as the source
         world.emit_game_event_with_context(
@@ -1002,12 +1002,12 @@ impl BlockBehaviour for CopperGolemStatueBlock {
                 args.world.play_sound(
                     Sound::BlockCopperBreak,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 args.world.play_sound(
                     Sound::ItemAxeScrape,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 args.world
                     .sync_world_event(WorldEvent::ParticlesScrape, *args.position, 0);

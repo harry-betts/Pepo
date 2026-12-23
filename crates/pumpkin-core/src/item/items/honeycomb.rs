@@ -163,7 +163,7 @@ impl HoneyCombItem {
         args.world.play_sound(
             Sound::ItemHoneycombWaxOn,
             SoundCategory::Blocks,
-            &args.position.to_f64(),
+            &args.position.to_centered_f64(),
         );
 
         BlockActionResult::Success

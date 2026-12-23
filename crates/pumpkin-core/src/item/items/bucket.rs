@@ -364,10 +364,10 @@ fn try_place_powder_snow(
         world.play_sound(
             Sound::ItemBucketEmptyPowderSnow,
             SoundCategory::Blocks,
-            &target_pos.to_f64(),
+            &target_pos.to_centered_f64(),
         );
     }
-    world.emit_game_event(GameEvent::FluidPlace.name(), target_pos.to_f64());
+    world.emit_game_event(GameEvent::FluidPlace.name(), target_pos.to_centered_f64());
     Some(target_pos)
 }
 
@@ -559,7 +559,7 @@ impl ItemBehaviour for EmptyBucketItem {
             SoundCategory::Players,
             &player.position(),
         );
-        world.emit_game_event(GameEvent::FluidPickup.name(), block_pos.to_f64());
+        world.emit_game_event(GameEvent::FluidPickup.name(), block_pos.to_centered_f64());
         player.increment_stat(StatisticCategory::Used, i32::from(item.id), 1);
 
         give_player_bucket_item(player, hand, filled_item);
@@ -691,17 +691,17 @@ impl ItemBehaviour for FilledBucketItem {
                 player,
                 get_empty_sound(item),
                 sound_category,
-                &place_pos.to_f64(),
+                &place_pos.to_centered_f64(),
             );
-            world.emit_game_event(GameEvent::FluidPlace.name(), place_pos.to_f64());
+            world.emit_game_event(GameEvent::FluidPlace.name(), place_pos.to_centered_f64());
         } else if get_mob_for_bucket(item).is_some() && should_evaporate_in_nether(item, &world) {
             world.play_sound_expect(
                 player,
                 get_empty_sound(item),
                 SoundCategory::Neutral,
-                &place_pos.to_f64(),
+                &place_pos.to_centered_f64(),
             );
-            world.emit_game_event(GameEvent::EntityPlace.name(), place_pos.to_f64());
+            world.emit_game_event(GameEvent::EntityPlace.name(), place_pos.to_centered_f64());
         }
 
         let bucket_stack = player.inventory.get_stack_in_hand(hand);

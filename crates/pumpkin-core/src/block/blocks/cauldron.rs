@@ -109,7 +109,7 @@ impl BlockBehaviour for CauldronBlock {
                 args.world.play_sound(
                     Sound::ItemBucketEmpty,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 fill_result(
                     args.item_stack,
@@ -132,7 +132,7 @@ impl BlockBehaviour for CauldronBlock {
                 args.world.play_sound(
                     Sound::ItemBucketEmptyLava,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 fill_result(
                     args.item_stack,
@@ -155,7 +155,7 @@ impl BlockBehaviour for CauldronBlock {
                 args.world.play_sound(
                     Sound::ItemBucketEmptyPowderSnow,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 fill_result(
                     args.item_stack,
@@ -178,7 +178,7 @@ impl BlockBehaviour for CauldronBlock {
                 args.world.play_sound(
                     Sound::ItemBottleEmpty,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 fill_result(
                     args.item_stack,
@@ -226,8 +226,11 @@ impl BlockBehaviour for CauldronBlock {
                     Block::CAULDRON.default_state.id,
                     BlockFlags::NOTIFY_ALL,
                 );
-                args.world
-                    .play_sound(sound, SoundCategory::Blocks, &args.position.to_f64());
+                args.world.play_sound(
+                    sound,
+                    SoundCategory::Blocks,
+                    &args.position.to_centered_f64(),
+                );
                 fill_result(
                     args.item_stack,
                     args.player,
@@ -258,7 +261,7 @@ impl BlockBehaviour for CauldronBlock {
                     args.world.play_sound(
                         Sound::ItemBottleEmpty,
                         SoundCategory::Blocks,
-                        &args.position.to_f64(),
+                        &args.position.to_centered_f64(),
                     );
                     fill_result(
                         args.item_stack,
@@ -297,7 +300,7 @@ impl BlockBehaviour for CauldronBlock {
                     args.world.play_sound(
                         Sound::ItemBottleFill,
                         SoundCategory::Blocks,
-                        &args.position.to_f64(),
+                        &args.position.to_centered_f64(),
                     );
                     fill_result(
                         args.item_stack,

@@ -1432,7 +1432,7 @@ impl TrialSpawner {
                     world.play_sound(
                         Sound::BlockTrialSpawnerOpenShutter,
                         SoundCategory::Blocks,
-                        &spawner_pos.to_f64(),
+                        &spawner_pos.to_centered_f64(),
                     );
                     TrialSpawnerState::EjectingReward
                 } else {
@@ -1449,7 +1449,7 @@ impl TrialSpawner {
                     world.play_sound(
                         Sound::BlockTrialSpawnerCloseShutter,
                         SoundCategory::Blocks,
-                        &spawner_pos.to_f64(),
+                        &spawner_pos.to_centered_f64(),
                     );
                     self.data.ejecting_loot_table = None;
                     return TrialSpawnerState::Cooldown;
@@ -1462,7 +1462,7 @@ impl TrialSpawner {
                 world.play_sound(
                     Sound::BlockTrialSpawnerEjectItem,
                     SoundCategory::Blocks,
-                    &spawner_pos.to_f64(),
+                    &spawner_pos.to_centered_f64(),
                 );
                 if let Some(player_id) = self.data.registered_players.iter().copied().next() {
                     self.data.registered_players.remove(&player_id);

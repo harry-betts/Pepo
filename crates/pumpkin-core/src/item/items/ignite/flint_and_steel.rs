@@ -74,7 +74,7 @@ impl ItemBehaviour for FlintAndSteelItem {
                 } else {
                     GameEvent::BlockPlace
                 };
-                world.emit_game_event(event.name(), pos.to_f64());
+                world.emit_game_event(event.name(), pos.to_centered_f64());
             },
             &world,
             location,

@@ -89,7 +89,7 @@ impl BlockBehaviour for CakeBlock {
                 args.world.play_sound(
                     Sound::BlockCakeAddCandle,
                     SoundCategory::Blocks,
-                    &args.position.to_f64(),
+                    &args.position.to_centered_f64(),
                 );
                 args.world.set_block_state(
                     args.position,
