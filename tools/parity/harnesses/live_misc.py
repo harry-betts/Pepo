@@ -237,6 +237,18 @@ def m_instant_effect_duration(S):
         S.record(g, "Health", "active_effects", window=(14, 24))
 
 
+def m_dying_mob_keeps_effects(S):
+    """EFFX: a dead mob keeps its effects until the corpse is removed 20 ticks later (D84): a husk with Speed and Glowing is
+    killed and its saved data is read while it is still falling over."""
+    S.rules(**RULES)
+    S.bot("Dm", 0.5, 0, -4.5, yaw=0)
+    husk = S.summon("husk", 0.5, 0, 0.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b")
+    S.cmd(f"effect give {dash(husk)} minecraft:speed 60", tick=3)
+    S.cmd(f"effect give {dash(husk)} minecraft:glowing 60", tick=3)
+    S.cmd(f"damage {dash(husk)} 100 minecraft:generic", tick=8)
+    S.record(husk, "active_effects", "Health", window=(8, 20))
+
+
 def m_invisible_glowing_seen(S):
     """EFFX-04: bot A gets invisibility, glowing and slowness; bot B (a second client) sees A's shared flags (invisible,
     glowing bits) and armour appear and disappear (invisibility cleared at tick 20), A sees its own effect packets."""
@@ -479,6 +491,7 @@ SCENARIOS = [
     ("m_protection_types", m_protection_types, 25),
     ("m_haste_fatigue_dig", m_haste_fatigue_dig, 70),
     ("m_instant_effect_duration", m_instant_effect_duration, 30),
+    ("m_dying_mob_keeps_effects", m_dying_mob_keeps_effects, 26),
     ("m_invisible_glowing_seen", m_invisible_glowing_seen, 30),
     ("m_tab_list", m_tab_list, 25),
     ("m_sound_particle", m_sound_particle, 25),

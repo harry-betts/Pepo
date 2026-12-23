@@ -3644,7 +3644,11 @@ impl LivingEntity {
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = active_effects_vec;
             }
 
-            self.reset_effects_and_attributes();
+            // A mob keeps its effects until the corpse is removed, as in vanilla (its saved data shows them while it
+            // falls over). A player's end with the death.
+            if dyn_self.get_player().is_some() {
+                self.reset_effects_and_attributes();
+            }
         }
     }
 
