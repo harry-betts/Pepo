@@ -219,6 +219,11 @@ impl PortalType {
                                         player
                                             .won_game
                                             .store(true, std::sync::atomic::Ordering::Relaxed);
+                                        // Vanilla shows the credits straight from the portal block, so there is no
+                                        // portal cooldown: a player that logs out here and back in is moved home at once
+                                        crate::entity::EntityBase::get_entity(player.as_ref())
+                                            .portal_cooldown
+                                            .store(0, std::sync::atomic::Ordering::Relaxed);
                                         // vanilla `ServerPlayer.showEndCredits`: `unRide()`, then
                                         // `removePlayerImmediately`: the player is out of the level (trackers, level
                                         // queries, selectors) while the credits play; its connection stays

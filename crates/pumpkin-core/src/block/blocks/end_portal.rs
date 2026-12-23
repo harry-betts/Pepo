@@ -19,6 +19,14 @@ impl BlockBehaviour for EndPortalBlock {
     }
 
     fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
+        // vanilla has taken a player watching the credits out of the level, so nothing touches it
+        if args
+            .entity
+            .get_player()
+            .is_some_and(|player| player.won_game.load(std::sync::atomic::Ordering::Relaxed))
+        {
+            return;
+        }
         let target_world =
             if args.world.dimension.minecraft_name == Dimension::THE_END.minecraft_name {
                 args.server.get_world_from_dimension(&Dimension::OVERWORLD)

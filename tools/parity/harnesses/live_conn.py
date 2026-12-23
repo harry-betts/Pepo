@@ -359,8 +359,7 @@ def conn_credits_disconnect(S):
         T.cmd("kick {bot:Cd} parity kick")
     S.at(24, kick)
     S.at(30, lambda T: rejoin(T, bot))
-    S.record(bot, "Dimension", "Pos", "seenCredits", tol=1e-3, window=(33, 38),
-             known="a player that logs in standing inside the End exit portal is moved to its respawn point by vanilla at once; Pumpkin checks portal contact only when the player moves (saved data equal: End, portal position, seenCredits)")
+    S.record(bot, "Dimension", "Pos", "seenCredits", tol=1e-3, window=(33, 38))
     S.watch(bot, None, events=("disconnect", "login_finished"))
     S.watch(obs, None, events=("system_chat",))
 
