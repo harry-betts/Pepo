@@ -58,7 +58,11 @@ impl JavaClient {
             );
 
             'after: {
-                info!("<chat> {}: {}", gameprofile.name, event.message);
+                // vanilla `MinecraftServer.logChatMessage`: the tag marks a line whose signature was not checked
+                let secure =
+                    server.basic_config.allow_chat_reports && chat_message.signature.is_some();
+                let tag = if secure { "" } else { "[Not Secure] " };
+                info!("{tag}<{}> {}", gameprofile.name, event.message);
 
                 let config = &server.advanced_config;
 

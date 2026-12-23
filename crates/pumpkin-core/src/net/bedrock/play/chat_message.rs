@@ -19,7 +19,7 @@ impl BedrockClient {
             PlayerChatEvent::new(player.clone(), packet.message.into_owned(), vec![], None);
 
             'after: {
-                info!("<chat> {}: {}", gameprofile.name, event.message);
+                info!("[Not Secure] <{}> {}", gameprofile.name, event.message);
 
                 let config = &server.advanced_config;
 

@@ -69,6 +69,15 @@ impl CommandExecutor for MsgExecutor {
         } else {
             for target in &targets {
                 target.send_message(&msg_text, MSG_COMMAND_INCOMING, sender_name, None);
+                // vanilla `MsgCommand`: a sender that is not a player (the console) sees the outgoing line too
+                context.source.send_feedback(
+                    TextComponent::translate_cross(
+                        pumpkin_data::translation::java::COMMANDS_MESSAGE_DISPLAY_OUTGOING,
+                        pumpkin_data::translation::java::COMMANDS_MESSAGE_DISPLAY_OUTGOING,
+                        [target.get_display_name(), msg_text.clone()],
+                    ),
+                    false,
+                );
             }
         }
 

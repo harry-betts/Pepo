@@ -20,12 +20,19 @@ struct Executor;
 impl CommandExecutor for Executor {
     fn execute(&self, context: &CommandContext) -> CommandExecutorResult {
         let msg = context.get_argument::<String>(ARG_MESSAGE)?;
-        // Vanilla echoes the broadcast to the server log (`[Server] text`, `[Name] text`).
-        tracing::info!("[{}] {msg}", context.source.display_name.clone().get_text());
+        let signed = crate::net::chat::signed_command_message(context, ARG_MESSAGE);
+        // Vanilla echoes the broadcast to the server log (`[Server] text`), marked when it carries no signature.
+        let tag = if signed.is_some() {
+            ""
+        } else {
+            "[Not Secure] "
+        };
+        tracing::info!(
+            "{tag}[{}] {msg}",
+            context.source.display_name.clone().get_text()
+        );
 
-        if let Some((player, message)) =
-            crate::net::chat::signed_command_message(context, ARG_MESSAGE)
-        {
+        if let Some((player, message)) = signed {
             context.server().broadcast_chat_message(
                 &message,
                 crate::entity::player::Player::is_text_filtering_enabled,
