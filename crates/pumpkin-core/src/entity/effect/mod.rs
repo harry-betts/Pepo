@@ -4,6 +4,7 @@ pub mod bad_omen;
 pub mod freezing;
 pub mod hunger;
 pub mod infested;
+pub mod instant;
 pub mod oozing;
 pub mod poison;
 pub mod raid_omen;
@@ -73,6 +74,10 @@ pub static WITHER: wither::WitherMobEffect = wither::WitherMobEffect;
 pub static FREEZING: freezing::FreezingMobEffect = freezing::FreezingMobEffect;
 pub static HUNGER: hunger::HungerMobEffect = hunger::HungerMobEffect;
 pub static SATURATION: saturation::SaturationMobEffect = saturation::SaturationMobEffect;
+pub static INSTANT_HEALTH: instant::InstantMobEffect =
+    instant::InstantMobEffect(&StatusEffect::INSTANT_HEALTH);
+pub static INSTANT_DAMAGE: instant::InstantMobEffect =
+    instant::InstantMobEffect(&StatusEffect::INSTANT_DAMAGE);
 pub static RAID_OMEN: raid_omen::RaidOmenMobEffect = raid_omen::RaidOmenMobEffect;
 pub static INFESTED: infested::InfestedMobEffect = infested::InfestedMobEffect;
 pub static OOZING: oozing::OozingMobEffect = oozing::OozingMobEffect;
@@ -95,6 +100,10 @@ pub fn get_mob_effect(effect: &'static StatusEffect) -> Option<&'static dyn MobE
         Some(&FREEZING)
     } else if effect == &StatusEffect::HUNGER {
         Some(&HUNGER)
+    } else if effect == &StatusEffect::INSTANT_HEALTH {
+        Some(&INSTANT_HEALTH)
+    } else if effect == &StatusEffect::INSTANT_DAMAGE {
+        Some(&INSTANT_DAMAGE)
     } else if effect == &StatusEffect::SATURATION {
         Some(&SATURATION)
     } else if effect == &StatusEffect::RAID_OMEN {

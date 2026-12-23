@@ -1958,8 +1958,11 @@ impl LivingEntity {
             return;
         }
 
-        // Like vanilla, instant effects are never sent or stored as active effects.
-        if self.apply_instant_effect(effect.effect_type, effect.amplifier, None, None) {
+        // An instant effect lasting one tick is applied here and never stored. A longer one (`/effect give ... 5`) is
+        // stored like any other effect and, as in vanilla, applies again on every tick of it.
+        if matches!(effect.duration, 0 | 1)
+            && self.apply_instant_effect(effect.effect_type, effect.amplifier, None, None)
+        {
             return;
         }
 

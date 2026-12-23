@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
+from live_l2_mobs_a import dash  # noqa: E402
 
 NAME = "live_misc"
 AREA = "enchantment effects, effects, tab list, playsound/particle, dimension rules, spawn, /tick, selectors (live, bot)"
@@ -219,6 +220,21 @@ def m_haste_fatigue_dig(S):
     S.cmd("effect give {bot:Sd} slowness 100 2 true", tick=3)
     S.record(sp, "attributes", mode="final")
     S.watch(sp, None, "attributes", "effects", mode="final")
+
+
+def m_instant_effect_duration(S):
+    """EFFX: an instantaneous effect given with a duration re-applies on every tick of it (D83): a golem hurt by 60 and given
+    Instant Health for 5 ticks heals each tick; the same effect given with the default duration heals once."""
+    S.rules(**RULES)
+    a = S.bot("Ih", 0.5, 0, -4.5, yaw=0)
+    long_ = S.summon("iron_golem", -1.5, 0, 0.5, "NoAI:1b,Silent:1b")
+    once = S.summon("iron_golem", 2.5, 0, 0.5, "NoAI:1b,Silent:1b")
+    for g in (long_, once):
+        S.cmd(f"damage {dash(g)} 60 minecraft:generic", tick=2)
+    S.cmd(f"effect give {dash(long_)} minecraft:instant_health 5", tick=15)
+    S.cmd(f"effect give {dash(once)} minecraft:instant_health", tick=15)
+    for g in (long_, once):
+        S.record(g, "Health", "active_effects", window=(14, 24))
 
 
 def m_invisible_glowing_seen(S):
@@ -462,6 +478,7 @@ SCENARIOS = [
     ("m_thorns", m_thorns, 40),
     ("m_protection_types", m_protection_types, 25),
     ("m_haste_fatigue_dig", m_haste_fatigue_dig, 70),
+    ("m_instant_effect_duration", m_instant_effect_duration, 30),
     ("m_invisible_glowing_seen", m_invisible_glowing_seen, 30),
     ("m_tab_list", m_tab_list, 25),
     ("m_sound_particle", m_sound_particle, 25),
