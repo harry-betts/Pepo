@@ -94,6 +94,19 @@ impl DamageSlot {
 }
 
 impl TriggerContext {
+    /// Where a fall or a ride began, for the trigger's `start_position` condition.
+    #[must_use]
+    pub fn start_position(self, pos: Vector3<f64>) -> Self {
+        self.location(
+            "start_position",
+            LocationSlot {
+                pos,
+                state: None,
+                tool: None,
+            },
+        )
+    }
+
     /// The trigger has no entity for `key`: a criterion that puts conditions on it cannot hold.
     #[must_use]
     pub fn without_entity(mut self, key: &'static str) -> Self {
@@ -372,7 +385,17 @@ pub fn raw_matches(player: &Player, raw: &Value, context: Option<&TriggerContext
                 world_time,
                 ..LootContextParameters::default()
             };
-            if !evaluate_predicate_value(predicate, &params) {
+            // `start_position` is a bare location predicate, the other location fields are loot conditions
+            let holds = if *key == "start_position" {
+                let check = serde_json::json!({
+                    "type": "minecraft:location_check",
+                    "predicate": predicate,
+                });
+                evaluate_predicate_value(&check, &params)
+            } else {
+                evaluate_predicate_value(predicate, &params)
+            };
+            if !holds {
                 return false;
             }
         }

@@ -791,6 +791,8 @@ pub struct Player {
     pub explosion_impact: Mutex<Option<(Vector3<f64>, &'static str)>>,
     /// Vanilla `startingToFallPosition != null`.
     falling_tracked: AtomicBool,
+    /// Vanilla `startingToFallPosition`.
+    pub(crate) fall_start: AtomicCell<Vector3<f64>>,
     pub post_effects: std::sync::Mutex<Vec<String>>,
     /// Inbound packets waiting to be processed during player tick.
     pub inbound_packets: SegQueue<RawPacket>,
@@ -1167,6 +1169,7 @@ impl Player {
             spawn_extra_particles_on_fall: AtomicBool::new(false),
             explosion_impact: Mutex::new(None),
             falling_tracked: AtomicBool::new(false),
+            fall_start: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
             post_effects: std::sync::Mutex::new(Vec::new()),
             inbound_packets: SegQueue::new(),
         }
@@ -4011,12 +4014,14 @@ impl Player {
                     let vehicle_type = entity
                         .get_vehicle()
                         .map(|v| format!("minecraft:{}", v.get_entity().entity_type.resource_name));
-                    self.trigger_advancement(
+                    self.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::RideEntityInLava {
                             distance_horizontal,
                             dimension: self.world().dimension.minecraft_name.to_string(),
                             vehicle_type,
                         },
+                        crate::entity::player::advancement::context::TriggerContext::default()
+                            .start_position(start),
                     );
                 }
             }
@@ -4081,6 +4086,7 @@ impl Player {
         if self.falling_tracked.swap(true, Ordering::Relaxed) {
             return;
         }
+        self.fall_start.store(self.get_entity().pos.load());
         let impact = self
             .explosion_impact
             .lock()
@@ -5785,10 +5791,12 @@ impl Player {
                         let left_at = self.living_entity.entity.pos.load();
                         let dx = entered.x - left_at.x;
                         let dz = entered.z - left_at.z;
-                        self.trigger_advancement(
+                        self.trigger_advancement_with(
                             crate::entity::player::advancement::trigger::AdvancementTrigger::NetherTravel {
                                 distance_horizontal: dx.hypot(dz),
                             },
+                            crate::entity::player::advancement::context::TriggerContext::default()
+                                .start_position(entered),
                         );
                     }
                 }

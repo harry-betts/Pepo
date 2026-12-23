@@ -53,6 +53,8 @@ TRIGGERS = [
     ("dim_to_end", "minecraft:changed_dimension", {"to": "minecraft:the_end"}),
     ("dim_any", "minecraft:changed_dimension", {}),
     ("nether_any", "minecraft:nether_travel", {}),
+    ("nether_start_hit", "minecraft:nether_travel", {"start_position": {"position": {"y": {"min": -64.0}}}}),
+    ("nether_start_miss", "minecraft:nether_travel", {"start_position": {"position": {"y": {"min": 1000.0}}}}),
     ("recipe_stick", "minecraft:recipe_unlocked", {"recipes": ["minecraft:stick"]}),
     ("recipe_other", "minecraft:recipe_unlocked", {"recipes": ["minecraft:torch"]}),
     ("inv_count3", "minecraft:inventory_changed", {"items": [{"items": "minecraft:diamond", "count": {"min": 3}}]}),
@@ -138,6 +140,9 @@ TRIGGERS_P = [
     ("pn_hive", "minecraft:bee_nest_destroyed", {"blocks": "minecraft:beehive"}),
     ("pd_fall15", "minecraft:fall_from_height", {"distance": {"y": {"min": 15.0}}}),
     ("pd_fall40", "minecraft:fall_from_height", {"distance": {"y": {"min": 40.0}}}),
+    # `start_position` is where the fall or the trip began: one that can hold and one that cannot
+    ("pd_start_hit", "minecraft:fall_from_height", {"start_position": {"position": {"y": {"min": 100.0}}}}),
+    ("pd_start_miss", "minecraft:fall_from_height", {"start_position": {"position": {"y": {"min": 1000.0}}}}),
     ("pg_levit", "minecraft:levitation", {"distance": {"y": {"min": 3.0}}}),
     ("pg_levit_far", "minecraft:levitation", {"distance": {"y": {"min": 80.0}}}),
     ("pr_cow", "minecraft:bred_animals", {"child": _ep(entity_type="minecraft:cow")}),

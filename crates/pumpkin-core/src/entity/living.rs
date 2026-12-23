@@ -3202,12 +3202,14 @@ impl LivingEntity {
                 self.on_changed_block(caller, self.entity.block_pos.load());
                 if let Some(player) = caller.get_player() {
                     let current_y = self.entity.pos.load().y;
-                    player.trigger_advancement(
+                    player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::FallFromHeight {
                             distance_y: f64::from(fall_distance),
                             from_y: current_y + f64::from(fall_distance),
                             to_y: current_y,
                         },
+                        crate::entity::player::advancement::context::TriggerContext::default()
+                            .start_position(player.fall_start.load()),
                     );
                 }
             }
