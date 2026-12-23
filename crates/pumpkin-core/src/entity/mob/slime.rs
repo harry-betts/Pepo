@@ -117,8 +117,8 @@ impl SlimeEntity {
             }
             let magma = self.is_magma_cube();
             if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
-                // vanilla `MagmaCube.getAttackDamage` adds 2
-                damage.base_value = f64::from(actual_size + if magma { 2 } else { 0 });
+                // the magma cube's extra 2 is added when it hits (`MagmaCube.getAttackDamage`), not here
+                damage.base_value = f64::from(actual_size);
                 damage.dirty.store(true, Ordering::Relaxed);
             }
             if magma && let Some(armor) = attributes.get_mut(&Attributes::ARMOR.id) {

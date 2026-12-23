@@ -1094,7 +1094,13 @@ impl MobEntity {
             &weapon,
             &ctx,
             self.living_entity
-                .get_attribute_value(&Attributes::ATTACK_DAMAGE) as f32,
+                .get_attribute_value(&Attributes::ATTACK_DAMAGE) as f32
+                // vanilla `MagmaCube.getAttackDamage`: 2 more than its attribute
+                + if caller.get_entity().entity_type == &EntityType::MAGMA_CUBE {
+                    2.0
+                } else {
+                    0.0
+                },
         );
 
         let damaged = target.damage_with_context(

@@ -25,7 +25,7 @@ impl MagmaCubeEntity {
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
-                damage.base_value = (size + 2) as f64;
+                damage.base_value = f64::from(size);
                 damage.dirty.store(true, Ordering::Relaxed);
             }
             if let Some(armor) = attributes.get_mut(&Attributes::ARMOR.id) {
@@ -79,7 +79,7 @@ impl Mob for MagmaCubeEntity {
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
-                damage.base_value = f64::from(size + 2);
+                damage.base_value = f64::from(size);
                 damage.dirty.store(true, Ordering::Relaxed);
             }
             if let Some(armor) = attributes.get_mut(&Attributes::ARMOR.id) {
@@ -147,7 +147,7 @@ impl Mob for MagmaCubeEntity {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(damage) = attributes.get_mut(&Attributes::ATTACK_DAMAGE.id) {
-            damage.base_value = f64::from(size + 2);
+            damage.base_value = f64::from(size);
             damage.dirty.store(true, Ordering::Relaxed);
         }
         if let Some(armor) = attributes.get_mut(&Attributes::ARMOR.id) {
