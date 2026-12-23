@@ -35,6 +35,9 @@ jobs:
   clippy:
     name: Lints
     runs-on: ubuntu-latest
+    env:
+      # The runner is killed part-way when many large crates are checked at once.
+      CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space
