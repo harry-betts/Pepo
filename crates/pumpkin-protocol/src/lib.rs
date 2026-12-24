@@ -329,7 +329,7 @@ fn serialize_description<S: serde::Serializer>(
     use serde::Serialize as _;
     let value = serde_json::to_value(description).map_err(serde::ser::Error::custom)?;
     match value.as_object() {
-        Some(object) if object.len() == 1 && object.get("text").is_some_and(|t| t.is_string()) => {
+        Some(object) if object.len() == 1 && object.get("text").is_some_and(serde_json::Value::is_string) => {
             object["text"].serialize(serializer)
         }
         _ => value.serialize(serializer),

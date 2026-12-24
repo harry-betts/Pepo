@@ -1197,6 +1197,10 @@ impl LivingEntity {
         });
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
     fn run_location_entry(
         &self,
         world: &Arc<crate::world::World>,
@@ -2062,10 +2066,10 @@ impl LivingEntity {
         else {
             return;
         };
-        let context = match source {
-            Some(source) => TriggerContext::default().entity_of("source", source),
-            None => TriggerContext::default().without_entity("source"),
-        };
+        let context = source.map_or_else(
+            || TriggerContext::default().without_entity("source"),
+            |source| TriggerContext::default().entity_of("source", source),
+        );
         player.trigger_advancement_with(
             AdvancementTrigger::EffectsChanged {
                 source: source.map(|s| s.get_entity().entity_type.resource_name),

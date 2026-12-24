@@ -593,6 +593,9 @@ pub type HeldChunkTickets = (Vector2<i32>, Option<i8>, Option<i8>);
 pub type SignedCommandArguments =
     rustc_hash::FxHashMap<String, (String, crate::net::chat::PlayerChatMessage)>;
 
+/// Where an explosion threw the player from, and the entity that caused it.
+pub type ExplosionImpact = (Vector3<f64>, Option<Arc<dyn EntityBase>>);
+
 #[repr(C)]
 pub struct Player {
     /// The underlying living entity object that represents the player.
@@ -788,7 +791,7 @@ pub struct Player {
     pub last_level_up_time: AtomicI32,
     pub spawn_extra_particles_on_fall: AtomicBool,
     /// Vanilla `currentExplosionImpactPos` + the type of `currentExplosionCause`, for `fall_after_explosion`.
-    pub explosion_impact: Mutex<Option<(Vector3<f64>, Option<Arc<dyn EntityBase>>)>>,
+    pub explosion_impact: Mutex<Option<ExplosionImpact>>,
     /// Vanilla `startingToFallPosition != null`.
     falling_tracked: AtomicBool,
     /// Vanilla `startingToFallPosition`.

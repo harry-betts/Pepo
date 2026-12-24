@@ -24,7 +24,7 @@ pub struct GitHubRelease {
 /// The text a line of the release notes starts with when that release fixes a security problem.
 pub const SECURITY_MARKER: &str = "SECURITY:";
 /// How often a running server looks for a security release.
-const SECURITY_CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+const SECURITY_CHECK_INTERVAL: Duration = Duration::from_hours(6);
 
 /// A release newer than the running version whose notes carry the [`SECURITY_MARKER`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,8 +177,9 @@ pub async fn check_for_updates_from_url(
     }
 }
 
-/// Queries the release list at `list_url` and returns the newest release that is newer than `current_version` and
-/// marked as a security fix. A server several releases behind still learns of a security fix that is not the latest.
+/// The newest release in the list at `list_url` that is newer than `current_version` and marked as a security fix.
+///
+/// A server several releases behind still learns of a security fix that is not the latest release.
 pub async fn security_notice_from_url(
     list_url: &str,
     current_version: &str,

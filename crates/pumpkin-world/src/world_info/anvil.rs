@@ -973,6 +973,8 @@ mod test {
             },
             data_version: 4189,
             day_time: 1727,
+            end_day_time: 0,
+            game_type: 0,
             difficulty: Difficulty::Normal,
             difficulty_locked: false,
             hardcore: false,
