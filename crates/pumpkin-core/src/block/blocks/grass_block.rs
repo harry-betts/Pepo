@@ -3,7 +3,7 @@ use pumpkin_data::{Block, BlockId, BlockState, BlockStateId};
 use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::random::{RandomGenerator, RandomImpl, xoroshiro128::Xoroshiro};
 use pumpkin_world::generation::feature::{
-    configured_features::{BONE_MEAL_FEATURES, ConfiguredFeature, configured_feature},
+    configured_features::{ConfiguredFeature, configured_feature, spawns_from_bone_meal},
     placed_features::{Feature, placed_feature},
 };
 use pumpkin_world::tick::TickPriority;
@@ -173,7 +173,7 @@ fn biome_bonemeal_state(
         .flat_map(|step| step.iter())
         .filter_map(|key| placed_feature(*key))
         .filter_map(|feature| match &feature.feature {
-            Feature::Named(key) if BONE_MEAL_FEATURES.contains(key) => Some(*key),
+            Feature::Named(key) if spawns_from_bone_meal(key) => Some(*key),
             Feature::Named(_) | Feature::Inlined(_) => None,
         })
         .collect();

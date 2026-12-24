@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     sync::LazyLock,
 };
 
@@ -95,9 +95,16 @@ pub fn configured_feature(
         .or_else(|| CONFIGURED_FEATURES.get(&key))
 }
 
-pub static BONE_MEAL_FEATURES: LazyLock<
-    HashSet<pumpkin_data::configured_feature::ConfiguredFeature>,
-> = LazyLock::new(|| {
+/// Whether bone meal on grass may place this feature (the `can_spawn_from_bone_meal` tag, as data packs left it).
+#[must_use]
+pub fn spawns_from_bone_meal(
+    feature: &pumpkin_data::configured_feature::ConfiguredFeature,
+) -> bool {
+    bone_meal_features().any(|f| f == *feature)
+}
+
+fn bone_meal_features() -> impl Iterator<Item = pumpkin_data::configured_feature::ConfiguredFeature>
+{
     pumpkin_data::tag::get_tag_values(
         pumpkin_data::tag::RegistryKey::WorldgenConfiguredFeature,
         "minecraft:can_spawn_from_bone_meal",
@@ -105,8 +112,7 @@ pub static BONE_MEAL_FEATURES: LazyLock<
     .into_iter()
     .flatten()
     .filter_map(|name| pumpkin_data::configured_feature::ConfiguredFeature::from_name(name))
-    .collect()
-});
+}
 
 pub enum ConfiguredFeature {
     NoOp,
@@ -579,7 +585,7 @@ include!("../../../../pumpkin-data/src/generated/configured_features_generated.r
 
 #[cfg(test)]
 mod tests {
-    use super::{BONE_MEAL_FEATURES, CONFIGURED_FEATURES, ConfiguredFeature};
+    use super::{CONFIGURED_FEATURES, ConfiguredFeature, bone_meal_features};
     use pumpkin_util::{
         math::position::BlockPos,
         random::{RandomGenerator, xoroshiro128::Xoroshiro},
@@ -587,9 +593,9 @@ mod tests {
 
     #[test]
     fn bonemeal_feature_tag_resolves_to_placeable_blocks() {
-        assert_eq!(BONE_MEAL_FEATURES.len(), 8);
+        assert_eq!(bone_meal_features().count(), 8);
         let mut random = RandomGenerator::Xoroshiro(Xoroshiro::from_seed(0));
-        for key in BONE_MEAL_FEATURES.iter() {
+        for key in &bone_meal_features().collect::<Vec<_>>() {
             let Some(ConfiguredFeature::SimpleBlock(feature)) = CONFIGURED_FEATURES.get(key) else {
                 panic!("bonemeal feature {key:?} must place a block");
             };
