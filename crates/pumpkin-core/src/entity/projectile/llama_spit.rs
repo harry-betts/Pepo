@@ -62,6 +62,8 @@ impl EntityBase for LlamaSpitEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         if self.get_entity().touching_water.load(Ordering::Relaxed) {
             self.get_entity().remove();
             return;

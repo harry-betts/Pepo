@@ -186,6 +186,8 @@ impl EntityBase for EnderPearlEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         // Vanilla `ThrownEnderpearl.tick`: the pearls of a dead player vanish (`ender_pearls_vanish_on_death`).
         let world = self.get_entity().world.load();
         if self

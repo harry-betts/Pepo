@@ -164,6 +164,8 @@ impl EntityBase for WitherSkullEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         // vanilla `AbstractHurtingProjectile.tick`: `(motion + normalize(motion) * power) * inertia`, `WitherSkull.getInertia` is 0.73 for a
         // dangerous skull and 0.95 otherwise (0.8 in water)
         if self.thrown.is_too_high() {

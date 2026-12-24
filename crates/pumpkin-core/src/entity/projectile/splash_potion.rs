@@ -155,6 +155,8 @@ impl EntityBase for SplashPotionEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         self.thrown.process_tick(caller);
     }
 

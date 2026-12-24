@@ -57,6 +57,8 @@ impl EntityBase for DragonFireballEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         // vanilla `SmallFireball`/`DragonFireball` are `AbstractHurtingProjectile`s (acceleration 0.1, inertia 0.95)
         if self.thrown.is_too_high() {
             self.get_entity().remove();

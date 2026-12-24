@@ -4035,6 +4035,13 @@ impl Entity {
         self.velocity.store(velo);
     }
 
+    /// Vanilla `Entity.processPortalCooldown`, for entity classes that tick without [`Entity::tick`].
+    pub fn tick_portal_cooldown(&self) {
+        if self.portal_cooldown.load(Ordering::Relaxed) > 0 {
+            self.portal_cooldown.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+
     fn tick_portal(&self, caller: &dyn EntityBase) {
         if self.portal_cooldown.load(Ordering::Relaxed) > 0 {
             self.portal_cooldown.fetch_sub(1, Ordering::Relaxed);

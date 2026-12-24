@@ -5665,6 +5665,13 @@ impl EntityBase for LivingEntity {
             {
                 self.tick_air_supply(mob);
             }
+        } else if !is_player && !self.entity.is_submerged_in_water() {
+            // an armor stand or mannequin: vanilla `LivingEntity.baseTick` gives air back out of water
+            let air = self.entity.air_supply.load(Relaxed);
+            if air < crate::entity::breath::MAX_AIR {
+                self.entity
+                    .set_air_supply((air + 4).min(crate::entity::breath::MAX_AIR));
+            }
         }
 
         // Vanilla `LivingEntity.baseTick` order: fire/lava (`Entity.baseTick`) and drowning damage come first, then

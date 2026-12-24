@@ -154,6 +154,8 @@ impl EntityBase for WindChargeEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         // Vanilla `AbstractHurtingProjectile.applyInertia`: `delta = (delta + delta.normalize() * accelerationPower) * inertia`
         // with the default `accelerationPower` 0.1 and the wind charge inertia (and liquid inertia) of 1.0, so a wind charge
         // speeds up by 0.1 per tick and has no drag.

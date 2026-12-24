@@ -674,7 +674,15 @@ impl EntityBase for ItemFrameEntity {
     }
 
     fn tick(&self, caller: &dyn EntityBase, server: &Server) {
+        // vanilla `HangingEntity.tick` does not run `baseTick`, so a saved portal cooldown stays as it is
+        let portal_cooldown = self
+            .entity
+            .portal_cooldown
+            .load(std::sync::atomic::Ordering::Relaxed);
         self.entity.tick(caller, server);
+        self.entity
+            .portal_cooldown
+            .store(portal_cooldown, std::sync::atomic::Ordering::Relaxed);
         // Vanilla `HangingEntity.tick`: re-check support on every 101st tick.
         if self.check.due() && self.entity.is_alive() && !self.survives() {
             self.drop_item(None, true);

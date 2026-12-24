@@ -757,6 +757,8 @@ impl EntityBase for MinecartEntity {
 
     #[allow(clippy::too_many_lines)]
     fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        // vanilla `Entity.baseTick` counts the portal cooldown down for every entity
+        self.get_entity().tick_portal_cooldown();
         self.vehicle.tick();
         if self.vehicle.entity.entity_type.id == EntityType::SPAWNER_MINECART.id {
             self.tick_spawner();
