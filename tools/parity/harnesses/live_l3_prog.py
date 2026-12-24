@@ -167,13 +167,36 @@ TRIGGERS_Q = [
 ]
 
 
+# fifth family: crafting results outside the crafting table, and effects that no command gave (`prog01_result_triggers`)
+def _rc(recipe, *ingredients):
+    c = {"recipes": "minecraft:" + recipe}
+    if ingredients:
+        c["ingredients"] = [{"items": "minecraft:" + i} for i in ingredients]
+    return c
+
+
+TRIM = "coast_armor_trim_smithing_template_smithing_trim"
+TRIGGERS_R = [
+    ("rs_trim", "minecraft:recipe_crafted", _rc(TRIM)),
+    ("rs_trim_has", "minecraft:recipe_crafted", _rc(TRIM, "iron_chestplate", "gold_ingot")),
+    ("rs_trim_lacks", "minecraft:recipe_crafted", _rc(TRIM, "diamond_chestplate")),
+    ("rs_cut_slab", "minecraft:recipe_crafted", _rc("stone_slab_from_stone_stonecutting", "stone")),
+    ("rs_cut_stairs", "minecraft:recipe_crafted", _rc("stone_stairs_from_stone_stonecutting")),
+    ("rs_cut_bricks", "minecraft:recipe_crafted", _rc("chiseled_stone_bricks_from_stone_stonecutting", "stone")),
+    ("rs_smelt", "minecraft:recipe_crafted", _rc("stone")),
+    ("rs_smelt_item", "minecraft:recipe_crafted", _rc("stone", "cobblestone")),
+    ("rs_drunk", "minecraft:effects_changed", {"effects": {"minecraft:speed": {}}}),
+    ("rs_axolotl", "minecraft:effects_changed", {"source": _ep(entity_type="minecraft:axolotl")}),
+]
+
+
 def _pack(trigs):
     return {f"data/parity3/advancement/{n}.json": json.dumps({"criteria": {"c": {"trigger": t, **({"conditions": c} if c else {})}}})
             for n, t, c in trigs}
 
 
 DATAPACKS = {"l3_prog": {"pack.mcmeta": json.dumps({"pack": {"description": "l3_prog", "min_format": 121, "max_format": 121}}),
-                         **_pack(TRIGGERS + TRIGGERS_P + TRIGGERS_Q)}}
+                         **_pack(TRIGGERS + TRIGGERS_P + TRIGGERS_Q + TRIGGERS_R)}}
 
 
 def has(name, crit=None):
@@ -992,6 +1015,59 @@ def prog09_xp_and_food_sync(S):
     S.watch(bot, None, events=("set_experience", "set_health", "sound"), event_ignore=("pitch", "seed"))
 
 
+def prog01_result_triggers(S):
+    """PROG-01 (results and effect sources): `recipe_crafted` from the smithing table (an armor trim, with ingredient predicates), the
+    stonecutter and a furnace result (which reports no ingredients), the built-in trim advancement, `effects_changed` from a drunk potion
+    and the axolotl's regeneration as an effect `source` (data pack row and the built-in `husbandry/kill_axolotl_target`)."""
+    S.rules(**RULES)
+    _flr(S)
+    ps = probes(S, len(TRIGGERS_R) + 2)
+    # smithing: shift-click template, base and addition in, shift-click the result out
+    sm = S.bot("Ps", -20.5, 0, 0.5)
+    S.block(-21, 0, 3, "smithing_table")
+    for i, item in enumerate(("coast_armor_trim_smithing_template", "iron_chestplate", "gold_ingot")):
+        _give(S, sm, "hotbar.%d" % i, item)
+    _use_on(S, sm, 4, -21, 0, 3, 2)
+    for i in range(3):
+        S.at(8 + 2 * i, lambda T, i=i: T.bot(sm).container_click(31 + i, 0, 1))
+    S.at(16, lambda T: T.bot(sm).container_click(3, 0, 1))
+    # stonecutter: the first offered recipe
+    sc = S.bot("Pt", -12.5, 0, 0.5)
+    S.block(-13, 0, 3, "stonecutter")
+    _give(S, sc, "hotbar.0", "stone 2")
+    _use_on(S, sc, 4, -13, 0, 3, 2)
+    S.at(8, lambda T: T.bot(sc).container_click(29, 0, 1))
+
+    def select(T):
+        b = T.bot(sc)
+        b.send("container_button_click", W().varint(b.open_container_id()).varint(0).bytes())
+
+    S.at(12, select)
+    S.at(16, lambda T: T.bot(sc).container_click(1, 0, 1))
+    # furnace with a finished result
+    fu = S.bot("Pv", -4.5, 0, 0.5)
+    S.block(-5, 0, 3, 'furnace{RecipesUsed:{"minecraft:stone":1},Items:[{Slot:2b,id:"minecraft:stone",count:1}]}')
+    _use_on(S, fu, 4, -5, 0, 3, 2)
+    S.at(8, lambda T: T.bot(fu).container_click(2, 0, 1))
+    # drink a potion of swiftness
+    dr = S.bot("Pw", 4.5, 0, 0.5)
+    _give(S, dr, "hotbar.0", 'potion[potion_contents={potion:"minecraft:swiftness"}]')
+    S.at(4, lambda T: T.bot(dr).hotbar(0))
+    S.at(6, lambda T: T.bot(dr).use_item())
+    # axolotl hunting a fish that the bot finishes off
+    ax = S.bot("Px", 14.5, 0, 0.5)
+    S.fill(11, 0, 3, 17, 2, 9, "glass")
+    S.fill(12, 0, 4, 16, 2, 8, "water")
+    fish = S.summon("cod", 14.5, 0.5, 6.5, "PersistenceRequired:1b,Health:2000f,attributes:[{id:\"minecraft:max_health\",base:2000}]")
+    S.summon("axolotl", 13.5, 0.5, 6.5, "PersistenceRequired:1b")
+    S.cmd(f"damage {U(fish)} 5000 minecraft:player_attack by {{bot:Px}}", tick=80)
+    rows = [has(n) for n, _, _ in TRIGGERS_R]
+    rows += ["if entity @a[advancements={minecraft:adventure/trim_with_any_armor_pattern=true}]",
+             "if entity @a[advancements={minecraft:husbandry/kill_axolotl_target=true}]"]
+    for p, expr in zip(ps, rows):
+        store(S, p, 138, expr)
+
+
 SCENARIOS = [
     ("prog01_command_triggers", prog01_command_triggers, 125),
     ("prog01_summoned_entities", prog01_summoned_entities, 40),
@@ -1009,6 +1085,7 @@ SCENARIOS = [
     ("prog05_bossbar_queries", prog05_bossbar_queries, 40),
     ("prog09_xp_and_food_sync", prog09_xp_and_food_sync, 165),
     ("prog01_more_triggers", prog01_more_triggers, 116),
+    ("prog01_result_triggers", prog01_result_triggers, 142),
 ]
 
 
