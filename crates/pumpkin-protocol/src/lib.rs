@@ -321,6 +321,22 @@ impl From<ReadingError> for PacketDecodeError {
     }
 }
 
+
+/// Vanilla's component codec writes a text without style or children as a bare JSON string.
+fn serialize_description<S: serde::Serializer>(
+    description: &TextComponent,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::Serialize as _;
+    let value = serde_json::to_value(description).map_err(serde::ser::Error::custom)?;
+    match value.as_object() {
+        Some(object) if object.len() == 1 && object.get("text").is_some_and(|t| t.is_string()) => {
+            object["text"].serialize(serializer)
+        }
+        _ => value.serialize(serializer),
+    }
+}
+
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusResponse {
@@ -329,6 +345,7 @@ pub struct StatusResponse {
     /// Information about currently connected players. (Optional)
     pub players: Option<Players>,
     /// The description displayed, also called MOTD (Message of the Day). (Optional)
+    #[serde(serialize_with = "serialize_description")]
     pub description: TextComponent,
     /// The icon displayed. (Optional)
     #[serde(skip_serializing_if = "Option::is_none")]

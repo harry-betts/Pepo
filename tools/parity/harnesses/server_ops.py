@@ -701,7 +701,6 @@ DOCUMENTED = {
     "level_dat_keys": "D133: Pumpkin writes the pre-26.x level.dat layout (Border*/Spawn*/Difficulty keys); round trip works",
     "status_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
     "status_old_protocol_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
-    "status_description": "D133: Pumpkin sends the MOTD as {\"text\": ...}; vanilla as a plain string (same component)",
 }
 
 
