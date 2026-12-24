@@ -43,6 +43,20 @@ Everything is in `pumpkin.toml`, which Pepo writes into the server folder the fi
 * **`scrub_ips`:** `true` by default. Set `false` to show full addresses in the log.
 * **`[telemetry]` `enabled`:** `false` by default.
 
+## Upgrading from 0.2.8 or earlier
+
+Some things are stricter than before. If your server stops at start or a player cannot join after updating, look here.
+
+* **Config:** a `pumpkin.toml` that cannot be read, or has a value of the wrong type, stops the start instead of falling back to defaults.
+* **BungeeCord:** needs a `secret` (BungeeGuard) or a `trusted_proxies` list. The HAProxy protocol is only accepted from `trusted_proxies` (the local machine by default).
+* **Linked folders:** a world that contains symbolic links is refused unless the link targets are listed in `allowed_symlinks.txt` in the server folder.
+* **Damaged data:** chunks that cannot be read are moved to a `corrupted` folder. A player whose data cannot be read, with no backup, cannot join until the file is fixed or removed.
+* **Names:** Java player names must be plain ASCII.
+* **Plugins:** native plugins are off unless you set `allow_native = true` under `[plugins]`. Each plugin call is limited to `max_call_time_ms` (10 seconds), and plugins ask for `server.*` permissions for server-wide actions. Native plugins must be rebuilt for plugin API 7.
+* **Bedrock:** LAN discovery is off. Turn on `lan_discovery` under `[networking.bedrock.nethernet]` if you want your server listed on the local network.
+* **Connection limits:** new limits on unfinished logins and connection rate per address, under `[networking.java.connection_limiter]`.
+* **Management server:** starts only with a 40-character secret of letters and digits.
+
 ## Reporting a difference
 
 If you find something that behaves differently from vanilla and is not on this page, please tell us: [Pepo issue tracker](https://github.com/hdbz1/Pepo/issues). Say what you did, what vanilla does, and what Pepo did. A world seed and a version number help.
