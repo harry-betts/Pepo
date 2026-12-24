@@ -55,19 +55,15 @@ def build_chunk(i):
     return build
 
 
-D123 = ("D123: round trip of entity classes without a living base tick (projectiles, minecarts, boats, hanging entities, armor stand, "
-        "mannequin): `PortalCooldown` and the projectile / minecart `Rotation` follow Pumpkin's own tick, armor stand and mannequin do not "
-        "regain air")
+D123 = ("D123: round trip of entity classes without a living base tick (projectiles, minecarts, boats, hanging entities): the projectile "
+        "/ minecart `Rotation` follows Pumpkin's own tick")
 PROJ = {"breeze_wind_charge", "dragon_fireball", "egg", "ender_pearl", "experience_bottle", "fireball", "lingering_potion", "llama_spit",
         "shulker_bullet", "small_fireball", "snowball", "splash_potion", "wind_charge", "wither_skull", "arrow", "spectral_arrow", "trident",
         "eye_of_ender", "potion", "thrown_trident"}
 RT_KNOWN = {}
 for _t in TYPES:
     if _t in PROJ or "minecart" in _t or _t.endswith("boat") or _t.endswith("raft") or _t in ("item_frame", "glow_item_frame", "painting"):
-        RT_KNOWN[(_t, "PortalCooldown")] = D123
         RT_KNOWN[(_t, "Rotation")] = D123
-    if _t in ("armor_stand", "mannequin"):
-        RT_KNOWN[(_t, "Air")] = D123
 NO_COPY = {"UUID", "Pos", "id"}
 RICH = ("CustomName:'\"rt\"',CustomNameVisible:1b,Glowing:1b,Tags:[\"a\",\"b\"],Air:100s,PortalCooldown:7,AbsorptionAmount:2f,"
         "Health:5f,CanPickUpLoot:1b,LeftHanded:1b,Rotation:[40f,10f]")
