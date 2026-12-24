@@ -22,6 +22,41 @@ pub struct GitHubRelease {
     pub html_url: String,
 }
 
+/// The text a line of the release notes starts with when that release fixes a security problem.
+pub const SECURITY_MARKER: &str = "SECURITY:";
+/// How often a running server looks for a security release.
+const SECURITY_CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// A release newer than the running version whose notes carry the [`SECURITY_MARKER`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SecurityNotice {
+    pub tag_name: String,
+    /// What the release notes say after the marker.
+    pub summary: String,
+    pub html_url: String,
+}
+
+/// One entry of the release list: only what the security check reads.
+#[derive(Deserialize, Debug)]
+struct ListedRelease {
+    tag_name: String,
+    html_url: String,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    draft: bool,
+}
+
+/// The first security line of release notes, without the marker and without Markdown emphasis around it.
+#[must_use]
+pub fn security_line(notes: &str) -> Option<&str> {
+    notes.lines().find_map(|line| {
+        let line = line.trim_start_matches(['*', '#', '-', '>', '_', ' ', '\t']);
+        let rest = line.strip_prefix(SECURITY_MARKER)?;
+        Some(rest.trim_matches(['*', '_', ' ', '\t']))
+    })
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct ParsedVersion<'a> {
     major: u64,
@@ -143,6 +178,109 @@ pub async fn check_for_updates_from_url(
     }
 }
 
+/// Queries the release list at `list_url` and returns the newest release that is newer than `current_version` and
+/// marked as a security fix. A server several releases behind still learns of a security fix that is not the latest.
+pub async fn security_notice_from_url(
+    list_url: &str,
+    current_version: &str,
+    connect_timeout_ms: u32,
+    read_timeout_ms: u32,
+) -> Result<Option<SecurityNotice>, reqwest::Error> {
+    let user_agent = format!("Pumpkin-Server/{CARGO_PKG_VERSION}");
+    let client = pumpkin_auth::client_builder()
+        .connect_timeout(Duration::from_millis(u64::from(connect_timeout_ms)))
+        .timeout(Duration::from_millis(u64::from(read_timeout_ms)))
+        .user_agent(&user_agent)
+        .build()?;
+    let releases = client
+        .get(format!("{list_url}?per_page=50"))
+        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<Vec<ListedRelease>>()
+        .await?;
+    Ok(releases
+        .into_iter()
+        .filter(|release| !release.draft && is_newer_version(current_version, &release.tag_name))
+        .find_map(|release| {
+            let summary = security_line(release.body.as_deref()?)?.to_string();
+            Some(SecurityNotice {
+                tag_name: release.tag_name,
+                summary,
+                html_url: release.html_url,
+            })
+        }))
+}
+
+/// Builds the chat message sent to operators when a newer release fixes a security problem.
+#[must_use]
+pub fn build_security_notification_message(notice: &SecurityNotice) -> TextComponent {
+    TextComponent::text("[Security] ")
+        .color_named(NamedColor::Red)
+        .bold()
+        .add_child(
+            TextComponent::text(format!(
+                "{} fixes a security problem: {} ",
+                notice.tag_name, notice.summary
+            ))
+            .color_named(NamedColor::Red),
+        )
+        .add_child(
+            TextComponent::text("Update as soon as you can. ").color_named(NamedColor::Yellow),
+        )
+        .add_child(
+            TextComponent::text("[Release]")
+                .color_named(NamedColor::Aqua)
+                .bold()
+                .underlined()
+                .click_event(ClickEvent::OpenUrl {
+                    url: Cow::from(notice.html_url.clone()),
+                })
+                .hover_event(HoverEvent::show_text(TextComponent::text(format!(
+                    "Click to open {}",
+                    notice.html_url
+                )))),
+        )
+}
+
+/// Looks for a security release and, when there is one, warns in the console and tells the operators online.
+async fn check_security(
+    server: &Arc<Server>,
+    list_url: &str,
+    connect: u32,
+    read: u32,
+    notify: bool,
+) {
+    match security_notice_from_url(list_url, CARGO_PKG_VERSION, connect, read).await {
+        Ok(Some(notice)) => {
+            tracing::error!(
+                "SECURITY UPDATE: {} fixes a security problem: {}. This server runs {}. Update as soon as you can: {}",
+                notice.tag_name,
+                notice.summary,
+                CARGO_PKG_VERSION,
+                notice.html_url
+            );
+            let known = server
+                .security_update
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .replace(notice.clone());
+            // operators already online hear of each security release once; later joins are told at login
+            if notify && known.as_ref() != Some(&notice) {
+                let msg = build_security_notification_message(&notice);
+                server.for_each_player(|player| {
+                    if player.permission_lvl.load() > PermissionLvl::Zero {
+                        player.send_system_message(&msg);
+                    }
+                });
+            }
+        }
+        Ok(None) => debug!("No security release newer than {CARGO_PKG_VERSION}."),
+        Err(err) => debug!("Failed to check for security releases: {err}"),
+    }
+}
+
 /// Builds the chat message sent to operators when a new Pumpkin update is available.
 #[must_use]
 pub fn build_update_notification_message(release: &GitHubRelease) -> TextComponent {
@@ -187,6 +325,14 @@ pub fn notify_update_if_op(server: &Server, player: &Player) {
 
     if let Some(release) = server.available_update.get() {
         player.send_system_message(&build_update_notification_message(release));
+    }
+    let notice = server
+        .security_update
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    if let Some(notice) = notice {
+        player.send_system_message(&build_security_notification_message(&notice));
     }
 }
 
@@ -247,6 +393,24 @@ pub fn start_update_checker(server: &Arc<Server>) {
                 debug!("Failed to check for Pumpkin updates: {err}");
             }
         }
+
+        // Security releases are looked for again while the server runs, so a server that stays up for weeks still
+        // hears of one.
+        let list_url = GITHUB_LATEST_RELEASE_URL.trim_end_matches("/latest");
+        loop {
+            check_security(
+                &server_task,
+                list_url,
+                connect_timeout,
+                read_timeout,
+                notify_ops,
+            )
+            .await;
+            tokio::select! {
+                () = tokio::time::sleep(SECURITY_CHECK_INTERVAL) => {}
+                () = server_task.stop_token.cancelled() => return,
+            }
+        }
     });
 }
 
@@ -274,6 +438,68 @@ mod tests {
         assert!(is_newer_version("0.2.3+26.4-26.63", "v0.2.4"));
         assert!(!is_newer_version("0.2.3+26.4-26.63", "v0.2.3"));
         assert!(!is_newer_version("0.2.3+26.4-26.63", "v0.1.0"));
+    }
+
+    #[test]
+    fn security_line_is_found_in_release_notes() {
+        assert_eq!(
+            security_line(
+                "## What's Changed\n\nSECURITY: a crafted packet could stop the server\n* other"
+            ),
+            Some("a crafted packet could stop the server")
+        );
+        assert_eq!(
+            security_line("**SECURITY:** fixes a login bypass"),
+            Some("fixes a login bypass")
+        );
+        assert_eq!(security_line("- SECURITY: x"), Some("x"));
+        assert_eq!(security_line("Improves security: nothing urgent"), None);
+        assert_eq!(security_line(""), None);
+    }
+
+    #[tokio::test]
+    async fn security_notice_http() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let app = Router::new().route(
+            "/releases",
+            get(|| async {
+                (
+                    StatusCode::OK,
+                    [(axum::http::header::CONTENT_TYPE, "application/json")],
+                    r#"[
+                        {"tag_name":"v0.3.2","html_url":"http://x/v0.3.2","body":"small fixes"},
+                        {"tag_name":"v0.3.1","html_url":"http://x/v0.3.1","body":"SECURITY: login bypass\nmore"},
+                        {"tag_name":"v0.3.0","html_url":"http://x/v0.3.0","body":null},
+                        {"tag_name":"v0.2.9","html_url":"http://x/v0.2.9","body":"SECURITY: an older one"}
+                    ]"#,
+                )
+                    .into_response()
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let url = format!("http://127.0.0.1:{port}/releases");
+
+        // behind the security release: told about it even though a later release exists
+        let behind = security_notice_from_url(&url, "0.3.0+26.4.1-26.63", 5000, 5000)
+            .await
+            .unwrap();
+        assert_eq!(
+            behind,
+            Some(SecurityNotice {
+                tag_name: "v0.3.1".to_string(),
+                summary: "login bypass".to_string(),
+                html_url: "http://x/v0.3.1".to_string(),
+            })
+        );
+        // already has the security release: the plain newer release is not a security notice
+        let has_fix = security_notice_from_url(&url, "0.3.1+26.4.1-26.63", 5000, 5000)
+            .await
+            .unwrap();
+        assert_eq!(has_fix, None);
     }
 
     #[tokio::test]

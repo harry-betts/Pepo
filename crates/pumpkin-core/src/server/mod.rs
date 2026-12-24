@@ -166,6 +166,8 @@ pub struct Server {
     admission_closed: std::sync::RwLock<bool>,
     /// Stores the latest available Pumpkin release if the startup update checker found a newer version.
     pub available_update: std::sync::OnceLock<crate::update_checker::GitHubRelease>,
+    /// The newest release that fixes a security problem this server still has, when there is one.
+    pub security_update: std::sync::Mutex<Option<crate::update_checker::SecurityNotice>>,
 
     // world stuff which maybe should be put into a struct
     pub level_info: Arc<ArcSwap<LevelData>>,
@@ -476,6 +478,7 @@ impl Server {
             level_info,
             management_hub,
             available_update: std::sync::OnceLock::new(),
+            security_update: std::sync::Mutex::new(None),
         };
         let server = Arc::new(server);
         crate::command::registry_lookup::install(
