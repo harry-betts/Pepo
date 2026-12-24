@@ -24,6 +24,12 @@ use pumpkin_util::math::position::BlockPos;
 use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::version::JavaMinecraftVersion;
 
+/// A victim of an arrow: its type name and, while the world still lists it, the entity for `killed_by_arrow` conditions.
+pub type KilledVictim = (
+    &'static str,
+    Option<Arc<dyn crate::entity::EntityBase>>,
+);
+
 /// Represents the pickup rules for arrows
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArrowPickup {
@@ -75,7 +81,7 @@ pub struct ArrowEntity {
     pub weapon: RwLock<Option<ItemStack>>,
     /// Vanilla `piercedAndKilledEntities`: the registry names of the entity types a piercing arrow killed (created by the
     /// first hit of an arrow with a pierce level).
-    pub pierced_and_killed: RwLock<Option<Vec<&'static str>>>,
+    pub pierced_and_killed: RwLock<Option<Vec<KilledVictim>>>,
 }
 
 impl ArrowEntity {
@@ -205,22 +211,36 @@ impl ArrowEntity {
                 *list = Some(Vec::new());
             }
             if dead && let Some(list) = list.as_mut() {
-                list.push(type_name);
+                list.push((
+                    type_name,
+                    crate::entity::player::advancement::context::resolve(target),
+                ));
             }
             match list.as_ref() {
                 Some(list) => list.clone(),
-                None if dead => vec![type_name],
+                None if dead => vec![(
+                    type_name,
+                    crate::entity::player::advancement::context::resolve(target),
+                )],
                 None => return,
             }
         };
         if let Some(player) = self.owner.get_player(world) {
-            player.trigger_advancement(
+            let weapon = self.get_weapon_item();
+            let mut context = crate::entity::player::advancement::context::TriggerContext::default()
+                .entities(
+                    "victims",
+                    victims.iter().filter_map(|(_, e)| e.clone()).collect(),
+                );
+            if let Some(weapon) = &weapon {
+                context = context.item("fired_from_weapon", weapon.clone());
+            }
+            player.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::KilledByArrow {
-                    victims,
-                    weapon: self
-                        .get_weapon_item()
-                        .map(|w| w.item.registry_key.to_string()),
+                    victims: victims.iter().map(|(name, _)| *name).collect(),
+                    weapon: weapon.map(|w| w.item.registry_key.to_string()),
                 },
+                context,
             );
         }
     }

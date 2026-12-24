@@ -788,7 +788,7 @@ pub struct Player {
     pub last_level_up_time: AtomicI32,
     pub spawn_extra_particles_on_fall: AtomicBool,
     /// Vanilla `currentExplosionImpactPos` + the type of `currentExplosionCause`, for `fall_after_explosion`.
-    pub explosion_impact: Mutex<Option<(Vector3<f64>, &'static str)>>,
+    pub explosion_impact: Mutex<Option<(Vector3<f64>, Option<Arc<dyn EntityBase>>)>>,
     /// Vanilla `startingToFallPosition != null`.
     falling_tracked: AtomicBool,
     /// Vanilla `startingToFallPosition`.
@@ -4096,11 +4096,20 @@ impl Player {
         if let Some((impact, cause)) = impact
             && impact.y <= current_y
         {
-            self.trigger_advancement(
+            let context = crate::entity::player::advancement::context::TriggerContext::default();
+            let cause_name = cause
+                .as_ref()
+                .map_or("", |c| c.get_entity().entity_type.resource_name);
+            let context = match cause {
+                Some(cause) => context.entity("cause", cause),
+                None => context.without_entity("cause"),
+            };
+            self.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::FallAfterExplosion {
                     distance_y: current_y - impact.y,
-                    cause: cause.to_string(),
+                    cause: cause_name.to_string(),
                 },
+                context,
             );
         }
     }

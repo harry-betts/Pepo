@@ -679,9 +679,7 @@ impl Explosion {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((
                     player.position(),
-                    self.direct_source
-                        .as_ref()
-                        .map_or("", |source| source.get_entity().entity_type.resource_name),
+                    self.direct_source.clone(),
                 ));
                 // Only set for a pushed entity, so creative flyers stay out of the packet map.
                 if let Some(knockback) = sent_knockback {

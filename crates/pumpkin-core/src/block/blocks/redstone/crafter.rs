@@ -191,6 +191,11 @@ impl CrafterBlock {
                 result_stack = event.result;
             }
             let recipe_id = recipe_result.recipe_id.as_deref();
+            // the grid before it is consumed, for `crafter_recipe_crafted` conditions on the ingredients
+            let ingredients: Vec<_> = (0..crafter.size())
+                .map(|i| crafter.get_stack(i))
+                .filter(|stack| !stack.is_empty())
+                .collect();
             Self::dispense_item(
                 world,
                 pos,
@@ -198,6 +203,7 @@ impl CrafterBlock {
                 &mut result_stack,
                 props.orientation,
                 recipe_id,
+                &ingredients,
             );
 
             for i in 0..CrafterBlockEntity::INVENTORY_SIZE {
@@ -217,6 +223,7 @@ impl CrafterBlock {
                         &mut remainder_stack,
                         props.orientation,
                         recipe_id,
+                        &ingredients,
                     );
                 }
             }
@@ -241,6 +248,7 @@ impl CrafterBlock {
         stack: &mut ItemStack,
         orientation: Orientation,
         recipe_id: Option<&str>,
+        ingredients: &[pumpkin_data::item_stack::ItemStack],
     ) {
         let direction = orientation_to_front(orientation);
         let target_pos = pos.offset(direction.to_offset());
@@ -297,10 +305,12 @@ impl CrafterBlock {
                         .load()
                         .intersects(&range)
                     {
-                        player.trigger_advancement(
+                        player.trigger_advancement_with(
                             crate::entity::player::advancement::trigger::AdvancementTrigger::CrafterRecipeCrafted {
                                 recipe_id: recipe_id.to_string(),
                             },
+                            crate::entity::player::advancement::context::TriggerContext::default()
+                                .item_list("ingredients", ingredients.to_vec()),
                         );
                     }
                 }
