@@ -13,6 +13,7 @@ pub use pumpkin_util::loot_table::{
     LootEntry, LootEntryKind, LootFunction, LootFunctionKind, LootNumberProvider, LootPool,
     LootTable,
 };
+use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::random::{RandomGenerator, RandomImpl, get_seed, legacy_rand::LegacyRand};
 
 mod components;
@@ -21,6 +22,29 @@ mod generation;
 mod numbers;
 mod predicates;
 mod raw;
+
+/// Vanilla `ContextIntProvider.getInt` for a block at `position`, drawing from the level random.
+#[must_use]
+pub fn int_provider_at(world: &World, position: Vector3<f64>, value: &serde_json::Value) -> i32 {
+    let params = block_context(world, position);
+    world.with_world_random_generator(|rng| numbers::int(value, &params, rng))
+}
+
+/// Vanilla `ContextFloatProvider.getFloat` for a block at `position`, drawing from the level random.
+#[must_use]
+pub fn float_provider_at(world: &World, position: Vector3<f64>, value: &serde_json::Value) -> f32 {
+    let params = block_context(world, position);
+    world.with_world_random_generator(|rng| numbers::float(value, &params, rng))
+}
+
+fn block_context(world: &World, position: Vector3<f64>) -> LootContextParameters<'_> {
+    LootContextParameters {
+        world: Some(world),
+        position: Some(position),
+        world_time: world.get_time_of_day().max(0) as u64,
+        ..LootContextParameters::default()
+    }
+}
 
 #[derive(Default, Clone)]
 pub struct LootContextParameters<'a> {

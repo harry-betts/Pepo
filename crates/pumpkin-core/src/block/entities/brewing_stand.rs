@@ -269,11 +269,15 @@ impl BrewingStandBlockEntity {
                     crate::data::datapack::context_number::resolve_int(
                         &server.datapack_manager,
                         &fuel.uses,
+                        world,
+                        self.position.to_centered_f64(),
                     )
                     .unwrap_or(Self::DEFAULT_FUEL_USES),
                     crate::data::datapack::context_number::resolve_float(
                         &server.datapack_manager,
                         &fuel.speed_multiplier,
+                        world,
+                        self.position.to_centered_f64(),
                     )
                     .unwrap_or(1.0),
                 ),
