@@ -2014,7 +2014,7 @@ impl DatapackManager {
         server: &Arc<Server>,
         name: &str,
     ) -> Result<usize, String> {
-        let source = crate::command::CommandSender::Console.into_source(server);
+        let source = server.function_source();
         server
             .datapack_manager
             .execute_function(server, &source, name)

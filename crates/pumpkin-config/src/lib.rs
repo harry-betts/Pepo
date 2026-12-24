@@ -265,6 +265,18 @@ pub struct BasicConfiguration {
     /// own setting.
     #[serde(alias = "generate-structures")]
     pub generate_structures: bool,
+    /// How many neighbor updates one change may chain (`max-chained-neighbor-updates`); negative for no limit.
+    #[serde(alias = "max-chained-neighbor-updates")]
+    pub max_chained_neighbor_updates: i32,
+    /// Scales how far away entities are sent to players (`entity-broadcast-range-percentage`, 10 to 1000).
+    #[serde(alias = "entity-broadcast-range-percentage")]
+    pub entity_broadcast_range_percentage: u32,
+    /// The furthest the world border reaches from the origin (`max-world-size`, 1 to 29999984).
+    #[serde(alias = "max-world-size")]
+    pub max_world_size: u32,
+    /// Permission level of the commands in `load`, `tick` and scheduled functions (`function-permission-level`).
+    #[serde(alias = "function-permission-level")]
+    pub function_permission_level: PermissionLvl,
 }
 
 impl Default for BasicConfiguration {
@@ -299,6 +311,10 @@ impl Default for BasicConfiguration {
             initial_enabled_packs: "vanilla".to_string(),
             initial_disabled_packs: String::new(),
             generate_structures: true,
+            max_chained_neighbor_updates: 1_000_000,
+            entity_broadcast_range_percentage: 100,
+            max_world_size: 29_999_984,
+            function_permission_level: PermissionLvl::Two,
         }
     }
 }

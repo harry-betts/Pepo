@@ -69,6 +69,8 @@ pub struct CommandSource {
     )]
     command_result_override: Arc<Mutex<Option<Option<ReturnValue>>>>,
     pub entity_anchor: EntityAnchor,
+    /// The highest permission level this source may use (`function-permission-level`), `None` for the output's own.
+    pub permission_cap: Option<pumpkin_util::PermissionLvl>,
 }
 
 impl CommandSource {
@@ -161,6 +163,7 @@ impl CommandSource {
             function_return_frames: Arc::new(Mutex::new(Vec::new())),
             command_result_override: Arc::new(Mutex::new(None)),
             entity_anchor: EntityAnchor::Feet,
+            permission_cap: None,
         }
     }
 
@@ -190,6 +193,7 @@ impl CommandSource {
             function_return_frames: Arc::new(Mutex::new(Vec::new())),
             command_result_override: Arc::new(Mutex::new(None)),
             entity_anchor: EntityAnchor::Feet,
+            permission_cap: None,
         }
     }
 
@@ -211,6 +215,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -232,6 +237,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -255,6 +261,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -276,6 +283,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -297,6 +305,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -326,6 +335,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -347,6 +357,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor: self.entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -368,6 +379,7 @@ impl CommandSource {
             function_return_frames: self.function_return_frames,
             command_result_override: self.command_result_override,
             entity_anchor,
+            permission_cap: self.permission_cap,
         }
     }
 
@@ -544,6 +556,18 @@ impl CommandSource {
     /// server (i.e. this is a dummy [`CommandSource`].)
     #[must_use]
     pub fn has_permission(&self, permission: &str) -> bool {
+        if let (Some(cap), Some(server)) = (self.permission_cap, self.server.as_ref())
+            && let Some(node) = server.permission_manager.get_permission(permission)
+        {
+            let allowed = match node.default {
+                pumpkin_util::permission::PermissionDefault::Allow => true,
+                pumpkin_util::permission::PermissionDefault::Deny => false,
+                pumpkin_util::permission::PermissionDefault::Op(level) => level <= cap,
+            };
+            if !allowed {
+                return false;
+            }
+        }
         self.server.as_ref().map_or(
             matches!(
                 self.output,

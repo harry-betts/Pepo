@@ -475,15 +475,8 @@ impl Player {
             .worldborder
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let half = border.current_diameter(now) / 2.0;
-        let (min_x, max_x) = (
-            (border.center_x - half).floor(),
-            (border.center_x + half).ceil(),
-        );
-        let (min_z, max_z) = (
-            (border.center_z - half).floor(),
-            (border.center_z + half).ceil(),
-        );
+        let (min_x, max_x, min_z, max_z) = border.edges_of(border.current_diameter(now));
+        let (min_x, max_x, min_z, max_z) = (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
         let past = |pos: Vector3<f64>| {
             (min_x - (pos.x - half_width))
                 .max(pos.x + half_width - max_x)

@@ -889,7 +889,7 @@ impl Server {
         self.datapack_manager
             .load_all(&world_path, &enabled, &self.recipe_manager);
 
-        let source = crate::command::CommandSender::Console.into_source(server);
+        let source = server.function_source();
         let _ = self
             .datapack_manager
             .execute_function(server, &source, "#minecraft:load");
@@ -1642,11 +1642,18 @@ impl Server {
         }
     }
 
+    /// Vanilla `ServerFunctionManager.getGameLoopSender`: the server's source, limited to
+    /// `function-permission-level`.
+    #[must_use]
+    pub fn function_source(self: &Arc<Self>) -> crate::command::context::command_source::CommandSource {
+        let mut source = crate::command::CommandSender::Console.into_source(self);
+        source.permission_cap = Some(self.basic_config.function_permission_level);
+        source
+    }
+
     /// Ticks the game logic for all worlds. This is the part that is affected by `/tick freeze`.
     pub fn tick_worlds(self: &Arc<Self>) {
-        let source = crate::command::CommandSender::Console
-            .into_source(self)
-            .with_silent();
+        let source = self.function_source().with_silent();
         let _ = self
             .datapack_manager
             .execute_function(self, &source, "#minecraft:tick");

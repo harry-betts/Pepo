@@ -26,6 +26,8 @@ pub struct Worldborder {
     pub warning_time: i32,
     pub damage_per_block: f32,
     pub buffer: f32,
+    /// `max-world-size`: no edge lies further than this from the origin.
+    pub absolute_max: f64,
 }
 
 impl Worldborder {
@@ -52,6 +54,7 @@ impl Worldborder {
             warning_time,
             damage_per_block: 0.2,
             buffer: 5.0,
+            absolute_max: 29_999_984.0,
         }
     }
 
@@ -180,23 +183,39 @@ impl Worldborder {
         ));
     }
 
+    /// Vanilla `WorldBorder.getMinX/getMaxX/getMinZ/getMaxZ` for a border `diameter` wide, as `(min_x, max_x, min_z,
+    /// max_z)`.
+    #[must_use]
+    pub fn edges_of(&self, diameter: f64) -> (f64, f64, f64, f64) {
+        let half = diameter / 2.0;
+        let clamp = |edge: f64| edge.clamp(-self.absolute_max, self.absolute_max);
+        (
+            clamp(self.center_x - half),
+            clamp(self.center_x + half),
+            clamp(self.center_z - half),
+            clamp(self.center_z + half),
+        )
+    }
+
+    #[must_use]
+    pub fn edges(&self) -> (f64, f64, f64, f64) {
+        self.edges_of(self.size)
+    }
+
     #[must_use]
     pub fn get_distance_to_border(&self, x: f64, z: f64) -> f64 {
-        let half = self.size / 2.0;
-        let from_west = x - (self.center_x - half);
-        let from_east = self.center_x + half - x;
-        let from_north = z - (self.center_z - half);
-        let from_south = self.center_z + half - z;
+        let (min_x, max_x, min_z, max_z) = self.edges();
+        let from_west = x - min_x;
+        let from_east = max_x - x;
+        let from_north = z - min_z;
+        let from_south = max_z - z;
         from_west.min(from_east).min(from_north).min(from_south)
     }
 
     #[must_use]
     pub fn is_within_bounds(&self, x: f64, z: f64, margin: f64) -> bool {
-        let half = self.size / 2.0;
-        x >= self.center_x - half - margin
-            && x < self.center_x + half + margin
-            && z >= self.center_z - half - margin
-            && z < self.center_z + half + margin
+        let (min_x, max_x, min_z, max_z) = self.edges();
+        x >= min_x - margin && x < max_x + margin && z >= min_z - margin && z < max_z + margin
     }
 
     #[must_use]
@@ -212,11 +231,8 @@ impl Worldborder {
 
     #[must_use]
     pub fn collision_shape_contains(&self, bounding_box: &BoundingBox) -> bool {
-        let half = self.size / 2.0;
-        let min_x = (self.center_x - half).floor();
-        let max_x = (self.center_x + half).ceil();
-        let min_z = (self.center_z - half).floor();
-        let max_z = (self.center_z + half).ceil();
+        let (min_x, max_x, min_z, max_z) = self.edges();
+        let (min_x, max_x, min_z, max_z) = (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
         bounding_box.min.x >= min_x
             && bounding_box.max.x <= max_x
             && bounding_box.min.z >= min_z
@@ -228,11 +244,8 @@ impl Worldborder {
     #[must_use]
     pub fn collision_boxes(&self) -> [BoundingBox; 4] {
         const FAR: f64 = 1.0e9;
-        let half = self.size / 2.0;
-        let min_x = (self.center_x - half).floor();
-        let max_x = (self.center_x + half).ceil();
-        let min_z = (self.center_z - half).floor();
-        let max_z = (self.center_z + half).ceil();
+        let (min_x, max_x, min_z, max_z) = self.edges();
+        let (min_x, max_x, min_z, max_z) = (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
         let slab = |x0: f64, z0: f64, x1: f64, z1: f64| {
             BoundingBox::new(Vector3::new(x0, -FAR, z0), Vector3::new(x1, FAR, z1))
         };

@@ -526,14 +526,14 @@ impl World {
             entity_index: Arc::default(),
             island_schedule: std::sync::Mutex::default(),
             scoreboard,
-            worldborder: std::sync::Mutex::new(Worldborder::new(
-                0.0,
-                0.0,
-                5.999_996_8E7,
-                0,
-                5,
-                300,
-            )),
+            worldborder: std::sync::Mutex::new({
+                let mut border = Worldborder::new(0.0, 0.0, 5.999_996_8E7, 0, 5, 300);
+                if let Some(server) = server.upgrade() {
+                    border.absolute_max =
+                        f64::from(server.basic_config.max_world_size.clamp(1, 29_999_984));
+                }
+                border
+            }),
             level_time: std::sync::Mutex::new(LevelTime::new()),
             world_random: std::sync::Mutex::new(world_random::WorldRandom::new(&dimension)),
             dimension,

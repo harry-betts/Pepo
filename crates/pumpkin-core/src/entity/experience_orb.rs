@@ -170,13 +170,13 @@ impl ExperienceOrbEntity {
                 .worldborder
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let half = border.size * 0.5;
+            let (min_x, max_x, min_z, max_z) = border.edges();
             let epsilon = f64::from(1.0e-5f32);
             collisions.retain(|shape| {
-                shape.min.x >= border.center_x - half
-                    && shape.max.x - epsilon < border.center_x + half
-                    && shape.min.z >= border.center_z - half
-                    && shape.max.z - epsilon < border.center_z + half
+                shape.min.x >= min_x
+                    && shape.max.x - epsilon < max_x
+                    && shape.min.z >= min_z
+                    && shape.max.z - epsilon < max_z
             });
         };
         let expanded_collisions = collisions

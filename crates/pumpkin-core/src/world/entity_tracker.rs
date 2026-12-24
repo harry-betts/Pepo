@@ -88,6 +88,8 @@ struct PlayerViewSnapshot<'a> {
 pub struct TrackedEntity {
     pub entity: Arc<dyn EntityBase>,
     pub entity_id: i32,
+    /// `entity-broadcast-range-percentage`: vanilla `getScaledTrackingDistance`.
+    pub range_percentage: u32,
     pub tracking_range: u32,
     pub update_interval: u32,
     pub track_deltas: bool,
@@ -147,6 +149,7 @@ impl TrackedEntity {
             entity,
             entity_id,
             tracking_range: range,
+            range_percentage: 100,
             update_interval,
             track_deltas,
             seen_by: RwLock::default(),
@@ -514,7 +517,8 @@ impl TrackedEntity {
         let dz = player_pos.z - entity_pos.z;
         let dist_sq = dx.mul_add(dx, dz * dz);
 
-        let visible_range_blocks = f64::from((effective_range as i32).min(player_vd) * 16);
+        let scaled = effective_range.saturating_mul(16).saturating_mul(self.range_percentage) / 100;
+        let visible_range_blocks = f64::from((scaled as i32).min(player_vd * 16));
         let range_sq = visible_range_blocks * visible_range_blocks;
 
         // Vanilla `isChunkTracked`: never spawn before the chunk packet.
@@ -1413,12 +1417,14 @@ impl EntityTracker {
         let track_deltas = entity_type.track_deltas;
         let entity_id = entity.get_entity().entity_id;
 
-        let tracked = Arc::new(TrackedEntity::new(
-            entity.clone(),
-            range,
-            update_interval,
-            track_deltas,
-        ));
+        let mut tracked = TrackedEntity::new(entity.clone(), range, update_interval, track_deltas);
+        if let Some(server) = world.server.upgrade() {
+            tracked.range_percentage = server
+                .basic_config
+                .entity_broadcast_range_percentage
+                .clamp(10, 1000);
+        }
+        let tracked = Arc::new(tracked);
         self.entity_map.insert(entity_id, tracked.clone());
 
         let players = world.players.load();

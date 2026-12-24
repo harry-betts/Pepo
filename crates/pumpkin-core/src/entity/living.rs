@@ -2529,7 +2529,7 @@ impl LivingEntity {
                 .worldborder
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let half = border.current_diameter(now) / 2.0;
+            let (min_x, max_x, min_z, max_z) = border.edges_of(border.current_diameter(now));
             let bb = self.entity.bounding_box.load();
             // vanilla `WorldBorder.isWithinBounds(AABB)`: the min corner and the max corner minus 1e-5, each `min <= v < max`
             #[expect(
@@ -2537,15 +2537,13 @@ impl LivingEntity {
                 reason = "the helper sits next to its only use"
             )]
             const EPS: f64 = 9.999_999_747_378_752e-6;
-            let within = bb.min.x >= border.center_x - half
-                && bb.max.x - EPS < border.center_x + half
-                && bb.min.z >= border.center_z - half
-                && bb.max.z - EPS < border.center_z + half;
+            let within =
+                bb.min.x >= min_x && bb.max.x - EPS < max_x && bb.min.z >= min_z && bb.max.z - EPS < max_z;
             let pos = self.entity.pos.load();
-            let distance = (pos.x - (border.center_x - half))
-                .min(border.center_x + half - pos.x)
-                .min(pos.z - (border.center_z - half))
-                .min(border.center_z + half - pos.z)
+            let distance = (pos.x - min_x)
+                .min(max_x - pos.x)
+                .min(pos.z - min_z)
+                .min(max_z - pos.z)
                 + f64::from(border.buffer);
             (!within && distance < 0.0 && border.damage_per_block > 0.0)
                 .then(|| ((-distance * f64::from(border.damage_per_block)).floor() as f32).max(1.0))
