@@ -1457,14 +1457,11 @@ impl ResultSlot {
                         .zip(&grid)
                         .all(|(known, now)| known.are_equal(now))
             });
-        let cached = self
-            .result
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        // only a stale result is worked out again; one that was never made is left to the grid-change refill
-        if unchanged || cached.is_empty() {
-            cached
+        if unchanged {
+            self.result
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone()
         } else {
             self.refill_output()
         }

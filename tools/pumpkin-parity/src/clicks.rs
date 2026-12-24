@@ -676,6 +676,8 @@ fn one(line: &str) -> Value {
             .slots
             .iter()
             .enumerate()
+            // the vanilla oracle has no level, so it never works out a crafting result: leave that slot out
+            .filter(|(n, _)| !(*n == 0 && matches!(c["menu"].as_str(), Some("player" | "table"))))
             .filter(|(_, s)| !s.get_cloned_stack().is_empty())
             .map(|(n, s)| (n.to_string(), cview(&s.get_cloned_stack())))
             .collect();
