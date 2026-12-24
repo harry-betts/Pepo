@@ -918,6 +918,8 @@ def documented(k, a, b):
         return LEVEL_LAYOUT
     if k in ("pers02_level_DataPacks", "pers02_level_allowCommands"):
         return "level.dat layout (31b): `DataPacks.Disabled` list and `allowCommands` default differ"
+    if k in ("pers02_level_ServerBrands", "pers02_level_WasModded"):
+        return "D133: level.dat names the server that saved the world (`ServerBrands: ['Pepo']`, `WasModded: 1b`)"
     for rx, reason in DOC_RX:
         if rx.match(k):
             return reason
