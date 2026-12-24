@@ -1,6 +1,6 @@
+use super::super::log_excerpt;
 #[allow(clippy::wildcard_imports)]
 use super::*;
-use super::super::log_excerpt;
 
 /// Longest emote id (a UUID) and platform id passed on, in bytes.
 const MAX_EMOTE_FIELD_LENGTH: usize = 64;

@@ -1,8 +1,8 @@
+use super::super::log_excerpt;
 #[allow(clippy::wildcard_imports)]
 use super::*;
 use pumpkin_config::resource_pack::BedrockPack;
 use std::sync::atomic::Ordering;
-use super::super::log_excerpt;
 
 const BEDROCK_PACK_CHUNK_SIZE: u32 = 1024 * 1024;
 
