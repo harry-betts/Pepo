@@ -34,7 +34,7 @@ impl CommandExecutor for BanListCommandExecutor {
                 entries.push(BanListEntry {
                     name: entry.name.clone(),
                     source: entry.source.clone(),
-                    reason: entry.reason.clone(),
+                    reason: entry.reason_text(),
                 });
             }
         }
@@ -45,7 +45,7 @@ impl CommandExecutor for BanListCommandExecutor {
                 entries.push(BanListEntry {
                     name: entry.ip.to_string(),
                     source: entry.source.clone(),
-                    reason: entry.reason.clone(),
+                    reason: entry.reason_text(),
                 });
             }
         }

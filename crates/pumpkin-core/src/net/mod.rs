@@ -392,7 +392,7 @@ pub async fn can_not_join(
         let text = TextComponent::translate_cross(
             translation::java::MULTIPLAYER_DISCONNECT_BANNED_REASON,
             translation::java::MULTIPLAYER_DISCONNECT_BANNED_REASON,
-            [TextComponent::text(entry.reason.clone())],
+            [TextComponent::text(entry.reason_text())],
         );
         return Some(match entry.expires {
             Some(expires) => text.add_child(TextComponent::translate_cross(
@@ -438,7 +438,7 @@ pub async fn can_not_join(
         let text = TextComponent::translate_cross(
             translation::java::MULTIPLAYER_DISCONNECT_BANNED_IP_REASON,
             translation::java::MULTIPLAYER_DISCONNECT_BANNED_IP_REASON,
-            [TextComponent::text(entry.reason.clone())],
+            [TextComponent::text(entry.reason_text())],
         );
         return Some(match entry.expires {
             Some(expires) => text.add_child(TextComponent::translate_cross(

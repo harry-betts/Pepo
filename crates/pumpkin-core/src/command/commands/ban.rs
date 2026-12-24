@@ -46,7 +46,7 @@ fn ban_profile(context: &CommandContext, profile: &GameProfile, reason: Option<S
         profile,
         context.source.name.clone(),
         None,
-        reason.clone(),
+        reason_given.then(|| reason.clone()),
     ));
 
     banned_players.save();
@@ -59,7 +59,7 @@ fn ban_profile(context: &CommandContext, profile: &GameProfile, reason: Option<S
                 Some(profile.id),
                 Some(profile.name.clone()),
             ),
-            reason: Some(reason.clone()),
+            reason: reason_given.then(|| reason.clone()),
             source: Some(context.source.name.clone()),
             expires: None,
         });

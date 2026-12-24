@@ -791,7 +791,7 @@ impl pumpkin::plugin::server::HostBanManager for PluginHostState {
                     exp.format(&time::format_description::well_known::Rfc3339)
                         .ok()
                 }),
-                reason: e.reason.clone(),
+                reason: e.reason_text(),
             }))
     }
 
@@ -839,7 +839,7 @@ impl pumpkin::plugin::server::HostBanManager for PluginHostState {
                     exp.format(&time::format_description::well_known::Rfc3339)
                         .ok()
                 }),
-                reason: e.reason.clone(),
+                reason: e.reason_text(),
             })
             .collect())
     }
@@ -890,7 +890,7 @@ impl pumpkin::plugin::server::HostBanManager for PluginHostState {
                     exp.format(&time::format_description::well_known::Rfc3339)
                         .ok()
                 }),
-                reason: e.reason.clone(),
+                reason: e.reason_text(),
             }))
     }
 
@@ -935,7 +935,7 @@ impl pumpkin::plugin::server::HostBanManager for PluginHostState {
                     exp.format(&time::format_description::well_known::Rfc3339)
                         .ok()
                 }),
-                reason: e.reason.clone(),
+                reason: e.reason_text(),
             })
             .collect())
     }
@@ -980,7 +980,7 @@ impl pumpkin::plugin::server::HostBanManagerWithStore<PluginHostState>
                 existing.name.clone_from(&name);
                 existing.source = source_name;
                 existing.expires = expires;
-                existing.reason.clone_from(&reason_text);
+                existing.reason = Some(reason_text.clone());
             } else {
                 let entry = pumpkin_core::data::banlist_serializer::BannedPlayerEntry {
                     uuid,
@@ -988,7 +988,7 @@ impl pumpkin::plugin::server::HostBanManagerWithStore<PluginHostState>
                     created: time::OffsetDateTime::now_utc(),
                     source: source_name,
                     expires,
-                    reason: reason_text.clone(),
+                    reason: Some(reason_text.clone()),
                 };
                 list.banned_players.push(entry);
             }
@@ -1041,14 +1041,14 @@ impl pumpkin::plugin::server::HostBanManagerWithStore<PluginHostState>
             if let Some(existing) = list.banned_ips.iter_mut().find(|e| e.ip == ip_addr) {
                 existing.source = source_name;
                 existing.expires = expires;
-                existing.reason.clone_from(&reason_text);
+                existing.reason = Some(reason_text.clone());
             } else {
                 let entry = pumpkin_core::data::banlist_serializer::BannedIpEntry {
                     ip: ip_addr,
                     created: time::OffsetDateTime::now_utc(),
                     source: source_name,
                     expires,
-                    reason: reason_text.clone(),
+                    reason: Some(reason_text.clone()),
                 };
                 list.banned_ips.push(entry);
             }

@@ -6,6 +6,9 @@ use uuid::Uuid;
 
 use crate::net::GameProfile;
 
+/// English text of `multiplayer.disconnect.banned.reason.default`.
+pub const DEFAULT_BAN_REASON: &str = "Banned by an operator.";
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct BannedPlayerEntry {
     pub uuid: Uuid,
@@ -15,16 +18,26 @@ pub struct BannedPlayerEntry {
     pub source: String,
     #[serde(with = "format::option_date")]
     pub expires: Option<time::OffsetDateTime>,
-    pub reason: String,
+    /// `None` when no reason was given (vanilla stores none and shows the default text).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 impl BannedPlayerEntry {
+    /// Vanilla `BanListEntry.getReasonMessage`: the stored reason, else the default text.
+    #[must_use]
+    pub fn reason_text(&self) -> String {
+        self.reason
+            .clone()
+            .unwrap_or_else(|| DEFAULT_BAN_REASON.to_string())
+    }
+
     #[must_use]
     pub fn new(
         profile: &GameProfile,
         source: String,
         expires: Option<time::OffsetDateTime>,
-        reason: String,
+        reason: Option<String>,
     ) -> Self {
         Self {
             uuid: profile.id,
@@ -45,16 +58,26 @@ pub struct BannedIpEntry {
     pub source: String,
     #[serde(with = "format::option_date")]
     pub expires: Option<time::OffsetDateTime>,
-    pub reason: String,
+    /// `None` when no reason was given (vanilla stores none and shows the default text).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 impl BannedIpEntry {
+    /// Vanilla `BanListEntry.getReasonMessage`: the stored reason, else the default text.
+    #[must_use]
+    pub fn reason_text(&self) -> String {
+        self.reason
+            .clone()
+            .unwrap_or_else(|| DEFAULT_BAN_REASON.to_string())
+    }
+
     #[must_use]
     pub fn new(
         ip: IpAddr,
         source: String,
         expires: Option<time::OffsetDateTime>,
-        reason: String,
+        reason: Option<String>,
     ) -> Self {
         Self {
             ip,

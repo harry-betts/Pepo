@@ -42,6 +42,7 @@ fn parse_ip(target: &str, server: &Server) -> Option<IpAddr> {
 
 fn ban_ip(context: &CommandContext, target: &str, reason: Option<String>) -> CommandExecutorResult {
     let server = context.source.server();
+    let reason_given = reason.is_some();
     let reason = reason.unwrap_or_else(|| "Banned by an operator.".to_string());
 
     let target_ip =
@@ -57,7 +58,7 @@ fn ban_ip(context: &CommandContext, target: &str, reason: Option<String>) -> Com
         target_ip,
         context.source.name.clone(),
         None,
-        reason.clone(),
+        reason_given.then(|| reason.clone()),
     ));
 
     banned_ips.save();
@@ -67,7 +68,7 @@ fn ban_ip(context: &CommandContext, target: &str, reason: Option<String>) -> Com
         .management_hub
         .broadcast_ip_banned(&crate::net::management::dto::IpBanDto {
             ip: Some(target_ip.to_string()),
-            reason: Some(reason.clone()),
+            reason: reason_given.then(|| reason.clone()),
             source: Some(context.source.name.clone()),
             expires: None,
         });

@@ -6749,7 +6749,9 @@ impl Player {
                     &self.gameprofile,
                     source_str,
                     expires,
-                    string_reason,
+                    reason
+                        .clone()
+                        .map(pumpkin_util::text::TextComponent::get_text),
                 ),
             );
 
@@ -6812,7 +6814,9 @@ impl Player {
                     target_ip,
                     source_str,
                     expires,
-                    string_reason,
+                    reason
+                        .clone()
+                        .map(pumpkin_util::text::TextComponent::get_text),
                 ));
 
             banned_ips.save();

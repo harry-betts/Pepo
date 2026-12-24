@@ -127,13 +127,24 @@ pub async fn dispatch(request: RpcRequest, server: &Arc<Server>) -> Option<RpcRe
     })
 }
 
+/// Player name of a management request entry. A name without an id is resolved like vanilla's
+/// `CachedUserNameToIdResolver` in offline mode: lower-cased, with the offline profile of that name.
+fn dto_name(server: &Server, player: &PlayerDto) -> String {
+    let name = player.name.clone().unwrap_or_default();
+    if player.id.is_none() && !server.advanced_config.networking.java.online_mode {
+        name.to_lowercase()
+    } else {
+        name
+    }
+}
+
 /// Player id of a management request entry: the given id, else the offline-mode profile of the name
 /// (`UUIDUtil.createOfflinePlayerUUID`). Online name lookups are not done here yet.
 fn dto_uuid(server: &Server, player: &PlayerDto) -> Uuid {
     match (player.id, player.name.as_deref()) {
         (Some(id), _) => id,
         (None, Some(name)) if !server.advanced_config.networking.java.online_mode => {
-            offline_uuid(name)
+            offline_uuid(&name.to_lowercase())
         }
         _ => Uuid::new_v4(),
     }
@@ -177,7 +188,7 @@ async fn execute_method(
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for p in &to_add {
                     let uuid = dto_uuid(server, p);
-                    let name = p.name.clone().unwrap_or_default();
+                    let name = dto_name(server, p);
                     if !whitelist_guard.whitelist.iter().any(|e| e.uuid == uuid) {
                         whitelist_guard
                             .whitelist
@@ -264,7 +275,7 @@ async fn execute_method(
                 let mut final_entries = Vec::new();
                 for p in &new_list {
                     let uuid = dto_uuid(server, p);
-                    let name = p.name.clone().unwrap_or_default();
+                    let name = dto_name(server, p);
                     if !whitelist_guard.whitelist.iter().any(|e| e.uuid == uuid) {
                         server.management_hub.broadcast_player_added_to_allowlist(p);
                     }
@@ -295,7 +306,7 @@ async fn execute_method(
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for ban in &add_bans {
                     let uuid = dto_uuid(server, &ban.player);
-                    let name = ban.player.name.clone().unwrap_or_default();
+                    let name = dto_name(server, &ban.player);
                     let profile = GameProfile {
                         id: uuid,
                         name,
@@ -312,12 +323,12 @@ async fn execute_method(
                             .clone()
                             .unwrap_or_else(|| "Management server".to_string()),
                         expires,
-                        ban.reason.clone().unwrap_or_default(),
+                        ban.reason.clone(),
                     );
                     ban_guard.banned_players.retain(|b| b.uuid != uuid);
                     ban_guard.banned_players.push(entry);
                     server.management_hub.broadcast_player_banned(&UserBanDto {
-                        player: PlayerDto::new(Some(uuid), ban.player.name.clone()),
+                        player: PlayerDto::new(Some(uuid), Some(dto_name(server, &ban.player))),
                         reason: ban.reason.clone(),
                         source: Some(
                             ban.source
@@ -407,7 +418,7 @@ async fn execute_method(
                 let mut final_bans = Vec::new();
                 for ban in &new_bans {
                     let uuid = dto_uuid(server, &ban.player);
-                    let name = ban.player.name.clone().unwrap_or_default();
+                    let name = dto_name(server, &ban.player);
                     let profile = GameProfile {
                         id: uuid,
                         name,
@@ -424,7 +435,7 @@ async fn execute_method(
                             .clone()
                             .unwrap_or_else(|| "Management server".to_string()),
                         expires,
-                        ban.reason.clone().unwrap_or_default(),
+                        ban.reason.clone(),
                     ));
                     if !ban_guard.banned_players.iter().any(|b| b.uuid == uuid) {
                         server.management_hub.broadcast_player_banned(ban);
@@ -497,7 +508,7 @@ async fn execute_method(
                                 .clone()
                                 .unwrap_or_else(|| "Management server".to_string()),
                             expires,
-                            ban.reason.clone().unwrap_or_default(),
+                            ban.reason.clone(),
                         );
                         ip_ban_guard.banned_ips.retain(|b| b.ip != ip);
                         ip_ban_guard.banned_ips.push(entry);
@@ -603,7 +614,7 @@ async fn execute_method(
                                 .clone()
                                 .unwrap_or_else(|| "Management server".to_string()),
                             expires,
-                            ban.reason.clone().unwrap_or_default(),
+                            ban.reason.clone(),
                         ));
                         if !ip_ban_guard.banned_ips.iter().any(|b| b.ip == ip) {
                             server.management_hub.broadcast_ip_banned(ban);
@@ -686,7 +697,7 @@ async fn execute_method(
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for op in &add_ops {
                     let uuid = dto_uuid(server, &op.player);
-                    let name = op.player.name.clone().unwrap_or_default();
+                    let name = dto_name(server, &op.player);
                     let level = op
                         .permission_level
                         .map_or(PermissionLvl::Four, u8_to_permission_lvl);
@@ -694,7 +705,7 @@ async fn execute_method(
                     op_guard.ops.retain(|o| o.uuid != uuid);
                     op_guard.ops.push(Op::new(uuid, name, level, bypass));
                     server.management_hub.broadcast_player_oped(&OperatorDto {
-                        player: PlayerDto::new(Some(uuid), op.player.name.clone()),
+                        player: PlayerDto::new(Some(uuid), Some(dto_name(server, &op.player))),
                         permission_level: Some(level as u8),
                         bypasses_player_limit: Some(bypass),
                     });
@@ -798,7 +809,7 @@ async fn execute_method(
                 let mut final_ops = Vec::new();
                 for op in &new_ops {
                     let uuid = dto_uuid(server, &op.player);
-                    let name = op.player.name.clone().unwrap_or_default();
+                    let name = dto_name(server, &op.player);
                     let level = op
                         .permission_level
                         .map_or(PermissionLvl::Four, u8_to_permission_lvl);
@@ -1344,11 +1355,7 @@ fn get_bans(server: &Server) -> Vec<UserBanDto> {
         .iter()
         .map(|b| UserBanDto {
             player: PlayerDto::new(Some(b.uuid), Some(b.name.clone())),
-            reason: if b.reason.is_empty() {
-                None
-            } else {
-                Some(b.reason.clone())
-            },
+            reason: b.reason.clone().filter(|reason| !reason.is_empty()),
             source: if b.source.is_empty() {
                 None
             } else {
@@ -1373,11 +1380,7 @@ fn get_ip_bans(server: &Server) -> Vec<IpBanDto> {
         .iter()
         .map(|b| IpBanDto {
             ip: Some(b.ip.to_string()),
-            reason: if b.reason.is_empty() {
-                None
-            } else {
-                Some(b.reason.clone())
-            },
+            reason: b.reason.clone().filter(|reason| !reason.is_empty()),
             source: if b.source.is_empty() {
                 None
             } else {
