@@ -314,11 +314,10 @@ const LEGACY_LEVEL_KEYS: &[&str] = &[
     "SpawnAngle",
     "SpawnPitch",
     "map_id",
-    WORLD_GEN_SETTINGS_TAG,
 ];
 
 /// Writes vanilla 26.x's `level.dat` `Data` layout (`PrimaryLevelData.setTagData`). The world border, the generator
-/// settings and the map counter live in their own files under `data/minecraft/`.
+/// settings and the map counter live in their own files under `data/minecraft/`; only a copy of the seed stays here.
 fn level_data_to_nbt(info: &LevelData, data: &mut NbtCompound) {
     data.child_tags
         .retain(|key, _| !LEGACY_LEVEL_KEYS.contains(&key.as_ref()));
@@ -368,6 +367,13 @@ fn level_data_to_nbt(info: &LevelData, data: &mut NbtCompound) {
         history.push(NbtTag::Int(info.data_version));
     }
     data.put_list("version_history", history);
+    // Not in vanilla's layout: a second copy of the seed, so a world that lost `world_gen_settings.dat` keeps its terrain.
+    let mut world_gen_settings = data
+        .get_compound(WORLD_GEN_SETTINGS_TAG)
+        .cloned()
+        .unwrap_or_default();
+    world_gen_settings.put_long("seed", info.world_gen_settings.seed);
+    data.put_compound(WORLD_GEN_SETTINGS_TAG, world_gen_settings);
 }
 
 fn stamp_current_version(level_data: &mut LevelData) {
@@ -901,16 +907,18 @@ mod test {
             Some(MAXIMUM_SUPPORTED_LEVEL_VERSION)
         );
         assert_eq!(data.get_string("LevelName"), Some("Round Trip"));
-        assert_eq!(data.get_byte("Difficulty"), Some(Difficulty::Easy as i8));
-        assert_eq!(data.get_bool("DifficultyLocked"), Some(true));
+        let difficulty = data.get_compound("difficulty_settings").unwrap();
+        assert_eq!(difficulty.get_string("difficulty"), Some("easy"));
+        assert_eq!(difficulty.get_bool("locked"), Some(true));
         assert_eq!(data.get_bool("allowCommands"), Some(true));
-        assert_eq!(data.get_int("SpawnX"), Some(16));
-        assert_eq!(data.get_int("SpawnY"), Some(64));
-        assert_eq!(data.get_int("SpawnZ"), Some(-32));
-        assert_eq!(data.get_float("SpawnAngle"), Some(45.0));
-        assert_eq!(data.get_double("BorderSize"), Some(2048.0));
-        assert_eq!(data.get_double("BorderCenterX"), Some(8.0));
-        assert_eq!(data.get_int("map_id"), Some(3));
+        let spawn = data.get_compound("spawn").unwrap();
+        assert_eq!(spawn.get_int_array("pos"), Some([16, 64, -32].as_slice()));
+        assert_eq!(spawn.get_float("yaw"), Some(45.0));
+        assert_eq!(data.get_bool("initialized"), Some(true));
+        // the layout before 26.x is no longer written: the border and the map counter have their own files
+        for key in ["Difficulty", "SpawnX", "BorderSize", "map_id"] {
+            assert!(data.get(key).is_none(), "{key} is a key of the old layout");
+        }
         assert!(data.get_long("LastPlayed").is_some_and(|played| played > 0));
 
         let version = data.get_compound("Version").unwrap();
@@ -939,6 +947,10 @@ mod test {
         let mut reloaded = AnvilLevelInfo.read_world_info(temp_dir.path()).unwrap();
         assert!(reloaded.last_played > 0);
         reloaded.last_played = original.last_played;
+        // saved by the server in `world_border.dat` and the maps folder, not in `level.dat`
+        reloaded.border_size = original.border_size;
+        reloaded.border_center_x = original.border_center_x;
+        reloaded.map_id = original.map_id;
 
         assert_eq!(reloaded, original);
     }
