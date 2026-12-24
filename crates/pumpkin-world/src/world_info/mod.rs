@@ -96,6 +96,10 @@ pub struct LevelData {
     #[serde(skip_serializing, default)]
     pub day_time: i64,
 
+    /// The default game mode, saved as `GameType`.
+    #[serde(skip)]
+    pub game_type: i32,
+
     /// Time of the `the_end` clock, persisted to `data/minecraft/world_clocks.dat`.
     #[serde(skip)]
     pub end_day_time: i64,
@@ -713,6 +717,7 @@ impl LevelData {
             world_gen_settings: WorldGenSettings::new(seed),
             day_time: 0,
             end_day_time: 0,
+            game_type: 0,
             game_time: 0,
             clear_weather_time: -1,
             raining: false,

@@ -800,6 +800,11 @@ impl Server {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .time_of_day;
         }
+        info.game_type = self
+            .defaultgamemode
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .gamemode as i32;
         Arc::new(info)
     }
 

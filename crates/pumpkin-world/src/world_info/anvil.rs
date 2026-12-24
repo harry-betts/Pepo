@@ -150,15 +150,6 @@ fn stored_world_seed(level_folder: &Path, data: &NbtCompound) -> Option<i64> {
         })
 }
 
-fn put_world_gen_settings_seed(data: &mut NbtCompound, seed: i64) {
-    let mut world_gen_settings = data
-        .get_compound(WORLD_GEN_SETTINGS_TAG)
-        .cloned()
-        .unwrap_or_default();
-    world_gen_settings.put_long("seed", seed);
-    data.put_compound(WORLD_GEN_SETTINGS_TAG, world_gen_settings);
-}
-
 fn update_world_border_from_nbt(level_data: &mut LevelData, data: &NbtCompound) {
     if let Some(border_center_x) = data.get_double("BorderCenterX") {
         level_data.border_center_x = border_center_x;
@@ -279,6 +270,9 @@ fn level_data_from_nbt(data: &NbtCompound, seed: i64) -> LevelData {
     if let Some(level_version) = data.get_int("version") {
         level_data.level_version = level_version;
     }
+    if let Some(game_type) = data.get_int("GameType") {
+        level_data.game_type = game_type;
+    }
     if let Some(map_id) = data.get_int("map_id") {
         level_data.map_id = map_id;
     }
@@ -301,21 +295,37 @@ fn level_data_from_nbt(data: &NbtCompound, seed: i64) -> LevelData {
     level_data
 }
 
+/// Keys of the layout before 26.x. They are still read, but no longer written.
+const LEGACY_LEVEL_KEYS: &[&str] = &[
+    "BorderCenterX",
+    "BorderCenterZ",
+    "BorderDamagePerBlock",
+    "BorderSize",
+    "BorderSafeZone",
+    "BorderSizeLerpTarget",
+    "BorderSizeLerpTime",
+    "BorderWarningBlocks",
+    "BorderWarningTime",
+    "Difficulty",
+    "DifficultyLocked",
+    "SpawnX",
+    "SpawnY",
+    "SpawnZ",
+    "SpawnAngle",
+    "SpawnPitch",
+    "map_id",
+    WORLD_GEN_SETTINGS_TAG,
+];
+
+/// Writes vanilla 26.x's `level.dat` `Data` layout (`PrimaryLevelData.setTagData`). The world border, the generator
+/// settings and the map counter live in their own files under `data/minecraft/`.
 fn level_data_to_nbt(info: &LevelData, data: &mut NbtCompound) {
+    data.child_tags
+        .retain(|key, _| !LEGACY_LEVEL_KEYS.contains(&key.as_ref()));
     data.put_bool("allowCommands", info.allow_commands);
-    data.put_double("BorderCenterX", info.border_center_x);
-    data.put_double("BorderCenterZ", info.border_center_z);
-    data.put_double("BorderDamagePerBlock", info.border_damage_per_block);
-    data.put_double("BorderSize", info.border_size);
-    data.put_double("BorderSafeZone", info.border_safe_zone);
-    data.put_double("BorderSizeLerpTarget", info.border_size_lerp_target);
-    data.put_long("BorderSizeLerpTime", info.border_size_lerp_time);
-    data.put_double("BorderWarningBlocks", info.border_warning_blocks);
-    data.put_double("BorderWarningTime", info.border_warning_time);
     data.put_compound("DataPacks", data_packs_to_nbt(&info.data_packs));
     data.put_int("DataVersion", info.data_version);
 
-    // 26.2 difficulty_settings
     let mut diff_comp = NbtCompound::new();
     let diff_name = match info.difficulty {
         Difficulty::Peaceful => "peaceful",
@@ -328,13 +338,15 @@ fn level_data_to_nbt(info: &LevelData, data: &mut NbtCompound) {
     diff_comp.put_bool("locked", info.difficulty_locked);
     data.put_compound("difficulty_settings", diff_comp);
 
-    data.put_byte("Difficulty", info.difficulty as i8);
-    data.put_bool("DifficultyLocked", info.difficulty_locked);
+    data.put_int("GameType", info.game_type);
     data.put_long("LastPlayed", info.last_played);
     data.put_long("Time", info.game_time);
     data.put_string("LevelName", info.level_name.clone());
+    data.put_bool("initialized", true);
+    // the server that saved the world: not vanilla, so the world counts as modded
+    data.put_list("ServerBrands", vec![NbtTag::from("Pepo")]);
+    data.put_bool("WasModded", true);
 
-    // 26.2 spawn
     let mut spawn_comp = NbtCompound::new();
     spawn_comp.put_string("dimension", "minecraft:overworld".to_string());
     spawn_comp.put(
@@ -345,15 +357,17 @@ fn level_data_to_nbt(info: &LevelData, data: &mut NbtCompound) {
     spawn_comp.put_float("yaw", info.spawn_yaw);
     data.put_compound("spawn", spawn_comp);
 
-    data.put_int("SpawnX", info.spawn_x);
-    data.put_int("SpawnY", info.spawn_y);
-    data.put_int("SpawnZ", info.spawn_z);
-    data.put_float("SpawnAngle", info.spawn_yaw);
-    data.put_float("SpawnPitch", info.spawn_pitch);
     data.put_compound("Version", world_version_to_nbt(&info.world_version));
     data.put_int("version", info.level_version);
-    data.put_int("map_id", info.map_id);
-    put_world_gen_settings_seed(data, info.world_gen_settings.seed);
+    // every data version the world was saved with, oldest first
+    let mut history: Vec<NbtTag> = data
+        .get_list("version_history")
+        .map(<[NbtTag]>::to_vec)
+        .unwrap_or_default();
+    if !matches!(history.last(), Some(NbtTag::Int(last)) if *last == info.data_version) {
+        history.push(NbtTag::Int(info.data_version));
+    }
+    data.put_list("version_history", history);
 }
 
 fn stamp_current_version(level_data: &mut LevelData) {
