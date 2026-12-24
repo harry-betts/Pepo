@@ -127,12 +127,12 @@ main() {
         if [ -z "$want" ]; then
             fail "the release's checksum list has no entry for $asset.tar.gz"
         elif [ -z "$got" ]; then
-            say "Note: no sha256 tool found, so the download was not checked."
+            fail "no sha256 tool found (sha256sum or shasum), so the download cannot be checked"
         elif [ "$want" != "$got" ]; then
             fail "the download does not match its checksum; try again"
         fi
     else
-        say "Note: this release has no checksum list, so the download was not checked."
+        fail "could not get this release's checksum list, so the download cannot be checked; try again"
     fi
 
     tar -xzf "$tmp/$asset.tar.gz" -C "$tmp"

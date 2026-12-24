@@ -70,7 +70,7 @@ function Install-Pepo {
             $got = (Get-FileHash -Algorithm SHA256 $zip).Hash
             if ($got -ne $want) { throw "The download does not match its checksum. Try again." }
         } else {
-            Write-Host "Note: this release has no checksum list, so the download was not checked."
+            throw "Could not get this release's checksum list, so the download cannot be checked. Try again."
         }
 
         Expand-Archive -Path $zip -DestinationPath $tmp -Force
