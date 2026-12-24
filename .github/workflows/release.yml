@@ -106,10 +106,17 @@ jobs:
         run: |
           # The installers check each download against this list.
           (cd artifacts && sha256sum pepo-* > SHA256SUMS && cat SHA256SUMS)
+          # A tag whose message has a line starting with "SECURITY:" marks a security release. That line goes to the
+          # top of the release notes, where running servers look for it and warn their operators.
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" -q .object.sha 2>/dev/null || true)
+          message=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" -q .message 2>/dev/null || true)
+          security=$(printf '%s\n' "$message" | grep -m1 '^SECURITY:' || true)
+          notes=()
+          if [ -n "$security" ]; then notes=(--notes "$security"); fi
           gh release create "$TAG" artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Pepo $TAG" \
-            --generate-notes
+            --generate-notes "${notes[@]}"
 
   installers:
     name: Installers

@@ -50,7 +50,19 @@ Run the install command again. It checks for a newer release and swaps the progr
 
 You can update while a server is running. The running server keeps the old version until you restart it. Your worlds and settings are not touched.
 
+To stay up to date without thinking about it, let your system run the same command on a schedule. On Linux, this line in `crontab -e` checks every night at 4:00:
+
+```bash
+0 4 * * * curl -fsSL https://raw.githubusercontent.com/hdbz1/Pepo/main/install.sh | sh -s -- --dir /opt/pepo
+```
+
+Use the folder you installed to. The new version takes effect the next time the server starts.
+
 Pepo also tells operators when they join if a newer release is out.
+
+### Security releases
+
+A release that fixes a security problem is marked as one. A running server checks for these when it starts and every six hours. If one is out, it prints a `SECURITY UPDATE` line in the console and tells operators in red when they join. Update and restart soon when you see it. Ordinary releases can wait until it suits you.
 
 ## Start a server
 
