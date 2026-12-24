@@ -20,7 +20,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -33,7 +33,9 @@ jobs:
     name: Tag matches Cargo.toml
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Compare the tag with the version in Cargo.toml
         env:
           TAG: ${{ inputs.tag_name || github.ref_name }}
@@ -59,11 +61,10 @@ jobs:
           - { name: windows-x86_64, os: windows-latest }
           - { name: macos-arm64, os: macos-latest }
     steps:
-      - uses: actions/checkout@v7
-      - run: rustup update stable && rustup default stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          key: release-${{ matrix.name }}
+          persist-credentials: false
+      - run: rustup update stable && rustup default stable
       - name: Build
         run: cargo build --release -p pumpkin
       - name: Package
@@ -82,7 +83,7 @@ jobs:
           else
             tar czf pepo-${{ matrix.name }}.tar.gz pepo-${{ matrix.name }}
           fi
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pepo-${{ matrix.name }}
           path: |
@@ -94,8 +95,10 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag_name != '')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
           merge-multiple: true
