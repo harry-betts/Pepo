@@ -174,6 +174,8 @@ pub struct LivingEntity {
     /// Modifier ids applied from the current item in each equipment slot.
     /// Used to remove them on unequip without the previous stack.
     equipment_attribute_modifier_ids: std::sync::Mutex<FxHashMap<EquipmentSlot, Vec<(u8, String)>>>,
+    /// Vanilla `activeLocationDependentEnchantments`: the `location_changed` entries in force, per slot.
+    active_location_effects: std::sync::Mutex<Vec<(EquipmentSlot, usize)>>,
 }
 
 #[derive(Clone)]
@@ -530,6 +532,7 @@ impl LivingEntity {
             current_impulse_impact_pos: AtomicCell::new(None),
             current_impulse_context_reset_grace_time: AtomicI32::new(0),
             equipment_attribute_modifier_ids: std::sync::Mutex::new(FxHashMap::default()),
+            active_location_effects: std::sync::Mutex::new(Vec::new()),
         };
         // Vanilla `LivingEntity` defines `DATA_HEALTH_ID` with default 1.0 and the constructor sets the max health,
         // so every living entity sends its health with the spawn data (the pairing packet sends non-default
@@ -960,6 +963,11 @@ impl LivingEntity {
         stack: &ItemStack,
         touched: &mut Vec<Attributes>,
     ) {
+        // the effects of the previous item are no longer in force
+        self.active_location_effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|(active_slot, _)| active_slot != slot);
         let previous = {
             let mut map = self
                 .equipment_attribute_modifier_ids
@@ -1216,7 +1224,17 @@ impl LivingEntity {
                 Some((attribute, id, effect, operation))
             })
             .collect();
-        let active = !resolved.is_empty() && {
+        let key = std::ptr::from_ref(entry) as usize;
+        let was_in_force = self
+            .active_location_effects
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|(active_slot, active_key)| active_slot == slot && *active_key == key);
+        // an attribute entry is in force while its modifiers are on the entity, any other while it is flagged
+        let active = if resolved.is_empty() {
+            was_in_force
+        } else {
             let attributes = self
                 .attributes
                 .read()
@@ -1236,6 +1254,17 @@ impl LivingEntity {
             ..Default::default()
         };
         let holds = entry.matches(&params);
+        {
+            let mut in_force = self
+                .active_location_effects
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if holds && !was_in_force {
+                in_force.push((slot.clone(), key));
+            } else if !holds && was_in_force {
+                in_force.retain(|(s, k)| s != slot || *k != key);
+            }
+        }
         if !resolved.is_empty() {
             let touched: Vec<Attributes> =
                 resolved.iter().map(|(a, _, _, _)| (*a).clone()).collect();
