@@ -1319,7 +1319,7 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
             "minecraft:hero_of_the_village" => quote! { AdvancementCondition::HeroOfTheVillage },
             "minecraft:started_riding" => quote! { AdvancementCondition::StartedRiding },
             "minecraft:effects_changed" => {
-                quote! { AdvancementCondition::EffectsChanged { effects: &[] } }
+                quote! { AdvancementCondition::EffectsChanged { effects: &[], source: None } }
             }
             "minecraft:impossible" => quote! { AdvancementCondition::Impossible },
             _ => quote! { AdvancementCondition::Empty },
@@ -1849,7 +1849,17 @@ fn generate_condition_tokens(trigger: &str, val: &serde_json::Value) -> TokenStr
                 .and_then(|v| v.as_object())
                 .map(|o| o.keys().cloned().collect())
                 .unwrap_or_default();
-            quote! { AdvancementCondition::EffectsChanged { effects: &[#(#effects),*] } }
+            let source = opt_str_tokens(
+                val.pointer("/source/predicate/minecraft:entity_type")
+                    .or_else(|| val.pointer("/source/predicate/type"))
+                    .and_then(|v| v.as_str()),
+            );
+            quote! {
+                AdvancementCondition::EffectsChanged {
+                    effects: &[#(#effects),*],
+                    source: #source,
+                }
+            }
         }
         "minecraft:spear_mobs" => {
             let cnt = val.get("count").and_then(|v| v.as_i64()).map(|v| v as i32);

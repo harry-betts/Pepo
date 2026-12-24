@@ -1607,6 +1607,8 @@ pub enum CriterionConditions {
     CrafterRecipeCrafted(String),
     EffectsChanged {
         effects: Vec<EffectRequirement>,
+        /// `Some` when the criterion has a `source`; the inner value is its entity type, if it names one.
+        source: Option<Option<String>>,
     },
     SpearMobs {
         count: Option<i32>,
@@ -2033,7 +2035,8 @@ impl From<pumpkin_data::advancement_data::AdvancementCondition> for CriterionCon
             AC::StartedRiding(p) => Self::StartedRiding(p.as_ref().map(from_entity_condition)),
             AC::SummonedEntity(e) => Self::SummonedEntity(from_entity_condition(&e)),
             AC::CrafterRecipeCrafted(r) => Self::CrafterRecipeCrafted(r.to_string()),
-            AC::EffectsChanged { effects } => Self::EffectsChanged {
+            AC::EffectsChanged { effects, source } => Self::EffectsChanged {
+                source: source.map(|s| Some(s.to_string())),
                 effects: effects
                     .iter()
                     .map(|e| EffectRequirement::id_only((*e).to_string()))
@@ -2513,6 +2516,13 @@ impl CriterionConditions {
                     .to_string(),
             ),
             "minecraft:effects_changed" => Self::EffectsChanged {
+                source: val.get("source").map(|source| {
+                    source
+                        .pointer("/predicate/minecraft:entity_type")
+                        .or_else(|| source.pointer("/predicate/type"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                }),
                 effects: val
                     .get("effects")
                     .and_then(Value::as_object)

@@ -201,7 +201,10 @@ pub enum AdvancementTrigger {
     CrafterRecipeCrafted {
         recipe_id: String,
     },
-    EffectsChanged,
+    EffectsChanged {
+        /// The entity type that gave the effect, when one did.
+        source: Option<&'static str>,
+    },
     SpearMobs {
         count: i32,
     },
@@ -1336,13 +1339,24 @@ impl Player {
                 );
             }
 
-            AdvancementTrigger::EffectsChanged => {
-                // Vanilla `EffectsChangedTrigger`: the `effects` map must all be active on the player; a criterion with
-                // only a `source` (kill_axolotl_target) needs an effect source, which a plain change never has.
+            AdvancementTrigger::EffectsChanged { source } => {
+                // Vanilla `EffectsChangedTrigger`: every listed effect must be active, and a `source` condition needs
+                // the entity that gave the effect.
                 let active = self.get_active_effects();
                 self.trigger_criterion_event("minecraft:effects_changed", |cond| match cond {
-                    CriterionConditions::EffectsChanged { effects } => {
-                        !effects.is_empty()
+                    CriterionConditions::EffectsChanged {
+                        effects,
+                        source: wanted,
+                    } => {
+                        let source_holds = wanted.as_ref().is_none_or(|wanted| {
+                            source.is_some_and(|source| {
+                                wanted
+                                    .as_ref()
+                                    .is_none_or(|w| predicate::matches_id(w, source))
+                            })
+                        });
+                        source_holds
+                            && (wanted.is_some() || !effects.is_empty())
                             && effects.iter().all(|req| {
                                 active.iter().any(|e| {
                                     predicate::matches_id(&req.id, e.effect_type.minecraft_name)

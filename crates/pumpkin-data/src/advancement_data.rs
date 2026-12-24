@@ -323,9 +323,11 @@ pub enum AdvancementCondition {
     SummonedEntity(EntityCondition),
     CrafterRecipeCrafted(&'static str),
     /// `minecraft:effects_changed`: the player must have all `effects` active (an empty list is a `source`-only
-    /// criterion, which needs an effect source and never matches a plain effect change).
+    /// criterion).
     EffectsChanged {
         effects: &'static [&'static str],
+        /// The entity type that must have given the effect (vanilla `source`).
+        source: Option<&'static str>,
     },
     SpearMobs {
         count: Option<i32>,

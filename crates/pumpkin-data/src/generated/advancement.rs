@@ -74617,7 +74617,7 @@ impl Advancement {
         criteria_definitions: &[AdvancementCriterion {
             name: "kill_axolotl_target",
             trigger: "minecraft:effects_changed",
-            conditions: AdvancementCondition::EffectsChanged { effects: &[] },
+            conditions: AdvancementCondition::EffectsChanged { effects: &[], source: Some("minecraft:axolotl") },
         }],
     };
     pub const HUSBANDRY_OBTAIN_NETHERITE_HOE: &Self = &Self {
@@ -75115,8 +75115,7 @@ impl Advancement {
         criteria_definitions: &[AdvancementCriterion {
             name: "all_effects",
             trigger: "minecraft:effects_changed",
-            conditions: AdvancementCondition::EffectsChanged {
-                effects: &[
+            conditions: AdvancementCondition::EffectsChanged { effects: &[
                     "minecraft:fire_resistance",
                     "minecraft:freezing",
                     "minecraft:infested",
@@ -75135,8 +75134,7 @@ impl Advancement {
                     "minecraft:weakness",
                     "minecraft:weaving",
                     "minecraft:wind_charged",
-                ],
-            },
+                ], source: None },
         }],
     };
     pub const STORY_IRON_TOOLS: &Self = &Self {
@@ -75479,8 +75477,7 @@ impl Advancement {
         criteria_definitions: &[AdvancementCriterion {
             name: "all_effects",
             trigger: "minecraft:effects_changed",
-            conditions: AdvancementCondition::EffectsChanged {
-                effects: &[
+            conditions: AdvancementCondition::EffectsChanged { effects: &[
                     "minecraft:absorption",
                     "minecraft:bad_omen",
                     "minecraft:blindness",
@@ -75516,8 +75513,7 @@ impl Advancement {
                     "minecraft:weaving",
                     "minecraft:wind_charged",
                     "minecraft:wither",
-                ],
-            },
+                ], source: None },
         }],
     };
     pub const STORY_DEFLECT_ARROW: &Self = &Self {

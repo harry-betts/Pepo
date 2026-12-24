@@ -266,15 +266,18 @@ impl AxolotlEntity {
             .map(|effect| effect.duration);
         // An infinite regeneration (negative duration) is left alone.
         if current.is_none_or(|duration| (0..=2399).contains(&duration)) {
-            player.add_effect(Effect {
-                effect_type: &StatusEffect::REGENERATION,
-                duration: (100 + current.unwrap_or(0)).min(2400),
-                amplifier: 0,
-                ambient: false,
-                show_particles: true,
-                show_icon: true,
-                blend: false,
-            });
+            player.living_entity.add_effect_from(
+                Effect {
+                    effect_type: &StatusEffect::REGENERATION,
+                    duration: (100 + current.unwrap_or(0)).min(2400),
+                    amplifier: 0,
+                    ambient: false,
+                    show_particles: true,
+                    show_icon: true,
+                    blend: false,
+                },
+                Some(self),
+            );
         }
         player.remove_effect(&StatusEffect::MINING_FATIGUE);
     }

@@ -1931,6 +1931,11 @@ impl LivingEntity {
     }
 
     pub fn add_effect(&self, effect: Effect) {
+        self.add_effect_from(effect, None);
+    }
+
+    /// Vanilla `LivingEntity.addEffect(effect, source)`: the source is the entity the effect came from.
+    pub fn add_effect_from(&self, effect: Effect, source: Option<&dyn EntityBase>) {
         // Vanilla `WitherBoss.addEffect` / `EnderDragon.addEffect` always refuse (splash instant effects
         // bypass `addEffect` and still apply).
         if self.entity.entity_type == &EntityType::WITHER
@@ -2009,6 +2014,35 @@ impl LivingEntity {
         {
             mob_effect.on_effect_added(self, effect.amplifier);
         }
+        self.effects_changed_advancement(source);
+    }
+
+    /// Vanilla `ServerPlayer.onEffectAdded` / `onEffectUpdated`: the `effects_changed` criteria of a player.
+    fn effects_changed_advancement(&self, source: Option<&dyn EntityBase>) {
+        use crate::entity::player::advancement::{
+            context::TriggerContext, trigger::AdvancementTrigger,
+        };
+        if self.entity.entity_type != &EntityType::PLAYER {
+            return;
+        }
+        let Some(player) = self
+            .entity
+            .world
+            .load()
+            .get_player_by_id(self.entity.entity_id)
+        else {
+            return;
+        };
+        let context = match source {
+            Some(source) => TriggerContext::default().entity_of("source", source),
+            None => TriggerContext::default().without_entity("source"),
+        };
+        player.trigger_advancement_with(
+            AdvancementTrigger::EffectsChanged {
+                source: source.map(|s| s.get_entity().entity_type.resource_name),
+            },
+            context,
+        );
     }
 
     /// Applies the side effects of an effect having been added/updated/resumed from the hidden chain:
