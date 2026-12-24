@@ -216,7 +216,8 @@ async fn execute_method(
                 for p in &to_remove {
                     if let Some(pos) = whitelist_guard.whitelist.iter().position(|e| {
                         p.id.is_some_and(|id| e.uuid == id)
-                            || p.name.as_ref().is_some_and(|name| &e.name == name)
+                            || (p.name.is_some()
+                                && (e.name == dto_name(server, p) || e.uuid == dto_uuid(server, p)))
                     }) {
                         let removed = whitelist_guard.whitelist.remove(pos);
                         server
@@ -365,7 +366,8 @@ async fn execute_method(
                 for p in &to_remove {
                     if let Some(pos) = ban_guard.banned_players.iter().position(|b| {
                         p.id.is_some_and(|id| b.uuid == id)
-                            || p.name.as_ref().is_some_and(|name| &b.name == name)
+                            || (p.name.is_some()
+                                && (b.name == dto_name(server, p) || b.uuid == dto_uuid(server, p)))
                     }) {
                         let removed = ban_guard.banned_players.remove(pos);
                         server
@@ -731,7 +733,8 @@ async fn execute_method(
                 for p in &to_remove {
                     if let Some(pos) = op_guard.ops.iter().position(|o| {
                         p.id.is_some_and(|id| o.uuid == id)
-                            || p.name.as_ref().is_some_and(|name| &o.name == name)
+                            || (p.name.is_some()
+                                && (o.name == dto_name(server, p) || o.uuid == dto_uuid(server, p)))
                     }) {
                         let removed = op_guard.ops.remove(pos);
                         let dto = OperatorDto {

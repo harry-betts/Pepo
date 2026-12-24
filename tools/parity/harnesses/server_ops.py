@@ -696,15 +696,12 @@ DOCUMENTED = {
     **{k: NAME_CASE for k in ("cmd_ban", "cmd_ban_noreason", "cmd_banlist", "cmd_banlist_players", "cmd_deop", "cmd_op",
                               "cmd_op2", "cmd_pardon", "cmd_whitelist_add", "cmd_whitelist_add2", "cmd_whitelist_list",
                               "cmd_whitelist_remove", "re_banlist", "re_whitelist_list", "file_ops.json",
-                              "file_whitelist.json", "file_banned-players.json", "msmp_allowlist_add", "msmp_bans_add",
-                              "msmp_operators_add")},
+                              "file_whitelist.json", "file_banned-players.json")},
     "cmd_setworldspawn": "D133: console text of keys renamed by lang/deprecated.json (Pumpkin renders the old text)",
     "level_dat_keys": "D133: Pumpkin writes the pre-26.x level.dat layout (Border*/Spawn*/Difficulty keys); round trip works",
     "status_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
     "status_old_protocol_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
     "status_description": "D133: Pumpkin sends the MOTD as {\"text\": ...}; vanilla as a plain string (same component)",
-    "re_sb_list": "D130: objective list order (vanilla hash-map order)",
-    "file_banned-ips.json": "D25: Pumpkin writes the default reason into the file; vanilla omits a missing reason",
 }
 
 
