@@ -1,4 +1,4 @@
 [toolchain]
-# Anything in the latest stable version of Rust is fine to use.
-channel = "stable"
-components = ["rust-analyzer", "rust-src"]
+# Pinned so that builds, lints and releases use the compiler the code was tested with.
+channel = "1.100.1"
+components = ["rust-analyzer", "rust-src", "rustfmt", "clippy"]
