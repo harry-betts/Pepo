@@ -51,6 +51,8 @@ pub struct TriggerContext {
     pub damage: Vec<(&'static str, DamageSlot)>,
     /// Entity fields the trigger has no entity for.
     pub missing: Vec<&'static str>,
+    /// Fields that hold a list of item predicates, each of which needs its own matching stack.
+    pub item_lists: Vec<(&'static str, Vec<ItemStack>)>,
     pub locations: Vec<(&'static str, LocationSlot)>,
     /// Every field the trigger's codec defines is handed over: a data pack criterion is decided by [`raw_matches`] alone.
     pub complete: bool,
@@ -105,6 +107,12 @@ impl TriggerContext {
                 tool: None,
             },
         )
+    }
+
+    #[must_use]
+    pub fn item_list(mut self, key: &'static str, stacks: Vec<ItemStack>) -> Self {
+        self.item_lists.push((key, stacks));
+        self
     }
 
     /// The trigger has no entity for `key`: a criterion that puts conditions on it cannot hold.
@@ -342,6 +350,21 @@ pub fn raw_matches(player: &Player, raw: &Value, context: Option<&TriggerContext
             && !item_predicate_matches(stack, predicate)
         {
             return false;
+        }
+    }
+    for (key, stacks) in &context.item_lists {
+        let Some(predicates) = fields.get(*key).and_then(Value::as_array) else {
+            continue;
+        };
+        let mut remaining: Vec<&ItemStack> = stacks.iter().collect();
+        for predicate in predicates {
+            let Some(found) = remaining
+                .iter()
+                .position(|stack| item_predicate_matches(stack, predicate))
+            else {
+                return false;
+            };
+            remaining.remove(found);
         }
     }
     for (key, value) in &context.numbers {

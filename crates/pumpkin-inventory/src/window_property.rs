@@ -154,4 +154,7 @@ pub trait ExperienceContainer: Send + Sync {
     /// recipe (`floor(count * xp)`, plus one when `random()` < the fractional part). `random` is the world stream
     /// (vanilla `level.random.nextFloat()`), called only for recipes with a fractional remainder.
     fn extract_experience(&self, random: &mut dyn FnMut() -> f32) -> Vec<i32>;
+
+    /// The recipes used since the last extraction (vanilla `recipesUsed`).
+    fn used_recipes(&self) -> Vec<String>;
 }

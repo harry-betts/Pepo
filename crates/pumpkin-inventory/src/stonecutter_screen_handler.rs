@@ -25,6 +25,7 @@ use pumpkin_protocol::codec::recipe::DynamicRecipe;
 use pumpkin_protocol::java::server::play::SlotActionType;
 
 pub struct StonecutterRecipeChoice {
+    pub recipe_id: String,
     pub result_id: String,
     pub count: u8,
     /// Component patch of the result template (data pack recipes).
@@ -59,7 +60,8 @@ impl StonecutterCore {
                 .iter()
                 .filter(|r| r.ingredient.match_item(item))
                 .map(|r| StonecutterRecipeChoice {
-                    result_id: r.result.id.to_string(),
+                    recipe_id: format!("minecraft:{}", r.id),
+                        result_id: r.result.id.to_string(),
                     count: r.result.count,
                     patch: pumpkin_protocol::codec::recipe::StaticComponents(r.result.components),
                 })
@@ -72,6 +74,7 @@ impl StonecutterCore {
                 entries.push((
                     ("minecraft", r.id),
                     StonecutterRecipeChoice {
+                        recipe_id: format!("minecraft:{}", r.id),
                         result_id: r.result.id.to_string(),
                         count: r.result.count,
                         patch: pumpkin_protocol::codec::recipe::StaticComponents(
@@ -88,6 +91,7 @@ impl StonecutterCore {
                 entries.push((
                     split_recipe_id(&r.recipe_id),
                     StonecutterRecipeChoice {
+                        recipe_id: r.recipe_id.clone(),
                         result_id: r.result.item_id.clone(),
                         count: r.result.count,
                         patch: r.result.patch,
@@ -197,6 +201,17 @@ impl StonecutterCore {
             crafted_id as i32,
             stack.item_count as i32,
         );
+        let recipe_id = usize::try_from(self.selected.load(Ordering::Relaxed))
+            .ok()
+            .and_then(|i| {
+                self.visible
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .get(i)
+                    .map(|choice| choice.recipe_id.clone())
+            });
+        let ingredients = [self.input_inventory.get_stack(0)];
+        player.on_recipe_crafted(stack, recipe_id.as_deref(), &ingredients);
         let removed = self.input_inventory.remove_stack_specific(0, 1);
         self.slots_changed();
         if !removed.is_empty() {

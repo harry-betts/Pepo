@@ -20,6 +20,9 @@ pub trait CookingBlockEntityBase:
     /// Uses the result item ID as the recipe identifier
     fn add_recipe_used(&self, recipe: &CookingRecipe);
     /// Vanilla `getRecipesToAwardAndPopExperience`: one amount per used recipe, the map is cleared
+    /// The ids of the recipes used since the last extraction.
+    fn used_recipe_ids(&self) -> Vec<String>;
+
     fn extract_experience_from_recipes(&self, random: &mut dyn FnMut() -> f32) -> Vec<i32>;
 
     fn get_input_item(&self) -> ItemStack;
@@ -150,6 +153,15 @@ macro_rules! impl_cooking_block_entity_base {
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 *recipes.entry(recipe_id).or_insert(0) += 1;
+            }
+
+            fn used_recipe_ids(&self) -> Vec<String> {
+                self.recipes_used
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .keys()
+                    .cloned()
+                    .collect()
             }
 
             fn extract_experience_from_recipes(&self, random: &mut dyn FnMut() -> f32) -> Vec<i32> {
@@ -296,6 +308,10 @@ macro_rules! impl_experience_container_for_cooking {
         {
             fn extract_experience(&self, random: &mut dyn FnMut() -> f32) -> Vec<i32> {
                 self.extract_experience_from_recipes(random)
+            }
+
+            fn used_recipes(&self) -> Vec<String> {
+                self.used_recipe_ids()
             }
         }
     };

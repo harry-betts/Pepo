@@ -1483,7 +1483,11 @@ impl Slot for ResultSlot {
                 stack.item_count as i32
             },
         );
-        player.on_recipe_crafted(stack, recipe_id.as_deref());
+        let ingredients: Vec<ItemStack> = (0..self.inventory.size())
+            .map(|i| self.inventory.get_stack(i))
+            .filter(|s| !s.is_empty())
+            .collect();
+        player.on_recipe_crafted(stack, recipe_id.as_deref(), &ingredients);
         for i in 0..self.inventory.size() {
             if self.inventory.get_stack(i).is_empty() {
                 continue;

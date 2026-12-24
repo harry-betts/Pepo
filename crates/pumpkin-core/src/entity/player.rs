@@ -10961,14 +10961,17 @@ impl InventoryPlayer for Player {
         &self,
         _item: &pumpkin_data::item_stack::ItemStack,
         recipe_id: Option<&str>,
+        ingredients: &[pumpkin_data::item_stack::ItemStack],
     ) {
         // Vanilla `RecipeCraftingHolder.awardUsedRecipes`: only with a used recipe; the recipe_crafted
         // trigger first, then the unlock unless the recipe `isSpecial()`.
         if let Some(recipe_id) = recipe_id {
-            self.trigger_advancement(
+            self.trigger_advancement_with(
                 crate::entity::player::advancement::trigger::AdvancementTrigger::RecipeCrafted {
                     recipe_id: recipe_id.to_string(),
                 },
+                crate::entity::player::advancement::context::TriggerContext::default()
+                    .item_list("ingredients", ingredients.to_vec()),
             );
             if !crate::command::commands::recipe::is_special_recipe(recipe_id) {
                 self.award_recipes([recipe_id]);

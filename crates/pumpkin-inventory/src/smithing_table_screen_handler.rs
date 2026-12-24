@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::sync::Mutex;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
@@ -28,6 +29,8 @@ pub struct SmithingTableScreenHandler {
     pub recipe_provider: Option<Arc<dyn RecipeProvider>>,
     /// `hasRecipeError` data slot: all three inputs are filled but no recipe produced a result.
     pub has_recipe_error: AtomicBool,
+    /// The recipe behind the current result (vanilla `ResultContainer.recipeUsed`).
+    recipe_used: Arc<Mutex<Option<String>>>,
 }
 
 /// A smithing recipe that matched the three inputs.
@@ -139,6 +142,7 @@ impl SmithingTableScreenHandler {
             output_inventory,
             recipe_provider,
             has_recipe_error: AtomicBool::new(false),
+            recipe_used: Arc::new(Mutex::new(None)),
         };
 
         for (index, kind) in [
@@ -161,6 +165,7 @@ impl SmithingTableScreenHandler {
             handler.output_inventory.clone(),
             handler.input_inventory.clone(),
             0,
+            handler.recipe_used.clone(),
         )));
 
         let player_inventory: Arc<dyn Inventory> = player_inventory.clone();
@@ -258,7 +263,14 @@ impl SmithingTableScreenHandler {
                 _ => {}
             }
         }
-        best.map(|(_, m)| m)
+        best.map(|((namespace, path), m)| {
+            *self
+                .recipe_used
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some(format!("{namespace}:{path}"));
+            m
+        })
     }
 
     /// `SmithingMenu.canMoveIntoInputSlots`.
@@ -443,6 +455,7 @@ pub struct SmithingOutputSlot {
     pub input_inventory: Arc<dyn Inventory>,
     pub index: usize,
     pub id: AtomicU8,
+    recipe_used: Arc<Mutex<Option<String>>>,
 }
 
 impl SmithingOutputSlot {
@@ -450,12 +463,14 @@ impl SmithingOutputSlot {
         inventory: Arc<dyn Inventory>,
         input_inventory: Arc<dyn Inventory>,
         index: usize,
+        recipe_used: Arc<Mutex<Option<String>>>,
     ) -> Self {
         Self {
             inventory,
             input_inventory,
             index,
             id: AtomicU8::new(0),
+            recipe_used,
         }
     }
 }
@@ -490,6 +505,16 @@ impl Slot for SmithingOutputSlot {
             crafted_id as i32,
             stack.item_count as i32,
         );
+        let ingredients: Vec<ItemStack> = (0..3)
+            .map(|i| self.input_inventory.get_stack(i))
+            .filter(|s| !s.is_empty())
+            .collect();
+        let recipe_id = self
+            .recipe_used
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        player.on_recipe_crafted(stack, recipe_id.as_deref(), &ingredients);
         self.input_inventory.remove_stack_specific(0, 1);
         self.input_inventory.remove_stack_specific(1, 1);
         self.input_inventory.remove_stack_specific(2, 1);

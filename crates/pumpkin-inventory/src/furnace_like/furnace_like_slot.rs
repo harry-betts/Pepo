@@ -148,6 +148,10 @@ impl Slot for FurnaceOutputSlot {
             stack.item.id as i32,
             stack.item_count as i32,
         );
+        // vanilla `awardUsedRecipesAndPopExperience`: each used recipe counts as crafted, without ingredients
+        for recipe_id in self.experience_container.used_recipes() {
+            player.on_recipe_crafted(stack, Some(&recipe_id), &[]);
+        }
         // Extract accumulated experience and award to player
         // vanilla pops one orb group per used recipe at the player's position
         for experience in self
