@@ -12,8 +12,7 @@ use crate::entity::player::Player;
 use crate::server::Server;
 
 const CARGO_PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
-const GITHUB_LATEST_RELEASE_URL: &str =
-    "https://api.github.com/repos/hdbz1/Pepo/releases/latest";
+const GITHUB_LATEST_RELEASE_URL: &str = "https://api.github.com/repos/hdbz1/Pepo/releases/latest";
 
 /// Metadata for a GitHub release returned by the GitHub REST API.
 #[derive(Deserialize, Debug, Clone, PartialEq, Eq)]

@@ -321,7 +321,6 @@ impl From<ReadingError> for PacketDecodeError {
     }
 }
 
-
 /// Vanilla's component codec writes a text without style or children as a bare JSON string.
 fn serialize_description<S: serde::Serializer>(
     description: &TextComponent,

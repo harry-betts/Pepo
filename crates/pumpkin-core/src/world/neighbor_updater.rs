@@ -210,9 +210,12 @@ fn submit(world: &Arc<World>, updates: impl Iterator<Item = UpdateKind>) {
     }
 
     // vanilla `max-chained-neighbor-updates`: negative means no limit
-    let limit = world.server.upgrade().map_or(MAX_CHAINED_UPDATES, |server| {
-        usize::try_from(server.basic_config.max_chained_neighbor_updates).unwrap_or(usize::MAX)
-    });
+    let limit = world
+        .server
+        .upgrade()
+        .map_or(MAX_CHAINED_UPDATES, |server| {
+            usize::try_from(server.basic_config.max_chained_neighbor_updates).unwrap_or(usize::MAX)
+        });
     let mut stack = UpdateStack::new(limit);
     stack.stage(world, updates);
     stack.promote_staged();

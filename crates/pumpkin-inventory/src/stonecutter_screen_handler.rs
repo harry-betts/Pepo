@@ -61,7 +61,7 @@ impl StonecutterCore {
                 .filter(|r| r.ingredient.match_item(item))
                 .map(|r| StonecutterRecipeChoice {
                     recipe_id: format!("minecraft:{}", r.id),
-                        result_id: r.result.id.to_string(),
+                    result_id: r.result.id.to_string(),
                     count: r.result.count,
                     patch: pumpkin_protocol::codec::recipe::StaticComponents(r.result.components),
                 })

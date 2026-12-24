@@ -517,7 +517,10 @@ impl TrackedEntity {
         let dz = player_pos.z - entity_pos.z;
         let dist_sq = dx.mul_add(dx, dz * dz);
 
-        let scaled = effective_range.saturating_mul(16).saturating_mul(self.range_percentage) / 100;
+        let scaled = effective_range
+            .saturating_mul(16)
+            .saturating_mul(self.range_percentage)
+            / 100;
         let visible_range_blocks = f64::from((scaled as i32).min(player_vd * 16));
         let range_sq = visible_range_blocks * visible_range_blocks;
 

@@ -2537,8 +2537,10 @@ impl LivingEntity {
                 reason = "the helper sits next to its only use"
             )]
             const EPS: f64 = 9.999_999_747_378_752e-6;
-            let within =
-                bb.min.x >= min_x && bb.max.x - EPS < max_x && bb.min.z >= min_z && bb.max.z - EPS < max_z;
+            let within = bb.min.x >= min_x
+                && bb.max.x - EPS < max_x
+                && bb.min.z >= min_z
+                && bb.max.z - EPS < max_z;
             let pos = self.entity.pos.load();
             let distance = (pos.x - min_x)
                 .min(max_x - pos.x)

@@ -1,6 +1,6 @@
 use std::any::Any;
-use std::sync::Mutex;
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::crafting::recipe_provider::{

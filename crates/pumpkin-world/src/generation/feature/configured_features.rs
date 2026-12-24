@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    sync::LazyLock,
-};
+use std::{collections::HashMap, sync::LazyLock};
 
 use pumpkin_util::{math::position::BlockPos, random::RandomGenerator};
 

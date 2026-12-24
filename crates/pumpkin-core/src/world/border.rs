@@ -232,7 +232,8 @@ impl Worldborder {
     #[must_use]
     pub fn collision_shape_contains(&self, bounding_box: &BoundingBox) -> bool {
         let (min_x, max_x, min_z, max_z) = self.edges();
-        let (min_x, max_x, min_z, max_z) = (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
+        let (min_x, max_x, min_z, max_z) =
+            (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
         bounding_box.min.x >= min_x
             && bounding_box.max.x <= max_x
             && bounding_box.min.z >= min_z
@@ -245,7 +246,8 @@ impl Worldborder {
     pub fn collision_boxes(&self) -> [BoundingBox; 4] {
         const FAR: f64 = 1.0e9;
         let (min_x, max_x, min_z, max_z) = self.edges();
-        let (min_x, max_x, min_z, max_z) = (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
+        let (min_x, max_x, min_z, max_z) =
+            (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
         let slab = |x0: f64, z0: f64, x1: f64, z1: f64| {
             BoundingBox::new(Vector3::new(x0, -FAR, z0), Vector3::new(x1, FAR, z1))
         };

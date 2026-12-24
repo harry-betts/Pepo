@@ -1665,7 +1665,9 @@ impl Server {
     /// Vanilla `ServerFunctionManager.getGameLoopSender`: the server's source, limited to
     /// `function-permission-level`.
     #[must_use]
-    pub fn function_source(self: &Arc<Self>) -> crate::command::context::command_source::CommandSource {
+    pub fn function_source(
+        self: &Arc<Self>,
+    ) -> crate::command::context::command_source::CommandSource {
         let mut source = crate::command::CommandSender::Console.into_source(self);
         source.permission_cap = Some(self.basic_config.function_permission_level);
         source

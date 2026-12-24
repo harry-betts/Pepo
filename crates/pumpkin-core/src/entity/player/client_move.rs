@@ -476,7 +476,8 @@ impl Player {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let (min_x, max_x, min_z, max_z) = border.edges_of(border.current_diameter(now));
-        let (min_x, max_x, min_z, max_z) = (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
+        let (min_x, max_x, min_z, max_z) =
+            (min_x.floor(), max_x.ceil(), min_z.floor(), max_z.ceil());
         let past = |pos: Vector3<f64>| {
             (min_x - (pos.x - half_width))
                 .max(pos.x + half_width - max_x)

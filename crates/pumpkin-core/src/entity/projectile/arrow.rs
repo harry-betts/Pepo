@@ -25,10 +25,7 @@ use pumpkin_util::math::vector3::Vector3;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 /// A victim of an arrow: its type name and, while the world still lists it, the entity for `killed_by_arrow` conditions.
-pub type KilledVictim = (
-    &'static str,
-    Option<Arc<dyn crate::entity::EntityBase>>,
-);
+pub type KilledVictim = (&'static str, Option<Arc<dyn crate::entity::EntityBase>>);
 
 /// Represents the pickup rules for arrows
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -227,8 +224,8 @@ impl ArrowEntity {
         };
         if let Some(player) = self.owner.get_player(world) {
             let weapon = self.get_weapon_item();
-            let mut context = crate::entity::player::advancement::context::TriggerContext::default()
-                .entities(
+            let mut context =
+                crate::entity::player::advancement::context::TriggerContext::default().entities(
                     "victims",
                     victims.iter().filter_map(|(_, e)| e.clone()).collect(),
                 );
