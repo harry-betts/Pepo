@@ -234,6 +234,7 @@ DOCUMENTED = {
     "raw_status_double_request": "D154: a second status request is answered/ignored by Pumpkin, vanilla closes the connection",
     "raw_login_truncated": "D154: Pumpkin sends a login disconnect before closing on a malformed login packet, vanilla closes silently",
     "raw_login_twice": "D154: Pumpkin sends a login disconnect for a duplicate login start, vanilla closes silently",
+    "raw_login_name_empty": "D269: Pepo refuses an empty name, vanilla logs it in; no client sends one",
 }
 
 

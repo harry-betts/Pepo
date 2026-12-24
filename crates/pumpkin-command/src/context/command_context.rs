@@ -90,6 +90,20 @@ pub struct CommandContext<'a, S: CommandSource = DummySource> {
     pub command: Option<Command<S>>,
 }
 
+impl<S: CommandSource> Drop for CommandContext<'_, S> {
+    /// Drops the chain of children in a loop, as far as this context is the
+    /// last owner of them. Left to themselves they would be dropped one
+    /// inside the other, a level of stack for each.
+    fn drop(&mut self) {
+        let mut next = self.child.take();
+        while let Some(child) = next {
+            next = Arc::try_unwrap(child)
+                .ok()
+                .and_then(|mut child| child.child.take());
+        }
+    }
+}
+
 impl<S: CommandSource> std::ops::Deref for CommandContext<'_, S> {
     type Target = S;
 
@@ -462,19 +476,42 @@ impl<'a, S: CommandSource> CommandContextBuilder<'a, S> {
 
     /// Builds the required [`CommandContext`], consuming itself in the process.
     #[must_use]
-    pub fn build(self, input: &str) -> CommandContext<'a, S> {
+    pub fn build(mut self, input: &str) -> CommandContext<'a, S> {
+        // The children are built from the last one up in a loop, so a long
+        // chain of them takes no more stack than a short one.
+        let mut chain = Vec::new();
+        let mut next = self.child.take();
+        while let Some(mut builder) = next {
+            next = builder.child.take();
+            chain.push(builder);
+        }
+        let mut child = None;
+        for mut builder in chain.into_iter().rev() {
+            child = Some(Arc::new(builder.build_with_child(input, child)));
+        }
+        self.build_with_child(input, child)
+    }
+
+    /// Builds the context of this builder alone, with an already built child.
+    /// The builder is left without its arguments, nodes and command.
+    fn build_with_child(
+        &mut self,
+        input: &str,
+        child: Option<Arc<CommandContext<'a, S>>>,
+    ) -> CommandContext<'a, S> {
+        let dispatcher = self.dispatcher;
         CommandContext {
-            source: self.source,
+            source: self.source.clone(),
             input: input.to_string(),
-            arguments: self.arguments,
-            tree: &self.dispatcher.tree,
+            arguments: std::mem::take(&mut self.arguments),
+            tree: &dispatcher.tree,
             root: self.root,
-            nodes: self.nodes,
+            nodes: std::mem::take(&mut self.nodes),
             range: self.range,
-            child: self.child.map(|child| Arc::new(child.build(input))),
-            modifier: self.modifier,
+            child,
+            modifier: std::mem::replace(&mut self.modifier, RedirectModifier::KeepSource),
             forks: self.forks,
-            command: self.command,
+            command: self.command.take(),
         }
     }
 
@@ -551,42 +588,57 @@ impl<'a, S: CommandSource> CommandContextBuilder<'a, S> {
     /// Panics if the node couldn't be found before the cursor.
     #[must_use]
     pub fn find_suggestion_context(&self, cursor: usize) -> SuggestionContext {
-        assert!(
-            self.range.start <= cursor,
-            "Could not find node before cursor"
-        );
-        if self.range.end < cursor {
-            self.child.as_ref().map_or_else(
-                || {
-                    self.nodes.last().as_ref().map_or_else(
-                        || SuggestionContext {
-                            parent: self.root,
-                            starting_position: self.range.start,
-                        },
-                        |last_node| SuggestionContext {
-                            parent: last_node.node,
-                            starting_position: last_node.range.end + 1,
-                        },
-                    )
-                },
-                |child| child.find_suggestion_context(cursor),
-            )
-        } else {
-            let mut previous = self.root;
-            for node in &self.nodes {
-                let node_range = node.range;
-                if (node_range.start..=node_range.end).contains(&cursor) {
-                    return SuggestionContext {
-                        parent: previous,
-                        starting_position: node_range.start,
-                    };
-                }
-                previous = node.node;
+        // The context that holds the cursor is looked for child by child in
+        // a loop, so a long chain takes no more stack than a short one.
+        let mut current = self;
+        loop {
+            assert!(
+                current.range.start <= cursor,
+                "Could not find node before cursor"
+            );
+            if current.range.end >= cursor {
+                break;
             }
-            SuggestionContext {
-                parent: previous,
-                starting_position: self.range.start,
+            let Some(child) = &current.child else {
+                return current.nodes.last().map_or_else(
+                    || SuggestionContext {
+                        parent: current.root,
+                        starting_position: current.range.start,
+                    },
+                    |last_node| SuggestionContext {
+                        parent: last_node.node,
+                        starting_position: last_node.range.end + 1,
+                    },
+                );
+            };
+            current = child;
+        }
+
+        let mut previous = current.root;
+        for node in &current.nodes {
+            let node_range = node.range;
+            if (node_range.start..=node_range.end).contains(&cursor) {
+                return SuggestionContext {
+                    parent: previous,
+                    starting_position: node_range.start,
+                };
             }
+            previous = node.node;
+        }
+        SuggestionContext {
+            parent: previous,
+            starting_position: current.range.start,
+        }
+    }
+}
+
+impl<S: CommandSource> Drop for CommandContextBuilder<'_, S> {
+    /// Drops the chain of children in a loop. Left to themselves they would
+    /// be dropped one inside the other, a level of stack for each.
+    fn drop(&mut self) {
+        let mut next = self.child.take();
+        while let Some(mut child) = next {
+            next = child.child.take();
         }
     }
 }

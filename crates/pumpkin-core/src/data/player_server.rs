@@ -6,12 +6,43 @@ use crossbeam::atomic::AtomicCell;
 use pumpkin_inventory::screen_handler::ScreenHandler;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_world::data::player_data::{PlayerDataError, PlayerDataStorage};
-use std::sync::Arc;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     time::{Duration, Instant},
 };
 use tracing::{debug, error};
+
+/// Keeps a snapshot from being written over a newer one of the same player.
+#[derive(Default)]
+struct SaveOrder {
+    next: AtomicU64,
+    written: Mutex<HashMap<uuid::Uuid, u64>>,
+}
+
+impl SaveOrder {
+    /// To be taken when the snapshot is.
+    fn stamp(&self) -> u64 {
+        self.next.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Runs `write` unless a later snapshot of `uuid` was written already. Writes take turns.
+    fn write<T>(&self, uuid: uuid::Uuid, stamp: u64, write: impl FnOnce() -> T) -> Option<T> {
+        let mut written = self
+            .written
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if written.get(&uuid).is_some_and(|last| *last > stamp) {
+            return None;
+        }
+        written.insert(uuid, stamp);
+        Some(write())
+    }
+}
 
 /// Helper for managing player data in the server context.
 ///
@@ -25,6 +56,7 @@ pub struct ServerPlayerData {
     leaving: std::sync::Mutex<std::collections::HashSet<uuid::Uuid>>,
     /// `players/stats`, one vanilla `ServerStatsCounter` JSON file per player.
     stats_dir: PathBuf,
+    save_order: Arc<SaveOrder>,
 }
 
 impl ServerPlayerData {
@@ -40,6 +72,7 @@ impl ServerPlayerData {
             save_interval,
             last_save: AtomicCell::new(Instant::now()),
             leaving: std::sync::Mutex::new(std::collections::HashSet::new()),
+            save_order: Arc::default(),
         }
     }
 
@@ -52,8 +85,11 @@ impl ServerPlayerData {
     }
 
     fn write_stats_file(dir: &std::path::Path, uuid: &uuid::Uuid, json: &str) {
+        // written beside the file and renamed over it, so a save that stops half way leaves the file before it
+        let temporary = dir.join(format!("{uuid}.json_tmp"));
         if let Err(e) = std::fs::create_dir_all(dir)
-            .and_then(|()| std::fs::write(dir.join(format!("{uuid}.json")), json))
+            .and_then(|()| std::fs::write(&temporary, json))
+            .and_then(|()| std::fs::rename(&temporary, dir.join(format!("{uuid}.json"))))
         {
             error!("Failed to save statistics for {uuid}: {e}");
         }
@@ -94,17 +130,20 @@ impl ServerPlayerData {
             .on_closed(player.as_ref());
         player.on_handled_screen_closed();
 
+        let uuid = player.gameprofile.id;
         let mut nbt = NbtCompound::new();
+        let stamp = self.save_order.stamp();
         player.write_nbt(&mut nbt);
 
-        if self.storage.is_save_enabled() {
-            Self::write_stats_file(
-                &self.stats_dir,
-                &player.gameprofile.id,
-                &Self::stats_json(player),
-            );
-        }
-        let result = self.storage.save_player_data(&player.gameprofile.id, nbt);
+        let result = self
+            .save_order
+            .write(uuid, stamp, || {
+                if self.storage.is_save_enabled() {
+                    Self::write_stats_file(&self.stats_dir, &uuid, &Self::stats_json(player));
+                }
+                self.storage.save_player_data(&uuid, nbt)
+            })
+            .unwrap_or(Ok(()));
         self.leaving
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -131,8 +170,9 @@ impl ServerPlayerData {
             for world in server.worlds.load().iter() {
                 for player in world.players.load().iter() {
                     let mut nbt = NbtCompound::new();
+                    let stamp = self.save_order.stamp();
                     player.write_nbt(&mut nbt);
-                    snapshots.push((player.gameprofile.id, nbt, Self::stats_json(player)));
+                    snapshots.push((player.gameprofile.id, stamp, nbt, Self::stats_json(player)));
                 }
             }
 
@@ -142,14 +182,17 @@ impl ServerPlayerData {
 
             let storage = self.storage.clone();
             let stats_dir = self.stats_dir.clone();
+            let save_order = self.save_order.clone();
             // The tick runs on a simulation thread with no Tokio context, so use the
             // server's runtime handle instead of `tokio::task::spawn_blocking`.
             server.runtime.spawn_blocking(move || {
-                for (uuid, nbt, stats) in snapshots {
-                    Self::write_stats_file(&stats_dir, &uuid, &stats);
-                    if let Err(e) = storage.save_player_data(&uuid, nbt) {
-                        error!("Failed to save player data for {uuid}: {e}");
-                    }
+                for (uuid, stamp, nbt, stats) in snapshots {
+                    save_order.write(uuid, stamp, || {
+                        Self::write_stats_file(&stats_dir, &uuid, &stats);
+                        if let Err(e) = storage.save_player_data(&uuid, nbt) {
+                            error!("Failed to save player data for {uuid}: {e}");
+                        }
+                    });
                 }
                 debug!("Periodic player data save completed");
             });
@@ -175,18 +218,10 @@ impl ServerPlayerData {
         Ok(())
     }
 
-    /// Loads player data and applies it to a player.
+    /// Loads the saved data of a player. `Ok(None)` is a player without saved data, who starts with new data.
     ///
-    /// This function loads a player's data and applies it to their Player instance.
-    /// For new players, it creates default data without errors.
-    ///
-    /// # Arguments
-    ///
-    /// * `player` - The player to load data for and apply to.
-    ///
-    /// # Returns
-    ///
-    /// A Result indicating success or the error that occurred.
+    /// An error means the player has data that could not be loaded. The caller must not let the player in: a new
+    /// player in its place would be saved over that data.
     pub fn load_data(&self, uuid: &uuid::Uuid) -> Result<Option<NbtCompound>, PlayerDataError> {
         let result = self.storage.load_player_data(uuid);
 
@@ -201,15 +236,8 @@ impl ServerPlayerData {
                 Ok(Some(data))
             }
             Err(e) => {
-                if self.storage.is_save_enabled() {
-                    // Only log as error if player data saving is enabled
-                    error!("Error loading player data for {uuid}: {e}");
-                } else {
-                    // Otherwise just log as info since it's expected
-                    debug!("Not loading player data for {uuid} (saving disabled)");
-                }
-                // Continue with default data even if there's an error
-                Ok(None)
+                error!("Error loading player data for {uuid}: {e}");
+                Err(e)
             }
         }
     }
@@ -242,23 +270,38 @@ impl ServerPlayerData {
 
         let uuid = player.gameprofile.id;
         let mut nbt = NbtCompound::new();
+        let stamp = self.save_order.stamp();
         player.write_nbt(&mut nbt);
 
-        Self::write_stats_file(&self.stats_dir, &uuid, &Self::stats_json(player));
-        self.storage.save_player_data(&uuid, nbt)?;
-        Ok(())
+        self.save_order
+            .write(uuid, stamp, || {
+                Self::write_stats_file(&self.stats_dir, &uuid, &Self::stats_json(player));
+                self.storage.save_player_data(&uuid, nbt)
+            })
+            .unwrap_or(Ok(()))
     }
 }
 
 #[cfg(test)]
 mod test {
-    use crate::data::player_server::ServerPlayerData;
+    use crate::data::player_server::{SaveOrder, ServerPlayerData};
     use pumpkin_nbt::compound::NbtCompound;
     use pumpkin_world::data::player_data::PlayerDataStorage;
     use std::time::Duration;
     use std::time::Instant;
     use tempfile::tempdir;
     use uuid::Uuid;
+
+    #[test]
+    fn an_older_snapshot_is_not_written_over_a_newer_one() {
+        let order = SaveOrder::default();
+        let uuid = Uuid::new_v4();
+        let (periodic, leaving) = (order.stamp(), order.stamp());
+
+        assert_eq!(order.write(uuid, leaving, || ()), Some(()));
+        assert_eq!(order.write(uuid, periodic, || ()), None);
+        assert_eq!(order.write(uuid, order.stamp(), || ()), Some(()));
+    }
 
     #[tokio::test]
     async fn player_data_storage_new() {
@@ -384,5 +427,21 @@ mod test {
         assert!(success);
         assert_eq!(loaded_data.get_string("name").unwrap(), "TestPlayer");
         assert_eq!(loaded_data.get_int("level").unwrap(), 42);
+    }
+
+    #[test]
+    fn saved_data_that_cannot_be_read_is_an_error_not_a_new_player() {
+        let temp_dir = tempdir().unwrap();
+        let data_dir = temp_dir.path().join("data");
+        let players = ServerPlayerData::new(data_dir.clone(), Duration::from_secs(60), true);
+        let uuid = Uuid::new_v4();
+        assert!(matches!(players.load_data(&uuid), Ok(None)));
+
+        std::fs::write(data_dir.join(format!("{uuid}.dat")), b"not a player").unwrap();
+        assert!(players.load_data(&uuid).is_err());
+        assert_eq!(
+            std::fs::read(data_dir.join(format!("{uuid}.dat"))).unwrap(),
+            b"not a player"
+        );
     }
 }

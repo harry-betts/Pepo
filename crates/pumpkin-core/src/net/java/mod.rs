@@ -266,6 +266,12 @@ impl JavaClient {
             return;
         };
 
+        let max_queued_bytes = server
+            .advanced_config
+            .networking
+            .java
+            .packet_limiter
+            .max_queued_bytes;
         let keep_alive_time = server.advanced_config.networking.java.keep_alive_time;
         let mut keep_alive_interval =
             tokio::time::interval(std::time::Duration::from_secs(keep_alive_time.max(1)));
@@ -379,7 +385,23 @@ impl JavaClient {
                         break;
                     }
 
-                    player.inbound_packets.push(packet);
+                    if !player.queue_inbound_packet(packet, max_queued_bytes) {
+                        warn!(
+                            "Client {} ({}) has more than {} bytes of packets waiting to be handled",
+                            self.id, self.gameprofile.name, max_queued_bytes
+                        );
+                        self.kick(TextComponent::text(
+                            server
+                                .advanced_config
+                                .networking
+                                .java
+                                .packet_limiter
+                                .kick_message
+                                .clone(),
+                        ))
+                        .await;
+                        break;
+                    }
                 }
             }
         }

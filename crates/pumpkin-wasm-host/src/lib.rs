@@ -4,7 +4,7 @@
 // Not warn event sending macros
 #![allow(unused_labels, deprecated)]
 
-use std::{any::Any, path::Path, sync::Arc};
+use std::{any::Any, path::Path, sync::Arc, time::Duration};
 
 use pumpkin_core::server::Server;
 use pumpkin_wasm_host_common::{
@@ -39,6 +39,9 @@ impl Plugin for WasmPluginHandle {
 
     fn on_unload(&self, context: Arc<Context>) -> PluginFuture<'_, Result<(), String>> {
         Box::pin(async move {
+            // Done first and on its own: a plugin whose store has failed cannot run its
+            // unload code, and its scheduled tasks must still stop.
+            self.0.task_scheduler.disable_plugin(&self.0);
             runtime::on_unload(&self.0, context)
                 .await
                 .map_err(|err| err.to_string())
@@ -62,15 +65,26 @@ impl Plugin for WasmPluginHandle {
     }
 }
 
+/// Memory a plugin may use during start-up when no plugin memory limit is configured.
+const DEFAULT_START_UP_MEMORY_MB: u64 = 1024;
+
 pub struct WasmPluginLoader {
     verify_signatures: bool,
+    /// Hex-encoded Ed25519 public keys whose signatures the server accepts.
+    trusted_keys: Vec<String>,
+    /// How long one call into a plugin may run; `None` for no limit.
+    max_call_time: Option<Duration>,
+    /// The most megabytes one linear memory of a plugin may grow to before it is approved.
+    start_up_memory_mb: u64,
     legacy_sync_reentry: LegacySyncReentry,
     task_scheduler: Arc<TaskScheduler>,
 }
 
 impl WasmPluginLoader {
+    /// `trusted_keys` holds the hex-encoded Ed25519 public keys a plugin signature is checked
+    /// against. A plugin signed with any other key counts as unsigned.
     #[must_use]
-    pub fn new(verify_signatures: bool) -> Self {
+    pub fn new(verify_signatures: bool, trusted_keys: Vec<String>) -> Self {
         if !verify_signatures {
             warn!(
                 "Plugin signature verification is disabled. Only do this if you fully trust your plugins and their sources, because unsigned or tampered WASM plugins will be loaded without verification."
@@ -78,9 +92,29 @@ impl WasmPluginLoader {
         }
         Self {
             verify_signatures,
+            trusted_keys,
+            max_call_time: None,
+            start_up_memory_mb: DEFAULT_START_UP_MEMORY_MB,
             legacy_sync_reentry: LegacySyncReentry::new(),
             task_scheduler: Arc::new(TaskScheduler::new()),
         }
+    }
+
+    /// Sets the memory a plugin may use while it is instantiated and asked for its metadata,
+    /// which happens before the server knows the plugin's name and its own memory limit.
+    /// Pass the largest configured plugin memory limit; `None` keeps the default.
+    #[must_use]
+    pub fn with_start_up_memory_mb(mut self, megabytes: Option<u64>) -> Self {
+        self.start_up_memory_mb = megabytes.unwrap_or(DEFAULT_START_UP_MEMORY_MB);
+        self
+    }
+
+    /// Limits how long one call into a plugin may run. A plugin whose call runs longer is
+    /// stopped and unloaded. Zero means no limit.
+    #[must_use]
+    pub fn with_max_call_time(mut self, max_call_time: Duration) -> Self {
+        self.max_call_time = (!max_call_time.is_zero()).then_some(max_call_time);
+        self
     }
 }
 
@@ -95,10 +129,14 @@ impl PluginLoader for WasmPluginLoader {
                 self.legacy_sync_reentry.clone(),
                 Arc::clone(&self.task_scheduler),
                 spawner,
+                self.max_call_time,
+                usize::try_from(self.start_up_memory_mb)
+                    .unwrap_or(usize::MAX)
+                    .saturating_mul(1024 * 1024),
             )
             .map_err(|error| LoaderError::WasmInitializationError(Box::new(error)))?;
             let (plugin, metadata) = runtime
-                .init_plugin(&path, self.verify_signatures)
+                .init_plugin(&path, self.verify_signatures, &self.trusted_keys)
                 .await
                 .map_err(|error| LoaderError::WasmInitializationError(Box::new(error)))?;
 
@@ -131,7 +169,7 @@ impl PluginLoader for WasmPluginLoader {
 
     fn is_signed(&self, path: &Path) -> bool {
         let wasm_bytes = std::fs::read(path).unwrap_or_default();
-        is_wasm_signed(&wasm_bytes)
+        is_wasm_signed(&wasm_bytes, &self.trusted_keys)
     }
 
     fn on_tick(&self, server: &Arc<Server>) {

@@ -30,7 +30,6 @@ pub use json::{upgrade_advancements_json, upgrade_stats_json};
 pub use world::upgrade_world_folder;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
 use tracing::{error, warn};
@@ -43,30 +42,10 @@ pub const MINIMUM_DATA_VERSION: i32 = 2860;
 
 static OLD_DATA_WARNED: AtomicBool = AtomicBool::new(false);
 
-static STOP_HANDLER: OnceLock<fn()> = OnceLock::new();
-static ANY_REFUSED: AtomicBool = AtomicBool::new(false);
-static REFUSED_CHUNKS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
-
-/// The server's clean shutdown, called when a chunk is refused.
-pub fn set_stop_handler(stop: fn()) {
-    let _ = STOP_HANDLER.set(stop);
-}
-
-/// `true` for a chunk that was refused while loading: whatever stands in for it in memory must not be written.
-#[must_use]
-pub fn is_refused(x: i32, z: i32) -> bool {
-    ANY_REFUSED.load(Ordering::Acquire)
-        && REFUSED_CHUNKS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .contains(&(x, z))
-}
-
 /// [`check_data_version`] for a chunk that is loaded while the server runs.
 ///
 /// Data of an unsupported version must stay
-/// untouched, but the rest of the session has to be saved: the chunk is marked as not writable, the server is asked to
-/// stop cleanly and the load fails. Without a stop handler the process exits.
+/// untouched: the load fails, the storage that asked saves nothing over the chunk, and the server keeps running.
 pub fn check_chunk_version(
     version: i32,
     x: i32,
@@ -86,16 +65,9 @@ pub fn check_chunk_version(
         )
     };
     let message = format!("{what} at chunk {x} {z} has DataVersion {version}: {reason}");
-    REFUSED_CHUNKS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .push((x, z));
-    ANY_REFUSED.store(true, Ordering::Release);
-    error!("Refusing to load {message}. That chunk is left as it is on disk; stopping the server.");
-    let Some(stop) = STOP_HANDLER.get() else {
-        exit();
-    };
-    stop();
+    error!(
+        "Refusing to load {message}. That chunk is left as it is on disk and nothing is saved over it."
+    );
     Err(message)
 }
 

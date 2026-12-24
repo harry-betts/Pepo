@@ -8,6 +8,7 @@ use pumpkin_world::world::BlockFlags;
 use std::sync::{Arc, Mutex as StdMutex};
 use wasmtime::component::{Access, HasSelf, Resource};
 
+use crate::enum_maps::{BIOMES, GAME_RULES};
 use crate::pumpkin::plugin::common::Position as WitPosition;
 use crate::pumpkin::plugin::game_rules::{
     GameRule as WitGameRule, GameRuleValue as WitGameRuleValue,
@@ -75,12 +76,11 @@ use pumpkin_core::block::entities::trial_spawner::TrialSpawnerBlockEntity as Int
 use pumpkin_core::block::entities::vault::VaultBlockEntity as InternalVaultBlockEntity;
 use pumpkin_core::world::explosion::ExplosionInteraction;
 use pumpkin_data::game_rules::{GameRule, GameRuleValue};
-use pumpkin_wasm_host_common::state::ChunkBuffer;
 use pumpkin_wasm_host_common::state::PluginHostState;
+use pumpkin_wasm_host_common::state::{ChunkBuffer, chunk_local_xz, clamp_y_range};
 
-pub(crate) fn from_wit_game_rule(rule: WitGameRule) -> GameRule {
-    // SAFETY: WIT GameRule and pumpkin_data::game_rules::GameRule have identical variant order
-    unsafe { std::mem::transmute::<u8, GameRule>(rule as u8) }
+pub(crate) fn from_wit_game_rule(rule: WitGameRule) -> wasmtime::Result<GameRule> {
+    GAME_RULES.try_from_wit("game rule", rule)
 }
 
 pub(crate) fn to_wit_game_rule_value(value: &GameRuleValue<i64, bool>) -> WitGameRuleValue {
@@ -322,7 +322,8 @@ impl WorldHostStateExt for PluginHostState {
     fn get_wit_biome(
         biome: &pumpkin_data::biome::Biome,
     ) -> wasmtime::Result<pumpkin::plugin::biomes::Biome> {
-        to_wit_biome(biome)
+        // A biome this API version has no name for is reported as the void.
+        Ok(to_wit_biome(biome).unwrap_or(pumpkin::plugin::biomes::Biome::TheVoid))
     }
 
     #[expect(
@@ -1125,7 +1126,7 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
         rule: WitGameRule,
     ) -> wasmtime::Result<WitGameRuleValue> {
         let world_res = self.get(&world)?;
-        let internal_rule = from_wit_game_rule(rule);
+        let internal_rule = from_wit_game_rule(rule)?;
         let value = world_res.get_game_rule(&internal_rule);
         Ok(to_wit_game_rule_value(&value))
     }
@@ -1137,7 +1138,7 @@ impl pumpkin::plugin::world::HostWorld for PluginHostState {
         value: WitGameRuleValue,
     ) -> wasmtime::Result<()> {
         let world_res = self.get(&world)?;
-        let internal_rule = from_wit_game_rule(rule);
+        let internal_rule = from_wit_game_rule(rule)?;
         let internal_value = from_wit_game_rule_value(value);
         world_res.set_game_rule(&internal_rule, internal_value);
         Ok(())
@@ -1325,6 +1326,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         chunk: Resource<WitChunk>,
         pos: WitBlockPos,
     ) -> wasmtime::Result<u16> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (_, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1332,7 +1334,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         };
         Ok(chunk_data
             .section
-            .get_block_absolute_y(pos.x as usize, pos.y, pos.z as usize)
+            .get_block_absolute_y(local_x, pos.y, local_z)
             .unwrap_or(BlockStateId::AIR)
             .as_u16())
     }
@@ -1342,6 +1344,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         chunk: Resource<WitChunk>,
         pos: WitBlockPos,
     ) -> wasmtime::Result<WitBlockState> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (_, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1349,7 +1352,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         };
         let id = chunk_data
             .section
-            .get_block_absolute_y(pos.x as usize, pos.y, pos.z as usize)
+            .get_block_absolute_y(local_x, pos.y, local_z)
             .unwrap_or(BlockStateId::AIR);
         let state = id.to_state();
         let world_pos = BlockPos::new(chunk_data.x * 16 + pos.x, pos.y, chunk_data.z * 16 + pos.z);
@@ -1361,6 +1364,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         chunk: Resource<WitChunk>,
         pos: WitBlockPos,
     ) -> wasmtime::Result<WitBlock> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (_, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1368,7 +1372,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         };
         let id = chunk_data
             .section
-            .get_block_absolute_y(pos.x as usize, pos.y, pos.z as usize)
+            .get_block_absolute_y(local_x, pos.y, local_z)
             .unwrap_or(BlockStateId::AIR);
         let block = pumpkin_data::Block::from_state_id(id);
         Ok(to_wit_block(block))
@@ -1407,6 +1411,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         pos: WitBlockPos,
         state: u16,
     ) -> wasmtime::Result<()> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (world, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1417,8 +1422,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
             return Err(wasmtime::Error::msg("Invalid BlockStateId"));
         };
 
-        let replaced =
-            chunk_data.set_block_absolute_y(pos.x as usize, pos.y, pos.z as usize, state);
+        let replaced = chunk_data.set_block_absolute_y(local_x, pos.y, local_z, state);
 
         if replaced != state {
             chunk_data.mark_dirty(true);
@@ -1435,6 +1439,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         chunk: Resource<WitChunk>,
         pos: WitBlockPos,
     ) -> wasmtime::Result<pumpkin::plugin::biomes::Biome> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (_, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1442,7 +1447,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         };
         let id = chunk_data
             .section
-            .get_rough_biome_absolute_y(pos.x as usize, pos.y, pos.z as usize)
+            .get_rough_biome_absolute_y(local_x, pos.y, local_z)
             .unwrap_or(0);
         let biome = pumpkin_data::biome::Biome::from_id(id)
             .unwrap_or(&pumpkin_data::biome::Biome::THE_VOID);
@@ -1495,6 +1500,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         chunk: Resource<WitChunk>,
         pos: WitBlockPos,
     ) -> wasmtime::Result<u8> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (_, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1507,9 +1513,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .sky_light
             .get(section_index)
-            .map_or(0, |c| {
-                c.get(pos.x as usize, pos.y as usize % 16, pos.z as usize)
-            }))
+            .map_or(0, |c| c.get(local_x, pos.y as usize % 16, local_z)))
     }
 
     fn get_block_light(
@@ -1517,6 +1521,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
         chunk: Resource<WitChunk>,
         pos: WitBlockPos,
     ) -> wasmtime::Result<u8> {
+        let (local_x, local_z) = chunk_local_xz(pos.x, pos.z);
         let chunk_res = self.get(&chunk)?;
         let (_, chunk_data) = &chunk_res;
         let Some(chunk_data) = chunk_data.upgrade() else {
@@ -1529,9 +1534,7 @@ impl pumpkin::plugin::world::HostChunk for PluginHostState {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .block_light
             .get(section_index)
-            .map_or(0, |c| {
-                c.get(pos.x as usize, pos.y as usize % 16, pos.z as usize)
-            }))
+            .map_or(0, |c| c.get(local_x, pos.y as usize % 16, local_z)))
     }
 
     fn set_custom_data(
@@ -1993,7 +1996,7 @@ impl pumpkin::plugin::world::HostChunkBuffer for PluginHostState {
                 .proto_chunk
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for y in min_y..=max_y {
+            for y in clamp_y_range(min_y, max_y, proto.bottom_y(), proto.height()) {
                 proto.set_block_state(world_x, y, world_z, block_state);
             }
         }
@@ -2024,7 +2027,7 @@ impl pumpkin::plugin::world::HostChunkBuffer for PluginHostState {
         let max_x = max_x.min(15);
         let max_z = max_z.min(15);
         for x in min_x..=max_x {
-            for y in min_y..=max_y {
+            for y in clamp_y_range(min_y, max_y, proto.bottom_y(), proto.height()) {
                 for z in min_z..=max_z {
                     proto.set_block_state(start_x + x as i32, y, start_z + z as i32, block_state);
                 }
@@ -2160,8 +2163,11 @@ impl WasmChunkGenerator {
                     })
                 })
                 .await;
+            // The chunk keeps what the earlier phases made of it.
             if let Err(error) = result {
-                panic!("Wasm chunk generation phase failed for generator {generator_id}: {error}");
+                tracing::error!(
+                    "Wasm chunk generation phase failed for generator {generator_id}: {error}"
+                );
             }
         };
 
@@ -2254,16 +2260,7 @@ pub const fn from_wit_sound_category(
 pub(crate) fn to_wit_biome(
     biome: &pumpkin_data::biome::Biome,
 ) -> wasmtime::Result<pumpkin::plugin::biomes::Biome> {
-    let name = biome
-        .registry_id
-        .strip_prefix("minecraft:")
-        .unwrap_or(biome.registry_id);
-    let index = pumpkin_data::biome::Biome::ALL
-        .binary_search_by_key(&name, |b| b.registry_id)
-        .map_err(|_| wasmtime::Error::msg(format!("Unknown biome: {}", biome.registry_id)))?;
-
-    // SAFETY: The WIT enum is generated with variants matching Biome::ALL in alphabetical order.
-    Ok(unsafe { std::mem::transmute::<u8, pumpkin::plugin::biomes::Biome>(index as u8) })
+    BIOMES.try_to_wit("biome", biome.registry_id)
 }
 
 /// The server's particle of the plugin API's (frozen v0.1) one: by name, as the server's ids moved on with the game.

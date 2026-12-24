@@ -24,7 +24,8 @@ pub struct BedrockAuthenticationConfig {
 pub struct NetherNetConfig {
     /// Whether clients may connect using `NetherNet`.
     pub enabled: bool,
-    /// TCP signaling and shared UDP status/ICE address.
+    /// TCP signaling and shared UDP status/ICE address. The signaling is plain HTTP, the only kind the game client
+    /// speaks to an address, so whoever can see a player's traffic can read the offer they send.
     pub address: SocketAddr,
     /// Optional public IP advertised when the ICE address is behind NAT.
     #[serde(with = "optional_ip")]
@@ -33,6 +34,10 @@ pub struct NetherNetConfig {
     pub identity_key: PathBuf,
     /// Optional ICE server URLs. Use `external_ip` for NAT with the single-port UDP mux.
     pub stun_servers: Vec<String>,
+    /// Whether the server answers LAN discovery on UDP port 7551, so that it shows up in the LAN list. Players who
+    /// join that way are not asked to prove that their sign-in token is their own, so it is off unless you turn it
+    /// on for a network you trust. Joining by address is not affected.
+    pub lan_discovery: bool,
 }
 
 mod optional_ip {
@@ -74,6 +79,7 @@ impl Default for NetherNetConfig {
             external_ip: None,
             identity_key: "nethernet-key.der".into(),
             stun_servers: Vec::new(),
+            lan_discovery: false,
         }
     }
 }
@@ -117,7 +123,7 @@ mod tests {
 pub struct BedrockConfig {
     /// Whether Bedrock Edition Clients are Accepted.
     pub enabled: bool,
-    /// Whether online mode is enabled.
+    /// Whether online mode is enabled. Players are verified only when `authentication.enabled` is on too.
     pub online_mode: bool,
     /// The maximum number of players allowed on the server. Specifying `0` disables the limit.
     pub max_players: u32,

@@ -16,6 +16,9 @@ use pumpkin_nbt::{serializer::NbtWriteHelperJava, tag::NbtTag};
 use pumpkin_util::version::JavaMinecraftVersion;
 
 const MAX_STATUS_EFFECTS: usize = 128;
+/// How deep item components may hold other item components (a bundle in a bundle in a shulker box ...).
+/// Vanilla's bundle weights allow 16 bundles inside each other; a container around them adds a few levels.
+const MAX_COMPONENT_NESTING: u32 = 32;
 const MAX_INITIAL_COLLECTION_SIZE: usize = 65536;
 
 fn read_count(seq: &mut impl NetworkReadExt, max_size: usize) -> Result<usize, ReadingError> {
@@ -247,9 +250,14 @@ impl DataComponentCodec<Self> for MaxStackSizeImpl {
         seq.write_var_int(&VarInt::from(self.size))
     }
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
-        let size = u8::try_from(seq.get_var_int()?.0)
-            .map_err(|_| ReadingError::Message("No MaxStackSize VarInt!".into()))?;
-        Ok(Self { size })
+        // vanilla `ExtraCodecs.intRange(1, 99)`
+        let size = seq.get_var_int()?.0;
+        if !(1..=99).contains(&size) {
+            return Err(ReadingError::Message(format!(
+                "Max stack size {size} is not between 1 and 99"
+            )));
+        }
+        Ok(Self { size: size as u8 })
     }
 }
 
@@ -258,7 +266,13 @@ impl DataComponentCodec<Self> for DamageImpl {
         seq.write_var_int(&VarInt::from(self.damage))
     }
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
+        // vanilla `ExtraCodecs.NON_NEGATIVE_INT`
         let damage = seq.get_var_int()?.0;
+        if damage < 0 {
+            return Err(ReadingError::Message(format!(
+                "Damage {damage} is negative"
+            )));
+        }
         Ok(Self { damage })
     }
 }
@@ -1032,8 +1046,60 @@ impl DataComponentCodec<Self> for RarityImpl {
     }
 }
 
-#[allow(clippy::too_many_lines)]
+thread_local! {
+    /// How many [`deserialize`] calls are running inside each other on this thread.
+    static COMPONENT_NESTING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// One level of [`COMPONENT_NESTING`], given back when dropped (also when decoding fails).
+struct ComponentNesting;
+
+impl ComponentNesting {
+    fn enter() -> Result<Self, ReadingError> {
+        COMPONENT_NESTING.with(|nesting| {
+            let depth = nesting.get();
+            if depth >= MAX_COMPONENT_NESTING {
+                return Err(ReadingError::TooLarge(
+                    "Item components are nested too deeply".into(),
+                ));
+            }
+            nesting.set(depth + 1);
+            Ok(Self)
+        })
+    }
+}
+
+impl Drop for ComponentNesting {
+    fn drop(&mut self) {
+        COMPONENT_NESTING.with(|nesting| nesting.set(nesting.get().saturating_sub(1)));
+    }
+}
+
+/// Reads one component. Components that hold item stacks or other components come back here for
+/// those, at most [`MAX_COMPONENT_NESTING`] levels deep.
 pub fn deserialize(
+    id: DataComponent,
+    seq: &mut impl NetworkReadExt,
+) -> Result<Box<dyn DataComponentImpl>, ReadingError> {
+    let _nesting = ComponentNesting::enter()?;
+    // These are the components that call back into this function. They are read here, so that a
+    // level of nesting costs this small frame and not the large one of `deserialize_component`.
+    match id {
+        DataComponent::CanPlaceOn => Ok(CanPlaceOnImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::CanBreak => Ok(CanBreakImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::UseRemainder => Ok(UseRemainderImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::ChargedProjectiles => Ok(ChargedProjectilesImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::BundleContents => Ok(BundleContentsImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::PotDecorations => Ok(PotDecorationsImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::Container => Ok(ContainerImpl::deserialize(seq)?.to_dyn()),
+        DataComponent::SulfurCubeContent => Ok(SulfurCubeContentImpl::deserialize(seq)?.to_dyn()),
+        _ => deserialize_component(id, seq),
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+#[inline(never)]
+fn deserialize_component(
     id: DataComponent,
     seq: &mut impl NetworkReadExt,
 ) -> Result<Box<dyn DataComponentImpl>, ReadingError> {
@@ -1389,9 +1455,21 @@ fn deserialize_item_stack_template(
 ) -> Result<pumpkin_data::item_stack::ItemStack, ReadingError> {
     const MAX_COMPONENTS: i32 = 256;
 
-    let item_id = seq.get_var_int()?.0 as u16;
+    // vanilla `ItemStackTemplate`: a known item that is not air, and a count the data codec allows (1 to 99)
+    let item_id = seq.get_var_int()?.0;
+    let item = u16::try_from(item_id)
+        .ok()
+        .and_then(pumpkin_data::item::Item::from_id)
+        .filter(|item| item.id != pumpkin_data::item::Item::AIR.id)
+        .ok_or_else(|| ReadingError::Message(format!("Invalid item id {item_id} in a stack")))?;
 
-    let count = seq.get_var_int()?.0 as u8;
+    let count = seq.get_var_int()?.0;
+    if !(1..=99).contains(&count) {
+        return Err(ReadingError::Message(format!(
+            "Stack count {count} is not between 1 and 99"
+        )));
+    }
+    let count = count as u8;
 
     let num_to_add = seq.get_var_int()?.0;
     let num_to_remove = seq.get_var_int()?.0;
@@ -1431,9 +1509,7 @@ fn deserialize_item_stack_template(
     }
 
     Ok(pumpkin_data::item_stack::ItemStack::new_with_component(
-        count,
-        pumpkin_data::item::Item::from_id(item_id).unwrap_or(&pumpkin_data::item::Item::AIR),
-        patch,
+        count, item, patch,
     ))
 }
 
@@ -1685,7 +1761,13 @@ impl DataComponentCodec<Self> for MaxDamageImpl {
     }
 
     fn deserialize(seq: &mut impl NetworkReadExt) -> Result<Self, ReadingError> {
+        // vanilla `ExtraCodecs.POSITIVE_INT`
         let max_damage = seq.get_var_int()?.0;
+        if max_damage < 1 {
+            return Err(ReadingError::Message(format!(
+                "Max damage {max_damage} is not positive"
+            )));
+        }
         Ok(Self { max_damage })
     }
 }
@@ -3422,7 +3504,10 @@ impl DataComponentCodec<Self> for BeesImpl {
             let ticks = seq.get_var_int()?.0;
             let min_ticks = seq.get_var_int()?.0;
             let mut bee_comp = pumpkin_nbt::compound::NbtCompound::new();
-            if let Some(NbtTag::Compound(c)) = nbt {
+            if let Some(NbtTag::Compound(mut c)) = nbt {
+                // vanilla `TypedEntityData`: the tag never names the entity. The type is sent beside it,
+                // and `write` above only ever sends bees (the type id depends on the client's version).
+                c.put_string("id", "minecraft:bee".to_string());
                 bee_comp.put_compound("entity_data", c);
             }
             bee_comp.put_int("ticks_in_hive", ticks);
@@ -4122,5 +4207,290 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// The wire form of a stack whose only component is `component`, as a 1.21.5+ client writes it.
+    fn stack_with_component(component: DataComponent, body: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.write_var_int(&VarInt(1)).unwrap();
+        bytes.write_var_int(&VarInt(1)).unwrap();
+        bytes.write_var_int(&VarInt(1)).unwrap();
+        bytes.write_var_int(&VarInt(0)).unwrap();
+        bytes
+            .write_var_int(&VarInt(i32::from(component.to_id())))
+            .unwrap();
+        bytes.write_var_int(&VarInt(body.len() as i32)).unwrap();
+        bytes.extend_from_slice(body);
+        bytes
+    }
+
+    /// A bundle holding a bundle holding a bundle ..., `levels` stacks inside the outer component.
+    /// The innermost stack carries `innermost` (a component id and its body).
+    fn nested_bundles(levels: usize, innermost: Option<(DataComponent, &[u8])>) -> Vec<u8> {
+        let bundle = i32::from(DataComponent::BundleContents.to_id());
+        let mut body = Vec::new();
+        for level in 0..levels {
+            // one stack: item, count, one added component, none removed
+            for value in [1, 1, 1, 1, 0] {
+                body.write_var_int(&VarInt(value)).unwrap();
+            }
+            if level + 1 == levels
+                && let Some((id, inner)) = innermost
+            {
+                body.write_var_int(&VarInt(i32::from(id.to_id()))).unwrap();
+                body.write_var_int(&VarInt(inner.len() as i32)).unwrap();
+                body.extend_from_slice(inner);
+                return body;
+            }
+            body.write_var_int(&VarInt(bundle)).unwrap();
+            body.write_var_int(&VarInt(0)).unwrap();
+        }
+        // the innermost bundle is empty
+        body.write_var_int(&VarInt(0)).unwrap();
+        body
+    }
+
+    /// A block predicate whose exact-component list holds another block predicate ..., `levels` deep.
+    fn nested_predicates(levels: usize) -> Vec<u8> {
+        let predicate = i32::from(DataComponent::CanPlaceOn.to_id());
+        let mut body = Vec::new();
+        for _ in 0..levels {
+            // one predicate without blocks, properties or nbt, and one exact component
+            for value in [1, 0, 0, 0, 1, predicate] {
+                body.write_var_int(&VarInt(value)).unwrap();
+            }
+        }
+        body.write_var_int(&VarInt(0)).unwrap();
+        // the partial-component list that ends each predicate
+        body.extend(std::iter::repeat_n(0u8, levels));
+        body
+    }
+
+    fn decode_on_thread(stack_bytes: usize, wire: Vec<u8>) -> Result<(), ReadingError> {
+        std::thread::Builder::new()
+            .stack_size(stack_bytes)
+            .spawn(move || {
+                crate::codec::item_stack_seralizer::ItemStackSerializer::read_length_prefixed_optional(
+                    &mut wire.as_slice(),
+                )
+                .map(|_| ())
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    }
+
+    #[test]
+    fn nesting_of_item_components_is_limited() {
+        let deepest = MAX_COMPONENT_NESTING as usize - 1;
+        for (name, component, ok, too_deep, far_too_deep) in [
+            (
+                "bundle",
+                DataComponent::BundleContents,
+                nested_bundles(deepest, None),
+                nested_bundles(deepest + 1, None),
+                nested_bundles(2000, None),
+            ),
+            (
+                "predicate",
+                DataComponent::CanPlaceOn,
+                nested_predicates(deepest),
+                nested_predicates(deepest + 1),
+                nested_predicates(2000),
+            ),
+        ] {
+            assert!(
+                decode_on_thread(1 << 30, stack_with_component(component, &ok)).is_ok(),
+                "{name}: the deepest allowed nesting was rejected"
+            );
+            assert!(
+                decode_on_thread(1 << 30, stack_with_component(component, &too_deep)).is_err(),
+                "{name}: one level past the limit was accepted"
+            );
+            assert!(
+                decode_on_thread(1 << 30, stack_with_component(component, &far_too_deep)).is_err(),
+                "{name}: 2000 levels were accepted"
+            );
+        }
+        // the count starts again for the next stack
+        assert!(
+            decode_on_thread(
+                1 << 30,
+                stack_with_component(
+                    DataComponent::BundleContents,
+                    &nested_bundles(deepest, None)
+                )
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn deepest_nesting_fits_a_small_thread_stack() {
+        // Workers that decode packets have 2 MiB, and this is an unoptimised build with larger frames.
+        let deepest = MAX_COMPONENT_NESTING as usize - 1;
+        for wire in [
+            stack_with_component(
+                DataComponent::BundleContents,
+                &nested_bundles(deepest, None),
+            ),
+            stack_with_component(DataComponent::CanPlaceOn, &nested_predicates(deepest)),
+        ] {
+            assert!(decode_on_thread(512 * 1024, wire).is_ok());
+        }
+
+        // The innermost stack may carry NBT, which recurses on top of the items: use the deepest the reader takes.
+        let compounds = |count: usize| {
+            let mut nbt = vec![0x0A];
+            for _ in 1..count {
+                nbt.extend_from_slice(&[0x0A, 0x00, 0x01, b'a']);
+            }
+            nbt.extend(std::iter::repeat_n(0u8, count));
+            nbt
+        };
+        let read_alone = |nbt: Vec<u8>| {
+            std::thread::Builder::new()
+                .stack_size(8 << 20)
+                .spawn(move || CustomDataImpl::deserialize(&mut nbt.as_slice()).is_ok())
+                .unwrap()
+                .join()
+                .unwrap()
+        };
+        let mut deepest_nbt = 1;
+        while deepest_nbt < 2 * pumpkin_nbt::MAX_NBT_DEPTH && read_alone(compounds(deepest_nbt + 1))
+        {
+            deepest_nbt += 1;
+        }
+        assert!((64..=pumpkin_nbt::MAX_NBT_DEPTH + 1).contains(&deepest_nbt));
+        let wire = stack_with_component(
+            DataComponent::BundleContents,
+            &nested_bundles(
+                deepest,
+                Some((DataComponent::CustomData, &compounds(deepest_nbt))),
+            ),
+        );
+        assert!(decode_on_thread(2 << 20, wire).is_ok());
+    }
+
+    #[test]
+    fn max_stack_size_outside_one_to_ninety_nine_is_rejected() {
+        for size in [1, 64, 99] {
+            let mut encoded = Vec::new();
+            encoded.write_var_int(&VarInt(size)).unwrap();
+            assert_eq!(
+                MaxStackSizeImpl::deserialize(&mut encoded.as_slice())
+                    .unwrap()
+                    .size,
+                size as u8
+            );
+        }
+        for size in [0, -1, 100, 255, 256, i32::MAX] {
+            let mut encoded = Vec::new();
+            encoded.write_var_int(&VarInt(size)).unwrap();
+            assert!(
+                MaxStackSizeImpl::deserialize(&mut encoded.as_slice()).is_err(),
+                "max stack size {size} was accepted"
+            );
+        }
+    }
+
+    #[test]
+    fn max_stack_size_of_a_stack_inside_a_bundle_is_checked() {
+        for (size, accepted) in [(64u8, true), (0, false), (100, false)] {
+            let wire = stack_with_component(
+                DataComponent::BundleContents,
+                &nested_bundles(1, Some((DataComponent::MaxStackSize, &[size]))),
+            );
+            assert_eq!(
+                decode_on_thread(8 << 20, wire).is_ok(),
+                accepted,
+                "max stack size {size}"
+            );
+        }
+    }
+
+    #[test]
+    fn count_of_a_stack_inside_a_component_is_checked() {
+        for (count, accepted) in [
+            (1, true),
+            (99, true),
+            (0, false),
+            (-1, false),
+            (100, false),
+            (257, false),
+        ] {
+            let mut body = Vec::new();
+            for value in [1, 1, count, 0, 0] {
+                body.write_var_int(&VarInt(value)).unwrap();
+            }
+            let wire = stack_with_component(DataComponent::BundleContents, &body);
+            assert_eq!(
+                decode_on_thread(8 << 20, wire).is_ok(),
+                accepted,
+                "count {count}"
+            );
+        }
+        // an item id that does not fit is not wrapped round to another item
+        let mut body = Vec::new();
+        for value in [1, 65537, 1, 0, 0] {
+            body.write_var_int(&VarInt(value)).unwrap();
+        }
+        let wire = stack_with_component(DataComponent::BundleContents, &body);
+        assert!(decode_on_thread(8 << 20, wire).is_err());
+        // air is not a stack
+        let wire = stack_with_component(DataComponent::BundleContents, &[1, 0, 1, 0, 0]);
+        assert!(decode_on_thread(8 << 20, wire).is_err());
+    }
+
+    #[test]
+    fn damage_values_outside_the_vanilla_range_are_rejected() {
+        let encoded = |value: i32| {
+            let mut bytes = Vec::new();
+            bytes.write_var_int(&VarInt(value)).unwrap();
+            bytes
+        };
+        for value in [0, 1, i32::MAX] {
+            assert!(DamageImpl::deserialize(&mut encoded(value).as_slice()).is_ok());
+        }
+        for value in [-1, i32::MIN] {
+            assert!(DamageImpl::deserialize(&mut encoded(value).as_slice()).is_err());
+        }
+        for value in [1, 250, i32::MAX] {
+            assert!(MaxDamageImpl::deserialize(&mut encoded(value).as_slice()).is_ok());
+        }
+        for value in [0, -1, i32::MIN] {
+            assert!(MaxDamageImpl::deserialize(&mut encoded(value).as_slice()).is_err());
+        }
+    }
+
+    #[test]
+    fn hive_occupants_read_from_a_client_are_bees() {
+        let mut claimed = pumpkin_nbt::compound::NbtCompound::new();
+        claimed.put_string("id", "minecraft:armor_stand".to_string());
+        claimed.put_int("Age", 7);
+        let mut plain = pumpkin_nbt::compound::NbtCompound::new();
+        plain.put_int("Age", -3);
+        let mut wire = Vec::new();
+        wire.write_var_int(&VarInt(2)).unwrap();
+        for (entity_type, data, ticks) in [
+            (&EntityType::ARMOR_STAND, claimed, 10),
+            (&EntityType::BEE, plain, 20),
+        ] {
+            wire.write_var_int(&VarInt(i32::from(entity_type.id)))
+                .unwrap();
+            wire.write_nbt(NbtTag::Compound(data)).unwrap();
+            wire.write_var_int(&VarInt(ticks)).unwrap();
+            wire.write_var_int(&VarInt(600)).unwrap();
+        }
+        let bees = BeesImpl::deserialize(&mut wire.as_slice()).unwrap().bees;
+        assert_eq!(bees.len(), 2);
+        for (bee, age, ticks) in [(&bees[0], 7, 10), (&bees[1], -3, 20)] {
+            let bee = bee.extract_compound().unwrap();
+            let data = bee.get_compound("entity_data").unwrap();
+            assert_eq!(data.get_string("id"), Some("minecraft:bee"));
+            assert_eq!(data.get_int("Age"), Some(age));
+            assert_eq!(bee.get_int("ticks_in_hive"), Some(ticks));
+            assert_eq!(bee.get_int("min_ticks_in_hive"), Some(600));
+        }
     }
 }

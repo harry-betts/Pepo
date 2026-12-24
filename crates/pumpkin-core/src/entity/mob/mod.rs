@@ -3492,6 +3492,10 @@ impl<T: Mob + Send + 'static> EntityBase for T {
     }
 
     fn interact(&self, player: &Arc<Player>, item_stack: &mut ItemStack) -> bool {
+        // Vanilla `Mob.interact`: a dying mob does nothing
+        if !self.get_mob_entity().living_entity.is_alive() {
+            return false;
+        }
         // Vanilla `Entity.interact`: shears cut the leashes first
         if item_stack.get_item() == &Item::SHEARS
             && crate::item::items::shears::shear_off_all_leashes(self, player.sound_source())
@@ -3518,6 +3522,9 @@ impl<T: Mob + Send + 'static> EntityBase for T {
         item_stack: &mut ItemStack,
         hand: pumpkin_util::Hand,
     ) -> Option<bool> {
+        if !self.get_mob_entity().living_entity.is_alive() {
+            return Some(false);
+        }
         self.mob_interact_with_hand(player, item_stack, hand)
     }
 

@@ -47,7 +47,7 @@ impl scheduler::Host for PluginHostState {
             .as_ref()
             .and_then(std::sync::Weak::upgrade)
             .ok_or_else(|| wasmtime::Error::msg("Plugin not found"))?;
-        plugin.task_scheduler.cancel_task(task_id);
+        plugin.task_scheduler.cancel_task(&plugin, task_id);
         Ok(())
     }
 }

@@ -1,3 +1,4 @@
+use std::mem::Discriminant;
 use std::{any::Any, sync::Arc};
 
 use pumpkin_data::{Block, entity::EntityType};
@@ -228,8 +229,9 @@ trait PendingWasmEvent: Send {
     fn from_wasm(
         self: Box<Self>,
         returned_event: WasmEvent,
+        dispatched_case: Discriminant<WasmEvent>,
         state: &mut PluginHostState,
-    ) -> Box<dyn Any + Send>;
+    ) -> wasmtime::Result<Box<dyn Any + Send>>;
 }
 
 struct NotifiedEvent<E>(E);
@@ -242,10 +244,11 @@ impl<E: ToFromWasmEvent + Send> PendingWasmEvent for NotifiedEvent<E> {
     fn from_wasm(
         self: Box<Self>,
         returned_event: WasmEvent,
+        _dispatched_case: Discriminant<WasmEvent>,
         state: &mut PluginHostState,
-    ) -> Box<dyn Any + Send> {
+    ) -> wasmtime::Result<Box<dyn Any + Send>> {
         cleanup_event(&returned_event, state);
-        Box::new(())
+        Ok(Box::new(()))
     }
 }
 
@@ -259,11 +262,18 @@ impl<E: ToFromWasmEvent + Send + 'static> PendingWasmEvent for BlockingEvent<E> 
     fn from_wasm(
         self: Box<Self>,
         returned_event: WasmEvent,
+        dispatched_case: Discriminant<WasmEvent>,
         state: &mut PluginHostState,
-    ) -> Box<dyn Any + Send> {
+    ) -> wasmtime::Result<Box<dyn Any + Send>> {
+        if std::mem::discriminant(&returned_event) != dispatched_case {
+            cleanup_event(&returned_event, state);
+            return Err(wasmtime::Error::msg(
+                "Returned event variant does not match the dispatched event",
+            ));
+        }
         let mut updated_event = self.0;
         updated_event.apply_wasm_event(returned_event, state);
-        Box::new(updated_event)
+        Ok(Box::new(updated_event))
     }
 }
 
@@ -295,6 +305,7 @@ impl WasmPluginEventHandler {
                             }
                         }
                     })?;
+                    let dispatched_case = std::mem::discriminant(&wasm_event);
                     // Lowering transfers these resources to the guest. Only a
                     // successfully returned event is owned by the host again.
                     let (returned_event,) = guest
@@ -306,7 +317,9 @@ impl WasmPluginEventHandler {
                             function, (handler_id, server_res, wasm_event)
                         )
                         .await?;
-                    Ok(guest.with(|mut store| event.from_wasm(returned_event, store.data_mut())))
+                    guest.with(|mut store| {
+                        event.from_wasm(returned_event, dispatched_case, store.data_mut())
+                    })
                 })
             })
             .await

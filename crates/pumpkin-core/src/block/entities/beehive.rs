@@ -24,13 +24,35 @@ pub enum BeeReleaseStatus {
 const MAX_OCCUPANTS: usize = 3;
 const MIN_OCCUPATION_TICKS_NECTAR: i32 = 2400;
 const MIN_OCCUPATION_TICKS_NECTARLESS: i32 = 600;
-const IGNORED_BEE_TAGS: [&str; 7] = [
+/// Vanilla `BeehiveBlockEntity.IGNORED_BEE_TAGS` (26.4.1), then the names older data used for some of them.
+const IGNORED_BEE_TAGS: [&str; 28] = [
     "Air",
+    "drop_chances",
+    "equipment",
+    "Brain",
+    "CanPickUpLoot",
+    "DeathTime",
+    "fall_distance",
+    "FallFlying",
+    "Fire",
+    "HurtTime",
+    "LeftHanded",
+    "Motion",
+    "NoGravity",
+    "OnGround",
+    "PortalCooldown",
+    "Pos",
+    "Rotation",
+    "sleeping_pos",
+    "CannotEnterHiveTicks",
+    "TicksSincePollination",
+    "CropsGrownSincePollination",
+    "hive_pos",
+    "Passengers",
+    "leash",
+    "UUID",
     "drowned",
     "FallDistance",
-    "fall_distance",
-    "Brain",
-    "Passengers",
     "Leash",
 ];
 
@@ -56,7 +78,7 @@ impl BlockEntity for BeehiveBlockEntity {
         let bees = nbt
             .get_list("bees")
             .or_else(|| nbt.get_list("Bees"))
-            .map(<[_]>::to_vec);
+            .map(|bees| Self::stored_occupants(bees.to_vec()));
         let flower_pos = nbt
             .get_int_array("flower_pos")
             .and_then(|arr| (arr.len() == 3).then(|| BlockPos::new(arr[0], arr[1], arr[2])))
@@ -212,7 +234,8 @@ impl BlockEntity for BeehiveBlockEntity {
             *self
                 .bees
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(bees.bees.clone());
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some(Self::stored_occupants(bees.bees.clone()));
         }
     }
 
@@ -250,10 +273,9 @@ impl BeehiveBlockEntity {
         if front_blocked && status != BeeReleaseStatus::Emergency {
             return false;
         }
-        let mut data = entity_data.clone();
-        for key in IGNORED_BEE_TAGS {
-            data.child_tags.remove(key);
-        }
+        let Some((entity_type, mut data)) = Self::occupant_entity(entity_data) else {
+            return false;
+        };
         if status == BeeReleaseStatus::HoneyDelivered {
             // Vanilla `Bee.dropOffNectar`.
             data.put_bool("HasNectar", false);
@@ -277,9 +299,7 @@ impl BeehiveBlockEntity {
             data.put("flower_pos", NbtTag::IntArray(vec![fp.0.x, fp.0.y, fp.0.z]));
         }
         let center = pos.to_centered_f64();
-        let Some(entity) = crate::entity::r#type::load_entity_from_nbt(&data, center, world) else {
-            return false;
-        };
+        let entity = crate::entity::r#type::load_entity(entity_type, center, &data, world);
         let width = f64::from(entity.get_entity().entity_type.dimension[0]);
         let height = f64::from(entity.get_entity().entity_type.dimension[1]);
         let d = if front_blocked {
@@ -319,6 +339,44 @@ impl BeehiveBlockEntity {
             },
         );
         world.spawn_entity(entity)
+    }
+
+    /// The occupants of a `bees` list (from an item or from saved data) that this hive keeps.
+    /// An occupant that could never leave (vanilla `Occupant.createEntity` gives no entity for it) is not kept,
+    /// and neither is one more than the hive has room for.
+    fn stored_occupants(bees: Vec<NbtTag>) -> Vec<NbtTag> {
+        bees.into_iter()
+            .filter(|bee| {
+                bee.extract_compound()
+                    .and_then(|occupant| occupant.get_compound("entity_data"))
+                    .is_some_and(|data| Self::occupant_type(data).is_some())
+            })
+            .take(MAX_OCCUPANTS)
+            .collect()
+    }
+
+    /// The kind of entity a stored occupant is, if that kind lives in hives (`minecraft:beehive_inhabitors`).
+    fn occupant_type(
+        entity_data: &NbtCompound,
+    ) -> Option<&'static pumpkin_data::entity::EntityType> {
+        pumpkin_data::entity::EntityType::from_name(entity_data.get_string("id")?).filter(
+            |entity_type| {
+                entity_type.has_tag(&pumpkin_data::tag::EntityType::MINECRAFT_BEEHIVE_INHABITORS)
+            },
+        )
+    }
+
+    /// Vanilla `Occupant.createEntity`: the kind of entity a stored occupant leaves the hive as, and the data it is
+    /// created from. Only hive inhabitors leave a hive, and without the data in `IGNORED_BEE_TAGS`.
+    fn occupant_entity(
+        entity_data: &NbtCompound,
+    ) -> Option<(&'static pumpkin_data::entity::EntityType, NbtCompound)> {
+        let entity_type = Self::occupant_type(entity_data)?;
+        let mut data = entity_data.clone();
+        for key in IGNORED_BEE_TAGS {
+            data.child_tags.remove(key);
+        }
+        Some((entity_type, data))
     }
 
     /// Vanilla `Occupant.setBeeReleaseData` / `updateBeeAge`: time spent in the hive counts as growth and love time.
@@ -485,5 +543,139 @@ impl BeehiveBlockEntity {
             bees: Mutex::new(None),
             flower_pos: Mutex::new(None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pumpkin_data::entity::EntityType;
+
+    #[test]
+    fn a_hive_keeps_no_more_bees_than_it_has_room_for() {
+        let mut occupant = NbtCompound::new();
+        occupant.put_compound("entity_data", entity("minecraft:bee"));
+        let bees = vec![NbtTag::Compound(occupant); 1000];
+        assert_eq!(
+            BeehiveBlockEntity::stored_occupants(bees).len(),
+            MAX_OCCUPANTS
+        );
+    }
+
+    fn entity(id: &str) -> NbtCompound {
+        let mut data = NbtCompound::new();
+        data.put_string("id", id.to_string());
+        data
+    }
+
+    fn occupant(entity_data: NbtCompound) -> NbtTag {
+        let mut occupant = NbtCompound::new();
+        occupant.put("entity_data", NbtTag::Compound(entity_data));
+        occupant.put_int("ticks_in_hive", 0);
+        occupant.put_int("min_ticks_in_hive", 600);
+        NbtTag::Compound(occupant)
+    }
+
+    #[test]
+    fn a_bee_leaves_the_hive_as_a_bee_with_its_own_data() {
+        let mut bee = entity("minecraft:bee");
+        bee.put_float("Health", 7.0);
+        bee.put_bool("HasNectar", true);
+        bee.put_int("Age", -100);
+        let (entity_type, data) = BeehiveBlockEntity::occupant_entity(&bee).unwrap();
+        assert_eq!(entity_type.id, EntityType::BEE.id);
+        assert_eq!(data.get_float("Health"), Some(7.0));
+        assert_eq!(data.get_bool("HasNectar"), Some(true));
+        assert_eq!(data.get_int("Age"), Some(-100));
+        // the id may be written without its namespace
+        let (entity_type, _) = BeehiveBlockEntity::occupant_entity(&entity("bee")).unwrap();
+        assert_eq!(entity_type.id, EntityType::BEE.id);
+    }
+
+    #[test]
+    fn only_hive_inhabitors_leave_a_hive() {
+        for id in [
+            "minecraft:command_block_minecart",
+            "minecraft:tnt",
+            "minecraft:wither",
+            "minecraft:falling_block",
+            "minecraft:item",
+            "minecraft:zombie",
+            "armor_stand",
+            "minecraft:no_such_entity",
+        ] {
+            assert!(
+                BeehiveBlockEntity::occupant_entity(&entity(id)).is_none(),
+                "{id} would leave the hive"
+            );
+        }
+        assert!(BeehiveBlockEntity::occupant_entity(&NbtCompound::new()).is_none());
+    }
+
+    #[test]
+    fn data_vanilla_does_not_keep_for_an_occupant_is_dropped() {
+        // vanilla 26.4.1 `BeehiveBlockEntity.IGNORED_BEE_TAGS`
+        let vanilla = [
+            "Air",
+            "drop_chances",
+            "equipment",
+            "Brain",
+            "CanPickUpLoot",
+            "DeathTime",
+            "fall_distance",
+            "FallFlying",
+            "Fire",
+            "HurtTime",
+            "LeftHanded",
+            "Motion",
+            "NoGravity",
+            "OnGround",
+            "PortalCooldown",
+            "Pos",
+            "Rotation",
+            "sleeping_pos",
+            "CannotEnterHiveTicks",
+            "TicksSincePollination",
+            "CropsGrownSincePollination",
+            "hive_pos",
+            "Passengers",
+            "leash",
+            "UUID",
+        ];
+        let mut bee = entity("minecraft:bee");
+        for key in vanilla {
+            bee.put_int(key, 1);
+        }
+        bee.put_list(
+            "Passengers",
+            vec![NbtTag::Compound(entity("minecraft:tnt"))],
+        );
+        bee.put_int("Age", 5);
+        let (_, data) = BeehiveBlockEntity::occupant_entity(&bee).unwrap();
+        for key in vanilla {
+            assert!(!data.has(key), "{key} was kept");
+        }
+        assert_eq!(data.get_int("Age"), Some(5));
+    }
+
+    #[test]
+    fn a_hive_only_stores_occupants_that_can_leave_it() {
+        let mut bee = entity("minecraft:bee");
+        bee.put_int("Age", 3);
+        let kept = BeehiveBlockEntity::stored_occupants(vec![
+            occupant(entity("minecraft:command_block_minecart")),
+            occupant(bee),
+            NbtTag::Int(4),
+            NbtTag::Compound(NbtCompound::new()),
+            occupant(NbtCompound::new()),
+            occupant(entity("minecraft:bee")),
+        ]);
+        assert_eq!(kept.len(), 2);
+        let first = kept[0].extract_compound().unwrap();
+        assert_eq!(
+            first.get_compound("entity_data").unwrap().get_int("Age"),
+            Some(3)
+        );
+        assert_eq!(first.get_int("min_ticks_in_hive"), Some(600));
     }
 }

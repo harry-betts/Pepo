@@ -73,6 +73,20 @@ impl From<u8> for StagedChunkEnum {
     }
 }
 
+impl StagedChunkEnum {
+    /// The stage a chunk file names for a chunk whose status is `terrain`: only the stages that are saved this way
+    /// (see `Chunk::upgrade_to_level_chunk`) are taken from a file.
+    #[must_use]
+    pub const fn saved_terrain_stage(byte: i8) -> Option<Self> {
+        match byte {
+            7 => Some(Self::Carvers),
+            8 => Some(Self::Decorate),
+            9 => Some(Self::Refine),
+            _ => None,
+        }
+    }
+}
+
 impl From<ChunkStatus> for StagedChunkEnum {
     fn from(status: ChunkStatus) -> Self {
         match status {

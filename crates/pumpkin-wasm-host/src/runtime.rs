@@ -1,17 +1,22 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::{any::Any, fs, net::SocketAddr, path::Path, sync::Arc};
+use std::{any::Any, fs, net::SocketAddr, path::Path, sync::Arc, time::Duration};
 use wasmtime::{Cache, CacheConfig, Engine, component::Component, component::Linker};
 use wasmtime_wasi::{FsPerms, WasiCtxBuilder, sockets::SocketAddrUse};
 
-use pumpkin_core::plugin::{Context, PluginMetadata, cache::calculate_hash_for_bytes, permissions};
-use pumpkin_plugin_runtime::RuntimeSpawner;
+use pumpkin_core::{
+    plugin::{Context, PluginMetadata, cache::calculate_hash_for_bytes, permissions},
+    server::Server,
+};
+use pumpkin_plugin_runtime::{GuestFailure, RuntimeSpawner, epoch_ticks, watch_engine};
 use pumpkin_wasm_host_common::{
     concurrent_store::{self, LegacySyncReentry, StoreMode},
-    plugin::{PluginApiVersion, PluginInitError, WasmPlugin, scan_component_names},
+    plugin::{
+        BootstrapLimits, PluginApiVersion, PluginInitError, WasmPlugin, scan_component_names,
+    },
     scheduler::TaskScheduler,
     signature,
-    state::PluginHostState,
+    state::{PluginHostState, granted_permissions},
 };
 
 #[derive(Clone, Copy, Default)]
@@ -92,6 +97,10 @@ pub struct PluginRuntime {
     legacy_sync_reentry: LegacySyncReentry,
     task_scheduler: Arc<TaskScheduler>,
     store_spawner: Arc<dyn RuntimeSpawner>,
+    /// How long one call into a plugin may run; `None` for no limit.
+    max_call_time: Option<Duration>,
+    /// The most bytes one linear memory of a plugin may grow to before the plugin is approved.
+    start_up_memory: usize,
 }
 
 impl PluginRuntime {
@@ -100,15 +109,18 @@ impl PluginRuntime {
         legacy_sync_reentry: LegacySyncReentry,
         task_scheduler: Arc<TaskScheduler>,
         store_spawner: Arc<dyn RuntimeSpawner>,
+        max_call_time: Option<Duration>,
+        start_up_memory: usize,
     ) -> Result<Self, PluginInitError> {
         let mut path =
             std::path::absolute(path.as_ref()).map_err(PluginInitError::PathResolutionFailed)?;
         path.pop();
         path.push("cache");
 
-        let engine_v0_1 = new_engine(&path, StoreMode::Sequential)?;
+        let limit_calls = max_call_time.is_some();
+        let engine_v0_1 = new_engine(&path, StoreMode::Sequential, limit_calls)?;
         #[cfg(feature = "v0_2")]
-        let engine_v0_2 = new_engine(&path, StoreMode::Concurrent)?;
+        let engine_v0_2 = new_engine(&path, StoreMode::Concurrent, limit_calls)?;
 
         let linker_v0_1 =
             setup_linker_v0_1(&engine_v0_1).map_err(PluginInitError::LinkerSetupFailed)?;
@@ -127,6 +139,8 @@ impl PluginRuntime {
             legacy_sync_reentry,
             task_scheduler,
             store_spawner,
+            max_call_time,
+            start_up_memory,
         })
     }
 
@@ -140,10 +154,15 @@ impl PluginRuntime {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one load sequence with an arm per API version"
+    )]
     pub async fn init_plugin<P: AsRef<Path>>(
         &self,
         path: P,
         verify_signatures: bool,
+        trusted_keys: &[String],
     ) -> Result<(Arc<WasmPlugin>, PluginMetadata), PluginInitError> {
         let wasm_bytes = std::fs::read(&path).map_err(PluginInitError::FileReadFailed)?;
         let marketplace_metadata = maybe_verify_wasm_plugin(
@@ -151,7 +170,7 @@ impl PluginRuntime {
             &path.as_ref().to_string_lossy(),
             verify_signatures,
             |bytes, path_str| {
-                let verification = signature::verify_wasm_plugin(bytes, path_str);
+                let verification = signature::verify_wasm_plugin(bytes, path_str, trusted_keys);
                 (verification.is_signed && verification.is_valid)
                     .then_some(verification.metadata)
                     .flatten()
@@ -165,6 +184,11 @@ impl PluginRuntime {
         let engine = self.engine(api_version);
         let component = load_component(engine, &wasm_bytes, &self.cache_dir)?;
 
+        let deadline_ticks = self.max_call_time.map(epoch_ticks);
+        let bootstrap = BootstrapLimits {
+            deadline_ticks,
+            memory_bytes: Some(self.start_up_memory),
+        };
         let (plugin_instance, store, metadata) = match api_version {
             PluginApiVersion::V0_1 => {
                 let instance_pre = self
@@ -179,6 +203,7 @@ impl PluginRuntime {
                     engine,
                     plugin_pre,
                     &self.legacy_sync_reentry,
+                    &bootstrap,
                 )
                 .await?;
                 (
@@ -201,6 +226,7 @@ impl PluginRuntime {
                     engine,
                     plugin_pre,
                     &self.legacy_sync_reentry,
+                    &bootstrap,
                 )
                 .await?;
                 (
@@ -221,6 +247,7 @@ impl PluginRuntime {
                 PluginApiVersion::V0_1 => StoreMode::Sequential,
                 PluginApiVersion::V0_2 => StoreMode::Concurrent,
             },
+            deadline_ticks,
         )
         .await
         .map_err(PluginInitError::InstantiationFailed)?;
@@ -300,8 +327,13 @@ fn plugin_api_version(wasm_bytes: &[u8]) -> Result<PluginApiVersion, PluginInitE
 }
 
 /// Builds the engine for one store mode, with the settings every plugin engine shares.
-fn new_engine(cache_dir: &Path, mode: StoreMode) -> Result<Engine, PluginInitError> {
+fn new_engine(
+    cache_dir: &Path,
+    mode: StoreMode,
+    limit_calls: bool,
+) -> Result<Engine, PluginInitError> {
     let mut config = wasmtime::Config::new();
+    config.epoch_interruption(limit_calls);
     config.wasm_component_model(true);
     if mode == StoreMode::Concurrent {
         config.wasm_component_model_async(true);
@@ -318,7 +350,15 @@ fn new_engine(cache_dir: &Path, mode: StoreMode) -> Result<Engine, PluginInitErr
     config.wasm_exceptions(true);
     config.wasm_function_references(true);
 
-    Engine::new(&config).map_err(PluginInitError::EngineCreationFailed)
+    let engine = Engine::new(&config).map_err(PluginInitError::EngineCreationFailed)?;
+    if limit_calls {
+        watch_engine(&engine).map_err(|error| {
+            PluginInitError::EngineCreationFailed(wasmtime::Error::msg(format!(
+                "cannot start the plugin call timer: {error}"
+            )))
+        })?;
+    }
+    Ok(engine)
 }
 
 fn setup_linker_v0_1(engine: &Engine) -> wasmtime::Result<Linker<PluginHostState>> {
@@ -413,17 +453,11 @@ pub async fn on_load(
     let plugin_config = &context.server.advanced_config.plugins;
     let plugin_override = plugin_config.overrides.get(&metadata.name);
 
-    let is_blocked = |p: &str| {
-        plugin_config.blocked_permissions.iter().any(|b| b == p)
-            || plugin_override.is_some_and(|o| o.blocked_permissions.iter().any(|b| b == p))
-    };
-
-    let filtered_permissions: Vec<String> = metadata
-        .permissions
-        .iter()
-        .filter(|p| !is_blocked(p))
-        .cloned()
-        .collect();
+    let filtered_permissions = granted_permissions(
+        &metadata.permissions,
+        &plugin_config.blocked_permissions,
+        plugin_override,
+    );
 
     let has_permission = |p: &str| filtered_permissions.iter().any(|perm| perm == p);
 
@@ -472,7 +506,7 @@ pub async fn on_load(
     let may_read_data = has_permission(permissions::FS_READ_DATA);
     if may_read_data || may_write_data {
         builder.preopened_dir(
-            context.get_data_folder(),
+            context.try_get_data_folder()?,
             "data",
             if may_write_data {
                 FsPerms::ReadWrite
@@ -489,6 +523,12 @@ pub async fn on_load(
     let server = context.server.clone();
     let name = metadata.name.clone();
 
+    let failed_plugin = name.clone();
+    let failed_server = Arc::clone(&server);
+    wasm_plugin.store.on_guest_failure(move |failure| {
+        disable_failed_plugin(&failed_server, &failed_plugin, failure);
+    });
+
     let plugin_instance = wasm_plugin.plugin_instance.clone();
     let api_version = wasm_plugin.api_version;
     wasm_plugin
@@ -496,16 +536,17 @@ pub async fn on_load(
         .call_guest(move |mut guest| {
             Box::pin(async move {
                 guest.with(|mut store| {
+                    // Replaces the start-up limit with the configured one, or with none.
+                    let mut limits = wasmtime::StoreLimitsBuilder::new();
                     if let Some(mb) = max_memory_mb {
-                        let limit_bytes = (mb as usize).saturating_mul(1024 * 1024);
-                        store.data_mut().limits = wasmtime::StoreLimitsBuilder::new()
-                            .memory_size(limit_bytes)
-                            .build();
+                        limits = limits.memory_size((mb as usize).saturating_mul(1024 * 1024));
                     }
+                    store.data_mut().limits = limits.build();
 
                     store.data_mut().permissions = filtered_permissions;
                     store.data_mut().wasi_ctx = wasi_ctx;
                     store.data_mut().wasi_http_hooks.allow_outbound = allow_http_outbound;
+                    store.data_mut().wasi_http_hooks.loopback_only = loopback_only;
                     store.data_mut().server = Some(server);
                     store.data_mut().name = Some(name);
                 });
@@ -538,6 +579,31 @@ pub async fn on_load(
             })
         })
         .await
+}
+
+/// Says why a plugin stopped and unloads it. A store takes no more guest calls after one of
+/// them failed, so the plugin could not do anything from here on anyway.
+fn disable_failed_plugin(server: &Arc<Server>, name: &str, failure: &GuestFailure) {
+    if failure.timed_out {
+        let limit = server.advanced_config.plugins.max_call_time_ms;
+        tracing::error!(
+            "Plugin \"{name}\" is disabled: a call into it ran longer than {limit} ms (plugins.max_call_time_ms)."
+        );
+    } else {
+        tracing::error!(
+            "Plugin \"{name}\" is disabled: a call into it failed: {}",
+            failure.message
+        );
+    }
+    let name = name.to_owned();
+    let unload_server = Arc::clone(server);
+    server.spawn_task(async move {
+        if unload_server.plugin_manager.is_plugin_loaded(&name)
+            && let Err(error) = unload_server.plugin_manager.unload_plugin(&name).await
+        {
+            tracing::warn!("Failed to unload plugin \"{name}\": {error}");
+        }
+    });
 }
 
 pub async fn on_unload(
@@ -719,6 +785,125 @@ mod tests {
         assert!(matches!(
             plugin_api_version(&component(Some("9.0.0"), &[])),
             Err(PluginInitError::UnsupportedApiVersion(version)) if version == "9.0.0"
+        ));
+    }
+
+    /// A component exporting `spin`, which never returns.
+    fn spinning_component() -> Vec<u8> {
+        use wasm_encoder::{
+            BlockType, CodeSection, ExportKind, ExportSection, Function, FunctionSection,
+            Instruction, Module, ModuleArg, PrimitiveValType, TypeSection,
+        };
+
+        let mut module = Module::new();
+        let mut types = TypeSection::new();
+        types.ty().function([], []);
+        module.section(&types);
+        let mut functions = FunctionSection::new();
+        functions.function(0);
+        module.section(&functions);
+        let mut exports = ExportSection::new();
+        exports.export("spin", ExportKind::Func, 0);
+        module.section(&exports);
+        let mut spin = Function::new([]);
+        spin.instruction(&Instruction::Loop(BlockType::Empty));
+        spin.instruction(&Instruction::Br(0));
+        spin.instruction(&Instruction::End);
+        spin.instruction(&Instruction::End);
+        let mut code = CodeSection::new();
+        code.function(&spin);
+        module.section(&code);
+
+        let mut component = ComponentBuilder::default();
+        let (function_type, mut function) = component.type_function(None);
+        function
+            .params([] as [(&str, PrimitiveValType); 0])
+            .result(None);
+        let module = component.core_module(None, &module);
+        let instance = component.core_instantiate(None, module, [] as [(&str, ModuleArg); 0]);
+        let core = component.core_alias_export(None, instance, "spin", ExportKind::Func);
+        let lifted = component.lift_func(None, core, function_type, []);
+        component.export("spin", ComponentExportKind::Func, lifted, None);
+        component.finish()
+    }
+
+    /// A component whose core module starts with `pages` pages of memory.
+    fn component_with_memory(pages: u64) -> Vec<u8> {
+        use wasm_encoder::{MemorySection, MemoryType, Module, ModuleArg};
+
+        let mut module = Module::new();
+        let mut memories = MemorySection::new();
+        memories.memory(MemoryType {
+            minimum: pages,
+            maximum: None,
+            memory64: false,
+            shared: false,
+            page_size_log2: None,
+        });
+        module.section(&memories);
+
+        let mut component = ComponentBuilder::default();
+        let module = component.core_module(None, &module);
+        component.core_instantiate(None, module, [] as [(&str, ModuleArg); 0]);
+        component.finish()
+    }
+
+    #[tokio::test]
+    async fn plugin_start_up_is_held_to_the_memory_limit() {
+        const PAGE: usize = 64 * 1024;
+        let cache = tempfile::tempdir().unwrap();
+        let engine = super::new_engine(cache.path(), super::StoreMode::Sequential, false).unwrap();
+        let limits = super::BootstrapLimits {
+            deadline_ticks: None,
+            memory_bytes: Some(4 * PAGE),
+        };
+        let linker = wasmtime::component::Linker::new(&engine);
+
+        let small = wasmtime::component::Component::new(&engine, component_with_memory(4)).unwrap();
+        let mut store = limits.new_store(&engine);
+        assert!(linker.instantiate_async(&mut store, &small).await.is_ok());
+
+        let large = wasmtime::component::Component::new(&engine, component_with_memory(5)).unwrap();
+        let mut store = limits.new_store(&engine);
+        assert!(linker.instantiate_async(&mut store, &large).await.is_err());
+    }
+
+    #[test]
+    fn plugin_start_up_that_never_returns_is_stopped() {
+        let cache = tempfile::tempdir().unwrap();
+        let engine = super::new_engine(cache.path(), super::StoreMode::Sequential, true).unwrap();
+        let limits = super::BootstrapLimits {
+            deadline_ticks: Some(5),
+            memory_bytes: None,
+        };
+        let mut store = limits.new_store(&engine);
+        let component = wasmtime::component::Component::new(&engine, spinning_component()).unwrap();
+
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let outcome = runtime.block_on(async {
+            let call = tokio::spawn(async move {
+                let instance = wasmtime::component::Linker::new(&engine)
+                    .instantiate_async(&mut store, &component)
+                    .await?;
+                let spin = instance.get_typed_func::<(), ()>(&mut store, "spin")?;
+                spin.call_async(&mut store, ()).await
+            });
+            tokio::time::timeout(std::time::Duration::from_secs(5), call).await
+        });
+        // A guest that is still spinning would keep the runtime from shutting down.
+        std::mem::forget(runtime);
+
+        let error = outcome
+            .expect("the call was still running")
+            .unwrap()
+            .expect_err("a call past the deadline should fail");
+        assert!(matches!(
+            error.downcast_ref::<wasmtime::Trap>(),
+            Some(wasmtime::Trap::Interrupt)
         ));
     }
 

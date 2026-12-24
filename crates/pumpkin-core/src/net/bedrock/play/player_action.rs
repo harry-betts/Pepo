@@ -1,7 +1,61 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
+/// Vanilla `ServerPlayerGameMode.handleBlockBreakAction`: a block above the build height,
+/// outside the world border or one the player's game mode and held item cannot mine stays.
+pub(super) const fn block_break_refused(
+    y: i32,
+    top_y: i32,
+    within_world_border: bool,
+    cannot_mine: bool,
+) -> bool {
+    y > top_y || !within_world_border || cannot_mine
+}
+
+/// Marks a respawn as running until it is dropped.
+pub(crate) struct RespawnInProgress(Arc<std::sync::atomic::AtomicBool>);
+
+impl RespawnInProgress {
+    /// Starts a respawn unless one is already running.
+    pub(crate) fn begin(flag: &Arc<std::sync::atomic::AtomicBool>) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| Self(flag.clone()))
+    }
+}
+
+impl Drop for RespawnInProgress {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 impl BedrockClient {
+    /// Whether the block at `location` stays; the client is then shown the block again.
+    fn refuses_block_break(
+        &self,
+        player: &Player,
+        server: &Server,
+        world: &crate::world::World,
+        location: BlockPos,
+        block: &pumpkin_data::Block,
+        state: &pumpkin_data::BlockState,
+    ) -> bool {
+        let refused = block_break_refused(
+            location.0.y,
+            world.get_top_y(),
+            crate::net::java::play::within_world_border(world, &location),
+            player.cannot_mine_block(Some(server), block, player.gamemode.load()),
+        );
+        if refused {
+            self.try_enqueue_client_packet(&CUpdateBlock::new(
+                location,
+                pumpkin_data::BlockState::to_be_network_id(state.id),
+            ));
+        }
+        refused
+    }
+
     #[expect(clippy::match_same_arms)]
     #[expect(clippy::too_many_lines)]
     pub fn handle_player_action(
@@ -40,6 +94,44 @@ impl BedrockClient {
                         != location
                 {
                     player.stop_mining();
+                }
+
+                if self.refuses_block_break(player, server, &world, location, block, state) {
+                    player.stop_mining();
+                    return;
+                }
+                // Like the Java handler, plugins hear of the click and of the first damage
+                if player.gamemode.load() == GameMode::Creative
+                    || !player.mining.load(Ordering::Relaxed)
+                {
+                    let mut interact_event = PlayerInteractEvent::new(
+                        player,
+                        InteractAction::LeftClickBlock,
+                        block,
+                        Some(location),
+                    );
+                    server
+                        .plugin_manager
+                        .fire_blocking(server, &mut interact_event);
+                    let mut damage_event =
+                        crate::plugin::api::events::block::block_damage::BlockDamageEvent::new(
+                            player.clone(),
+                            block,
+                            location,
+                            false,
+                        );
+                    if !interact_event.cancelled {
+                        server
+                            .plugin_manager
+                            .fire_blocking(server, &mut damage_event);
+                    }
+                    if interact_event.cancelled || damage_event.cancelled {
+                        self.try_enqueue_client_packet(&CUpdateBlock::new(
+                            location,
+                            pumpkin_data::BlockState::to_be_network_id(state.id),
+                        ));
+                        return;
+                    }
                 }
 
                 if player.gamemode.load() == GameMode::Creative {
@@ -156,6 +248,10 @@ impl BedrockClient {
                 let world = entity.world.load_full();
 
                 let (block, state) = world.get_block_and_state(&location);
+                if self.refuses_block_break(player, server, &world, location, block, state) {
+                    player.stop_mining();
+                    return;
+                }
                 if player.gamemode.load() != GameMode::Creative && !state.is_air() {
                     let speed = crate::block::calc_block_breaking(player, state, block);
                     let elapsed = player.tick_counter.load(Ordering::Relaxed)
@@ -276,13 +372,51 @@ impl BedrockClient {
                 if player.living_entity.dead.load(Ordering::Relaxed)
                     || player.living_entity.health.load() <= 0.0 =>
             {
+                // One respawn at a time: the player stays dead until it has run
+                let Some(in_progress) = RespawnInProgress::begin(&self.respawn_in_progress) else {
+                    return;
+                };
                 let player_c = player.clone();
                 player.spawn_task(async move {
                     player_c.world().respawn_player(&player_c, false).await;
+                    drop(in_progress);
                 });
             }
             // TODO
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn block_inside_the_world_that_the_player_may_mine_breaks() {
+        assert!(!block_break_refused(64, 319, true, false));
+        assert!(!block_break_refused(319, 319, true, false));
+    }
+
+    #[test]
+    fn block_break_is_refused_outside_the_limits() {
+        // above the build height
+        assert!(block_break_refused(320, 319, true, false));
+        // outside the world border
+        assert!(block_break_refused(64, 319, false, false));
+        // spectator, adventure without a matching tool, or a tool that does not mine
+        assert!(block_break_refused(64, 319, true, true));
+    }
+
+    #[test]
+    fn second_respawn_waits_for_the_first() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let first = RespawnInProgress::begin(&flag);
+        assert!(first.is_some());
+        assert!(RespawnInProgress::begin(&flag).is_none());
+        assert!(RespawnInProgress::begin(&flag).is_none());
+        drop(first);
+        assert!(RespawnInProgress::begin(&flag).is_some());
     }
 }

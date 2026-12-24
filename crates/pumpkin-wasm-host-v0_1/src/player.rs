@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use wasmtime::component::{Access, HasSelf, Resource};
 
+use crate::enum_maps::{CUSTOM_STATISTICS, ENTITY_STATUSES};
 use crate::pumpkin::plugin::forms::Form;
 use crate::pumpkin::plugin::java_dialogs::Dialog;
 use crate::{
@@ -24,6 +25,7 @@ use crate::{
     uuid::UuidExt,
 };
 use pumpkin_core::plugin::api::gui::PluginScreenHandler;
+use pumpkin_core::plugin::permissions;
 use pumpkin_core::{
     entity::{
         EntityBase,
@@ -230,18 +232,18 @@ pub const fn from_wit_statistic_category(
 }
 
 #[must_use]
-pub const fn to_wit_custom_statistic(
+pub fn to_wit_custom_statistic(
     stat: pumpkin_data::statistic::CustomStatistic,
-) -> WitCustomStatistic {
-    // SAFETY: WitCustomStatistic is generated in the same numerical order as CustomStatistic
-    unsafe { std::mem::transmute(stat as u8) }
+) -> Option<WitCustomStatistic> {
+    CUSTOM_STATISTICS.to_wit(&format!("{stat:?}"))
 }
 
 #[must_use]
 pub fn from_wit_custom_statistic(
     wit: WitCustomStatistic,
 ) -> pumpkin_data::statistic::CustomStatistic {
-    pumpkin_data::statistic::CustomStatistic::from_i32(wit as i32)
+    CUSTOM_STATISTICS
+        .from_wit(wit as u8)
         .unwrap_or(pumpkin_data::statistic::CustomStatistic::PlayTime)
 }
 
@@ -1354,6 +1356,15 @@ impl pumpkin::plugin::player::HostPlayer for PluginHostState {
         node: String,
         value: bool,
     ) -> wasmtime::Result<()> {
+        if self
+            .permission_denial(
+                permissions::SERVER_OPERATORS,
+                "change a player's permissions",
+            )
+            .is_some()
+        {
+            return Ok(());
+        }
         let player = self.get(&player)?;
         let server = self.server.as_ref().expect("server not available");
 
@@ -1365,6 +1376,15 @@ impl pumpkin::plugin::player::HostPlayer for PluginHostState {
     }
 
     fn unset_permission(&mut self, player: Resource<Player>, node: String) -> wasmtime::Result<()> {
+        if self
+            .permission_denial(
+                permissions::SERVER_OPERATORS,
+                "change a player's permissions",
+            )
+            .is_some()
+        {
+            return Ok(());
+        }
         let player = self.get(&player)?;
         let server = self.server.as_ref().expect("server not available");
 
@@ -2886,6 +2906,16 @@ impl pumpkin::plugin::player::HostPlayerWithStore<PluginHostState> for HasSelf<P
         player: Resource<Player>,
         level: pumpkin::plugin::permission::PermissionLevel,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(
+                permissions::SERVER_OPERATORS,
+                "change a player's permission level",
+            )
+            .is_some()
+        {
+            return Ok(());
+        }
         let (player, server, plugin) = {
             let state = host.get();
             (
@@ -3126,6 +3156,13 @@ impl pumpkin::plugin::player::HostPlayerWithStore<PluginHostState> for HasSelf<P
         player: Resource<Player>,
         options: pumpkin::plugin::player::BanPlayerOptions,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_BANS, "ban a player")
+            .is_some()
+        {
+            return Ok(());
+        }
         let pumpkin::plugin::player::BanPlayerOptions {
             reason,
             source,
@@ -3165,6 +3202,13 @@ impl pumpkin::plugin::player::HostPlayerWithStore<PluginHostState> for HasSelf<P
         player: Resource<Player>,
         options: pumpkin::plugin::player::BanIpOptions,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_BANS, "ban an address")
+            .is_some()
+        {
+            return Ok(());
+        }
         let pumpkin::plugin::player::BanIpOptions {
             reason,
             source,
@@ -3607,13 +3651,9 @@ impl pumpkin::plugin::player::HostJavaPlayer for PluginHostState {
     ) -> wasmtime::Result<()> {
         let player = self.get(&player)?.clone();
 
-        // SAFETY: The WIT enum variants and discriminants are 1:1 generated from entity_statuses.json
-        let internal_status: pumpkin_data::entity_status::EntityStatus =
-            unsafe { std::mem::transmute(status as u8) };
-        let packet = pumpkin_protocol::java::client::play::CEntityStatus::new(
-            entity_id,
-            internal_status as u8 as i8,
-        );
+        let status_byte = ENTITY_STATUSES.try_from_wit("entity status", status)?;
+        let packet =
+            pumpkin_protocol::java::client::play::CEntityStatus::new(entity_id, status_byte as i8);
         player.try_send_client_packet(&packet);
         Ok(())
     }

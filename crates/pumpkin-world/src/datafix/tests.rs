@@ -473,3 +473,76 @@ fn templates_match_vanilla() {
 fn trial_chamber_configs_match_vanilla() {
     run(include_str!("fixtures/trial_chambers.txt"), &[]);
 }
+
+/// A world folder saved before the current layout, with one player file.
+#[cfg(unix)]
+fn old_world() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let world = dir.path().join("world");
+    std::fs::create_dir_all(world.join("playerdata")).unwrap();
+    let mut data = NbtCompound::new();
+    data.put_int("DataVersion", 3955);
+    data.put_int("version", 19133);
+    let mut level = NbtCompound::new();
+    level.put_compound("Data", data);
+    let file = std::fs::File::create(world.join("level.dat")).unwrap();
+    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(level, file).unwrap();
+    std::fs::write(world.join("playerdata/player.dat"), b"player").unwrap();
+    std::fs::create_dir(dir.path().join("outside")).unwrap();
+    dir
+}
+
+#[cfg(unix)]
+fn outside_files(dir: &tempfile::TempDir) -> Vec<std::ffi::OsString> {
+    std::fs::read_dir(dir.path().join("outside"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect()
+}
+
+#[cfg(unix)]
+#[test]
+fn upgrade_of_a_world_with_a_linked_folder_writes_nothing_outside_it() {
+    let dir = old_world();
+    let world = dir.path().join("world");
+    std::fs::create_dir(world.join("players")).unwrap();
+    std::os::unix::fs::symlink("../../outside", world.join("players/data")).unwrap();
+
+    assert!(upgrade_world_folder(&world).is_err());
+    assert!(outside_files(&dir).is_empty(), "{:?}", outside_files(&dir));
+}
+
+#[cfg(unix)]
+#[test]
+fn upgrade_of_a_world_with_a_linked_backup_name_writes_nothing_outside_it() {
+    let dir = old_world();
+    let world = dir.path().join("world");
+    std::os::unix::fs::symlink("../outside/made", world.join("level.dat_pre_upgrade")).unwrap();
+
+    assert!(upgrade_world_folder(&world).is_err());
+    assert!(outside_files(&dir).is_empty(), "{:?}", outside_files(&dir));
+}
+
+#[cfg(unix)]
+#[test]
+fn upgrade_of_a_world_with_a_linked_player_file_copies_nothing_from_outside_it() {
+    let dir = old_world();
+    let world = dir.path().join("world");
+    std::fs::write(dir.path().join("outside/host"), b"host file").unwrap();
+    std::os::unix::fs::symlink("../../outside/host", world.join("playerdata/linked.dat")).unwrap();
+
+    assert!(upgrade_world_folder(&world).is_err());
+    assert!(!world.join("players/data/linked.dat").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn upgrade_of_a_world_reached_through_a_link_works() {
+    let dir = old_world();
+    std::os::unix::fs::symlink("world", dir.path().join("link")).unwrap();
+    upgrade_world_folder(&dir.path().join("link")).unwrap();
+    assert_eq!(
+        std::fs::read(dir.path().join("world/players/data/player.dat")).unwrap(),
+        b"player"
+    );
+}

@@ -35,12 +35,20 @@ impl PendingConnection {
             None
         } else if proxy.enabled && proxy.bungeecord.enabled {
             match bungeecord::bungeecord_login(
+                self.peer_address.ip(),
                 &self.address,
                 &self.server_address,
                 login_start.name.into_string(),
                 &proxy.bungeecord.secret,
+                &proxy.bungeecord.trusted_proxies,
             ) {
-                Ok((_ip, profile)) => {
+                Ok((ip, profile)) => {
+                    // bans and limits act on the player's address, not the proxy's
+                    self.address = std::net::SocketAddr::new(ip, self.address.port());
+                    // the rest of the forwarded handshake holds the `BungeeGuard` token
+                    if let Some(end) = self.server_address.find('\0') {
+                        self.server_address.truncate(end);
+                    }
                     self.gameprofile = Some(profile.clone());
                     self.finish_login(server, &profile).await
                 }

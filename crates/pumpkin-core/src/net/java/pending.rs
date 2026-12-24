@@ -65,12 +65,93 @@ const CONFIG_KEEP_ALIVE_INTERVAL: std::time::Duration = std::time::Duration::fro
 /// on every packet, so a slow but progressing login is never cut off.
 const HANDSHAKE_IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// How long a write may take before login finishes, unless the configuration says otherwise.
+const DEFAULT_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Vanilla `ServerLoginPacketListenerImpl.tick`: 600 ticks after the login started the client is disconnected with `multiplayer.disconnect.slow_login`.
 const LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// The longest host name a handshake may carry. `BungeeCord` forwarding puts the player's
+/// address, uuid and profile properties (a signed skin is well over 1024 characters) after the
+/// host, so with it the limit is the one of the string itself, as on Spigot.
+const fn max_handshake_host_length(bungeecord_forwarding: bool) -> usize {
+    if bungeecord_forwarding { 32767 } else { 1024 }
+}
+
+#[cfg(test)]
+mod proxy_tests {
+    use std::sync::Weak;
+
+    use tokio::io::AsyncWriteExt;
+
+    use super::{PendingConnection, max_handshake_host_length};
+    use crate::net::PacketRateLimiter;
+
+    fn pending(peer: &str, buffer: usize) -> (PendingConnection, tokio::io::DuplexStream) {
+        let (ours, theirs) = tokio::io::duplex(buffer);
+        let (read, write) = tokio::io::split(ours);
+        let pending = PendingConnection::from_transport(
+            Box::new(read),
+            Box::new(write),
+            peer.parse().unwrap(),
+            0,
+            PacketRateLimiter::new(false, 0.0, 0.0),
+            Weak::new(),
+        );
+        (pending, theirs)
+    }
+
+    const HEADER: &[u8] = b"PROXY TCP4 198.51.100.1 198.51.100.2 1111 25565\r\n";
+
+    #[tokio::test(start_paused = true)]
+    async fn a_proxy_header_from_an_unlisted_address_is_not_used() {
+        let trusted = pumpkin_config::networking::proxy::HAProxyConfig::default().trusted_proxies;
+        let (mut pending, mut theirs) = pending("203.0.113.7:50000", 1024);
+        theirs.write_all(HEADER).await.unwrap();
+        let accepted = pending.read_haproxy_header(&trusted).await;
+        assert!(!accepted);
+        assert_eq!(
+            pending.address,
+            "203.0.113.7:50000".parse::<std::net::SocketAddr>().unwrap()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_proxy_header_from_a_trusted_proxy_gives_the_client_address() {
+        let trusted = pumpkin_config::networking::proxy::HAProxyConfig::default().trusted_proxies;
+        for (peer, list) in [
+            ("127.0.0.1:50000", trusted.clone()),
+            ("[::ffff:127.0.0.1]:50000", trusted),
+            ("10.0.0.5:50000", vec!["10.0.0.0/24".to_string()]),
+        ] {
+            let (mut pending, mut theirs) = pending(peer, 1024);
+            theirs.write_all(HEADER).await.unwrap();
+            assert!(pending.read_haproxy_header(&list).await, "{peer}");
+            assert_eq!(
+                pending.address,
+                "198.51.100.1:1111".parse::<std::net::SocketAddr>().unwrap()
+            );
+            // the socket's own peer is still known
+            assert_eq!(
+                pending.peer_address,
+                peer.parse::<std::net::SocketAddr>().unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn a_forwarded_handshake_may_be_longer_than_a_host_name() {
+        assert_eq!(max_handshake_host_length(false), 1024);
+        assert_eq!(max_handshake_host_length(true), 32767);
+    }
+}
+
 pub struct PendingConnection {
     pub id: u64,
+    /// The client's address: the peer of the socket, or the address a trusted proxy reported.
     pub address: SocketAddr,
+    /// The peer of the socket itself, whatever a proxy reported.
+    pub peer_address: SocketAddr,
     pub server_address: String,
     pub version: AtomicCell<JavaMinecraftVersion>,
     pub connection_state: AtomicCell<ConnectionState>,
@@ -93,12 +174,20 @@ pub struct PendingConnection {
     /// Whether `CLoginSuccess` has been sent, mirroring vanilla's
     /// `State::PROTOCOL_SWITCHING`. Login acknowledgement is only valid after it.
     pub login_success_sent: bool,
+    /// Whether the client was asked for its known packs and has not answered yet, and whether it was told that
+    /// the configuration is finished. Vanilla accepts each answer only while its task is the current one.
+    pub known_packs_requested: bool,
+    pub finish_config_sent: bool,
     /// The verified stream keys, switched on once the client answers `CApplyOptions`.
     pub pending_stream_keys: Option<StreamKeys>,
     /// Compression announced to the client, switched on at login acknowledgement.
     pub requested_compression: Option<CompressionInfo>,
     /// Whether the resource pack configuration task already finished (vanilla `finishCurrentTask`): later responses are ignored.
     pub resource_pack_task_finished: bool,
+    /// Whether the status was already sent (vanilla `hasRequestedStatus`).
+    status_requested: bool,
+    /// How long one write may take; `None` waits as long as the peer takes.
+    write_timeout: Option<std::time::Duration>,
     /// For the connection packet events.
     server: Weak<Server>,
 }
@@ -136,6 +225,7 @@ impl PendingConnection {
         Self {
             id,
             address,
+            peer_address: address,
             server_address: String::new(),
             version: AtomicCell::new(CURRENT_MC_VERSION),
             connection_state: AtomicCell::new(ConnectionState::HandShake),
@@ -149,6 +239,8 @@ impl PendingConnection {
             login_started: false,
             login_since: None,
             login_success_sent: false,
+            known_packs_requested: false,
+            finish_config_sent: false,
             pending_stream_keys: None,
             requested_compression: None,
             resource_pack_task_finished: false,
@@ -156,7 +248,29 @@ impl PendingConnection {
             session_key_exchange: None,
             vine_challenge: None,
             velocity_message_id: None,
+            status_requested: false,
+            write_timeout: Some(DEFAULT_WRITE_TIMEOUT),
             server,
+        }
+    }
+
+    /// Sets how many seconds one write may take before the connection is closed (`0`: no limit).
+    pub const fn set_write_timeout(&mut self, seconds: u64) {
+        self.write_timeout = if seconds == 0 {
+            None
+        } else {
+            Some(std::time::Duration::from_secs(seconds))
+        };
+    }
+
+    /// Runs `write`, giving up after the write timeout. `None` when it took too long.
+    async fn within_write_timeout<T>(
+        limit: Option<std::time::Duration>,
+        write: impl Future<Output = T>,
+    ) -> Option<T> {
+        match limit {
+            Some(limit) => tokio::time::timeout(limit, write).await.ok(),
+            None => Some(write.await),
         }
     }
 
@@ -175,9 +289,9 @@ impl PendingConnection {
     pub async fn set_encryption(&mut self, keys: &StreamKeys) -> Result<(), EncryptionError> {
         // Drain all unencrypted outgoing bytes before switching the wire cipher.
         // A failed flush is fatal; the client must not see mixed wire modes.
-        self.network_writer
-            .flush()
+        Self::within_write_timeout(self.write_timeout, self.network_writer.flush())
             .await
+            .ok_or_else(|| EncryptionError::UnencryptedFlushFailed("timed out".to_string()))?
             .map_err(|err| EncryptionError::UnencryptedFlushFailed(err.to_string()))?;
         self.network_writer
             .set_encryption(&keys.outbound_key, &keys.outbound_iv)
@@ -268,6 +382,7 @@ impl PendingConnection {
     async fn get_config_packet(&mut self) -> Option<RawPacket> {
         let close_token = self.close_token.clone();
         let version = self.wire_version();
+        let write_timeout = self.write_timeout;
         let mut keep_alive_sent = false;
         // pinned across the timer wake ups: dropping a half done read would lose bytes
         let packet_result = {
@@ -288,9 +403,17 @@ impl PendingConnection {
                         if let Ok(data) = JavaClient::serialize_packet_for_version(
                             &CConfigKeepAlive::new(id),
                             version,
-                        ) && self.network_writer.write_packet(data).await.is_ok()
-                        {
-                            let _ = self.network_writer.flush().await;
+                        ) {
+                            let writer = &mut self.network_writer;
+                            let sent = Self::within_write_timeout(write_timeout, async {
+                                if writer.write_packet(data).await.is_ok() {
+                                    let _ = writer.flush().await;
+                                }
+                            })
+                            .await;
+                            if sent.is_none() {
+                                break None;
+                            }
                         }
                     }
                 }
@@ -342,17 +465,26 @@ impl PendingConnection {
             return;
         }
         let (payload, extras) = self.translate_outgoing(Bytes::from(packet_buf)).await;
-        if let Some(payload) = payload
-            && let Err(err) = self.network_writer.write_packet(payload).await
-        {
-            warn!("Failed to send packet to client {}: {}", self.id, err);
-        }
-        for extra in extras {
-            if let Err(err) = self.network_writer.write_packet(extra).await {
-                warn!("Failed to send extra packet to client {}: {}", self.id, err);
+        let id = self.id;
+        let writer = &mut self.network_writer;
+        let sent = Self::within_write_timeout(self.write_timeout, async {
+            if let Some(payload) = payload
+                && let Err(err) = writer.write_packet(payload).await
+            {
+                warn!("Failed to send packet to client {id}: {err}");
             }
+            for extra in extras {
+                if let Err(err) = writer.write_packet(extra).await {
+                    warn!("Failed to send extra packet to client {id}: {err}");
+                }
+            }
+            let _ = writer.flush().await;
+        })
+        .await;
+        if sent.is_none() {
+            debug!("Client {id} did not take a packet in time, dropping it");
+            self.close();
         }
-        let _ = self.network_writer.flush().await;
     }
 
     fn frame_raw_packet(packet_id: i32, payload: &[u8]) -> Option<Bytes> {
@@ -456,7 +588,16 @@ impl PendingConnection {
         self.close();
     }
 
-    async fn read_haproxy_header(&mut self) -> bool {
+    /// Reads the PROXY protocol header a proxy in `trusted` puts first. `false` closes the
+    /// connection: the peer is not such a proxy, or it sent no valid header.
+    async fn read_haproxy_header(&mut self, trusted: &[String]) -> bool {
+        if !pumpkin_config::networking::proxy::is_trusted_proxy(trusted, self.peer_address.ip()) {
+            debug!(
+                "Client {} is not a trusted proxy, dropping it (see networking.proxy.haproxy.trusted_proxies)",
+                self.id
+            );
+            return false;
+        }
         let Some(reader) = self.network_reader.reader_mut() else {
             return false;
         };
@@ -495,9 +636,12 @@ impl PendingConnection {
     }
 
     pub async fn handle_login_sequence(&mut self, server: &Arc<Server>) -> PacketHandlerResult {
-        if server.advanced_config.networking.proxy.enabled
-            && server.advanced_config.networking.proxy.haproxy.enabled
-            && !self.read_haproxy_header().await
+        let proxy = &server.advanced_config.networking.proxy;
+        if proxy.enabled
+            && proxy.haproxy.enabled
+            && !self
+                .read_haproxy_header(&proxy.haproxy.trusted_proxies)
+                .await
         {
             return PacketHandlerResult::Stop;
         }
@@ -579,7 +723,9 @@ impl PendingConnection {
                 )?;
                 // Vanilla 26.4's `ClientIntentionPacket` codec rejects a host name over `MAX_HOST_LENGTH` (1024)
                 // characters and any packet with bytes left over.
-                if !payload.is_empty() || handshake.server_address.chars().count() > 1024 {
+                let proxy = &server.advanced_config.networking.proxy;
+                let max_host = max_handshake_host_length(proxy.enabled && proxy.bungeecord.enabled);
+                if !payload.is_empty() || handshake.server_address.chars().count() > max_host {
                     return Err(ReadingError::Message(
                         "Handshake packet is malformed".to_string(),
                     ));
@@ -610,6 +756,12 @@ impl PendingConnection {
                         "Status request has trailing bytes".to_string(),
                     ));
                 }
+                // Vanilla `ServerStatusPacketListenerImpl`: the status is sent once per connection.
+                if self.status_requested {
+                    self.close();
+                    return Ok(Some(PacketHandlerResult::Stop));
+                }
+                self.status_requested = true;
                 self.handle_status_request(server).await;
                 Ok(None)
             }
@@ -743,12 +895,22 @@ impl PendingConnection {
                 Ok(None)
             }
             id if id == SAcknowledgeFinishConfig::to_id(version) => {
+                // else a required resource pack could be skipped by answering early
+                if !self.finish_config_sent {
+                    self.kick(TextComponent::translate("disconnect.packetError", []))
+                        .await;
+                    return Ok(Some(PacketHandlerResult::Stop));
+                }
                 let Some(profile) = self.gameprofile.clone() else {
                     return Ok(Some(PacketHandlerResult::Stop));
                 };
                 let config = self.config.clone().unwrap_or_default();
                 self.connection_state.store(ConnectionState::Play);
-                if let Some(reason) = can_not_join(&profile, &self.address, server).await {
+                // Vanilla `handleConfigurationFinished` runs the whole `canPlayerLogin` again.
+                if let Some(reason) = can_not_join(&profile, &self.address, server)
+                    .await
+                    .or_else(|| crate::net::server_full_for(&profile, server))
+                {
                     self.kick(reason).await;
                     Ok(Some(PacketHandlerResult::Stop))
                 } else {
@@ -757,6 +919,11 @@ impl PendingConnection {
             }
             id if id == SKnownPacks::to_id(version) => {
                 let packs = SKnownPacks::read(&mut payload, &version)?;
+                if !std::mem::take(&mut self.known_packs_requested) {
+                    self.kick(TextComponent::translate("disconnect.packetError", []))
+                        .await;
+                    return Ok(Some(PacketHandlerResult::Stop));
+                }
                 self.handle_known_packs(server, &packs.known_packs).await;
                 Ok(None)
             }
@@ -888,5 +1055,98 @@ impl PendingConnection {
             [],
         ))
         .await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Weak;
+    use std::time::Duration;
+
+    use super::PendingConnection;
+    use crate::net::PacketRateLimiter;
+    use pumpkin_protocol::java::client::login::CLoginDisconnect;
+
+    fn pending(peer: &str, buffer: usize) -> (PendingConnection, tokio::io::DuplexStream) {
+        let (ours, theirs) = tokio::io::duplex(buffer);
+        let (read, write) = tokio::io::split(ours);
+        let pending = PendingConnection::from_transport(
+            Box::new(read),
+            Box::new(write),
+            peer.parse().unwrap(),
+            0,
+            PacketRateLimiter::new(false, 0.0, 0.0),
+            Weak::new(),
+        );
+        (pending, theirs)
+    }
+
+    /// A packet far larger than the pipe, which nobody reads from.
+    fn large_packet() -> CLoginDisconnect {
+        CLoginDisconnect::new("x".repeat(30_000))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn without_a_write_timeout_a_write_nobody_reads_never_ends() {
+        let (mut pending, _unread) = pending("203.0.113.7:50000", 64);
+        pending
+            .connection_state
+            .store(pumpkin_protocol::ConnectionState::Login);
+        pending.set_write_timeout(0);
+        let packet = large_packet();
+        let sent = tokio::time::timeout(
+            Duration::from_secs(100_000),
+            pending.send_packet_now(&packet),
+        );
+        assert!(sent.await.is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_write_nobody_reads_ends_and_closes_the_connection() {
+        let (mut pending, _unread) = pending("203.0.113.7:50000", 64);
+        pending
+            .connection_state
+            .store(pumpkin_protocol::ConnectionState::Login);
+        let packet = large_packet();
+        let started = tokio::time::Instant::now();
+        let sent = tokio::time::timeout(Duration::from_secs(600), pending.send_packet_now(&packet));
+        assert!(sent.await.is_ok());
+        assert_eq!(started.elapsed(), super::DEFAULT_WRITE_TIMEOUT);
+        assert!(pending.is_closed());
+
+        // a kick goes through the same write
+        let (mut pending, _unread) = pending_with_state("203.0.113.7:50000", 64);
+        pending.set_write_timeout(5);
+        let kicked = tokio::time::timeout(
+            Duration::from_secs(600),
+            pending.kick(pumpkin_util::text::TextComponent::text("x".repeat(30_000))),
+        );
+        assert!(kicked.await.is_ok());
+        assert!(pending.is_closed());
+    }
+
+    fn pending_with_state(
+        peer: &str,
+        buffer: usize,
+    ) -> (PendingConnection, tokio::io::DuplexStream) {
+        let (pending, theirs) = pending(peer, buffer);
+        pending
+            .connection_state
+            .store(pumpkin_protocol::ConnectionState::Login);
+        (pending, theirs)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_write_that_is_read_is_not_cut_short() {
+        let (mut pending, mut theirs) = pending_with_state("203.0.113.7:50000", 64);
+        let reader = tokio::spawn(async move {
+            let mut received = Vec::new();
+            let _ = tokio::io::AsyncReadExt::read_to_end(&mut theirs, &mut received).await;
+            received.len()
+        });
+        pending.send_packet_now(&large_packet()).await;
+        assert!(!pending.is_closed());
+        drop(pending);
+        assert!(reader.await.unwrap() > 30_000);
     }
 }

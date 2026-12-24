@@ -7,17 +7,29 @@ use crate::{
 };
 use pumpkin_macros::packet;
 
-const MAX_COLLECTION_LENGTH: u32 = 1024;
+/// Ingredients of an auto-craft, result items of a craft or filter strings of one request.
+const MAX_COLLECTION_LENGTH: u32 = 64;
+/// Requests one packet may carry; the client sends one per inventory click.
+pub const MAX_REQUESTS: u32 = 64;
+/// Actions of one request. The largest the client builds is an auto-craft: the craft, nine
+/// ingredient consumes and one placement per inventory slot.
+pub const MAX_REQUEST_ACTIONS: u32 = 128;
+/// Actions of all requests of one packet together.
+pub const MAX_PACKET_ACTIONS: u32 = 512;
 
-fn collection_length<R: Read>(reader: &mut R, name: &str) -> Result<usize, Error> {
+fn limited_length<R: Read>(reader: &mut R, name: &str, max: u32) -> Result<usize, Error> {
     let len = VarUInt::read(reader)?.0;
-    if len > MAX_COLLECTION_LENGTH {
+    if len > max {
         return Err(Error::new(
             ErrorKind::InvalidData,
-            format!("{name} length {len} exceeds {MAX_COLLECTION_LENGTH}"),
+            format!("{name} length {len} exceeds {max}"),
         ));
     }
     Ok(len as usize)
+}
+
+fn collection_length<R: Read>(reader: &mut R, name: &str) -> Result<usize, Error> {
+    limited_length(reader, name, MAX_COLLECTION_LENGTH)
 }
 
 #[derive(Debug, PacketRead, PacketWrite)]
@@ -296,7 +308,7 @@ pub struct ItemStackRequest {
 impl PacketRead for ItemStackRequest {
     fn read<R: Read>(buf: &mut R) -> Result<Self, Error> {
         let request_id = VarInt::read(buf)?;
-        let actions_len = collection_length(buf, "item stack request actions")?;
+        let actions_len = limited_length(buf, "item stack request actions", MAX_REQUEST_ACTIONS)?;
         let mut actions = Vec::with_capacity(actions_len);
         for _ in 0..actions_len {
             actions.push(ItemStackRequestAction::read(buf)?);
@@ -326,10 +338,19 @@ pub struct SItemStackRequest {
 
 impl PacketRead for SItemStackRequest {
     fn read<R: Read>(buf: &mut R) -> Result<Self, Error> {
-        let requests_len = collection_length(buf, "item stack requests")?;
+        let requests_len = limited_length(buf, "item stack requests", MAX_REQUESTS)?;
         let mut requests = Vec::with_capacity(requests_len);
+        let mut actions = 0;
         for _ in 0..requests_len {
-            requests.push(ItemStackRequest::read(buf)?);
+            let request = ItemStackRequest::read(buf)?;
+            actions += request.actions.len();
+            if actions > MAX_PACKET_ACTIONS as usize {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    format!("item stack request packet exceeds {MAX_PACKET_ACTIONS} actions"),
+                ));
+            }
+            requests.push(request);
         }
         Ok(Self { requests })
     }
@@ -339,6 +360,42 @@ impl PacketRead for SItemStackRequest {
 mod tests {
     use super::*;
     use crate::bedrock::network_item::ContainerName;
+
+    /// A packet of `requests` requests that each hold `actions` empty actions.
+    fn packet_of(requests: u32, actions: u32) -> Vec<u8> {
+        let mut encoded = Vec::new();
+        VarUInt(requests).write(&mut encoded).unwrap();
+        for _ in 0..requests {
+            VarInt(1).write(&mut encoded).unwrap();
+            VarUInt(actions).write(&mut encoded).unwrap();
+            for _ in 0..actions {
+                // CraftNonImplemented and its legacy type byte
+                VarUInt(17).write(&mut encoded).unwrap();
+                0u8.write(&mut encoded).unwrap();
+            }
+            VarUInt(0).write(&mut encoded).unwrap();
+            0i32.write(&mut encoded).unwrap();
+        }
+        encoded
+    }
+
+    #[test]
+    fn request_and_action_counts_are_limited() {
+        let packet = SItemStackRequest::read(&mut packet_of(2, 3).as_slice()).unwrap();
+        assert_eq!(packet.requests.len(), 2);
+        assert_eq!(packet.requests[1].actions.len(), 3);
+
+        assert!(SItemStackRequest::read(&mut packet_of(MAX_REQUESTS + 1, 1).as_slice()).is_err());
+        assert!(
+            SItemStackRequest::read(&mut packet_of(1, MAX_REQUEST_ACTIONS + 1).as_slice()).is_err()
+        );
+        // Each request is within its own limit, the packet as a whole is not
+        let requests = MAX_PACKET_ACTIONS / MAX_REQUEST_ACTIONS + 1;
+        assert!(
+            SItemStackRequest::read(&mut packet_of(requests, MAX_REQUEST_ACTIONS).as_slice())
+                .is_err()
+        );
+    }
 
     #[test]
     fn stack_request_slot_uses_raw_i32_network_id() {

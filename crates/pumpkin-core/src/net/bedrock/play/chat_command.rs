@@ -8,6 +8,16 @@ impl BedrockClient {
         server: &Arc<Server>,
         packet: SCommandRequest<'_>,
     ) {
+        // The characters and length the chat box sends, as for chat lines
+        if !super::chat_message::is_plain_text(&packet.command)
+            || packet.command.chars().count() > super::chat_message::MAX_CHAT_LENGTH
+        {
+            debug!(
+                "Dropped a command from {} with unprintable characters or of excess length",
+                player.gameprofile.name
+            );
+            return;
+        }
         player.update_last_action_time();
         if player.check_chat_spam(server, crate::entity::player::SpamType::Command) {
             return;

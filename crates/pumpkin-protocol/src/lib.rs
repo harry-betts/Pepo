@@ -34,6 +34,9 @@ pub mod serial;
 
 pub const MAX_PACKET_SIZE: u64 = 2_097_152;
 pub const MAX_PACKET_DATA_SIZE: usize = 8_388_608;
+/// Accounted size one NBT value read from a packet may have (vanilla `FriendlyByteBuf.readNbt` with
+/// `NbtAccounter.create(2097152)`).
+pub const MAX_NETWORK_NBT_SIZE: usize = 2_097_152;
 
 pub type FixedBitSet = Box<[u8]>;
 
@@ -309,6 +312,8 @@ pub enum PacketDecodeError {
     FailedDecompression(String), // Updated to include error details
     #[error("packet is uncompressed but greater than the threshold")]
     NotCompressed,
+    #[error("packet is compressed but smaller than the threshold")]
+    BelowThreshold,
     #[error("the connection has closed")]
     ConnectionClosed,
     #[error("{0}")]

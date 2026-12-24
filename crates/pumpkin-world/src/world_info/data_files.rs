@@ -11,6 +11,37 @@ use tracing::warn;
 
 use crate::world_info::{WorldGenSettings, WorldInfoError};
 
+/// Replaces `path` with the compressed `root`: it is written beside the file and renamed over it, so a stop in the
+/// middle leaves the old contents.
+fn write_replacing(
+    level_folder: &Path,
+    path: &Path,
+    root: NbtCompound,
+) -> Result<(), WorldInfoError> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    // a link is refused, as it is when the file is written in place
+    crate::symlinks::check_not_a_link(path)?;
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(format!(
+        ".{}_new",
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let temporary = PathBuf::from(temporary);
+    let written = (|| {
+        let file = crate::symlinks::create_file(level_folder, &temporary)?;
+        let synced = file.try_clone()?;
+        pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, BufWriter::new(file))
+            .map_err(|e| WorldInfoError::DeserializationError(e.to_string()))?;
+        synced.sync_all()?;
+        fs::rename(&temporary, path)?;
+        Ok(())
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    written
+}
+
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct DataFileRoot<T> {
     #[serde(rename = "data")]
@@ -118,6 +149,8 @@ pub fn minecraft_data_dir(level_folder: &Path) -> PathBuf {
 /// Ensures the `<world>/data/minecraft/` directory exists.
 pub fn ensure_minecraft_data_dir(level_folder: &Path) -> Result<PathBuf, WorldInfoError> {
     let dir = minecraft_data_dir(level_folder);
+    // the folder is not made through a link out of the world
+    crate::symlinks::check_inside(level_folder, &dir.join("file"))?;
     fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -156,7 +189,6 @@ pub fn read_weather(level_folder: &Path) -> WeatherData {
 pub fn write_weather(level_folder: &Path, data: &WeatherData) -> Result<(), WorldInfoError> {
     let dir = ensure_minecraft_data_dir(level_folder)?;
     let path = dir.join("weather.dat");
-    let file = File::create(&path)?;
     let mut data_comp = NbtCompound::new();
     data_comp.put_int("clear_weather_time", data.clear_weather_time);
     data_comp.put_int("rain_time", data.rain_time);
@@ -166,7 +198,7 @@ pub fn write_weather(level_folder: &Path, data: &WeatherData) -> Result<(), Worl
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", data.data_version);
     root.put_compound("data", data_comp);
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, BufWriter::new(file))
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -367,7 +399,6 @@ pub fn write_world_gen_settings(
 ) -> Result<(), WorldInfoError> {
     let dir = ensure_minecraft_data_dir(level_folder)?;
     let path = dir.join("world_gen_settings.dat");
-    let file = File::create(&path)?;
     let mut inner = NbtCompound::new();
     inner.put_long("seed", settings.seed);
     inner.put_bool("generate_structures", settings.generate_structures);
@@ -427,7 +458,7 @@ pub fn write_world_gen_settings(
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", data_version);
     root.put_compound("data", inner);
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, BufWriter::new(file))
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -508,9 +539,8 @@ pub fn write_game_rules(
     let path = dir.join("game_rules.dat");
 
     let compound = game_rules_to_nbt(rules, data_version);
-    let file = File::create(&path)?;
 
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(compound, file)
+    write_replacing(level_folder, &path, compound)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -580,9 +610,7 @@ pub fn write_world_clocks(
     root.put_int("DataVersion", clocks.data_version);
     root.put_compound("data", inner);
 
-    let file = File::create(&path)?;
-
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, file)
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -630,14 +658,13 @@ pub fn write_wandering_trader(
 ) -> Result<(), WorldInfoError> {
     let dir = ensure_minecraft_data_dir(level_folder)?;
     let path = dir.join("wandering_trader.dat");
-    let file = File::create(&path)?;
     let mut data_comp = NbtCompound::new();
     data_comp.put_int("spawn_delay", data.spawn_delay);
     data_comp.put_int("spawn_chance", data.spawn_chance);
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", data.data_version);
     root.put_compound("data", data_comp);
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, BufWriter::new(file))
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -655,8 +682,7 @@ pub fn write_custom_boss_events_stub(
     root.put_int("DataVersion", data_version);
     root.put_compound("data", NbtCompound::new());
 
-    let file = File::create(&path)?;
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, file)
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -676,8 +702,7 @@ pub fn write_scheduled_events_stub(
     root.put_int("DataVersion", data_version);
     root.put_compound("data", inner);
 
-    let file = File::create(&path)?;
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, file)
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -698,8 +723,7 @@ pub fn write_random_sequences_stub(
     root.put_int("DataVersion", data_version);
     root.put_compound("data", inner);
 
-    let file = File::create(&path)?;
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, file)
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -714,8 +738,7 @@ pub fn write_scoreboard_stub(level_folder: &Path, data_version: i32) -> Result<(
     root.put_int("DataVersion", data_version);
     root.put_compound("data", NbtCompound::new());
 
-    let file = File::create(&path)?;
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, file)
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }
 
@@ -735,7 +758,6 @@ pub fn write_stopwatches_stub(
     root.put_int("DataVersion", data_version);
     root.put_compound("data", inner);
 
-    let file = File::create(&path)?;
-    pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, file)
+    write_replacing(level_folder, &path, root)
         .map_err(|e| WorldInfoError::SerializationError(e.to_string()))
 }

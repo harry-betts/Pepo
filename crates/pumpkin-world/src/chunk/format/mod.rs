@@ -34,6 +34,8 @@ use super::{
 pub mod anvil;
 pub mod linear;
 pub mod pump;
+#[cfg(test)]
+mod robustness_tests;
 
 impl SingleChunkDataSerializer for ChunkData {
     #[inline]
@@ -289,7 +291,7 @@ impl ChunkData {
             position.y,
             "a chunk",
         )
-        .map_err(ChunkParsingError::ErrorDeserializingChunk)?;
+        .map_err(ChunkParsingError::UnsupportedDataVersion)?;
         if let crate::datafix::VersionCheck::Older(version) = check {
             crate::datafix::warn_old_data(version, "chunks");
             crate::datafix::upgrade_chunk(&mut root_tag, version);
@@ -818,7 +820,8 @@ impl ChunkData {
         let mut sections_list = Vec::new();
         for i in 0..self.section.count {
             let mut section_comp = NbtCompound::new();
-            let y_val = i as i8 + min_section_y;
+            // the sum is a section number the chunk was read with, the parts alone need not fit a byte
+            let y_val = (i as i32 + i32::from(min_section_y)) as i8;
             section_comp.put_byte("Y", y_val);
 
             // block_states
@@ -1226,8 +1229,6 @@ impl ChunkData {
     ) -> Result<Self, ChunkParsingError> {
         const HEADER_MIN_LEN: usize = 4 + 1 + 4 + 4 + 4 + 4 + 1 + 1 + 8;
         const MAX_SECTIONS: usize = 256;
-        const MAX_TICKS: usize = 65_536;
-        const MAX_BLOCK_ENTITIES: usize = 65_536;
 
         if chunk_data.len() < HEADER_MIN_LEN || chunk_data[..4] != pump::PUMP_CHUNK_MAGIC {
             return Err(ChunkParsingError::ErrorDeserializingChunk(
@@ -1248,7 +1249,7 @@ impl ChunkData {
         let data_version = buf.get_i32();
         if data_version > crate::datafix::CURRENT_DATA_VERSION {
             crate::datafix::check_chunk_version(data_version, position.x, position.y, "a chunk")
-                .map_err(ChunkParsingError::ErrorDeserializingChunk)?;
+                .map_err(ChunkParsingError::UnsupportedDataVersion)?;
         }
         let x_pos = buf.get_i32();
         let z_pos = buf.get_i32();
@@ -1311,6 +1312,13 @@ impl ChunkData {
         if section_count > MAX_SECTIONS {
             return Err(ChunkParsingError::ErrorDeserializingChunk(format!(
                 "Section count {section_count} exceeds maximum {MAX_SECTIONS}"
+            )));
+        }
+        // the limits of a dimension type (`DimensionType.MIN_Y`, `Y_SIZE`); section numbers are saved as bytes
+        let top_section = i64::from(min_y >> 4) + section_count as i64 - 1;
+        if min_y % 16 != 0 || !(-2032..=2031).contains(&min_y) || top_section > i64::from(i8::MAX) {
+            return Err(ChunkParsingError::ErrorDeserializingChunk(format!(
+                "Invalid lowest height {min_y} for {section_count} sections"
             )));
         }
 
@@ -1382,7 +1390,8 @@ impl ChunkData {
             ));
         }
         let block_tick_count = buf.get_u32() as usize;
-        if block_tick_count > MAX_TICKS || buf.remaining() < block_tick_count * tick_record_len {
+        // the counts are only limited by the bytes that follow: the writer sets no other limit
+        if buf.remaining() / tick_record_len < block_tick_count {
             return Err(ChunkParsingError::ErrorDeserializingChunk(
                 "Invalid block tick count".into(),
             ));
@@ -1417,7 +1426,7 @@ impl ChunkData {
             ));
         }
         let fluid_tick_count = buf.get_u32() as usize;
-        if fluid_tick_count > MAX_TICKS || buf.remaining() < fluid_tick_count * tick_record_len {
+        if buf.remaining() / tick_record_len < fluid_tick_count {
             return Err(ChunkParsingError::ErrorDeserializingChunk(
                 "Invalid fluid tick count".into(),
             ));
@@ -1452,7 +1461,8 @@ impl ChunkData {
             ));
         }
         let be_count = buf.get_u32() as usize;
-        if be_count > MAX_BLOCK_ENTITIES {
+        // every block entity has at least its length
+        if buf.remaining() / 4 < be_count {
             return Err(ChunkParsingError::ErrorDeserializingChunk(
                 "Invalid block entity count".into(),
             ));
@@ -1698,7 +1708,7 @@ impl ChunkEntityData {
             position.y,
             "an entity chunk",
         )
-        .map_err(ChunkParsingError::ErrorDeserializingChunk)?;
+        .map_err(ChunkParsingError::UnsupportedDataVersion)?;
         let data_version = match check {
             crate::datafix::VersionCheck::Older(version) => {
                 crate::datafix::warn_old_data(version, "entity chunks");
@@ -2288,6 +2298,60 @@ mod tests {
         assert_eq!(
             loaded.section.get_block_absolute_y(0, 0, 0),
             Some(Block::STONE.default_state.id)
+        );
+    }
+
+    #[test]
+    fn chunk_of_an_unsupported_version_is_an_error() {
+        use crate::chunk::{ChunkData, ChunkEntityData};
+        use pumpkin_util::math::vector2::Vector2;
+
+        for version in [None, Some(100), Some(i32::MAX)] {
+            let mut nbt = test_chunk(vec![test_section(-4, "minecraft:stone", true)]);
+            let mut entities = NbtCompound::new();
+            entities.put("Position", NbtTag::IntArray(vec![0, 0]));
+            match version {
+                Some(version) => {
+                    nbt.root_tag.put_int("DataVersion", version);
+                    entities.put_int("DataVersion", version);
+                }
+                None => {
+                    nbt.root_tag.child_tags.remove("DataVersion");
+                }
+            }
+            assert!(ChunkData::from_bytes(&nbt.write(), Vector2::new(0, 0)).is_err());
+            let entities = pumpkin_nbt::Nbt::new(String::new(), entities).write();
+            assert!(ChunkEntityData::from_bytes(&entities, Vector2::new(0, 0)).is_err());
+        }
+    }
+
+    #[test]
+    fn pump_chunk_with_a_block_entity_at_every_position_round_trips() {
+        use crate::chunk::ChunkData;
+
+        let bytes = test_chunk(vec![test_section(0, "minecraft:stone", true)]).write();
+        let chunk = ChunkData::from_bytes(&bytes, Vector2::new(0, 0)).expect("chunk parses");
+        {
+            let mut block_entities = chunk.pending_block_entities.lock().unwrap();
+            for y in -64..320 {
+                for z in 0..16 {
+                    for x in 0..16 {
+                        let mut nbt = NbtCompound::new();
+                        nbt.put_string("id", "minecraft:chest".to_string());
+                        nbt.put_int("x", x);
+                        nbt.put_int("y", y);
+                        nbt.put_int("z", z);
+                        block_entities.insert(BlockPos::new(x, y, z), nbt);
+                    }
+                }
+            }
+        }
+        let saved = chunk.internal_to_pump_bytes();
+        let loaded = ChunkData::internal_from_pump_bytes(&saved, Vector2::new(0, 0))
+            .expect("every chunk that is written loads");
+        assert_eq!(
+            loaded.pending_block_entities.lock().unwrap().len(),
+            384 * 256
         );
     }
 }

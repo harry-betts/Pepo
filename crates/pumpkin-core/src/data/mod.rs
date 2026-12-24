@@ -54,6 +54,20 @@ impl VanillaData {
     }
 }
 
+/// Copies a data file that could not be loaded aside: the next save replaces it, and the operator's entries (bans,
+/// operators, whitelist) must not be lost with it.
+fn keep_unreadable_file(path: &Path) {
+    let time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(".broken-{time}"));
+    match fs::copy(path, &name) {
+        Ok(_) => error!("The file is kept as {}", Path::new(&name).display()),
+        Err(err) => error!("Couldn't keep a copy of {}: {err}", path.display()),
+    }
+}
+
 pub trait LoadJSONConfiguration {
     #[must_use]
     fn load() -> Self
@@ -76,6 +90,7 @@ pub trait LoadJSONConfiguration {
                         "Couldn't read configuration file at {}: {err}",
                         path.display()
                     );
+                    keep_unreadable_file(&path);
                     return Self::default();
                 }
             };
@@ -87,6 +102,7 @@ pub trait LoadJSONConfiguration {
                         "Couldn't parse data config at {}. Reason: {err}. Falling back to default.",
                         path.display()
                     );
+                    keep_unreadable_file(&path);
                     Self::default()
                 }
             }
@@ -94,7 +110,7 @@ pub trait LoadJSONConfiguration {
             let content = Self::default();
 
             if let Ok(json_str) = serde_json::to_string_pretty(&content) {
-                let _ = fs::write(&path, json_str);
+                let _ = pumpkin_config::write_private_file(&path, json_str);
             }
 
             content
@@ -133,7 +149,7 @@ pub trait SaveJSONConfiguration: LoadJSONConfiguration {
             }
         };
 
-        if let Err(err) = std::fs::write(&path, content) {
+        if let Err(err) = pumpkin_config::write_private_file(&path, content) {
             warn!(
                 "Couldn't write operator config to {}. Reason: {err}",
                 path.display()

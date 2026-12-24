@@ -360,7 +360,8 @@ fn register_permissions(registry: &PermissionRegistry) {
         .register_permission(Permission::new(
             "minecraft:command.selector",
             "Allows a player to use selector variables",
-            PermissionDefault::Allow,
+            // vanilla `Permissions.COMMANDS_ENTITY_SELECTORS`: gamemasters
+            PermissionDefault::Op(PermissionLvl::Two),
         ))
         .unwrap_or_else(|e| tracing::warn!("{e}"));
     // Checked with vanilla's isOp mapped to level One, see `NBT_PLACE_PERMISSION`.
@@ -399,6 +400,17 @@ mod override_tests {
                 permission_level: Some(level),
             },
         );
+    }
+
+    #[test]
+    fn only_operators_may_use_selectors() {
+        let manager = PermissionManager::new();
+        let _dispatcher = default_dispatcher(&manager, &CommandsConfig::default());
+        let permission = manager
+            .registry
+            .get_permission("minecraft:command.selector");
+
+        assert!(permission.is_some_and(|p| p.default == PermissionDefault::Op(PermissionLvl::Two)));
     }
 
     #[test]

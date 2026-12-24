@@ -22,6 +22,42 @@ fn build_username(display_name: &str, prefix: &str, replace_spaces: bool) -> Str
     name
 }
 
+/// Longest gamertag in characters, the length the Java login allows a name.
+const MAX_GAMERTAG_LENGTH: usize = 16;
+
+/// The name a login is known by, or an error when the client offers none the server accepts.
+///
+/// `token_name` comes from the login token, `client_name` from the client's own description
+/// of itself, which nothing vouches for: it only stands in when logins are not `authenticated`.
+/// Like the Java login, a name has at most 16 characters and no control characters. A gamertag
+/// may hold spaces, which `replace_spaces` turns into underscores; the prefix is the
+/// operator's and does not count against the length.
+fn checked_username(
+    token_name: &str,
+    client_name: &str,
+    authenticated: bool,
+    prefix: &str,
+    replace_spaces: bool,
+) -> Result<String, LoginError> {
+    let display_name = if !token_name.is_empty() {
+        token_name
+    } else if authenticated {
+        return Err(LoginError::InvalidUsername);
+    } else {
+        // Can happen in self-signed / logged out clients
+        client_name
+    };
+    if display_name.is_empty()
+        || display_name.chars().count() > MAX_GAMERTAG_LENGTH
+        || display_name
+            .chars()
+            .any(|c| c.is_control() || c == '\u{a7}')
+    {
+        return Err(LoginError::InvalidUsername);
+    }
+    Ok(build_username(display_name, prefix, replace_spaces))
+}
+
 impl BedrockClient {
     pub async fn handle_login(
         self: &Arc<Self>,
@@ -79,16 +115,13 @@ impl BedrockClient {
         let client_data: ClientData = serde_json::from_slice(&payload_bytes)?;
 
         let bedrock_config = &server.advanced_config.networking.bedrock;
-        let name = build_username(
-            // Can happen in self-signed / logged out clients
-            if player_data.display_name.is_empty() {
-                &client_data.third_party_name
-            } else {
-                &player_data.display_name
-            },
+        let name = checked_username(
+            &player_data.display_name,
+            &client_data.third_party_name,
+            bedrock_config.online_mode && bedrock_config.authentication.enabled,
             &bedrock_config.username_prefix,
             bedrock_config.replace_username_spaces,
-        );
+        )?;
 
         let profile = GameProfile {
             id: Uuid::parse_str(&player_data.uuid).map_err(|_| LoginError::InvalidUuid)?,
@@ -151,6 +184,7 @@ impl BedrockClient {
 
         self.client_data
             .store(std::sync::Arc::new(Some(std::sync::Arc::new(client_data))));
+        let _ = self.xuid.set(player_data.xuid);
 
         Ok(PacketHandlerResult::ReadyToPlay(profile, new_config))
     }
@@ -160,13 +194,6 @@ impl BedrockClient {
         profile: &GameProfile,
         server: &Arc<Server>,
     ) -> bool {
-        server
-            .data
-            .user_cache
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .upsert(profile.id, profile.name.clone());
-
         let max_players = server.advanced_config.networking.bedrock.max_players;
         if max_players > 0 && server.get_player_count() >= max_players as usize {
             self.kick(
@@ -231,7 +258,57 @@ impl BedrockClient {
 
 #[cfg(test)]
 mod tests {
-    use super::build_username;
+    use super::{build_username, checked_username};
+
+    #[test]
+    fn gamertags_are_accepted_with_and_without_prefix() {
+        assert_eq!(
+            checked_username("Some Player", "", true, "", true).unwrap(),
+            "Some_Player"
+        );
+        assert_eq!(
+            checked_username("Some Player", "", true, "", false).unwrap(),
+            "Some Player"
+        );
+        // The prefix does not count against the length of the gamertag
+        assert_eq!(
+            checked_username("SixteenCharsName", "", true, "bedrock_", true).unwrap(),
+            "bedrock_SixteenCharsName"
+        );
+        assert_eq!(
+            checked_username("", "Offline", false, ".", true).unwrap(),
+            ".Offline"
+        );
+    }
+
+    #[test]
+    fn overlong_and_unprintable_names_are_refused() {
+        for name in [
+            "",
+            "SeventeenCharName",
+            "line\nbreak",
+            "tab\there",
+            "\u{7f}",
+            "\u{a7}cRed",
+        ] {
+            assert!(
+                checked_username(name, "", true, "", true).is_err(),
+                "{name:?}"
+            );
+            assert!(
+                checked_username("", name, false, ".", false).is_err(),
+                "{name:?}"
+            );
+        }
+        let huge = "a".repeat(4096);
+        assert!(checked_username(&huge, "", true, "", true).is_err());
+    }
+
+    #[test]
+    fn client_chosen_name_does_not_stand_in_for_a_verified_one() {
+        assert!(checked_username("", "Anyone", true, "", true).is_err());
+        assert!(checked_username("", "Anyone", false, "", true).is_ok());
+    }
 
     #[test]
     fn spaces_become_underscores_by_default() {

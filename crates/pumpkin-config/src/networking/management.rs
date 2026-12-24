@@ -17,7 +17,7 @@ pub struct ManagementServerConfig {
     /// The network address and port where the management server will listen for WebSocket connections.
     pub address: SocketAddr,
     /// The 40-character alphanumeric secret required for authentication.
-    /// If empty on startup, a random 40-character secret will be generated.
+    /// The management server does not start with any other secret, or with none.
     pub secret: String,
     /// Allowed origins for Web browser connections via the `Origin` header.
     pub allowed_origins: Vec<String>,

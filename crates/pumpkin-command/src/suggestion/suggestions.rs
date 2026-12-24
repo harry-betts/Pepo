@@ -18,6 +18,11 @@ pub struct SuggestionsBuilder {
 
     /// The eventual result of this [`SuggestionsBuilder`].
     pub result: Vec<Suggestion>,
+
+    /// A value of `start` together with the offset in `input_lowercase` that
+    /// it corresponds to. Lowercasing can change how many bytes a character
+    /// takes, so the two offsets differ after such a character.
+    lowercase_start: (usize, usize),
 }
 
 impl SuggestionsBuilder {
@@ -30,19 +35,49 @@ impl SuggestionsBuilder {
             input_lowercase: input.to_lowercase(),
             start,
             result: Vec::new(),
+            lowercase_start: (start, Self::lowercase_offset(input, start)),
         }
+    }
+
+    /// The starting position, moved back to the start of the character it
+    /// points into and never past the end of the input.
+    fn bounded_start(&self) -> usize {
+        self.input.floor_char_boundary(self.start)
+    }
+
+    /// The offset in the lowercase copy of `input` that the byte offset
+    /// `start` in `input` corresponds to.
+    fn lowercase_offset(input: &str, start: usize) -> usize {
+        let prefix = &input[..input.floor_char_boundary(start)];
+        if prefix.is_ascii() {
+            return prefix.len();
+        }
+        // `str::to_lowercase` maps one character at a time. The only
+        // context-dependent case is the final sigma, and both of its forms
+        // have the same length.
+        prefix
+            .chars()
+            .map(|c| c.to_lowercase().map(char::len_utf8).sum::<usize>())
+            .sum()
     }
 
     /// Gets the remaining substring of the underlying input string.
     #[must_use]
     pub fn remaining(&self) -> &str {
-        &self.input[self.start.min(self.input.len())..]
+        &self.input[self.bounded_start()..]
     }
 
     /// Gets the remaining substring of the underlying lowercased input string.
     #[must_use]
     pub fn remaining_lowercase(&self) -> &str {
-        &self.input_lowercase[self.start.min(self.input_lowercase.len())..]
+        // `start` is a public field, so the stored offset is only used while
+        // it still belongs to the current value.
+        let offset = if self.lowercase_start.0 == self.start {
+            self.lowercase_start.1
+        } else {
+            Self::lowercase_offset(&self.input, self.start)
+        };
+        self.input_lowercase.get(offset..).unwrap_or_default()
     }
 
     /// Builds the [`Suggestions`] object, consuming itself in the process.
@@ -60,7 +95,7 @@ impl SuggestionsBuilder {
         let text = text.into();
         if text.cached_text() != self.remaining() {
             self.result.push(Suggestion::without_tooltip(
-                StringRange::between(self.start, self.input.len()),
+                StringRange::between(self.bounded_start(), self.input.len()),
                 text,
             ));
         }
@@ -76,7 +111,7 @@ impl SuggestionsBuilder {
         let text = text.into();
         if text.cached_text() != self.remaining() {
             self.result.push(Suggestion::with_tooltip(
-                StringRange::between(self.start, self.input.len()),
+                StringRange::between(self.bounded_start(), self.input.len()),
                 text,
                 tooltip,
             ));
@@ -102,6 +137,7 @@ impl SuggestionsBuilder {
             input_lowercase: self.input_lowercase.clone(),
             start,
             result: Vec::new(),
+            lowercase_start: (start, Self::lowercase_offset(&self.input, start)),
         }
     }
 
@@ -471,5 +507,65 @@ impl TextCoordinates {
             Self::Local => "^",
             Self::Global => "~",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SuggestionsBuilder;
+
+    #[test]
+    fn lowercase_remainder_follows_the_original_offset() {
+        // U+212A (three bytes) lowercases to `k` (one byte), so every later
+        // offset differs between the input and its lowercase copy.
+        let input = "msg @a[name=\"\u{212a}\",\u{20ac}\u{20ac}";
+        let start = input.find(',').unwrap() + 1;
+        let builder = SuggestionsBuilder::new(input, 0).create_offset(start);
+        assert_eq!(builder.remaining(), "\u{20ac}\u{20ac}");
+        assert_eq!(builder.remaining_lowercase(), "\u{20ac}\u{20ac}");
+
+        // U+0130 (two bytes) lowercases to three bytes.
+        let input = "\u{130}\u{130} ABC";
+        let builder = SuggestionsBuilder::new(input, input.len() - 3);
+        assert_eq!(builder.remaining(), "ABC");
+        assert_eq!(builder.remaining_lowercase(), "abc");
+        let builder = SuggestionsBuilder::new(input, 2);
+        assert_eq!(builder.remaining_lowercase(), "i\u{307} abc");
+
+        // The offset is public, so it may change after the builder is made.
+        let mut builder = SuggestionsBuilder::new("\u{212a}\u{212a}XY", 0);
+        assert_eq!(builder.remaining_lowercase(), "kkxy");
+        builder.start = 6;
+        assert_eq!(builder.remaining_lowercase(), "xy");
+        builder.start = 3;
+        assert_eq!(builder.remaining_lowercase(), "kxy");
+    }
+
+    #[test]
+    fn remainder_offset_inside_a_character_or_past_the_end() {
+        let builder = SuggestionsBuilder::new("a\u{20ac}b", 2);
+        assert_eq!(builder.remaining(), "\u{20ac}b");
+        assert_eq!(builder.remaining_lowercase(), "\u{20ac}b");
+        let builder = SuggestionsBuilder::new("abc", 10);
+        assert_eq!(builder.remaining(), "");
+        assert_eq!(builder.remaining_lowercase(), "");
+        // Suggesting from such an offset does not fail either.
+        let suggestions = SuggestionsBuilder::new("a\u{20ac}b", 2)
+            .filter_and_suggest(&["\u{20ac}bc", "zzz"])
+            .build();
+        assert_eq!(suggestions.suggestions.len(), 1);
+    }
+
+    #[test]
+    fn ascii_filtering_is_unchanged() {
+        let suggestions = SuggestionsBuilder::new("give BL", 5)
+            .filter_and_suggest(&["blue", "acacia_BLock", "stick"])
+            .build();
+        let texts: Vec<_> = suggestions
+            .suggestions
+            .iter()
+            .map(|s| s.text_as_str().to_string())
+            .collect();
+        assert_eq!(texts, ["acacia_BLock", "blue"]);
     }
 }

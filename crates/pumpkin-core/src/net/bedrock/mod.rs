@@ -145,6 +145,19 @@ pub fn split_raw_packet(packet_data: &Bytes) -> Option<(u16, Bytes)> {
     Some((packet_id, payload))
 }
 
+/// Decompressed bytes a client may send per second, and at once. A login with a large skin is a
+/// few megabytes, play is a few kilobytes per second.
+const BYTE_RATE: f64 = 4.0 * 1024.0 * 1024.0;
+const BYTE_BURST: f64 = 32.0 * 1024.0 * 1024.0;
+
+/// The start of a client's text, short enough for the log.
+pub(crate) fn log_excerpt(text: &str) -> String {
+    text.chars()
+        .take(200)
+        .flat_map(char::escape_debug)
+        .collect()
+}
+
 pub struct BedrockClient {
     pub id: u64,
     session: Arc<NetherNetSession>,
@@ -196,6 +209,10 @@ pub struct BedrockClient {
     pub teleport_sent_pos: AtomicCell<pumpkin_util::math::vector3::Vector3<f32>>,
     /// Separate from normal vitals caching so the first rejected use always gets corrected.
     last_food_rejection_tick: AtomicCell<Option<i32>>,
+    /// Set while a respawn the client asked for is running.
+    respawn_in_progress: Arc<AtomicBool>,
+    /// The XUID of the login token, empty when the login carried none.
+    xuid: std::sync::OnceLock<String>,
     pub client_cache_supported: AtomicBool,
     pub blob_cache: std::sync::Mutex<blob_cache::BlobCache>,
     pub streaming_packs: std::sync::Mutex<HashMap<String, BedrockStreamingPack>>,
@@ -206,6 +223,18 @@ pub struct BedrockClient {
     incoming_game_packet_recv: Mutex<Option<Receiver<RawPacket>>>,
     /// Packet rate limiter for incoming client packets.
     pub packet_limiter: PacketRateLimiter,
+    /// Limits the decompressed bytes received per second.
+    byte_limiter: PacketRateLimiter,
+    /// Limits how often an emote is passed on to the other players.
+    emote_limiter: PacketRateLimiter,
+    /// Play packets that could not be decoded; a client that keeps sending them is disconnected.
+    bad_packet_limiter: PacketRateLimiter,
+    /// Unknown packet ids already logged.
+    unknown_ids: std::sync::Mutex<std::collections::HashSet<i32>>,
+    /// Set when the client has finished with the resource packs and is being spawned.
+    spawn_requested: AtomicBool,
+    /// Set when the client has been sent the packs it asked for.
+    packs_requested: AtomicBool,
 }
 
 impl BedrockClient {
@@ -251,6 +280,8 @@ impl BedrockClient {
             teleport_unconfirmed_inputs: AtomicU32::new(0),
             teleport_sent_pos: AtomicCell::new(pumpkin_util::math::vector3::Vector3::default()),
             last_food_rejection_tick: AtomicCell::new(None),
+            respawn_in_progress: Arc::new(AtomicBool::new(false)),
+            xuid: std::sync::OnceLock::new(),
             client_cache_supported: AtomicBool::new(false),
             blob_cache: std::sync::Mutex::new(blob_cache::BlobCache::new()),
             streaming_packs: std::sync::Mutex::new(HashMap::new()),
@@ -258,6 +289,16 @@ impl BedrockClient {
             last_seen: Arc::new(AtomicCell::new(std::time::Instant::now())),
             incoming_game_packet_send: incoming_send,
             incoming_game_packet_recv: Mutex::new(Some(incoming_recv)),
+            byte_limiter: PacketRateLimiter::new(
+                packet_limiter.is_enabled(),
+                BYTE_RATE,
+                BYTE_BURST,
+            ),
+            emote_limiter: PacketRateLimiter::new(true, 1.0, 5.0),
+            bad_packet_limiter: PacketRateLimiter::new(true, 1.0, 100.0),
+            unknown_ids: std::sync::Mutex::default(),
+            spawn_requested: AtomicBool::new(false),
+            packs_requested: AtomicBool::new(false),
             packet_limiter,
         }
     }
@@ -359,6 +400,17 @@ impl BedrockClient {
                     }
                 }
             }
+
+            // `try_kick` and an overflowing queue only stop the client, the connection is
+            // still to be closed
+            if !client.session.is_closed() {
+                let _ = client
+                    .session
+                    .flush_reliable(std::time::Duration::from_secs(1))
+                    .await;
+                client.session.close().await;
+            }
+            client.be_clients.lock().await.remove(&client.address);
         });
     }
 
@@ -970,6 +1022,27 @@ impl BedrockClient {
             .get_packet_payload(payload)
             .await
             .ok_or_else(|| Error::other("Failed to decompress game packet batch"))?;
+        if !self
+            .byte_limiter
+            .check_cost(decompressed_payload.len() as f64)
+        {
+            warn!(
+                "Bedrock client {} sends more than {BYTE_RATE} bytes per second",
+                self.address
+            );
+            self.kick(
+                DisconnectReason::Kicked,
+                server
+                    .advanced_config
+                    .networking
+                    .bedrock
+                    .packet_limiter
+                    .kick_message
+                    .clone(),
+            )
+            .await;
+            return Err(Error::other("Byte rate limit exceeded"));
+        }
         let mut cursor = Cursor::new(decompressed_payload);
 
         while (cursor.position() as usize) < cursor.get_ref().len() {
@@ -1109,8 +1182,20 @@ impl BedrockClient {
     }
 
     pub async fn progress_player_packets(self: &Arc<Self>, player: &Arc<Player>) {
+        let limiter = player.world().server.upgrade().map(|server| {
+            let config = &server.advanced_config.networking.bedrock.packet_limiter;
+            (config.max_queued_bytes, config.kick_message.clone())
+        });
+        let (max_queued_bytes, kick_message) = limiter.unwrap_or_default();
         while let Some(packet) = self.get_packet().await {
-            player.inbound_packets.push(packet);
+            if !player.queue_inbound_packet(packet, max_queued_bytes) {
+                warn!(
+                    "Bedrock client {} has more than {max_queued_bytes} bytes of packets waiting to be handled",
+                    self.address
+                );
+                self.kick(DisconnectReason::Kicked, kick_message).await;
+                break;
+            }
         }
     }
 
@@ -1275,12 +1360,20 @@ impl BedrockClient {
                     violation_type = warning.violation_type.0,
                     violation_severity = warning.violation_severity.0,
                     violation_packet_id = warning.violation_packet_id.0,
-                    violation_context = %warning.violation_context,
+                    violation_context = %log_excerpt(&warning.violation_context),
                     "Bedrock client rejected a server packet"
                 );
             }
             _ => {
-                warn!("Bedrock: Received Unknown Game packet: {}", packet.id);
+                // The client sends packets this server has no use for, so they are no offence
+                let first = self
+                    .unknown_ids
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .insert(packet.id);
+                if first {
+                    debug!("Bedrock: Received Unknown Game packet: {}", packet.id);
+                }
             }
         }
         Ok(())
@@ -1304,13 +1397,30 @@ impl BedrockClient {
                     });
                     cache.mark_answered(hash);
                 } else {
-                    warn!("Client requested missing blob {hash:#x} not found in server cache");
+                    debug!("Client requested missing blob {hash:#x} not found in server cache");
                 }
             }
             missing_blobs
         };
         if !missing_blobs.is_empty() {
             self.try_enqueue_client_packet(&CClientCacheMissResponse { missing_blobs });
+        }
+    }
+
+    /// Reports a play packet that could not be handled, and disconnects a client that keeps
+    /// sending them.
+    pub fn bad_play_packet(&self, packet_id: i32, length: usize, error: &str) {
+        if self.bad_packet_limiter.check_packet() {
+            warn!(
+                "Failed to handle play packet id {packet_id} (payload {length} bytes) from {}: {}",
+                self.address,
+                log_excerpt(error)
+            );
+        } else {
+            self.try_kick(
+                DisconnectReason::BadPacket,
+                "Too many invalid packets".to_string(),
+            );
         }
     }
 

@@ -135,6 +135,8 @@ impl ScreenHandler for PlayerScreenHandler {
     fn on_closed(&mut self, player: &dyn InventoryPlayer) {
         self.default_on_closed(player);
         self.drop_inventory(player, self.crafting_inventory.clone());
+        // the grid is empty now, and so is the result
+        self.get_slot(0).set_stack(ItemStack::EMPTY.clone());
     }
 
     /// Performs quick move (shift-click) for the given slot.
@@ -233,5 +235,130 @@ impl ScreenHandler for PlayerScreenHandler {
 
         // Nothing changed
         ItemStack::EMPTY.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::player_inventory::tests::RecordingPlayer;
+    use super::*;
+    use pumpkin_data::item::Item;
+    use pumpkin_protocol::java::server::play::SlotActionType;
+
+    const RESULT: usize = 0;
+    const GRID: usize = 1;
+    const FIRST_MAIN: usize = 9;
+
+    /// A player with its inventory screen, `logs` oak logs in the first grid slot and the result worked out.
+    fn crafting(logs: u8) -> (RecordingPlayer, PlayerScreenHandler) {
+        let player = RecordingPlayer::new();
+        let mut handler = PlayerScreenHandler::new(&player.inventory, None, 0, None);
+        handler
+            .get_slot(GRID)
+            .set_stack(ItemStack::new(logs, &Item::OAK_LOG));
+        handler.send_content_updates();
+        let result = handler.get_slot(RESULT).get_stack();
+        assert_eq!(result.item.id, Item::OAK_PLANKS.id);
+        assert_eq!(result.item_count, 4);
+        (player, handler)
+    }
+
+    /// Logs and planks the player has: in the grid, on the cursor, in the inventory and dropped.
+    fn totals(player: &RecordingPlayer, handler: &PlayerScreenHandler) -> (u32, u32) {
+        let mut logs = player.count(&Item::OAK_LOG);
+        let mut planks = player.count(&Item::OAK_PLANKS);
+        let mut stacks: Vec<ItemStack> = (GRID..GRID + 4)
+            .map(|slot| handler.get_slot(slot).get_stack())
+            .collect();
+        stacks.push(handler.carried());
+        for stack in stacks {
+            if stack.item.id == Item::OAK_LOG.id {
+                logs += u32::from(stack.item_count);
+            } else if stack.item.id == Item::OAK_PLANKS.id {
+                planks += u32::from(stack.item_count);
+            }
+        }
+        (logs, planks)
+    }
+
+    /// Every way a player takes a stack out of a slot: left click, shift click, number key, drop key.
+    fn takes() -> [(SlotActionType, i32); 5] {
+        [
+            (SlotActionType::Pickup, 0),
+            (SlotActionType::Pickup, 1),
+            (SlotActionType::QuickMove, 0),
+            (SlotActionType::Swap, 4),
+            (SlotActionType::Throw, 1),
+        ]
+    }
+
+    #[test]
+    fn taking_the_result_uses_up_the_ingredients() {
+        let (player, mut handler) = crafting(1);
+        handler.on_slot_click(RESULT as i32, 0, SlotActionType::Pickup, &player);
+        assert_eq!(handler.carried().item.id, Item::OAK_PLANKS.id);
+        assert_eq!(totals(&player, &handler), (0, 4));
+        assert!(handler.get_slot(RESULT).get_stack().is_empty());
+
+        let (player, mut handler) = crafting(3);
+        handler.on_slot_click(RESULT as i32, 0, SlotActionType::QuickMove, &player);
+        assert_eq!(totals(&player, &handler), (0, 12));
+        assert!(handler.get_slot(RESULT).get_stack().is_empty());
+
+        let (player, mut handler) = crafting(2);
+        handler.on_slot_click(RESULT as i32, 4, SlotActionType::Swap, &player);
+        assert_eq!(totals(&player, &handler), (1, 4));
+        assert_eq!(player.inventory.get_stack(4).item_count, 4);
+
+        // the drop key with control held crafts until the result changes
+        let (player, mut handler) = crafting(2);
+        handler.on_slot_click(RESULT as i32, 1, SlotActionType::Throw, &player);
+        assert_eq!(totals(&player, &handler), (0, 8));
+        assert_eq!(player.count(&Item::OAK_PLANKS), 8);
+    }
+
+    #[test]
+    fn closing_the_screen_leaves_no_result_to_take() {
+        for (action, button) in takes() {
+            let (player, mut handler) = crafting(1);
+            handler.on_closed(&player);
+            assert_eq!(player.inventory.get_stack(0).item.id, Item::OAK_LOG.id);
+            assert!(
+                handler.get_slot(RESULT).get_stack().is_empty(),
+                "{action:?}: a result is still shown"
+            );
+            handler.on_slot_click(RESULT as i32, button, action.clone(), &player);
+            assert_eq!(
+                totals(&player, &handler),
+                (1, 0),
+                "{action:?} {button}: logs and planks after the click"
+            );
+        }
+    }
+
+    #[test]
+    fn a_result_is_only_given_for_what_is_in_the_grid_now() {
+        // the grid changes without the result being worked out again in between
+        for (action, button) in takes() {
+            let (player, mut handler) = crafting(1);
+            let log = handler.get_slot(GRID).get_stack();
+            handler.get_slot(GRID).set_stack(ItemStack::EMPTY.clone());
+            handler.get_slot(FIRST_MAIN).set_stack(log);
+            handler.on_slot_click(RESULT as i32, button, action.clone(), &player);
+            assert_eq!(
+                totals(&player, &handler),
+                (1, 0),
+                "{action:?} {button}: logs and planks after the click"
+            );
+        }
+        // another ingredient gives the result of that ingredient
+        let (player, mut handler) = crafting(1);
+        handler
+            .get_slot(GRID)
+            .set_stack(ItemStack::new(1, &Item::BIRCH_LOG));
+        handler.on_slot_click(RESULT as i32, 0, SlotActionType::Pickup, &player);
+        assert_eq!(handler.carried().item.id, Item::BIRCH_PLANKS.id);
+        assert_eq!(handler.carried().item_count, 4);
+        assert!(handler.get_slot(GRID).get_stack().is_empty());
     }
 }

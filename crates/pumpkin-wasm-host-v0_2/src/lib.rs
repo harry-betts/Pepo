@@ -8,7 +8,9 @@ use pumpkin_wasm_host_common::state::FromResource;
 use crate::bindings::PluginPre;
 use pumpkin_core::plugin::PluginMetadata;
 use pumpkin_wasm_host_common::{
-    concurrent_store::LegacySyncReentry, plugin::PluginInitError, state::PluginHostState,
+    concurrent_store::LegacySyncReentry,
+    plugin::{BootstrapLimits, PluginInitError},
+    state::PluginHostState,
 };
 use wasmtime::component::{Accessor, HasSelf, InstancePre, Linker, Resource};
 use wasmtime::{Engine, Store};
@@ -25,6 +27,7 @@ pub mod datapack;
 pub mod display;
 pub mod enchantment;
 pub mod entity;
+pub mod enum_maps;
 pub mod events;
 pub mod forms;
 pub mod gametest;
@@ -506,9 +509,9 @@ pub async fn init_plugin(
     engine: &Engine,
     plugin_pre: PluginPre<PluginHostState>,
     legacy_sync_reentry: &LegacySyncReentry,
+    bootstrap: &BootstrapLimits,
 ) -> Result<(Plugin, Store<PluginHostState>, PluginMetadata), PluginInitError> {
-    let mut store = Store::new(engine, PluginHostState::new());
-    store.limiter(|state| &mut state.limits);
+    let mut store = bootstrap.new_store(engine);
     let plugin = legacy_sync_reentry
         .scope_bootstrap(plugin_pre.instantiate_async(&mut store))
         .await
@@ -542,11 +545,6 @@ pub async fn init_plugin(
         dependencies: metadata.dependencies,
         permissions: metadata.permissions,
     };
-
-    store
-        .data_mut()
-        .permissions
-        .clone_from(&metadata.permissions);
 
     Ok((plugin, store, metadata))
 }

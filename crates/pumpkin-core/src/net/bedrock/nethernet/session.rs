@@ -10,7 +10,8 @@ use std::{
 
 use bytes::{BufMut, Bytes, BytesMut};
 use pumpkin_auth::p384::PublicKey;
-use tokio::sync::{Mutex, RwLock, mpsc};
+use pumpkin_protocol::MAX_PACKET_DATA_SIZE;
+use tokio::sync::{Mutex, RwLock, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 use webrtc::{
@@ -26,6 +27,8 @@ const UNRELIABLE_CHANNEL: &str = "UnreliableDataChannel";
 // segments. Larger SCTP messages are rejected by some Bedrock clients.
 const MAX_FRAGMENT_SIZE: usize = 10_000;
 const RELIABLE_FLUSH_POLL_INTERVAL: Duration = Duration::from_millis(5);
+/// Received bytes that may wait to be read; a full queue stops the channel from being read.
+const MAX_WAITING_BYTES: usize = 4 * MAX_PACKET_DATA_SIZE;
 
 pub(super) type IncomingSession = (Arc<NetherNetSession>, SocketAddr);
 
@@ -58,8 +61,12 @@ pub struct NetherNetSession {
     fragments: Mutex<FragmentBuffer>,
     packets: Mutex<mpsc::Receiver<Bytes>>,
     packet_sender: mpsc::Sender<Bytes>,
+    /// Room left of [`MAX_WAITING_BYTES`].
+    waiting_bytes: Semaphore,
     open_channels: AtomicU8,
     accepted: AtomicBool,
+    /// Cancelled once both channels are open.
+    opened: CancellationToken,
     closed: CancellationToken,
     client_public_key: Option<PublicKey>,
     address: SocketAddr,
@@ -82,8 +89,10 @@ impl NetherNetSession {
             fragments: Mutex::new(FragmentBuffer::default()),
             packets: Mutex::new(packets),
             packet_sender,
+            waiting_bytes: Semaphore::new(MAX_WAITING_BYTES),
             open_channels: AtomicU8::new(0),
             accepted: AtomicBool::new(false),
+            opened: CancellationToken::new(),
             closed: CancellationToken::new(),
             client_public_key,
             address,
@@ -172,6 +181,7 @@ impl NetherNetSession {
     async fn channel_opened(self: &Arc<Self>, bit: u8) {
         let open = self.open_channels.fetch_or(bit, Ordering::AcqRel) | bit;
         if open == 3 && !self.accepted.swap(true, Ordering::AcqRel) {
+            self.opened.cancel();
             debug!(
                 "Accepted Bedrock NetherNet connection from {}",
                 self.address
@@ -198,11 +208,7 @@ impl NetherNetSession {
             if remaining != 0 {
                 return Err("fragmented unreliable message".to_string());
             }
-            self.packet_sender
-                .send(Bytes::copy_from_slice(payload))
-                .await
-                .map_err(|_| "connection is closed".to_string())?;
-            return Ok(());
+            return self.queue_received(Bytes::copy_from_slice(payload)).await;
         }
 
         let packet = {
@@ -210,20 +216,34 @@ impl NetherNetSession {
             fragments.push(remaining, payload)?
         };
         if let Some(packet) = packet {
-            self.packet_sender
-                .send(packet)
-                .await
-                .map_err(|_| "connection is closed".to_string())?;
+            self.queue_received(packet).await?;
         }
         Ok(())
     }
 
+    async fn queue_received(&self, packet: Bytes) -> Result<(), String> {
+        let closed = || "connection is closed".to_string();
+        let size = u32::try_from(packet.len())
+            .ok()
+            .filter(|_| packet.len() <= MAX_PACKET_DATA_SIZE)
+            .ok_or_else(|| "NetherNet packet is too large".to_string())?;
+        tokio::select! {
+            () = self.closed.cancelled() => return Err(closed()),
+            permit = self.waiting_bytes.acquire_many(size) => permit.map_err(|_| closed())?.forget(),
+        }
+        self.packet_sender.send(packet).await.map_err(|_| closed())
+    }
+
     pub async fn recv(&self) -> Option<Bytes> {
         let mut packets = self.packets.lock().await;
-        tokio::select! {
+        let packet = tokio::select! {
             () = self.closed.cancelled() => None,
             packet = packets.recv() => packet,
+        };
+        if let Some(packet) = &packet {
+            self.waiting_bytes.add_permits(packet.len());
         }
+        packet
     }
 
     pub async fn send(&self, data: Bytes) -> Result<(), String> {
@@ -318,6 +338,19 @@ impl NetherNetSession {
         }
     }
 
+    pub(super) async fn opened(&self) {
+        self.opened.cancelled().await;
+    }
+
+    pub(super) async fn closed(&self) {
+        self.closed.cancelled().await;
+    }
+
+    /// Closes the peer of a session that was closed without it.
+    pub(super) async fn release_peer(&self) {
+        let _ = self.peer.close().await;
+    }
+
     pub async fn close(&self) {
         if self.closed.is_cancelled() {
             return;
@@ -352,6 +385,11 @@ impl FragmentBuffer {
                     "out-of-order fragment: expected {expected}, got {remaining}"
                 ));
             }
+        }
+        if self.data.len().saturating_add(payload.len()) > MAX_PACKET_DATA_SIZE {
+            self.next_remaining = None;
+            self.data = Vec::new();
+            return Err("fragmented NetherNet packet is too large".to_string());
         }
         self.data.extend_from_slice(payload);
         if remaining == 0 {
@@ -399,6 +437,16 @@ mod tests {
         assert!(fragments.push(2, b"one").unwrap().is_none());
         assert!(fragments.push(1, b"two").unwrap().is_none());
         assert_eq!(fragments.push(0, b"three").unwrap().unwrap(), "onetwothree");
+    }
+
+    #[test]
+    fn a_fragmented_packet_has_a_size_limit() {
+        let mut fragments = FragmentBuffer::default();
+        let half = vec![0; MAX_PACKET_DATA_SIZE / 2];
+        assert!(fragments.push(3, &half).unwrap().is_none());
+        assert!(fragments.push(2, &half).unwrap().is_none());
+        assert!(fragments.push(1, &half).is_err());
+        assert_eq!(fragments.push(0, b"next").unwrap().unwrap(), "next");
     }
 
     #[test]

@@ -1,7 +1,8 @@
 use crate::identifier::Identifier;
 use crate::text::color::{ARGBColor, hsv_to_rgb};
 use crate::translation::{
-    Locale, get_translation, get_translation_text, reorder_substitutions, translation_to_pretty,
+    FlattenBudget, Locale, get_translation, reorder_substitutions, translation_pretty_into,
+    translation_text_into,
 };
 use crate::version::JavaMinecraftVersion;
 use click::ClickEvent;
@@ -1059,6 +1060,32 @@ fn nbt_tag_to_json(tag: &pumpkin_nbt::tag::NbtTag) -> serde_json::Value {
     }
 }
 
+/// Text from players and files without the control characters that would drive the operator's terminal.
+fn printable(text: &str) -> std::borrow::Cow<'_, str> {
+    let drive = |c: char| c.is_control() && c != '\n' && c != '\t';
+    if text.contains(drive) {
+        text.chars()
+            .filter(|&c| !drive(c))
+            .collect::<String>()
+            .into()
+    } else {
+        text.into()
+    }
+}
+
+#[cfg(test)]
+mod printable_tests {
+    use super::TextComponent;
+
+    #[test]
+    fn console_output_has_no_control_characters_of_the_component() {
+        let text = TextComponent::text("a\u{1b}]0;title\u{7}\r\n\tb")
+            .0
+            .to_pretty_console();
+        assert_eq!(text, "a]0;title\n\tb");
+    }
+}
+
 impl TextComponentBase {
     /// Converts this component to a human-readable string for console output.
     ///
@@ -1066,12 +1093,18 @@ impl TextComponentBase {
     /// A formatted string ready for console output.
     #[must_use]
     pub fn to_pretty_console(self) -> String {
-        self.to_pretty_console_inner(&Style::default())
+        self.pretty_console_bounded(&mut FlattenBudget::new())
     }
 
-    #[expect(clippy::wrong_self_convention)]
-    fn to_pretty_console_inner(self, current_styles: &Style) -> String {
+    /// [`Self::to_pretty_console`] within what is left of `budget`.
+    pub(crate) fn pretty_console_bounded(&self, budget: &mut FlattenBudget) -> String {
+        self.pretty_console_inner(&Style::default(), budget)
+    }
+
+    #[expect(clippy::too_many_lines)]
+    fn pretty_console_inner(&self, current_styles: &Style, budget: &mut FlattenBudget) -> String {
         fn osc8_link(url: &str, text: &str) -> String {
+            let url: String = url.chars().filter(|c| !c.is_control()).collect();
             format!("\x1b]8;;{url}\x1b\\{text}\x1b]8;;\x1b\\")
         }
         /// Prioritizes `a`.
@@ -1110,25 +1143,42 @@ impl TextComponentBase {
             style
         }
 
-        let mut text = match *self.content {
-            TextContent::Text { text } => text.into_owned(),
+        if !budget.enter() {
+            return String::new();
+        }
+        let mut text = match &*self.content {
+            TextContent::Text { text } => printable(budget.take(text)).into_owned(),
             TextContent::Translate {
                 translate, with, ..
-            } => translation_to_pretty(format!("minecraft:{translate}"), Locale::EnUs, with),
+            } => {
+                let mut text = String::new();
+                translation_pretty_into(
+                    &mut text,
+                    &printable(&format!("minecraft:{translate}")),
+                    Locale::EnUs,
+                    with,
+                    budget,
+                );
+                text
+            }
             TextContent::EntityNames {
                 selector,
                 separator: _,
-            } => selector.into_owned(),
-            TextContent::Keybind { keybind } => keybind.into_owned(),
-            TextContent::Score { score } => score.name.into_owned(),
-            TextContent::Nbt { nbt, .. } => nbt.into_owned(),
-            TextContent::Custom { key, with, .. } => translation_to_pretty(key, Locale::EnUs, with),
-            TextContent::PlayerSprite { ref profile, .. } => profile
-                .0
-                .get_string("name")
-                .map_or_else(|| "player_sprite".to_string(), ToString::to_string),
+            } => printable(budget.take(selector)).into_owned(),
+            TextContent::Keybind { keybind } => printable(budget.take(keybind)).into_owned(),
+            TextContent::Score { score } => printable(budget.take(&score.name)).into_owned(),
+            TextContent::Nbt { nbt, .. } => printable(budget.take(nbt)).into_owned(),
+            TextContent::Custom { key, with, .. } => {
+                let mut text = String::new();
+                translation_pretty_into(&mut text, &printable(key), Locale::EnUs, with, budget);
+                text
+            }
+            TextContent::PlayerSprite { profile, .. } => {
+                printable(budget.take(profile.0.get_string("name").unwrap_or("player_sprite")))
+                    .into_owned()
+            }
         };
-        let style = combine_styles(*self.style, current_styles);
+        let style = combine_styles((*self.style).clone(), current_styles);
         let color = style.color;
         if let Some(color) = color {
             text = color.console_color(&text).to_string();
@@ -1152,9 +1202,10 @@ impl TextComponentBase {
             text = osc8_link(&format!("file://{path}"), &text);
         }
 
-        for child in self.extra {
-            text += &*child.to_pretty_console_inner(&style);
+        for child in &self.extra {
+            text += &child.pretty_console_inner(&style, budget);
         }
+        budget.leave();
         text
     }
 
@@ -1197,6 +1248,12 @@ impl TextComponentBase {
 
     #[must_use]
     pub fn to_bedrock_legacy(&self, locale: Locale) -> String {
+        self.bedrock_legacy_bounded(locale, &mut FlattenBudget::new())
+    }
+
+    /// [`Self::to_bedrock_legacy`], with the translations in it expanded
+    /// within what is left of `budget`.
+    fn bedrock_legacy_bounded(&self, locale: Locale, budget: &mut FlattenBudget) -> String {
         let mut text = String::new();
 
         // 1. Inject Bedrock formatting codes
@@ -1239,14 +1296,14 @@ impl TextComponentBase {
                 with,
             } => {
                 let key = bedrock_translate.as_ref().unwrap_or(translate);
-                text.push_str(&get_translation_text(key.to_string(), locale, with.clone()));
+                translation_text_into(&mut text, key, locale, with, budget);
             }
             TextContent::EntityNames { selector, .. } => text.push_str(selector),
             TextContent::Keybind { keybind } => text.push_str(keybind),
             TextContent::Score { score } => text.push_str(&score.name),
             TextContent::Nbt { nbt, .. } => text.push_str(nbt),
             TextContent::Custom { key, with, .. } => {
-                text.push_str(&get_translation_text(key.clone(), locale, with.clone()));
+                translation_text_into(&mut text, key, locale, with, budget);
             }
             TextContent::PlayerSprite { profile, .. } => {
                 if let Some(name) = profile.0.get_string("name") {
@@ -1257,7 +1314,7 @@ impl TextComponentBase {
 
         // 3. Recursively append extra components
         for child in &self.extra {
-            text.push_str(&child.to_bedrock_legacy(locale));
+            text.push_str(&child.bedrock_legacy_bounded(locale, budget));
             // Bedrock styles bleed into subsequent text. We append a reset code
             // to ensure child styles are properly isolated from one another.
             text.push_str("§r");
@@ -1275,37 +1332,47 @@ impl TextComponentBase {
     /// The plain text content of the component.
     #[must_use]
     pub fn get_text(self, locale: Locale) -> String {
-        let mut text = match *self.content {
-            TextContent::Text { text } => text.into_owned(),
+        let mut text = String::new();
+        self.text_into(&mut text, locale, &mut FlattenBudget::new());
+        text
+    }
+
+    /// Appends the plain text of this component to `out`, within what is
+    /// left of `budget`.
+    pub(crate) fn text_into(&self, out: &mut String, locale: Locale, budget: &mut FlattenBudget) {
+        if !budget.enter() {
+            return;
+        }
+        match &*self.content {
+            TextContent::Text { text } => budget.push_str(out, text),
             TextContent::Translate {
                 translate,
                 bedrock_translate,
                 with,
             } => {
-                let key = bedrock_translate.as_ref().unwrap_or(&translate);
-                get_translation_text(format!("minecraft:{key}"), locale, with)
+                let key = bedrock_translate.as_ref().unwrap_or(translate);
+                translation_text_into(out, &format!("minecraft:{key}"), locale, with, budget);
             }
             TextContent::EntityNames {
                 selector,
                 separator: _,
-            } => selector.into_owned(),
-            TextContent::Keybind { keybind } => keybind.into_owned(),
-            TextContent::Score { score } => score.name.into_owned(),
-            TextContent::Nbt { nbt, .. } => nbt.into_owned(),
-            TextContent::Custom { key, with, .. } => get_translation_text(key, locale, with),
-            TextContent::PlayerSprite { profile, .. } => profile
-                .0
-                .get_string("name")
-                .map(ToString::to_string)
-                .unwrap_or_default(),
-        };
-
-        // Recursively append the text of all child components
-        for child in self.extra {
-            text += &child.get_text(locale);
+            } => budget.push_str(out, selector),
+            TextContent::Keybind { keybind } => budget.push_str(out, keybind),
+            TextContent::Score { score } => budget.push_str(out, &score.name),
+            TextContent::Nbt { nbt, .. } => budget.push_str(out, nbt),
+            TextContent::Custom { key, with, .. } => {
+                translation_text_into(out, key, locale, with, budget);
+            }
+            TextContent::PlayerSprite { profile, .. } => {
+                budget.push_str(out, profile.0.get_string("name").unwrap_or_default());
+            }
         }
 
-        text
+        // Recursively append the text of all child components
+        for child in &self.extra {
+            child.text_into(out, locale, budget);
+        }
+        budget.leave();
     }
 
     /// Converts this component by resolving all translations.
@@ -1459,15 +1526,57 @@ impl TextComponent {
         Self::text("")
     }
 
+    /// Whether reading `tag` as a component stays within
+    /// [`Self::MAX_NBT_DECODE_COST`].
+    fn nbt_is_small_enough(tag: &pumpkin_nbt::tag::NbtTag) -> bool {
+        use pumpkin_nbt::tag::NbtTag;
+
+        /// Adds up the cost of `tag` and everything in it: for each tag, the
+        /// number of compounds and lists it is in, itself included.
+        fn add_cost(tag: &NbtTag, depth: usize, budget: &mut usize) -> bool {
+            let Some(left) = budget.checked_sub(depth) else {
+                return false;
+            };
+            *budget = left;
+            match tag {
+                NbtTag::Compound(compound) => compound
+                    .child_tags
+                    .values()
+                    .all(|child| add_cost(child, depth + 1, budget)),
+                NbtTag::List(list) => list.iter().all(|child| add_cost(child, depth + 1, budget)),
+                _ => true,
+            }
+        }
+
+        let mut budget = Self::MAX_NBT_DECODE_COST;
+        add_cost(tag, 1, &mut budget)
+    }
+
+    /// The most a component may cost to read from NBT, where every tag costs
+    /// as much as the number of compounds and lists it is in.
+    ///
+    /// While a component is read, each level of nesting keeps a copy of all
+    /// the tags below it, also of those that mean nothing to a component. So
+    /// the memory that takes grows with this sum and not with the size of the
+    /// NBT. Vanilla reads components without such copies and has no limit
+    /// like this one; the number is the length it allows a component to have
+    /// as a string (`FriendlyByteBuf.MAX_COMPONENT_STRING_LENGTH`), which
+    /// leaves room for tens of thousands of tags at ordinary depths and keeps
+    /// the copies within tens of megabytes.
+    const MAX_NBT_DECODE_COST: usize = 262_144;
+
     /// Parses a text component from its NBT representation
     #[must_use]
     pub fn from_nbt(tag: &pumpkin_nbt::tag::NbtTag) -> Self {
-        Self::deserialize(nbt_de::TagDeserializer(tag)).unwrap_or_else(|_| Self::empty())
+        Self::try_from_nbt(tag).unwrap_or_else(Self::empty)
     }
 
     /// Like [`Self::from_nbt`], but `None` when the tag is not a valid component (vanilla drops such a custom name).
     #[must_use]
     pub fn try_from_nbt(tag: &pumpkin_nbt::tag::NbtTag) -> Option<Self> {
+        if !Self::nbt_is_small_enough(tag) {
+            return None;
+        }
         Self::deserialize(nbt_de::TagDeserializer(tag)).ok()
     }
 
@@ -2935,5 +3044,240 @@ mod custom_name_nbt_tests {
             .0
             .to_nbt_tag_for_version(&crate::version::JavaMinecraftVersion::V_26_4);
         assert!(matches!(tag, NbtTag::String(ref s) if &**s == "Bob"));
+    }
+}
+
+#[cfg(test)]
+mod nesting_limit_tests {
+    use super::{TextComponent, TextComponentBase, TextContent};
+    use crate::text::style::Style;
+    use crate::translation::{FlattenBudget, Locale, MAX_COMPONENT_DEPTH};
+    use crate::version::JavaMinecraftVersion;
+    use pumpkin_nbt::compound::NbtCompound;
+    use pumpkin_nbt::tag::NbtTag;
+
+    /// Runs `test` on a thread with a stack of `stack_bytes`.
+    fn on_stack_of<T: Send>(stack_bytes: usize, test: impl FnOnce() -> T + Send) -> T {
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(stack_bytes)
+                .spawn_scoped(scope, test)
+                .unwrap()
+                .join()
+                .unwrap()
+        })
+    }
+
+    /// `innermost` wrapped in `levels` components, each holding the next one
+    /// as a translation argument, as a child or as hover text.
+    fn nested_nbt(kind: &str, levels: usize, innermost: NbtTag) -> NbtTag {
+        let mut tag = innermost;
+        for _ in 0..levels {
+            let mut compound = NbtCompound::new();
+            match kind {
+                "with" => {
+                    compound.put_string("translate", "%1$s%1$s".to_string());
+                    compound.put_list("with", vec![tag]);
+                }
+                "extra" => {
+                    compound.put_string("text", "a".to_string());
+                    compound.put_list("extra", vec![tag]);
+                }
+                _ => {
+                    compound.put_string("text", "a".to_string());
+                    let mut hover = NbtCompound::new();
+                    hover.put_string("action", "show_text".to_string());
+                    hover.put("value", tag);
+                    compound.put("hover_event", NbtTag::Compound(hover));
+                }
+            }
+            tag = NbtTag::Compound(compound);
+        }
+        tag
+    }
+
+    /// A translation that repeats its only argument `repeats` times, nested
+    /// `levels` deep around `innermost`.
+    fn repeating(levels: usize, repeats: usize, innermost: &str) -> TextComponentBase {
+        let mut component = TextComponentBase {
+            content: Box::new(TextContent::Text {
+                text: innermost.to_string().into(),
+            }),
+            style: Box::new(Style::default()),
+            extra: vec![],
+        };
+        for _ in 0..levels {
+            component = TextComponentBase {
+                content: Box::new(TextContent::Translate {
+                    translate: "%1$s".repeat(repeats).into(),
+                    bedrock_translate: None,
+                    with: vec![component],
+                }),
+                style: Box::new(Style::default()),
+                extra: vec![],
+            };
+        }
+        component
+    }
+
+    /// How often `x` is in `text`. A key that has no translation is shown
+    /// as it is, so the text of [`repeating`] has more in it than the copies
+    /// of the innermost text.
+    fn copies(text: &str) -> usize {
+        text.chars().filter(|c| *c == 'x').count()
+    }
+
+    /// Every way a component is turned into a string on the server.
+    fn flattened(component: &TextComponentBase) -> [String; 4] {
+        [
+            component.clone().get_text(Locale::EnUs),
+            component.to_bedrock_legacy(Locale::EnUs),
+            TextComponent(component.clone())
+                .to_legacy_string_for_version(&JavaMinecraftVersion::V_26_4, Locale::EnUs),
+            component.clone().to_pretty_console(),
+        ]
+    }
+
+    #[test]
+    fn repeated_arguments_expand_in_full_while_small() {
+        // Two copies per level: 2^10 copies of the innermost text.
+        for text in flattened(&repeating(10, 2, "x")) {
+            assert_eq!(copies(&text), 1024);
+        }
+    }
+
+    #[test]
+    fn repeated_arguments_stop_at_the_work_limit() {
+        // In full these would be 2^60 and 8^20 copies, and with an empty
+        // innermost text as many visits that produce nothing.
+        for (levels, repeats, innermost) in [(60, 2, "x"), (20, 8, "x"), (60, 2, ""), (20, 8, "")] {
+            for text in flattened(&repeating(levels, repeats, innermost)) {
+                assert!(text.len() <= FlattenBudget::MAX_WORK, "{levels} {repeats}");
+                if innermost.is_empty() {
+                    assert_eq!(copies(&text), 0);
+                } else {
+                    // What is left out is the end, not all of it.
+                    assert!(
+                        copies(&text) > FlattenBudget::MAX_WORK / 64,
+                        "{}",
+                        copies(&text)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn one_large_argument_repeated_by_many_placeholders_is_cut() {
+        let large = "x".repeat(100_000);
+        // In full this would be 500 MB. Two copies fit, and part of a third.
+        for text in flattened(&repeating(1, 5000, &large)) {
+            assert!(text.len() <= FlattenBudget::MAX_WORK);
+            assert!(copies(&text) > 200_000, "{}", copies(&text));
+        }
+    }
+
+    #[test]
+    fn many_translations_in_one_component_share_the_limit() {
+        // Each child alone stays within the limit; together they do not.
+        let child = repeating(8, 2, "x");
+        assert_eq!(copies(&child.clone().get_text(Locale::EnUs)), 256);
+        let component = TextComponentBase {
+            content: Box::new(TextContent::Text { text: "".into() }),
+            style: Box::new(Style::default()),
+            extra: vec![child; 1024],
+        };
+        for text in flattened(&component) {
+            let copies = copies(&text);
+            assert!(copies < 1024 * 256, "{copies}");
+            assert!(copies > FlattenBudget::MAX_WORK / 64, "{copies}");
+        }
+    }
+
+    #[test]
+    fn flattening_stops_below_the_depth_limit() {
+        // A chain of children, the innermost one the only one with text.
+        let mut component = TextComponentBase {
+            content: Box::new(TextContent::Text { text: "end".into() }),
+            style: Box::new(Style::default()),
+            extra: vec![],
+        };
+        let mut texts = Vec::new();
+        for _ in 0..=MAX_COMPONENT_DEPTH {
+            texts.push(component.clone().get_text(Locale::EnUs));
+            component = TextComponentBase {
+                content: Box::new(TextContent::Text { text: "".into() }),
+                style: Box::new(Style::default()),
+                extra: vec![component],
+            };
+        }
+        // `texts[n]` is of a component with `n + 1` levels.
+        assert_eq!(texts[MAX_COMPONENT_DEPTH - 1], "end");
+        assert_eq!(texts[MAX_COMPONENT_DEPTH], "");
+    }
+
+    #[test]
+    fn components_nested_up_to_the_depth_limit_are_read() {
+        // Half the stack of the worker threads that read packets.
+        on_stack_of(1 << 20, || {
+            for kind in ["with", "extra", "hover"] {
+                // The innermost string is a component and a level of its own.
+                let tag = nested_nbt(kind, MAX_COMPONENT_DEPTH - 1, NbtTag::String("x".into()));
+                let component = TextComponent::try_from_nbt(&tag);
+                assert!(component.is_some(), "{kind}");
+                let _ = component.unwrap().get_text();
+
+                let tag = nested_nbt(kind, MAX_COMPONENT_DEPTH, NbtTag::String("x".into()));
+                assert_eq!(TextComponent::try_from_nbt(&tag), None, "{kind}");
+                assert_eq!(TextComponent::from_nbt(&tag), TextComponent::empty());
+                let tag = nested_nbt(kind, 250, NbtTag::String("x".into()));
+                assert_eq!(TextComponent::try_from_nbt(&tag), None, "{kind}");
+            }
+            // Reading works as before after a component was turned down.
+            let tag = nested_nbt("with", 3, NbtTag::String("x".into()));
+            assert_eq!(copies(&TextComponent::from_nbt(&tag).get_text()), 8);
+        });
+    }
+
+    #[test]
+    fn json_components_have_the_same_depth_limit() {
+        fn nested_json(levels: usize) -> String {
+            format!(
+                "{}\"x\"{}",
+                r#"{"text":"a","extra":["#.repeat(levels),
+                "]}".repeat(levels)
+            )
+        }
+        on_stack_of(1 << 20, || {
+            let deepest = nested_json(MAX_COMPONENT_DEPTH - 1);
+            assert!(serde_json::from_str::<TextComponent>(&deepest).is_ok());
+            let too_deep = nested_json(MAX_COMPONENT_DEPTH);
+            assert!(serde_json::from_str::<TextComponent>(&too_deep).is_err());
+            assert!(serde_json::from_str::<TextComponent>(&deepest).is_ok());
+        });
+    }
+
+    #[test]
+    fn nbt_with_many_tags_deep_inside_is_not_read() {
+        fn with_extra_keys(keys: usize, levels: usize) -> NbtTag {
+            let mut innermost = NbtCompound::new();
+            innermost.put_string("text", "x".to_string());
+            for key in 0..keys {
+                innermost.put_int(&format!("k{key}"), 1);
+            }
+            nested_nbt("with", levels, NbtTag::Compound(innermost))
+        }
+
+        // Keys that mean nothing to a component are skipped, as before.
+        let tag = with_extra_keys(1000, 3);
+        assert_eq!(copies(&TextComponent::from_nbt(&tag).get_text()), 8);
+        let tag = with_extra_keys(20_000, 1);
+        assert!(TextComponent::try_from_nbt(&tag).is_some());
+        // Every level above them would hold a copy of all of them.
+        let tag = with_extra_keys(20_000, 20);
+        assert_eq!(TextComponent::try_from_nbt(&tag), None);
+        assert_eq!(TextComponent::from_nbt(&tag), TextComponent::empty());
+        let tag = with_extra_keys(200_000, 1);
+        assert_eq!(TextComponent::try_from_nbt(&tag), None);
     }
 }

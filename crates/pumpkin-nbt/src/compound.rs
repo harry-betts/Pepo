@@ -97,6 +97,7 @@ impl NbtCompound {
             return Err(Error::MaxDepthExceeded);
         }
 
+        reader.account(48)?;
         let mut compound = Self::new();
 
         loop {
@@ -111,6 +112,8 @@ impl NbtCompound {
             }
 
             let name = reader.get_string()?;
+            // vanilla counts 28 + 2 per character for the key and 36 for the map entry
+            reader.account(64 + 2 * name.len() + size_of::<NbtTag>())?;
             let tag = NbtTag::deserialize_data_depth(reader, tag_id, depth + 1)?;
 
             compound.child_tags.insert(name.into(), tag);

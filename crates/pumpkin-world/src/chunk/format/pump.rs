@@ -1,6 +1,6 @@
 use std::{
     fs::{File, OpenOptions},
-    io::{Read, Write},
+    io::Write,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -15,7 +15,7 @@ use xxhash_rust::xxh64::xxh64;
 use crate::chunk::{
     ChunkReadingError, ChunkSerializingError, ChunkWritingError,
     format::anvil::{CHUNK_COUNT, SectorBitmap, SingleChunkDataSerializer},
-    io::{RegionFile, read_exact_at, write_all_at},
+    io::{RegionFile, read_exact_at, read_to_end_limited, write_all_at, write_aside},
 };
 
 /// Magic signature and format version (`"PUMP"` + version 1).
@@ -33,8 +33,8 @@ const ZLIB_LEVEL: u32 = 4;
 /// Per-chunk frame header: `u32` uncompressed byte length + `u64` `XXH64` checksum.
 const CHUNK_FRAME_HEADER_BYTES: usize = 12;
 
-/// Upper bound on a single decompressed chunk payload (64 MiB) to guard against corrupt headers.
-const MAX_DECOMPRESSED_CHUNK_BYTES: usize = 64 * 1024 * 1024;
+/// Upper bound on a single decompressed chunk payload, for the writer and the reader alike.
+const MAX_DECOMPRESSED_CHUNK_BYTES: usize = crate::chunk::MAX_CHUNK_NBT_BYTES;
 
 /// Sector alignment in bytes. 256-byte sectors keep 32-bit sector offsets able to address up to
 /// 1 TiB per region file while wasting 16x less tail padding than Anvil's 4 KiB sectors.
@@ -274,6 +274,13 @@ impl RegionFile for PumpFile {
                 );
                 continue;
             }
+            if this.used_sectors.any_used(offset, count) {
+                warn!(
+                    "Pump region {} has an invalid entry at index {index}: offset {offset}, len {len} overlaps another chunk",
+                    path.display()
+                );
+                continue;
+            }
             this.offsets[index] = offset;
             this.lengths[index] = len;
             this.used_sectors.set(offset, count, true);
@@ -336,6 +343,16 @@ impl RegionFile for PumpFile {
         Ok(Some(buf.into()))
     }
 
+    fn keep_aside(&self, index: usize, dir: &Path, name: &str) -> std::io::Result<()> {
+        let stored = self
+            .read_chunk(index)
+            .map_err(|err| std::io::Error::other(err.to_string()))?;
+        if let Some(bytes) = stored {
+            write_aside(dir, &format!("{name}.bin"), &bytes)?;
+        }
+        Ok(())
+    }
+
     fn decode_chunk(raw: Bytes) -> Result<Bytes, ChunkReadingError> {
         if raw.len() < CHUNK_FRAME_HEADER_BYTES {
             return Err(ChunkReadingError::IoError(std::io::Error::from(
@@ -353,19 +370,22 @@ impl RegionFile for PumpFile {
         }
 
         let body = &raw[CHUNK_FRAME_HEADER_BYTES..];
-        let mut decompressed = Vec::with_capacity(uncompressed_len);
-        if body.starts_with(&ZSTD_MAGIC) {
+        // the frame says how long its data is, so nothing past that is decompressed; the length is not trusted with
+        // memory before the data has shown up
+        let capacity = uncompressed_len.min(body.len().saturating_mul(64));
+        let decompressed = if body.starts_with(&ZSTD_MAGIC) {
             // chunks written before the zlib codec (ruzstd's Fastest level)
-            let mut decoder = StreamingDecoder::new(body)
+            let decoder = StreamingDecoder::new(body)
                 .map_err(|e| ChunkReadingError::IoError(std::io::Error::other(e.to_string())))?;
-            decoder
-                .read_to_end(&mut decompressed)
-                .map_err(ChunkReadingError::IoError)?;
+            read_to_end_limited(decoder, uncompressed_len, capacity)
         } else {
-            flate2::read::ZlibDecoder::new(body)
-                .read_to_end(&mut decompressed)
-                .map_err(ChunkReadingError::IoError)?;
+            read_to_end_limited(
+                flate2::read::ZlibDecoder::new(body),
+                uncompressed_len,
+                capacity,
+            )
         }
+        .map_err(ChunkReadingError::IoError)?;
         if decompressed.len() != uncompressed_len || xxh64(&decompressed, 0) != expected_checksum {
             return Err(ChunkReadingError::IoError(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
@@ -376,12 +396,16 @@ impl RegionFile for PumpFile {
     }
 
     fn encode_chunk(nbt: Bytes, _config: &()) -> Result<Bytes, ChunkWritingError> {
-        let uncompressed_len = u32::try_from(nbt.len()).map_err(|_| {
+        let too_large = || {
             ChunkWritingError::IoError(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 "chunk payload too large",
             ))
-        })?;
+        };
+        if nbt.len() > MAX_DECOMPRESSED_CHUNK_BYTES {
+            return Err(too_large());
+        }
+        let uncompressed_len = u32::try_from(nbt.len()).map_err(|_| too_large())?;
         let checksum = xxh64(&nbt, 0);
         // zlib level 4: about a quarter of the size of ruzstd's Fastest level (which only finds trivial matches and
         // leaves the chunk light arrays almost raw) at about the same speed; smaller than vanilla's zlib Anvil saves
@@ -572,5 +596,43 @@ mod tests {
             file_len < live * 3,
             "file {file_len} bytes for {live} live bytes"
         );
+    }
+
+    #[test]
+    fn an_entry_that_shares_sectors_with_an_earlier_one_is_skipped() {
+        let temp_dir = TempDir::new().unwrap();
+        let file_path = temp_dir.path().join("r.0.0.pump");
+        let mut region = PumpFile::open(&file_path, Vector2::new(0, 0)).unwrap();
+        region.stage_chunk(0, PumpFile::encode_chunk(noise(1, 2000), &()).unwrap());
+        region.flush(true).unwrap();
+        let (offset, len) = (region.offsets[0], region.lengths[0]);
+        drop(region);
+
+        // chunk 1 claims the last sector of chunk 0, chunk 2 all of it
+        let mut bytes = std::fs::read(&file_path).unwrap();
+        let last = offset + sector_count(len) - 1;
+        bytes[SECTOR_BYTES + 8..SECTOR_BYTES + 12].copy_from_slice(&last.to_be_bytes());
+        bytes[SECTOR_BYTES + 12..SECTOR_BYTES + 16].copy_from_slice(&10u32.to_be_bytes());
+        bytes[SECTOR_BYTES + 16..SECTOR_BYTES + 20].copy_from_slice(&offset.to_be_bytes());
+        bytes[SECTOR_BYTES + 20..SECTOR_BYTES + 24].copy_from_slice(&len.to_be_bytes());
+        std::fs::write(&file_path, bytes).unwrap();
+
+        let region = PumpFile::open(&file_path, Vector2::new(0, 0)).unwrap();
+        assert!(region.has_chunk(0));
+        assert!(!region.has_chunk(1));
+        assert!(!region.has_chunk(2));
+        assert_no_overlap(&region);
+    }
+
+    #[test]
+    fn a_chunk_frame_holding_more_than_it_declares_is_an_error() {
+        let frame = PumpFile::encode_chunk(Bytes::from(vec![0u8; 1 << 20]), &()).unwrap();
+        assert!(PumpFile::decode_chunk(frame.clone()).is_ok());
+        let mut short = frame.to_vec();
+        short[..4].copy_from_slice(&16u32.to_be_bytes());
+        assert!(PumpFile::decode_chunk(short.into()).is_err());
+        let mut long = frame.to_vec();
+        long[..4].copy_from_slice(&(u32::MAX).to_be_bytes());
+        assert!(PumpFile::decode_chunk(long.into()).is_err());
     }
 }

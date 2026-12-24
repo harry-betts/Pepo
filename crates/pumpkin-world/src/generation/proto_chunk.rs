@@ -615,7 +615,11 @@ impl ProtoChunk {
             super::decoration::SAVE_NAMESPACE,
             super::decoration::TERRAIN_STAGE_KEY,
         ) {
-            Some(NbtTag::Byte(stage)) => Some(StagedChunkEnum::from(stage as u8)),
+            Some(NbtTag::Byte(stage))
+                if chunk_data.status == pumpkin_data::chunk::ChunkStatus::Terrain =>
+            {
+                StagedChunkEnum::saved_terrain_stage(stage)
+            }
             _ => None,
         };
         if chunk_data.status == pumpkin_data::chunk::ChunkStatus::Terrain && terrain_stage.is_none()

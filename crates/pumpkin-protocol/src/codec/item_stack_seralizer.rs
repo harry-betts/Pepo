@@ -251,7 +251,10 @@ fn read_component_id(read: &mut impl NetworkReadExt) -> Result<DataComponent, Re
 
 fn decode_custom_name(component_data: &[u8]) -> Result<Box<dyn DataComponentImpl>, ReadingError> {
     let mut cursor = Cursor::new(component_data);
-    let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+    let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+        &mut cursor,
+        crate::MAX_NETWORK_NBT_SIZE,
+    );
     let tag = NbtTag::deserialize(&mut nbt_reader)
         .map_err(|err| ReadingError::Message(format!("Failed to decode CustomName NBT: {err}")))?;
     let name = TextComponent::from_nbt(&tag);
@@ -260,7 +263,10 @@ fn decode_custom_name(component_data: &[u8]) -> Result<Box<dyn DataComponentImpl
 
 fn decode_item_name(component_data: &[u8]) -> Result<Box<dyn DataComponentImpl>, ReadingError> {
     let mut cursor = Cursor::new(component_data);
-    let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+    let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+        &mut cursor,
+        crate::MAX_NETWORK_NBT_SIZE,
+    );
     let tag = NbtTag::deserialize(&mut nbt_reader)
         .map_err(|err| ReadingError::Message(format!("Failed to decode ItemName NBT: {err}")))?;
     Ok(ItemNameImpl {
@@ -271,7 +277,10 @@ fn decode_item_name(component_data: &[u8]) -> Result<Box<dyn DataComponentImpl>,
 
 fn decode_custom_data(component_data: &[u8]) -> Result<Box<dyn DataComponentImpl>, ReadingError> {
     let mut cursor = Cursor::new(component_data);
-    let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+    let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+        &mut cursor,
+        crate::MAX_NETWORK_NBT_SIZE,
+    );
     let tag = NbtTag::deserialize(&mut nbt_reader)
         .map_err(|err| ReadingError::Message(format!("Failed to decode CustomData NBT: {err}")))?;
     let data = match tag {
@@ -341,9 +350,14 @@ impl ItemStackSerializer<'_> {
         };
 
         let item_count = read.get_var_int()?;
-        if item_count.0 == 0 {
+        // vanilla `ItemStack.OPTIONAL_STREAM_CODEC`: a count of zero or less is the empty stack
+        if item_count.0 <= 0 {
             return Ok(ItemStackSerializer(Cow::Borrowed(ItemStack::EMPTY)));
         }
+        let item_count_u8: u8 = item_count
+            .0
+            .try_into()
+            .map_err(|_| ReadingError::Message("Invalid item count!".into()))?;
 
         let item_id = read.get_var_int()?;
         let num_to_add = read.get_var_int()?.0;
@@ -367,7 +381,9 @@ impl ItemStackSerializer<'_> {
 
         for _ in 0..num_to_add {
             let id_val = component_id(read.get_var_int()?.0);
-            let id = DataComponent::try_from_id(id_val as u8)
+            let id = u8::try_from(id_val)
+                .ok()
+                .and_then(DataComponent::try_from_id)
                 .ok_or_else(|| ReadingError::Message(format!("Unknown component ID: {id_val}")))?;
 
             let component_impl = if id == DataComponent::CustomData {
@@ -380,7 +396,9 @@ impl ItemStackSerializer<'_> {
 
         for _ in 0..num_to_remove {
             let id_val = component_id(read.get_var_int()?.0);
-            let id = DataComponent::try_from_id(id_val as u8)
+            let id = u8::try_from(id_val)
+                .ok()
+                .and_then(DataComponent::try_from_id)
                 .ok_or_else(|| ReadingError::Message("Unknown component ID".into()))?;
             patch.push((id, None));
         }
@@ -393,7 +411,7 @@ impl ItemStackSerializer<'_> {
 
         Ok(ItemStackSerializer(Cow::Owned(
             ItemStack::new_with_component(
-                item_count.0 as u8,
+                item_count_u8,
                 Item::from_id(item_id_u16).unwrap_or(&Item::AIR),
                 patch,
             ),
@@ -411,8 +429,10 @@ impl ItemStackSerializer<'_> {
             if !present {
                 return Ok(ItemStackSerializer(Cow::Borrowed(ItemStack::EMPTY)));
             }
-            let raw_item_id = read.get_var_int()?.0 as u16;
-            let count = read.get_i8()? as u8;
+            let raw_item_id = u16::try_from(read.get_var_int()?.0)
+                .map_err(|_| ReadingError::Message("Invalid item id!".into()))?;
+            // a count below one is an empty stack in vanilla
+            let count = read.get_i8()?.max(0) as u8;
             let nbt_type = read.get_u8()?;
             if nbt_type != 0 {
                 // TAG_End is 0 when no NBT is present
@@ -424,7 +444,8 @@ impl ItemStackSerializer<'_> {
             if raw_item_id == -1 || raw_item_id < 0 {
                 return Ok(ItemStackSerializer(Cow::Borrowed(ItemStack::EMPTY)));
             }
-            let count = read.get_i8()? as u8;
+            // a count below one is an empty stack in vanilla
+            let count = read.get_i8()?.max(0) as u8;
             let nbt_type = read.get_u8()?;
             if nbt_type != 0 {
                 // TAG_End is 0 when no NBT is present
@@ -436,7 +457,8 @@ impl ItemStackSerializer<'_> {
             if raw_item_id == -1 || raw_item_id < 0 {
                 return Ok(ItemStackSerializer(Cow::Borrowed(ItemStack::EMPTY)));
             }
-            let count = read.get_i8()? as u8;
+            // a count below one is an empty stack in vanilla
+            let count = read.get_i8()?.max(0) as u8;
             let _damage = read.get_i16_be()?;
             let nbt_type = read.get_u8()?;
             if nbt_type != 0 {
@@ -523,7 +545,9 @@ impl ItemStackSerializer<'_> {
 
         for _ in 0..num_to_add {
             let id_val = component_id(read.get_var_int()?.0);
-            let id = DataComponent::try_from_id(id_val as u8)
+            let id = u8::try_from(id_val)
+                .ok()
+                .and_then(DataComponent::try_from_id)
                 .ok_or_else(|| ReadingError::Message(format!("Unknown component ID: {id_val}")))?;
 
             let component_impl = if id == DataComponent::CustomData {
@@ -536,7 +560,9 @@ impl ItemStackSerializer<'_> {
 
         for _ in 0..num_to_remove {
             let id_val = component_id(read.get_var_int()?.0);
-            let id = DataComponent::try_from_id(id_val as u8)
+            let id = u8::try_from(id_val)
+                .ok()
+                .and_then(DataComponent::try_from_id)
                 .ok_or_else(|| ReadingError::Message("Unknown component ID".into()))?;
             patch.push((id, None));
         }
@@ -919,5 +945,36 @@ impl From<Option<ItemStack>> for ItemStackOptionalTemplateSerializer<'_> {
             || ItemStackOptionalTemplateSerializer(Cow::Borrowed(ItemStack::EMPTY)),
             ItemStackOptionalTemplateSerializer::from,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wire(values: &[i32]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for value in values {
+            bytes.write_var_int(&VarInt(*value)).unwrap();
+        }
+        bytes
+    }
+
+    #[test]
+    fn stack_count_that_does_not_fit_is_not_wrapped_round() {
+        // count, item, components to add, components to remove
+        let stack = ItemStackSerializer::read(&mut wire(&[64, 1, 0, 0]).as_slice()).unwrap();
+        assert_eq!(stack.0.item_count, 64);
+        for count in [256, 257, 320, i32::MAX] {
+            assert!(
+                ItemStackSerializer::read(&mut wire(&[count, 1, 0, 0]).as_slice()).is_err(),
+                "count {count} was accepted"
+            );
+        }
+        // vanilla reads a count of zero or less as the empty stack
+        for count in [0, -1, i32::MIN] {
+            let stack = ItemStackSerializer::read(&mut wire(&[count, 1, 0, 0]).as_slice()).unwrap();
+            assert!(stack.0.is_empty(), "count {count}");
+        }
     }
 }

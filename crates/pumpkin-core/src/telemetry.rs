@@ -233,13 +233,8 @@ impl TelemetryClient {
         {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(key_path, seed)?;
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(key_path, std::fs::Permissions::from_mode(0o600));
-        }
+        // never readable by others, also not between the write and a later change of its mode
+        pumpkin_config::write_private_file(key_path, seed)?;
 
         Ok(key)
     }
@@ -850,5 +845,27 @@ mod tests {
             .unwrap();
 
         assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn files_that_may_hold_secrets_are_readable_by_their_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let mode =
+            |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+        let new = dir.path().join("pumpkin.toml");
+        pumpkin_config::write_private_file(&new, "password = 'a'").unwrap();
+        assert_eq!(mode(&new), 0o600);
+
+        // a file from an earlier version, readable by everyone
+        let old = dir.path().join("ops.json");
+        std::fs::write(&old, "a much longer earlier content").unwrap();
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o644)).unwrap();
+        pumpkin_config::write_private_file(&old, "[]").unwrap();
+        assert_eq!(mode(&old), 0o600);
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "[]");
     }
 }

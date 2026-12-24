@@ -95,11 +95,12 @@ impl PendingConnection {
                     self.address
                 );
                 let reason = match error {
+                    // one message: telling a bad padding from a wrong token answers questions about the key
                     EncryptionError::NoPendingVerifyToken
-                    | EncryptionError::VerifyTokenMismatch => {
+                    | EncryptionError::VerifyTokenMismatch
+                    | EncryptionError::FailedDecrypt => {
                         "Failed to verify encryption token".to_owned()
                     }
-                    EncryptionError::FailedDecrypt => "Failed to decrypt shared secret".to_owned(),
                     error => error.to_string(),
                 };
                 self.kick(TextComponent::text(reason)).await;
@@ -213,7 +214,6 @@ impl PendingConnection {
         server: &Arc<Server>,
         profile: &GameProfile,
     ) -> Option<PacketHandlerResult> {
-        Self::kick_duplicate_login(server, profile).await;
         let mut pre_login_event =
             crate::plugin::api::events::player::async_player_pre_login::AsyncPlayerPreLoginEvent {
                 player_name: profile.name.clone(),
@@ -240,6 +240,8 @@ impl PendingConnection {
             self.kick(reason).await;
             return Some(PacketHandlerResult::Stop);
         }
+        // only a login that is let in disconnects the player already online (vanilla `handleAcceptedLogin`)
+        Self::kick_duplicate_login(server, profile).await;
 
         let version = self.version.load();
         let mut options = 0;
@@ -308,20 +310,15 @@ impl PendingConnection {
                 .player_profile
                 .allow_banned_players
             {
-                for allowed in &server
+                let allowed = &server
                     .advanced_config
                     .networking
                     .java
                     .authentication
                     .player_profile
-                    .allowed_actions
-                {
-                    if !actions.contains(allowed) {
-                        return Err(AuthError::DisallowedAction);
-                    }
-                }
-                if !actions.is_empty() {
-                    return Err(AuthError::Banned);
+                    .allowed_actions;
+                if actions.iter().any(|action| !allowed.contains(action)) {
+                    return Err(AuthError::DisallowedAction);
                 }
             } else if !actions.is_empty() {
                 return Err(AuthError::Banned);

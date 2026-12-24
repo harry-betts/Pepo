@@ -34,6 +34,21 @@ pub trait MobCast<'a>: Sized {
     fn from_mob_owned(mob: Mob) -> Option<Self>;
 }
 
+/// The mob a wrapper is for: one the caller lent, or a handle the wrapper owns.
+enum MobHandle<'a> {
+    Borrowed(&'a Mob),
+    Owned(Mob),
+}
+
+impl MobHandle<'_> {
+    const fn get(&self) -> &Mob {
+        match self {
+            Self::Borrowed(mob) => mob,
+            Self::Owned(mob) => mob,
+        }
+    }
+}
+
 macro_rules! define_mob_wrapper {
     (
         $(#[$meta:meta])*
@@ -41,8 +56,7 @@ macro_rules! define_mob_wrapper {
     ) => {
         $(#[$meta])*
         pub struct $name<'a> {
-            mob: &'a Mob,
-            _owned: Option<Mob>,
+            mob: MobHandle<'a>,
         }
 
         impl<'a> $name<'a> {
@@ -50,7 +64,7 @@ macro_rules! define_mob_wrapper {
             #[must_use]
             pub fn from_mob(mob: &'a Mob) -> Option<Self> {
                 if matches!(mob.get_mob_data(), MobData::$variant(_)) {
-                    Some(Self { mob, _owned: None })
+                    Some(Self { mob: MobHandle::Borrowed(mob) })
                 } else {
                     None
                 }
@@ -72,11 +86,8 @@ macro_rules! define_mob_wrapper {
 
             fn from_mob_owned(mob: Mob) -> Option<Self> {
                 if matches!(mob.get_mob_data(), MobData::$variant(_)) {
-                    // Safe reference extension to the owned Mob
-                    let mob_ref = unsafe { &*(&mob as *const Mob) };
                     Some(Self {
-                        mob: mob_ref,
-                        _owned: Some(mob),
+                        mob: MobHandle::Owned(mob),
                     })
                 } else {
                     None
@@ -86,7 +97,7 @@ macro_rules! define_mob_wrapper {
             /// Retrieves the underlying data record for this mob.
             #[must_use]
             pub fn get_data(&self) -> Option<$data_ty> {
-                match self.mob.get_mob_data() {
+                match self.mob.get().get_mob_data() {
                     MobData::$variant(data) => Some(data),
                     _ => None,
                 }
@@ -94,7 +105,7 @@ macro_rules! define_mob_wrapper {
 
             /// Updates the underlying data record for this mob.
             pub fn set_data(&self, data: $data_ty) -> bool {
-                self.mob.set_mob_data(MobData::$variant(data))
+                self.mob.get().set_mob_data(MobData::$variant(data))
             }
         }
 
@@ -102,7 +113,7 @@ macro_rules! define_mob_wrapper {
             type Target = Mob;
 
             fn deref(&self) -> &Self::Target {
-                self.mob
+                self.mob.get()
             }
         }
 

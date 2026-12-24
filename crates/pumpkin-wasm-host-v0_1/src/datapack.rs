@@ -4,6 +4,7 @@ use crate::pumpkin::plugin::datapack::{
     HostDatapackManagerWithStore,
 };
 use pumpkin_core::data::datapack::DatapackManager;
+use pumpkin_core::plugin::permissions;
 use pumpkin_wasm_host_common::state::PluginHostState;
 use wasmtime::component::{Access, HasSelf, Resource};
 
@@ -83,6 +84,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         name: String,
         position: WitEnablePosition,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = host
+            .get()
+            .permission_denial(permissions::SERVER_DATAPACKS, "enable a datapack")
+        {
+            return Ok(Err(denial));
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -111,6 +118,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         _res: Resource<WitDatapackManager>,
         name: String,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = host
+            .get()
+            .permission_denial(permissions::SERVER_DATAPACKS, "disable a datapack")
+        {
+            return Ok(Err(denial));
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -137,6 +150,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         mut host: Access<'_, PluginHostState, Self>,
         _res: Resource<WitDatapackManager>,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = host
+            .get()
+            .permission_denial(permissions::SERVER_DATAPACKS, "reload datapacks")
+        {
+            return Ok(Err(denial));
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -162,6 +181,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         _res: Resource<WitDatapackManager>,
         name: String,
     ) -> wasmtime::Result<Result<u32, String>> {
+        if let Some(denial) = host
+            .get()
+            .permission_denial(permissions::SERVER_DATAPACKS, "run a datapack function")
+        {
+            return Ok(Err(denial));
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state

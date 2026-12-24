@@ -498,20 +498,17 @@ fn extract_oidc_player_claims(payload: &Value) -> PlayerClaims {
         .to_string();
 
     let uuid = if xuid.is_empty() {
+        // Only a login nothing vouches for has no XUID, and its `leguuid` is whatever the
+        // client says. It is never used as the profile id itself, which could be the id of a
+        // Java account: the id is derived from it in a namespace of its own.
         let leguuid = payload
             .get("leguuid")
             .and_then(|v| v.as_str())
-            .unwrap_or_default()
-            .to_string();
-
+            .unwrap_or_default();
         if leguuid.is_empty() {
-            let input = format!("pocket-auth-1-xuid:{xuid}");
-            let mut bytes = *md5::compute(input.as_bytes());
-            bytes[6] = (bytes[6] & 0x0f) | 0x30;
-            bytes[8] = (bytes[8] & 0x3f) | 0x80;
-            uuid::Uuid::from_bytes(bytes).to_string()
+            xuid_to_uuid("")
         } else {
-            leguuid
+            name_uuid(&format!("pepo-bedrock-self-signed:{leguuid}"))
         }
     } else {
         xuid_to_uuid(&xuid)
@@ -525,7 +522,11 @@ fn extract_oidc_player_claims(payload: &Value) -> PlayerClaims {
 }
 
 fn xuid_to_uuid(xuid: &str) -> String {
-    let input = format!("pocket-auth-1-xuid:{xuid}");
+    name_uuid(&format!("pocket-auth-1-xuid:{xuid}"))
+}
+
+/// A version 3 UUID of `input`.
+fn name_uuid(input: &str) -> String {
     let mut bytes = *md5::compute(input.as_bytes());
     bytes[6] = (bytes[6] & 0x0f) | 0x30;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -547,4 +548,24 @@ pub fn extract_cpk_from_token(token: &str) -> Result<PublicKey, AuthError> {
         .ok_or_else(|| AuthError::PublicKeyBuild("OIDC payload missing cpk".into()))?;
 
     build_public_key_from_b64(cpk_b64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_login_without_xuid_cannot_name_its_profile_id() {
+        let java_account = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
+        let claims = serde_json::json!({ "xname": "Steve", "leguuid": java_account });
+        let uuid = extract_oidc_player_claims(&claims).uuid;
+        assert_ne!(uuid, java_account);
+        // The same device keeps the same id
+        assert_eq!(extract_oidc_player_claims(&claims).uuid, uuid);
+        let signed_in = serde_json::json!({ "xid": "2535", "leguuid": java_account });
+        assert_eq!(
+            extract_oidc_player_claims(&signed_in).uuid,
+            xuid_to_uuid("2535")
+        );
+    }
 }

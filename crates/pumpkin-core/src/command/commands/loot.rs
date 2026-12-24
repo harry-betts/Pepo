@@ -181,6 +181,8 @@ fn replace_entity_slots(
     drops: &[ItemStack],
     used_items: &mut Vec<ItemStack>,
 ) {
+    // no slot number is this high, so a larger count only repeats slots that do not exist
+    let count = count.min(1024);
     if let Some(player) = entity.get_player() {
         if let Some(player_arc) = player.world().get_player_by_uuid(player.gameprofile.id) {
             for i in 0..count {
@@ -630,7 +632,7 @@ impl CommandExecutor for LootExecutor {
                 }
 
                 let mut used_items = Vec::new();
-                for i in 0..count {
+                for i in 0..count.min(inventory.size() - slot) {
                     let s = slot + i;
                     if s < inventory.size() {
                         let to_add = if i < drops.len() {

@@ -31,6 +31,7 @@ pub mod generation;
 pub mod level;
 pub mod lighting;
 pub mod poi;
+pub mod symlinks;
 pub mod test_instance;
 pub mod tick;
 pub mod world;

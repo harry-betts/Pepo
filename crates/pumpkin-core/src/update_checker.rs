@@ -204,11 +204,13 @@ pub async fn security_notice_from_url(
         .into_iter()
         .filter(|release| !release.draft && is_newer_version(current_version, &release.tag_name))
         .find_map(|release| {
-            let summary = security_line(release.body.as_deref()?)?.to_string();
+            // these are shown on the console and in chat
+            let plain = |text: &str| text.chars().filter(|c| !c.is_control()).collect();
+            let summary = plain(security_line(release.body.as_deref()?)?);
             Some(SecurityNotice {
-                tag_name: release.tag_name,
+                tag_name: plain(&release.tag_name),
                 summary,
-                html_url: release.html_url,
+                html_url: plain(&release.html_url),
             })
         }))
 }

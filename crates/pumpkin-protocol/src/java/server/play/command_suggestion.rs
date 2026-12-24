@@ -20,10 +20,10 @@ impl<'a> ServerPacket<'a> for SCommandSuggestion<'a> {
         if *version >= JavaMinecraftVersion::V_1_13 {
             Ok(Self {
                 id: bytebuf.get_var_int()?,
-                command: bytebuf.get_str_borrowed()?,
+                command: bytebuf.get_str_bounded_borrowed(32500)?,
             })
         } else {
-            let command = bytebuf.get_str_borrowed()?;
+            let command = bytebuf.get_str_bounded_borrowed(32500)?;
             if *version >= JavaMinecraftVersion::V_1_9 {
                 let _assume_command = bytebuf.get_bool()?;
             }

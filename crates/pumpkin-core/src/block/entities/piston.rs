@@ -277,6 +277,10 @@ impl PistonBlockEntity {
                 return;
             };
             let amount = [movement.x, movement.y, movement.z][axis];
+            // only this tick's entries matter; drop old ones before the map grows without end
+            if PISTON_DELTAS.len() >= 1024 {
+                PISTON_DELTAS.retain(|_, entry| entry.0.abs_diff(age) <= 1);
+            }
             let mut entry = PISTON_DELTAS
                 .entry(base.entity_id)
                 .or_insert((age, [0.0; 3]));

@@ -49,7 +49,7 @@ use pumpkin_core::block::entities::BlockEntity as InternalBlockEntity;
 use pumpkin_core::block::entities::furnace_like_block_entity::CookingBlockEntityBase;
 use pumpkin_core::block::entities::sign::{DyeColor as InternalDyeColor, Text as InternalText};
 use pumpkin_wasm_host_common::state::PluginHostState;
-use pumpkin_wasm_host_common::state::{self, FromResource};
+use pumpkin_wasm_host_common::state::{self, FromResource, checked_slot};
 
 impl pumpkin::plugin::block_entity::Host for PluginHostState {}
 
@@ -295,7 +295,10 @@ impl HostContainerBlockEntity for PluginHostState {
         slot: u32,
     ) -> wasmtime::Result<Option<Resource<WitHostItemStack>>> {
         let inventory = self.get(&res)?.inventory.clone();
-        let stack = inventory.get_stack(slot as usize);
+        let stack = checked_slot(slot, inventory.size()).map_or_else(
+            || pumpkin_data::item_stack::ItemStack::EMPTY.clone(),
+            |slot| inventory.get_stack(slot),
+        );
         if stack.is_empty() {
             Ok(None)
         } else {
@@ -315,7 +318,9 @@ impl HostContainerBlockEntity for PluginHostState {
         };
         let inventory = self.get(&res)?.inventory.clone();
 
-        inventory.set_stack(slot as usize, stack);
+        if let Some(slot) = checked_slot(slot, inventory.size()) {
+            inventory.set_stack(slot, stack);
+        }
         Ok(())
     }
 
@@ -325,7 +330,10 @@ impl HostContainerBlockEntity for PluginHostState {
         slot: u32,
     ) -> wasmtime::Result<Option<Resource<WitHostItemStack>>> {
         let inventory = self.get(&res)?.inventory.clone();
-        let removed = inventory.remove_stack(slot as usize);
+        let removed = checked_slot(slot, inventory.size()).map_or_else(
+            || pumpkin_data::item_stack::ItemStack::EMPTY.clone(),
+            |slot| inventory.remove_stack(slot),
+        );
         if removed.is_empty() {
             Ok(None)
         } else {

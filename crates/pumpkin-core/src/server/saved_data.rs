@@ -3,6 +3,7 @@
 //! command storage (`data/<namespace>/command_storage.dat`), filled maps (`data/minecraft/maps/<id>.dat`, `last_id.dat`) and each dimension's world border
 //! (`dimensions/<ns>/<path>/data/minecraft/world_border.dat`).
 
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
@@ -14,6 +15,7 @@ use super::Server;
 use crate::world::World;
 use crate::world::bossbar::{Bossbar, BossbarColor, BossbarDivisions, BossbarFlags};
 use crate::world::custom_bossbar::CustomBossbar;
+use crate::world::map::{MapBannerMarker, MapData, MapFrameMarker, MapManager};
 use crate::world::scoreboard::Scoreboard;
 
 const SCOREBOARD_FILE: &str = "scoreboard.dat";
@@ -55,7 +57,7 @@ fn read_saved_data(path: &Path) -> Option<NbtCompound> {
     }
 }
 
-fn write_saved_data(path: &Path, data_version: i32, data: NbtCompound) {
+fn write_saved_data(path: &Path, data_version: i32, data: NbtCompound) -> bool {
     let result = (|| {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -65,17 +67,196 @@ fn write_saved_data(path: &Path, data_version: i32, data: NbtCompound) {
         root.put_compound("data", data);
         let temporary = path.with_extension("dat_new");
         let file = std::fs::File::create(&temporary)?;
+        let synced = file.try_clone()?;
         pumpkin_nbt::nbt_compress::write_gzip_compound_tag(root, std::io::BufWriter::new(file))
             .map_err(|e| std::io::Error::other(e.to_string()))?;
+        // on disk before it replaces the old file
+        synced.sync_all()?;
         std::fs::rename(&temporary, path)
     })();
-    if let Err(err) = result {
+    if let Err(err) = &result {
         error!("Failed to save {}: {err}", path.display());
     }
+    result.is_ok()
 }
 
 fn minecraft_data(world_path: &Path) -> std::path::PathBuf {
     world_path.join("data").join(DEFAULT_NAMESPACE)
+}
+
+/// Vanilla `MapItemSavedData` (`maps/<id>.dat`).
+fn read_map(path: &Path) -> Option<MapData> {
+    let data = read_saved_data(path)?;
+    let dimension = data.get_string("dimension").and_then(dimension_by_name)?;
+    let (x, z) = (data.get_int("xCenter")?, data.get_int("zCenter")?);
+    let mut map = MapData::new(dimension, x, z, data.get_byte("scale").unwrap_or(0));
+    map.locked = data.get_bool("locked").unwrap_or(false);
+    if let Some(colors) = data.get_byte_array("colors")
+        && colors.len() == map.colors.len()
+    {
+        for (dst, src) in map.colors.iter_mut().zip(colors) {
+            *dst = *src as u8;
+        }
+    }
+    for tag in data.get_list("banners").unwrap_or_default() {
+        let NbtTag::Compound(banner) = tag else {
+            continue;
+        };
+        let Some(&[bx, by, bz]) = banner.get_int_array("pos") else {
+            continue;
+        };
+        // `DyeColor.CODEC`, default white
+        let color = banner
+            .get_string("color")
+            .and_then(|name| {
+                pumpkin_data::dye_color::DyeColor::ALL
+                    .iter()
+                    .find(|c| c.name() == name)
+            })
+            .map_or(0, pumpkin_data::dye_color::DyeColor::id);
+        // a component: a plain string or a compound with `text`
+        let name = banner
+            .get_string("name")
+            .or_else(|| {
+                banner
+                    .get_compound("name")
+                    .and_then(|c| c.get_string("text"))
+            })
+            .map(ToString::to_string);
+        map.restore_banner_marker(MapBannerMarker {
+            pos: pumpkin_util::math::position::BlockPos::new(bx, by, bz),
+            color,
+            name,
+        });
+    }
+    for tag in data.get_list("frames").unwrap_or_default() {
+        let NbtTag::Compound(frame) = tag else {
+            continue;
+        };
+        let (Some(&[fx, fy, fz]), Some(rotation), Some(entity_id)) = (
+            frame.get_int_array("pos"),
+            frame.get_int("rotation"),
+            frame.get_int("entity_id"),
+        ) else {
+            continue;
+        };
+        map.restore_frame_marker(MapFrameMarker {
+            pos: pumpkin_util::math::position::BlockPos::new(fx, fy, fz),
+            rotation,
+            entity_id,
+        });
+    }
+    map.saved = Some(map_hash(&map));
+    Some(map)
+}
+
+/// A hash of what is saved of a map, to tell whether its file is current.
+fn map_hash(map: &MapData) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    map.colors.hash(&mut hasher);
+    map.dimension.minecraft_name.hash(&mut hasher);
+    (map.center_x, map.center_z, map.scale, map.locked).hash(&mut hasher);
+    for marker in &map.banner_markers {
+        let p = marker.pos.0;
+        (p.x, p.y, p.z, marker.color, &marker.name).hash(&mut hasher);
+    }
+    let mut frames: Vec<_> = map
+        .frame_markers
+        .values()
+        .map(|marker| {
+            let p = marker.pos.0;
+            (p.x, p.y, p.z, marker.rotation, marker.entity_id)
+        })
+        .collect();
+    frames.sort_unstable();
+    for frame in frames {
+        frame.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+fn map_to_nbt(map: &MapData) -> NbtCompound {
+    let mut data = NbtCompound::new();
+    data.put(
+        "colors",
+        NbtTag::ByteArray(map.colors.iter().map(|c| *c as i8).collect()),
+    );
+    data.put_string("dimension", map.dimension.minecraft_name.to_string());
+    data.put_int("xCenter", map.center_x);
+    data.put_int("zCenter", map.center_z);
+    if map.scale != 0 {
+        data.put_byte("scale", map.scale);
+    }
+    if map.locked {
+        data.put_bool("locked", true);
+    }
+    if !map.banner_markers.is_empty() {
+        let banners = map
+            .banner_markers
+            .iter()
+            .map(|marker| {
+                let mut banner = NbtCompound::new();
+                let p = marker.pos.0;
+                banner.put("pos", NbtTag::IntArray(vec![p.x, p.y, p.z]));
+                if let Some(color) = pumpkin_data::dye_color::DyeColor::ALL
+                    .iter()
+                    .find(|c| c.id() == marker.color)
+                    && marker.color != 0
+                {
+                    banner.put_string("color", color.name().to_string());
+                }
+                if let Some(name) = &marker.name {
+                    banner.put_string("name", name.clone());
+                }
+                NbtTag::Compound(banner)
+            })
+            .collect();
+        data.put_list("banners", banners);
+    }
+    if !map.frame_markers.is_empty() {
+        let frames = map
+            .frame_markers
+            .values()
+            .map(|marker| {
+                let mut frame = NbtCompound::new();
+                let p = marker.pos.0;
+                frame.put("pos", NbtTag::IntArray(vec![p.x, p.y, p.z]));
+                frame.put_int("rotation", marker.rotation);
+                frame.put_int("entity_id", marker.entity_id);
+                NbtTag::Compound(frame)
+            })
+            .collect();
+        data.put_list("frames", frames);
+    }
+    data
+}
+
+/// Writes the maps that differ from their file, then unloads those nobody asked for.
+fn save_changed_maps(maps: &MapManager, folder: &Path, data_version: i32) {
+    // The shards of the map are not held while writing
+    let loaded: Vec<_> = maps
+        .maps
+        .iter()
+        .map(|entry| (*entry.key(), entry.value().clone()))
+        .collect();
+    for (id, map) in loaded {
+        let (data, hash) = {
+            let map = map
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let hash = map_hash(&map);
+            if map.saved == Some(hash) {
+                continue;
+            }
+            (map_to_nbt(&map), hash)
+        };
+        if write_saved_data(&folder.join(format!("{id}.dat")), data_version, data) {
+            map.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .saved = Some(hash);
+        }
+    }
+    maps.unload_unused(|map| map.saved == Some(map_hash(map)));
 }
 
 const BOSSBAR_COLORS: [(&str, BossbarColor); 7] = [
@@ -281,13 +462,14 @@ impl Server {
         self.load_maps(world_path);
     }
 
-    /// Vanilla `MapIndex` (`last_id.dat`) and `MapItemSavedData` (`maps/<id>.dat`).
-    /// Loads the map files not loaded yet; called again after the data-pack dimensions are created, so the maps of
-    /// those levels (skipped the first time: their key is not registered yet) are loaded too.
+    /// Vanilla `MapIndex` (`last_id.dat`). The maps themselves are read when first asked for; their file names
+    /// keep new ids clear of them.
     pub(super) fn load_maps(&self, world_path: &Path) {
-        use crate::world::map::{MapBannerMarker, MapData, MapFrameMarker};
         use std::sync::atomic::Ordering;
         let root = minecraft_data(world_path);
+        self.map_manager.set_source(root.join(MAPS_DIR), read_map);
+        // Called again once the data-pack dimensions exist, so that their maps can be read
+        self.map_manager.forget_missing();
         if let Some(data) = read_saved_data(&root.join(MAPS_DIR).join(MAP_LAST_ID_FILE))
             && let Some(last) = data.get_int("map")
         {
@@ -298,88 +480,15 @@ impl Server {
             return;
         };
         for entry in entries.flatten() {
-            let path = entry.path();
-            let Some(id) = path
+            if let Some(id) = entry
+                .path()
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .and_then(|s| s.parse::<i32>().ok())
-            else {
-                continue;
-            };
-            if self.map_manager.maps.contains_key(&id) {
-                continue;
-            }
-            let Some(data) = read_saved_data(&path) else {
-                continue;
-            };
-            let Some(dimension) = data.get_string("dimension").and_then(dimension_by_name) else {
-                continue;
-            };
-            let (Some(x), Some(z)) = (data.get_int("xCenter"), data.get_int("zCenter")) else {
-                continue;
-            };
-            let mut map = MapData::new(dimension, x, z, data.get_byte("scale").unwrap_or(0));
-            map.locked = data.get_bool("locked").unwrap_or(false);
-            if let Some(colors) = data.get_byte_array("colors")
-                && colors.len() == map.colors.len()
             {
-                for (dst, src) in map.colors.iter_mut().zip(colors) {
-                    *dst = *src as u8;
-                }
+                self.map_id
+                    .fetch_max(id.saturating_add(1), Ordering::SeqCst);
             }
-            for tag in data.get_list("banners").unwrap_or_default() {
-                let NbtTag::Compound(banner) = tag else {
-                    continue;
-                };
-                let Some(&[bx, by, bz]) = banner.get_int_array("pos") else {
-                    continue;
-                };
-                // `DyeColor.CODEC`, default white
-                let color = banner
-                    .get_string("color")
-                    .and_then(|name| {
-                        pumpkin_data::dye_color::DyeColor::ALL
-                            .iter()
-                            .find(|c| c.name() == name)
-                    })
-                    .map_or(0, pumpkin_data::dye_color::DyeColor::id);
-                // a component: a plain string or a compound with `text`
-                let name = banner
-                    .get_string("name")
-                    .or_else(|| {
-                        banner
-                            .get_compound("name")
-                            .and_then(|c| c.get_string("text"))
-                    })
-                    .map(ToString::to_string);
-                map.restore_banner_marker(MapBannerMarker {
-                    pos: pumpkin_util::math::position::BlockPos::new(bx, by, bz),
-                    color,
-                    name,
-                });
-            }
-            for tag in data.get_list("frames").unwrap_or_default() {
-                let NbtTag::Compound(frame) = tag else {
-                    continue;
-                };
-                let (Some(&[fx, fy, fz]), Some(rotation), Some(entity_id)) = (
-                    frame.get_int_array("pos"),
-                    frame.get_int("rotation"),
-                    frame.get_int("entity_id"),
-                ) else {
-                    continue;
-                };
-                map.restore_frame_marker(MapFrameMarker {
-                    pos: pumpkin_util::math::position::BlockPos::new(fx, fy, fz),
-                    rotation,
-                    entity_id,
-                });
-            }
-            self.map_manager
-                .maps
-                .insert(id, std::sync::Arc::new(std::sync::Mutex::new(map)));
-            self.map_id
-                .fetch_max(id.saturating_add(1), Ordering::SeqCst);
         }
     }
 
@@ -396,70 +505,7 @@ impl Server {
                 data,
             );
         }
-        for entry in &self.map_manager.maps {
-            let map = entry
-                .value()
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let mut data = NbtCompound::new();
-            data.put(
-                "colors",
-                NbtTag::ByteArray(map.colors.iter().map(|c| *c as i8).collect()),
-            );
-            data.put_string("dimension", map.dimension.minecraft_name.to_string());
-            data.put_int("xCenter", map.center_x);
-            data.put_int("zCenter", map.center_z);
-            if map.scale != 0 {
-                data.put_byte("scale", map.scale);
-            }
-            if map.locked {
-                data.put_bool("locked", true);
-            }
-            if !map.banner_markers.is_empty() {
-                let banners = map
-                    .banner_markers
-                    .iter()
-                    .map(|marker| {
-                        let mut banner = NbtCompound::new();
-                        let p = marker.pos.0;
-                        banner.put("pos", NbtTag::IntArray(vec![p.x, p.y, p.z]));
-                        if let Some(color) = pumpkin_data::dye_color::DyeColor::ALL
-                            .iter()
-                            .find(|c| c.id() == marker.color)
-                            && marker.color != 0
-                        {
-                            banner.put_string("color", color.name().to_string());
-                        }
-                        if let Some(name) = &marker.name {
-                            banner.put_string("name", name.clone());
-                        }
-                        NbtTag::Compound(banner)
-                    })
-                    .collect();
-                data.put_list("banners", banners);
-            }
-            if !map.frame_markers.is_empty() {
-                let frames = map
-                    .frame_markers
-                    .values()
-                    .map(|marker| {
-                        let mut frame = NbtCompound::new();
-                        let p = marker.pos.0;
-                        frame.put("pos", NbtTag::IntArray(vec![p.x, p.y, p.z]));
-                        frame.put_int("rotation", marker.rotation);
-                        frame.put_int("entity_id", marker.entity_id);
-                        NbtTag::Compound(frame)
-                    })
-                    .collect();
-                data.put_list("frames", frames);
-            }
-            drop(map);
-            write_saved_data(
-                &root.join(MAPS_DIR).join(format!("{}.dat", entry.key())),
-                data_version,
-                data,
-            );
-        }
+        save_changed_maps(&self.map_manager, &root.join(MAPS_DIR), data_version);
     }
 
     /// Writes the scoreboard, custom boss bars, command storage and world borders.
@@ -573,5 +619,38 @@ pub fn load_world_saved_data(world: &World) {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .read_nbt(&data);
+    }
+}
+
+#[cfg(test)]
+mod map_storage_tests {
+    use super::*;
+
+    #[test]
+    fn maps_are_written_when_changed_and_unloaded_when_unused() {
+        let folder = tempfile::tempdir().unwrap();
+        let maps = MapManager::new();
+        maps.set_source(folder.path().to_path_buf(), read_map);
+        let dimension = pumpkin_data::dimension::Dimension::OVERWORLD;
+        drop(maps.create_map(0, dimension, 0, 0, 0));
+        let file = folder.path().join("0.dat");
+
+        save_changed_maps(&maps, folder.path(), 1);
+        assert!(file.is_file());
+        // Asked for since the last save: it stays. Unchanged: the file is left alone.
+        std::fs::remove_file(&file).unwrap();
+        save_changed_maps(&maps, folder.path(), 1);
+        assert!(!file.exists());
+        // Not asked for since: unloaded
+        assert!(maps.maps.is_empty());
+
+        drop(maps.create_map(1, pumpkin_data::dimension::Dimension::OVERWORLD, 64, 0, 2));
+        maps.get_map(1).unwrap().lock().unwrap().set_color(3, 4, 9);
+        save_changed_maps(&maps, folder.path(), 1);
+        save_changed_maps(&maps, folder.path(), 1);
+        assert!(maps.maps.is_empty());
+        let loaded = maps.get_map(1).unwrap();
+        assert_eq!(loaded.lock().unwrap().colors[4 * 128 + 3], 9);
+        assert!(maps.get_map(5).is_none());
     }
 }

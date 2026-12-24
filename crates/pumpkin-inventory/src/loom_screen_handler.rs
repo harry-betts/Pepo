@@ -243,7 +243,20 @@ impl LoomScreenHandler {
 
     pub fn select_pattern(&mut self, pattern: &str) {
         let clean_pattern = pattern.strip_prefix("minecraft:").unwrap_or(pattern);
-        self.setup_result_slot(clean_pattern);
+        // the request names any pattern: only those the pattern slot offers, on a banner with room for a layer
+        let offered = get_selectable_patterns(&self.input_inventory.get_stack(2))
+            .iter()
+            .any(|offered| offered.strip_prefix("minecraft:").unwrap_or(offered) == clean_pattern);
+        let layers = self
+            .input_inventory
+            .get_stack(0)
+            .get_data_component::<BannerPatternsImpl>()
+            .map_or(0, |banner| banner.layers.len());
+        if offered && layers < 6 {
+            self.setup_result_slot(clean_pattern);
+        } else {
+            self.output_inventory.set_stack(0, ItemStack::EMPTY.clone());
+        }
     }
 
     fn setup_result_slot(&self, pattern: &str) {

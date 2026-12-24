@@ -14,8 +14,11 @@ use tracing::warn;
 
 use crate::chunk::{
     ChunkParsingError, ChunkReadingError, ChunkSerializingError, ChunkWritingError,
-    CompressionError,
-    io::{Dirtiable, RegionFile, read_exact_at, write_all_at, write_file_atomically},
+    CompressionError, MAX_CHUNK_NBT_BYTES,
+    io::{
+        Dirtiable, RegionFile, new_aside_file, read_exact_at, read_to_end_limited, write_all_at,
+        write_aside, write_file_atomically,
+    },
 };
 
 /// The side size of a region in chunks (one region is 32x32 chunks)
@@ -74,10 +77,8 @@ impl Compression {
     const CUSTOM_ID: u8 = 127;
 
     fn decompress_data(self, compressed_data: &[u8]) -> Result<Box<[u8]>, CompressionError> {
-        fn decode<R: std::io::Read>(mut reader: R, capacity: usize) -> std::io::Result<Box<[u8]>> {
-            let mut buf = Vec::with_capacity(capacity);
-            reader.read_to_end(&mut buf)?;
-            Ok(buf.into_boxed_slice())
+        fn decode<R: std::io::Read>(reader: R, capacity: usize) -> std::io::Result<Box<[u8]>> {
+            read_to_end_limited(reader, MAX_CHUNK_NBT_BYTES, capacity).map(Vec::into_boxed_slice)
         }
 
         let initial_capacity = compressed_data.len();
@@ -273,11 +274,23 @@ impl AnvilChunkData {
                 .decompress_data(&self.compressed_data)
                 .map(Bytes::from)
                 .map_err(ChunkReadingError::Compression),
+            None if self.compressed_data.len() > MAX_CHUNK_NBT_BYTES => {
+                Err(ChunkReadingError::IoError(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "the chunk is larger than what is read",
+                )))
+            }
             None => Ok(self.compressed_data),
         }
     }
 
     fn compress(nbt: &[u8], chunk_config: &AnvilChunkConfig) -> Result<Self, ChunkWritingError> {
+        if nbt.len() > MAX_CHUNK_NBT_BYTES {
+            return Err(ChunkWritingError::IoError(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "chunk payload too large",
+            )));
+        }
         let compression = configured_compression(chunk_config.compression.algorithm);
         let compressed_data = match compression {
             Some(compression) => compression
@@ -295,6 +308,9 @@ impl AnvilChunkData {
 
 /// Chunks taking this many sectors or more go to a separate `.mcc` file, as in vanilla.
 const EXTERNAL_CHUNK_THRESHOLD: u32 = 256;
+/// The largest `.mcc` file that is read: a chunk of the largest size, with room for data that does not compress.
+const MAX_EXTERNAL_CHUNK_BYTES: u64 =
+    (MAX_CHUNK_NBT_BYTES + MAX_CHUNK_NBT_BYTES / 64 + 4096) as u64;
 /// Set on the compression byte of a record whose data lives in a `.mcc` file.
 const EXTERNAL_STREAM_FLAG: u8 = 128;
 /// Location and timestamp tables.
@@ -305,6 +321,11 @@ const HEADER_BYTES: usize = SECTOR_BYTES * 2;
 pub(super) struct SectorBitmap(Vec<u64>);
 
 impl SectorBitmap {
+    /// Whether any of the `count` sectors from `start` on is taken.
+    pub(super) fn any_used(&self, start: u32, count: u32) -> bool {
+        (start..start.saturating_add(count)).any(|sector| self.is_used(sector))
+    }
+
     fn is_used(&self, sector: u32) -> bool {
         self.0
             .get(sector as usize / 64)
@@ -312,7 +333,7 @@ impl SectorBitmap {
     }
 
     pub(super) fn set(&mut self, start: u32, count: u32, used: bool) {
-        for sector in start..start + count {
+        for sector in start..start.saturating_add(count) {
             let word = sector as usize / 64;
             if word >= self.0.len() {
                 if !used {
@@ -594,6 +615,17 @@ impl AnvilRegion {
         }
     }
 
+    /// The sectors of the record at `location`, as they are in the file.
+    fn read_record(file: &File, file_len: u64, location: u32) -> std::io::Result<Vec<u8>> {
+        let start = u64::from(sector_offset(location)) * SECTOR_BYTES as u64;
+        // The last record of a file may stop short of its sector count.
+        let len = (u64::from(sector_count(location)) * SECTOR_BYTES as u64)
+            .min(file_len.saturating_sub(start)) as usize;
+        let mut record = vec![0; len];
+        read_exact_at(file, &mut record, start)?;
+        Ok(record)
+    }
+
     fn header_bytes(&self) -> Vec<u8> {
         let mut header = Vec::with_capacity(HEADER_BYTES);
         for location in &self.locations {
@@ -686,6 +718,15 @@ impl RegionFile for AnvilRegion {
                 );
                 continue;
             }
+            // Two chunks never share a sector in a file a server wrote. The earlier entry keeps its sectors;
+            // the later one has no data of its own.
+            if this.used_sectors.any_used(offset, count) {
+                warn!(
+                    "Region file {} has an invalid sector at index {index}: offset {offset}, count {count} overlaps another chunk",
+                    path.display()
+                );
+                continue;
+            }
             this.locations[index] = location;
             this.timestamps[index] = timestamp;
             this.used_sectors.set(offset, count, true);
@@ -753,19 +794,35 @@ impl RegionFile for AnvilRegion {
             return Ok(None);
         }
 
-        let start = u64::from(sector_offset(location)) * SECTOR_BYTES as u64;
-        // The last record of a file may stop short of its sector count.
-        let len = (u64::from(sector_count(location)) * SECTOR_BYTES as u64)
-            .min(self.file_len.saturating_sub(start)) as usize;
-        let mut record = vec![0; len];
-        read_exact_at(file, &mut record, start).map_err(ChunkReadingError::IoError)?;
+        let record =
+            Self::read_record(file, self.file_len, location).map_err(ChunkReadingError::IoError)?;
 
         if let Some(&compression_byte) = record.get(4)
             && compression_byte & EXTERNAL_STREAM_FLAG != 0
         {
             let marker = compression_byte & !EXTERNAL_STREAM_FLAG;
-            let compressed_data =
-                std::fs::read(self.external_path(index)).map_err(ChunkReadingError::IoError)?;
+            let external = self.external_path(index);
+            let external_len = std::fs::metadata(&external)
+                .map_err(ChunkReadingError::IoError)?
+                .len();
+            if external_len > MAX_EXTERNAL_CHUNK_BYTES {
+                return Err(ChunkReadingError::IoError(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!(
+                        "{} has {external_len} bytes, more than the {MAX_EXTERNAL_CHUNK_BYTES} that are read",
+                        external.display()
+                    ),
+                )));
+            }
+            let compressed_data = File::open(&external)
+                .and_then(|file| {
+                    read_to_end_limited(
+                        file,
+                        MAX_EXTERNAL_CHUNK_BYTES as usize,
+                        external_len as usize,
+                    )
+                })
+                .map_err(ChunkReadingError::IoError)?;
             // A flush replaces the .mcc before the header that points at the new stub, so after
             // a crash in between the old stub's marker can name the compression used before
             let compression_id = match Compression::id_from_payload(&compressed_data) {
@@ -788,6 +845,38 @@ impl RegionFile for AnvilRegion {
         }
 
         AnvilChunkData::from_bytes(record.into()).map(Some)
+    }
+
+    fn keep_aside(&self, index: usize, dir: &Path, name: &str) -> std::io::Result<()> {
+        if let Some(staged) = self.staged.get(&index) {
+            write_aside(dir, &format!("{name}.bin"), &staged.to_record())?;
+            return Ok(());
+        }
+        let location = self.locations[index];
+        let Some(file) = &self.file else {
+            return Ok(());
+        };
+        if location == 0 {
+            return Ok(());
+        }
+        let record = Self::read_record(file, self.file_len, location)?;
+        write_aside(dir, &format!("{name}.bin"), &record)?;
+        if record
+            .get(4)
+            .is_some_and(|byte| byte & EXTERNAL_STREAM_FLAG != 0)
+        {
+            // the data of the record is in its own file, which is copied whatever its size
+            match File::open(self.external_path(index)) {
+                Ok(mut external) => {
+                    let (mut copy, _) = new_aside_file(dir, &format!("{name}.mcc"))?;
+                    std::io::copy(&mut external, &mut copy)?;
+                    copy.sync_data()?;
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => return Err(err),
+            }
+        }
+        Ok(())
     }
 
     fn decode_chunk(raw: AnvilChunkData) -> Result<Bytes, ChunkReadingError> {
@@ -1157,5 +1246,75 @@ mod tests {
         let record = chunk.to_record();
         assert_eq!(record.len(), SECTOR_BYTES);
         assert_eq!(&record[..8], &[0, 0, 0, 4, 2, 1, 2, 3]);
+    }
+
+    #[test]
+    fn an_entry_that_shares_sectors_with_an_earlier_one_is_skipped() {
+        let mut buf = BytesMut::with_capacity(SECTOR_BYTES * 4);
+        // chunk 0 takes sectors 2 and 3, chunk 1 claims sector 3, chunk 2 claims both again
+        buf.put_u32((2 << 8) | 2);
+        buf.put_u32((3 << 8) | 1);
+        buf.put_u32((2 << 8) | 2);
+        buf.put_bytes(0, SECTOR_BYTES * 2 - 12);
+        for _ in 0..2 {
+            buf.put_u32(2);
+            buf.put_u8(3);
+            buf.put_u8(0);
+            buf.put_bytes(0, SECTOR_BYTES - 6);
+        }
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("r.0.0.mca");
+        std::fs::write(&path, buf).unwrap();
+
+        let region = AnvilRegion::open(&path, Vector2::new(0, 0)).unwrap();
+        assert!(region.has_chunk(0));
+        assert!(!region.has_chunk(1));
+        assert!(!region.has_chunk(2));
+    }
+
+    #[test]
+    fn a_chunk_that_decompresses_past_the_limit_is_an_error() {
+        use std::io::Write;
+
+        let limit = crate::chunk::MAX_CHUNK_NBT_BYTES;
+        let block = vec![0u8; 1 << 20];
+        let compress = |len: usize| {
+            let mut encoder =
+                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+            let mut left = len;
+            while left > 0 {
+                let part = left.min(block.len());
+                encoder.write_all(&block[..part]).unwrap();
+                left -= part;
+            }
+            AnvilChunkData {
+                compression: Some(Compression::ZLib),
+                compressed_data: encoder.finish().unwrap().into(),
+            }
+        };
+        assert_eq!(compress(limit).decompress().unwrap().len(), limit);
+        assert!(compress(limit + 1).decompress().is_err());
+    }
+
+    #[test]
+    fn an_external_chunk_file_past_the_limit_is_not_read() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("r.0.0.mca");
+        let mut buf = BytesMut::with_capacity(SECTOR_BYTES * 3);
+        buf.put_u32((2 << 8) | 1);
+        buf.put_bytes(0, SECTOR_BYTES * 2 - 4);
+        buf.put_u32(1);
+        buf.put_u8(2 | 128);
+        buf.put_bytes(0, SECTOR_BYTES - 5);
+        std::fs::write(&path, buf).unwrap();
+        // a file of that length without its blocks
+        let external = std::fs::File::create(dir.path().join("c.0.0.mcc")).unwrap();
+        external
+            .set_len(super::MAX_EXTERNAL_CHUNK_BYTES + 1)
+            .unwrap();
+        drop(external);
+
+        let region = AnvilRegion::open(&path, Vector2::new(0, 0)).unwrap();
+        assert!(region.read_chunk(0).is_err());
     }
 }

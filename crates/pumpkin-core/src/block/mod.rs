@@ -480,11 +480,73 @@ pub struct GetInsideCollisionShapeArgs<'a> {
     pub position: &'a BlockPos,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BlockEvent {
     pub pos: BlockPos,
+    /// The block that was at `pos` when the event was queued. The event is dropped when another block is there
+    /// by the time it runs (vanilla `ServerLevel.doBlockEvent`).
+    pub block: u16,
     pub r#type: u8,
     pub data: u8,
+}
+
+/// Pending block events in the order they were queued. An identical pending event is ignored (vanilla keeps an
+/// ordered set).
+#[derive(Default)]
+pub struct BlockEventQueue {
+    order: std::collections::VecDeque<BlockEvent>,
+    pending: std::collections::HashSet<BlockEvent>,
+}
+
+impl BlockEventQueue {
+    pub fn push(&mut self, event: BlockEvent) {
+        if self.pending.insert(event) {
+            self.order.push_back(event);
+        }
+    }
+
+    pub fn pop(&mut self) -> Option<BlockEvent> {
+        let event = self.order.pop_front()?;
+        self.pending.remove(&event);
+        Some(event)
+    }
+
+    pub fn retain(&mut self, mut keep: impl FnMut(&BlockEvent) -> bool) {
+        self.order.retain(|event| keep(event));
+        self.pending.retain(|event| keep(event));
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod block_event_tests {
+    use super::{BlockEvent, BlockEventQueue};
+    use pumpkin_util::math::position::BlockPos;
+
+    #[test]
+    fn identical_pending_events_are_queued_once() {
+        let event = BlockEvent {
+            pos: BlockPos::new(1, 2, 3),
+            block: 4,
+            r#type: 1,
+            data: 0,
+        };
+        let other_block = BlockEvent { block: 5, ..event };
+        let mut queue = BlockEventQueue::default();
+        queue.push(event);
+        queue.push(other_block);
+        queue.push(event);
+        assert!(queue.pop() == Some(event));
+        // once it has run, the same event can be queued again
+        queue.push(event);
+        assert!(queue.pop() == Some(other_block));
+        assert!(queue.pop() == Some(event));
+        assert!(queue.is_empty());
+    }
 }
 
 /// Generates the loot of `block` at `pos` without spawning it (vanilla `BlockState.getDrops`; stacks whose count ended

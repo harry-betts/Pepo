@@ -792,7 +792,8 @@ pub trait ScreenHandler: Send + Sync {
                     && !slot_stack.is_empty()
                     && slot_stack.are_items_and_components_equal(stack)
                 {
-                    let combined_count = slot_stack.item_count + stack.item_count;
+                    // saturates: an oversized stack from saved data must not wrap to a small one
+                    let combined_count = slot_stack.item_count.saturating_add(stack.item_count);
                     let max_slot_count = slot.get_max_item_count_for_stack(&slot_stack);
                     if combined_count <= max_slot_count {
                         stack.set_count(0);
@@ -1354,7 +1355,9 @@ pub trait ScreenHandler: Send + Sync {
                 {
                     let item = target.get_stack();
                     if pass != 0 || item.item_count != item.get_max_stack_size() {
-                        let room = carried.get_max_stack_size() - carried.item_count;
+                        let room = carried
+                            .get_max_stack_size()
+                            .saturating_sub(carried.item_count);
                         let taken = target.safe_take(item.item_count, room, player);
                         carried.increment(taken.item_count);
                     }

@@ -1,6 +1,8 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 use pumpkin_config::resource_pack::BedrockPack;
+use std::sync::atomic::Ordering;
+use super::super::log_excerpt;
 
 const BEDROCK_PACK_CHUNK_SIZE: u32 = 1024 * 1024;
 
@@ -22,13 +24,24 @@ fn resolve_pack_path(pack: &BedrockPack) -> Option<std::path::PathBuf> {
     )
 }
 
+/// The piece of a pack that starts at `offset`, `None` past its end.
+fn pack_chunk(data: &[u8], offset: u64, chunk_size: u32) -> Option<Vec<u8>> {
+    let start = usize::try_from(offset).ok()?;
+    let end = start.saturating_add(chunk_size as usize).min(data.len());
+    data.get(start..end).map(<[u8]>::to_vec)
+}
+
 impl BedrockClient {
     pub async fn handle_resource_pack_response(
         &self,
         packet: SResourcePackClientResponse,
         server: &Arc<Server>,
     ) {
-        // TODO: warn & ignore if the player is already spawned in
+        // The packs are settled before the player spawns; nothing is left to answer afterwards
+        if self.spawn_requested.load(Ordering::Acquire) {
+            debug!("Bedrock: ignoring a resource pack response after the packs were settled");
+            return;
+        }
 
         match packet.response {
             SResourcePackClientResponse::STATUS_REFUSED => {
@@ -41,12 +54,14 @@ impl BedrockClient {
             }
             SResourcePackClientResponse::STATUS_SEND_PACKS => {
                 debug!(
-                    "Bedrock: SResourcePackResponse::STATUS_SEND_PACKS for {} packs: {:?}",
-                    packet.pack_ids.len(),
-                    packet.pack_ids
+                    "Bedrock: SResourcePackResponse::STATUS_SEND_PACKS for {} packs",
+                    packet.pack_ids.len()
                 );
-                self.handle_status_send_packs(&packet.pack_ids, server)
-                    .await;
+                // The client names all the packs it needs at once
+                if !self.packs_requested.swap(true, Ordering::AcqRel) {
+                    self.handle_status_send_packs(&packet.pack_ids, server)
+                        .await;
+                }
             }
             SResourcePackClientResponse::STATUS_HAVE_ALL_PACKS => {
                 debug!("Bedrock: SResourcePackResponse::STATUS_HAVE_ALL_PACKS");
@@ -82,6 +97,9 @@ impl BedrockClient {
                 debug!("Bedrock: SResourcePackResponse::STATUS_COMPLETED");
                 let player = self.player.load_full();
                 if let Some(player) = player.as_ref() {
+                    if self.spawn_requested.swap(true, Ordering::AcqRel) {
+                        return;
+                    }
                     player
                         .world()
                         .spawn_bedrock_player(&server.basic_config, player.clone(), server)
@@ -111,6 +129,7 @@ impl BedrockClient {
             return;
         }
 
+        let mut staged = std::collections::HashSet::new();
         for requested_id in pack_ids {
             let matching_pack = br_config.packs.iter().find(|p| {
                 p.uuid.to_string().eq_ignore_ascii_case(requested_id)
@@ -120,7 +139,7 @@ impl BedrockClient {
             let Some(pack) = matching_pack else {
                 tracing::warn!(
                     "Bedrock: Client requested unknown resource pack: {}",
-                    requested_id
+                    log_excerpt(requested_id)
                 );
                 if br_config.force {
                     self.kick(
@@ -133,6 +152,9 @@ impl BedrockClient {
                 continue;
             };
 
+            if !staged.insert(pack.uuid) {
+                continue;
+            }
             if !self
                 .stage_and_send_pack_info(requested_id, pack, br_config.force)
                 .await
@@ -233,9 +255,13 @@ impl BedrockClient {
         packet: SResourcePackChunkRequest,
         _server: &Arc<Server>,
     ) {
+        if self.spawn_requested.load(Ordering::Acquire) {
+            return;
+        }
         debug!(
             "Bedrock: SResourcePackChunkRequest for pack {} chunk {}",
-            packet.pack_id, packet.chunk_index
+            log_excerpt(&packet.pack_id),
+            packet.chunk_index
         );
         let streaming_pack = {
             let guard = self
@@ -248,7 +274,7 @@ impl BedrockClient {
         let Some(pack) = streaming_pack else {
             tracing::warn!(
                 "Bedrock: Received chunk request for unknown or unqueued pack {}",
-                packet.pack_id
+                log_excerpt(&packet.pack_id)
             );
             return;
         };
@@ -264,9 +290,9 @@ impl BedrockClient {
             return;
         }
 
-        let start = offset as usize;
-        let end = (start + pack.chunk_size as usize).min(pack.data.len());
-        let chunk_data = pack.data[start..end].to_vec();
+        let Some(chunk_data) = pack_chunk(&pack.data, offset, pack.chunk_size) else {
+            return;
+        };
 
         self.enqueue_client_packet(&CResourcePackChunkData {
             pack_id: packet.pack_id,
@@ -282,6 +308,13 @@ impl BedrockClient {
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn chunks_past_the_end_of_a_pack_are_refused() {
+        assert_eq!(pack_chunk(b"", 0, 4), Some(Vec::new()));
+        assert_eq!(pack_chunk(b"", 4, 4), None);
+        assert_eq!(pack_chunk(b"abcdef", 4, 4), Some(b"ef".to_vec()));
+    }
 
     #[test]
     fn resolve_pack_path_custom_file() {

@@ -290,10 +290,11 @@ impl ChunkLoading {
                 if cur == removed_contrib {
                     let mut new_level = Self::MAX_LEVEL;
                     for &(t_pos, t_level) in &nearby_tickets {
-                        let dist = (p.x - t_pos.x).abs().max((p.y - t_pos.y).abs()) as i8;
-                        let lvl = t_level + dist;
-                        if lvl < new_level {
-                            new_level = lvl;
+                        // In `i32`: a far ticket's level plus its distance can pass `i8::MAX`
+                        let dist = (p.x - t_pos.x).abs().max((p.y - t_pos.y).abs());
+                        let lvl = i32::from(t_level) + dist;
+                        if lvl < i32::from(new_level) {
+                            new_level = lvl as i8;
                         }
                     }
                     if new_level != cur {
@@ -367,4 +368,16 @@ fn test() {
 
         println!("\nloading level:\n{header}\n{grid}");
     }
+}
+
+#[test]
+fn distant_tickets_do_not_wrap_the_level() {
+    let mut loading = ChunkLoading::new(Arc::new(LevelChannel::new()));
+    // The ticket level of a view distance of 31, and a second one 78 chunks away
+    loading.add_ticket((0, 0).into(), 11);
+    loading.add_ticket((78, 0).into(), 11);
+    loading.remove_ticket((0, 0).into(), 11);
+    assert!(loading.pos_level.values().all(|level| *level >= 11));
+    loading.remove_ticket((78, 0).into(), 11);
+    assert!(loading.pos_level.is_empty());
 }

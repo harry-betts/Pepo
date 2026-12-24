@@ -73,7 +73,7 @@ use crate::{
         player_interact_event::{InteractAction, PlayerInteractEvent},
     },
     server::{Server, seasonal_events},
-    world::{BlockBreakingProgress, chunker},
+    world::BlockBreakingProgress,
 };
 use pumpkin_data::BlockDirection;
 use tracing::{debug, info};

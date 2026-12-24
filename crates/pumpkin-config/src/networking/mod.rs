@@ -27,6 +27,8 @@ pub mod query;
 /// RCON (remote console) configuration.
 pub mod rcon;
 
+/// Limits on connections that have not logged in yet.
+pub mod connection_limiter;
 /// Packet limiter configuration.
 pub mod packet_limiter;
 pub use packet_limiter::PacketLimiterConfig;

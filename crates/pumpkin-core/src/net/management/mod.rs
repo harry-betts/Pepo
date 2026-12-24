@@ -51,6 +51,13 @@ impl ManagementServer {
         if !config.enabled {
             return;
         }
+        // vanilla `DedicatedServer` refuses to run the management server with any other secret
+        if !ManagementServerConfig::is_valid_secret(&config.secret) {
+            error!(
+                "The management server is not started: networking.management.secret must be 40 letters and digits"
+            );
+            return;
+        }
 
         let address = config.address;
         let listener = match TcpListener::bind(address).await {

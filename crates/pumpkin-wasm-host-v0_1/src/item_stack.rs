@@ -17,6 +17,7 @@ use tokio::sync::Mutex;
 use wasmtime::component::Resource;
 
 use super::common::{WitNbtTree, from_wit_nbt_tree, to_wit_nbt_tree};
+use crate::enum_maps::{ATTRIBUTES, DATA_COMPONENTS, ENCHANTMENTS};
 use pumpkin_data::Enchantment;
 use pumpkin_data::attributes::Attributes;
 use pumpkin_data::data_component::DataComponent;
@@ -28,30 +29,25 @@ use pumpkin_nbt::tag::NbtTag;
 use pumpkin_protocol::codec::data_component::{deserialize, serialize};
 use std::borrow::Cow;
 
-pub(crate) fn to_wit_data_component(id: DataComponent) -> WitDataComponent {
-    // SAFETY: WIT enum is generated in the same order as the internal enum
-    unsafe { std::mem::transmute(id as u8) }
+pub(crate) fn to_wit_data_component(id: DataComponent) -> Option<WitDataComponent> {
+    DATA_COMPONENTS.to_wit(id.to_name())
 }
 
-pub(crate) fn from_wit_data_component(id: WitDataComponent) -> DataComponent {
-    // SAFETY: WIT enum is generated in the same order as the internal enum
-    unsafe { std::mem::transmute(id as u8) }
+pub(crate) fn from_wit_data_component(id: WitDataComponent) -> wasmtime::Result<DataComponent> {
+    DATA_COMPONENTS.try_from_wit("data component", id)
 }
 
-pub(crate) fn to_wit_enchantment(id: &Enchantment) -> WitEnchantment {
-    // SAFETY: WIT enum is generated in the same order as the internal enum
-    unsafe { std::mem::transmute(id.id) }
+pub(crate) fn to_wit_enchantment(id: &Enchantment) -> Option<WitEnchantment> {
+    ENCHANTMENTS.to_wit(id.name)
 }
 
-pub(crate) fn from_wit_enchantment(id: WitEnchantment) -> &'static Enchantment {
-    // Safety: WIT enum is generated in the same order as the internal enum
-    Enchantment::from_id(id as u8).expect("valid enchantment ID")
+pub(crate) fn from_wit_enchantment(id: WitEnchantment) -> wasmtime::Result<&'static Enchantment> {
+    ENCHANTMENTS.try_from_wit("enchantment", id)
 }
 
 #[must_use]
-pub fn to_wit_attribute(attr: &Attributes) -> WitAttribute {
-    // SAFETY: WIT enum is generated in the same order as the internal ID
-    unsafe { std::mem::transmute(attr.id) }
+pub fn to_wit_attribute(attr: &Attributes) -> Option<WitAttribute> {
+    ATTRIBUTES.to_wit(attr.name)
 }
 
 #[must_use]
@@ -148,10 +144,13 @@ impl HostItemStack for PluginHostState {
             && let Some(enc_impl) = data.as_any().downcast_ref::<EnchantmentsImpl>()
         {
             for (enc, level) in enc_impl.enchantment.iter() {
-                enchantments.push(WitEnchantmentValue {
-                    enchantment: to_wit_enchantment(enc),
-                    level: *level as u32,
-                });
+                // An enchantment this API version has no name for is left out.
+                if let Some(enchantment) = to_wit_enchantment(enc) {
+                    enchantments.push(WitEnchantmentValue {
+                        enchantment,
+                        level: *level as u32,
+                    });
+                }
             }
         }
         Ok(enchantments)
@@ -165,7 +164,7 @@ impl HostItemStack for PluginHostState {
     ) -> wasmtime::Result<()> {
         let stack = self.get(&res)?;
         let mut stack = stack.lock().await;
-        let enc = from_wit_enchantment(enchantment);
+        let enc = from_wit_enchantment(enchantment)?;
 
         let mut current_encs = if let Some((_, Some(data))) = stack
             .patch
@@ -211,7 +210,7 @@ impl HostItemStack for PluginHostState {
     ) -> wasmtime::Result<()> {
         let stack = self.get(&res)?;
         let mut stack = stack.lock().await;
-        let enc = from_wit_enchantment(enchantment);
+        let enc = from_wit_enchantment(enchantment)?;
 
         if let Some((_, Some(data))) = stack
             .patch
@@ -417,8 +416,11 @@ impl HostItemStack for PluginHostState {
         let mut modifiers = Vec::new();
         if let Some(comp) = stack.get_data_component::<AttributeModifiersImpl>() {
             for m in comp.attribute_modifiers.iter() {
+                let Some(attribute) = to_wit_attribute(m.r#type) else {
+                    continue;
+                };
                 modifiers.push(WitItemAttributeModifier {
-                    attribute: to_wit_attribute(m.r#type),
+                    attribute,
                     modifier: WitAttributeModifier {
                         id: m.id.to_string(),
                         amount: m.amount,
@@ -647,9 +649,11 @@ impl HostItemStack for PluginHostState {
         for (id, data) in &stack.patch {
             if let Some(data) = data {
                 let mut buf = Vec::new();
-                if serialize(*id, data.as_ref(), &mut buf).is_ok() {
+                if serialize(*id, data.as_ref(), &mut buf).is_ok()
+                    && let Some(component) = to_wit_data_component(*id)
+                {
                     components.push(WitDataComponentValue {
-                        component: to_wit_data_component(*id),
+                        component,
                         value: buf,
                     });
                 }
@@ -666,7 +670,7 @@ impl HostItemStack for PluginHostState {
     ) -> wasmtime::Result<()> {
         let stack = self.get(&res)?;
         let mut stack = stack.lock().await;
-        let id = from_wit_data_component(component);
+        let id = from_wit_data_component(component)?;
         let mut cursor = std::io::Cursor::new(value);
 
         if let Ok(component_impl) = deserialize(id, &mut cursor) {
@@ -686,7 +690,7 @@ impl HostItemStack for PluginHostState {
     ) -> wasmtime::Result<()> {
         let stack = self.get(&res)?;
         let mut stack = stack.lock().await;
-        let id = from_wit_data_component(component);
+        let id = from_wit_data_component(component)?;
         stack.patch.retain(|(pid, _)| *pid != id);
         Ok(())
     }

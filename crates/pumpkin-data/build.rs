@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
@@ -119,6 +120,9 @@ fn download_server_jar(version: &str) -> Result<Vec<u8>, Box<dyn std::error::Err
     let server_url = pkg["downloads"]["server"]["url"]
         .as_str()
         .ok_or("Package metadata missing server download url")?;
+    let server_sha1 = pkg["downloads"]["server"]["sha1"]
+        .as_str()
+        .ok_or("Package metadata missing server download sha1")?;
 
     println!("cargo:warning=Downloading server jar from {server_url}...");
     let resp = client.get(server_url).send()?;
@@ -127,6 +131,14 @@ fn download_server_jar(version: &str) -> Result<Vec<u8>, Box<dyn std::error::Err
     }
 
     let bytes = resp.bytes()?.to_vec();
+    // the jar's contents end up in the server binary
+    let mut actual = String::new();
+    for byte in <sha1::Sha1 as sha1::Digest>::digest(&bytes) {
+        write!(actual, "{byte:02x}")?;
+    }
+    if actual != server_sha1 {
+        return Err(format!("Server jar has SHA-1 {actual}, expected {server_sha1}").into());
+    }
     Ok(bytes)
 }
 

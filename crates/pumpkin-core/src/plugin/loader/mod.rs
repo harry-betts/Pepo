@@ -7,17 +7,11 @@ use thiserror::Error;
 
 pub mod native;
 
-pub type PluginLoadFuture<'a> = Pin<
-    Box<
-        dyn Future<
-                Output = Result<
-                    (Arc<dyn Plugin>, PluginMetadata, Box<dyn Any + Send + Sync>),
-                    LoaderError,
-                >,
-            > + Send
-            + 'a,
-    >,
->;
+/// What a loader hands back for one plugin file: the plugin, its metadata and the loader's data.
+pub type LoadedParts = (Arc<dyn Plugin>, PluginMetadata, Box<dyn Any + Send + Sync>);
+
+pub type PluginLoadFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<LoadedParts, LoaderError>> + Send + 'a>>;
 
 pub type PluginUnloadFuture<'a> =
     Pin<Box<dyn Future<Output = Result<(), LoaderError>> + Send + 'a>>;
@@ -81,6 +75,12 @@ pub enum LoaderError {
         plugin_version: u32,
         server_version: u32,
     },
+
+    #[error("Plugin name \"{name}\" is not allowed: {reason}")]
+    InvalidName { name: String, reason: String },
+
+    #[error("The plugin file was not loaded: {0}")]
+    NotAllowed(String),
 
     #[error("Wasm plugin initialization error: {0}")]
     WasmInitializationError(Box<dyn std::error::Error + Send + Sync>),

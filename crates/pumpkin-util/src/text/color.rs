@@ -58,20 +58,18 @@ impl<'de> Deserialize<'de> for Color {
         if s == "reset" {
             Ok(Self::Reset)
         } else if let Some(hex) = s.strip_prefix('#') {
-            if s.len() != 7 {
-                return Err(serde::de::Error::custom(
+            // vanilla (`TextColor.parseColor`) reads everything after the `#`
+            // as one hexadecimal number and accepts it when it fits in 24 bits.
+            match i32::from_str_radix(hex, 16) {
+                Ok(rgb @ 0..=0x00FF_FFFF) => Ok(Self::Rgb(RGBColor::new(
+                    (rgb >> 16) as u8,
+                    (rgb >> 8) as u8,
+                    rgb as u8,
+                ))),
+                _ => Err(serde::de::Error::custom(
                     "Hex color must be in the format '#RRGGBB'",
-                ));
+                )),
             }
-
-            let r = u8::from_str_radix(&hex[0..2], 16)
-                .map_err(|_| serde::de::Error::custom("Invalid red component in hex color"))?;
-            let g = u8::from_str_radix(&hex[2..4], 16)
-                .map_err(|_| serde::de::Error::custom("Invalid green component in hex color"))?;
-            let b = u8::from_str_radix(&hex[4..6], 16)
-                .map_err(|_| serde::de::Error::custom("Invalid blue component in hex color"))?;
-
-            Ok(Self::Rgb(RGBColor::new(r, g, b)))
         } else {
             Ok(Self::Named(NamedColor::try_from(s.as_str()).map_err(
                 |()| serde::de::Error::custom("Invalid named color"),
@@ -154,7 +152,7 @@ impl Color {
     /// An RGB color, or `None` if the hex string is invalid.
     #[must_use]
     pub fn from_hex_str(hex: &str) -> Option<Self> {
-        if hex.len() != 6 {
+        if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return None;
         }
         let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
@@ -524,5 +522,67 @@ impl TryFrom<&str> for NamedColor {
             "white" => Ok(Self::White),
             _ => Err(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Color, NamedColor, RGBColor};
+    use serde::Deserialize;
+    use serde::de::IntoDeserializer;
+    use serde::de::value::{Error, StrDeserializer};
+
+    fn parse(text: &str) -> Result<Color, Error> {
+        let deserializer: StrDeserializer<Error> = text.into_deserializer();
+        Color::deserialize(deserializer)
+    }
+
+    #[test]
+    fn hex_colors_are_read() {
+        assert_eq!(
+            parse("#12aBcD").ok(),
+            Some(Color::Rgb(RGBColor::new(0x12, 0xab, 0xcd)))
+        );
+        assert_eq!(
+            Color::from_hex_str("12aBcD"),
+            Some(Color::Rgb(RGBColor::new(0x12, 0xab, 0xcd)))
+        );
+        // Like vanilla, the digits after `#` are read as one hexadecimal number.
+        assert_eq!(
+            parse("#fff").ok(),
+            Some(Color::Rgb(RGBColor::new(0, 0x0f, 0xff)))
+        );
+        assert_eq!(
+            parse("#+12345").ok(),
+            Some(Color::Rgb(RGBColor::new(1, 0x23, 0x45)))
+        );
+        assert_eq!(
+            parse("#0000000ff").ok(),
+            Some(Color::Rgb(RGBColor::new(0, 0, 0xff)))
+        );
+        assert_eq!(parse("reset").ok(), Some(Color::Reset));
+        assert_eq!(parse("gold").ok(), Some(Color::Named(NamedColor::Gold)));
+    }
+
+    #[test]
+    fn hex_colors_with_other_characters_are_rejected() {
+        // Seven bytes after the `#` rule, but not six hex digits: the second
+        // character takes two bytes.
+        assert!(parse("#a\u{e9}123").is_err());
+        assert!(parse("#\u{20ac}\u{20ac}").is_err());
+        assert!(parse("#12345\u{e9}").is_err());
+        assert!(parse("#12345g").is_err());
+        assert!(parse("#").is_err());
+        // The value has to fit in 24 bits.
+        assert!(parse("#1000000").is_err());
+        assert!(parse("#-1").is_err());
+        assert!(parse("#fffffffff").is_err());
+
+        assert_eq!(Color::from_hex_str("a\u{e9}123"), None);
+        assert_eq!(Color::from_hex_str("\u{20ac}\u{20ac}"), None);
+        assert_eq!(Color::from_hex_str("1234\u{e9}"), None);
+        assert_eq!(Color::from_hex_str("+12345"), None);
+        assert_eq!(Color::from_hex_str("12345"), None);
+        assert_eq!(Color::from_hex_str(""), None);
     }
 }

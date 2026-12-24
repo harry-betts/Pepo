@@ -73,7 +73,7 @@ impl UserCache {
             return;
         };
 
-        if let Err(error) = fs::write(path, content) {
+        if let Err(error) = pumpkin_config::write_private_file(&path, content) {
             warn!("Failed to save user cache: {error}");
         }
     }

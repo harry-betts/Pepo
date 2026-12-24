@@ -87,6 +87,20 @@ impl JavaClient {
             self.send_vehicle_position(vehicle_entity);
             return;
         }
+        // vanilla `handleMoveVehicle` "moved wrongly": the server moves the vehicle itself, so a path through a
+        // wall ends elsewhere. Only the horizontal error counts.
+        let wanted = pos - old_pos;
+        let mut error =
+            wanted - vehicle_entity.adjust_movement_for_collisions(wanted, vehicle.as_ref());
+        error.y = 0.0;
+        if error.length_squared() > 0.0625 && world.is_space_empty(box_at(old_pos)) {
+            warn!(
+                "Vehicle of {} moved wrongly: {pos:?}",
+                player.gameprofile.name
+            );
+            self.send_vehicle_position(vehicle_entity);
+            return;
+        }
 
         let last_player_pos = entity.pos.load();
         vehicle_entity.set_pos(pos);

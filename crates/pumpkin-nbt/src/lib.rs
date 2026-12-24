@@ -105,6 +105,9 @@ pub enum Error {
     /// A Bedrock variable-length long exceeded its maximum encoded size.
     #[error("Failed to decode varlong - value too large")]
     VarLongTooLarge,
+    /// The decoded tags are larger than the reader's size allowance.
+    #[error("NBT is larger than the allowed size")]
+    SizeQuotaExceeded,
     /// NBT nesting depth exceeded the maximum allowed limit.
     #[error("NBT depth exceeded maximum allowed limit")]
     MaxDepthExceeded,

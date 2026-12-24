@@ -1,7 +1,11 @@
 use arc_swap::ArcSwap;
 use futures::future::join_all;
-use loader::{LoaderError, PluginLoader, native::NativePluginLoader};
+use loader::{
+    LoadedParts, LoaderError, PluginLoader,
+    native::{NativePluginLoader, check_native_plugin},
+};
 use notify::{EventKind, RecursiveMode, Watcher, event::ModifyKind};
+use pumpkin_config::plugins::PluginsConfig;
 use std::{
     any::Any,
     collections::{HashMap, HashSet},
@@ -21,6 +25,7 @@ use tracing::{debug, error, info, warn};
 pub mod api;
 pub mod cache;
 pub mod loader;
+pub mod name;
 /// Constants for plugin permissions.
 ///
 /// Plugins can request these permissions in their metadata to access specific
@@ -38,7 +43,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Bump this whenever the public plugin API or any event layout changes in a way
 /// that makes old binary plugins incompatible.
-pub const PLUGIN_API_VERSION: u32 = 6;
+pub const PLUGIN_API_VERSION: u32 = 7;
 
 const PLUGIN_DIR: &str = "./plugins";
 
@@ -220,6 +225,14 @@ struct LoadedPlugin {
     path: PathBuf,
 }
 
+impl LoadedPlugin {
+    /// Whether this entry still owns its name. An entry left behind by a loader that cannot
+    /// unload is inactive and has no state, and does not stop the plugin from loading again.
+    fn holds_name(&self, states: &HashMap<String, PluginState>) -> bool {
+        self.is_active || states.contains_key(&self.metadata.name)
+    }
+}
+
 /// Error types for plugin management
 #[derive(Error, Debug)]
 pub enum ManagerError {
@@ -231,6 +244,23 @@ pub enum ManagerError {
     IoError(#[from] std::io::Error),
     #[error("Dependency error: {0}")]
     DependencyError(String),
+    #[error("A plugin named \"{0}\" is already loaded")]
+    DuplicateName(String),
+}
+
+/// Makes text a plugin supplied safe to show in the console: control characters are replaced
+/// and long text is cut.
+fn printable(text: &str) -> String {
+    const MAX_SHOWN: usize = 128;
+    let mut shown: String = text
+        .chars()
+        .take(MAX_SHOWN)
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect();
+    if text.chars().count() > MAX_SHOWN {
+        shown.push_str("...");
+    }
+    shown
 }
 
 impl Default for PluginManager {
@@ -426,7 +456,9 @@ impl PluginManager {
     }
 
     /// Helper for topological sort of plugins based on dependencies
-    fn topological_sort(plugins: &[(String, Vec<String>)]) -> Result<Vec<String>, String> {
+    fn topological_sort(
+        plugins: &[(String, Vec<String>)],
+    ) -> Result<Vec<String>, (String, String)> {
         fn visit(
             name: &str,
             deps_map: &HashMap<String, &Vec<String>>,
@@ -434,10 +466,11 @@ impl PluginManager {
             visited: &mut HashSet<String>,
             current_path: &mut HashSet<String>,
             sorted: &mut Vec<String>,
-        ) -> Result<(), String> {
+        ) -> Result<(), (String, String)> {
             if current_path.contains(name) {
-                return Err(format!(
-                    "Circular dependency detected involving plugin: {name}"
+                return Err((
+                    name.to_string(),
+                    format!("Circular dependency detected involving plugin: {name}"),
                 ));
             }
             if !visited.contains(name) {
@@ -445,7 +478,10 @@ impl PluginManager {
                 if let Some(deps) = deps_map.get(name) {
                     for dep in *deps {
                         if !plugin_names.contains(dep) {
-                            return Err(format!("Plugin {name} depends on missing plugin: {dep}"));
+                            return Err((
+                                name.to_string(),
+                                format!("Plugin {name} depends on missing plugin: {dep}"),
+                            ));
                         }
                         visit(dep, deps_map, plugin_names, visited, current_path, sorted)?;
                     }
@@ -475,6 +511,23 @@ impl PluginManager {
         }
 
         Ok(sorted)
+    }
+
+    /// Orders plugins so each one comes after its dependencies. A plugin whose dependencies
+    /// are missing or circular is left out and returned with the reason, and the rest still
+    /// load.
+    fn load_order(plugins: &[(String, Vec<String>)]) -> (Vec<String>, Vec<(String, String)>) {
+        let mut remaining = plugins.to_vec();
+        let mut rejected = Vec::new();
+        loop {
+            match Self::topological_sort(&remaining) {
+                Ok(order) => return (order, rejected),
+                Err((name, reason)) => {
+                    remaining.retain(|(other, _)| *other != name);
+                    rejected.push((name, reason));
+                }
+            }
+        }
     }
 
     /// Ask the server owner if they allow the permissions requested by a plugin
@@ -517,7 +570,7 @@ impl PluginManager {
         for permission in &metadata.permissions {
             println!(
                 "  - {}: {}",
-                permission.yellow().bold(),
+                printable(permission).yellow().bold(),
                 permissions::get_permission_description(permission)
                     .unwrap_or("<unknown permission>")
                     .italic()
@@ -558,6 +611,74 @@ impl PluginManager {
         (result, start_time.elapsed(), true)
     }
 
+    /// Checks that may refuse a plugin file before any of it is loaded or run.
+    fn check_plugin_file(
+        loader: &dyn PluginLoader,
+        path: &Path,
+        config: &PluginsConfig,
+    ) -> Result<(), LoaderError> {
+        let file_type = std::fs::symlink_metadata(path)
+            .map_err(|error| LoaderError::NotAllowed(format!("it cannot be read: {error}")))?
+            .file_type();
+        if file_type.is_symlink() {
+            return Err(LoaderError::NotAllowed("it is a symbolic link".to_string()));
+        }
+        if !file_type.is_file() {
+            return Err(LoaderError::NotAllowed(
+                "it is not a regular file".to_string(),
+            ));
+        }
+        if NativePluginLoader.can_load(path) {
+            check_native_plugin(path, config.allow_native, &config.native_sha256)
+                .map_err(LoaderError::NotAllowed)?;
+        }
+        // A plugin can be exempted by name, and the name is only known once the file is
+        // loaded. Without any such exemption an unsigned file is refused right here.
+        let unsigned_may_load = config.allow_unsigned
+            || config
+                .overrides
+                .values()
+                .any(|plugin| plugin.allow_unsigned == Some(true));
+        if !unsigned_may_load && !loader.is_signed(path) {
+            return Err(LoaderError::NotAllowed(
+                "it is unsigned or its signature is invalid, and unsigned plugins are not allowed"
+                    .to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Loads one plugin file with `loader`. The file is refused before it is opened when the
+    /// configuration does not allow it, and afterwards when the name it declares is not a
+    /// valid plugin name.
+    async fn load_file(
+        loader: &dyn PluginLoader,
+        path: &Path,
+        config: &PluginsConfig,
+    ) -> Result<LoadedParts, LoaderError> {
+        Self::check_plugin_file(loader, path, config)?;
+        let (instance, mut metadata, loader_data) = loader.load(path).await?;
+        metadata.version = printable(&metadata.version);
+        if let Err(error) = name::validate_plugin_name(&metadata.name) {
+            return Err(LoaderError::InvalidName {
+                name: printable(&metadata.name),
+                reason: error.to_string(),
+            });
+        }
+        Ok((instance, metadata, loader_data))
+    }
+
+    /// The entry of the plugin called `name` that is still waiting for its `on_load`.
+    fn loading_entry<'a>(
+        plugins: &'a mut [LoadedPlugin],
+        name: &str,
+    ) -> Option<&'a mut LoadedPlugin> {
+        plugins
+            .iter_mut()
+            .rev()
+            .find(|p| p.metadata.name == name && p.instance.is_none())
+    }
+
     /// Spawn initialization for a single plugin
     #[allow(clippy::too_many_lines)]
     async fn spawn_plugin_initialization(
@@ -569,12 +690,6 @@ impl PluginManager {
         loader: Arc<dyn PluginLoader>,
         path: PathBuf,
     ) -> Result<tokio::task::JoinHandle<()>, ManagerError> {
-        // Mark plugin as loading
-        self.plugin_states
-            .write()
-            .await
-            .insert(metadata.name.clone(), PluginState::Loading);
-
         let context = Arc::new(Context::new(
             metadata.clone(),
             server.clone(),
@@ -594,14 +709,30 @@ impl PluginManager {
             path,
         };
 
-        let plugin_index = {
+        // The name is claimed and the plugin stored in one step, so two plugins loading at
+        // the same time cannot both get the same name.
+        #[expect(
+            clippy::semicolon_outside_block,
+            reason = "the block ends the two locks; the other placement trips `semicolon_if_nothing_returned`"
+        )]
+        {
+            let mut states = self.plugin_states.write().await;
             let mut plugins = self
                 .plugins
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if name::name_is_taken(
+                plugins
+                    .iter()
+                    .filter(|p| p.holds_name(&states))
+                    .map(|p| p.metadata.name.as_str()),
+                &metadata.name,
+            ) {
+                return Err(ManagerError::DuplicateName(metadata.name));
+            }
+            states.insert(metadata.name.clone(), PluginState::Loading);
             plugins.push(plugin);
-            plugins.len() - 1
-        };
+        }
 
         // Spawn async task for plugin initialization
         let self_ref_clone = Arc::clone(self);
@@ -619,7 +750,7 @@ impl PluginManager {
                             .plugins
                             .write()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        if let Some(plugin) = plugins.get_mut(plugin_index) {
+                        if let Some(plugin) = Self::loading_entry(&mut plugins, &plugin_name) {
                             plugin.instance = Some(instance);
                             plugin.is_active = true;
                         }
@@ -651,11 +782,8 @@ impl PluginManager {
                             .plugins
                             .write()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        if let Some(plugin) = plugins.get_mut(plugin_index) {
-                            plugin.loader_data.take()
-                        } else {
-                            None
-                        }
+                        Self::loading_entry(&mut plugins, &plugin_name)
+                            .and_then(|plugin| plugin.loader_data.take())
                     };
 
                     // Try to unload the plugin data
@@ -668,8 +796,11 @@ impl PluginManager {
                             .plugins
                             .write()
                             .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        if plugin_index < plugins.len() {
-                            plugins.remove(plugin_index);
+                        if let Some(index) = plugins
+                            .iter()
+                            .rposition(|p| p.metadata.name == plugin_name && p.instance.is_none())
+                        {
+                            plugins.remove(index);
                         }
                     };
                     self_ref_clone
@@ -706,10 +837,14 @@ impl PluginManager {
         let mut prepared_plugins = Vec::new();
         let loaders = self.loaders.read().await.clone();
 
-        for entry in std::fs::read_dir(path)? {
-            let entry = entry?;
-            let path = entry.path();
+        // Files are taken in name order, so which of two plugins with the same name loads
+        // does not depend on the order the file system lists them in.
+        let mut files = std::fs::read_dir(path)?
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<Result<Vec<_>, _>>()?;
+        files.sort();
 
+        for path in files {
             if path.is_dir() {
                 continue;
             }
@@ -725,7 +860,9 @@ impl PluginManager {
             let mut loader_found = false;
             for loader in &loaders {
                 if loader.can_load(&path) {
-                    match loader.load(&path).await {
+                    match Self::load_file(loader.as_ref(), &path, &server.advanced_config.plugins)
+                        .await
+                    {
                         Ok((instance, metadata, loader_data)) => {
                             let plugin_override =
                                 server.advanced_config.plugins.overrides.get(&metadata.name);
@@ -772,14 +909,33 @@ impl PluginManager {
             }
         }
 
+        let loaded_names: Vec<String> = self
+            .loaded_plugins()
+            .into_iter()
+            .map(|metadata| metadata.name)
+            .collect();
+        let (prepared_plugins, duplicates) = name::split_duplicate_names(
+            prepared_plugins,
+            |(_, metadata, _, _, _)| metadata.name.as_str(),
+            &loaded_names,
+        );
+        for (_, metadata, _, _, path) in duplicates {
+            error!(
+                "Plugin file {:?} was not loaded: another plugin is already named \"{}\".",
+                path, metadata.name
+            );
+        }
+
         // Resolve dependencies
         let metadata_list: Vec<(String, Vec<String>)> = prepared_plugins
             .iter()
             .map(|(_, m, _, _, _)| (m.name.clone(), m.dependencies.clone()))
             .collect();
 
-        let sorted_names =
-            Self::topological_sort(&metadata_list).map_err(ManagerError::DependencyError)?;
+        let (sorted_names, rejected) = Self::load_order(&metadata_list);
+        for (_, reason) in rejected {
+            error!("{}", ManagerError::DependencyError(reason));
+        }
 
         // Map names back to prepared plugins
         #[expect(clippy::type_complexity)]
@@ -932,7 +1088,8 @@ impl PluginManager {
         let loaders = self.loaders.read().await.clone();
         for loader in &loaders {
             if loader.can_load(path) {
-                let (instance, metadata, loader_data) = loader.load(path).await?;
+                let (instance, metadata, loader_data) =
+                    Self::load_file(loader.as_ref(), path, &server.advanced_config.plugins).await?;
 
                 let plugin_override = server.advanced_config.plugins.overrides.get(&metadata.name);
 
@@ -993,13 +1150,22 @@ impl PluginManager {
         ))
     }
 
+    /// A bare file name means a file in the plugin directory; any other path is kept.
+    fn plugin_file_path(path: &Path) -> PathBuf {
+        let mut components = path.components();
+        match (components.next(), components.next()) {
+            (Some(std::path::Component::Normal(name)), None) => Path::new(PLUGIN_DIR).join(name),
+            _ => path.to_path_buf(),
+        }
+    }
+
     /// Attempt to load a single plugin file
     pub async fn try_load_plugin(
         self: &Arc<Self>,
         server: &Arc<Server>,
         path: &Path,
     ) -> Result<(), ManagerError> {
-        self.start_loading_plugin(server, path)
+        self.start_loading_plugin(server, &Self::plugin_file_path(path))
             .await?
             .await
             .map_err(|e| {
@@ -1351,6 +1517,143 @@ impl PluginManager {
 mod tests {
     use super::*;
 
+    /// A loader for `.fake` files that records whether it was asked to load one.
+    struct RecordingLoader {
+        signed: bool,
+        load_calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl PluginLoader for RecordingLoader {
+        fn load<'a>(&'a self, _path: &'a Path) -> loader::PluginLoadFuture<'a> {
+            self.load_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Box::pin(async { Err(LoaderError::MetadataMissing) })
+        }
+
+        fn can_load(&self, path: &Path) -> bool {
+            path.extension().is_some_and(|ext| ext == "fake")
+        }
+
+        fn unload(&self, _data: Box<dyn Any + Send + Sync>) -> loader::PluginUnloadFuture<'_> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn can_unload(&self) -> bool {
+            true
+        }
+
+        fn is_signed(&self, _path: &Path) -> bool {
+            self.signed
+        }
+    }
+
+    #[tokio::test]
+    async fn unsigned_plugin_is_refused_before_it_is_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = plugin_file(dir.path(), "plugin.fake");
+        let signed_only = PluginsConfig {
+            allow_unsigned: false,
+            ..PluginsConfig::default()
+        };
+        let load_calls =
+            |loader: &RecordingLoader| loader.load_calls.load(std::sync::atomic::Ordering::SeqCst);
+
+        let unsigned = RecordingLoader {
+            signed: false,
+            load_calls: 0.into(),
+        };
+        let error = PluginManager::load_file(&unsigned, &path, &signed_only)
+            .await
+            .err()
+            .unwrap();
+        assert!(matches!(error, LoaderError::NotAllowed(_)), "{error}");
+        assert_eq!(load_calls(&unsigned), 0);
+
+        // One plugin is exempt by name, and the name is only known once the file is loaded.
+        let mut with_exemption = signed_only.clone();
+        with_exemption.overrides.insert(
+            "exempt".to_string(),
+            pumpkin_config::plugins::PluginOverride {
+                allow_unsigned: Some(true),
+                ..Default::default()
+            },
+        );
+        let _ = PluginManager::load_file(&unsigned, &path, &with_exemption).await;
+        assert_eq!(load_calls(&unsigned), 1);
+
+        let signed = RecordingLoader {
+            signed: true,
+            load_calls: 0.into(),
+        };
+        let _ = PluginManager::load_file(&signed, &path, &signed_only).await;
+        assert_eq!(load_calls(&signed), 1);
+    }
+
+    fn plugin_file(dir: &Path, name: &str) -> PathBuf {
+        let path = dir.join(name);
+        std::fs::write(&path, b"not a library").unwrap();
+        path
+    }
+
+    #[tokio::test]
+    async fn native_library_is_not_opened_unless_allowed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = plugin_file(dir.path(), "plugin.so");
+        let load = |config: PluginsConfig| {
+            let path = path.clone();
+            async move {
+                PluginManager::load_file(&NativePluginLoader, &path, &config)
+                    .await
+                    .err()
+                    .unwrap()
+            }
+        };
+
+        // Off by default: refused before the library is opened.
+        let error = load(PluginsConfig::default()).await;
+        assert!(matches!(error, LoaderError::NotAllowed(_)), "{error}");
+
+        // Allowed, but the digest is not the listed one.
+        let error = load(PluginsConfig {
+            allow_native: true,
+            native_sha256: vec![cache::calculate_hash_for_bytes(b"another file")],
+            ..PluginsConfig::default()
+        })
+        .await;
+        assert!(matches!(error, LoaderError::NotAllowed(_)), "{error}");
+
+        // Allowed with its digest listed: the loader gets to open the file.
+        let error = load(PluginsConfig {
+            allow_native: true,
+            native_sha256: vec![cache::calculate_hash_for_bytes(b"not a library")],
+            ..PluginsConfig::default()
+        })
+        .await;
+        assert!(matches!(error, LoaderError::LibraryLoad(_)), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn linked_plugin_file_is_not_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = plugin_file(dir.path(), "elsewhere.bin");
+        let link = dir.path().join("plugin.so");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let config = PluginsConfig {
+            allow_native: true,
+            ..PluginsConfig::default()
+        };
+
+        let error = PluginManager::load_file(&NativePluginLoader, &link, &config)
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(&error, LoaderError::NotAllowed(reason) if reason.contains("symbolic link")),
+            "{error}"
+        );
+    }
+
     #[tokio::test]
     async fn topological_sort() {
         let plugins = vec![
@@ -1382,5 +1685,48 @@ mod tests {
 
         let plugins_missing = vec![("A".to_string(), vec!["B".to_string()])];
         assert!(PluginManager::topological_sort(&plugins_missing).is_err());
+    }
+
+    #[test]
+    fn a_bare_file_name_is_looked_up_in_the_plugin_directory() {
+        assert_eq!(
+            PluginManager::plugin_file_path(Path::new("chat.wasm")),
+            Path::new(PLUGIN_DIR).join("chat.wasm")
+        );
+        for kept in [
+            "plugins/chat.wasm",
+            "./chat.wasm",
+            "..",
+            "/srv/plugins/chat.wasm",
+        ] {
+            assert_eq!(
+                PluginManager::plugin_file_path(Path::new(kept)),
+                Path::new(kept)
+            );
+        }
+    }
+
+    #[test]
+    fn text_from_a_plugin_is_shown_without_control_characters() {
+        assert_eq!(printable("1.0.0"), "1.0.0");
+        assert_eq!(printable("1.0\u{1b}[2K\r\nfs.write"), "1.0?[2K??fs.write");
+        assert_eq!(printable(&"x".repeat(500)).chars().count(), 131);
+    }
+
+    #[test]
+    fn plugins_with_broken_dependencies_do_not_stop_the_others() {
+        let plugins = vec![
+            ("needs-missing".to_string(), vec!["absent".to_string()]),
+            ("base".to_string(), vec![]),
+            ("on-base".to_string(), vec!["base".to_string()]),
+            ("loop-a".to_string(), vec!["loop-b".to_string()]),
+            ("loop-b".to_string(), vec!["loop-a".to_string()]),
+            ("on-loop".to_string(), vec!["loop-a".to_string()]),
+        ];
+        let (order, rejected) = PluginManager::load_order(&plugins);
+        assert_eq!(order, ["base", "on-base"]);
+        let mut rejected: Vec<_> = rejected.into_iter().map(|(name, _)| name).collect();
+        rejected.sort();
+        assert_eq!(rejected, ["loop-a", "loop-b", "needs-missing", "on-loop"]);
     }
 }

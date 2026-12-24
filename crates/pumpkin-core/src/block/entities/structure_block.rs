@@ -134,7 +134,8 @@ pub fn parse_structure_identifier(raw: &str) -> Option<(String, String, String)>
         return None;
     }
     let (namespace, path) = raw.split_once(':').unwrap_or(("minecraft", raw));
-    if namespace.is_empty() || path.is_empty() {
+    // the namespace becomes a folder name
+    if namespace.is_empty() || path.is_empty() || namespace == "." || namespace == ".." {
         return None;
     }
     if !namespace

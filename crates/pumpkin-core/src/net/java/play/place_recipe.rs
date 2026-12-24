@@ -74,6 +74,14 @@ impl JavaClient {
                 return;
             }
             let window_type = handler.window_type();
+            // mount menus have no window type either; only the player's own menu has a grid
+            if window_type.is_none()
+                && !handler
+                    .as_any()
+                    .is::<pumpkin_inventory::player::player_screen_handler::PlayerScreenHandler>()
+            {
+                return;
+            }
             let slot_index = match window_type {
                 Some(WindowType::Crafting) | None => 1,
                 Some(WindowType::Furnace | WindowType::BlastFurnace | WindowType::Smoker) => 0,

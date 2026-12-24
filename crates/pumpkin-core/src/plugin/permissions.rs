@@ -65,6 +65,28 @@ pub const SYS_INFO_RAM: &str = "sys.info.ram";
 /// Allows the plugin to read OS information.
 pub const SYS_INFO_OS: &str = "sys.info.os";
 
+/// Allows the plugin to run commands as the server console, which may run every command.
+pub const SERVER_COMMAND_CONSOLE: &str = "server.command.console";
+
+/// Allows the plugin to run commands as a player, with that player's rights.
+pub const SERVER_COMMAND_PLAYER: &str = "server.command.player";
+
+/// Allows the plugin to add and remove operators and to change players' permission levels
+/// and permission nodes.
+pub const SERVER_OPERATORS: &str = "server.operators";
+
+/// Allows the plugin to ban and unban players and IP addresses.
+pub const SERVER_BANS: &str = "server.bans";
+
+/// Allows the plugin to switch the whitelist on or off and to change who is on it.
+pub const SERVER_WHITELIST: &str = "server.whitelist";
+
+/// Allows the plugin to create and unload worlds.
+pub const SERVER_WORLDS: &str = "server.worlds";
+
+/// Allows the plugin to enable, disable and reload datapacks and to run their functions.
+pub const SERVER_DATAPACKS: &str = "server.datapacks";
+
 #[must_use]
 pub fn get_permission_description(permission: &str) -> Option<&'static str> {
     match permission {
@@ -102,6 +124,23 @@ pub fn get_permission_description(permission: &str) -> Option<&'static str> {
         SYS_INFO_CPU => Some("Allows the plugin to read CPU information."),
         SYS_INFO_RAM => Some("Allows the plugin to read RAM information."),
         SYS_INFO_OS => Some("Allows the plugin to read OS information."),
+        SERVER_COMMAND_CONSOLE => Some(
+            "Allows the plugin to run commands as the server console, which may run every command. (POWERFUL)",
+        ),
+        SERVER_COMMAND_PLAYER => {
+            Some("Allows the plugin to run commands as a player, with that player's rights.")
+        }
+        SERVER_OPERATORS => Some(
+            "Allows the plugin to add and remove operators and to change players' permissions. (POWERFUL)",
+        ),
+        SERVER_BANS => Some("Allows the plugin to ban and unban players and IP addresses."),
+        SERVER_WHITELIST => {
+            Some("Allows the plugin to switch the whitelist on or off and to change who is on it.")
+        }
+        SERVER_WORLDS => Some("Allows the plugin to create and unload worlds."),
+        SERVER_DATAPACKS => Some(
+            "Allows the plugin to enable, disable and reload datapacks and to run their functions.",
+        ),
         p if p.starts_with(SYS_ENV_PREFIX) => {
             Some("Allows the plugin to read specific environment variables.")
         }

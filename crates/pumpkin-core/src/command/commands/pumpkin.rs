@@ -41,6 +41,22 @@ struct ContributorCache {
     data: Vec<Contributor>,
 }
 
+/// When the lists were last asked for.
+static LAST_FETCH: Mutex<Option<Instant>> = Mutex::new(None);
+const FETCH_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Whether the lists may be asked for now; a `true` starts the cooldown.
+fn claim_fetch() -> bool {
+    let mut last = LAST_FETCH
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let free = last.is_none_or(|at| at.elapsed() >= FETCH_COOLDOWN);
+    if free {
+        *last = Some(Instant::now());
+    }
+    free
+}
+
 static CONTRIBUTORS_CACHE: LazyLock<Mutex<Option<ContributorCache>>> =
     LazyLock::new(|| Mutex::new(None));
 
@@ -491,6 +507,10 @@ impl CommandExecutor for ContributorsExecutor {
             .or_else(|| tokio::runtime::Handle::try_current().ok());
 
         if let Some(handle) = rt_handle {
+            // every player may run this: one request at a time, and not again right after a failed one
+            if !claim_fetch() {
+                return Ok(cached_contributors.map_or(0, |c| c.data.len() as i32));
+            }
             let source = context.source.clone();
             let has_stale = cached_contributors.is_some() && cached_sponsors.is_some();
             handle.spawn(async move {

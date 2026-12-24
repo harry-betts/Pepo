@@ -22,6 +22,7 @@ use crate::command::CommandSender;
 use crate::plugin::server::server_command::ServerCommandEvent;
 use crate::server::Server;
 
+mod guard;
 mod packet;
 
 use packet::{PacketError, Request};
@@ -30,6 +31,8 @@ use packet::{PacketError, Request};
 const MAX_CONNECTIONS: usize = 64;
 /// How long a client may take to accept a response before it is dropped.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a connection may wait before it has sent the right password, so idle ones cannot keep every slot.
+const AUTH_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, thiserror::Error)]
 enum ConnectionError {
@@ -39,6 +42,10 @@ enum ConnectionError {
     Packet(#[from] PacketError),
     #[error("timed out writing a response")]
     WriteTimeout,
+    #[error("no password in time")]
+    AuthTimeout,
+    #[error("too many wrong passwords")]
+    TooManyFailures,
 }
 
 pub struct RconServer;
@@ -67,6 +74,7 @@ impl RconServer {
         let connections = Arc::new(Semaphore::new(MAX_CONNECTIONS));
         // Vanilla runs RCON commands one at a time on the server thread.
         let command_lock = Arc::new(Mutex::new(()));
+        let auth_guard = Arc::new(std::sync::Mutex::new(guard::AuthGuard::default()));
 
         loop {
             let accepted = select! {
@@ -85,11 +93,21 @@ impl RconServer {
                 warn!("RCON connection from {address} rejected: too many open connections");
                 continue;
             };
+            if auth_guard
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_locked(address.ip(), std::time::Instant::now())
+            {
+                debug!("RCON connection from {address} rejected: too many wrong passwords");
+                continue;
+            }
 
             let mut client = RconClient {
                 stream,
                 address,
                 authed: false,
+                failures: 0,
+                auth_guard: auth_guard.clone(),
                 password: password.clone(),
                 server: server.clone(),
                 command_lock: command_lock.clone(),
@@ -120,6 +138,9 @@ struct RconClient {
     stream: TcpStream,
     address: SocketAddr,
     authed: bool,
+    /// Wrong passwords sent on this connection.
+    failures: u32,
+    auth_guard: Arc<std::sync::Mutex<guard::AuthGuard>>,
     password: Arc<str>,
     server: Arc<Server>,
     command_lock: Arc<Mutex<()>>,
@@ -131,9 +152,20 @@ impl RconClient {
         loop {
             // Only waiting for a request is interrupted by a stop: a request that was read is
             // still answered, so the client of `/stop` gets its feedback.
+            let authed = self.authed;
+            let stream = &mut self.stream;
+            let read = async {
+                if authed {
+                    read_request(stream).await
+                } else {
+                    timeout(AUTH_TIMEOUT, read_request(stream))
+                        .await
+                        .map_err(|_| ConnectionError::AuthTimeout)?
+                }
+            };
             let request = select! {
                 () = stop.cancelled() => return Ok(()),
-                request = read_request(&mut self.stream) => request?,
+                request = read => request?,
             };
             self.handle(request).await?;
         }
@@ -142,13 +174,34 @@ impl RconClient {
     async fn handle(&mut self, request: Request) -> Result<(), ConnectionError> {
         match request.kind {
             packet::TYPE_AUTH => {
-                self.authed = password_matches(&request.body, &self.password);
+                // The password is compared and a wrong one counted under one lock, so connections
+                // trying at the same moment cannot get past the count together.
+                let attempt = {
+                    let mut auth_guard = self
+                        .auth_guard
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner);
+                    let correct = password_matches(&request.body, &self.password);
+                    auth_guard.attempt(self.address.ip(), std::time::Instant::now(), correct)
+                };
+                self.authed = attempt == guard::Attempt::Accepted;
                 if self.authed {
-                    self.send(request.id, packet::TYPE_AUTH_RESPONSE, "").await
-                } else {
-                    info!("RCON ({}): Client tried the wrong password", self.address);
-                    self.send_auth_failure().await
+                    return self.send(request.id, packet::TYPE_AUTH_RESPONSE, "").await;
                 }
+                info!("RCON ({}): Client tried the wrong password", self.address);
+                self.failures += 1;
+                // the answer is held back; this connection reads nothing else meanwhile
+                select! {
+                    () = sleep(guard::FAILURE_DELAY) => {}
+                    () = self.server.stop_token.cancelled() => {}
+                }
+                self.send_auth_failure().await?;
+                if attempt != guard::Attempt::Refused
+                    || self.failures >= guard::MAX_FAILURES_PER_CONNECTION
+                {
+                    return Err(ConnectionError::TooManyFailures);
+                }
+                Ok(())
             }
             packet::TYPE_EXEC_COMMAND => {
                 if self.authed {

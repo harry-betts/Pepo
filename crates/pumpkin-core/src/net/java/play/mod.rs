@@ -73,7 +73,7 @@ use pumpkin_world::generation::structure::structures::jigsaw::JigsawJointType;
 use pumpkin_world::world::BlockFlags;
 
 /// `WorldBorder.isWithinBounds(BlockPos)`: vanilla ignores packets aimed outside the border.
-fn within_world_border(world: &World, pos: &BlockPos) -> bool {
+pub(crate) fn within_world_border(world: &World, pos: &BlockPos) -> bool {
     world
         .worldborder
         .lock()

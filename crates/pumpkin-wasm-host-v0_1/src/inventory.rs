@@ -14,7 +14,7 @@ use pumpkin_inventory::player::player_inventory::PlayerInventory;
 use pumpkin_inventory::{Clearable, Inventory};
 use pumpkin_protocol::codec::item_stack_seralizer::ItemStackSerializer;
 use pumpkin_protocol::java::client::play::{CSetContainerSlot, CSetPlayerInventory};
-use pumpkin_wasm_host_common::state::{InventoryProvider, PluginHostState};
+use pumpkin_wasm_host_common::state::{InventoryProvider, PluginHostState, checked_slot};
 
 const fn from_wasm_hand(hand: WitHand) -> pumpkin_util::Hand {
     match hand {
@@ -60,7 +60,10 @@ impl HostInventory for PluginHostState {
         let provider = self.get(&res)?;
         let stack = match provider {
             InventoryProvider::Generic(inv) => {
-                let s = inv.get_stack(slot as usize);
+                let s = checked_slot(slot, inv.size()).map_or_else(
+                    || pumpkin_data::item_stack::ItemStack::EMPTY.clone(),
+                    |slot| inv.get_stack(slot),
+                );
                 if s.is_empty() { None } else { Some(s) }
             }
             InventoryProvider::PlayerMain(player) => {
@@ -103,7 +106,9 @@ impl HostInventory for PluginHostState {
         let provider = self.get(&res)?;
         match provider {
             InventoryProvider::Generic(inv) => {
-                inv.set_stack(slot as usize, stack);
+                if let Some(slot) = checked_slot(slot, inv.size()) {
+                    inv.set_stack(slot, stack);
+                }
             }
             InventoryProvider::PlayerMain(player) => {
                 if slot < 36 {
@@ -130,7 +135,10 @@ impl HostInventory for PluginHostState {
         let provider = self.get(&res)?;
         let old_stack = match provider {
             InventoryProvider::Generic(inv) => {
-                let s = inv.remove_stack(slot as usize);
+                let s = checked_slot(slot, inv.size()).map_or_else(
+                    || pumpkin_data::item_stack::ItemStack::EMPTY.clone(),
+                    |slot| inv.remove_stack(slot),
+                );
                 if s.is_empty() { None } else { Some(s) }
             }
             InventoryProvider::PlayerMain(player) => {

@@ -63,6 +63,8 @@ pub struct ResultSlot {
     pub id: AtomicU8,
     /// The cached result item stack.
     pub result: Arc<Mutex<ItemStack>>,
+    /// The grid `result` was worked out for (`None` before the first time).
+    result_grid: Mutex<Option<Vec<ItemStack>>>,
     /// Provider for dynamic recipes.
     pub recipe_provider: Option<Arc<dyn RecipeProvider>>,
     /// Vanilla `ResultSlot.removeCount`: amount requested by `remove(amount)` since the last take (crafted stat).
@@ -1393,6 +1395,7 @@ impl ResultSlot {
             inventory,
             id: AtomicU8::new(0),
             result: Arc::new(Mutex::new(ItemStack::EMPTY.clone())),
+            result_grid: Mutex::new(None),
             recipe_provider: provider,
             remove_count: std::sync::atomic::AtomicI32::new(0),
             pending_updates: Mutex::new(Vec::new()),
@@ -1415,7 +1418,14 @@ impl ResultSlot {
             .push(result);
     }
 
+    fn grid(&self) -> Vec<ItemStack> {
+        (0..self.inventory.size())
+            .map(|slot| self.inventory.get_stack(slot))
+            .collect()
+    }
+
     fn refill_output(&self) -> ItemStack {
+        let grid = self.grid();
         let result = self.match_recipe().map_or_else(
             || ItemStack::EMPTY.clone(),
             |matched| matched.to_item_stack(),
@@ -1424,7 +1434,40 @@ impl ResultSlot {
             .result
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = result.clone();
+        *self
+            .result_grid
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(grid);
         result
+    }
+
+    /// The result of the grid as it is now. Vanilla keeps the result in a container that every grid change
+    /// rewrites; here it is cached, so the cache only counts while the grid is the one it was worked out for.
+    fn current_result(&self) -> ItemStack {
+        let grid = self.grid();
+        let unchanged = self
+            .result_grid
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|known| {
+                known.len() == grid.len()
+                    && known
+                        .iter()
+                        .zip(&grid)
+                        .all(|(known, now)| known.are_equal(now))
+            });
+        let cached = self
+            .result
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        // only a stale result is worked out again; one that was never made is left to the grid-change refill
+        if unchanged || cached.is_empty() {
+            cached
+        } else {
+            self.refill_output()
+        }
     }
 }
 
@@ -1534,23 +1577,13 @@ impl Slot for ResultSlot {
         false
     }
     fn get_stack(&self) -> ItemStack {
-        self.result
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        self.current_result()
     }
     fn get_cloned_stack(&self) -> ItemStack {
-        self.result
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+        self.current_result()
     }
     fn has_stack(&self) -> bool {
-        !self
-            .result
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .is_empty()
+        !self.current_result().is_empty()
     }
     fn set_stack(&self, _stack: ItemStack) {
         self.refill_output();
@@ -1572,17 +1605,15 @@ impl Slot for ResultSlot {
         count
     }
     fn take_stack(&self, amount: u8) -> ItemStack {
-        if self.has_stack() {
-            let have = self.get_stack().item_count as i32;
-            self.remove_count
-                .fetch_add(i32::from(amount).min(have), Ordering::Relaxed);
-            self.result
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone()
-        } else {
-            ItemStack::EMPTY.clone()
+        let result = self.current_result();
+        if result.is_empty() {
+            return result;
         }
+        self.remove_count.fetch_add(
+            i32::from(amount).min(i32::from(result.item_count)),
+            Ordering::Relaxed,
+        );
+        result
     }
 }
 
@@ -1667,6 +1698,8 @@ impl ScreenHandler for CraftingTableScreenHandler {
     fn on_closed(&mut self, player: &dyn InventoryPlayer) {
         self.default_on_closed(player);
         self.drop_inventory(player, self.crafting_inventory.clone());
+        // the grid is empty now, and so is the result
+        self.get_behaviour().slots[0].set_stack(ItemStack::EMPTY.clone());
     }
     /// `CraftingMenu.canTakeItemForPickAll`: a double click never collects from the result slot.
     fn can_take_item_for_pick_all(&self, _stack: &ItemStack, slot_index: usize) -> bool {

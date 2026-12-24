@@ -34,7 +34,7 @@ pub struct SClientInformationConfig<'a> {
 
 impl<'a> ServerPacket<'a> for SClientInformationConfig<'a> {
     fn read(bytebuf: &mut &'a [u8], version: &JavaMinecraftVersion) -> Result<Self, ReadingError> {
-        let locale = bytebuf.get_str_borrowed()?;
+        let locale = bytebuf.get_str_bounded_borrowed(16)?;
         let view_distance = bytebuf.get_i8()?;
         let chat_mode = bytebuf.get_var_int()?;
         let chat_colors = bytebuf.get_bool()?;

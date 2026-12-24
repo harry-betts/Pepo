@@ -57,6 +57,37 @@ pub type ChunkSaver = LevelFileIO<ChunkData>;
 
 pub type EntitySaver = LevelFileIO<ChunkEntityData>;
 
+/// A force ticket that is removed when this is dropped.
+struct ForceTicket<'a> {
+    level: &'a Level,
+    pos: Vector2<i32>,
+}
+
+impl<'a> ForceTicket<'a> {
+    fn new(level: &'a Level, pos: Vector2<i32>) -> Self {
+        let mut lock = level
+            .chunk_loading
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        lock.add_force_ticket(pos);
+        lock.send_change();
+        drop(lock);
+        Self { level, pos }
+    }
+}
+
+impl Drop for ForceTicket<'_> {
+    fn drop(&mut self) {
+        let mut lock = self
+            .level
+            .chunk_loading
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        lock.remove_force_ticket(self.pos);
+        lock.send_change();
+    }
+}
+
 /// The `Level` module provides functionality for working with chunks within or outside a Minecraft world.
 ///
 /// Key features include:
@@ -863,29 +894,11 @@ impl Level {
             return chunk.value().clone();
         }
 
-        {
-            let mut lock = self
-                .chunk_loading
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            lock.add_force_ticket(pos);
-            lock.send_change();
-        };
+        // released also when this future is dropped while it waits
+        let _ticket = ForceTicket::new(self, pos);
 
-        let chunk = recv
-            .await
-            .unwrap_or_else(|_| ChunkData::empty_sync(pos.x, pos.y));
-
-        {
-            let mut lock = self
-                .chunk_loading
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            lock.remove_force_ticket(pos);
-            lock.send_change();
-        };
-
-        chunk
+        recv.await
+            .unwrap_or_else(|_| ChunkData::empty_sync(pos.x, pos.y))
     }
 
     async fn load_single_entity_chunk(

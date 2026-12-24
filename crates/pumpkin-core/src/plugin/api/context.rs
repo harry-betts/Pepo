@@ -5,7 +5,10 @@ use std::{
 };
 
 use crate::{
-    LoggerOption, command::client_suggestions, net::ClientPlatform, plugin::PluginMetadata,
+    LoggerOption,
+    command::client_suggestions,
+    net::ClientPlatform,
+    plugin::{PluginMetadata, name::data_folder_in},
     plugin_log,
 };
 use arc_swap::ArcSwap;
@@ -24,6 +27,9 @@ use crate::{
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
 use super::{EventPriority, Payload};
+
+/// Where every plugin's data folder lives, relative to the server's working directory.
+const PLUGIN_DATA_DIR: &str = "plugins/data";
 
 /// The `Context` struct represents the context of a plugin, containing metadata,
 /// a server reference, and event handlers.
@@ -81,11 +87,21 @@ impl Context {
     /// A string representing the path to the data folder.
     #[must_use]
     pub fn get_data_folder(&self) -> PathBuf {
-        let path = Path::new("plugins").join("data").join(&self.metadata.name);
-        if !path.exists() {
-            let _ = fs::create_dir_all(&path);
-        }
-        path
+        self.try_get_data_folder().unwrap_or_else(|error| {
+            tracing::error!(
+                "Data folder of plugin \"{}\" is not usable: {error}",
+                self.metadata.name
+            );
+            Path::new(PLUGIN_DATA_DIR).join(&self.metadata.name)
+        })
+    }
+
+    /// Like [`Self::get_data_folder`], but reports a folder that cannot be created or that does
+    /// not lie directly inside the plugin data directory.
+    pub fn try_get_data_folder(&self) -> std::io::Result<PathBuf> {
+        let base = Path::new(PLUGIN_DATA_DIR);
+        fs::create_dir_all(base)?;
+        data_folder_in(base, &self.metadata.name)
     }
 
     /// Asynchronously retrieves a player by their name.

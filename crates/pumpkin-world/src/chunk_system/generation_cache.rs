@@ -814,15 +814,16 @@ impl Cache {
                     continue;
                 }
                 for target in &source.pre {
-                    let (tx, tz) = (
-                        source.x + i32::from(target.dx),
-                        source.z + i32::from(target.dz),
+                    // the source comes from saved chunk data, so the sum may be anything
+                    let (ox, oz) = (
+                        source.x.wrapping_add(i32::from(target.dx)).wrapping_sub(cx),
+                        source.z.wrapping_add(i32::from(target.dz)).wrapping_sub(cz),
                     );
-                    if (tx - cx).abs() > 1 || (tz - cz).abs() > 1 {
+                    if !(-1..=1).contains(&ox) || !(-1..=1).contains(&oz) {
                         continue;
                     }
                     if let Chunk::Proto(chunk) =
-                        &mut work.chunks[((tx - cx + 1) * 3 + (tz - cz + 1)) as usize]
+                        &mut work.chunks[((ox + 1) * 3 + (oz + 1)) as usize]
                     {
                         chunk.apply_delta(target);
                     }

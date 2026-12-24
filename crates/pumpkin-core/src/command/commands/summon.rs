@@ -29,7 +29,7 @@ const ERROR_DUPLICATE_UUID: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_SUMMON_FAILED_UUID,
     translation::bedrock::COMMANDS_SUMMON_FAILED,
 );
-const INVALID_POSITION: CommandErrorType<0> = CommandErrorType::new(
+pub(super) const INVALID_POSITION: CommandErrorType<0> = CommandErrorType::new(
     translation::java::COMMANDS_SUMMON_INVALIDPOSITION,
     translation::bedrock::COMMANDS_SUMMON_OUTOFWORLD,
 );

@@ -534,6 +534,15 @@ impl BlockEntity for BeaconBlockEntity {
 }
 
 impl Inventory for BeaconBlockEntity {
+    // vanilla's beacon is no container: hoppers neither fill nor empty the payment slot
+    fn is_valid_slot_for(&self, _slot: usize, _stack: &ItemStack) -> bool {
+        false
+    }
+
+    fn can_transfer_to(&self, _to: &dyn Inventory, _slot: usize, _stack: &ItemStack) -> bool {
+        false
+    }
+
     fn size(&self) -> usize {
         1
     }

@@ -803,7 +803,28 @@ impl SnbtParser<'_, '_> {
         })
     }
 
+    /// Parses any value. Every value nested in another one is parsed through
+    /// here, so this is where the nesting depth is counted and limited.
     fn literal(&mut self) -> Option<NbtTag> {
+        if self.too_deep_at.is_some() {
+            return None;
+        }
+        if self.depth >= self.max_depth {
+            self.reader.skip_whitespace();
+            // Where a list, a compound or an argument list ends there is no
+            // value, so what follows fails or ends without nesting further.
+            if !matches!(self.reader.peek(), None | Some(']' | '}' | ')')) {
+                self.too_deep_at = Some(self.reader.cursor());
+                return None;
+            }
+        }
+        self.depth += 1;
+        let result = self.literal_at_depth();
+        self.depth -= 1;
+        result
+    }
+
+    fn literal_at_depth(&mut self) -> Option<NbtTag> {
         enum Literal {
             Tag(NbtTag),
             Integer(IntegerLiteral),

@@ -31,6 +31,7 @@ pub mod authentication;
 pub mod bedrock;
 pub mod chat;
 pub mod chunk_sender;
+pub mod connection_limiter;
 pub use chunk_sender::{ChunkSendOutcome, ChunkSender};
 pub mod java;
 pub mod lan_broadcast;
@@ -503,11 +504,10 @@ pub enum EncryptionError {
     SignatureMismatch,
 }
 
+/// Vanilla `StringUtil.isValidPlayerName`: at most 16 characters, each from `!` to `~`. An empty
+/// name, which no client sends, is refused as well.
 fn is_valid_player_name(name: &str) -> bool {
-    if name.len() > 16 {
-        return false;
-    }
-    !name.chars().any(|c| c.is_control() || c == ' ')
+    !name.is_empty() && name.len() <= 16 && name.bytes().all(|byte| (b'!'..=b'~').contains(&byte))
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -696,23 +696,23 @@ mod tests {
         );
     }
 
-    /// Test case for allowed high-codepoint Unicode characters (like Chinese/CJK).
+    /// Test case for high-codepoint Unicode characters (like Chinese/CJK), which vanilla refuses.
     #[test]
-    fn valid_unicode_chinese() {
+    fn invalid_unicode_chinese() {
         let name = "玩家一号"; // 4 characters, 12 bytes
         assert!(
-            is_valid_player_name(name),
-            "Chinese characters should be valid"
+            !is_valid_player_name(name),
+            "Characters outside `!`..`~` are not valid"
         );
     }
 
     /// Test case for a mix of valid ASCII and Unicode characters.
     #[test]
-    fn valid_mixed_chars() {
+    fn invalid_mixed_chars() {
         let name = "Player_玩家"; // 9 characters
         assert!(
-            is_valid_player_name(name),
-            "Mixed ASCII and Unicode should be valid"
+            !is_valid_player_name(name),
+            "Characters outside `!`..`~` are not valid"
         );
     }
 
@@ -750,10 +750,7 @@ mod tests {
     #[test]
     fn invalid_empty_string() {
         let name = "";
-        assert!(
-            is_valid_player_name(name),
-            "Empty string should be valid (length <= 16 and no invalid chars)"
-        );
+        assert!(!is_valid_player_name(name), "An empty name is not valid");
     }
 
     /// Test case for a name containing a control character (e.g., Null, codepoint 0).
@@ -785,6 +782,22 @@ mod tests {
             !is_valid_player_name(&name),
             "Name containing DEL (127) should be invalid"
         );
+    }
+
+    /// Vanilla `StringUtil.isValidPlayerName`: at most 16 characters, each from `!` to `~`.
+    #[test]
+    fn name_rule_is_vanillas() {
+        assert!(is_valid_player_name("Steve"));
+        assert!(is_valid_player_name("!~_-.[]{}"));
+        assert!(is_valid_player_name("a&b#c?d/e%f="));
+        assert!(is_valid_player_name("sixteen_chars_ok"));
+        assert!(!is_valid_player_name("seventeen_chars_x"));
+        assert!(!is_valid_player_name("玩家一号"));
+        assert!(!is_valid_player_name("Stev\u{e9}"));
+        assert!(!is_valid_player_name("a b"));
+        assert!(!is_valid_player_name("a\u{7f}b"));
+        assert!(!is_valid_player_name("a\u{a0}b"));
+        assert!(!is_valid_player_name(""));
     }
 
     #[test]

@@ -44,9 +44,16 @@ pub fn upgrade_world_folder(root: &Path) -> io::Result<()> {
     info!(
         "Upgrading the folder of a world saved with DataVersion {version} (nothing is deleted; level.dat is kept as level.dat_pre_upgrade)"
     );
+    // Everything below copies, renames and rewrites files by the names the world gives them. A link among them
+    // would take that outside the world, so a world with links is not upgraded.
+    crate::symlinks::refuse_links(
+        root,
+        &crate::symlinks::AllowedLinks::current(),
+        Path::new(crate::symlinks::ALLOWED_SYMLINKS_FILE),
+    )?;
     let backup = root.join("level.dat_pre_upgrade");
     if !backup.exists() {
-        fs::copy(&level_dat, backup)?;
+        crate::symlinks::copy_file(root, &level_dat, &backup)?;
     }
     remove_feature_flags(&level_dat, &data)?;
     player_files(root, &data)?;
@@ -58,8 +65,9 @@ pub fn upgrade_world_folder(root: &Path) -> io::Result<()> {
     let pack = root.join("resources.zip");
     let target = root.join("resourcepacks/resources.zip");
     if pack.is_file() && !target.exists() {
+        crate::symlinks::check_inside(root, &target)?;
         fs::create_dir_all(root.join("resourcepacks"))?;
-        fs::copy(pack, target)?;
+        crate::symlinks::copy_file(root, &pack, &target)?;
     }
     Ok(())
 }
@@ -112,7 +120,14 @@ fn structure_templates(root: &Path, level_version: i32) -> io::Result<()> {
             };
             for entry in entries.flatten() {
                 let path = entry.path();
-                if path.is_dir() {
+                // the kind of the entry itself: a link is neither walked into nor rewritten
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                if kind.is_symlink() {
+                    continue;
+                }
+                if kind.is_dir() {
                     folders.push(path);
                 } else if path.extension().is_some_and(|e| e == "nbt") {
                     upgrade_template(&path, level_version)?;
@@ -135,11 +150,13 @@ fn upgrade_template(path: &Path, level_version: i32) -> io::Result<()> {
     template.put_int("DataVersion", CURRENT_DATA_VERSION);
     let mut backup = path.as_os_str().to_owned();
     backup.push(".pre_upgrade");
+    crate::symlinks::check_not_a_link(Path::new(&backup))?;
     fs::copy(path, backup)?;
     write(path, template)
 }
 
 fn read(path: &Path) -> Option<NbtCompound> {
+    crate::symlinks::check_not_a_link(path).ok()?;
     let file = File::open(path).ok()?;
     match read_gzip_compound_tag(file) {
         Ok(root) => Some(root),
@@ -154,6 +171,7 @@ fn write(path: &Path, root: NbtCompound) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
+    crate::symlinks::check_not_a_link(path)?;
     let file = File::create(path)?;
     write_gzip_compound_tag(root, file).map_err(|e| io::Error::other(e.to_string()))
 }
@@ -176,6 +194,8 @@ fn dimension_folders(root: &Path) -> io::Result<()> {
             let from = root.join(old).join(folder);
             let to = root.join("dimensions/minecraft").join(name).join(folder);
             if from.is_dir() && !to.exists() {
+                crate::symlinks::check_not_a_link(&from)?;
+                crate::symlinks::check_inside(root, &to)?;
                 if let Some(parent) = to.parent() {
                     fs::create_dir_all(parent)?;
                 }
@@ -200,13 +220,20 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     if !from.is_dir() {
         return Ok(());
     }
+    crate::symlinks::check_not_a_link(from)?;
+    crate::symlinks::check_not_a_link(to)?;
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
+        let kind = entry.file_type()?;
+        if kind.is_symlink() {
+            continue;
+        }
+        if kind.is_dir() {
             copy_tree(&entry.path(), &target)?;
         } else if !target.exists() {
+            crate::symlinks::check_not_a_link(&target)?;
             fs::copy(entry.path(), target)?;
         }
     }

@@ -53,7 +53,10 @@ pub mod world_random;
 
 use crate::block::RandomTickArgs;
 use crate::world::chunker::is_within_chebyshev_distance;
-use crate::{block::BlockEvent, entity::item::ItemEntity};
+use crate::{
+    block::{BlockEvent, BlockEventQueue},
+    entity::item::ItemEntity,
+};
 use crate::{
     block::{
         registry::BlockRegistry,
@@ -277,7 +280,7 @@ pub struct World {
     /// Block Behaviour
     pub block_registry: Arc<BlockRegistry>,
     pub server: Weak<Server>,
-    synced_block_event_queue: std::sync::Mutex<std::collections::VecDeque<BlockEvent>>,
+    synced_block_event_queue: std::sync::Mutex<BlockEventQueue>,
     /// A map of unsent block changes, keyed by block position.
     unsent_block_changes: std::sync::Mutex<HashMap<BlockPos, BlockStateId>>,
     /// Persisted vanilla POI storage for portal and villager lookups.
@@ -349,6 +352,35 @@ impl PartialEq for World {
 }
 
 impl Eq for World {}
+
+/// Removes `target` itself from `list`. An entry that only has the same uuid or name stays.
+fn take_entry<T>(list: &mut Vec<Arc<T>>, target: &Arc<T>) -> Option<Arc<T>> {
+    let pos = list.iter().position(|entry| Arc::ptr_eq(entry, target))?;
+    Some(list.remove(pos))
+}
+
+#[cfg(test)]
+mod take_entry_tests {
+    use std::sync::Arc;
+
+    use super::take_entry;
+
+    #[test]
+    fn the_given_object_is_removed_not_one_that_looks_the_same() {
+        let first = Arc::new(7u32);
+        let second = Arc::new(7u32);
+        let mut list = vec![first.clone(), second.clone()];
+        let removed = take_entry(&mut list, &second).unwrap();
+        assert!(Arc::ptr_eq(&removed, &second));
+        assert_eq!(list.len(), 1);
+        assert!(Arc::ptr_eq(&list[0], &first));
+
+        // an object that is not in the list removes nothing
+        let stranger = Arc::new(7u32);
+        assert!(take_entry(&mut list, &stranger).is_none());
+        assert_eq!(list.len(), 1);
+    }
+}
 
 impl World {
     /// Vanilla `ClientboundPlayerInfoUpdatePacket.createPlayerInitializing` sends every action (an absent chat
@@ -543,7 +575,7 @@ impl World {
             block_registry,
             sea_level,
             min_y: dimension_min_y,
-            synced_block_event_queue: std::sync::Mutex::new(std::collections::VecDeque::new()),
+            synced_block_event_queue: std::sync::Mutex::default(),
             unsent_block_changes: std::sync::Mutex::new(HashMap::new()),
             portal_poi: std::sync::Mutex::new(portal_poi),
             poi_chunk_receiver: std::sync::Mutex::new(poi_chunk_receiver),
@@ -1437,18 +1469,16 @@ impl World {
     }
 
     pub fn add_synced_block_event(&self, pos: BlockPos, r#type: u8, data: u8) {
-        let mut queue = self
-            .synced_block_event_queue
+        let block = self.get_block(&pos).id.as_u16();
+        self.synced_block_event_queue
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Vanilla keeps an ordered set: an identical pending event is ignored
-        if queue
-            .iter()
-            .any(|e| e.pos == pos && e.r#type == r#type && e.data == data)
-        {
-            return;
-        }
-        queue.push_back(BlockEvent { pos, r#type, data });
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(BlockEvent {
+                pos,
+                block,
+                r#type,
+                data,
+            });
     }
 
     pub fn flush_synced_block_events(self: &Arc<Self>) {
@@ -1460,10 +1490,13 @@ impl World {
                     .synced_block_event_queue
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                queue.pop_front()
+                queue.pop()
             };
             let Some(event) = event else { break };
             let block = self.get_block(&event.pos);
+            if block.id.as_u16() != event.block {
+                continue;
+            }
             if !self.block_registry.on_synced_block_event(
                 block,
                 self,
@@ -2404,9 +2437,11 @@ impl World {
         let t_players = std::time::Instant::now();
         // Vanilla handles all packets before any player ticks
         self.packet_phase.store(true, Ordering::Release);
-        players.par_iter().for_each(|player| {
+        // One player after another, like vanilla: packet handlers read and then write shared state
+        // (containers, blocks, entities) without further locking.
+        for player in players.iter() {
             player.process_inbound_packets();
-        });
+        }
         self.packet_phase.store(false, Ordering::Release);
         // Vanilla handles the packets (server tasks) before the level tick, so a block event a packet queued (note
         // block, chest lid, ...) runs in the same tick; here the packets run after it, so run the queue again now.
@@ -2447,6 +2482,9 @@ impl World {
         players.par_iter().for_each(|player| {
             player.tick(server);
         });
+        for player in players.iter() {
+            player.tick_block_breaking();
+        }
         // Vanilla `ServerPlayer.pushEntities`: one player after another, not while frozen
         if server.tick_rate_manager.runs_normally() {
             for player in players.iter() {
@@ -2647,16 +2685,9 @@ impl World {
                 .get(&be.get_position())
                 .map_or(u64::MAX, |order| *order)
         });
-        if block_entities.len() <= 8192 {
-            for be in &block_entities {
-                be.tick(self);
-            }
-        } else {
-            block_entities.par_chunks(16).for_each(|batch| {
-                for be in batch {
-                    be.tick(self);
-                }
-            });
+        // Never in parallel: hoppers and the like move items between block entities.
+        for be in &block_entities {
+            be.tick(self);
         }
         // Drained after all ticks, so changes (hopper -> chest) land in the same tick.
         self.flush_comparator_updates(&block_entities);
@@ -6922,13 +6953,7 @@ impl World {
 
         self.players.rcu(|current_list| {
             let mut new_list = (**current_list).clone();
-            // Find the player before we filter them out
-            let pos = new_list
-                .iter()
-                .position(|p| p.gameprofile.id == player.gameprofile.id);
-            if let Some(pos) = pos {
-                removed_player = Some(new_list.remove(pos));
-            }
+            removed_player = take_entry(&mut new_list, player);
             new_list
         });
         if let Some(ref player) = removed_player {
@@ -9152,6 +9177,11 @@ impl World {
                 .insert(*block_pos, custom_data.clone());
         }
         let entity = block_entity_from_nbt(&nbt)?;
+        // vanilla `BlockEntity.validateBlockState`: a saved block entity whose block is not there is not created
+        // (its saved tag stays with the chunk)
+        if u32::from(self.get_block_state(block_pos).block_entity_type) != entity.get_id() {
+            return None;
+        }
         self.note_block_entity_added(*block_pos);
         self.index_game_event_listener(&entity);
         self.block_entities

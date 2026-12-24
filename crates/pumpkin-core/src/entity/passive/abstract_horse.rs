@@ -42,7 +42,7 @@ use crate::entity::ai::goal::{
 };
 use crate::entity::ai::target_match::TargetMatch;
 use crate::entity::ai::target_predicate::TargetPredicate;
-use crate::entity::living::prevents_equipment_drop;
+use crate::entity::living::{LivingEntity, prevents_equipment_drop};
 use crate::entity::mob::Mob;
 use crate::entity::mob::equipment::EquipmentSlotContainer;
 use crate::entity::mob::equipment::equip_on_target;
@@ -817,11 +817,7 @@ pub trait AbstractHorse: Animal + AgeableMob {
                         return false;
                     };
                     mount.upgrade().is_some_and(|mount| {
-                        mount.get_entity().is_alive()
-                            && mount
-                                .get_mob()
-                                .and_then(|mob| mob.as_abstract_horse())
-                                .is_some_and(|horse| Arc::ptr_eq(&horse.inventory(), &inventory))
+                        mount_menu_still_valid(mount.as_ref(), &inventory)
                             && player.can_interact_with_entity(mount.as_ref(), 4.0)
                     })
                 }));
@@ -1163,6 +1159,18 @@ pub fn follow_mommy<H: AbstractHorse>(horse: &H) {
     }
 }
 
+/// Vanilla `AbstractMountInventoryMenu.stillValid`, without the reach check: the mount is alive
+/// (a dying one is not) and the menu shows its current inventory.
+fn mount_menu_still_valid(mount: &dyn EntityBase, inventory: &Arc<SimpleInventory>) -> bool {
+    mount
+        .get_living_entity()
+        .is_some_and(LivingEntity::is_alive)
+        && mount
+            .get_mob()
+            .and_then(|mob| mob.as_abstract_horse())
+            .is_some_and(|horse| Arc::ptr_eq(&horse.inventory(), inventory))
+}
+
 /// Only a living, tamed adult takes a saddle.
 pub fn can_use_slot<H: AbstractHorse>(horse: &H, slot: &EquipmentSlot) -> bool {
     *slot != EquipmentSlot::SADDLE
@@ -1455,4 +1463,31 @@ macro_rules! abstract_horse_mob_hooks {
             Some(data)
         }
     };
+}
+
+#[cfg(test)]
+mod mount_menu_tests {
+    use pumpkin_data::entity::EntityType;
+    use pumpkin_util::math::vector3::Vector3;
+
+    use super::mount_menu_still_valid;
+    use crate::entity::mob::Mob;
+    use crate::entity::{
+        Entity, EntityBase, ai::test_support::world, passive::donkey::DonkeyEntity,
+    };
+
+    #[tokio::test]
+    async fn menu_of_a_dying_mount_is_no_longer_valid() {
+        let folder = tempfile::tempdir().unwrap();
+        let donkey = DonkeyEntity::new(Entity::new(
+            world(&folder),
+            Vector3::new(0.0, 64.0, 0.0),
+            &EntityType::DONKEY,
+        ));
+        let inventory = donkey.as_abstract_horse().unwrap().inventory();
+
+        assert!(mount_menu_still_valid(donkey.as_ref(), &inventory));
+        donkey.get_living_entity().unwrap().health.store(0.0);
+        assert!(!mount_menu_still_valid(donkey.as_ref(), &inventory));
+    }
 }

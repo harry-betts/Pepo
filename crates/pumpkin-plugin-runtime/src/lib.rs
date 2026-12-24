@@ -1,11 +1,14 @@
 mod chain;
+mod epoch;
 mod executor;
 mod lifecycle;
 mod policy;
 mod spawn;
 
+pub use epoch::{EPOCH_TICK, epoch_ticks, watch_engine};
 pub use executor::{
-    LegacyGuestScope, LegacyStore, StoreDataMut, StoreExecutor, StoreFuture, StoreHandle, StoreMode,
+    GuestFailure, LegacyGuestScope, LegacyStore, StoreDataMut, StoreExecutor, StoreFuture,
+    StoreHandle, StoreMode,
 };
 pub use lifecycle::{DriverError, DriverJoin, DriverState};
 pub use policy::{LegacySyncReentry, StorePolicy};
@@ -41,8 +44,9 @@ mod tests {
     };
 
     use super::{
-        DriverError, DriverState, LegacyStore, LegacySyncReentry, MAX_SYNC_REENTRY_DEPTH,
-        RuntimeSpawner, SpawnError, SpawnFuture, StoreMode,
+        DriverError, DriverState, EPOCH_TICK, GuestFailure, LegacyStore, LegacySyncReentry,
+        MAX_SYNC_REENTRY_DEPTH, RuntimeSpawner, SpawnError, SpawnFuture, StoreMode, epoch_ticks,
+        watch_engine,
     };
 
     struct TestHostState;
@@ -1788,6 +1792,308 @@ mod tests {
     async fn terminal_failure_is_retained() {
         for mode in MODES {
             terminal_failure_scenario(mode).await;
+        }
+    }
+
+    /// A component exporting `spin`, which never returns, and `idle`, which returns at once.
+    fn spinning_component() -> Vec<u8> {
+        let mut module = Module::new();
+        let mut types = TypeSection::new();
+        types.ty().function([], []);
+        module.section(&types);
+
+        let mut functions = FunctionSection::new();
+        functions.function(0);
+        functions.function(0);
+        module.section(&functions);
+
+        let mut exports = ExportSection::new();
+        exports.export("spin", ExportKind::Func, 0);
+        exports.export("idle", ExportKind::Func, 1);
+        module.section(&exports);
+
+        let mut spin = Function::new([]);
+        spin.instruction(&Instruction::Loop(wasm_encoder::BlockType::Empty));
+        spin.instruction(&Instruction::Br(0));
+        spin.instruction(&Instruction::End);
+        spin.instruction(&Instruction::End);
+        let mut idle = Function::new([]);
+        idle.instruction(&Instruction::End);
+        let mut code = CodeSection::new();
+        code.function(&spin);
+        code.function(&idle);
+        module.section(&code);
+
+        let mut component = ComponentBuilder::default();
+        let (function_type, mut function) = component.type_function(Some("unit-type"));
+        function
+            .params([] as [(&str, PrimitiveValType); 0])
+            .result(None);
+        let module = component.core_module(Some("guest"), &module);
+        let instance = component.core_instantiate(
+            Some("guest-instance"),
+            module,
+            [] as [(&str, ModuleArg); 0],
+        );
+        for name in ["spin", "idle"] {
+            let core = component.core_alias_export(None, instance, name, ExportKind::Func);
+            let lifted = component.lift_func(Some(name), core, function_type, []);
+            component.export(name, ComponentExportKind::Func, lifted, None);
+        }
+        component.finish()
+    }
+
+    /// What became of a call to the guest's `spin` export on a Store with the given deadline.
+    struct SpinOutcome {
+        /// `None` when the call was still running after the test's own wait.
+        result: Option<wasmtime::Result<()>>,
+        reported: Option<GuestFailure>,
+        idle_after: Option<wasmtime::Result<()>>,
+    }
+
+    async fn call_spinning_guest(mode: StoreMode, deadline_ticks: Option<u64>) -> SpinOutcome {
+        let mut config = Config::new();
+        config.wasm_component_model(true);
+        if mode == StoreMode::Concurrent {
+            config.wasm_component_model_async(true);
+        }
+        config.concurrency_support(mode == StoreMode::Concurrent);
+        config.epoch_interruption(deadline_ticks.is_some());
+        let engine = Engine::new(&config).expect("test engine");
+        watch_engine(&engine).expect("watch engine");
+
+        let component = Component::new(&engine, spinning_component()).expect("test component");
+        let mut store = Store::new(&engine, TestHostState);
+        store.set_epoch_deadline(epoch_ticks(Duration::from_secs(60)));
+        let instance = Linker::<TestHostState>::new(&engine)
+            .instantiate_async(&mut store, &component)
+            .await
+            .expect("instantiate test component");
+        let spin = instance
+            .get_typed_func::<(), ()>(&mut store, "spin")
+            .expect("spin export");
+        let idle = instance
+            .get_typed_func::<(), ()>(&mut store, "idle")
+            .expect("idle export");
+
+        let spawner = Arc::new(TestSpawner {
+            runtime: tokio::runtime::Handle::current(),
+        });
+        let driver = LegacyStore::start_with_call_deadline(
+            store,
+            LegacySyncReentry::new(),
+            spawner,
+            mode,
+            deadline_ticks,
+        )
+        .await
+        .expect("start test Store driver");
+        let reported = Arc::new(Mutex::new(None));
+        let report = Arc::clone(&reported);
+        driver.on_guest_failure(move |failure| {
+            *report.lock().expect("report lock") = Some(failure.clone());
+        });
+
+        // The deadline belongs to each call: a Store left alone for longer than the deadline
+        // still takes a short call.
+        tokio::time::sleep(EPOCH_TICK * 20).await;
+        driver
+            .call_guest(move |mut guest| Box::pin(async move { guest.call(idle, ()).await }))
+            .await
+            .expect("a short call finishes within the deadline");
+
+        let result = timeout(
+            Duration::from_secs(5),
+            driver.call_guest(move |mut guest| Box::pin(async move { guest.call(spin, ()).await })),
+        )
+        .await
+        .ok();
+        let idle_after = if result.is_some() {
+            Some(
+                driver
+                    .call_guest(move |mut guest| {
+                        Box::pin(async move { guest.call(idle, ()).await })
+                    })
+                    .await,
+            )
+        } else {
+            None
+        };
+        let reported = reported.lock().expect("report lock").clone();
+        SpinOutcome {
+            result,
+            reported,
+            idle_after,
+        }
+    }
+
+    /// A component whose `run` export calls the imported `host` function and then runs a
+    /// short loop, so the guest executes code again after the host returned.
+    fn host_then_loop_component() -> Vec<u8> {
+        let mut module = Module::new();
+        let mut types = TypeSection::new();
+        types.ty().function([], []);
+        module.section(&types);
+
+        let mut imports = ImportSection::new();
+        imports.import("", "host", EntityType::Function(0));
+        module.section(&imports);
+
+        let mut functions = FunctionSection::new();
+        functions.function(0);
+        module.section(&functions);
+
+        let mut exports = ExportSection::new();
+        exports.export("run", ExportKind::Func, 1);
+        module.section(&exports);
+
+        let mut body = Function::new([(1, ValType::I32)]);
+        body.instruction(&Instruction::Call(0));
+        body.instruction(&Instruction::Loop(wasm_encoder::BlockType::Empty));
+        body.instruction(&Instruction::LocalGet(0));
+        body.instruction(&Instruction::I32Const(1));
+        body.instruction(&Instruction::I32Add);
+        body.instruction(&Instruction::LocalTee(0));
+        body.instruction(&Instruction::I32Const(1000));
+        body.instruction(&Instruction::I32LtS);
+        body.instruction(&Instruction::BrIf(0));
+        body.instruction(&Instruction::End);
+        body.instruction(&Instruction::End);
+        let mut code = CodeSection::new();
+        code.function(&body);
+        module.section(&code);
+
+        let mut component = ComponentBuilder::default();
+        let (function_type, mut function) = component.type_function(Some("run-type"));
+        function
+            .params([] as [(&str, PrimitiveValType); 0])
+            .result(None);
+        let imported = component.import("host", ComponentTypeRef::Func(function_type));
+        let lowered = component.lower_func(Some("host-lowered"), imported, []);
+        let module = component.core_module(Some("guest"), &module);
+        let host_instance = component
+            .core_instantiate_exports(Some("host-instance"), [("host", ExportKind::Func, lowered)]);
+        let guest_instance = component.core_instantiate(
+            Some("guest-instance"),
+            module,
+            [("", ModuleArg::Instance(host_instance))],
+        );
+        let run_core =
+            component.core_alias_export(Some("run-core"), guest_instance, "run", ExportKind::Func);
+        let run = component.lift_func(Some("run"), run_core, function_type, []);
+        component.export("run", ComponentExportKind::Func, run, None);
+        component.finish()
+    }
+
+    /// Calls a guest whose host import waits six times as long as the call deadline, either
+    /// through `pump_blocking` or in a way the Store is not told about.
+    async fn call_guest_with_slow_host(pumped: bool) -> wasmtime::Result<()> {
+        const DEADLINE_TICKS: u64 = 5;
+        let host_wait = EPOCH_TICK * 30;
+
+        let mut config = Config::new();
+        config.wasm_component_model(true);
+        config.concurrency_support(false);
+        config.epoch_interruption(true);
+        let engine = Engine::new(&config).expect("test engine");
+        watch_engine(&engine).expect("watch engine");
+        let component =
+            Component::new(&engine, host_then_loop_component()).expect("test component");
+
+        let driver_slot = Arc::new(OnceLock::<TestStore>::new());
+        let driver_for_host = Arc::clone(&driver_slot);
+        let mut linker = Linker::<TestHostState>::new(&engine);
+        linker
+            .root()
+            .func_wrap_async("host", move |mut store, ()| {
+                let driver = driver_for_host
+                    .get()
+                    .expect("store driver initialized")
+                    .clone();
+                Box::new(async move {
+                    if pumped {
+                        driver
+                            .pump_blocking(&mut store, move || std::thread::sleep(host_wait))
+                            .await?;
+                    } else {
+                        tokio::time::sleep(host_wait).await;
+                    }
+                    Ok(())
+                })
+            })
+            .expect("link host function");
+
+        let mut store = Store::new(&engine, TestHostState);
+        store.set_epoch_deadline(epoch_ticks(Duration::from_secs(60)));
+        let instance = linker
+            .instantiate_async(&mut store, &component)
+            .await
+            .expect("instantiate test component");
+        let run = instance
+            .get_typed_func::<(), ()>(&mut store, "run")
+            .expect("run export");
+        let spawner = Arc::new(TestSpawner {
+            runtime: tokio::runtime::Handle::current(),
+        });
+        let driver = TestStore(Arc::new(
+            LegacyStore::start_with_call_deadline(
+                store,
+                LegacySyncReentry::new(),
+                spawner,
+                StoreMode::Sequential,
+                Some(DEADLINE_TICKS),
+            )
+            .await
+            .expect("start test Store driver"),
+        ));
+        assert!(driver_slot.set(driver.clone()).is_ok());
+
+        timeout(
+            Duration::from_secs(10),
+            driver.call_guest(move |mut guest| Box::pin(async move { guest.call(run, ()).await })),
+        )
+        .await
+        .expect("guest call timed out")
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn host_work_a_guest_waits_for_does_not_use_up_its_call_time() {
+        call_guest_with_slow_host(true)
+            .await
+            .expect("time spent in pumped host work is not the guest's");
+        call_guest_with_slow_host(false)
+            .await
+            .expect_err("a wait the Store is not told about counts");
+    }
+
+    /// Runs `scenario` on its own runtime. The runtime is leaked when it ends, because a
+    /// guest that is still spinning would keep the runtime from shutting down.
+    fn run_detached<R>(scenario: impl Future<Output = R>) -> R {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        let output = runtime.block_on(scenario);
+        std::mem::forget(runtime);
+        output
+    }
+
+    #[test]
+    fn guest_call_past_its_deadline_fails_and_retires_the_store() {
+        for mode in MODES {
+            let outcome = run_detached(call_spinning_guest(mode, Some(5)));
+
+            outcome
+                .result
+                .unwrap_or_else(|| panic!("{mode:?}: the call was still running"))
+                .expect_err("a call past its deadline should fail");
+            let reported = outcome.reported.expect("the failure should be reported");
+            assert!(reported.timed_out, "{mode:?}: {}", reported.message);
+            assert!(
+                outcome.idle_after.expect("follow-up call ran").is_err(),
+                "{mode:?}: the Store should take no more guest calls"
+            );
         }
     }
 

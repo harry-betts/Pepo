@@ -37,7 +37,7 @@ class Server:
             self._write_only_features_pack(only_features)
             extra_props = dict(extra_props or {}, **{"initial-enabled-packs": "vanilla,file/parity_only_features"})
         (self.dir / "eula.txt").write_text("eula=true\n")
-        props = {"level-seed": str(seed), "online-mode": "false", "server-port": str(lab.free_port()),
+        props = {"level-seed": str(seed), "online-mode": "false", "server-ip": "127.0.0.1", "server-port": str(lab.free_port()),
                  "view-distance": "2", "simulation-distance": "2", "spawn-protection": "0", "max-tick-time": "-1",
                  "enable-jmx-monitoring": "false", "spawn-monsters": "false", "spawn-animals": "false",
                  "spawn-npcs": "false", "generate-structures": "true", "level-type": "minecraft:normal",

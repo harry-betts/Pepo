@@ -35,6 +35,42 @@ pub const USAGE_OR: &str = "|";
 pub const UNRESOLVED_REDIRECT: LiteralCommandErrorType =
     LiteralCommandErrorType::new("Could not resolve redirect to node");
 
+/// Thrown when a command has more nodes and redirects in a row than
+/// [`MAX_PARSE_DEPTH`] allows.
+pub const TOO_MANY_NESTED_NODES: LiteralCommandErrorType =
+    LiteralCommandErrorType::new("Command has too many parts");
+
+/// How many nodes and redirects a command may go through in a row.
+///
+/// Parsing calls itself once for each of them, so this bounds that depth. A chain of
+/// `execute` subcommands takes one level per word and one per subcommand.
+pub const MAX_PARSE_DEPTH: usize = 1024;
+
+/// Commands of at most this many levels are parsed on the calling thread. A
+/// level takes a few kilobytes of stack in an unoptimized build, so this
+/// keeps parsing within a few hundred kilobytes there.
+const INLINE_PARSE_DEPTH: usize = 64;
+
+/// The stack of the thread that parses commands deeper than
+/// [`INLINE_PARSE_DEPTH`]: several times what [`MAX_PARSE_DEPTH`] levels take
+/// in an unoptimized build. Only the part that is used is backed by memory.
+const DEEP_PARSE_STACK_BYTES: usize = 32 << 20;
+
+/// The depth limit of one parse, and whether it was reached.
+struct ParseDepth {
+    max: usize,
+    exceeded: std::cell::Cell<bool>,
+}
+
+impl ParseDepth {
+    const fn new(max: usize) -> Self {
+        Self {
+            max,
+            exceeded: std::cell::Cell::new(false),
+        }
+    }
+}
+
 /// Represents the result of parsing.
 pub struct ParsingResult<'a, S: CommandSource = DummySource> {
     pub context: CommandContextBuilder<'a, S>,
@@ -435,14 +471,45 @@ impl<S: CommandSource> CommandDispatcher<S> {
     }
 
     /// Parses a command owned by a [`StringReader`] with the provided source.
+    ///
+    /// Parsing calls itself for every node and redirect of the command.
+    /// Commands of ordinary length are parsed right here. A longer one is
+    /// parsed again on a thread whose stack has room for [`MAX_PARSE_DEPTH`]
+    /// levels, so the stack of the caller only ever holds
+    /// [`INLINE_PARSE_DEPTH`] of them. Past the limit the command fails to
+    /// parse with [`TOO_MANY_NESTED_NODES`].
     pub fn parse(&self, reader: &mut StringReader<'_>, source: &S) -> ParsingResult<'_, S> {
-        let context = CommandContextBuilder::new(
-            self,
-            Arc::new(source.clone()),
-            ROOT_NODE_ID,
-            reader.cursor(),
-        );
-        self.parse_nodes(ROOT_NODE_ID, reader, &context)
+        let source = Arc::new(source.clone());
+        let inline = ParseDepth::new(INLINE_PARSE_DEPTH);
+        let parsed = self.parse_to_depth(reader, &source, &inline);
+        if !inline.exceeded.get() {
+            return parsed;
+        }
+
+        let deep = std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .name("command-parser".to_string())
+                .stack_size(DEEP_PARSE_STACK_BYTES)
+                .spawn_scoped(scope, || {
+                    self.parse_to_depth(reader, &source, &ParseDepth::new(MAX_PARSE_DEPTH))
+                })
+                .ok()
+                .and_then(|thread| thread.join().ok())
+        });
+        // Without that thread, the first attempt stands: it failed with the
+        // error for a command that has too many parts.
+        deep.unwrap_or(parsed)
+    }
+
+    fn parse_to_depth<'a>(
+        &'a self,
+        reader: &mut StringReader<'_>,
+        source: &Arc<S>,
+        limit: &ParseDepth,
+    ) -> ParsingResult<'a, S> {
+        let context =
+            CommandContextBuilder::new(self, source.clone(), ROOT_NODE_ID, reader.cursor());
+        self.parse_nodes(ROOT_NODE_ID, reader, &context, 0, limit)
     }
 
     fn parse_nodes<'a>(
@@ -450,6 +517,8 @@ impl<S: CommandSource> CommandDispatcher<S> {
         node: NodeId,
         original_reader: &mut StringReader<'_>,
         context_so_far: &CommandContextBuilder<'a, S>,
+        depth: usize,
+        limit: &ParseDepth,
     ) -> ParsingResult<'a, S> {
         let source = context_so_far.source.clone();
         let mut errors: FxHashMap<NodeId, CommandSyntaxError> = FxHashMap::default();
@@ -458,6 +527,10 @@ impl<S: CommandSource> CommandDispatcher<S> {
 
         for child in self.tree.get_relevant_nodes(original_reader, node) {
             if !self.tree.can_use(child, &source) {
+                continue;
+            }
+            // a redirect to the root (`execute run`) must not reach a command that is turned off
+            if node == ROOT_NODE_ID && self.is_disabled(&self.tree[child].name()) {
                 continue;
             }
             let mut context = context_so_far.clone();
@@ -484,6 +557,14 @@ impl<S: CommandSource> CommandDispatcher<S> {
             context.with_command(child_node.command().clone());
             let redirect = self.tree[child].redirect();
             if reader.can_read_chars(if redirect.is_some() { 1 } else { 2 }) {
+                if depth + 1 >= limit.max {
+                    // What follows would be parsed one level too deep. This
+                    // branch fails, so nothing of the command is run.
+                    limit.exceeded.set(true);
+                    errors.insert(child, TOO_MANY_NESTED_NODES.create(&reader));
+                    reader.set_cursor(cursor);
+                    continue;
+                }
                 reader.skip();
                 if let Some(redirect) = redirect {
                     let Some(redirect) = self.tree.resolve(redirect) else {
@@ -493,7 +574,8 @@ impl<S: CommandSource> CommandDispatcher<S> {
                     };
                     let child_context =
                         CommandContextBuilder::new(self, source, redirect, reader.cursor());
-                    let parsed = self.parse_nodes(redirect, &mut reader, &child_context);
+                    let parsed =
+                        self.parse_nodes(redirect, &mut reader, &child_context, depth + 1, limit);
                     context.with_child(parsed.context);
                     return ParsingResult {
                         context,
@@ -501,7 +583,7 @@ impl<S: CommandSource> CommandDispatcher<S> {
                         reader: parsed.reader,
                     };
                 }
-                let parsed = self.parse_nodes(child, &mut reader, &context);
+                let parsed = self.parse_nodes(child, &mut reader, &context, depth + 1, limit);
                 potentials.push(parsed);
             } else {
                 potentials.push(ParsingResult {
@@ -584,7 +666,9 @@ impl<S: CommandSource> CommandDispatcher<S> {
         source.send_error(error.message);
 
         if let Some(context) = error.context {
-            let i = context.input.len().min(context.cursor);
+            // The cursor is a byte offset, so it is moved back to the start of
+            // the character it points into before the input is split there.
+            let i = context.input.floor_char_boundary(context.cursor);
 
             let mut error_text = TextComponent::empty()
                 .color(Color::Named(NamedColor::Gray))
@@ -592,11 +676,13 @@ impl<S: CommandSource> CommandDispatcher<S> {
                     command: format!("/{command}").into(),
                 });
 
-            if i > 10 {
+            // vanilla shows the ten characters before the cursor, with an
+            // ellipsis when there are more than ten.
+            let mut before = context.input[..i].char_indices().rev();
+            let start = before.nth(9).map_or(0, |(index, _)| index);
+            if start > 0 {
                 error_text = error_text.add_text("...");
             }
-
-            let start = i.saturating_sub(10);
 
             let command_snippet = &context.input[start..i];
             // vanilla appends the snippet only when it is not empty (no empty text element)
@@ -672,6 +758,9 @@ impl<S: CommandSource> CommandDispatcher<S> {
         let mut suggestions = Vec::with_capacity(children.len());
 
         for child in children {
+            if suggestion_parent == ROOT_NODE_ID && self.is_disabled(&self.tree[child].name()) {
+                continue;
+            }
             let builder = SuggestionsBuilder::new(truncated_input, start);
 
             match self.tree.classify_id(child) {
@@ -1078,6 +1167,32 @@ mod test {
     }
 
     #[test]
+    fn disabled_command_cannot_be_reached_through_a_redirect_to_the_root() {
+        let mut dispatcher = CommandDispatcher::new();
+        let executor: fn(&CommandContext) -> CommandExecutorResult = |_| Ok(1);
+        dispatcher
+            .register(CommandArgumentBuilder::new("simple", "A simple command").executes(executor));
+        dispatcher.register(CommandArgumentBuilder::new("wrap", "Runs a command").then(
+            crate::argument_builder::literal("run").redirect(crate::node::Redirection::Root),
+        ));
+        let source = DummySource::dummy();
+        assert_eq!(dispatcher.execute_input("wrap run simple", &source), Ok(1));
+
+        dispatcher.disable_command("simple");
+        assert!(
+            dispatcher
+                .execute_input("wrap run simple", &source)
+                .is_err()
+        );
+        assert!(
+            dispatcher
+                .suggest_with_range("wrap run sim", &source)
+                .suggestions
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn plugin_commands_follow_unload_and_reload_lifecycle() {
         let mut dispatcher = CommandDispatcher::new();
         let executor: fn(&CommandContext) -> CommandExecutorResult = |_| Ok(1);
@@ -1338,6 +1453,68 @@ mod test {
     }
 
     #[test]
+    fn error_snippet_is_cut_at_character_boundaries() {
+        use crate::errors::command_syntax_error::{CommandSyntaxError, CommandSyntaxErrorContext};
+        use crate::node::dispatcher::UNRESOLVED_REDIRECT;
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone, Default)]
+        struct RecordingSource(Arc<Mutex<Vec<TextComponent>>>);
+
+        impl CommandSource for RecordingSource {
+            fn send_message(&self, _message: TextComponent) {}
+
+            fn send_error(&self, error: TextComponent) {
+                self.0.lock().unwrap().push(error);
+            }
+        }
+
+        fn snippet(input: &str, cursor: usize) -> String {
+            let source = RecordingSource::default();
+            let error = CommandSyntaxError {
+                error_type: &UNRESOLVED_REDIRECT,
+                message: TextComponent::text("m"),
+                context: Some(CommandSyntaxErrorContext {
+                    input: input.to_string(),
+                    cursor,
+                }),
+            };
+            CommandDispatcher::<RecordingSource>::send_error_to_source(&source, error, input);
+            let sent = source.0.lock().unwrap();
+            assert_eq!(sent.len(), 2);
+            sent[1].clone().get_text()
+        }
+
+        let here = "<--[HERE]";
+
+        // The cursor is 10 bytes after the middle of a three-byte character.
+        let input = "me \u{20ac}\u{20ac}\u{20ac}\u{20ac} @x";
+        assert_eq!(input.len(), 18);
+        assert_eq!(
+            snippet(input, 17),
+            format!("me \u{20ac}\u{20ac}\u{20ac}\u{20ac} @x{here}")
+        );
+        // Ten characters are kept, however many bytes each one takes.
+        let wide = "\u{20ac}".repeat(12);
+        assert_eq!(
+            snippet(&wide, wide.len()),
+            format!("...{}{here}", "\u{20ac}".repeat(10))
+        );
+        assert_eq!(
+            snippet(&wide[..30], 30),
+            format!("{}{here}", "\u{20ac}".repeat(10))
+        );
+        // A cursor inside a character moves back to the start of it.
+        assert_eq!(snippet("ab\u{20ac}cd", 3), format!("ab\u{20ac}cd{here}"));
+        // ASCII input is unchanged: ten bytes before the cursor, then the rest.
+        assert_eq!(
+            snippet("0123456789abcdef", 12),
+            format!("...23456789abcdef{here}")
+        );
+        assert_eq!(snippet("abc", 99), format!("abc{here}"));
+    }
+
+    #[test]
     fn double_slash_command_execution() {
         let mut dispatcher = CommandDispatcher::new();
         let executor: fn(&CommandContext) -> CommandExecutorResult = |_| Ok(42);
@@ -1351,5 +1528,131 @@ mod test {
         assert_eq!(dispatcher.execute_input("//set", &source), Ok(42));
         // Execution via /set alias (as sent by Java client for //set)
         assert_eq!(dispatcher.execute_input("/set", &source), Ok(42));
+    }
+
+    /// A dispatcher with `recurse <n> <n> ...`, one redirect per number, and
+    /// `chain as <n> as <n> ... run`, one node and one redirect per pair as in
+    /// `execute`. `runs` counts how often either was executed.
+    fn redirecting_dispatcher(runs: &'static std::sync::atomic::AtomicUsize) -> CommandDispatcher {
+        struct Executor(&'static std::sync::atomic::AtomicUsize);
+        impl CommandExecutor for Executor {
+            fn execute(&self, _context: &CommandContext) -> CommandExecutorResult {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(1)
+            }
+        }
+
+        let mut dispatcher = CommandDispatcher::new();
+
+        let mut builder = CommandArgumentBuilder::new("recurse", "").executes(Executor(runs));
+        let id = builder.id();
+        builder = builder.then(
+            RequiredArgumentBuilder::new("value", IntegerArgumentType::any())
+                .executes(Executor(runs))
+                .redirect(id),
+        );
+        dispatcher.register(builder);
+
+        let mut builder = CommandArgumentBuilder::new("chain", "");
+        let id = builder.id();
+        builder = builder
+            .then(LiteralArgumentBuilder::new("as").then(
+                RequiredArgumentBuilder::new("value", IntegerArgumentType::any()).redirect(id),
+            ))
+            .then(LiteralArgumentBuilder::new("run").executes(Executor(runs)));
+        dispatcher.register(builder);
+
+        dispatcher
+    }
+
+    /// Runs `test` on a thread with a stack of `stack_bytes`.
+    fn on_stack_of<T: Send>(stack_bytes: usize, test: impl FnOnce() -> T + Send) -> T {
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(stack_bytes)
+                .spawn_scoped(scope, test)
+                .unwrap()
+                .join()
+                .unwrap()
+        })
+    }
+
+    #[test]
+    fn long_chains_up_to_the_depth_limit_run() {
+        use crate::node::dispatcher::{INLINE_PARSE_DEPTH, MAX_PARSE_DEPTH};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let dispatcher = redirecting_dispatcher(&RUNS);
+        let source = DummySource::dummy();
+
+        // A quarter of the stack of the worker threads that parse commands.
+        on_stack_of(512 << 10, || {
+            let mut expected_runs = 0;
+            // `recurse` and every number but the last one add a level.
+            for numbers in [
+                1,
+                INLINE_PARSE_DEPTH - 2,
+                INLINE_PARSE_DEPTH - 1,
+                INLINE_PARSE_DEPTH,
+                MAX_PARSE_DEPTH - 1,
+            ] {
+                let input = format!("recurse{}", " 1".repeat(numbers));
+                assert_eq!(
+                    dispatcher.execute_input(&input, &source),
+                    Ok(1),
+                    "{numbers}"
+                );
+                expected_runs += 1;
+                assert_eq!(RUNS.load(Ordering::SeqCst), expected_runs);
+                let _ = dispatcher.suggest(&input, &source);
+            }
+            // `chain`, `as`, the number and `run` add a level each, except the last.
+            for pairs in [
+                1,
+                (INLINE_PARSE_DEPTH - 2) / 2,
+                (INLINE_PARSE_DEPTH - 1) / 2 + 1,
+                (MAX_PARSE_DEPTH - 2) / 2,
+            ] {
+                let input = format!("chain{} run", " as 1".repeat(pairs));
+                assert_eq!(dispatcher.execute_input(&input, &source), Ok(1), "{pairs}");
+                expected_runs += 1;
+                assert_eq!(RUNS.load(Ordering::SeqCst), expected_runs);
+                let _ = dispatcher.suggest(&input, &source);
+            }
+        });
+    }
+
+    #[test]
+    fn chains_past_the_depth_limit_fail_without_running() {
+        use crate::node::dispatcher::{MAX_PARSE_DEPTH, TOO_MANY_NESTED_NODES};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let dispatcher = redirecting_dispatcher(&RUNS);
+        let source = DummySource::dummy();
+
+        on_stack_of(512 << 10, || {
+            // The last entry is as long as the longest command a client can send.
+            for numbers in [MAX_PARSE_DEPTH, MAX_PARSE_DEPTH + 1, 16380] {
+                let input = format!("recurse{}", " 1".repeat(numbers));
+                let error = dispatcher
+                    .execute_input(&input, &source)
+                    .expect_err("too many parts");
+                assert!(error.is(&TOO_MANY_NESTED_NODES), "{numbers}: {error:?}");
+                assert!(dispatcher.validate_input(&input, &source).is_err());
+                let _ = dispatcher.suggest(&input, &source);
+                dispatcher.handle_command(&source, &input);
+            }
+            for pairs in [(MAX_PARSE_DEPTH - 2) / 2 + 1, 6550] {
+                let input = format!("chain{} run", " as 1".repeat(pairs));
+                let error = dispatcher
+                    .execute_input(&input, &source)
+                    .expect_err("too many parts");
+                assert!(error.is(&TOO_MANY_NESTED_NODES), "{pairs}: {error:?}");
+                let _ = dispatcher.suggest(&input, &source);
+            }
+            assert_eq!(RUNS.load(Ordering::SeqCst), 0);
+        });
     }
 }

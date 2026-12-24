@@ -23,6 +23,10 @@ pub enum BungeeCordError {
     MissingToken,
     #[error("Invalid BungeeGuard token")]
     InvalidToken,
+    #[error("This server does not accept forwarded logins from this address")]
+    UntrustedProxy,
+    #[error("BungeeCord forwarding is not set up on this server")]
+    NotConfigured,
 }
 
 /// Attempts to login a player via `BungeeCord`.
@@ -41,14 +45,29 @@ pub enum BungeeCordError {
 /// mismatched token rejects the connection. This also blocks players
 /// connecting directly to this server, bypassing the proxy.
 ///
+/// If `trusted_proxies` is not empty, `peer` (the address the connection really comes from) must
+/// be in it. With neither a secret nor trusted proxies nothing tells a proxy from a player, and
+/// every login is refused.
+///
 /// If any of the optional data is missing, the function will attempt to
 /// determine the player's information locally.
 pub fn bungeecord_login(
+    peer: IpAddr,
     client_address: &SocketAddr,
     server_address: &str,
     name: String,
     secret: &str,
+    trusted_proxies: &[String],
 ) -> Result<(IpAddr, GameProfile), BungeeCordError> {
+    if secret.is_empty() && trusted_proxies.is_empty() {
+        return Err(BungeeCordError::NotConfigured);
+    }
+    if !trusted_proxies.is_empty()
+        && !pumpkin_config::networking::proxy::is_trusted_proxy(trusted_proxies, peer)
+    {
+        return Err(BungeeCordError::UntrustedProxy);
+    }
+
     let mut parts = server_address.split('\0');
 
     // Skip the first part (the actual server address/host)
@@ -162,11 +181,15 @@ mod tests {
             .expect("a handshake sent by BungeeCord should be readable");
 
         let client_address = SocketAddr::from(([10, 0, 0, 1], 51234));
+        // longer than a plain host name may be
+        assert!(handshake.server_address.chars().count() > 1024);
         let (ip, profile) = bungeecord_login(
+            PROXY,
             &client_address,
             &handshake.server_address,
             "Steve".to_string(),
             "",
+            &["10.0.0.1".to_string()],
         )
         .expect("the forwarded address should produce a game profile");
 
@@ -194,6 +217,9 @@ mod tests {
         "192.0.2.10\0",
         "d8f4a1e0-0f1b-4c3a-9f2e-1a2b3c4d5e6f"
     );
+
+    /// The address the proxy connects from.
+    const PROXY: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(10, 0, 0, 1));
 
     fn client_address() -> SocketAddr {
         SocketAddr::from(([10, 0, 0, 1], 51234))
@@ -223,9 +249,15 @@ mod tests {
         );
         let address = forwarded_address(&properties);
 
-        let (ip, profile) =
-            bungeecord_login(&client_address(), &address, "Steve".to_string(), SECRET)
-                .expect("a matching token should be accepted");
+        let (ip, profile) = bungeecord_login(
+            PROXY,
+            &client_address(),
+            &address,
+            "Steve".to_string(),
+            SECRET,
+            &[],
+        )
+        .expect("a matching token should be accepted");
 
         assert_eq!(ip, IpAddr::from([192, 0, 2, 10]));
 
@@ -240,7 +272,14 @@ mod tests {
         let address =
             forwarded_address(r#"[{"name":"textures","value":"skin","signature":"sig"}]"#);
 
-        let result = bungeecord_login(&client_address(), &address, "Steve".to_string(), SECRET);
+        let result = bungeecord_login(
+            PROXY,
+            &client_address(),
+            &address,
+            "Steve".to_string(),
+            SECRET,
+            &[],
+        );
 
         assert!(matches!(result, Err(BungeeCordError::MissingToken)));
     }
@@ -249,7 +288,14 @@ mod tests {
     fn rejects_mismatched_bungeeguard_token() {
         let address = forwarded_address(&properties_array(&[&token_property("wrong-token")]));
 
-        let result = bungeecord_login(&client_address(), &address, "Steve".to_string(), SECRET);
+        let result = bungeecord_login(
+            PROXY,
+            &client_address(),
+            &address,
+            "Steve".to_string(),
+            SECRET,
+            &[],
+        );
 
         assert!(matches!(result, Err(BungeeCordError::InvalidToken)));
     }
@@ -259,7 +305,14 @@ mod tests {
         let properties = properties_array(&[&token_property(SECRET), &token_property(SECRET)]);
         let address = forwarded_address(&properties);
 
-        let result = bungeecord_login(&client_address(), &address, "Steve".to_string(), SECRET);
+        let result = bungeecord_login(
+            PROXY,
+            &client_address(),
+            &address,
+            "Steve".to_string(),
+            SECRET,
+            &[],
+        );
 
         assert!(matches!(result, Err(BungeeCordError::InvalidToken)));
     }
@@ -267,24 +320,84 @@ mod tests {
     #[test]
     fn rejects_direct_connection_when_secret_is_configured() {
         let result = bungeecord_login(
+            PROXY,
             &client_address(),
             "mc.example.com",
             "Steve".to_string(),
             SECRET,
+            &[],
         );
 
         assert!(matches!(result, Err(BungeeCordError::MissingToken)));
     }
 
     #[test]
-    fn ignores_token_when_no_secret_is_configured() {
+    fn forwarded_identity_without_secret_or_trusted_proxy_is_refused() {
+        let address = "mc.example.com\u{0}203.0.113.9\u{0}069a79f444e94726a5befca90e38aaf5";
+        let result = bungeecord_login(
+            PROXY,
+            &client_address(),
+            address,
+            "Notch".to_string(),
+            "",
+            &[],
+        );
+        assert!(matches!(result, Err(BungeeCordError::NotConfigured)));
+    }
+
+    #[test]
+    fn forwarded_identity_is_taken_only_from_a_trusted_proxy() {
+        let address = "mc.example.com\u{0}203.0.113.9\u{0}069a79f444e94726a5befca90e38aaf5";
+        let trusted = ["10.0.0.0/24".to_string()];
+        let login = |peer: IpAddr, secret: &str| {
+            bungeecord_login(
+                peer,
+                &client_address(),
+                address,
+                "Notch".to_string(),
+                secret,
+                &trusted,
+            )
+        };
+
+        let (ip, profile) = login(PROXY, "").expect("the proxy is trusted");
+        assert_eq!(ip, "203.0.113.9".parse::<IpAddr>().unwrap());
+        assert_eq!(
+            profile.id,
+            "069a79f4-44e9-4726-a5be-fca90e38aaf5"
+                .parse::<uuid::Uuid>()
+                .unwrap()
+        );
+
+        let outsider: IpAddr = "203.0.113.50".parse().unwrap();
+        assert!(matches!(
+            login(outsider, ""),
+            Err(BungeeCordError::UntrustedProxy)
+        ));
+        // a listed proxy still has to present the token when a secret is set
+        assert!(matches!(
+            login(PROXY, SECRET),
+            Err(BungeeCordError::MissingToken)
+        ));
+        assert!(matches!(
+            login(outsider, SECRET),
+            Err(BungeeCordError::UntrustedProxy)
+        ));
+    }
+
+    #[test]
+    fn the_token_is_not_checked_when_only_trusted_proxies_are_configured() {
         let address = forwarded_address(&properties_array(&[&token_property(SECRET)]));
 
-        let result = bungeecord_login(&client_address(), &address, "Steve".to_string(), "");
-
-        assert!(
-            result.is_ok(),
-            "an unconfigured secret must not reject logins"
+        let result = bungeecord_login(
+            PROXY,
+            &client_address(),
+            &address,
+            "Steve".to_string(),
+            "",
+            &["10.0.0.1".to_string()],
         );
+
+        assert!(result.is_ok());
     }
 }

@@ -200,9 +200,25 @@ async fn main() {
         }
     });
 
-    let plugin_loaders: Vec<Arc<dyn PluginLoader>> = vec![Arc::new(WasmPluginLoader::new(
-        config.advanced.plugins.verify_signatures,
-    ))];
+    let plugin_loaders: Vec<Arc<dyn PluginLoader>> = vec![Arc::new(
+        WasmPluginLoader::new(
+            config.advanced.plugins.verify_signatures,
+            config.advanced.plugins.trusted_keys.clone(),
+        )
+        .with_max_call_time(std::time::Duration::from_millis(
+            config.advanced.plugins.max_call_time_ms,
+        ))
+        .with_start_up_memory_mb(
+            config
+                .advanced
+                .plugins
+                .overrides
+                .values()
+                .filter_map(|plugin| plugin.max_memory_mb)
+                .chain(config.advanced.plugins.max_memory_mb)
+                .max(),
+        ),
+    )];
 
     let pumpkin_server = PumpkinServer::new(
         config.basic,

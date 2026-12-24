@@ -56,9 +56,13 @@ fn is_disallowed_in_peaceful(entity_type: &EntityType, world: &World) -> bool {
 /// operator may set. None of them has a spawn egg today, but a datapack-authored loot table
 /// can still hand out an item with this component, so the gate is checked here too.
 fn only_op_can_set_nbt(entity_type: &EntityType) -> bool {
-    std::ptr::eq(entity_type, &EntityType::FALLING_BLOCK)
-        || std::ptr::eq(entity_type, &EntityType::COMMAND_BLOCK_MINECART)
-        || std::ptr::eq(entity_type, &EntityType::SPAWNER_MINECART)
+    // by id: each use of the constants is a separate value with its own address
+    [
+        EntityType::FALLING_BLOCK.id,
+        EntityType::COMMAND_BLOCK_MINECART.id,
+        EntityType::SPAWNER_MINECART.id,
+    ]
+    .contains(&entity_type.id)
 }
 
 /// Permission node for op-only `entity_data`, so permission plugins can grant or deny it.

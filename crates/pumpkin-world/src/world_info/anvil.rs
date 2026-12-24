@@ -496,11 +496,13 @@ impl WorldInfoWriter for AnvilLevelInfo {
         level_data_to_nbt(&level_data, &mut data_comp);
         root.put_compound(LEVEL_DATA_TAG, data_comp);
 
-        write_gzip_compound_tag(root, File::create(&path_new)?)
+        // none of the three names may be a link out of the world
+        crate::symlinks::check_inside(level_folder, &path)?;
+        write_gzip_compound_tag(root, crate::symlinks::create_file(level_folder, &path_new)?)
             .map_err(|e| WorldInfoError::SerializationError(e.to_string()))?;
 
         if path.exists() {
-            fs::copy(&path, &path_old)?;
+            crate::symlinks::copy_file(level_folder, &path, &path_old)?;
         }
         fs::rename(&path_new, &path)?;
 
@@ -1198,5 +1200,82 @@ mod test {
         let loaded_wt = crate::world_info::data_files::read_wandering_trader(temp_dir.path());
         assert_eq!(loaded_wt.spawn_delay, 24000);
         assert_eq!(loaded_wt.spawn_chance, 25);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn level_dat_is_not_written_through_links() {
+        let temp_dir = TempDir::new().unwrap();
+        let outside = temp_dir.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("file"), b"host file").unwrap();
+
+        // the backup name and the data folder point out of the world
+        let world = temp_dir.path().join("world");
+        AnvilLevelInfo
+            .write_world_info(&LevelData::default(Seed(42)), &world)
+            .unwrap();
+        fs::remove_file(world.join(crate::world_info::anvil::LEVEL_DAT_BACKUP_FILE_NAME)).ok();
+        std::os::unix::fs::symlink(
+            "../outside/file",
+            world.join(crate::world_info::anvil::LEVEL_DAT_BACKUP_FILE_NAME),
+        )
+        .unwrap();
+        fs::remove_dir_all(world.join("data")).unwrap();
+        std::os::unix::fs::symlink("../outside", world.join("data")).unwrap();
+
+        let _ = AnvilLevelInfo.write_world_info(&LevelData::default(Seed(42)), &world);
+        assert_eq!(fs::read(outside.join("file")).unwrap(), b"host file");
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn damaged_level_dat_is_an_error_or_level_data() {
+        use std::io::Write;
+
+        let temp_dir = TempDir::new().unwrap();
+        AnvilLevelInfo
+            .write_world_info(&LevelData::default(Seed(42)), temp_dir.path())
+            .unwrap();
+        let path = temp_dir.path().join(LEVEL_DAT_FILE_NAME);
+        let file = fs::read(&path).unwrap();
+        let nbt = pumpkin_nbt::Nbt::new(String::new(), read_level_dat(temp_dir.path())).write();
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        let mut next = move |limit: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % limit as u64) as usize
+        };
+        let mut copies: Vec<Vec<u8>> = (0..file.len()).map(|len| file[..len].to_vec()).collect();
+        for round in 0..3000 {
+            // damage to the file itself, and to the data inside an intact gzip stream
+            let inside = round % 4 != 0;
+            let mut copy = if inside { nbt.to_vec() } else { file.clone() };
+            for _ in 0..=next(3) {
+                let at = next(copy.len());
+                copy[at] ^= 1 << next(8);
+            }
+            if inside {
+                if round % 5 == 0 {
+                    copy.truncate(next(copy.len()));
+                }
+                let mut encoder =
+                    flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                encoder.write_all(&copy).unwrap();
+                copy = encoder.finish().unwrap();
+            }
+            copies.push(copy);
+        }
+        for copy in copies {
+            fs::write(&path, &copy).unwrap();
+            if let Ok(data) = AnvilLevelInfo.read_world_info(temp_dir.path()) {
+                // what loads can be written again
+                let again = TempDir::new().unwrap();
+                AnvilLevelInfo
+                    .write_world_info(&data, again.path())
+                    .unwrap();
+            }
+        }
     }
 }

@@ -16,6 +16,12 @@ pub struct PacketLimiterConfig {
     /// Kick message when a client exceeds the packet rate limit.
     #[serde(alias = "kick-message")]
     pub kick_message: String,
+    /// How many bytes of received packets may wait for the next server tick, per player. A player
+    /// over it is disconnected. The default of 16 MiB leaves room for one packet of the largest
+    /// size the protocol allows (8 MiB) on top of ordinary play; a vanilla client stays far below
+    /// it. `0` turns the limit off. Applies even when `enabled` is `false`.
+    #[serde(alias = "max-queued-bytes")]
+    pub max_queued_bytes: usize,
 }
 
 impl Default for PacketLimiterConfig {
@@ -25,6 +31,7 @@ impl Default for PacketLimiterConfig {
             max_packet_rate: 500.0,
             burst_capacity: 500.0,
             kick_message: "Kicked for spamming packets".to_string(),
+            max_queued_bytes: 16 * 1024 * 1024,
         }
     }
 }

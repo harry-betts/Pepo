@@ -3,6 +3,7 @@ use std::io::{Error, ErrorKind, Read};
 use pumpkin_macros::packet;
 use pumpkin_util::math::{position::BlockPos, vector2::Vector2, vector3::Vector3};
 
+use super::inventory_transaction::collection_length;
 use super::player_action::PlayerActionType;
 use crate::{
     codec::{
@@ -10,6 +11,9 @@ use crate::{
     },
     serial::PacketRead,
 };
+
+/// Block actions of one input packet. The client sends one packet a tick with a few of them.
+pub const MAX_BLOCK_ACTIONS: usize = 32;
 
 /// Sent by the client every tick to transmit player movement, view orientation, and input state under server authoritative movement.
 #[derive(Debug)]
@@ -115,13 +119,13 @@ impl PacketRead for SPlayerAuthInput {
         // 3. Block Actions
         let block_actions = if bool::read(reader)? {
             let count = VarUInt::read(reader)?.0 as usize;
-            if count > 1024 {
+            if count > MAX_BLOCK_ACTIONS {
                 return Err(Error::new(
                     ErrorKind::InvalidData,
                     "block_actions count exceeds limit",
                 ));
             }
-            let mut actions = Vec::with_capacity(count.min(64));
+            let mut actions = Vec::with_capacity(count);
             for _ in 0..count {
                 actions.push(PlayerBlockAction::read(reader)?);
             }
@@ -182,14 +186,8 @@ impl PacketRead for PlayerInventoryAction {
         let legacy_request_id = VarInt::read(buf)?;
         let mut legacy_slots = Vec::new();
         if bool::read(buf)? && legacy_request_id.0 < -1 && (legacy_request_id.0 & 1) == 0 {
-            let slots_len = VarUInt::read(buf)?.0 as usize;
-            if slots_len > 1024 {
-                return Err(Error::new(
-                    ErrorKind::InvalidData,
-                    "slots_len exceeds limit",
-                ));
-            }
-            legacy_slots.reserve(slots_len.min(64));
+            let slots_len = collection_length(buf, "legacy item slot groups")?;
+            legacy_slots.reserve(slots_len);
             for _ in 0..slots_len {
                 legacy_slots.push(
                     crate::bedrock::server::inventory_transaction::LegacySetItemSlot::read(buf)?,
@@ -197,14 +195,8 @@ impl PacketRead for PlayerInventoryAction {
             }
         }
         let mut actions = Vec::new();
-        let actions_len = VarUInt::read(buf)?.0 as usize;
-        if actions_len > 1024 {
-            return Err(Error::new(
-                ErrorKind::InvalidData,
-                "actions_len exceeds limit",
-            ));
-        }
-        actions.reserve(actions_len.min(64));
+        let actions_len = collection_length(buf, "inventory actions")?;
+        actions.reserve(actions_len);
         for _ in 0..actions_len {
             actions
                 .push(crate::bedrock::server::inventory_transaction::InventoryAction::read(buf)?);
@@ -412,6 +404,32 @@ mod tests {
         assert!(packet.input_data.get(48usize));
         assert!(packet.input_data.get(65usize));
         assert_eq!(packet.interaction_model, VarInt(-1));
+    }
+
+    #[test]
+    fn block_action_count_is_limited() {
+        let mut bytes = auth_input_prefix();
+        VarUInt(0).write(&mut bytes).unwrap();
+        VarUInt(0).write(&mut bytes).unwrap();
+        VarUInt(0).write(&mut bytes).unwrap();
+        VarInt(0).write(&mut bytes).unwrap();
+        0.0f32.write(&mut bytes).unwrap();
+        0.0f32.write(&mut bytes).unwrap();
+        VarULong(0).write(&mut bytes).unwrap();
+        for _ in 0..3 {
+            0.0f32.write(&mut bytes).unwrap();
+        }
+        // No item interaction, no item stack request, then the block actions
+        false.write(&mut bytes).unwrap();
+        false.write(&mut bytes).unwrap();
+        true.write(&mut bytes).unwrap();
+        VarUInt(MAX_BLOCK_ACTIONS as u32 + 1)
+            .write(&mut bytes)
+            .unwrap();
+        bytes.resize(bytes.len() + 4096, 0);
+
+        let error = SPlayerAuthInput::read(&mut bytes.as_slice()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
     }
 
     #[test]

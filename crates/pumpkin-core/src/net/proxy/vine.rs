@@ -188,8 +188,8 @@ pub fn receive_vine_plugin_response(
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs();
-        let drift = (now as i64) - (timestamp as i64);
-        if drift.abs() > MAX_TIMESTAMP_DRIFT_SECS {
+        let drift = i64::try_from(now.abs_diff(timestamp)).unwrap_or(i64::MAX);
+        if drift > MAX_TIMESTAMP_DRIFT_SECS {
             return Err(VineError::TimestampExpired(drift, MAX_TIMESTAMP_DRIFT_SECS));
         }
 

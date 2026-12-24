@@ -248,7 +248,9 @@ impl PlayerInventory {
             *self_stack = stack.copy_with_count(0);
         }
 
-        let count_left = self_stack.get_max_stack_size() - self_stack.item_count;
+        let count_left = self_stack
+            .get_max_stack_size()
+            .saturating_sub(self_stack.item_count);
         let count_min = stack_count.min(count_left);
 
         if count_min != 0 {
@@ -480,13 +482,25 @@ impl PlayerInventory {
                 break;
             }
 
-            let items_fit =
-                stack.get_max_stack_size() - self.get_stack(room_for_stack as usize).item_count;
-            if self.insert_stack(room_for_stack, &mut stack.split(items_fit)) && notify_client {
+            let items_fit = stack
+                .get_max_stack_size()
+                .saturating_sub(self.get_stack(room_for_stack as usize).item_count);
+            let mut part = stack.split(items_fit);
+            let offered = part.item_count;
+            let inserted = self.insert_stack(room_for_stack, &mut part);
+            let moved = offered.saturating_sub(part.item_count);
+            // what the slot did not take stays with the stack
+            stack.increment(part.item_count);
+            if inserted && notify_client {
                 player.enqueue_slot_set_packet(&CSetPlayerInventory::new(
                     i32::from(room_for_stack).into(),
                     &self.get_stack(room_for_stack as usize).into(),
                 ));
+            }
+            if moved == 0 {
+                // the chosen slot takes nothing of this stack, and neither would the next round
+                player.drop_item(stack, false);
+                break;
             }
         }
     }
@@ -650,10 +664,157 @@ impl PlayerInventory {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::build_equipment_slots;
+    use pumpkin_data::data_component::DataComponent;
+    use pumpkin_data::data_component_impl::{DataComponentImpl as _, MaxStackSizeImpl};
     use pumpkin_data::item::Item;
+    use pumpkin_data::screen::WindowType;
+    use pumpkin_data::sound::Sound;
+    use pumpkin_data::statistic::StatisticCategory;
+    use pumpkin_protocol::java::client::play::{
+        CSetContainerContent, CSetContainerProperty, CSetContainerSlot, CSetCursorItem,
+        CSetSelectedSlot,
+    };
+
+    /// A player that only has an inventory and remembers what it dropped.
+    pub struct RecordingPlayer {
+        pub inventory: Arc<PlayerInventory>,
+        pub dropped: Mutex<Vec<ItemStack>>,
+    }
+
+    impl RecordingPlayer {
+        pub fn new() -> Self {
+            Self {
+                inventory: Arc::new(create_test_inventory()),
+                dropped: Mutex::new(Vec::new()),
+            }
+        }
+
+        /// How many of `item` the player holds in its inventory or has dropped.
+        pub fn count(&self, item: &Item) -> u32 {
+            let held: u32 = (0..self.inventory.size())
+                .map(|slot| self.inventory.get_stack(slot))
+                .filter(|stack| stack.item.id == item.id)
+                .map(|stack| u32::from(stack.item_count))
+                .sum();
+            let dropped: u32 = self
+                .dropped
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|stack| stack.item.id == item.id)
+                .map(|stack| u32::from(stack.item_count))
+                .sum();
+            held + dropped
+        }
+    }
+
+    impl InventoryPlayer for RecordingPlayer {
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+        fn drop_item(&self, item: ItemStack, _retain_ownership: bool) {
+            self.dropped.lock().unwrap().push(item);
+        }
+        fn get_inventory(&self) -> Arc<PlayerInventory> {
+            self.inventory.clone()
+        }
+        fn has_infinite_materials(&self) -> bool {
+            false
+        }
+        fn is_creative(&self) -> bool {
+            false
+        }
+        fn experience_level(&self) -> i32 {
+            0
+        }
+        fn add_experience_levels(&self, _levels: i32) {}
+        fn enchantment_seed(&self) -> i32 {
+            0
+        }
+        fn set_enchantment_seed(&self, _seed: i32) {}
+        fn enqueue_inventory_packet(
+            &self,
+            _packet: &CSetContainerContent,
+            _window_type: Option<WindowType>,
+        ) {
+        }
+        fn enqueue_slot_packet(
+            &self,
+            _packet: &CSetContainerSlot,
+            _window_type: Option<WindowType>,
+            _total_slots: usize,
+        ) {
+        }
+        fn enqueue_cursor_packet(&self, _packet: &CSetCursorItem) {}
+        fn enqueue_property_packet(
+            &self,
+            _packet: &CSetContainerProperty,
+            _window_type: Option<WindowType>,
+        ) {
+        }
+        fn enqueue_slot_set_packet(&self, _packet: &CSetPlayerInventory) {}
+        fn enqueue_set_held_item_packet(&self, _packet: &CSetSelectedSlot) {}
+        fn enqueue_equipment_change(&self, _slot: &EquipmentSlot, _stack: &ItemStack) {}
+        fn award_experience(&self, _amount: i32) {}
+        fn increment_stat(&self, _category: StatisticCategory, _stat_id: i32, _amount: i32) {}
+        fn play_block_sound(&self, _sound: Sound, _pitch: f32) {}
+    }
+
+    /// Runs `offer` on its own thread so that a call that never returns fails the test.
+    fn offer_returns(player: Arc<RecordingPlayer>, stack: ItemStack) -> bool {
+        let (done, finished) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            player.inventory.offer(stack, true, &*player);
+            let _ = done.send(());
+        });
+        finished
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .is_ok()
+    }
+
+    #[test]
+    fn offer_ends_when_a_stack_can_not_be_stacked_at_all() {
+        let player = Arc::new(RecordingPlayer::new());
+        let mut stack = ItemStack::new(3, &Item::DIRT);
+        stack.patch.push((
+            DataComponent::MaxStackSize,
+            Some(MaxStackSizeImpl { size: 0 }.to_dyn()),
+        ));
+        assert_eq!(stack.get_max_stack_size(), 0);
+        assert!(offer_returns(player.clone(), stack), "offer did not return");
+        // nothing is lost: what does not go into the inventory is dropped
+        assert_eq!(player.count(&Item::DIRT), 3);
+    }
+
+    #[test]
+    fn offer_fills_matching_stacks_then_empty_slots_then_drops() {
+        let player = Arc::new(RecordingPlayer::new());
+        for slot in 0..PlayerInventory::MAIN_SIZE {
+            player
+                .inventory
+                .set_slot(slot, ItemStack::new(64, &Item::STONE));
+        }
+        player
+            .inventory
+            .set_slot(3, ItemStack::new(60, &Item::DIRT));
+        player.inventory.set_slot(7, ItemStack::EMPTY.clone());
+        assert!(offer_returns(
+            player.clone(),
+            ItemStack::new(64, &Item::DIRT)
+        ));
+        assert_eq!(player.inventory.get_stack(3).item_count, 64);
+        assert_eq!(player.inventory.get_stack(7).item_count, 60);
+        assert!(player.dropped.lock().unwrap().is_empty());
+        assert!(offer_returns(
+            player.clone(),
+            ItemStack::new(10, &Item::DIRT)
+        ));
+        assert_eq!(player.inventory.get_stack(7).item_count, 64);
+        assert_eq!(player.count(&Item::DIRT), 60 + 64 + 10);
+    }
 
     fn create_test_inventory() -> PlayerInventory {
         let equipment_slots = Arc::new(build_equipment_slots());

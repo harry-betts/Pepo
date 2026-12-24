@@ -297,6 +297,16 @@ fn evaluate_tag_int(tag: &NbtTag, ctx: &ComputeContext) -> Result<i64, CommandSy
     }
 }
 
+/// The remainder with the sign of `right` (Java's `Math.floorMod`); `right` is not zero.
+const fn floor_mod(left: i64, right: i64) -> i64 {
+    let rem = left.wrapping_rem(right);
+    if rem != 0 && (rem ^ right) < 0 {
+        rem + right
+    } else {
+        rem
+    }
+}
+
 #[allow(clippy::too_many_lines, clippy::match_same_arms)]
 fn evaluate_compound_int(
     compound: &NbtCompound,
@@ -388,7 +398,7 @@ fn evaluate_compound_int(
             if right == 0 {
                 return Err(ERROR_DIV_BY_ZERO.create_without_context());
             }
-            Ok(left / right)
+            Ok(left.wrapping_div(right))
         }
         Some("floor_div") => {
             let left = evaluate_tag_int(
@@ -425,7 +435,7 @@ fn evaluate_compound_int(
             if right == 0 {
                 return Err(ERROR_DIV_BY_ZERO.create_without_context());
             }
-            Ok(((left % right) + right) % right)
+            Ok(floor_mod(left, right))
         }
         Some("mod") => {
             let left = evaluate_tag_int(
@@ -443,7 +453,7 @@ fn evaluate_compound_int(
             if right == 0 {
                 return Err(ERROR_DIV_BY_ZERO.create_without_context());
             }
-            Ok(left % right)
+            Ok(left.wrapping_rem(right))
         }
         Some("pow") => {
             let base = evaluate_tag_int(
@@ -474,7 +484,7 @@ fn evaluate_compound_int(
                     .ok_or_else(|| ERROR_EVALUATION_FAILED.create_without_context())?,
                 ctx,
             )?;
-            Ok(input.abs())
+            Ok(input.wrapping_abs())
         }
         Some("negate") => {
             let input = evaluate_tag_int(
@@ -483,7 +493,7 @@ fn evaluate_compound_int(
                     .ok_or_else(|| ERROR_EVALUATION_FAILED.create_without_context())?,
                 ctx,
             )?;
-            Ok(-input)
+            Ok(input.wrapping_neg())
         }
         Some("min") => {
             if let Some(NbtTag::List(inputs)) = compound.get("inputs") {
@@ -885,7 +895,8 @@ fn evaluate_compound_float(
                     .ok_or_else(|| ERROR_EVALUATION_FAILED.create_without_context())?,
                 ctx,
             )?;
-            if min > max {
+            // the sampler needs finite bounds in order whose distance is finite too
+            if min > max || !(max - min).is_finite() {
                 return Err(ERROR_EVALUATION_FAILED.create_without_context());
             }
             Ok(rand::rng().random_range(min..=max))
@@ -1426,6 +1437,93 @@ mod tests {
 
         let c = parse_compound("{type:\"max\",inputs:[10,5,20]}");
         assert_eq!(evaluate_compound_int(&c, &ctx).unwrap(), 20);
+    }
+
+    #[test]
+    fn integer_arithmetic_at_the_limits_wraps() {
+        let source = CommandSource::dummy();
+        let ctx = ComputeContext {
+            source: &source,
+            target_type: TargetType::Default,
+            block_pos: None,
+            target_entity: None,
+            datapack_manager: None,
+            depth: Cell::new(0),
+        };
+        let min = "\"-9223372036854775808\"";
+        let max = "\"9223372036854775807\"";
+        let eval = |text: String| evaluate_compound_int(&parse_compound(&text), &ctx);
+
+        assert_eq!(
+            eval(format!("{{type:\"div\",left:{min},right:-1}}")).unwrap(),
+            i64::MIN
+        );
+        assert_eq!(
+            eval(format!("{{type:\"mod\",left:{min},right:-1}}")).unwrap(),
+            0
+        );
+        assert_eq!(
+            eval(format!("{{type:\"floor_mod\",left:{min},right:-1}}")).unwrap(),
+            0
+        );
+        assert_eq!(
+            eval(format!("{{type:\"floor_mod\",left:-1,right:{max}}}")).unwrap(),
+            i64::MAX - 1
+        );
+        assert_eq!(
+            eval(format!("{{type:\"floor_mod\",left:1,right:{min}}}")).unwrap(),
+            i64::MIN + 1
+        );
+        assert_eq!(
+            eval("{type:\"floor_mod\",left:-7,right:3}".to_string()).unwrap(),
+            2
+        );
+        assert_eq!(
+            eval("{type:\"floor_mod\",left:7,right:-3}".to_string()).unwrap(),
+            -2
+        );
+        assert_eq!(
+            eval(format!("{{type:\"abs\",input:{min}}}")).unwrap(),
+            i64::MIN
+        );
+        assert_eq!(
+            eval(format!("{{type:\"negate\",input:{min}}}")).unwrap(),
+            i64::MIN
+        );
+        assert_eq!(
+            eval(format!("{{type:\"uniform\",min:{min},max:{max}}}")).map(|_| ()),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn float_uniform_needs_finite_ordered_bounds() {
+        let source = CommandSource::dummy();
+        let ctx = ComputeContext {
+            source: &source,
+            target_type: TargetType::Default,
+            block_pos: None,
+            target_entity: None,
+            datapack_manager: None,
+            depth: Cell::new(0),
+        };
+        let eval = |text: &str| evaluate_compound_float(&parse_compound(text), &ctx);
+        for (min, max) in [
+            ("\"NaN\"", "1"),
+            ("0", "\"NaN\""),
+            ("\"-inf\"", "\"inf\""),
+            ("0", "\"inf\""),
+            ("-1.7e308d", "1.7e308d"),
+            ("2", "1"),
+        ] {
+            assert!(
+                eval(&format!("{{type:\"uniform\",min:{min},max:{max}}}")).is_err(),
+                "{min}..{max}"
+            );
+        }
+        let value = eval("{type:\"uniform\",min:1,max:2}").unwrap();
+        assert!((1.0..=2.0).contains(&value));
+        assert!((eval("{type:\"uniform\",min:3,max:3}").unwrap() - 3.0).abs() < 1e-9);
     }
 
     #[test]

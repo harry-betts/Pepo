@@ -2556,7 +2556,7 @@ impl Entity {
 
     /// Block collisions, then stepping up onto what was hit.
     #[expect(clippy::float_cmp)]
-    fn adjust_movement_for_collisions(
+    pub(crate) fn adjust_movement_for_collisions(
         &self,
         movement: Vector3<f64>,
         caller: &dyn EntityBase,
@@ -5982,6 +5982,17 @@ impl Entity {
         }
 
         let passenger_entity = passenger.get_entity();
+        // vanilla `startRiding`: a rider leaves its old vehicle first
+        if let Some(old) = passenger_entity.get_vehicle() {
+            let old = old.get_entity();
+            if old.entity_id == self.entity_id {
+                return;
+            }
+            old.remove_passenger_before_teleport(passenger_id);
+            if passenger_entity.has_vehicle() {
+                return;
+            }
+        }
         *passenger_entity
             .vehicle
             .lock()
@@ -6504,6 +6515,7 @@ impl Entity {
             if let Some(player) = passenger.get_player() {
                 if let Some(id) = teleport_id {
                     player.get_entity().set_pos(dismount_pos);
+                    player.first_good_pos.store(dismount_pos);
                     // Update awaiting_teleport with the real dismount position
                     *player
                         .awaiting_teleport
@@ -7315,4 +7327,43 @@ fn java_hash_set_order(set: &HashSet<String>) -> Vec<&String> {
         .collect();
     items.sort();
     items.into_iter().map(|(_, tag)| tag).collect()
+}
+
+#[cfg(test)]
+mod remount_tests {
+    use pumpkin_data::entity::EntityType;
+    use pumpkin_util::math::vector3::Vector3;
+
+    use crate::entity::{ai::test_support::world, r#type::from_type};
+
+    #[tokio::test]
+    async fn mounting_another_vehicle_leaves_the_first() {
+        let folder = tempfile::tempdir().unwrap();
+        let world = world(&folder);
+        let spawn = |entity_type| {
+            from_type(
+                entity_type,
+                Vector3::new(0.0, 64.0, 0.0),
+                &world,
+                uuid::Uuid::new_v4(),
+            )
+        };
+        let (first, second) = (spawn(&EntityType::PIG), spawn(&EntityType::PIG));
+        let rider = spawn(&EntityType::ZOMBIE);
+
+        first
+            .get_entity()
+            .add_passenger(first.clone(), rider.clone());
+        second
+            .get_entity()
+            .add_passenger(second.clone(), rider.clone());
+        second
+            .get_entity()
+            .add_passenger(second.clone(), rider.clone());
+
+        let riders = |vehicle: &std::sync::Arc<dyn crate::entity::EntityBase>| {
+            vehicle.get_entity().passengers.lock().unwrap().len()
+        };
+        assert_eq!((riders(&first), riders(&second)), (0, 1));
+    }
 }

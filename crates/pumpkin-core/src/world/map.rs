@@ -1,5 +1,5 @@
 use crate::entity::player::Player;
-use dashmap::DashMap;
+use dashmap::{DashMap, DashSet};
 use pumpkin_data::Block;
 use pumpkin_data::data_component::DataComponent;
 use pumpkin_data::data_component_impl::{MapIdImpl, MapPostProcessing, MapPostProcessingImpl};
@@ -8,11 +8,24 @@ use pumpkin_data::item::Item;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_util::math::{position::BlockPos, vector2::Vector2};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 use uuid::Uuid;
 
+/// Reads one saved map, `None` when the file is not a map this server can hold.
+pub(crate) type MapReader = fn(&Path) -> Option<MapData>;
+
+/// Ids without a file that are remembered, so that they are not looked for again.
+const MAX_MISSING_IDS: usize = 4096;
+
+/// The maps in use. Like vanilla, a saved map is read when it is first asked for.
 pub struct MapManager {
     pub maps: DashMap<i32, Arc<Mutex<MapData>>>,
+    /// The folder of the saved maps and how to read them.
+    source: OnceLock<(PathBuf, MapReader)>,
+    missing: DashSet<i32>,
+    /// Maps asked for since the last save.
+    used: DashSet<i32>,
 }
 
 impl Default for MapManager {
@@ -26,12 +39,60 @@ impl MapManager {
     pub fn new() -> Self {
         Self {
             maps: DashMap::new(),
+            source: OnceLock::new(),
+            missing: DashSet::new(),
+            used: DashSet::new(),
         }
+    }
+
+    pub(crate) fn set_source(&self, folder: PathBuf, reader: MapReader) {
+        let _ = self.source.set((folder, reader));
+    }
+
+    /// Looks again for maps that had no file, after more of them became readable.
+    pub(crate) fn forget_missing(&self) {
+        self.missing.clear();
     }
 
     #[must_use]
     pub fn get_map(&self, id: i32) -> Option<Arc<Mutex<MapData>>> {
-        self.maps.get(&id).map(|m| m.clone())
+        self.used.insert(id);
+        if let Some(map) = self.maps.get(&id) {
+            return Some(map.clone());
+        }
+        let (folder, reader) = self.source.get()?;
+        if self.missing.contains(&id) {
+            return None;
+        }
+        let path = folder.join(format!("{id}.dat"));
+        if !path.is_file() {
+            if self.missing.len() >= MAX_MISSING_IDS {
+                self.missing.clear();
+            }
+            self.missing.insert(id);
+            return None;
+        }
+        let map = reader(&path)?;
+        Some(
+            self.maps
+                .entry(id)
+                .or_insert_with(|| Arc::new(Mutex::new(map)))
+                .clone(),
+        )
+    }
+
+    /// Drops the maps that are saved as they are and were not asked for since the last call.
+    /// They are read again when needed.
+    pub(crate) fn unload_unused(&self, is_saved: impl Fn(&MapData) -> bool) {
+        if self.source.get().is_none() {
+            return;
+        }
+        self.maps.retain(|id, map| {
+            self.used.remove(id).is_some()
+                || Arc::strong_count(map) > 1
+                || map.try_lock().map_or(true, |map| !is_saved(&map))
+        });
+        self.used.clear();
     }
 
     #[must_use]
@@ -44,6 +105,8 @@ impl MapManager {
         scale: i8,
     ) -> Arc<Mutex<MapData>> {
         let map = Arc::new(Mutex::new(MapData::new(dimension, x, z, scale)));
+        self.used.insert(id);
+        self.missing.remove(&id);
         self.maps.insert(id, map.clone());
         map
     }
@@ -97,6 +160,7 @@ pub fn process_map_post_processing(
                 .banner_markers
                 .clone_from(&map_data.banner_markers);
             drop(map_data);
+            maps.used.insert(new_id);
             maps.maps.insert(new_id, Arc::new(Mutex::new(locked_map)));
         }
     }
@@ -118,6 +182,8 @@ pub struct MapData {
     pub frame_markers: HashMap<String, MapFrameMarker>,
     /// Vanilla `bannerMarkers`: the banners a map was used on, in insertion order.
     pub banner_markers: Vec<MapBannerMarker>,
+    /// The hash of what the map's file holds, `None` when it has none.
+    pub(crate) saved: Option<u64>,
 }
 
 impl MapData {
@@ -135,6 +201,7 @@ impl MapData {
             holders: HashMap::new(),
             frame_markers: HashMap::new(),
             banner_markers: Vec::new(),
+            saved: None,
         }
     }
 

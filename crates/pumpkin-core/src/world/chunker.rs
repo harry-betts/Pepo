@@ -154,15 +154,13 @@ pub fn update_position(player: &Arc<Player>) {
     if !loading_chunks.is_empty() || !unloading_chunks.is_empty() {
         let level = world.level.clone();
         let world_clone = world.clone();
-        let loading_chunks_clone = loading_chunks.clone();
-        let unloading_chunks_clone = unloading_chunks;
 
         if let Some(server) = world.server.upgrade() {
+            // counted here, in the order of the moves: tasks may run in any order
+            level.mark_chunks_as_newly_watched(&loading_chunks);
+            let chunks_to_clean =
+                world_clone.without_forced(&level.mark_chunks_as_not_watched(&unloading_chunks));
             server.spawn_task(async move {
-                level.mark_chunks_as_newly_watched(&loading_chunks_clone);
-                let chunks_to_clean = world_clone
-                    .without_forced(&level.mark_chunks_as_not_watched(&unloading_chunks_clone));
-
                 if !chunks_to_clean.is_empty() {
                     world_clone
                         .remove_entities_in_chunks(&chunks_to_clean)

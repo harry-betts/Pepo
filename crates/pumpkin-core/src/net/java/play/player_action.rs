@@ -296,12 +296,7 @@ impl JavaClient {
                     }
                 }
                 Status::ReleaseItemInUse => {
-                    let item_in_use = player
-                        .living_entity
-                        .item_in_use
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .clone();
+                    let item_in_use = player.living_entity.refresh_item_in_use(player.as_ref());
                     if let Some(stack) = item_in_use {
                         server.item_registry.on_stopped_using(&stack, player);
                     }

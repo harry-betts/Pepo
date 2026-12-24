@@ -1362,6 +1362,10 @@ fn execute_summon_modifier(
     context: &CommandContext,
 ) -> crate::command::node::RedirectModifierResult {
     let entity_type = ResourceArgument::get_summonable_entity_type(context, "entity")?;
+    // vanilla `SummonCommand.createEntity`, which `execute summon` shares with `/summon`
+    if !crate::world::World::is_valid(BlockPos::floored_v(context.source.position)) {
+        return Err(super::summon::INVALID_POSITION.create_without_context());
+    }
     let entity = from_type(
         entity_type,
         context.source.position,

@@ -1,9 +1,11 @@
 use rustc_hash::FxHashMap;
-use std::io::{ErrorKind, Read};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::chunk::io::{RegionFile, sync_file, write_file_atomically};
+use crate::chunk::io::{
+    RegionFile, aside_dir, read_to_end_limited, sync_file, write_aside, write_file_atomically,
+};
 use crate::chunk::{ChunkReadingError, ChunkWritingError};
 use bytes::{Buf, BufMut, Bytes};
 use pumpkin_util::math::vector2::Vector2;
@@ -13,6 +15,12 @@ use tracing::{error, warn};
 use xxhash_rust::xxh64::xxh64;
 
 use super::anvil::CHUNK_COUNT;
+
+/// The most uncompressed chunk data one region file may hold (1 GiB, about 1 MiB for each of its chunks).
+///
+/// An open region keeps all of its chunks uncompressed in memory, so this is also the most memory reading one file
+/// can take. A flush that would go over it fails, and a file that holds more is not read.
+const MAX_REGION_NBT_BYTES: usize = 1 << 30;
 
 /// The signature used as both header and footer.
 /// <https://gist.github.com/Aaron2550/5701519671253d4c6190bde6706f9f98>
@@ -440,6 +448,7 @@ impl LinearV2File {
         let mut timestamps = vec![0u64; CHUNK_COUNT].into_boxed_slice();
         let mut chunks_data: Box<[Option<Bytes>]> = vec![None; CHUNK_COUNT].into_boxed_slice();
         let mut buckets = vec![None; bucket_count];
+        let mut budget = MAX_REGION_NBT_BYTES + CHUNK_COUNT * BucketChunkEntry::FIXED_SIZE;
 
         for (bucket_idx, entry) in bucket_entries.iter().enumerate() {
             let compressed_size = entry.size as usize;
@@ -462,19 +471,27 @@ impl LinearV2File {
                     entry.xxhash, actual_hash
                 );
                 // Skip the corrupted bucket rather than aborting the whole
-                // file — the remaining buckets may be intact.
+                // file — the remaining buckets may be intact. Its chunks read as never saved and the bucket is
+                // written again once one of them is, so its bytes are kept beside the region first (once: the name
+                // carries the hash).
+                let name = format!(
+                    "{}.bucket{bucket_idx}.{actual_hash:016x}.bin",
+                    path.file_name().unwrap_or_default().to_string_lossy()
+                );
+                let dir = aside_dir(path);
+                if !dir.join(&name).exists() {
+                    write_aside(&dir, &name, compressed_slice)
+                        .map_err(ChunkReadingError::IoError)?;
+                }
                 buf.advance(compressed_size);
                 continue;
             }
 
-            let mut decompressed = Vec::new();
-            {
-                let mut decoder = StreamingDecoder::new(compressed_slice)
-                    .map_err(|_| ChunkReadingError::RegionIsInvalid)?;
-                decoder
-                    .read_to_end(&mut decompressed)
-                    .map_err(ChunkReadingError::IoError)?
-            };
+            let decoder = StreamingDecoder::new(compressed_slice)
+                .map_err(|_| ChunkReadingError::RegionIsInvalid)?;
+            let decompressed =
+                read_to_end_limited(decoder, budget, 0).map_err(ChunkReadingError::IoError)?;
+            budget -= decompressed.len();
             buf.advance(compressed_size);
 
             let mut bucket_buf: Bytes = decompressed.into();
@@ -517,9 +534,17 @@ impl RegionFile for LinearV2File {
     }
 
     fn open(path: &Path, region: Vector2<i32>) -> Result<Self, ChunkReadingError> {
-        match std::fs::read(path) {
+        let read = std::fs::File::open(path).and_then(|file| {
+            // more than the largest region with data that does not compress is not a file this format wrote
+            read_to_end_limited(file, MAX_REGION_NBT_BYTES + (MAX_REGION_NBT_BYTES >> 6), 0)
+        });
+        match read {
             Ok(bytes) if bytes.is_empty() => Ok(Self::empty(path, region)),
-            Ok(bytes) => Self::parse(bytes.into(), path),
+            // whatever stops the parser, the file is not a region that can be read
+            Ok(bytes) => Self::parse(bytes.into(), path).map_err(|err| match err {
+                ChunkReadingError::IoError(_) => ChunkReadingError::RegionIsInvalid,
+                err => err,
+            }),
             Err(err) if err.kind() == ErrorKind::NotFound => Ok(Self::empty(path, region)),
             Err(err) => Err(ChunkReadingError::IoError(err)),
         }
@@ -541,6 +566,13 @@ impl RegionFile for LinearV2File {
 
     fn read_chunk(&self, index: usize) -> Result<Option<Bytes>, ChunkReadingError> {
         Ok(self.chunks_data[index].clone())
+    }
+
+    fn keep_aside(&self, index: usize, dir: &Path, name: &str) -> std::io::Result<()> {
+        if let Some(bytes) = &self.chunks_data[index] {
+            write_aside(dir, &format!("{name}.bin"), bytes)?;
+        }
+        Ok(())
     }
 
     fn decode_chunk(raw: Bytes) -> Result<Bytes, ChunkReadingError> {
@@ -571,6 +603,16 @@ impl RegionFile for LinearV2File {
                 self.unsynced = false;
             }
             return Ok(());
+        }
+        let stored: usize = self.chunks_data.iter().flatten().map(Bytes::len).sum();
+        if stored > MAX_REGION_NBT_BYTES {
+            return Err(std::io::Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the chunks of {} take {stored} bytes, more than the {MAX_REGION_NBT_BYTES} a region file holds",
+                    self.path.display()
+                ),
+            ));
         }
         for bucket_idx in 0..self.buckets.len() {
             if self.buckets[bucket_idx].is_none() {

@@ -27,7 +27,7 @@ use crate::{
 };
 use pumpkin_core::data::SaveJSONConfiguration;
 use pumpkin_core::plugin::permissions;
-use pumpkin_wasm_host_common::state::PluginHostState;
+use pumpkin_wasm_host_common::state::{PluginHostState, require_plain_name};
 
 impl pumpkin::plugin::server::Host for PluginHostState {}
 
@@ -573,6 +573,13 @@ impl pumpkin::plugin::server::HostServerWithStore<PluginHostState> for HasSelf<P
         name: String,
         dimension: Dimension,
     ) -> wasmtime::Result<Resource<pumpkin::plugin::world::World>> {
+        if let Some(denial) = host
+            .get()
+            .permission_denial(permissions::SERVER_WORLDS, "create a world")
+        {
+            return Err(wasmtime::Error::msg(denial));
+        }
+        require_plain_name("world", &name)?;
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -607,6 +614,12 @@ impl pumpkin::plugin::server::HostServerWithStore<PluginHostState> for HasSelf<P
         _rep: Resource<Server>,
         name: String,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = host
+            .get()
+            .permission_denial(permissions::SERVER_WORLDS, "unload a world")
+        {
+            return Ok(Err(denial));
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -686,6 +699,21 @@ impl pumpkin::plugin::server::HostServerWithStore<PluginHostState> for HasSelf<P
         command: String,
         sender: WasmCommandSender,
     ) -> wasmtime::Result<()> {
+        let needed = if matches!(sender, WasmCommandSender::Console) {
+            permissions::SERVER_COMMAND_CONSOLE
+        } else {
+            permissions::SERVER_COMMAND_PLAYER
+        };
+        if host
+            .get()
+            .permission_denial(needed, "run a command for someone else")
+            .is_some()
+        {
+            if let WasmCommandSender::Player(player) = sender {
+                host.get().discard(player);
+            }
+            return Ok(());
+        }
         let (server, native_sender, plugin) = {
             let state = host.get();
             let server = state
@@ -812,6 +840,13 @@ impl pumpkin::plugin::server::HostOpManagerWithStore<PluginHostState> for HasSel
         level: pumpkin::plugin::permission::PermissionLevel,
         bypasses_player_limit: bool,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_OPERATORS, "make a player an operator")
+            .is_some()
+        {
+            return Ok(());
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -865,6 +900,13 @@ impl pumpkin::plugin::server::HostOpManagerWithStore<PluginHostState> for HasSel
         _res: Resource<WitOpManager>,
         id: WitUuid,
     ) -> wasmtime::Result<bool> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_OPERATORS, "remove an operator")
+            .is_some()
+        {
+            return Ok(false);
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state
@@ -974,6 +1016,12 @@ impl pumpkin::plugin::server::HostBanManager for PluginHostState {
         _res: Resource<WitBanManager>,
         id: WitUuid,
     ) -> wasmtime::Result<bool> {
+        if self
+            .permission_denial(permissions::SERVER_BANS, "lift a ban")
+            .is_some()
+        {
+            return Ok(false);
+        }
         let server = self
             .server
             .as_ref()
@@ -1081,6 +1129,12 @@ impl pumpkin::plugin::server::HostBanManager for PluginHostState {
     }
 
     fn unban_ip(&mut self, _res: Resource<WitBanManager>, ip: String) -> wasmtime::Result<bool> {
+        if self
+            .permission_denial(permissions::SERVER_BANS, "lift a ban")
+            .is_some()
+        {
+            return Ok(false);
+        }
         let server = self
             .server
             .as_ref()
@@ -1147,6 +1201,13 @@ impl pumpkin::plugin::server::HostBanManagerWithStore<PluginHostState>
         id: WitUuid,
         options: BanPlayerOptions,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_BANS, "ban a player")
+            .is_some()
+        {
+            return Ok(());
+        }
         let (server, reason_text, plugin) = {
             let state = host.get();
             let server = state
@@ -1217,6 +1278,13 @@ impl pumpkin::plugin::server::HostBanManagerWithStore<PluginHostState>
         ip: String,
         options: BanIpOptions,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_BANS, "ban an address")
+            .is_some()
+        {
+            return Ok(());
+        }
         let server = {
             let state = host.get();
             state
@@ -1318,6 +1386,12 @@ impl pumpkin::plugin::server::HostWhitelistManager for PluginHostState {
         name: String,
         id: WitUuid,
     ) -> wasmtime::Result<bool> {
+        if self
+            .permission_denial(permissions::SERVER_WHITELIST, "change the whitelist")
+            .is_some()
+        {
+            return Ok(false);
+        }
         let server = self
             .server
             .as_ref()
@@ -1340,6 +1414,12 @@ impl pumpkin::plugin::server::HostWhitelistManager for PluginHostState {
         _res: Resource<WitWhitelistManager>,
         id: WitUuid,
     ) -> wasmtime::Result<bool> {
+        if self
+            .permission_denial(permissions::SERVER_WHITELIST, "change the whitelist")
+            .is_some()
+        {
+            return Ok(false);
+        }
         let server = self
             .server
             .as_ref()
@@ -1389,6 +1469,13 @@ impl pumpkin::plugin::server::HostWhitelistManagerWithStore<PluginHostState>
         _res: Resource<WitWhitelistManager>,
         enabled: bool,
     ) -> wasmtime::Result<()> {
+        if host
+            .get()
+            .permission_denial(permissions::SERVER_WHITELIST, "switch the whitelist")
+            .is_some()
+        {
+            return Ok(());
+        }
         let (server, plugin) = {
             let state = host.get();
             let server = state

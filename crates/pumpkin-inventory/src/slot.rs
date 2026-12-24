@@ -218,9 +218,10 @@ pub trait Slot: Send + Sync {
     fn insert_stack_count(&self, mut stack: ItemStack, count: u8) -> ItemStack {
         if !stack.is_empty() && self.can_insert(&stack) {
             let mut stack_self = self.get_stack();
-            let min_count = count
-                .min(stack.item_count)
-                .min(self.get_max_item_count_for_stack(&stack) - stack_self.item_count);
+            let min_count = count.min(stack.item_count).min(
+                self.get_max_item_count_for_stack(&stack)
+                    .saturating_sub(stack_self.item_count),
+            );
 
             if min_count != 0 {
                 if stack_self.is_empty() {

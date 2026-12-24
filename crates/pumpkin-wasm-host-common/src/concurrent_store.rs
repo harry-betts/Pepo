@@ -37,6 +37,7 @@ pub async fn start_legacy_store(
     policy: LegacySyncReentry,
     spawner: Arc<dyn RuntimeSpawner>,
     mode: StoreMode,
+    call_deadline_ticks: Option<u64>,
 ) -> wasmtime::Result<LegacyStore> {
-    StoreExecutor::start(store, policy, spawner, mode).await
+    StoreExecutor::start_with_call_deadline(store, policy, spawner, mode, call_deadline_ticks).await
 }

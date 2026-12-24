@@ -3,6 +3,96 @@ use super::*;
 use crate::item::registry::should_try_block_placement;
 use pumpkin_protocol::bedrock::server::inventory_transaction::HandSlot;
 
+/// One change a checked inventory transaction makes to the player's own slots.
+pub(super) enum InventoryChange {
+    /// The stack is thrown into the world.
+    Drop(ItemStack),
+    /// The player screen slot now holds the stack.
+    Set {
+        screen_slot: usize,
+        stack: ItemStack,
+    },
+}
+
+/// The transaction asks for something the player's slots do not allow.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct TransactionRefused;
+
+/// Turns the actions of a normal transaction into changes of the player's own slots.
+/// `slot_stack` reads a player screen slot.
+///
+/// Item moves go through item stack requests, so the one transaction left is a drop: a slot
+/// gives up part of its stack and the world receives exactly that. Stacks come from the slot,
+/// never from the description in the packet.
+pub(super) fn checked_inventory_changes(
+    actions: &[pumpkin_protocol::bedrock::server::inventory_transaction::InventoryAction],
+    slot_stack: impl Fn(usize) -> ItemStack,
+) -> Result<Vec<InventoryChange>, TransactionRefused> {
+    use pumpkin_protocol::bedrock::server::inventory_transaction::InventoryActionSource;
+
+    let (slot_action, world_action) = match actions {
+        [] => return Ok(Vec::new()),
+        [first, second] => {
+            let world = |action: &pumpkin_protocol::bedrock::server::inventory_transaction::InventoryAction| {
+                InventoryActionSource::from(action.source_type) == InventoryActionSource::World
+            };
+            match (world(first), world(second)) {
+                (false, true) => (first, second),
+                (true, false) => (second, first),
+                _ => return Err(TransactionRefused),
+            }
+        }
+        _ => return Err(TransactionRefused),
+    };
+    let screen_slot = slot_action
+        .window_id
+        .filter(|_| {
+            InventoryActionSource::from(slot_action.source_type) == InventoryActionSource::Container
+        })
+        .and_then(|window_id| {
+            map_bedrock_slot_to_screen_handler(window_id, slot_action.inventory_slot)
+        })
+        .ok_or(TransactionRefused)?;
+
+    let mut held = slot_stack(screen_slot);
+    let before = descriptor_to_stack(&slot_action.old_item);
+    let after = descriptor_to_stack(&slot_action.new_item);
+    let dropped = descriptor_to_stack(&world_action.new_item);
+    let same_item = |stack: &ItemStack| stack.item.id == held.item.id;
+    let dropped_count = world_action.new_item.stack_size;
+    let after_count = if after.is_empty() {
+        0
+    } else {
+        slot_action.new_item.stack_size
+    };
+
+    let conserved = !held.is_empty()
+        && descriptor_to_stack(&world_action.old_item).is_empty()
+        && !dropped.is_empty()
+        && same_item(&before)
+        && same_item(&dropped)
+        && (after.is_empty() || same_item(&after))
+        && slot_action.old_item.stack_size == u16::from(held.item_count)
+        && u32::from(dropped_count) + u32::from(after_count) == u32::from(held.item_count);
+    if !conserved {
+        return Err(TransactionRefused);
+    }
+
+    // `conserved` bounds the dropped count by the stack
+    let thrown = held.split(dropped_count as u8);
+    Ok(vec![
+        InventoryChange::Set {
+            screen_slot,
+            stack: if held.is_empty() {
+                ItemStack::EMPTY.clone()
+            } else {
+                held
+            },
+        },
+        InventoryChange::Drop(thrown),
+    ])
+}
+
 impl BedrockClient {
     fn correct_rejected_food_use(&self, player: &Player) {
         // Holding use can repeat rejected transactions. Limit prediction corrections
@@ -26,6 +116,27 @@ impl BedrockClient {
         }
         player.living_entity.clear_active_hand();
         player.send_health();
+    }
+
+    /// Sends the main inventory as the server has it.
+    fn send_inventory_content(&self, player: &Player) {
+        let slots = player
+            .inventory()
+            .main_inventory
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .map(NetworkItemStackDescriptor::from)
+            .collect();
+        self.try_enqueue_client_packet(&CInventoryContent {
+            container_id: VarUInt(0),
+            slots,
+            full_container_name: FullContainerName {
+                container_name: ContainerName::Inventory,
+                dynamic_id: None,
+            },
+            storage_item: NetworkItemStackDescriptor::default(),
+        });
     }
 
     #[allow(clippy::too_many_lines, clippy::collapsible_if, clippy::unreachable)]
@@ -85,21 +196,53 @@ impl BedrockClient {
             drop(player_screen_handler);
         }
 
-        for action in &packet.actions {
-            use pumpkin_protocol::bedrock::server::inventory_transaction::InventoryActionSource;
-            let source_type = InventoryActionSource::from(action.source_type);
-            if source_type == InventoryActionSource::World {
-                let old_stack = descriptor_to_stack(&action.old_item);
-                let new_stack = descriptor_to_stack(&action.new_item);
-                if old_stack.is_empty() && !new_stack.is_empty() {
-                    player.drop_item(new_stack);
-                }
-            } else if let Some(window_id) = action.window_id {
-                if let Some(screen_slot) =
-                    map_bedrock_slot_to_screen_handler(window_id, action.inventory_slot)
+        // Only a normal transaction changes slots through its actions. For item use the actions
+        // are the client's prediction; the outcome comes from the server's own slots below.
+        let changes = match packet.transaction_data {
+            TransactionData::Normal(_) => {
+                let player_screen_handler = player
+                    .player_screen_handler
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                checked_inventory_changes(&packet.actions, |screen_slot| {
+                    player_screen_handler
+                        .get_slot(screen_slot)
+                        .get_cloned_stack()
+                })
+            }
+            // The client reports that its inventory disagrees with the server's
+            TransactionData::Mismatch(_) => Err(TransactionRefused),
+            _ => Ok(Vec::new()),
+        };
+        let changes = changes.unwrap_or_else(|TransactionRefused| {
+            tracing::debug!("Inventory transaction does not match the player's slots");
+            // Show the slots the transaction named as the server has them
+            inventory_updated = true;
+            let player_screen_handler = player
+                .player_screen_handler
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for action in &packet.actions {
+                if let Some(window_id) = action.window_id.filter(|id| *id != WINDOW_ID_INVENTORY)
+                    && let Some(screen_slot) =
+                        map_bedrock_slot_to_screen_handler(window_id, action.inventory_slot)
+                    && let Some(bedrock_slot) = bedrock_inventory_slot(screen_slot as i16)
                 {
-                    let item_stack = descriptor_to_stack(&action.new_item);
-
+                    let stack = player_screen_handler
+                        .get_slot(screen_slot)
+                        .get_cloned_stack();
+                    send_bedrock_inventory_slot(self, bedrock_slot, &stack);
+                }
+            }
+            Vec::new()
+        });
+        for change in changes {
+            match change {
+                InventoryChange::Drop(stack) => player.drop_item(stack),
+                InventoryChange::Set {
+                    screen_slot,
+                    stack: item_stack,
+                } => {
                     let mut player_screen_handler = player
                         .player_screen_handler
                         .lock()
@@ -127,31 +270,12 @@ impl BedrockClient {
         }
 
         if inventory_updated {
-            let slots = player
-                .inventory()
-                .main_inventory
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .iter()
-                .map(NetworkItemStackDescriptor::from)
-                .collect();
-            self.try_enqueue_client_packet(&CInventoryContent {
-                container_id: VarUInt(0),
-                slots,
-                full_container_name: FullContainerName {
-                    container_name: ContainerName::Inventory,
-                    dynamic_id: None,
-                },
-                storage_item: NetworkItemStackDescriptor::default(),
-            });
+            self.send_inventory_content(player);
         }
 
         match packet.transaction_data {
-            TransactionData::Normal(_data) => {
-                // Actions are already applied to the inventory screen handler above.
-            }
-            TransactionData::Mismatch(_data) => {
-                // Actions are already applied to the inventory screen handler above.
+            TransactionData::Normal(_) | TransactionData::Mismatch(_) => {
+                // Handled with the actions above.
             }
             TransactionData::UseItem(data) => {
                 let face = match data.block_face {
@@ -168,14 +292,20 @@ impl BedrockClient {
                     return;
                 };
 
+                // Clicking air (action 1) names no block
+                let block_in_reach = data.action_type.0 != 1
+                    && player.can_interact_with_block_at(&data.block_position, 1.0);
+
                 if player.gamemode.load() == GameMode::Spectator {
-                    if let Some(factory) = server.block_registry.get_screen_handler_factory(
-                        block,
-                        player,
-                        &data.block_position,
-                        &server,
-                        &world,
-                    ) {
+                    if block_in_reach
+                        && let Some(factory) = server.block_registry.get_screen_handler_factory(
+                            block,
+                            player,
+                            &data.block_position,
+                            &server,
+                            &world,
+                        )
+                    {
                         player.open_handled_screen(factory.as_ref(), Some(data.block_position));
                     }
                     return;
@@ -183,14 +313,11 @@ impl BedrockClient {
 
                 if data.action_type.0 == 0 {
                     // Click block
-                    let client_stack = descriptor_to_stack(&data.item_in_hand);
-
-                    let mut held_item = player.inventory().held_item();
-                    if !client_stack.is_empty()
-                        && (held_item.is_empty() || held_item.item.id != client_stack.item.id)
-                    {
-                        held_item = client_stack;
+                    if !block_in_reach {
+                        self.send_inventory_content(player);
+                        return;
                     }
+                    let mut held_item = player.inventory().held_item();
 
                     let result = server.block_registry.use_with_item(
                         block,
@@ -290,19 +417,11 @@ impl BedrockClient {
                     }
                 } else if data.action_type.0 == 1 {
                     // Click air / Use item
-                    let client_stack = descriptor_to_stack(&data.item_in_hand);
-
                     let hand = match data.hand {
                         HandSlot::Mainhand => Hand::Right,
                         HandSlot::Offhand => Hand::Left,
                     };
                     let mut held = player.inventory().get_stack_in_hand(hand);
-                    if !client_stack.is_empty()
-                        && (held.is_empty() || held.item.id != client_stack.item.id)
-                    {
-                        held = client_stack;
-                        player.inventory().set_stack_in_hand(hand, held.clone());
-                    }
                     if !held.is_empty() {
                         player.increment_stat(
                             pumpkin_data::statistic::StatisticCategory::Used,
@@ -429,6 +548,11 @@ impl BedrockClient {
                     return;
                 };
 
+                // spectators and the dead do not act on entities
+                if player.is_spectator() || player.living_entity.is_dead_or_dying() {
+                    return;
+                }
+
                 let world = player.world();
                 let Some(target) = world.get_entity_by_id(target_runtime_id) else {
                     return;
@@ -492,16 +616,21 @@ impl BedrockClient {
                         }
                         player.inventory().set_held_item(stack);
                     }
-                    ActionType::Attack => player.attack(&event.target),
+                    ActionType::Attack => {
+                        if crate::net::java::play::attack::check_attack(
+                            player,
+                            &server,
+                            event.target.as_ref(),
+                            true,
+                        ) == crate::net::java::play::attack::AttackCheck::Allow
+                        {
+                            player.attack(&event.target);
+                        }
+                    }
                 }
             }
             TransactionData::ReleaseItem(_data) => {
-                let item_in_use = player
-                    .living_entity
-                    .item_in_use
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .clone();
+                let item_in_use = player.living_entity.refresh_item_in_use(player.as_ref());
                 if let Some(stack) = item_in_use {
                     let Some(server) = player.world().server.upgrade() else {
                         return;
@@ -556,5 +685,149 @@ impl BedrockClient {
                 }],
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pumpkin_data::item::Item;
+    use pumpkin_protocol::bedrock::server::inventory_transaction::InventoryAction;
+
+    const CONTAINER: u32 = 0;
+    const WORLD: u32 = 2;
+    /// Player screen slot of the first hotbar slot
+    const HOTBAR_0: usize = 36;
+
+    fn action(source_type: u32, slot: u32, old: &ItemStack, new: &ItemStack) -> InventoryAction {
+        InventoryAction {
+            source_type,
+            window_id: (source_type == CONTAINER).then_some(WINDOW_ID_INVENTORY),
+            source_flags: (source_type == WORLD).then_some(0),
+            inventory_slot: slot,
+            old_item: NetworkItemDescriptor::from(old),
+            new_item: NetworkItemDescriptor::from(new),
+        }
+    }
+
+    fn stone(count: u8) -> ItemStack {
+        if count == 0 {
+            ItemStack::EMPTY.clone()
+        } else {
+            ItemStack::new(count, &Item::STONE)
+        }
+    }
+
+    /// The first hotbar slot holds `held`, every other slot is empty.
+    fn slots(held: &ItemStack) -> impl Fn(usize) -> ItemStack + '_ {
+        move |screen_slot| {
+            if screen_slot == HOTBAR_0 {
+                held.clone()
+            } else {
+                ItemStack::EMPTY.clone()
+            }
+        }
+    }
+
+    #[test]
+    fn drop_out_of_a_matching_slot_is_taken_from_that_slot() {
+        let held = stone(10);
+        let changes = checked_inventory_changes(
+            &[
+                action(CONTAINER, 0, &stone(10), &stone(7)),
+                action(WORLD, 0, &stone(0), &stone(3)),
+            ],
+            slots(&held),
+        )
+        .unwrap();
+
+        let mut dropped = 0;
+        let mut left = None;
+        for change in changes {
+            match change {
+                InventoryChange::Drop(stack) => dropped += stack.item_count,
+                InventoryChange::Set { screen_slot, stack } => {
+                    assert_eq!(screen_slot, HOTBAR_0);
+                    left = Some(stack.item_count);
+                }
+            }
+        }
+        assert_eq!((dropped, left), (3, Some(7)));
+    }
+
+    #[test]
+    fn drop_without_a_slot_that_gives_the_items_is_refused() {
+        let empty = stone(0);
+        let diamonds = ItemStack::new(64, &Item::DIAMOND);
+        assert_eq!(
+            checked_inventory_changes(&[action(WORLD, 0, &stone(0), &diamonds)], slots(&empty))
+                .err(),
+            Some(TransactionRefused)
+        );
+        // The slot claimed as the source is empty on the server
+        assert!(
+            checked_inventory_changes(
+                &[
+                    action(CONTAINER, 0, &diamonds, &stone(0)),
+                    action(WORLD, 0, &stone(0), &diamonds),
+                ],
+                slots(&empty)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn slot_is_never_filled_from_the_client_description() {
+        let empty = stone(0);
+        let diamonds = ItemStack::new(64, &Item::DIAMOND);
+        assert!(
+            checked_inventory_changes(&[action(CONTAINER, 0, &stone(0), &diamonds)], slots(&empty))
+                .is_err()
+        );
+        let held = stone(1);
+        assert!(
+            checked_inventory_changes(&[action(CONTAINER, 0, &stone(1), &diamonds)], slots(&held))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn drop_of_more_than_the_slot_gives_up_is_refused() {
+        let held = stone(10);
+        for (left, dropped) in [(9, 5), (10, 1), (7, 64), (11, 1)] {
+            assert!(
+                checked_inventory_changes(
+                    &[
+                        action(CONTAINER, 0, &stone(10), &stone(left)),
+                        action(WORLD, 0, &stone(0), &stone(dropped)),
+                    ],
+                    slots(&held)
+                )
+                .is_err(),
+                "{left} left, {dropped} dropped"
+            );
+        }
+        // A different item comes out than went in
+        assert!(
+            checked_inventory_changes(
+                &[
+                    action(CONTAINER, 0, &stone(10), &stone(9)),
+                    action(WORLD, 0, &stone(0), &ItemStack::new(1, &Item::DIAMOND)),
+                ],
+                slots(&held)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn empty_transaction_changes_nothing() {
+        let held = stone(10);
+        assert!(
+            checked_inventory_changes(&[], slots(&held))
+                .unwrap()
+                .is_empty()
+        );
     }
 }

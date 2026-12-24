@@ -241,14 +241,28 @@ pub fn stop_or_exit_server() {
     stop_server();
 }
 
+/// How long shutdown waits for the connection tasks to end before it saves the worlds anyway.
+const PLAYER_TASKS_WAIT: Duration = Duration::from_secs(60);
+
 /// Runs one Java connection from handshake to disconnect: login, configuration, play, and the
 /// player save when they leave.
-pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConnection) {
+pub async fn serve_java_connection(server: Arc<Server>, pending: PendingConnection) {
+    serve_counted_java_connection(server, pending, None).await;
+}
+
+/// [`serve_java_connection`] for a connection that holds a place among those that have not
+/// finished logging in. The place is freed when login ends, either way.
+async fn serve_counted_java_connection(
+    server: Arc<Server>,
+    mut pending: PendingConnection,
+    permit: Option<crate::net::connection_limiter::PendingPermit>,
+) {
     // Stop waiting on a pending login once this server stops
     let login_result = select! {
         result = pending.handle_login_sequence(&server) => result,
         () = server.stop_token.cancelled() => PacketHandlerResult::Stop,
     };
+    drop(permit);
 
     match login_result {
         PacketHandlerResult::Stop => {
@@ -259,11 +273,14 @@ pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConn
                 JavaClient::from_pending(pending, profile.clone(), config.clone());
             java_client.start_outgoing_packet_task();
 
-            if let Some((player, world)) = server.add_player(
-                Arc::new(ClientPlatform::Java(java_client)),
-                profile,
-                Some(config),
-            ) {
+            if let Some((player, world)) = server
+                .add_player_when_free(
+                    Arc::new(ClientPlatform::Java(java_client)),
+                    profile,
+                    Some(config),
+                )
+                .await
+            {
                 if let ClientPlatform::Java(client) = player.client.as_ref() {
                     client.set_player(player.clone());
                 }
@@ -307,6 +324,7 @@ pub async fn serve_java_connection(server: Arc<Server>, mut pending: PendingConn
                 if let Err(e) = server.player_data_storage.handle_player_leave(&player) {
                     error!("Failed to save player data on disconnect: {e}");
                 }
+                server.release_profile(&player);
             }
         }
     }
@@ -349,6 +367,8 @@ pub struct PumpkinServer {
     /// Whether this instance owns the process: on shutdown, a standalone server also stops the
     /// process, while an embedded server only ends its own world.
     standalone: bool,
+    /// The thread that runs the game ticks, until the shutdown has waited for it.
+    ticker: std::sync::Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
 impl PumpkinServer {
@@ -403,6 +423,14 @@ impl PumpkinServer {
             });
         }
 
+        let proxy = &server.advanced_config.networking.proxy;
+        if proxy.enabled && proxy.haproxy.enabled {
+            info!(
+                "PROXY protocol is on: Java connections are only accepted from {:?} (networking.proxy.haproxy.trusted_proxies)",
+                proxy.haproxy.trusted_proxies
+            );
+        }
+
         let rcon = server.advanced_config.networking.rcon.clone();
         if rcon.enabled {
             server.spawn_task(RconServer::run(rcon, server.clone()));
@@ -434,7 +462,7 @@ impl PumpkinServer {
         }
 
         // Ticker
-        {
+        let ticker = {
             let ticker_server = server.clone();
             // The watchdog ends the process, which an embedding host must not be subject to.
             let max_tick_time = if standalone {
@@ -448,7 +476,7 @@ impl PumpkinServer {
                     // An embedding host drives an empty server on purpose, so only a standalone one pauses.
                     Ticker::run(&ticker_server, max_tick_time, standalone);
                 })
-                .map_err(ServerSetupError::TickerSpawn)?;
+                .map_err(ServerSetupError::TickerSpawn)?
         };
 
         let nethernet_listener = Self::bind_nethernet(&server, ice_socket).await;
@@ -458,6 +486,7 @@ impl PumpkinServer {
             tcp_listener,
             nethernet_listener,
             standalone,
+            ticker: std::sync::Mutex::new(Some(ticker)),
         })
     }
 
@@ -495,6 +524,12 @@ impl PumpkinServer {
                 return None;
             }
         };
+        if !(config.online_mode && config.authentication.enabled) {
+            warn!(
+                "Bedrock accepts logins nobody has verified: players choose their own name and Xbox user id. \
+                 Set both bedrock.online_mode and bedrock.authentication.enabled to require Xbox sign-in"
+            );
+        }
         let oidc_verifier = (config.online_mode && config.authentication.enabled)
             .then(|| server.bedrock_oidc_keys.clone());
         match NetherNetListener::bind(server, identity_key, oidc_verifier, ice_socket).await {
@@ -642,6 +677,28 @@ impl PumpkinServer {
         }
     }
 
+    /// Waits for the last game tick to end, so the worlds are not saved while it changes them.
+    async fn join_ticker(&self) {
+        // the thread only ends once the server is stopped; an embedding host may shut down without stopping
+        if !self.server.stop_token.is_cancelled() {
+            return;
+        }
+        let ticker = self
+            .ticker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(ticker) = ticker {
+            let joined = tokio::task::spawn_blocking(move || ticker.join());
+            if tokio::time::timeout(PLAYER_TASKS_WAIT, joined)
+                .await
+                .is_err()
+            {
+                warn!("The last tick did not end, saving without waiting for it");
+            }
+        }
+    }
+
     /// Saves every player, kicks them, waits for their connection `tasks` to end, then unloads
     /// plugins and saves the worlds.
     pub async fn shutdown(&self, tasks: &TaskTracker) {
@@ -676,9 +733,19 @@ impl PumpkinServer {
         info!("Ending player tasks");
 
         tasks.close();
-        tasks.wait().await;
+        // Every connection task ends once it is closed. Should one not, the worlds are still saved.
+        if tokio::time::timeout(PLAYER_TASKS_WAIT, tasks.wait())
+            .await
+            .is_err()
+        {
+            warn!(
+                "Some connections did not end within {}s, saving without them",
+                PLAYER_TASKS_WAIT.as_secs()
+            );
+        }
 
         self.unload_plugins().await;
+        self.join_ticker().await;
 
         info!("Starting save.");
 
@@ -711,6 +778,17 @@ impl PumpkinServer {
                         } else {
                             format!("{client_addr}")
                         };
+                        let permit = match self
+                            .server
+                            .connection_limiter
+                            .try_acquire(client_addr.ip(), std::time::Instant::now())
+                        {
+                            Ok(permit) => permit,
+                            Err(refusal) => {
+                                debug!("Closed connection from Java Edition: {formatted_address} ({refusal:?})");
+                                return true;
+                            }
+                        };
                         debug!("Accepted connection from Java Edition: {formatted_address} (id {client_id})");
                         let server_clone = self.server.clone();
 
@@ -718,17 +796,17 @@ impl PumpkinServer {
                             if crate::net::java::legacy_ping::handle_legacy_ping(&mut connection, &server_clone).await {
                                 return;
                             }
-                            let packet_limiter = PacketRateLimiter::from_config(
-                                &server_clone.advanced_config.networking.java.packet_limiter,
-                            );
-                            let pending = PendingConnection::new(
+                            let java_config = &server_clone.advanced_config.networking.java;
+                            let packet_limiter = PacketRateLimiter::from_config(&java_config.packet_limiter);
+                            let mut pending = PendingConnection::new(
                                 connection,
                                 client_addr,
                                 client_id,
                                 packet_limiter,
                                 Arc::downgrade(&server_clone),
                             );
-                            serve_java_connection(server_clone, pending).await;
+                            pending.set_write_timeout(java_config.connection_limiter.write_timeout);
+                            serve_counted_java_connection(server_clone, pending, Some(permit)).await;
                         });
                     }
                     Err(e) => {
@@ -803,11 +881,14 @@ impl PumpkinServer {
                     client.await_tasks().await;
                 }
                 PacketHandlerResult::ReadyToPlay(profile, config) => {
-                    if let Some((player, _world)) = server.add_player(
-                        Arc::new(ClientPlatform::Bedrock(client.clone())),
-                        profile,
-                        Some(config),
-                    ) {
+                    if let Some((player, _world)) = server
+                        .add_player_when_free(
+                            Arc::new(ClientPlatform::Bedrock(client.clone())),
+                            profile,
+                            Some(config),
+                        )
+                        .await
+                    {
                         client.progress_player_packets(&player).await;
                         client.close().await;
                         client.await_tasks().await;
@@ -820,6 +901,7 @@ impl PumpkinServer {
                         {
                             error!("Failed to save player data on disconnect: {error}");
                         }
+                        server.release_profile(&player);
                     }
                 }
             }

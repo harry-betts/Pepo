@@ -185,34 +185,22 @@ fn placeholder_at(bytes: &[u8], start: usize) -> Option<(Placeholder, usize)> {
     Some((Placeholder::Indexed(index), end + 1))
 }
 
-/// Reorders substitution placeholders within a translation string.
-///
-/// # Arguments
-/// * `translation`: The raw translation string containing placeholders.
-/// * `with`: Substitution components to insert into the placeholders.
-///
-/// # Returns
-/// A tuple containing the reordered components and their substitution ranges.
-#[must_use]
-pub fn reorder_substitutions(
+/// What a placeholder in a translation string is replaced with.
+enum Substitution<'w> {
+    /// A literal `%`, for `%%`.
+    Percent,
+    /// One of the arguments, or nothing when there are no arguments at all.
+    Argument(Option<&'w TextComponentBase>),
+}
+
+/// Calls `visit` for every placeholder of `translation`, in order, with the
+/// bytes it spans and what it stands for. `visit` returns whether to go on.
+fn for_each_substitution<'w>(
     translation: &str,
-    with: Vec<TextComponentBase>,
-) -> (Vec<TextComponentBase>, Vec<SubstitutionRange>) {
-    fn literal(text: &'static str) -> TextComponentBase {
-        TextComponentBase {
-            content: Box::new(TextContent::Text { text: text.into() }),
-            style: Box::new(Style::default()),
-            extra: vec![],
-        }
-    }
-
-    // A placeholder may repeat an index (`%1$s ... %1$s`), so the arguments are
-    // read from rather than drained. Freeze them for that read-only access.
-    let with = with.into_boxed_slice();
-
+    with: &'w [TextComponentBase],
+    mut visit: impl FnMut(SubstitutionRange, Substitution<'w>) -> bool,
+) {
     let bytes = translation.as_bytes();
-    let mut substitutions: Vec<TextComponentBase> = vec![];
-    let mut ranges: Vec<SubstitutionRange> = vec![];
     let mut next_idx = 0usize;
     let mut i = 0usize;
 
@@ -226,23 +214,212 @@ pub fn reorder_substitutions(
             continue;
         };
 
-        substitutions.push(match placeholder {
-            Placeholder::Escape => literal("%"),
+        let substitution = match placeholder {
+            Placeholder::Escape => Substitution::Percent,
             Placeholder::Next => {
-                let taken = with.get(next_idx).cloned().unwrap_or_else(|| literal(""));
+                let taken = with.get(next_idx);
                 next_idx = (next_idx + 1).min(with.len().saturating_sub(1));
-                taken
+                Substitution::Argument(taken)
             }
-            Placeholder::Indexed(index) => with
-                .get(index.clamp(1, with.len().max(1)) - 1)
-                .cloned()
-                .unwrap_or_else(|| literal("")),
-        });
-        ranges.push(SubstitutionRange { start: i, end });
+            Placeholder::Indexed(index) => {
+                Substitution::Argument(with.get(index.clamp(1, with.len().max(1)) - 1))
+            }
+        };
+        if !visit(SubstitutionRange { start: i, end }, substitution) {
+            return;
+        }
         i = end + 1;
     }
+}
+
+/// Reorders substitution placeholders within a translation string.
+///
+/// # Arguments
+/// * `translation`: The raw translation string containing placeholders.
+/// * `with`: Substitution components to insert into the placeholders.
+///
+/// # Returns
+/// A tuple containing the reordered components and their substitution ranges.
+#[must_use]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "callers hand their arguments over"
+)]
+pub fn reorder_substitutions(
+    translation: &str,
+    with: Vec<TextComponentBase>,
+) -> (Vec<TextComponentBase>, Vec<SubstitutionRange>) {
+    fn literal(text: &'static str) -> TextComponentBase {
+        TextComponentBase {
+            content: Box::new(TextContent::Text { text: text.into() }),
+            style: Box::new(Style::default()),
+            extra: vec![],
+        }
+    }
+
+    // A placeholder may repeat an index (`%1$s ... %1$s`), so the arguments are
+    // read from rather than drained.
+    let mut substitutions: Vec<TextComponentBase> = vec![];
+    let mut ranges: Vec<SubstitutionRange> = vec![];
+
+    for_each_substitution(translation, &with, |range, substitution| {
+        substitutions.push(match substitution {
+            Substitution::Percent => literal("%"),
+            Substitution::Argument(argument) => argument.cloned().unwrap_or_else(|| literal("")),
+        });
+        ranges.push(range);
+        true
+    });
 
     (substitutions, ranges)
+}
+
+/// How deeply text components may be nested inside each other, through
+/// `extra`, translation arguments and hover text, the outermost one counting
+/// as the first level.
+///
+/// Vanilla has no such limit of its own: there a component can be nested as
+/// deeply as the 512 levels of NBT allow. Reading and flattening a component
+/// take stack for every level here, so the limit is set where that stays
+/// within a few hundred kilobytes. Components written by people or by tools
+/// are a handful of levels deep.
+pub const MAX_COMPONENT_DEPTH: usize = 64;
+
+/// The work one component may take to be turned into plain text.
+///
+/// A translation can repeat an argument, and that argument can be a
+/// translation again, so the text a component stands for can be far larger
+/// than the component. Every nested component and placeholder that is visited
+/// costs one unit and so does every byte of text that is produced. Once
+/// [`FlattenBudget::MAX_WORK`] units are spent, or below
+/// [`MAX_COMPONENT_DEPTH`] levels, the rest is left out.
+pub(crate) struct FlattenBudget {
+    depth: usize,
+    remaining: usize,
+}
+
+impl FlattenBudget {
+    /// The length vanilla allows a component to have when it is sent as a
+    /// string (`FriendlyByteBuf.MAX_COMPONENT_STRING_LENGTH`). Vanilla does
+    /// not limit how long the text is that a component expands to; this takes
+    /// the same number for it.
+    pub(crate) const MAX_WORK: usize = 262_144;
+
+    pub(crate) const fn new() -> Self {
+        Self {
+            depth: 0,
+            remaining: Self::MAX_WORK,
+        }
+    }
+
+    /// Whether nothing more may be produced.
+    pub(crate) const fn is_spent(&self) -> bool {
+        self.remaining == 0
+    }
+
+    /// Spends `units`, or everything that is left when that is less.
+    pub(crate) const fn charge(&mut self, units: usize) {
+        self.remaining = self.remaining.saturating_sub(units);
+    }
+
+    /// Goes one component deeper. `false` when that is too deep or the work
+    /// is spent; the component is then skipped and [`Self::leave`] not called.
+    pub(crate) const fn enter(&mut self) -> bool {
+        if self.depth >= MAX_COMPONENT_DEPTH || self.is_spent() {
+            return false;
+        }
+        self.depth += 1;
+        self.charge(1);
+        true
+    }
+
+    pub(crate) const fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    /// The start of `text` that there is still room for, which is paid for.
+    pub(crate) fn take<'t>(&mut self, text: &'t str) -> &'t str {
+        let taken = &text[..text.floor_char_boundary(self.remaining)];
+        self.remaining -= taken.len();
+        taken
+    }
+
+    /// Appends as much of `text` to `out` as there is still room for.
+    pub(crate) fn push_str(&mut self, out: &mut String, text: &str) {
+        out.push_str(self.take(text));
+    }
+}
+
+/// Looks up a translation and writes it out with its placeholders replaced by
+/// what `argument` gives for each of them, within `budget`.
+fn substitute_into(
+    out: &mut String,
+    namespaced_key: &str,
+    locale: Locale,
+    with: &[TextComponentBase],
+    budget: &mut FlattenBudget,
+    mut argument: impl FnMut(&mut String, &TextComponentBase, &mut FlattenBudget),
+) {
+    // Looking the key up takes time in proportion to its length.
+    budget.charge(namespaced_key.len());
+    if budget.is_spent() {
+        return;
+    }
+    let translation = get_translation(namespaced_key, locale);
+    if with.is_empty() || !translation.contains('%') {
+        budget.push_str(out, &translation);
+        return;
+    }
+
+    let mut pos = 0;
+    for_each_substitution(&translation, with, |range, substitution| {
+        budget.charge(1);
+        budget.push_str(out, &translation[pos..range.start]);
+        match substitution {
+            Substitution::Percent => budget.push_str(out, "%"),
+            Substitution::Argument(Some(component)) => argument(out, component, budget),
+            Substitution::Argument(None) => {}
+        }
+        pos = range.end + 1;
+        !budget.is_spent()
+    });
+    budget.push_str(out, &translation[pos..]);
+}
+
+/// [`translation_to_pretty`] with borrowed arguments and a shared budget.
+pub(crate) fn translation_pretty_into(
+    out: &mut String,
+    namespaced_key: &str,
+    locale: Locale,
+    with: &[TextComponentBase],
+    budget: &mut FlattenBudget,
+) {
+    substitute_into(
+        out,
+        namespaced_key,
+        locale,
+        with,
+        budget,
+        |out, component, budget| out.push_str(&component.pretty_console_bounded(budget)),
+    );
+}
+
+/// [`get_translation_text`] with borrowed arguments and a shared budget.
+pub(crate) fn translation_text_into(
+    out: &mut String,
+    namespaced_key: &str,
+    locale: Locale,
+    with: &[TextComponentBase],
+    budget: &mut FlattenBudget,
+) {
+    substitute_into(
+        out,
+        namespaced_key,
+        locale,
+        with,
+        budget,
+        |out, component, budget| component.text_into(out, locale, budget),
+    );
 }
 
 /// Resolves a translation into formatted console output.
@@ -253,31 +430,25 @@ pub fn reorder_substitutions(
 /// * `with`: Substitution components used to replace placeholders.
 ///
 /// # Returns
-/// The resolved and formatted translation string.
+/// The resolved and formatted translation string. It is cut short when the
+/// arguments expand to more than a component may (see [`MAX_COMPONENT_DEPTH`]).
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "callers hand their arguments over"
+)]
 pub fn translation_to_pretty<P: Into<Cow<'static, str>>>(
     namespaced_key: P,
     locale: Locale,
     with: Vec<TextComponentBase>,
 ) -> String {
-    let translation = get_translation(&namespaced_key.into(), locale);
-    if with.is_empty() || !translation.contains('%') {
-        return translation;
-    }
-
-    let (substitutions, indices) = reorder_substitutions(&translation, with);
     let mut result = String::new();
-    let mut pos = 0;
-
-    for (idx, &range) in indices.iter().enumerate() {
-        let sub_idx = idx.clamp(0, substitutions.len() - 1);
-        let substitution = substitutions[sub_idx].clone().to_pretty_console();
-
-        result.push_str(&translation[pos..range.start]);
-        result.push_str(&substitution);
-        pos = range.end + 1;
-    }
-
-    result.push_str(&translation[pos..]);
+    translation_pretty_into(
+        &mut result,
+        &namespaced_key.into(),
+        locale,
+        &with,
+        &mut FlattenBudget::new(),
+    );
     result
 }
 
@@ -289,31 +460,25 @@ pub fn translation_to_pretty<P: Into<Cow<'static, str>>>(
 /// * `with`: Substitution components used to replace placeholders.
 ///
 /// # Returns
-/// The resolved translation as plain text.
+/// The resolved translation as plain text. It is cut short when the arguments
+/// expand to more than a component may (see [`MAX_COMPONENT_DEPTH`]).
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "callers hand their arguments over"
+)]
 pub fn get_translation_text<P: Into<Cow<'static, str>>>(
     namespaced_key: P,
     locale: Locale,
     with: Vec<TextComponentBase>,
 ) -> String {
-    let translation = get_translation(&namespaced_key.into(), locale);
-    if with.is_empty() || !translation.contains('%') {
-        return translation;
-    }
-
-    let (substitutions, indices) = reorder_substitutions(&translation, with);
     let mut result = String::new();
-    let mut pos = 0;
-
-    for (idx, &range) in indices.iter().enumerate() {
-        let sub_idx = idx.clamp(0, substitutions.len() - 1);
-        let substitution = substitutions[sub_idx].clone().get_text(locale);
-
-        result.push_str(&translation[pos..range.start]);
-        result.push_str(&substitution);
-        pos = range.end + 1;
-    }
-
-    result.push_str(&translation[pos..]);
+    translation_text_into(
+        &mut result,
+        &namespaced_key.into(),
+        locale,
+        &with,
+        &mut FlattenBudget::new(),
+    );
     result
 }
 

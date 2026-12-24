@@ -66,11 +66,27 @@ fn create_client(auth_config: &AuthenticationConfig) -> reqwest::Client {
         .unwrap_or_default()
 }
 
+/// `text` with every byte outside the URL unreserved set (letters, digits, `-`, `.`, `_`, `~`)
+/// percent-encoded, so that it stays one path segment or one query value.
+fn url_encode(text: &str) -> String {
+    use std::fmt::Write;
+
+    let mut encoded = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+    }
+    encoded
+}
+
 fn format_auth_url(url_template: &str, username: &str, server_hash: &str, ip: &IpAddr) -> String {
     url_template
-        .replace("{username}", username)
-        .replace("{server_hash}", server_hash)
-        .replace("{ip}", &ip.to_string())
+        .replace("{username}", &url_encode(username))
+        .replace("{server_hash}", &url_encode(server_hash))
+        .replace("{ip}", &url_encode(&ip.to_string()))
 }
 
 /// Sends a GET request to Mojang's (or custom/fallback) authentication servers to verify a client's Minecraft account.
@@ -178,7 +194,7 @@ pub fn is_texture_url_valid(url: &Url, config: &TextureConfig) -> Result<(), Tex
     if !config
         .allowed_url_schemes
         .iter()
-        .any(|allowed_scheme| scheme.ends_with(allowed_scheme))
+        .any(|allowed_scheme| scheme == allowed_scheme)
     {
         return Err(TextureError::DisallowedUrlScheme(scheme.to_string()));
     }
@@ -262,7 +278,7 @@ pub async fn lookup_profile_by_name(
     let mut last_unknown_status = None;
 
     for url_template in candidate_urls {
-        let address = url_template.replace("{username}", name);
+        let address = url_template.replace("{username}", &url_encode(name));
 
         let response = match client.get(&address).send().await {
             Ok(resp) => resp,
@@ -457,6 +473,34 @@ mod tests {
         let profile: ProfileTextures =
             serde_json::from_slice(json.as_bytes()).expect("profile should parse");
         assert!(profile.signature_required);
+    }
+
+    #[test]
+    fn a_name_cannot_add_to_the_auth_url() {
+        let template =
+            "https://auth.example.com/hasJoined?username={username}&serverId={server_hash}&ip={ip}";
+        let formatted = super::format_auth_url(
+            template,
+            "a&ip=1.2.3.4#",
+            "hash",
+            &"127.0.0.1".parse().unwrap(),
+        );
+        assert_eq!(
+            formatted,
+            "https://auth.example.com/hasJoined?username=a%26ip%3D1.2.3.4%23&serverId=hash&ip=127.0.0.1"
+        );
+    }
+
+    #[test]
+    fn url_encoding_keeps_plain_names_and_hashes() {
+        assert_eq!(super::url_encode("Steve_1-2.3~"), "Steve_1-2.3~");
+        // a negative server hash
+        assert_eq!(
+            super::url_encode("-7c9d5b0044c130109a5d7b5fb5c317c02b4e28c1"),
+            "-7c9d5b0044c130109a5d7b5fb5c317c02b4e28c1"
+        );
+        assert_eq!(super::url_encode("a/../b c%"), "a%2F..%2Fb%20c%25");
+        assert_eq!(super::url_encode("é"), "%C3%A9");
     }
 
     #[test]

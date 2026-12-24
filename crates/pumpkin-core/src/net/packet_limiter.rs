@@ -46,6 +46,12 @@ impl PacketRateLimiter {
     /// Returns `true` if the packet is within limits, or `false` if the rate limit is exceeded.
     #[must_use]
     pub fn check_packet(&self) -> bool {
+        self.check_cost(1.0)
+    }
+
+    /// Like [`Self::check_packet`] for something that takes `cost` tokens.
+    #[must_use]
+    pub fn check_cost(&self, cost: f64) -> bool {
         if !self.enabled || self.max_rate <= 0.0 {
             return true;
         }
@@ -60,8 +66,8 @@ impl PacketRateLimiter {
 
         state.tokens = (state.tokens + elapsed * self.max_rate).min(self.burst_capacity);
 
-        if state.tokens >= 1.0 {
-            state.tokens -= 1.0;
+        if state.tokens >= cost {
+            state.tokens -= cost;
             true
         } else {
             false
@@ -91,6 +97,14 @@ mod tests {
         }
         // Burst exhausted
         assert!(!limiter.check_packet());
+    }
+
+    #[test]
+    fn limiter_counts_costs() {
+        let limiter = PacketRateLimiter::new(true, 0.001, 10.0);
+        assert!(limiter.check_cost(8.0));
+        assert!(!limiter.check_cost(8.0));
+        assert!(limiter.check_cost(2.0));
     }
 
     #[test]

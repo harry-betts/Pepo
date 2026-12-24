@@ -1,8 +1,8 @@
 use std::fmt::Write;
 
 use crate::text::color::Color;
-use crate::text::{TextComponent, TextContent};
-use crate::translation::{Locale, get_translation_text};
+use crate::text::{TextComponent, TextComponentBase, TextContent};
+use crate::translation::{FlattenBudget, Locale, translation_text_into};
 
 impl TextComponent {
     /// Parses a legacy Minecraft formatted string (using section signs '§' by default) into a text component.
@@ -66,7 +66,13 @@ impl TextComponent {
                     for hex_byte in &mut hex {
                         if let Some(next_part) = parts.next() {
                             if let Some(c) = next_part.chars().next() {
-                                *hex_byte = c as u8;
+                                // Only an ASCII character can be a hex digit; a wider one
+                                // must not be cut down to a byte that looks like one.
+                                if let Ok(byte) = u8::try_from(c) {
+                                    *hex_byte = byte;
+                                } else {
+                                    valid_hex = false;
+                                }
                                 trailing_remainder.push_str(&next_part[c.len_utf8()..]);
                             } else {
                                 valid_hex = false;
@@ -220,10 +226,32 @@ impl TextComponent {
         code_symbol: char,
         locale: Locale,
     ) -> String {
+        Self::legacy_string_bounded(
+            &self.0,
+            version,
+            code_symbol,
+            locale,
+            &mut FlattenBudget::new(),
+        )
+    }
+
+    /// The legacy string of `component`, with the translations in it expanded
+    /// within what is left of `budget`.
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "the version is passed on by reference"
+    )]
+    fn legacy_string_bounded(
+        component: &TextComponentBase,
+        version: &crate::version::JavaMinecraftVersion,
+        code_symbol: char,
+        locale: Locale,
+        budget: &mut FlattenBudget,
+    ) -> String {
         let mut text = String::new();
 
         // 1. Color formatting
-        if let Some(color) = &self.0.style.color {
+        if let Some(color) = &component.style.color {
             match color {
                 Color::Named(named) => {
                     let _ = write!(text, "{code_symbol}{}", named.to_legacy_char());
@@ -247,42 +275,44 @@ impl TextComponent {
         }
 
         // 2. Style formatting
-        if self.0.style.bold == Some(true) {
+        if component.style.bold == Some(true) {
             let _ = write!(text, "{code_symbol}l");
         }
-        if self.0.style.italic == Some(true) {
+        if component.style.italic == Some(true) {
             let _ = write!(text, "{code_symbol}o");
         }
-        if self.0.style.underlined == Some(true) {
+        if component.style.underlined == Some(true) {
             let _ = write!(text, "{code_symbol}n");
         }
-        if self.0.style.strikethrough == Some(true) {
+        if component.style.strikethrough == Some(true) {
             let _ = write!(text, "{code_symbol}m");
         }
-        if self.0.style.obfuscated == Some(true) {
+        if component.style.obfuscated == Some(true) {
             let _ = write!(text, "{code_symbol}k");
         }
 
         // 3. Resolve Content
-        match &*self.0.content {
+        match &*component.content {
             TextContent::Text { text: t } => text.push_str(t),
             TextContent::Translate {
                 translate,
                 bedrock_translate: _,
                 with,
             } => {
-                text.push_str(&get_translation_text(
-                    format!("minecraft:{translate}"),
+                translation_text_into(
+                    &mut text,
+                    &format!("minecraft:{translate}"),
                     locale,
-                    with.clone(),
-                ));
+                    with,
+                    budget,
+                );
             }
             TextContent::EntityNames { selector, .. } => text.push_str(selector),
             TextContent::Keybind { keybind } => text.push_str(keybind),
             TextContent::Score { score } => text.push_str(&score.name),
             TextContent::Nbt { nbt, .. } => text.push_str(nbt),
             TextContent::Custom { key, with, .. } => {
-                text.push_str(&get_translation_text(key.clone(), locale, with.clone()));
+                translation_text_into(&mut text, key, locale, with, budget);
             }
             TextContent::PlayerSprite { profile, .. } => {
                 if let Some(name) = profile.0.get_string("name") {
@@ -292,11 +322,13 @@ impl TextComponent {
         }
 
         // 4. Recursively append extra components
-        for child in &self.0.extra {
-            text.push_str(&Self(child.clone()).to_legacy_string_with_code_for_version(
+        for child in &component.extra {
+            text.push_str(&Self::legacy_string_bounded(
+                child,
                 version,
                 code_symbol,
                 locale,
+                budget,
             ));
             let _ = write!(text, "{code_symbol}r");
         }
@@ -310,6 +342,21 @@ mod test {
     use crate::text::TextComponent;
     use crate::text::color::{Color, NamedColor};
     use crate::translation::Locale;
+
+    #[test]
+    fn from_legacy_string_hex_with_wide_characters() {
+        // U+0131 and U+0661 end in the same byte as `1` and `a`.
+        for input in [
+            "\u{a7}x\u{a7}\u{131}\u{a7}c\u{a7}0\u{a7}0\u{a7}0\u{a7}0Text",
+            "\u{a7}x\u{a7}f\u{a7}c\u{a7}0\u{a7}0\u{a7}0\u{a7}\u{661}Text",
+            "\u{a7}x\u{a7}\u{20ac}\u{a7}\u{20ac}\u{a7}\u{e9}\u{a7}0\u{a7}0\u{a7}0Text",
+        ] {
+            let comp = TextComponent::from_legacy_string(input);
+            assert_eq!(comp.0.extra.len(), 1, "{input}");
+            assert_eq!(comp.0.extra[0].style.color, None, "{input}");
+            assert_eq!(comp.get_text(), "Text", "{input}");
+        }
+    }
 
     #[test]
     fn from_legacy_string_hex() {

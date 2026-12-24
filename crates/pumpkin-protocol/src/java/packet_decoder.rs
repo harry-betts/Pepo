@@ -125,6 +125,11 @@ impl<R: AsyncRead + Unpin> TCPNetworkDecoder<R> {
                 Err(PacketDecodeError::TooLong)?;
             }
 
+            // Vanilla `CompressionDecoder`: a compressed frame declares at least the threshold.
+            if decompressed_length > 0 && decompressed_length < threshold {
+                Err(PacketDecodeError::BelowThreshold)?;
+            }
+
             if decompressed_length > 0 {
                 self.compressed_scratch.clear();
                 self.compressed_scratch.reserve(raw_packet_length as usize);
@@ -160,6 +165,10 @@ impl<R: AsyncRead + Unpin> TCPNetworkDecoder<R> {
                 let packet_id = VarInt::decode(&mut cursor)
                     .map_err(|_| PacketDecodeError::DecodeID)?
                     .0;
+                // `-1` stands for a packet a version does not have, so no real packet may carry it
+                if packet_id < 0 {
+                    return Err(PacketDecodeError::DecodeID);
+                }
                 let packet_id_len = cursor.position() as usize;
 
                 let _ = self.payload_scratch.split_to(packet_id_len);
@@ -183,6 +192,10 @@ impl<R: AsyncRead + Unpin> TCPNetworkDecoder<R> {
                 .await
                 .map_err(|_| PacketDecodeError::DecodeID)?
                 .0;
+            // `-1` stands for a packet a version does not have, so no real packet may carry it
+            if packet_id < 0 {
+                return Err(PacketDecodeError::DecodeID);
+            }
             let packet_id_len = VarInt(packet_id).written_size();
 
             let payload_len_hint = (raw_packet_length as usize).saturating_sub(packet_id_len);
@@ -216,6 +229,10 @@ impl<R: AsyncRead + Unpin> TCPNetworkDecoder<R> {
             .await
             .map_err(|_| PacketDecodeError::DecodeID)?
             .0;
+        // `-1` stands for a packet a version does not have, so no real packet may carry it
+        if packet_id < 0 {
+            return Err(PacketDecodeError::DecodeID);
+        }
         let packet_id_len = VarInt(packet_id).written_size();
 
         let payload_len_hint = (packet_len as usize).saturating_sub(packet_id_len);
@@ -359,8 +376,8 @@ mod tests {
 
         // Initialize the decoder with compression enabled
         let mut decoder = TCPNetworkDecoder::new(packet.as_slice());
-        // Larger than payload
-        decoder.set_compression(1000);
+        // Smaller than the payload
+        decoder.set_compression(16);
 
         // Attempt to decode
         let raw_packet = decoder.get_raw_packet().await.map_err(|e| e.to_string())?;
@@ -413,7 +430,7 @@ mod tests {
 
         // Initialize the decoder with both compression and encryption enabled
         let mut decoder = TCPNetworkDecoder::new(packet.as_slice());
-        decoder.set_compression(1000);
+        decoder.set_compression(16);
         decoder
             .set_encryption(&key, &key)
             .map_err(|e| e.to_string())?;
@@ -423,6 +440,20 @@ mod tests {
 
         assert_eq!(raw_packet.id, packet_id);
         assert_eq!(raw_packet.payload.as_ref(), payload);
+        Ok(())
+    }
+
+    /// Vanilla `CompressionDecoder`: a compressed frame whose declared size is under the threshold is refused.
+    #[tokio::test]
+    async fn a_compressed_frame_below_the_threshold_is_refused()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let packet = build_packet(2, b"Hello, compressed world!", true, None, None)?;
+        let mut decoder = TCPNetworkDecoder::new(packet.as_slice());
+        decoder.set_compression(256);
+        assert!(matches!(
+            decoder.get_raw_packet().await,
+            Err(PacketDecodeError::BelowThreshold)
+        ));
         Ok(())
     }
 
@@ -452,7 +483,7 @@ mod tests {
 
         // Initialize the decoder with compression enabled
         let mut decoder = TCPNetworkDecoder::new(&packet_bytes[..]);
-        decoder.set_compression(1000);
+        decoder.set_compression(8);
 
         // Attempt to decode and expect a decompression error
         let result = decoder.get_raw_packet().await;
@@ -496,7 +527,7 @@ mod tests {
 
         // Initialize the decoder with compression enabled
         let mut decoder = TCPNetworkDecoder::new(packet.as_slice());
-        decoder.set_compression(MAX_PACKET_SIZE as usize + 1);
+        decoder.set_compression(256);
 
         // Attempt to decode
         let result = decoder.get_raw_packet().await;

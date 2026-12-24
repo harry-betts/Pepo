@@ -61,7 +61,7 @@ impl JavaClient {
             };
 
             if update_watched {
-                chunker::update_position(player);
+                player.view_distance_changed.store(true, Ordering::Relaxed);
             }
 
             if main_hand_changed {

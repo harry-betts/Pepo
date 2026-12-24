@@ -1,3 +1,4 @@
+use super::attack::{AttackCheck, check_attack};
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
@@ -57,30 +58,19 @@ impl JavaClient {
                 'after: {
                     match event.action {
                         ActionType::Attack => {
-                            let config = &server.advanced_config.pvp;
-                            if !config.enabled {
-                                return;
-                            }
-
-                            if entity_id.0 == player.entity_id() {
-                                self.try_kick(&TextComponent::translate_cross(translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED, translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED, []));
-                                return;
-                            }
-
-                            if let Some(player_victim) = &player_target {
-                                if player_victim.living_entity.health.load() <= 0.0 {
+                            match check_attack(player, server, event.target.as_ref(), true) {
+                                AttackCheck::Allow => {}
+                                AttackCheck::Ignore => return,
+                                AttackCheck::Kick => {
+                                    self.kick_invalid_attack();
                                     return;
                                 }
-                                if config.protect_creative
-                                    && player_victim.gamemode.load() == GameMode::Creative
-                                {
-                                    world
-                                        .play_sound(
-                                            Sound::EntityPlayerAttackNodamage,
-                                            SoundCategory::Players,
-                                            &player_victim.position(),
-                                        )
-                                        ;
+                                AttackCheck::NoDamage(position) => {
+                                    world.play_sound(
+                                        Sound::EntityPlayerAttackNodamage,
+                                        SoundCategory::Players,
+                                        &position,
+                                    );
                                     return;
                                 }
                             }

@@ -722,7 +722,9 @@ impl PathNavigation {
         // Vanilla sizes the search from the base follow range until the first update request.
         let finder = self.path_finder.get_or_insert_with(|| {
             PathFinder::new(
-                (entity.get_attribute_base(&Attributes::FOLLOW_RANGE)
+                (entity
+                    .get_attribute_base(&Attributes::FOLLOW_RANGE)
+                    .clamp(0.0, 2048.0)
                     * f64::from(MAX_VISITED_NODES_MULTIPLIER))
                 .floor() as usize,
             )

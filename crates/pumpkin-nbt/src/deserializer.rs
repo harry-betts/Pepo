@@ -88,7 +88,8 @@ fn read_var_i32_array_from_slice(
     position: &mut usize,
     len: usize,
 ) -> Result<Vec<i32>> {
-    let mut values = Vec::with_capacity(len);
+    // each element takes at least one byte, so a longer declared length cannot be real
+    let mut values = Vec::with_capacity(len.min(data.len().saturating_sub(*position)));
     for _ in 0..len {
         let value = read_var_u32(|| {
             let byte = data.get(*position).copied().ok_or_else(unexpected_eof)?;
@@ -105,7 +106,8 @@ fn read_var_i64_array_from_slice(
     position: &mut usize,
     len: usize,
 ) -> Result<Vec<i64>> {
-    let mut values = Vec::with_capacity(len);
+    // each element takes at least one byte, so a longer declared length cannot be real
+    let mut values = Vec::with_capacity(len.min(data.len().saturating_sub(*position)));
     for _ in 0..len {
         let value = read_var_u64(|| {
             let byte = data.get(*position).copied().ok_or_else(unexpected_eof)?;
@@ -317,6 +319,11 @@ pub trait NbtReadHelper<'a> {
     /// Returns the underlying byte source.
     fn reader(&mut self) -> &mut Self::Reader;
 
+    /// Charges `bytes` of decoded tag size against this reader's allowance, when it has one.
+    fn account(&mut self, _bytes: usize) -> Result<()> {
+        Ok(())
+    }
+
     /// Advances by `count` bytes.
     fn skip_bytes(&mut self, count: i64) -> Result<()> {
         self.reader().seek_relative(count)
@@ -391,12 +398,26 @@ pub trait NbtReadHelper<'a> {
 /// Reads Java Edition NBT primitives using big-endian numeric encoding.
 pub struct NbtReadHelperJava<D> {
     reader: D,
+    /// Decoded size still allowed; `None` is unlimited.
+    quota: Option<usize>,
 }
 
 impl<D> NbtReadHelperJava<D> {
     /// Creates a Java Edition reader over `r`.
     pub const fn new(r: D) -> Self {
-        Self { reader: r }
+        Self {
+            reader: r,
+            quota: None,
+        }
+    }
+
+    /// Creates a Java Edition reader over `r` that fails with [`Error::SizeQuotaExceeded`] once the
+    /// decoded tags are accounted at more than `quota` bytes (vanilla `NbtAccounter`).
+    pub const fn with_quota(r: D, quota: usize) -> Self {
+        Self {
+            reader: r,
+            quota: Some(quota),
+        }
     }
 }
 
@@ -422,6 +443,13 @@ impl<'a, D: NbtDataSource<'a>> NbtReadHelperJava<D> {
 
 impl<'a, D: NbtDataSource<'a>> NbtReadHelper<'a> for NbtReadHelperJava<D> {
     type Reader = D;
+
+    fn account(&mut self, bytes: usize) -> Result<()> {
+        if let Some(left) = &mut self.quota {
+            *left = left.checked_sub(bytes).ok_or(Error::SizeQuotaExceeded)?;
+        }
+        Ok(())
+    }
 
     fn reader(&mut self) -> &mut D {
         &mut self.reader
@@ -457,37 +485,27 @@ impl<'a, D: NbtDataSource<'a>> NbtReadHelper<'a> for NbtReadHelperJava<D> {
         let byte_len = len
             .checked_mul(std::mem::size_of::<i32>())
             .ok_or(Error::LargeLength(len))?;
-        let mut values = Vec::<i32>::with_capacity(len);
-        // SAFETY: The vector has capacity for `byte_len` bytes, and `u8` accepts
-        // every bit pattern. Its length remains zero until the read succeeds.
-        let bytes =
-            unsafe { std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<u8>(), byte_len) };
-        self.reader.read_bytes(bytes)?;
-        // SAFETY: Every byte of all `len` elements was initialized by `read_bytes`,
-        // and every bit pattern is a valid `i32`.
-        unsafe { values.set_len(len) };
-        for value in &mut values {
-            *value = value.to_be();
-        }
-        Ok(values)
+        let mut bytes = vec![0u8; byte_len];
+        self.reader.read_bytes(&mut bytes)?;
+        Ok(bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|chunk| i32::from_be_bytes(*chunk))
+            .collect())
     }
     fn get_i64_array(&mut self, len: usize) -> Result<Vec<i64>> {
         let byte_len = len
             .checked_mul(std::mem::size_of::<i64>())
             .ok_or(Error::LargeLength(len))?;
-        let mut values = Vec::<i64>::with_capacity(len);
-        // SAFETY: The vector has capacity for `byte_len` bytes, and `u8` accepts
-        // every bit pattern. Its length remains zero until the read succeeds.
-        let bytes =
-            unsafe { std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<u8>(), byte_len) };
-        self.reader.read_bytes(bytes)?;
-        // SAFETY: Every byte of all `len` elements was initialized by `read_bytes`,
-        // and every bit pattern is a valid `i64`.
-        unsafe { values.set_len(len) };
-        for value in &mut values {
-            *value = value.to_be();
-        }
-        Ok(values)
+        let mut bytes = vec![0u8; byte_len];
+        self.reader.read_bytes(&mut bytes)?;
+        Ok(bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|chunk| i64::from_be_bytes(*chunk))
+            .collect())
     }
     fn get_f32(&mut self) -> Result<f32> {
         let mut buf = [0u8; 4];
@@ -599,6 +617,69 @@ mod tests {
     use crate::serializer::{NbtWriteHelper, NbtWriteHelperBedrock};
 
     use super::{NbtReadHelper, NbtReadHelperBedrock, NbtReadHelperJava};
+
+    /// A list of `count` byte tags: one wire byte per element.
+    fn byte_list(count: i32) -> Vec<u8> {
+        let mut bytes = vec![crate::BYTE_ID];
+        bytes.extend_from_slice(&count.to_be_bytes());
+        bytes.resize(bytes.len() + count as usize, 7);
+        bytes
+    }
+
+    #[test]
+    fn a_reader_without_quota_reads_a_long_list() {
+        let bytes = byte_list(400_000);
+        let mut reader = NbtReadHelperJava::new(Cursor::new(bytes.as_slice()));
+        let tag = crate::tag::NbtTag::deserialize_data(&mut reader, crate::LIST_ID).unwrap();
+        assert!(matches!(
+            tag,
+            crate::tag::NbtTag::ByteArray(_) | crate::tag::NbtTag::List(_)
+        ));
+    }
+
+    #[test]
+    fn a_quota_reader_stops_at_its_size_allowance() {
+        let bytes = byte_list(400_000);
+        let mut reader = NbtReadHelperJava::with_quota(Cursor::new(bytes.as_slice()), 2_097_152);
+        assert!(matches!(
+            crate::tag::NbtTag::deserialize_data(&mut reader, crate::LIST_ID),
+            Err(crate::Error::SizeQuotaExceeded)
+        ));
+
+        // 40 000 empty compounds in a list: 5 bytes of header and one byte each
+        let mut compounds = vec![crate::COMPOUND_ID];
+        compounds.extend_from_slice(&40_000i32.to_be_bytes());
+        compounds.resize(compounds.len() + 40_000, crate::END_ID);
+        let mut reader =
+            NbtReadHelperJava::with_quota(Cursor::new(compounds.as_slice()), 2_097_152);
+        assert!(matches!(
+            crate::tag::NbtTag::deserialize_data(&mut reader, crate::LIST_ID),
+            Err(crate::Error::SizeQuotaExceeded)
+        ));
+    }
+
+    #[test]
+    fn a_quota_reader_reads_ordinary_item_data() {
+        let mut compound = crate::compound::NbtCompound::new();
+        compound.put_string("name", "A fairly ordinary custom item name".to_string());
+        compound.put_int("damage", 12);
+        compound.put(
+            "lore",
+            crate::tag::NbtTag::List(
+                (0..64)
+                    .map(|line| crate::tag::NbtTag::String(format!("line {line}").into()))
+                    .collect(),
+            ),
+        );
+        let mut bytes = Vec::new();
+        compound
+            .clone()
+            .serialize_content(&mut crate::serializer::NbtWriteHelperJava::new(&mut bytes))
+            .unwrap();
+        let mut reader = NbtReadHelperJava::with_quota(Cursor::new(bytes.as_slice()), 2_097_152);
+        let read = crate::compound::NbtCompound::deserialize_content(&mut reader).unwrap();
+        assert_eq!(read, compound);
+    }
 
     #[test]
     fn java_numeric_arrays_decode_big_endian_values() {

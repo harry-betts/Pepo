@@ -489,3 +489,111 @@ fn arrays() {
         []
     );
 }
+
+/// Runs `test` on a thread with a stack of `stack_bytes`.
+fn on_stack_of<T: Send>(stack_bytes: usize, test: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(stack_bytes)
+            .spawn_scoped(scope, test)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// The three ways a value can contain another one, as the text that opens
+/// and closes one level.
+const NESTING_SHAPES: [(&str, &str); 3] = [("[", "]"), ("{a:", "}"), ("bool(", ")")];
+
+fn nested(shape: (&str, &str), levels: usize, innermost: &str) -> String {
+    format!(
+        "{}{innermost}{}",
+        shape.0.repeat(levels),
+        shape.1.repeat(levels)
+    )
+}
+
+#[test]
+fn nesting_up_to_the_limit_is_parsed() {
+    use crate::snbt::MAX_DEPTH;
+
+    // The worker threads that parse commands have a stack of 2 MiB.
+    on_stack_of(2 << 20, || {
+        for shape in NESTING_SHAPES {
+            // The innermost value is a level of its own.
+            let input = nested(shape, MAX_DEPTH - 1, "1b");
+            let tag = parse(&input).unwrap_or_else(|error| panic!("{shape:?}: {error:?}"));
+            let mut levels = 1;
+            let mut tag = &tag;
+            loop {
+                tag = match tag {
+                    NbtTag::List(list) => &list[0],
+                    NbtTag::Compound(compound) => compound.get("a").unwrap(),
+                    _ => break,
+                };
+                levels += 1;
+            }
+            assert_eq!(*tag, NbtTag::Byte(1));
+            if shape.0 != "bool(" {
+                assert_eq!(levels, MAX_DEPTH);
+            }
+        }
+        // An empty list or compound has no value in it that could be too deep.
+        assert!(parse(&nested(("[", "]"), MAX_DEPTH, "")).is_ok());
+        assert!(parse(&nested(("{a:", "}"), MAX_DEPTH - 1, "{}")).is_ok());
+        assert!(parse(&nested(("[", "]"), MAX_DEPTH + 1, "")).is_err());
+    });
+}
+
+#[test]
+fn nesting_past_the_limit_is_an_error() {
+    use crate::snbt::{MAX_DEPTH, TOO_DEEP};
+
+    on_stack_of(2 << 20, || {
+        for shape in NESTING_SHAPES {
+            for levels in [MAX_DEPTH, MAX_DEPTH + 1, 5000] {
+                let input = nested(shape, levels, "1b");
+                let error = parse(&input).expect_err("nested too deeply");
+                assert!(error.is(&TOO_DEEP), "{shape:?} {levels}: {error:?}");
+                // The error points at the first value that is one level too deep.
+                assert_eq!(
+                    error.context.map(|context| context.cursor),
+                    Some(shape.0.len() * MAX_DEPTH)
+                );
+            }
+            // The longest input a client can send, never closed.
+            let open = shape.0.repeat(32767 / shape.0.len());
+            assert!(parse(&open).expect_err("nested too deeply").is(&TOO_DEEP));
+            assert!(suggestions(&open).is_empty());
+            // A valid value after one that is too deep is not reached.
+            let input = format!("[{},1b]", nested(shape, MAX_DEPTH, "1b"));
+            assert!(parse(&input).expect_err("nested too deeply").is(&TOO_DEEP));
+        }
+    });
+}
+
+#[test]
+fn ordinary_nesting_needs_little_stack() {
+    use crate::snbt::INLINE_DEPTH;
+
+    // Up to this depth the parser runs on the stack of its caller. Deeper
+    // values, also on this small stack, are parsed on a thread of their own.
+    on_stack_of(512 << 10, || {
+        for shape in NESTING_SHAPES {
+            assert!(parse(&nested(shape, INLINE_DEPTH - 1, "1b")).is_ok());
+            assert!(parse(&nested(shape, INLINE_DEPTH, "1b")).is_ok());
+            assert!(parse(&nested(shape, 4 * INLINE_DEPTH, "1b")).is_ok());
+            assert!(parse(&shape.0.repeat(20000)).is_err());
+        }
+    });
+}
+
+#[test]
+fn nesting_limit_keeps_errors_and_suggestions_of_shallow_values() {
+    // Values that fail for another reason report that reason as before.
+    assert_eq!(suggestions("[[[1b,"), suggestions("[1b,"));
+    let deep = nested(("[", "]"), 100, "1b,");
+    assert_eq!(suggestions(&deep[..100 + 3]), suggestions("[1b,"));
+    assert!(!parse("[[[1b,").unwrap_err().is(&crate::snbt::TOO_DEEP));
+}

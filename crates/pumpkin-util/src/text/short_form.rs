@@ -1,8 +1,43 @@
 use super::{TextComponentBase, TextContent};
+use crate::translation::MAX_COMPONENT_DEPTH;
 use serde::de::{Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::fmt::Formatter;
+
+thread_local! {
+    /// How many components the one being read on this thread is nested in.
+    static NESTING: Cell<usize> = const { Cell::new(0) };
+}
+
+/// One level of component nesting while a component is being read. Every
+/// component inside another one (`extra`, a translation argument, hover text)
+/// is read through [`Component`], [`Argument`] or [`HoverComponents`], and
+/// each of them holds one of these for as long as it reads.
+///
+/// Reading takes stack for every level, and every level keeps a copy of what
+/// is below it until it is done, so the depth is limited to
+/// [`MAX_COMPONENT_DEPTH`].
+struct Nesting;
+
+impl Nesting {
+    fn enter<E: Error>() -> Result<Self, E> {
+        NESTING.with(|nesting| {
+            if nesting.get() >= MAX_COMPONENT_DEPTH {
+                return Err(E::custom("text component is nested too deeply"));
+            }
+            nesting.set(nesting.get() + 1);
+            Ok(Self)
+        })
+    }
+}
+
+impl Drop for Nesting {
+    fn drop(&mut self) {
+        NESTING.with(|nesting| nesting.set(nesting.get() - 1));
+    }
+}
 
 /// A component in `ComponentSerialization.CODEC`'s forms: a string is that
 /// text, a list is its first component with the rest as `extra`, a compound
@@ -97,6 +132,7 @@ pub(super) struct Component(pub TextComponentBase);
 
 impl<'de> Deserialize<'de> for Component {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let _nesting = Nesting::enter()?;
         deserializer
             .deserialize_any(ComponentVisitor {
                 with_primitives: false,
@@ -110,6 +146,7 @@ struct Argument(TextComponentBase);
 
 impl<'de> Deserialize<'de> for Argument {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let _nesting = Nesting::enter()?;
         deserializer
             .deserialize_any(ComponentVisitor {
                 with_primitives: true,
@@ -176,6 +213,7 @@ impl<'de> Deserialize<'de> for HoverComponents {
             }
         }
 
+        let _nesting = Nesting::enter()?;
         deserializer.deserialize_any(HoverVisitor)
     }
 }

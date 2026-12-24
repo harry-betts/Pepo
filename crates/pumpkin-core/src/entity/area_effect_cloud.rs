@@ -30,6 +30,11 @@ impl pumpkin_protocol::java::client::play::MetadataSerializer for ParticleMeta {
     }
 }
 
+/// Vanilla `AreaEffectCloud.setRadius`.
+const fn clamp_radius(radius: f32) -> f32 {
+    radius.clamp(0.0, 32.0)
+}
+
 /// The effect cloud entity that is spawned where a lingering potion lands.
 pub struct AreaEffectCloudEntity {
     pub entity: Entity,
@@ -97,7 +102,7 @@ impl AreaEffectCloudEntity {
             entity,
             item_stack: Mutex::new(item_stack),
             effects: Mutex::new(effects_in),
-            radius: Mutex::new(radius_in),
+            radius: Mutex::new(clamp_radius(radius_in)),
             duration: Mutex::new(duration_in),
             age: Mutex::new(0),
             reapplication_delay: Mutex::new(reapplication_delay_in),
@@ -246,7 +251,7 @@ impl EntityBase for AreaEffectCloudEntity {
         let mut radius = get(&self.radius);
         let per_tick = get(&self.radius_on_tick);
         if per_tick != 0.0 {
-            radius += per_tick;
+            radius = clamp_radius(radius + per_tick);
             if radius < 0.5 {
                 self.entity.remove();
                 return;
@@ -387,7 +392,7 @@ impl EntityBase for AreaEffectCloudEntity {
             }
 
             if radius_on_use != 0.0 {
-                radius += radius_on_use;
+                radius = clamp_radius(radius + radius_on_use);
                 if radius < 0.5 {
                     self.entity.remove();
                     return;
@@ -444,7 +449,7 @@ impl EntityBase for AreaEffectCloudEntity {
         if let Some(v) = nbt.get_float("RadiusPerTick") {
             set(&self.radius_on_tick, v);
         }
-        if let Some(v) = nbt.get_float("Radius") {
+        if let Some(v) = nbt.get_float("Radius").map(clamp_radius) {
             set(&self.radius, v);
             self.entity
                 .set_synced_data(pumpkin_data::tracked_data::area_effect_cloud::RADIUS, v);

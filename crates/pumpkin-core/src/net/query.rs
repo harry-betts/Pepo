@@ -13,9 +13,12 @@ use pumpkin_util::text::{TextComponent, color::NamedColor};
 use pumpkin_world::CURRENT_MC_VERSION;
 use rand::RngExt;
 use tokio::{net::UdpSocket, sync::RwLock, time};
-use tracing::{error, info};
+use tracing::{debug, error, info};
 
 use crate::server::Server;
+
+/// Most challenge tokens kept at once; all expire every 30 seconds anyway.
+const MAX_CHALLENGE_TOKENS: usize = 4096;
 
 pub async fn start_query_handler(server: Arc<Server>, query_addr: SocketAddr) {
     let Ok(socket) = UdpSocket::bind(query_addr).await else {
@@ -51,37 +54,47 @@ pub async fn start_query_handler(server: Arc<Server>, query_addr: SocketAddr) {
     }
 
     loop {
-        let socket = socket.clone();
-        let valid_challenge_tokens = valid_challenge_tokens.clone();
-        let server = server.clone();
         let mut buf = vec![0; 1024];
 
         let recv_result = tokio::select! {
-            result = socket.recv_from(&mut buf) => Some(result),
-            () = server.stop_token.cancelled() => None,
+            result = socket.recv_from(&mut buf) => result,
+            () = server.stop_token.cancelled() => break,
         };
 
-        let Some(Ok((length, addr))) = recv_result else {
-            break;
+        let (length, addr) = match recv_result {
+            Ok(received) => received,
+            // one failed datagram (Windows reports an unreachable peer here) must not end the service
+            Err(err) => {
+                debug!("Query receive failed: {err}");
+                time::sleep(Duration::from_millis(50)).await;
+                continue;
+            }
         };
 
         buf.truncate(length);
 
-        tokio::spawn(async move {
-            if let Err(err) = handle_packet(
-                buf,
-                valid_challenge_tokens,
-                server,
-                socket,
-                addr,
-                query_addr,
-            )
-            .await
-            {
-                error!("Interior 0 bytes found! Cannot encode query response! {err}");
-            }
-        });
+        // one datagram at a time, like vanilla's query thread: a flood cannot pile up tasks
+        if let Err(err) = handle_packet(
+            buf,
+            valid_challenge_tokens.clone(),
+            server.clone(),
+            socket.clone(),
+            addr,
+            query_addr,
+        )
+        .await
+        {
+            error!("Interior 0 bytes found! Cannot encode query response! {err}");
+        }
     }
+}
+
+/// The senders are not verified: spoofed ones must not grow the map without end.
+fn remember_token(tokens: &mut HashMap<i32, SocketAddr>, token: i32, addr: SocketAddr) {
+    if tokens.len() >= MAX_CHALLENGE_TOKENS {
+        tokens.clear();
+    }
+    tokens.insert(token, addr);
 }
 
 // Errors of packets that don't meet the format aren't returned since we won't handle them anyway
@@ -107,13 +120,13 @@ async fn handle_packet(
                         challenge_token,
                     };
 
+                    remember_token(&mut *clients.write().await, challenge_token, addr);
+
                     // Ignore all errors since we don't want the query handler to crash
                     // Protocol also ignores all errors and just doesn't respond
                     if let Some(encoded) = response.encode() {
                         let _ = socket.send_to(encoded.as_slice(), addr).await;
                     }
-
-                    clients.write().await.insert(challenge_token, addr);
                 }
             }
             PacketType::Status => {

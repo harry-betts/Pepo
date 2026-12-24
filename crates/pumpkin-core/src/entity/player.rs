@@ -12,7 +12,9 @@ use std::collections::{HashMap, VecDeque};
 use std::f64::consts::TAU;
 use std::num::NonZero;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, AtomicI8, AtomicI32, AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{
+    AtomicBool, AtomicI8, AtomicI32, AtomicU8, AtomicU32, AtomicUsize, Ordering,
+};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
@@ -630,6 +632,8 @@ pub struct Player {
     pub sleeping_since: AtomicCell<Option<u8>>,
     /// Vanilla `ServerGamePacketListenerImpl.firstGoodX/Y/Z`: the position at the start of the current tick.
     pub first_good_pos: AtomicCell<Vector3<f64>>,
+    /// Vanilla `receivedMovePacketCount - knownMovePacketCount`, reset with `first_good_pos`.
+    pub move_packets_this_tick: AtomicI32,
     /// A server side teleport the viewers have not been told about yet.
     pub teleport_sync_pending: AtomicBool,
     /// Head position of the bed the player is currently sleeping in.
@@ -722,6 +726,8 @@ pub struct Player {
     pub subscribed_debug_sample: AtomicBool,
     /// Whether the client has reported that it has loaded.
     pub client_loaded: AtomicBool,
+    /// The client asked for another view distance; applied once after its packets of the tick.
+    pub view_distance_changed: AtomicBool,
     pub bedrock_spawned: AtomicBool,
     /// Whether the player is frozen in place (movement locked for dialogues/cutscenes).
     pub is_movement_locked: AtomicBool,
@@ -799,6 +805,8 @@ pub struct Player {
     pub post_effects: std::sync::Mutex<Vec<String>>,
     /// Inbound packets waiting to be processed during player tick.
     pub inbound_packets: SegQueue<RawPacket>,
+    /// Payload bytes waiting in `inbound_packets`, as counted by [`Self::queue_inbound_packet`].
+    pub inbound_bytes: AtomicUsize,
     shoulders: Mutex<shoulders::Shoulders>,
 }
 
@@ -889,6 +897,73 @@ fn slots_name(stack: &ItemStack) -> String {
     stack.item.registry_key.to_string()
 }
 
+/// Whether a packet of `packet` bytes may join `queued` waiting bytes within `budget` (`0`: no
+/// limit). An empty queue takes any packet, so one packet of the largest legal size always fits.
+const fn inbound_queue_has_room(queued: usize, packet: usize, budget: usize) -> bool {
+    budget == 0 || queued == 0 || queued.saturating_add(packet) <= budget
+}
+
+#[cfg(test)]
+mod inbound_queue_tests {
+    use super::inbound_queue_has_room;
+
+    const MIB: usize = 1024 * 1024;
+
+    #[test]
+    fn waiting_packets_have_a_byte_budget() {
+        let budget = 16 * MIB;
+        // ordinary play: small packets, nothing or little waiting
+        assert!(inbound_queue_has_room(0, 20, budget));
+        assert!(inbound_queue_has_room(64 * 300, 32_767, budget));
+        // one packet of the largest size the protocol allows, alone or after ordinary traffic
+        assert!(inbound_queue_has_room(0, 8 * MIB, budget));
+        assert!(inbound_queue_has_room(MIB, 8 * MIB, budget));
+        assert!(inbound_queue_has_room(0, 64 * MIB, budget));
+        // a third large packet before the first two were handled does not fit
+        assert!(inbound_queue_has_room(8 * MIB, 8 * MIB, budget));
+        assert!(!inbound_queue_has_room(16 * MIB, 8 * MIB, budget));
+        assert!(!inbound_queue_has_room(16 * MIB, 1, budget));
+        assert!(!inbound_queue_has_room(usize::MAX, usize::MAX, budget));
+        // no budget configured
+        assert!(inbound_queue_has_room(usize::MAX, 8 * MIB, 0));
+    }
+}
+
+/// Like the vanilla client, only fetch skins from Mojang's hosts.
+fn is_skin_url_allowed(url: &str) -> bool {
+    let Some(rest) = url
+        .strip_prefix("http://")
+        .or_else(|| url.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    !authority.contains(['@', '\\', ':'])
+        && [".minecraft.net", ".mojang.com"]
+            .iter()
+            .any(|domain| authority.ends_with(domain))
+}
+
+#[cfg(test)]
+mod skin_url_tests {
+    use super::is_skin_url_allowed;
+
+    #[test]
+    fn only_mojang_hosts_are_fetched() {
+        assert!(is_skin_url_allowed(
+            "http://textures.minecraft.net/texture/abc"
+        ));
+        for url in [
+            "http://127.0.0.1:8080/x",
+            "http://textures.minecraft.net.example.com/x",
+            "http://textures.minecraft.net@example.com/x",
+            "file:///etc/passwd",
+        ] {
+            assert!(!is_skin_url_allowed(url), "{url}");
+        }
+    }
+}
+
 impl Player {
     pub const FULL_SLEEP_TICKS: u8 = 100;
     pub const SLEEP_TIMER_RESET_TICKS: u8 = 110;
@@ -903,6 +978,9 @@ impl Player {
         let textures: TexturesProperty = serde_json::from_slice(&decoded).ok()?;
         let skin_texture = textures.textures.skin?;
         let url = skin_texture.url;
+        if !is_skin_url_allowed(&url) {
+            return None;
+        }
         let is_slim = skin_texture
             .metadata
             .as_ref()
@@ -1073,6 +1151,7 @@ impl Player {
             levitation_start_y: AtomicCell::new(None),
             sleeping_since: AtomicCell::new(None),
             first_good_pos: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
+            move_packets_this_tick: AtomicI32::new(0),
             awaiting_teleport_time: AtomicI32::new(0),
             teleport_sync_pending: AtomicBool::new(false),
             sleeping_bed_pos: AtomicCell::new(None),
@@ -1090,6 +1169,7 @@ impl Player {
             last_attacked_ticks: AtomicU32::new(0),
             last_item_in_main_hand: std::sync::Mutex::new(ItemStack::EMPTY.clone()),
             client_loaded: AtomicBool::new(initially_loaded),
+            view_distance_changed: AtomicBool::new(false),
             bedrock_spawned: AtomicBool::new(false),
             client_loaded_timeout: AtomicU32::new(if initially_loaded { 0 } else { 60 }),
             chat_spam_tick_count: AtomicU32::new(0),
@@ -1175,6 +1255,7 @@ impl Player {
             fall_start: AtomicCell::new(Vector3::new(0.0, 0.0, 0.0)),
             post_effects: std::sync::Mutex::new(Vec::new()),
             inbound_packets: SegQueue::new(),
+            inbound_bytes: AtomicUsize::new(0),
         }
     }
 
@@ -3548,6 +3629,18 @@ impl Player {
         self.try_send_client_packet(&packet);
     }
 
+    /// Queues a received packet for the next tick. Returns `false`, without queueing it, when the
+    /// packets already waiting leave no room for it within `budget` bytes (`0`: no limit).
+    pub fn queue_inbound_packet(&self, packet: RawPacket, budget: usize) -> bool {
+        let size = packet.payload.len();
+        if !inbound_queue_has_room(self.inbound_bytes.load(Ordering::Acquire), size, budget) {
+            return false;
+        }
+        self.inbound_bytes.fetch_add(size, Ordering::AcqRel);
+        self.inbound_packets.push(packet);
+        true
+    }
+
     pub fn process_inbound_packets(&self) {
         const MAX_PACKETS_PER_TICK: usize = 64;
 
@@ -3562,7 +3655,15 @@ impl Player {
             }
         }
 
-        let Some(player_arc) = self.world().get_player_by_uuid(self.gameprofile.id) else {
+        // this very object, not another one with the same uuid
+        let Some(player_arc) = self
+            .world()
+            .players
+            .load()
+            .iter()
+            .find(|player| std::ptr::eq(Arc::as_ptr(player), self))
+            .cloned()
+        else {
             return;
         };
         let Some(server_arc) = self.world().server.upgrade() else {
@@ -3572,6 +3673,7 @@ impl Player {
         let mut count = 0;
 
         while let Some(mut packet) = self.inbound_packets.pop() {
+            crate::net::decrement_pending_bytes(&self.inbound_bytes, packet.payload.len());
             if self.client.closed() {
                 break;
             }
@@ -3624,7 +3726,7 @@ impl Player {
                         && let Err(err) =
                             client.handle_play_packet(&player_arc, &server_arc, &packet)
                     {
-                        tracing::error!("Failed to handle Bedrock play packet: {err}");
+                        client.bad_play_packet(packet.id, packet.payload.len(), &err.to_string());
                     }
                 }
             }
@@ -3633,6 +3735,11 @@ impl Player {
             if count >= MAX_PACKETS_PER_TICK {
                 break;
             }
+        }
+
+        // a client that switches back and forth costs one update a tick
+        if self.view_distance_changed.swap(false, Ordering::Relaxed) {
+            crate::world::chunker::update_position(&player_arc);
         }
     }
 
@@ -3826,6 +3933,7 @@ impl Player {
         // A client's reply to the bed teleport arrives after that tick and is measured from the bed position.
         self.first_good_pos
             .store(self.living_entity.entity.pos.load());
+        self.move_packets_this_tick.store(0, Ordering::Relaxed);
         self.tick_counter.fetch_add(1, Ordering::Relaxed);
         self.living_entity
             .entity
@@ -3855,57 +3963,6 @@ impl Player {
             self.reset_mining();
         }
 
-        if self.has_delayed_destroy.load(Ordering::Relaxed)
-            && let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id)
-        {
-            p.tick_delayed_destroy();
-        } else if self.mining.load(Ordering::Relaxed)
-            && let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id)
-        {
-            let pos = *p
-                .mining_pos
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let world = p.world();
-            let state = world.get_block_state(&pos);
-            // Is the block broken?
-            if state.is_air() {
-                p.stop_mining();
-            } else {
-                let finished = p.continue_mining(
-                    pos,
-                    &world,
-                    state,
-                    p.start_mining_time.load(Ordering::Relaxed),
-                );
-                // vanilla `ServerPlayerGameMode.tick`: every tick of a destroy the server broadcasts the destroy progress
-                // particles, with the sound on every fourth tick (`levelEvent(null, 2019 | 2020, pos, destroyDirection)`)
-                let elapsed = p.tick_counter.load(Ordering::Relaxed)
-                    - p.start_mining_time.load(Ordering::Relaxed);
-                // 26.4: nothing once the progress has passed 1
-                let progress =
-                    f32::from_bits(p.current_block_breaking_speed.load(Ordering::Relaxed))
-                        * (elapsed + 1) as f32;
-                if matches!(p.client.as_ref(), ClientPlatform::Java(_))
-                    && (0.0..=1.0).contains(&progress)
-                {
-                    let event = if elapsed % 4 == 0 {
-                        pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyProgress
-                    } else {
-                        pumpkin_data::world::WorldEvent::ParticlesDestroyProgress
-                    };
-                    world.sync_world_event(
-                        event,
-                        pos,
-                        i32::from(p.mining_face.load(Ordering::Relaxed)),
-                    );
-                }
-                if finished && matches!(p.client.as_ref(), ClientPlatform::Bedrock(_)) {
-                    p.stop_mining();
-                    p.break_block(&pos);
-                }
-            }
-        }
         self.last_attacked_ticks.fetch_add(1, Ordering::Relaxed);
         self.tick_soul_speed_effects();
         {
@@ -4250,6 +4307,62 @@ impl Player {
                 Ordering::Relaxed,
             );
             self.mining.store(false, Ordering::Relaxed);
+        }
+    }
+
+    /// Vanilla `ServerPlayerGameMode.tick`. It breaks blocks, so it runs for one player at a time,
+    /// after the parallel player ticks.
+    pub(crate) fn tick_block_breaking(&self) {
+        if self.has_delayed_destroy.load(Ordering::Relaxed)
+            && let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id)
+        {
+            p.tick_delayed_destroy();
+        } else if self.mining.load(Ordering::Relaxed)
+            && let Some(p) = self.world().get_player_by_uuid(self.gameprofile.id)
+        {
+            let pos = *p
+                .mining_pos
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let world = p.world();
+            let state = world.get_block_state(&pos);
+            // Is the block broken?
+            if state.is_air() {
+                p.stop_mining();
+            } else {
+                let finished = p.continue_mining(
+                    pos,
+                    &world,
+                    state,
+                    p.start_mining_time.load(Ordering::Relaxed),
+                );
+                // vanilla `ServerPlayerGameMode.tick`: every tick of a destroy the server broadcasts the destroy progress
+                // particles, with the sound on every fourth tick (`levelEvent(null, 2019 | 2020, pos, destroyDirection)`)
+                let elapsed = p.tick_counter.load(Ordering::Relaxed)
+                    - p.start_mining_time.load(Ordering::Relaxed);
+                // 26.4: nothing once the progress has passed 1
+                let progress =
+                    f32::from_bits(p.current_block_breaking_speed.load(Ordering::Relaxed))
+                        * (elapsed + 1) as f32;
+                if matches!(p.client.as_ref(), ClientPlatform::Java(_))
+                    && (0.0..=1.0).contains(&progress)
+                {
+                    let event = if elapsed % 4 == 0 {
+                        pumpkin_data::world::WorldEvent::ParticlesAndSoundDestroyProgress
+                    } else {
+                        pumpkin_data::world::WorldEvent::ParticlesDestroyProgress
+                    };
+                    world.sync_world_event(
+                        event,
+                        pos,
+                        i32::from(p.mining_face.load(Ordering::Relaxed)),
+                    );
+                }
+                if finished && matches!(p.client.as_ref(), ClientPlatform::Bedrock(_)) {
+                    p.stop_mining();
+                    p.break_block(&pos);
+                }
+            }
         }
     }
 
@@ -4696,7 +4809,7 @@ impl Player {
         };
         let world = self.world();
         if !world.is_loaded(&pos) {
-            return false;
+            return true;
         }
         // `AbstractContainerMenu.stillValid(access, player, block)`: the block is still there. Menus with a block
         // entity need one, the others one of the blocks that open such a menu.
@@ -4726,8 +4839,8 @@ impl Player {
         self.open_container_partner_pos
             .load()
             .is_some_and(|partner| {
-                world.is_loaded(&partner)
-                    && (world.get_block_entity(&partner).is_none()
+                !world.is_loaded(&partner)
+                    || (world.get_block_entity(&partner).is_none()
                         || !self.can_interact_with_block_at(&partner, 4.0))
             })
     }
@@ -5964,6 +6077,8 @@ impl Player {
             .take()
             .unwrap_or_default();
         self.living_entity.entity.set_pos(position);
+        // moves after a teleport are measured from its target
+        self.first_good_pos.store(position);
         let entity = &self.living_entity.entity;
         entity.set_rotation(yaw, pitch);
         // Moves are ignored until the client confirms (teleport confirmation was added in 1.9).
@@ -8436,7 +8551,10 @@ impl Player {
 
             let b = screen_handler.get_behaviour();
             let sync_id = b.sync_id;
-            let can_use = screen_handler.can_use(self.as_ref());
+            // vanilla `handleContainerClick`: `stillValid` covers the menu's block and vehicle too
+            let can_use = screen_handler.can_use(self.as_ref())
+                && !self.block_container_out_of_reach()
+                && !self.vehicle_container_gone();
             let is_slot_valid = screen_handler.is_slot_valid(i32::from(packet.slot));
             let available_slots = b.slots.len();
 
@@ -8776,7 +8894,11 @@ impl Player {
             return;
         }
         // vanilla `handleContainerButtonClick`: not for spectators or a menu that is no longer valid
-        if self.gamemode.load() == GameMode::Spectator || !screen_handler.can_use(self) {
+        if self.gamemode.load() == GameMode::Spectator
+            || !screen_handler.can_use(self)
+            || self.block_container_out_of_reach()
+            || self.vehicle_container_gone()
+        {
             return;
         }
 

@@ -168,3 +168,7 @@ __pycache__/
 *.pyc
 target-perf/
 .local-run/
+
+# Telemetry identity key
+.pumpkin/
+telemetry_key.bin

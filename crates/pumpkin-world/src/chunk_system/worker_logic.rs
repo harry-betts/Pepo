@@ -156,6 +156,9 @@ pub async fn io_read_work(
                         break;
                     }
                 }
+                // A chunk that is stored but cannot be read is generated again like one that was never saved: the
+                // storage has logged it and either keeps what was stored in a file of its own or saves nothing
+                // over it.
                 LoadedData::Missing(pos) | LoadedData::Error((pos, _)) => {
                     if send
                         .send((

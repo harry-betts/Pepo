@@ -268,6 +268,13 @@ impl Player {
             return ClientMoveOutcome::Rejected;
         }
 
+        // vanilla `receivedMovePacketCount - knownMovePacketCount`
+        let packets = if server.tick_rate_manager.is_frozen_or_stepped() {
+            0
+        } else {
+            self.move_packets_this_tick.fetch_add(1, Ordering::Relaxed) + 1
+        };
+
         // Vanilla `handleMovePlayer`: "moved too quickly" and a move into a block it was not in before are
         // refused with a teleport back to the last accepted position.
         // Vanilla `shouldCheckPlayerMovement` gates only the "moved too quickly" test: the `player_movement_check` rule,
@@ -281,19 +288,20 @@ impl Player {
             && pos != last_pos
             && !self.is_spectator()
         {
-            let moved_sq = (pos - last_pos).length_squared();
-            let known_sq = entity.movement.load().length_squared();
-            let limit = if entity.is_fall_flying() {
-                300.0
-            } else {
-                100.0
-            };
+            // from the start of the tick, not from the last packet, against the server's own
+            // velocity, never the client's previous move
+            let moved_sq = (pos - self.first_good_pos.load()).length_squared();
             // Vanilla only runs the speed check while the tick rate manager runs normally (not while frozen). Packets
             // are handled when they arrive here, not in the tick, so `runs_normally` is stale right after a step:
             // a frozen server never checks.
             let too_quick = check_movement
                 && !server.tick_rate_manager.is_frozen_or_stepped()
-                && moved_sq - known_sq > limit;
+                && moved_too_quickly(
+                    moved_sq,
+                    entity.velocity.load().length_squared(),
+                    entity.is_fall_flying(),
+                    packets,
+                );
             if too_quick
                 || self.moves_into_new_collision(last_pos, pos)
                 || (!self.is_creative() && self.moves_past_world_border(last_pos, pos))
@@ -628,5 +636,53 @@ fn packed_delta(last_pos: Vector3<f64>, pos: Vector3<f64>) -> Vector3<i16> {
 fn dismount_if_riding(entity: &crate::entity::Entity) {
     if let Some(vehicle) = entity.get_vehicle() {
         vehicle.get_entity().remove_passenger(entity.entity_id);
+    }
+}
+
+/// Vanilla `handleMovePlayer`'s "moved too quickly" test. The allowance grows with the move
+/// packets of this tick, and falls back to that of one packet above five.
+fn moved_too_quickly(
+    moved_sq: f64,
+    expected_sq: f64,
+    fall_flying: bool,
+    packets_this_tick: i32,
+) -> bool {
+    let limit = if fall_flying { 300.0 } else { 100.0 };
+    let packets = if packets_this_tick > 5 {
+        1
+    } else {
+        packets_this_tick
+    };
+    moved_sq - expected_sq > limit * f64::from(packets)
+}
+
+#[cfg(test)]
+mod speed_check_tests {
+    use super::moved_too_quickly;
+
+    #[test]
+    fn earlier_moves_do_not_raise_the_allowance() {
+        // moves that each stay a little further from the start of the tick: the total counts
+        let mut accepted = 0;
+        for packet in 1..=64 {
+            let from_tick_start = f64::from(packet) * 9.0;
+            if moved_too_quickly(from_tick_start * from_tick_start, 0.0, false, packet) {
+                break;
+            }
+            accepted = packet;
+        }
+        assert_eq!(accepted, 1);
+        assert!(moved_too_quickly(23.0 * 23.0, 0.0, false, 5));
+    }
+
+    #[test]
+    fn honest_moves_pass() {
+        // one tick each of sprint jumping, riptide and boosted gliding
+        assert!(!moved_too_quickly(0.6 * 0.6, 0.0, false, 1));
+        assert!(!moved_too_quickly(4.0 * 4.0, 0.0, false, 1));
+        assert!(!moved_too_quickly(1.7 * 1.7, 0.0, true, 1));
+        // a burst after a stall, and a launch the server itself gave
+        assert!(!moved_too_quickly((20.0f64 * 0.36).powi(2), 0.0, false, 20));
+        assert!(!moved_too_quickly(15.0 * 15.0, 15.0 * 15.0, false, 1));
     }
 }

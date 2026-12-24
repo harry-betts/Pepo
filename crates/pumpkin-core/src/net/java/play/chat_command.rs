@@ -11,6 +11,15 @@ pub struct SignedCommandData {
     pub checksum: u8,
 }
 
+/// Vanilla `ServerboundChatCommandPacket`: a command has at most 256 characters (UTF-16 units, as `readUtf` counts).
+const MAX_CHAT_COMMAND_LENGTH: usize = 256;
+
+/// Whether `command` is longer than a client may send.
+fn chat_command_too_long(command: &str) -> bool {
+    command.len() > MAX_CHAT_COMMAND_LENGTH
+        && command.encode_utf16().count() > MAX_CHAT_COMMAND_LENGTH
+}
+
 impl JavaClient {
     pub async fn handle_chat_command(
         &self,
@@ -33,6 +42,18 @@ impl JavaClient {
         command: &SChatCommand<'_>,
         signed: Option<SignedCommandData>,
     ) {
+        // vanilla's `ServerboundChatCommandPacket` codec reads the command with `readUtf(256)`: a longer one is a decoder
+        // error, which disconnects
+        if chat_command_too_long(command.command) {
+            self.try_kick(&TextComponent::translate_cross(
+                translation::java::DISCONNECT_GENERICREASON,
+                translation::java::DISCONNECT_GENERICREASON,
+                [TextComponent::text(
+                    "Internal Exception: io.netty.handler.codec.DecoderException: Failed to decode packet 'serverbound/minecraft:chat_command'",
+                )],
+            ));
+            return;
+        }
         // vanilla `tryHandleChat` (shared by `handleChat` and `handleChatCommand`): a command with a section sign, a
         // control character below space or DEL is an `illegal_characters` kick before anything else happens
         if command
@@ -164,5 +185,40 @@ impl JavaClient {
             arguments.insert(name, (text, message));
         }
         Ok(arguments)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pumpkin_protocol::{ClientPacket, ServerPacket, java::server::play::SChatCommand};
+    use pumpkin_util::version::JavaMinecraftVersion;
+
+    use super::chat_command_too_long;
+
+    #[test]
+    fn a_command_has_at_most_256_characters() {
+        assert!(!chat_command_too_long(""));
+        assert!(!chat_command_too_long(&"a".repeat(256)));
+        assert!(chat_command_too_long(&"a".repeat(257)));
+        // counted in UTF-16 units, as vanilla does: 256 two-byte characters are fine
+        assert!(!chat_command_too_long(&"\u{e9}".repeat(256)));
+        assert!(chat_command_too_long(&"\u{e9}".repeat(257)));
+        // a character outside the basic plane is two units
+        assert!(!chat_command_too_long(&"\u{1f600}".repeat(128)));
+        assert!(chat_command_too_long(&"\u{1f600}".repeat(129)));
+    }
+
+    /// The packet reader itself lets a longer command through, so the handler has to refuse it.
+    #[test]
+    fn the_packet_reader_does_not_limit_the_command() {
+        let version = JavaMinecraftVersion::V_26_4;
+        let long = "a".repeat(300);
+        let mut bytes = Vec::new();
+        SChatCommand { command: &long }
+            .write_packet_data(&mut bytes, &version)
+            .unwrap();
+        let read = SChatCommand::read(&mut &bytes[..], &version).unwrap();
+        assert_eq!(read.command.len(), 300);
+        assert!(chat_command_too_long(read.command));
     }
 }

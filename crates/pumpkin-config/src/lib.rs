@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use std::path::PathBuf;
 use std::{fs, num::NonZero, path::Path};
-use tracing::{debug, error, warn};
+use tracing::{debug, warn};
 
 /// Fun and experimental configuration options.
 pub mod fun;
@@ -67,6 +67,32 @@ mod server_links;
 pub mod whitelist;
 /// World generation and dimension configuration options.
 pub mod world;
+
+/// Writes a file that only its owner may read.
+///
+/// For configuration and data files that may hold secrets (the RCON password, proxy secrets) or data about players.
+/// On Unix a new file is created with mode 0600 and a file that is there already is set to it before its contents
+/// are replaced. When the mode of an existing file cannot be changed, that is logged and the file is written anyway.
+pub fn write_private_file(path: &Path, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    // The file is written also when its mode cannot be changed (it may belong to another user): losing its
+    // contents would be worse than leaving it as readable as it was.
+    #[cfg(unix)]
+    if let Err(err) = file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600)) {
+        warn!(
+            "Couldn't make {} readable by its owner only: {err}",
+            path.display()
+        );
+    }
+    file.set_len(0)?;
+    file.write_all(contents.as_ref())
+}
 
 use advancement::AdvancementConfig;
 use networking::NetworkingConfig;
@@ -125,6 +151,13 @@ impl LoadConfiguration for PumpkinConfig {
                 "When online mode is enabled, encryption must be enabled"
             );
         }
+
+        let proxy_problems = self.advanced.networking.proxy.problems();
+        assert!(
+            proxy_problems.is_empty(),
+            "Invalid proxy configuration:\n{}",
+            proxy_problems.join("\n")
+        );
 
         // Validate Bedrock
         assert!(
@@ -349,6 +382,7 @@ pub trait LoadConfiguration {
     #[must_use]
     // NOTE: Logger may not be ready.
     #[expect(clippy::print_stdout)]
+    #[expect(clippy::panic, reason = "an unusable configuration stops the start")]
     fn load(config_dir: &Path) -> Self
     where
         Self: Sized + Default + Serialize + DeserializeOwned,
@@ -363,27 +397,21 @@ pub trait LoadConfiguration {
         let config = if path.exists() {
             let file_content = match fs::read_to_string(&path) {
                 Ok(content) => content,
-                Err(err) => {
-                    error!(
-                        "Couldn't read configuration file at {}: {err}",
-                        path.display()
-                    );
-                    return Self::default();
-                }
+                // Going on with the defaults would silently drop the operator's settings (the whitelist, online
+                // mode, the proxy secret), so a file that cannot be used stops the start.
+                Err(err) => panic!(
+                    "Couldn't read configuration file at {}: {err}",
+                    path.display()
+                ),
             };
 
             let parsed_toml_value: toml::Value = match toml::from_str(&file_content) {
                 Ok(val) => val,
-                Err(err) => {
-                    error!(
-                        "Couldn't parse TOML at {}. Reason: {err}. Using default config.",
-                        path.display()
-                    );
-                    return Self::default();
-                }
+                Err(err) => panic!("Couldn't parse TOML at {}: {err}", path.display()),
             };
 
-            let (merged_config, changed) = Self::merge_with_default_toml(parsed_toml_value);
+            let (merged_config, changed) = Self::merge_with_default_toml(parsed_toml_value)
+                .unwrap_or_else(|err| panic!("Invalid setting in {}: {err}", path.display()));
 
             if changed {
                 let file_name = path.file_name().map_or_else(
@@ -395,7 +423,7 @@ pub trait LoadConfiguration {
                 );
                 match toml::to_string(&merged_config) {
                     Ok(toml_str) => {
-                        if let Err(err) = fs::write(&path, toml_str) {
+                        if let Err(err) = write_private_file(&path, toml_str) {
                             warn!(
                                 "Couldn't write merged config to {}. Reason: {}",
                                 path.display(),
@@ -418,7 +446,7 @@ pub trait LoadConfiguration {
             let content = Self::default();
             match toml::to_string(&content) {
                 Ok(toml_str) => {
-                    if let Err(err) = fs::write(&path, toml_str) {
+                    if let Err(err) = write_private_file(&path, toml_str) {
                         warn!(
                             "Couldn't write default config to {:?}. Reason: {}",
                             path.display(),
@@ -445,22 +473,23 @@ pub trait LoadConfiguration {
     /// Merge a parsed TOML value with the default configuration.
     ///
     /// Returns the merged configuration and a flag indicating if any values were filled.
-    #[must_use]
-    fn merge_with_default_toml(parsed_toml: toml::Value) -> (Self, bool)
+    ///
+    /// # Errors
+    ///
+    /// A setting has a value of the wrong kind.
+    fn merge_with_default_toml(parsed_toml: toml::Value) -> Result<(Self, bool), toml::de::Error>
     where
         Self: Sized + Default + Serialize + DeserializeOwned,
     {
         let default_config = Self::default();
 
         let Ok(default_toml_value) = toml::Value::try_from(&default_config) else {
-            return (default_config, false);
+            return Ok((default_config, false));
         };
 
         let (merged_value, changed) = Self::merge_toml_values(default_toml_value, parsed_toml);
 
-        let config = merged_value.try_into().unwrap_or_else(|_| Self::default());
-
-        (config, changed)
+        Ok((merged_value.try_into()?, changed))
     }
 
     /// Merge two TOML values recursively.
@@ -509,6 +538,13 @@ mod tests {
     use toml::from_str;
 
     use super::BasicConfiguration;
+
+    #[test]
+    fn a_setting_of_the_wrong_kind_is_an_error_not_the_defaults() {
+        use super::{LoadConfiguration, PumpkinConfig};
+        let parsed: toml::Value = from_str("white_list = 3").unwrap();
+        assert!(PumpkinConfig::merge_with_default_toml(parsed).is_err());
+    }
 
     #[test]
     fn accepts_transfers_defaults_to_false() {

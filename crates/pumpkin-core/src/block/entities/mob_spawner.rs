@@ -123,7 +123,7 @@ impl MobSpawnerBlockEntity {
             if max_delay <= min_delay {
                 min_delay
             } else {
-                min_delay + rand::random_range(0..max_delay - min_delay)
+                min_delay.saturating_add(rand::random_range(0..max_delay.saturating_sub(min_delay)))
             },
             Ordering::Relaxed,
         );
@@ -159,6 +159,17 @@ impl MobSpawnerBlockEntity {
 
     pub fn set_entity_type(&self, entity_type: &'static EntityType) {
         self.entity_type.store(Some(entity_type));
+    }
+}
+
+/// Most mobs one spawner tries to place in one activation; `SpawnCount` itself is kept as saved.
+const MAX_SPAWN_ATTEMPTS: i32 = 256;
+
+const fn spawn_attempts(spawn_count: i32) -> i32 {
+    if spawn_count > MAX_SPAWN_ATTEMPTS {
+        MAX_SPAWN_ATTEMPTS
+    } else {
+        spawn_count
     }
 }
 
@@ -306,7 +317,7 @@ impl BlockEntity for MobSpawnerBlockEntity {
             let spawn_range = self.spawn_range;
             let mut spawned_any = false;
             let mut cancelled_any = false;
-            for _ in 0..self.spawn_count {
+            for _ in 0..spawn_attempts(self.spawn_count) {
                 let pos = self.position.0;
 
                 let spawn_pos = Vector3::new(
@@ -682,9 +693,16 @@ mod tests {
     use super::{
         BlockEntity, MobSpawnerBlockEntity, nbt_light_range_contains, nearby_spawn_bounds,
         player_activates_spawner, select_spawn_potential, should_finalize_spawn_data,
+        spawn_attempts,
     };
     use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
     use pumpkin_util::math::{position::BlockPos, vector3::Vector3};
+
+    #[test]
+    fn a_huge_spawn_count_is_not_looped_over() {
+        assert_eq!(spawn_attempts(4), 4);
+        assert_eq!(spawn_attempts(i32::MAX), 256);
+    }
 
     #[test]
     fn custom_spawn_potentials_survive_load_and_save() {

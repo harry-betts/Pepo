@@ -29,6 +29,13 @@ pub const CHUNK_AREA: usize = CHUNK_WIDTH * CHUNK_WIDTH;
 pub const BIOME_VOLUME: usize = BiomePalette::VOLUME;
 pub const SUBCHUNK_VOLUME: usize = CHUNK_AREA * CHUNK_WIDTH;
 
+/// The most bytes the saved form of one chunk may have before compression (64 MiB).
+///
+/// Vanilla sets no limit; a chunk it writes is a few hundred KiB at most, and only containers nested many levels
+/// deep come near this one. Every region format refuses to write more and stops decompressing a stored chunk here,
+/// so a chunk that was written can always be read back and a small record cannot expand without bound.
+pub const MAX_CHUNK_NBT_BYTES: usize = 64 * 1024 * 1024;
+
 #[derive(Error, Debug)]
 pub enum ChunkReadingError {
     #[error("Io error: {0}")]
@@ -1114,6 +1121,20 @@ pub enum ChunkParsingError {
     ChunkNotGenerated,
     #[error("Error deserializing chunk: {0}")]
     ErrorDeserializingChunk(String),
+    /// The data is intact but of a version this server does not read; it must stay as it is.
+    #[error("Unsupported chunk version: {0}")]
+    UnsupportedDataVersion(String),
+}
+
+impl ChunkReadingError {
+    /// `true` for data that is intact but of a version this server does not read.
+    #[must_use]
+    pub const fn is_unsupported_version(&self) -> bool {
+        matches!(
+            self,
+            Self::ParsingError(ChunkParsingError::UnsupportedDataVersion(_))
+        )
+    }
 }
 
 #[derive(Error, Debug)]

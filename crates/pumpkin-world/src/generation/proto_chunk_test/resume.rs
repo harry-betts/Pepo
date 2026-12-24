@@ -301,3 +301,43 @@ fn heightmap_roundtrip_through_chunk_data_resume() {
         "resumed chunk differs from the chunk that was saved"
     );
 }
+
+#[test]
+fn any_saved_terrain_stage_byte_loads() {
+    use crate::chunk_system::chunk_state::Chunk;
+    use pumpkin_config::lighting::LightingEngineConfig;
+    use pumpkin_nbt::tag::NbtTag;
+
+    let world_gen = get_world_gen(
+        Seed(1),
+        Dimension::OVERWORLD,
+        false,
+        Vec::new(),
+        String::new(),
+    );
+    let mut chunk = Chunk::Proto(Box::new(ProtoChunk::new(0, 0, &world_gen)));
+    if let Chunk::Proto(proto) = &mut chunk {
+        proto.stage = StagedChunkEnum::Noise;
+    }
+    chunk.upgrade_to_level_chunk(&Dimension::OVERWORLD, &LightingEngineConfig::Default);
+    let Chunk::Level(data) = chunk else {
+        unreachable!()
+    };
+    assert_eq!(data.status, pumpkin_data::chunk::ChunkStatus::Terrain);
+    for byte in i8::MIN..=i8::MAX {
+        data.set_custom_data(
+            crate::generation::decoration::SAVE_NAMESPACE,
+            crate::generation::decoration::TERRAIN_STAGE_KEY,
+            NbtTag::Byte(byte),
+        );
+        let stage = ProtoChunk::from_chunk_data(&data, &world_gen).stage;
+        // only the stages that are saved this way are taken from the file, and a chunk without its decoration goes
+        // back to the carvers
+        let expected = if (7..=9).contains(&byte) {
+            StagedChunkEnum::Carvers
+        } else {
+            StagedChunkEnum::Empty
+        };
+        assert_eq!(stage, expected, "terrain_stage {byte}");
+    }
+}

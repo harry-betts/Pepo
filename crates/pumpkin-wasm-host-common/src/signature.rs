@@ -1,16 +1,11 @@
 use ed25519_dalek::{Signature, Signer, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
-use std::sync::Mutex;
 use tracing::warn;
 use wasm_encoder::{CustomSection, Encode};
 use wasmparser::{Parser, Payload};
 
 pub const WASM_SIGNATURE_SECTION: &str = "wasm_signature";
 pub const PUMPKIN_METADATA_SECTION: &str = "pumpkin.metadata";
-pub const PUMPKIN_MARKET_PUBLIC_KEY_URL: &str =
-    "https://market.pumpkinmc.org/api/v1/rest/public-key";
-
-static MARKET_PUBLIC_KEY_CACHE: Mutex<Option<String>> = Mutex::new(None);
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct PumpkinMetadata {
@@ -201,83 +196,96 @@ pub struct VerificationResult {
     pub public_key_hex: String,
 }
 
-/// Fetches public key from market REST API, returning cached key if previously fetched.
-///
-/// # Errors
-///
-/// Returns an error if the public key cache lock cannot be acquired, if the HTTP request fails,
-/// if the response body cannot be read, or if the returned key is empty.
-pub fn fetch_market_public_key() -> Result<String, String> {
-    let mut guard = MARKET_PUBLIC_KEY_CACHE
-        .lock()
-        .map_err(|e| format!("Failed to acquire public key cache lock: {e}"))?;
-
-    if let Some(ref cached_key) = *guard {
-        return Ok(cached_key.clone());
+/// Reads the `pumpkin.metadata` and signature sections appended after the last regular section,
+/// which the WASM parser may refuse to walk.
+fn scan_trailing_sections(trailing: &[u8]) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    let mut metadata_raw = None;
+    let mut signature_raw = None;
+    let mut cursor = 0usize;
+    while cursor < trailing.len() {
+        if trailing[cursor] == 0 {
+            cursor += 1;
+        }
+        let Some((section_len, len_bytes)) = trailing.get(cursor..).and_then(read_leb128) else {
+            break;
+        };
+        cursor += len_bytes;
+        let Some(section_end) = usize::try_from(section_len)
+            .ok()
+            .and_then(|len| cursor.checked_add(len))
+            .filter(|end| *end <= trailing.len())
+        else {
+            break;
+        };
+        let section_data = &trailing[cursor..section_end];
+        if let Some((name_len, name_start)) = read_leb128(section_data)
+            && let Some(name_end) = usize::try_from(name_len)
+                .ok()
+                .and_then(|len| name_start.checked_add(len))
+                .filter(|end| *end <= section_data.len())
+            && let Ok(name) = std::str::from_utf8(&section_data[name_start..name_end])
+        {
+            let payload_data = &section_data[name_end..];
+            if name == PUMPKIN_METADATA_SECTION {
+                metadata_raw = Some(payload_data.to_vec());
+            } else if name == WASM_SIGNATURE_SECTION || name == "pumpkin.signature" {
+                signature_raw = Some(payload_data.to_vec());
+            }
+        }
+        cursor = section_end;
     }
+    (metadata_raw, signature_raw)
+}
 
-    let body = if let Ok(handle) = tokio::runtime::Handle::try_current() {
-        tokio::task::block_in_place(|| {
-            handle.block_on(async {
-                let client = pumpkin_auth::client_builder()
-                    .user_agent("Pumpkin-MC")
-                    .build()
-                    .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
-                let response = client
-                    .get(PUMPKIN_MARKET_PUBLIC_KEY_URL)
-                    .send()
-                    .await
-                    .map_err(|e| format!("Failed to fetch public key from market: {e}"))?;
-                response
-                    .text()
-                    .await
-                    .map_err(|e| format!("Failed to read public key response: {e}"))
-            })
-        })?
-    } else {
-        tokio::runtime::Runtime::new()
-            .map_err(|e| format!("Failed to create runtime: {e}"))?
-            .block_on(async {
-                let client = pumpkin_auth::client_builder()
-                    .user_agent("Pumpkin-MC")
-                    .build()
-                    .map_err(|e| format!("Failed to build HTTP client: {e}"))?;
-                let response = client
-                    .get(PUMPKIN_MARKET_PUBLIC_KEY_URL)
-                    .send()
-                    .await
-                    .map_err(|e| format!("Failed to fetch public key from market: {e}"))?;
-                response
-                    .text()
-                    .await
-                    .map_err(|e| format!("Failed to read public key response: {e}"))
-            })?
-    };
-
-    let key = body.trim().trim_matches('"').to_string();
-    if key.is_empty() {
-        Err("Fetched public key is empty".into())
-    } else {
-        *guard = Some(key.clone());
-        Ok(key)
+const fn verification_failure(
+    is_signed: bool,
+    error: String,
+    metadata: Option<PumpkinMetadata>,
+    signature_envelope: Option<WasmSignatureEnvelope>,
+    public_key_hex: String,
+) -> VerificationResult {
+    VerificationResult {
+        is_valid: false,
+        is_signed,
+        error: Some(error),
+        metadata,
+        signature_envelope,
+        public_key_hex,
     }
 }
 
-/// Verifies a WASM binary's pumpkin custom sections against a public key using `wasmsign2`.
+/// Returns the trusted key equal to `public_key_hex`, compared as bytes so letter case and
+/// surrounding whitespace do not matter.
+fn find_trusted_key(trusted_keys: &[String], public_key_hex: &str) -> Option<VerifyingKey> {
+    let wanted = hex::decode(public_key_hex.trim()).ok()?;
+    trusted_keys
+        .iter()
+        .filter_map(|key| hex::decode(key.trim()).ok())
+        .find(|key| *key == wanted)
+        .and_then(|key| VerifyingKey::try_from(key.as_slice()).ok())
+}
+
+/// Verifies a WASM binary's pumpkin custom sections against the server's trusted public keys.
+///
+/// Only a key listed in `trusted_keys` (hex-encoded Ed25519 public keys) can make a signature
+/// valid. The key named inside the file only selects which trusted key to use; a file signed
+/// with any other key is reported as unsigned.
 #[must_use]
-#[allow(clippy::too_many_lines)]
-pub fn verify_pumpkin_wasm(wasm_bytes: &[u8], public_key_hex: &str) -> VerificationResult {
+#[expect(
+    clippy::too_many_lines,
+    reason = "one linear sequence of checks, each with its own report"
+)]
+pub fn verify_pumpkin_wasm(wasm_bytes: &[u8], trusted_keys: &[String]) -> VerificationResult {
     let clean_wasm = match strip_pumpkin_sections(wasm_bytes) {
         Ok(w) => w,
         Err(e) => {
-            return VerificationResult {
-                is_valid: false,
-                is_signed: false,
-                error: Some(format!("Failed to parse WASM structure: {e}")),
-                metadata: None,
-                signature_envelope: None,
-                public_key_hex: public_key_hex.to_string(),
-            };
+            return verification_failure(
+                false,
+                format!("Failed to parse WASM structure: {e}"),
+                None,
+                None,
+                String::new(),
+            );
         }
     };
 
@@ -295,70 +303,34 @@ pub fn verify_pumpkin_wasm(wasm_bytes: &[u8], public_key_hex: &str) -> Verificat
         }
     }
 
-    if metadata_raw.is_none() || signature_raw.is_none() {
-        let clean_wasm = strip_pumpkin_sections(wasm_bytes).unwrap_or_default();
-        if clean_wasm.len() < wasm_bytes.len() {
-            let trailing = &wasm_bytes[clean_wasm.len()..];
-
-            let mut cursor = 0;
-            while cursor < trailing.len() {
-                if trailing[cursor] == 0 {
-                    cursor += 1;
-                }
-                if let Some((section_len, len_bytes)) = read_leb128(&trailing[cursor..]) {
-                    cursor += len_bytes;
-                    let section_end = cursor + section_len as usize;
-                    if section_end <= trailing.len() {
-                        let section_data = &trailing[cursor..section_end];
-                        if let Some((name_len, name_len_bytes)) = read_leb128(section_data)
-                            && let name_start = name_len_bytes
-                            && let name_end = name_start + name_len as usize
-                            && name_end <= section_data.len()
-                            && let Ok(name) =
-                                std::str::from_utf8(&section_data[name_start..name_end])
-                        {
-                            let payload_data = &section_data[name_end..];
-                            if name == PUMPKIN_METADATA_SECTION {
-                                metadata_raw = Some(payload_data.to_vec());
-                            } else if name == WASM_SIGNATURE_SECTION || name == "pumpkin.signature"
-                            {
-                                signature_raw = Some(payload_data.to_vec());
-                            }
-                        }
-                    }
-                    cursor = section_end;
-                    continue;
-                }
-                break;
-            }
-        }
+    if (metadata_raw.is_none() || signature_raw.is_none()) && clean_wasm.len() < wasm_bytes.len() {
+        let (trailing_metadata, trailing_signature) =
+            scan_trailing_sections(&wasm_bytes[clean_wasm.len()..]);
+        metadata_raw = trailing_metadata.or(metadata_raw);
+        signature_raw = trailing_signature.or(signature_raw);
     }
 
     let (Some(meta_bytes), Some(sig_bytes)) = (metadata_raw, signature_raw) else {
-        return VerificationResult {
-            is_valid: false,
-            is_signed: false,
-            error: Some(
-                "WASM does not contain Pumpkin Market metadata or standard wasm_signature custom sections."
-                    .into(),
-            ),
-            metadata: None,
-            signature_envelope: None,
-            public_key_hex: public_key_hex.to_string(),
-        };
+        return verification_failure(
+            false,
+            "WASM does not contain Pumpkin Market metadata or standard wasm_signature custom sections."
+                .into(),
+            None,
+            None,
+            String::new(),
+        );
     };
 
     let meta: PumpkinMetadata = match serde_json::from_slice(&meta_bytes) {
         Ok(m) => m,
         Err(e) => {
-            return VerificationResult {
-                is_valid: false,
-                is_signed: true,
-                error: Some(format!("Failed to parse pumpkin metadata: {e}")),
-                metadata: None,
-                signature_envelope: None,
-                public_key_hex: public_key_hex.to_string(),
-            };
+            return verification_failure(
+                true,
+                format!("Failed to parse pumpkin metadata: {e}"),
+                None,
+                None,
+                String::new(),
+            );
         }
     };
 
@@ -366,14 +338,13 @@ pub fn verify_pumpkin_wasm(wasm_bytes: &[u8], public_key_hex: &str) -> Verificat
     let (raw_sig_bytes, sig_envelope) =
         if let Ok(envelope) = serde_json::from_slice::<WasmSignatureEnvelope>(&sig_bytes) {
             let Ok(sig_b) = hex::decode(&envelope.signature_hex) else {
-                return VerificationResult {
-                    is_valid: false,
-                    is_signed: true,
-                    error: Some("Invalid signature hex inside signature envelope.".into()),
-                    metadata: Some(meta),
-                    signature_envelope: None,
-                    public_key_hex: public_key_hex.to_string(),
-                };
+                return verification_failure(
+                    true,
+                    "Invalid signature hex inside signature envelope.".into(),
+                    Some(meta),
+                    None,
+                    String::new(),
+                );
             };
             (sig_b, Some(envelope))
         } else {
@@ -384,89 +355,94 @@ pub fn verify_pumpkin_wasm(wasm_bytes: &[u8], public_key_hex: &str) -> Verificat
     sign_payload.extend_from_slice(&clean_wasm);
     sign_payload.extend_from_slice(&meta_bytes);
 
-    let target_pub_key = sig_envelope.as_ref().map_or_else(
-        || public_key_hex.to_string(),
-        |env| env.public_key_hex.clone(),
-    );
-
-    let Ok(pub_key_bytes) = hex::decode(&target_pub_key) else {
-        return VerificationResult {
-            is_valid: false,
-            is_signed: true,
-            error: Some("Invalid public key hex format.".into()),
-            metadata: Some(meta),
-            signature_envelope: sig_envelope,
-            public_key_hex: target_pub_key,
-        };
-    };
-    let verifying_key = match VerifyingKey::try_from(pub_key_bytes.as_slice()) {
-        Ok(vk) => vk,
-        Err(e) => {
-            return VerificationResult {
-                is_valid: false,
-                is_signed: true,
-                error: Some(format!("Invalid Ed25519 public key: {e}")),
-                metadata: Some(meta),
-                signature_envelope: sig_envelope,
-                public_key_hex: target_pub_key,
-            };
-        }
-    };
-
     let signature = match Signature::from_slice(&raw_sig_bytes) {
         Ok(sig) => sig,
         Err(e) => {
-            return VerificationResult {
-                is_valid: false,
-                is_signed: true,
-                error: Some(format!("Invalid signature bytes: {e}")),
-                metadata: Some(meta),
-                signature_envelope: sig_envelope,
-                public_key_hex: target_pub_key,
-            };
+            return verification_failure(
+                true,
+                format!("Invalid signature bytes: {e}"),
+                Some(meta),
+                sig_envelope,
+                String::new(),
+            );
         }
     };
 
-    if let Err(e) = verifying_key.verify(&sign_payload, &signature) {
-        VerificationResult {
-            is_valid: false,
-            is_signed: true,
-            error: Some(format!("Signature verification failed: {e}")),
-            metadata: Some(meta),
-            signature_envelope: sig_envelope,
-            public_key_hex: target_pub_key,
-        }
+    // A file that names its key is checked against that key only, and only when the server
+    // trusts it. A bare signature is tried against every trusted key.
+    let verified_key = if let Some(envelope) = &sig_envelope {
+        let Some(key) = find_trusted_key(trusted_keys, &envelope.public_key_hex) else {
+            let public_key_hex = envelope.public_key_hex.clone();
+            return verification_failure(
+                false,
+                "The signing key is not one of the server's trusted keys.".into(),
+                Some(meta),
+                sig_envelope,
+                public_key_hex,
+            );
+        };
+        key.verify(&sign_payload, &signature)
+            .map(|()| key)
+            .map_err(|e| format!("Signature verification failed: {e}"))
     } else {
-        let mut verified_meta = meta;
-        if !verified_meta.issued_at.contains('#')
-            && let Some(ref env) = sig_envelope
-        {
-            let sig_proof = env
-                .metadata_signature_hex
-                .as_deref()
-                .unwrap_or(&env.signature_hex);
-            if !sig_proof.is_empty() {
-                verified_meta.issued_at = format!("{}#{}", verified_meta.issued_at, sig_proof);
-            }
+        trusted_keys
+            .iter()
+            .filter_map(|key| find_trusted_key(trusted_keys, key))
+            .find(|key| key.verify(&sign_payload, &signature).is_ok())
+            .ok_or_else(|| "No trusted key matches the signature.".to_string())
+    };
+
+    let verified_key = match verified_key {
+        Ok(key) => key,
+        Err(error) => {
+            let is_signed = sig_envelope.is_some();
+            let public_key_hex = sig_envelope
+                .as_ref()
+                .map(|envelope| envelope.public_key_hex.clone())
+                .unwrap_or_default();
+            return verification_failure(
+                is_signed,
+                error,
+                Some(meta),
+                sig_envelope,
+                public_key_hex,
+            );
         }
-        VerificationResult {
-            is_valid: true,
-            is_signed: true,
-            error: None,
-            metadata: Some(verified_meta),
-            signature_envelope: sig_envelope,
-            public_key_hex: target_pub_key,
+    };
+
+    let mut verified_meta = meta;
+    if !verified_meta.issued_at.contains('#')
+        && let Some(ref env) = sig_envelope
+    {
+        let sig_proof = env
+            .metadata_signature_hex
+            .as_deref()
+            .unwrap_or(&env.signature_hex);
+        if !sig_proof.is_empty() {
+            verified_meta.issued_at = format!("{}#{}", verified_meta.issued_at, sig_proof);
         }
+    }
+    VerificationResult {
+        is_valid: true,
+        is_signed: true,
+        error: None,
+        metadata: Some(verified_meta),
+        signature_envelope: sig_envelope,
+        public_key_hex: hex::encode(verified_key.to_bytes()),
     }
 }
 
 /// Verifies a WASM plugin binary and logs appropriate warnings if unsigned or invalid.
-pub fn verify_wasm_plugin(wasm_bytes: &[u8], path_str: &str) -> VerificationResult {
-    let result = verify_with_market_key(wasm_bytes);
+pub fn verify_wasm_plugin(
+    wasm_bytes: &[u8],
+    path_str: &str,
+    trusted_keys: &[String],
+) -> VerificationResult {
+    let result = verify_pumpkin_wasm(wasm_bytes, trusted_keys);
 
     if !result.is_signed {
         warn!(
-            "Plugin '{}' is unsigned. Unsigned plugins may come from untrusted sources.",
+            "Plugin '{}' has no signature from a trusted key. Unsigned plugins may come from untrusted sources.",
             path_str
         );
     } else if !result.is_valid {
@@ -480,40 +456,117 @@ pub fn verify_wasm_plugin(wasm_bytes: &[u8], path_str: &str) -> VerificationResu
     result
 }
 
-/// Checks if a WASM plugin binary has a valid signature.
+/// Checks if a WASM plugin binary has a valid signature from one of `trusted_keys`.
 #[must_use]
-pub fn is_wasm_signed(wasm_bytes: &[u8]) -> bool {
-    let result = verify_with_market_key(wasm_bytes);
+pub fn is_wasm_signed(wasm_bytes: &[u8], trusted_keys: &[String]) -> bool {
+    let result = verify_pumpkin_wasm(wasm_bytes, trusted_keys);
     result.is_signed && result.is_valid
-}
-
-/// Verifies a WASM binary, fetching the market key only for signed plugins.
-fn verify_with_market_key(wasm_bytes: &[u8]) -> VerificationResult {
-    let result = verify_pumpkin_wasm(wasm_bytes, "");
-    if result.is_signed {
-        let public_key = fetch_market_public_key().unwrap_or_default();
-        return verify_pumpkin_wasm(wasm_bytes, &public_key);
-    }
-    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const WASM_HEADER: [u8; 8] = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
+
+    fn metadata() -> PumpkinMetadata {
+        PumpkinMetadata {
+            marketplace_url: "https://example.invalid".into(),
+            plugin_id: 1,
+            plugin_name: "example".into(),
+            version: "1.0.0".into(),
+            dev_id: 1,
+            dev_name: "dev".into(),
+            is_paid: false,
+            user_id: 1,
+            license_key: None,
+            issued_at: "2026-01-01".into(),
+        }
+    }
+
+    fn signed_by(secret_byte: u8) -> (Vec<u8>, String) {
+        let key = KeyManager::new(&hex::encode([secret_byte; 32]));
+        let wasm = inject_pumpkin_sections(&WASM_HEADER, &metadata(), &key).unwrap();
+        (wasm, key.public_key_hex())
+    }
+
     #[test]
-    fn market_public_key_caching() {
-        {
-            let mut guard = MARKET_PUBLIC_KEY_CACHE.lock().unwrap();
-            *guard = Some("cached_test_key_12345".to_string());
-        };
+    fn a_key_the_server_does_not_trust_leaves_the_plugin_unsigned() {
+        let (wasm, _own_key) = signed_by(7);
+        let (_, other_key) = signed_by(8);
 
-        let key = fetch_market_public_key().expect("Should return cached key");
-        assert_eq!(key, "cached_test_key_12345");
+        for trusted in [vec![], vec![other_key]] {
+            let result = verify_pumpkin_wasm(&wasm, &trusted);
+            assert!(!result.is_valid);
+            assert!(!result.is_signed);
+            assert!(!is_wasm_signed(&wasm, &trusted));
+        }
+    }
 
-        {
-            let mut guard = MARKET_PUBLIC_KEY_CACHE.lock().unwrap();
-            *guard = None;
-        };
+    #[test]
+    fn a_trusted_key_makes_the_signature_valid() {
+        let (wasm, key) = signed_by(7);
+        let trusted = vec![format!("  {}\n", key.to_uppercase())];
+
+        let result = verify_pumpkin_wasm(&wasm, &trusted);
+        assert!(result.is_signed);
+        assert!(result.is_valid, "{:?}", result.error);
+        assert_eq!(result.public_key_hex, key);
+        assert!(result.metadata.is_some());
+    }
+
+    #[test]
+    fn changed_bytes_fail_a_trusted_signature() {
+        let (mut wasm, key) = signed_by(7);
+        // The custom section added in front of the signature sections is part of the signed bytes.
+        let position = WASM_HEADER.len();
+        wasm.splice(position..position, [0x00, 0x02, 0x01, b'x']);
+
+        let result = verify_pumpkin_wasm(&wasm, &[key]);
+        assert!(result.is_signed);
+        assert!(!result.is_valid);
+    }
+
+    #[test]
+    fn a_bare_signature_is_checked_against_every_trusted_key() {
+        let key = KeyManager::new(&hex::encode([9u8; 32]));
+        let meta_json = serde_json::to_vec(&metadata()).unwrap();
+        let mut payload = WASM_HEADER.to_vec();
+        payload.extend_from_slice(&meta_json);
+        let raw_signature = key.sign(&payload);
+
+        let mut wasm = WASM_HEADER.to_vec();
+        CustomSection {
+            name: PUMPKIN_METADATA_SECTION.into(),
+            data: meta_json.as_slice().into(),
+        }
+        .encode(&mut wasm);
+        CustomSection {
+            name: WASM_SIGNATURE_SECTION.into(),
+            data: raw_signature.as_slice().into(),
+        }
+        .encode(&mut wasm);
+
+        let (_, other_key) = signed_by(8);
+        assert!(is_wasm_signed(
+            &wasm,
+            &[other_key.clone(), key.public_key_hex()]
+        ));
+        assert!(!is_wasm_signed(&wasm, &[other_key]));
+        assert!(!is_wasm_signed(&wasm, &[]));
+    }
+
+    #[test]
+    fn oversized_trailing_section_length_is_ignored() {
+        let mut wasm = WASM_HEADER.to_vec();
+        // Section id 0 followed by a length of u64::MAX, which no file can hold.
+        wasm.push(0);
+        wasm.extend_from_slice(&[0xff; 9]);
+        wasm.push(0x01);
+        wasm.extend_from_slice(b"trailing bytes");
+
+        let result = verify_pumpkin_wasm(&wasm, &[]);
+        assert!(!result.is_signed);
+        assert!(!result.is_valid);
     }
 }

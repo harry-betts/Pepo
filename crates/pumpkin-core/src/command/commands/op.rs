@@ -34,19 +34,13 @@ impl CommandExecutor for OpCommandExecutor {
         let new_level = server.basic_config.op_permission_level;
 
         for profile in profiles {
-            let maybe_existing_entry = config.ops.iter_mut().find(|o| o.uuid == profile.id);
-
-            if let Some(op) = maybe_existing_entry {
-                if op.level == new_level {
-                    continue;
-                }
-
-                op.level = new_level;
-                op.name.clone_from(&profile.name);
-            } else {
-                let op_entry = Op::new(profile.id, profile.name.clone(), new_level, false);
-                config.ops.push(op_entry);
+            // vanilla: someone who is an operator already keeps their level
+            if config.ops.iter().any(|o| o.uuid == profile.id) {
+                continue;
             }
+            config
+                .ops
+                .push(Op::new(profile.id, profile.name.clone(), new_level, false));
 
             if let Some(player) = server.get_player_by_uuid(profile.id) {
                 let command_dispatcher = server.command_dispatcher.load();
@@ -68,7 +62,7 @@ impl CommandExecutor for OpCommandExecutor {
                 TextComponent::translate_cross(
                     translation::java::COMMANDS_OP_SUCCESS,
                     translation::bedrock::COMMANDS_OP_SUCCESS,
-                    [TextComponent::text(profile.name.clone())],
+                    [TextComponent::text(profile.name)],
                 ),
                 true,
             );

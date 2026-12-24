@@ -101,7 +101,13 @@ impl BlockEntity for ShulkerBoxBlockEntity {
     }
 
     fn on_block_replaced(self: Arc<Self>, _world: &Arc<World>, _position: &BlockPos) {
-        // Shulker boxes retain items when broken
+        // Nothing is scattered: the contents travel in the dropped item, which has its own copy
+        // by now. An open menu still points at this inventory, so it is emptied.
+        self.items
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter_mut()
+            .for_each(|stack| *stack = ItemStack::EMPTY.clone());
     }
 
     fn get_inventory(self: Arc<Self>) -> Option<Arc<dyn Inventory>> {
@@ -369,5 +375,19 @@ mod tests {
         assert_eq!(nbt.get_byte("facing"), Some(1));
         assert_eq!(nbt.get_bool("isMovable"), Some(false));
         assert_eq!(nbt.get_string("CustomName"), Some("Box"));
+    }
+
+    #[tokio::test]
+    async fn a_removed_box_leaves_nothing_in_an_open_menu() {
+        let folder = tempfile::tempdir().unwrap();
+        let world = crate::entity::ai::test_support::world(&folder);
+        let pos = BlockPos::new(0, 64, 0);
+        let shulker = Arc::new(ShulkerBoxBlockEntity::new(pos));
+        shulker.items.write().unwrap()[0] = ItemStack::new(5, &pumpkin_data::item::Item::DIAMOND);
+        let menu_view: Arc<dyn Inventory> = shulker.clone();
+
+        shulker.on_block_replaced(&world, &pos);
+
+        assert!(menu_view.get_stack(0).is_empty());
     }
 }

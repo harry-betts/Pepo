@@ -10,9 +10,10 @@ use crate::{
 };
 use pumpkin_util::math::vector3::Vector3;
 
-const MAX_COLLECTION_LENGTH: u32 = 1024;
+/// Actions, slot groups or slots of one group in one transaction.
+pub const MAX_COLLECTION_LENGTH: u32 = 64;
 
-fn collection_length<R: Read>(reader: &mut R, name: &str) -> Result<usize, Error> {
+pub(crate) fn collection_length<R: Read>(reader: &mut R, name: &str) -> Result<usize, Error> {
     let len = VarUInt::read(reader)?.0;
     if len > MAX_COLLECTION_LENGTH {
         return Err(Error::new(
@@ -237,6 +238,19 @@ impl PacketRead for SInventoryTransaction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::serial::PacketWrite;
+
+    #[test]
+    fn action_count_is_limited() {
+        // No legacy slots, a normal transaction, then the action count
+        let mut payload = vec![0x00, 0x00, 0x00];
+        VarUInt(MAX_COLLECTION_LENGTH + 1)
+            .write(&mut payload)
+            .unwrap();
+        payload.resize(payload.len() + 4096, 0);
+        let error = SInventoryTransaction::read(&mut payload.as_slice()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+    }
 
     #[test]
     fn decodes_use_item_transaction_with_empty_hand() {

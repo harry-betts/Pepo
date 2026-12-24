@@ -1,7 +1,7 @@
 use std::{any::Any, sync::Arc};
 use thiserror::Error;
 
-use crate::{concurrent_store::LegacyStore, scheduler::TaskScheduler};
+use crate::{concurrent_store::LegacyStore, scheduler::TaskScheduler, state::PluginHostState};
 
 #[derive(Error, Debug)]
 pub enum PluginInitError {
@@ -35,6 +35,35 @@ pub enum PluginInitError {
     PathResolutionFailed(std::io::Error),
     #[error("Failed to create cache: {0}")]
     CacheCreationFailed(wasmtime::Error),
+}
+
+/// Limits a plugin's store starts with, in force while the plugin is instantiated and asked
+/// for its metadata.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BootstrapLimits {
+    /// Epoch ticks the whole start-up may take; `None` when calls are not limited.
+    pub deadline_ticks: Option<u64>,
+    /// The most bytes one linear memory of the plugin may grow to during start-up.
+    pub memory_bytes: Option<usize>,
+}
+
+impl BootstrapLimits {
+    /// Creates a plugin's store with these limits in place.
+    #[must_use]
+    pub fn new_store(&self, engine: &wasmtime::Engine) -> wasmtime::Store<PluginHostState> {
+        let mut state = PluginHostState::new();
+        if let Some(bytes) = self.memory_bytes {
+            state.limits = wasmtime::StoreLimitsBuilder::new()
+                .memory_size(bytes)
+                .build();
+        }
+        let mut store = wasmtime::Store::new(engine, state);
+        store.limiter(|state| &mut state.limits);
+        if let Some(ticks) = self.deadline_ticks {
+            store.set_epoch_deadline(ticks);
+        }
+        store
+    }
 }
 
 /// What a plugin component declares at its top level, read without compiling it.

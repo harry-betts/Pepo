@@ -69,6 +69,7 @@ impl NetherNetListener {
             ice_local_addr,
             external_ip: config.external_ip,
             ice_router,
+            handshakes: Arc::default(),
             stop_token: server.stop_token.clone(),
         };
         let router = Router::new()
@@ -82,27 +83,35 @@ impl NetherNetListener {
             .layer(DefaultBodyLimit::max(MAX_SDP_SIZE))
             .with_state(state.clone());
 
-        match NetherNetDiscovery::bind(local_addr, server.server_guid).await {
-            Ok(discovery) => {
-                if let Ok(address) = discovery.local_addr() {
-                    info!("Bedrock NetherNet LAN discovery is listening on {address}");
-                }
-                let state = state.clone();
-                tokio::spawn(async move {
-                    let mut buffer = vec![0; 65_535];
-                    loop {
-                        tokio::select! {
-                            () = state.stop_token.cancelled() => break,
-                            result = discovery.receive(&state, &mut buffer) => {
-                                if let Err(error) = result {
-                                    debug!("NetherNet LAN discovery packet failed: {error}");
+        if server
+            .advanced_config
+            .networking
+            .bedrock
+            .nethernet
+            .lan_discovery
+        {
+            match NetherNetDiscovery::bind(local_addr, server.server_guid).await {
+                Ok(discovery) => {
+                    if let Ok(address) = discovery.local_addr() {
+                        info!("Bedrock NetherNet LAN discovery is listening on {address}");
+                    }
+                    let state = state.clone();
+                    tokio::spawn(async move {
+                        let mut buffer = vec![0; 65_535];
+                        loop {
+                            tokio::select! {
+                                () = state.stop_token.cancelled() => break,
+                                result = discovery.receive(&state, &mut buffer) => {
+                                    if let Err(error) = result {
+                                        debug!("NetherNet LAN discovery packet failed: {error}");
+                                    }
                                 }
                             }
                         }
-                    }
-                });
+                    });
+                }
+                Err(error) => warn!("Failed to bind NetherNet LAN discovery: {error}"),
             }
-            Err(error) => warn!("Failed to bind NetherNet LAN discovery: {error}"),
         }
 
         let stop_token = server.stop_token.clone();
@@ -237,5 +246,116 @@ async fn join(
             warn!("NetherNet negotiation with {address} failed: {error}");
             (StatusCode::BAD_REQUEST, error).into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{net::SocketAddr, sync::Weak, time::Duration};
+
+    use async_trait::async_trait;
+    use bytes::Bytes;
+    use tokio::sync::Notify;
+    use tokio_util::sync::CancellationToken;
+    use webrtc::peer_connection::{
+        PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCIceGatheringState,
+    };
+
+    use super::*;
+
+    struct Gathered(Arc<Notify>);
+
+    #[async_trait]
+    impl PeerConnectionEventHandler for Gathered {
+        async fn on_ice_gathering_state_change(&self, state: RTCIceGatheringState) {
+            if state == RTCIceGatheringState::Complete {
+                self.0.notify_one();
+            }
+        }
+    }
+
+    /// A whole connection through the shared socket, as a client joining by address makes it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_peer_connects_through_the_shared_socket() {
+        let stop = CancellationToken::new();
+        let socket = IceSocket::bind("127.0.0.1:0".parse().unwrap())
+            .await
+            .unwrap();
+        let ice_router = IceRouter::bind(socket, Weak::new(), 1, stop.clone())
+            .await
+            .unwrap();
+        let (incoming, mut sessions) = mpsc::channel(1);
+        let state = NetherNetState {
+            server: Weak::new(),
+            incoming,
+            identity_key: Arc::new(SigningKey::from_slice(&[7; 48]).unwrap()),
+            require_client_identity: false,
+            oidc_verifier: None,
+            stun_servers: Vec::new().into(),
+            ice_local_addr: ice_router.public_addr(),
+            external_ip: None,
+            ice_router: Arc::new(ice_router),
+            handshakes: Arc::default(),
+            stop_token: stop.clone(),
+        };
+
+        let gathered = Arc::new(Notify::new());
+        let client = Box::pin(
+            PeerConnectionBuilder::new()
+                .with_handler(Arc::new(Gathered(gathered.clone())))
+                .with_udp_addrs(vec!["127.0.0.1:0".parse::<SocketAddr>().unwrap()])
+                .build(),
+        )
+        .await
+        .unwrap();
+        let reliable = client
+            .create_data_channel("ReliableDataChannel", None)
+            .await
+            .unwrap();
+        let unreliable_options = webrtc::data_channel::RTCDataChannelInit {
+            ordered: false,
+            max_retransmits: Some(0),
+            ..Default::default()
+        };
+        let _unreliable = client
+            .create_data_channel("UnreliableDataChannel", Some(unreliable_options))
+            .await
+            .unwrap();
+        let offer = client.create_offer(None).await.unwrap();
+        client.set_local_description(offer).await.unwrap();
+        let _ = tokio::time::timeout(Duration::from_secs(5), gathered.notified()).await;
+        let offer = client.local_description().await.unwrap().sdp;
+
+        let (answer, _) = Box::pin(negotiate_direct(
+            &state,
+            "127.0.0.1:1".parse().unwrap(),
+            &offer,
+            None,
+        ))
+        .await
+        .unwrap();
+        let answer = webrtc::peer_connection::RTCSessionDescription::answer(answer).unwrap();
+        client.set_remote_description(answer).await.unwrap();
+
+        let (session, _) = tokio::time::timeout(Duration::from_secs(20), sessions.recv())
+            .await
+            .expect("the data channels did not open")
+            .unwrap();
+        let mut message = bytes::BytesMut::from(&[0u8][..]);
+        message.extend_from_slice(b"hello");
+        reliable.send(message).await.unwrap();
+        let received = tokio::time::timeout(Duration::from_secs(20), session.recv())
+            .await
+            .unwrap();
+        assert_eq!(received, Some(Bytes::from_static(b"hello")));
+        session.send(Bytes::from(vec![1; 30_000])).await.unwrap();
+        session
+            .flush_reliable(Duration::from_secs(20))
+            .await
+            .unwrap();
+
+        session.close().await;
+        let _ = client.close().await;
+        stop.cancel();
     }
 }

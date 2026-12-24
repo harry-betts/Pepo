@@ -1,3 +1,4 @@
+use crate::networking::connection_limiter::ConnectionLimiterConfig;
 use crate::{AuthenticationConfig, CompressionConfig, PacketLimiterConfig};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
@@ -43,6 +44,9 @@ pub struct JavaConfig {
     pub authentication: AuthenticationConfig,
     /// Packet rate limiting settings.
     pub packet_limiter: PacketLimiterConfig,
+    /// Limits on connections that have not finished logging in.
+    #[serde(alias = "connection-limiter")]
+    pub connection_limiter: ConnectionLimiterConfig,
 }
 
 impl Default for JavaConfig {
@@ -67,6 +71,7 @@ impl Default for JavaConfig {
             motd: "A blazingly fast Pepo server!".to_string(),
             authentication: AuthenticationConfig::default(),
             packet_limiter: PacketLimiterConfig::default(),
+            connection_limiter: ConnectionLimiterConfig::default(),
         }
     }
 }

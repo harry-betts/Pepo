@@ -6,7 +6,8 @@ use tracing::warn;
 fn parse_bedrock_sign_lines(text: &str) -> [Box<str>; 4] {
     let mut lines = [Box::from(""), Box::from(""), Box::from(""), Box::from("")];
     for (i, line) in text.split('\n').take(4).enumerate() {
-        lines[i] = Box::from(line);
+        // as long as a Java sign update may be
+        lines[i] = line.chars().take(384).collect::<String>().into_boxed_str();
     }
     lines
 }
@@ -117,5 +118,18 @@ impl BedrockClient {
 
         sign_entity.currently_editing_player().set(None);
         world.update_block_entity(&block_entity);
+    }
+}
+
+#[cfg(test)]
+mod sign_line_tests {
+    use super::parse_bedrock_sign_lines;
+
+    #[test]
+    fn sign_lines_are_bounded() {
+        let lines = parse_bedrock_sign_lines(&format!("{}\nshort", "é".repeat(100_000)));
+
+        assert_eq!(lines[0].chars().count(), 384);
+        assert_eq!(&*lines[1], "short");
     }
 }

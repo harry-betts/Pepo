@@ -121,6 +121,7 @@ impl PendingConnection {
     }
 
     pub async fn send_known_packs(&mut self, server: &Server) {
+        self.known_packs_requested = true;
         let features = server.get_enabled_features();
         self.send_packet_now(&CFeatureFlags::new(&features)).await;
         // An older native client is offered vanilla's core pack at its own version: when it knows

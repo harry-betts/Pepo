@@ -45,8 +45,7 @@ fn toggle_door(player: &Player, world: &Arc<World>, block_pos: &BlockPos) {
     let other_pos = block_pos.offset(other_half.to_offset());
 
     let (other_block, other_state_id) = world.get_block_and_state_id(&other_pos);
-    let mut other_door_props = DoorProperties::from_state_id(other_state_id);
-    other_door_props.open = door_props.open;
+    let other_state = other_half_state(block, other_block, other_state_id, door_props.open);
 
     world.play_block_sound_expect(
         player,
@@ -67,11 +66,30 @@ fn toggle_door(player: &Player, world: &Arc<World>, block_pos: &BlockPos) {
         door_props.to_state_id(block),
         BlockFlags::NOTIFY_LISTENERS,
     );
-    world.set_block_state(
-        &other_pos,
-        other_door_props.to_state_id(other_block),
-        BlockFlags::NOTIFY_LISTENERS,
-    );
+    if let Some(other_state) = other_state {
+        world.set_block_state(&other_pos, other_state, BlockFlags::NOTIFY_LISTENERS);
+    }
+}
+
+/// The state the other half of the door `block` takes when the door is opened or closed. A door can stand
+/// without its other half (set by a command, or at the edge of the world): there is nothing to change then.
+fn other_half_state(
+    block: &Block,
+    other_block: &Block,
+    other_state_id: BlockStateId,
+    open: bool,
+) -> Option<BlockStateId> {
+    if other_block.id != block.id {
+        return None;
+    }
+    let mut other_door_props = DoorProperties::from_state_id(other_state_id);
+    other_door_props.open = open;
+    Some(other_door_props.to_state_id(other_block))
+}
+
+/// Whether a door whose lower half is at `lower_y` has its upper half inside a world that ends at `top_y`.
+const fn upper_half_is_in_world(lower_y: i32, top_y: i32) -> bool {
+    lower_y < top_y
 }
 
 fn can_open_door(block: &Block) -> bool {
@@ -243,6 +261,13 @@ impl BlockBehaviour for DoorBlock {
     }
 
     fn can_place_at(&self, args: CanPlaceAtArgs<'_>) -> bool {
+        // vanilla `DoorBlock.getStateForPlacement`: `pos.getY() < level.getMaxY()`
+        if let Some(world) = args.world
+            && DoorProperties::from_state_id(args.state.id).half == DoubleBlockHalf::Lower
+            && !upper_half_is_in_world(args.position.0.y, world.get_top_y())
+        {
+            return false;
+        }
         has_support(args.block_accessor, args.position)
             && args
                 .block_accessor
@@ -407,4 +432,60 @@ fn has_support(world: &dyn BlockAccessor, block_pos: &BlockPos) -> bool {
     world
         .get_block_state(&block_pos.down())
         .is_side_solid(BlockDirection::Up)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opening_a_door_changes_its_other_half() {
+        let mut upper = DoorProperties::default(&Block::OAK_DOOR);
+        upper.half = DoubleBlockHalf::Upper;
+        upper.open = false;
+        let state = other_half_state(
+            &Block::OAK_DOOR,
+            &Block::OAK_DOOR,
+            upper.to_state_id(&Block::OAK_DOOR),
+            true,
+        )
+        .expect("the other half is a door");
+        let opened = DoorProperties::from_state_id(state);
+        assert!(opened.open);
+        assert_eq!(opened.half, DoubleBlockHalf::Upper);
+    }
+
+    #[test]
+    fn a_door_without_its_other_half_opens_alone() {
+        for other in [
+            &Block::AIR,
+            &Block::STONE,
+            &Block::WATER,
+            &Block::OAK_TRAPDOOR,
+        ] {
+            assert_eq!(
+                other_half_state(&Block::OAK_DOOR, other, other.default_state.id, true),
+                None,
+                "{}",
+                other.name
+            );
+        }
+        // a door of another kind above or below is not this door's other half
+        assert_eq!(
+            other_half_state(
+                &Block::OAK_DOOR,
+                &Block::IRON_DOOR,
+                Block::IRON_DOOR.default_state.id,
+                true
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_door_needs_room_for_both_halves_below_the_build_limit() {
+        assert!(upper_half_is_in_world(318, 319));
+        assert!(!upper_half_is_in_world(319, 319));
+        assert!(!upper_half_is_in_world(320, 319));
+    }
 }

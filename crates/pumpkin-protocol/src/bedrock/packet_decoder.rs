@@ -61,6 +61,11 @@ impl BedrockBatchDecoder {
 
         let full_packet_payload = &full_packet[1..];
 
+        // A batch of the largest size that does not compress grows by a few bytes per block
+        if full_packet_payload.len() > MAX_PACKET_DATA_SIZE + 64 * 1024 {
+            return Err(PacketDecodeError::TooLong);
+        }
+
         // If compression is NOT enabled yet, the payload starts at index 0 of full_packet_payload
         if self.compression.is_none() {
             let payload = full_packet_payload;

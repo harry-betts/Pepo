@@ -119,6 +119,7 @@ fn transcode_payload(
     Ok(payload)
 }
 
+/// Returns how many chunks were written to `dst` and how many of `src` could not be read. Those stay in `src` only.
 fn transcode_chunks<Src: RegionFile, Dst: RegionFile>(
     src: &Src,
     dst: &mut Dst,
@@ -127,39 +128,59 @@ fn transcode_chunks<Src: RegionFile, Dst: RegionFile>(
     dst_config: &Dst::Config,
     src_overwrites_dst: bool,
     ctx: Option<&dyn ChunkSaveContext>,
-) -> Result<usize, ChunkConversionError> {
-    let mut raw_chunks = Vec::new();
+) -> Result<(usize, usize), ChunkConversionError> {
+    let mut indices = Vec::new();
     for index in 0..CHUNK_COUNT {
         if !src_overwrites_dst && dst.read_chunk(index)?.is_some() {
             continue;
         }
-        if let Some(raw) = src.read_chunk(index)? {
-            raw_chunks.push((index, raw));
+        if src.has_chunk(index) {
+            indices.push(index);
         }
     }
 
-    let encoded: Result<Vec<(usize, Dst::Encoded)>, ChunkConversionError> = raw_chunks
+    // each worker reads its own chunk, so only as many stored chunks as there are workers are in memory at once
+    let encoded: Vec<(usize, Option<Dst::Encoded>)> = indices
         .into_par_iter()
-        .map(|(index, raw)| {
+        .filter_map(|index| {
             let chunk_pos = Vector2::new(
                 region.x * REGION_SIZE as i32 + (index % REGION_SIZE) as i32,
                 region.y * REGION_SIZE as i32 + (index / REGION_SIZE) as i32,
             );
-            let decoded = Src::decode_chunk(raw)?;
-            let payload = transcode_payload(decoded, chunk_pos, dst_format, ctx)?;
-            let encoded = Dst::encode_chunk(payload, dst_config)?;
-            Ok((index, encoded))
+            let encoded = (|| -> Result<Option<Dst::Encoded>, ChunkConversionError> {
+                let Some(raw) = src.read_chunk(index)? else {
+                    return Ok(None);
+                };
+                let decoded = Src::decode_chunk(raw)?;
+                let payload = transcode_payload(decoded, chunk_pos, dst_format, ctx)?;
+                Ok(Some(Dst::encode_chunk(payload, dst_config)?))
+            })();
+            match encoded {
+                Ok(encoded) => encoded.map(|encoded| (index, Some(encoded))),
+                Err(err) => {
+                    warn!(
+                        "Chunk {} {} cannot be converted and stays in the old region file: {err}",
+                        chunk_pos.x, chunk_pos.y
+                    );
+                    Some((index, None))
+                }
+            }
         })
         .collect();
-    let encoded = encoded?;
-    let count = encoded.len();
+    let mut count = 0;
+    let mut skipped = 0;
     for (index, chunk) in encoded {
-        dst.stage_chunk(index, chunk);
+        if let Some(chunk) = chunk {
+            dst.stage_chunk(index, chunk);
+            count += 1;
+        } else {
+            skipped += 1;
+        }
     }
     if dst.has_staged() {
         dst.flush(true).map_err(ChunkWritingError::IoError)?;
     }
-    Ok(count)
+    Ok((count, skipped))
 }
 
 #[expect(
@@ -189,7 +210,7 @@ fn convert_into_dst<Dst: RegionFile>(
 
     let mut dst = Dst::open(dst_path, region)?;
     let mut external_files = Vec::new();
-    let count = match src_format {
+    let (count, skipped) = match src_format {
         RegionFormat::Anvil => {
             let src = AnvilRegion::open(src_path, region)?;
             if remove_source {
@@ -232,7 +253,12 @@ fn convert_into_dst<Dst: RegionFile>(
     };
     drop(dst);
 
-    if remove_source {
+    if skipped > 0 {
+        warn!(
+            "{} is kept: {skipped} of its chunks could not be converted",
+            src_path.display()
+        );
+    } else if remove_source {
         std::fs::remove_file(src_path)?;
         for external in external_files {
             if let Err(err) = std::fs::remove_file(&external)

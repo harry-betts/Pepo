@@ -40,6 +40,8 @@ impl BedrockClient {
             "Player {} updated their render distance: {} -> {}.",
             player.gameprofile.name, old_view_distance, view_distance
         );
-        chunker::update_position(player);
+        player
+            .view_distance_changed
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }

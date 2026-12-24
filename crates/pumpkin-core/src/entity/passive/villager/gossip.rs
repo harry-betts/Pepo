@@ -173,8 +173,12 @@ impl GossipContainer {
         let mut ranges = vec![0; entries.len()];
         let mut ranges_end: i32 = 0;
         for (index, gossip) in entries.iter().enumerate() {
-            ranges_end = ranges_end.wrapping_add(gossip.weighted_value().wrapping_abs());
-            ranges[index] = ranges_end.wrapping_sub(1);
+            ranges_end = ranges_end.saturating_add(gossip.weighted_value().saturating_abs());
+            ranges[index] = ranges_end.saturating_sub(1);
+        }
+        // saved data can hold entries without weight
+        if ranges_end <= 0 {
+            return Vec::new();
         }
 
         let mut results = Vec::new();
@@ -235,6 +239,19 @@ mod tests {
             higher.get_reputation(target, |_| true),
             15 * GossipType::MajorPositive.weight()
         );
+    }
+
+    #[test]
+    fn transfer_copes_with_odd_saved_values() {
+        let target = Uuid::from_u128(1);
+        let mut rng = StdRng::seed_from_u64(1);
+        for value in [0, i32::MAX, i32::MIN] {
+            let source = GossipContainer::from_entries([
+                (target, GossipType::MajorPositive, value),
+                (Uuid::from_u128(2), GossipType::MajorPositive, value),
+            ]);
+            GossipContainer::new().transfer_from(&source, &mut rng, 10);
+        }
     }
 
     #[test]

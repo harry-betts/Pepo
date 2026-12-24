@@ -4,7 +4,34 @@ use crate::{
 };
 use pumpkin_macros::packet;
 use std::borrow::Cow;
-use std::io::{Error, Read, Write};
+use std::io::{Error, ErrorKind, Read, Write};
+
+/// Most substitution arguments one text packet may carry.
+pub const MAX_TEXT_PARAMETERS: u32 = 16;
+/// Longest message, argument or filtered message in bytes: the 512 characters of the chat box.
+pub const MAX_TEXT_LENGTH: usize = 512 * 4;
+/// Longest sender name, XUID or platform chat id in bytes.
+pub const MAX_TEXT_ID_LENGTH: usize = 256;
+
+fn limited<T: AsRef<str>>(value: T, max: usize) -> Result<T, Error> {
+    if value.as_ref().len() > max {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            format!("text field of {} bytes exceeds {max}", value.as_ref().len()),
+        ));
+    }
+    Ok(value)
+}
+
+fn parameter_count(count: u32) -> Result<u32, Error> {
+    if count > MAX_TEXT_PARAMETERS {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            format!("{count} text parameters exceed {MAX_TEXT_PARAMETERS}"),
+        ));
+    }
+    Ok(count)
+}
 
 /// Transmits in-game chat messages, system alerts, popups, and raw JSON text between client and server.
 #[derive(Debug)]
@@ -133,8 +160,8 @@ impl<'a> PacketReadSlice<'a> for SText<'a> {
 
         match r#type {
             TextPacketType::Chat | TextPacketType::Whisper | TextPacketType::Announcement => {
-                source_name = read_str_slice(buf)?;
-                message = read_str_slice(buf)?;
+                source_name = limited(read_str_slice(buf)?, MAX_TEXT_ID_LENGTH)?;
+                message = limited(read_str_slice(buf)?, MAX_TEXT_LENGTH)?;
             }
             TextPacketType::Raw
             | TextPacketType::Tip
@@ -142,22 +169,25 @@ impl<'a> PacketReadSlice<'a> for SText<'a> {
             | TextPacketType::JsonWhisper
             | TextPacketType::Json
             | TextPacketType::JsonAnnouncement => {
-                message = read_str_slice(buf)?;
+                message = limited(read_str_slice(buf)?, MAX_TEXT_LENGTH)?;
             }
             TextPacketType::Translation | TextPacketType::Popup | TextPacketType::JukeboxPopup => {
-                message = read_str_slice(buf)?;
-                let count = VarUInt::read_slice(buf)?.0 as usize;
+                message = limited(read_str_slice(buf)?, MAX_TEXT_LENGTH)?;
+                let count = parameter_count(VarUInt::read_slice(buf)?.0)?;
                 for _ in 0..count {
-                    parameters.push(Cow::Borrowed(read_str_slice(buf)?));
+                    parameters.push(Cow::Borrowed(limited(
+                        read_str_slice(buf)?,
+                        MAX_TEXT_LENGTH,
+                    )?));
                 }
             }
         }
 
-        let xuid = read_str_slice(buf)?;
-        let platform_chat_id = read_str_slice(buf)?;
+        let xuid = limited(read_str_slice(buf)?, MAX_TEXT_ID_LENGTH)?;
+        let platform_chat_id = limited(read_str_slice(buf)?, MAX_TEXT_ID_LENGTH)?;
 
         let filtered_message = bool::read_slice(buf)?
-            .then(|| read_str_slice(buf).map(Cow::Borrowed))
+            .then(|| limited(read_str_slice(buf)?, MAX_TEXT_LENGTH).map(Cow::Borrowed))
             .transpose()?;
 
         Ok(Self {
@@ -186,8 +216,8 @@ impl PacketRead for SText<'static> {
 
         match r#type {
             TextPacketType::Chat | TextPacketType::Whisper | TextPacketType::Announcement => {
-                source_name = String::read(reader)?;
-                message = String::read(reader)?;
+                source_name = limited(String::read(reader)?, MAX_TEXT_ID_LENGTH)?;
+                message = limited(String::read(reader)?, MAX_TEXT_LENGTH)?;
             }
             TextPacketType::Raw
             | TextPacketType::Tip
@@ -195,22 +225,22 @@ impl PacketRead for SText<'static> {
             | TextPacketType::JsonWhisper
             | TextPacketType::Json
             | TextPacketType::JsonAnnouncement => {
-                message = String::read(reader)?;
+                message = limited(String::read(reader)?, MAX_TEXT_LENGTH)?;
             }
             TextPacketType::Translation | TextPacketType::Popup | TextPacketType::JukeboxPopup => {
-                message = String::read(reader)?;
-                let count = VarUInt::read(reader)?.0 as usize;
+                message = limited(String::read(reader)?, MAX_TEXT_LENGTH)?;
+                let count = parameter_count(VarUInt::read(reader)?.0)?;
                 for _ in 0..count {
-                    parameters.push(Cow::Owned(String::read(reader)?));
+                    parameters.push(Cow::Owned(limited(String::read(reader)?, MAX_TEXT_LENGTH)?));
                 }
             }
         }
 
-        let xuid = String::read(reader)?;
-        let platform_chat_id = String::read(reader)?;
+        let xuid = limited(String::read(reader)?, MAX_TEXT_ID_LENGTH)?;
+        let platform_chat_id = limited(String::read(reader)?, MAX_TEXT_ID_LENGTH)?;
 
         let filtered_message = bool::read(reader)?
-            .then(|| String::read(reader).map(Cow::Owned))
+            .then(|| limited(String::read(reader)?, MAX_TEXT_LENGTH).map(Cow::Owned))
             .transpose()?;
 
         Ok(Self {
@@ -299,4 +329,61 @@ pub enum TextPacketType {
     Json = 10,
     /// Formatted JSON announcement.
     JsonAnnouncement = 11,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A translation packet whose parameter list holds `count` empty strings.
+    fn translation_with_parameters(count: u32) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        false.write(&mut bytes).unwrap();
+        2u8.write(&mut bytes).unwrap();
+        TextPacketType::Translation.write(&mut bytes).unwrap();
+        "key".write(&mut bytes).unwrap();
+        VarUInt(count).write(&mut bytes).unwrap();
+        bytes.resize(bytes.len() + count as usize, 0);
+        // xuid, platform chat id, no filtered message
+        bytes.extend_from_slice(&[0, 0, 0]);
+        bytes
+    }
+
+    #[test]
+    fn message_longer_than_the_chat_box_is_refused() {
+        let chat = |message: String| {
+            let mut bytes = Vec::new();
+            SText::new(message, "Steve".to_string())
+                .write(&mut bytes)
+                .unwrap();
+            bytes
+        };
+        let longest = chat("a".repeat(MAX_TEXT_LENGTH));
+        assert!(SText::read(&mut longest.as_slice()).is_ok());
+        assert!(SText::read_slice(&mut longest.as_slice()).is_ok());
+
+        let too_long = chat("a".repeat(MAX_TEXT_LENGTH + 1));
+        assert!(SText::read(&mut too_long.as_slice()).is_err());
+        assert!(SText::read_slice(&mut too_long.as_slice()).is_err());
+    }
+
+    #[test]
+    fn parameter_list_within_the_limit_is_read() {
+        let bytes = translation_with_parameters(MAX_TEXT_PARAMETERS);
+        let owned = SText::read(&mut bytes.as_slice()).unwrap();
+        assert_eq!(owned.parameters.len(), MAX_TEXT_PARAMETERS as usize);
+        let borrowed = SText::read_slice(&mut bytes.as_slice()).unwrap();
+        assert_eq!(borrowed.parameters.len(), MAX_TEXT_PARAMETERS as usize);
+    }
+
+    #[test]
+    fn parameter_list_over_the_limit_is_refused() {
+        let bytes = translation_with_parameters(MAX_TEXT_PARAMETERS + 1);
+        assert!(SText::read(&mut bytes.as_slice()).is_err());
+        assert!(SText::read_slice(&mut bytes.as_slice()).is_err());
+
+        let bytes = translation_with_parameters(100_000);
+        assert!(SText::read(&mut bytes.as_slice()).is_err());
+        assert!(SText::read_slice(&mut bytes.as_slice()).is_err());
+    }
 }

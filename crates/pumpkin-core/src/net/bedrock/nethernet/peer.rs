@@ -21,8 +21,11 @@ use super::{
     ice_router::{proxy_answer, proxy_offer},
     identity::{add_server_identity, authenticate_client_offer},
     session::NetherNetSession,
-    state::NetherNetState,
+    state::{HandshakeSlot, NetherNetState},
 };
+
+/// How long a new connection has to open its data channels.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(super) async fn negotiate(
     state: &NetherNetState,
@@ -53,6 +56,11 @@ async fn negotiate_inner(
     candidates: Option<mpsc::UnboundedReceiver<RTCIceCandidateInit>>,
     advertised_ip: Option<IpAddr>,
 ) -> Result<(String, Arc<NetherNetSession>), String> {
+    // Held until the connection is up or given up
+    let slot = state
+        .handshakes
+        .try_take(address.ip())
+        .ok_or_else(|| "Too many connections are being set up".to_owned())?;
     let signaling = if candidates.is_some() { "LAN" } else { "HTTP" };
     let direct_ip = candidates.is_none();
     let advertised_ip = state.external_ip.or(advertised_ip);
@@ -149,16 +157,17 @@ async fn negotiate_inner(
             .ok_or_else(|| "WebRTC did not produce a local description".to_string())?;
         let answer = remove_component_two_candidates(&answer.sdp);
         let answer = if direct_ip {
-            let (answer, ufrag, internal) = proxy_answer(
+            let (answer, ufrag, password, internal) = proxy_answer(
                 &answer,
                 advertised_ip,
                 state.ice_router.public_addr().port(),
             )?;
-            session.set_ice_route(
-                state
-                    .ice_router
-                    .register(ufrag, internal, remote_candidates),
-            );
+            session.set_ice_route(state.ice_router.register(
+                ufrag,
+                password,
+                internal,
+                remote_candidates,
+            ));
             answer
         } else {
             answer
@@ -182,7 +191,10 @@ async fn negotiate_inner(
     .await;
 
     match result {
-        Ok(answer) => Ok((answer, session)),
+        Ok(answer) => {
+            tokio::spawn(supervise(session.clone(), handler, slot, HANDSHAKE_TIMEOUT));
+            Ok((answer, session))
+        }
         Err(error) => {
             if let Some(task) = candidate_task {
                 task.abort();
@@ -192,6 +204,28 @@ async fn negotiate_inner(
             Err(error)
         }
     }
+}
+
+/// Gives up a connection that does not come up in time, and releases the peer of a closed one.
+async fn supervise(
+    session: Arc<NetherNetSession>,
+    handler: Arc<NetherNetEventHandler>,
+    slot: HandshakeSlot,
+    timeout: Duration,
+) {
+    tokio::select! {
+        () = session.opened() => {}
+        () = session.closed() => {}
+        () = tokio::time::sleep(timeout) => {
+            debug!("NetherNet connection from {} did not come up", handler.address);
+            session.close().await;
+        }
+    }
+    drop(slot);
+    session.closed().await;
+    session.release_peer().await;
+    // The handler and the session hold each other otherwise
+    *handler.session.lock().await = None;
 }
 
 async fn build_peer(

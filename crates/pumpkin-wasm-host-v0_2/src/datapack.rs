@@ -6,6 +6,7 @@ use crate::pumpkin::plugin::datapack::{
 };
 use crate::{AccessorExt, RequireServer};
 use pumpkin_core::data::datapack::DatapackManager;
+use pumpkin_core::plugin::permissions;
 use pumpkin_wasm_host_common::state::PluginHostState;
 use wasmtime::component::{Accessor, HasSelf, Resource};
 
@@ -70,6 +71,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         name: String,
         position: WitEnablePosition,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = accessor.with(|mut host| {
+            host.get()
+                .permission_denial(permissions::SERVER_DATAPACKS, "enable a datapack")
+        }) {
+            return Ok(Err(denial));
+        }
         let server = accessor.server()?;
         let position = to_data_enable_position(position);
 
@@ -84,6 +91,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         _res: Resource<WitDatapackManager>,
         name: String,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = accessor.with(|mut host| {
+            host.get()
+                .permission_denial(permissions::SERVER_DATAPACKS, "disable a datapack")
+        }) {
+            return Ok(Err(denial));
+        }
         let server = accessor.server()?;
 
         run_blocking(accessor, move || {
@@ -96,6 +109,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         accessor: &Accessor<PluginHostState, Self>,
         _res: Resource<WitDatapackManager>,
     ) -> wasmtime::Result<Result<(), String>> {
+        if let Some(denial) = accessor.with(|mut host| {
+            host.get()
+                .permission_denial(permissions::SERVER_DATAPACKS, "reload datapacks")
+        }) {
+            return Ok(Err(denial));
+        }
         let server = accessor.server()?;
 
         run_blocking(accessor, move || DatapackManager::reload(&server)).await
@@ -106,6 +125,12 @@ impl HostDatapackManagerWithStore<PluginHostState> for HasSelf<PluginHostState> 
         _res: Resource<WitDatapackManager>,
         name: String,
     ) -> wasmtime::Result<Result<u32, String>> {
+        if let Some(denial) = accessor.with(|mut host| {
+            host.get()
+                .permission_denial(permissions::SERVER_DATAPACKS, "run a datapack function")
+        }) {
+            return Ok(Err(denial));
+        }
         let server = accessor.server()?;
 
         run_blocking(accessor, move || {

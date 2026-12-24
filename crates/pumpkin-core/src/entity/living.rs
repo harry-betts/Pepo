@@ -1572,6 +1572,32 @@ impl LivingEntity {
         self.set_bedrock_blocking(false);
     }
 
+    /// Vanilla `LivingEntity.updatingUsingItem` and `releaseUsingItem`: an item use goes on only
+    /// while the used hand still holds that item. Returns the stack now in that hand, or ends the
+    /// use and returns `None`.
+    pub fn refresh_item_in_use(&self, caller: &dyn EntityBase) -> Option<ItemStack> {
+        let used = self
+            .item_in_use
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()?;
+        let hand = self
+            .active_hand
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or(Hand::Right);
+        let held = self.get_stack_in_hand(caller, hand);
+        if held.is_empty() || held.item != used.item {
+            self.clear_active_hand();
+            return None;
+        }
+        *self
+            .item_in_use
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(held.clone());
+        Some(held)
+    }
+
     pub fn was_recently_stabbed(&self, target_id: i32, now: i32, allowed_ticks: i32) -> bool {
         self.recent_kinetic_enemies
             .lock()
@@ -5817,11 +5843,7 @@ impl EntityBase for LivingEntity {
 
         let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
         if remaining_use_ticks > 0 {
-            let item_in_use = self
-                .item_in_use
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
+            let item_in_use = self.refresh_item_in_use(caller);
             if let Some(item) = item_in_use.as_ref() {
                 server
                     .item_registry
@@ -6040,42 +6062,15 @@ impl EntityBase for LivingEntity {
                         }
                     };
 
-                    // Prefer modifying the exact stack that matches the consumed item:
-                    // 1) selected hotbar (held_item)
-                    // 2) off-hand
-                    // 3) fallback to active_hand if the above didn't match
-                    let mut handled = false;
-
-                    // Check main hand (hotbar selected)
-                    let held = player.inventory.held_item();
-                    if held.are_items_and_components_equal(item) {
-                        player.inventory.set_held_item(finish_using(held));
-                        handled = true;
-                    }
-
-                    if !handled {
-                        // Check off-hand
-                        let off_hand = player.inventory.off_hand_item();
-                        if off_hand.are_items_and_components_equal(item) {
-                            player
-                                .inventory
-                                .set_stack_in_hand(Hand::Left, finish_using(off_hand));
-                            handled = true;
-                        }
-                    }
-
-                    if !handled {
-                        // Use stored active_hand (as a fallback)
-                        let active_hand = *self
-                            .active_hand
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        let hand_to_modify = active_hand.unwrap_or(Hand::Right);
-                        let item_stack = self.get_stack_in_hand(caller, hand_to_modify);
-                        player
-                            .inventory
-                            .set_stack_in_hand(hand_to_modify, finish_using(item_stack));
-                    }
+                    let hand = self
+                        .active_hand
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .unwrap_or(Hand::Right);
+                    let stack = self.get_stack_in_hand(caller, hand);
+                    player
+                        .inventory
+                        .set_stack_in_hand(hand, finish_using(stack));
 
                     if let Some(cooldown) = item.get_use_cooldown() {
                         let group = cooldown
@@ -7890,5 +7885,54 @@ mod player_wall_tests {
 
         world.level.shutdown().await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod item_use_tests {
+    use pumpkin_data::data_component_impl::EquipmentSlot;
+    use pumpkin_data::entity::EntityType;
+    use pumpkin_data::item::Item;
+    use pumpkin_data::item_stack::ItemStack;
+    use pumpkin_util::{Hand, math::vector3::Vector3};
+
+    use crate::entity::{EntityBase, ai::test_support::world, r#type::from_type};
+
+    #[tokio::test]
+    async fn item_use_ends_when_the_hand_no_longer_holds_the_item() {
+        let folder = tempfile::tempdir().unwrap();
+        let zombie = from_type(
+            &EntityType::ZOMBIE,
+            Vector3::new(0.0, 64.0, 0.0),
+            &world(&folder),
+            uuid::Uuid::new_v4(),
+        );
+        let caller: &dyn EntityBase = zombie.as_ref();
+        let mob = zombie.get_mob().unwrap().get_mob_entity();
+        let living = &mob.living_entity;
+        let apple = ItemStack::new(3, &Item::GOLDEN_APPLE);
+
+        mob.set_item_slot(&EquipmentSlot::MAIN_HAND, apple.clone());
+        living.set_active_hand(Hand::Right, apple.clone(), 32);
+        assert_eq!(
+            living
+                .refresh_item_in_use(caller)
+                .map(|held| held.item_count),
+            Some(3)
+        );
+
+        for now_held in [ItemStack::EMPTY.clone(), ItemStack::new(1, &Item::DIRT)] {
+            mob.set_item_slot(&EquipmentSlot::MAIN_HAND, apple.clone());
+            living.set_active_hand(Hand::Right, apple.clone(), 32);
+            mob.set_item_slot(&EquipmentSlot::MAIN_HAND, now_held);
+            assert!(living.refresh_item_in_use(caller).is_none());
+            assert!(living.item_in_use.lock().unwrap().is_none());
+            assert_eq!(
+                living
+                    .item_use_time
+                    .load(std::sync::atomic::Ordering::Relaxed),
+                0
+            );
+        }
     }
 }

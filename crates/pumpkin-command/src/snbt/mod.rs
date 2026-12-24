@@ -7,7 +7,7 @@ mod tests;
 
 use crate::errors::command_syntax_error::{CommandSyntaxError, CommandSyntaxErrorContext};
 use crate::errors::error_types::{CommandErrorType, LITERAL_INCORRECT};
-use crate::parser::{Parser, ParserErrors};
+use crate::parser::{DelayedCommandSyntaxError, Parser, ParserErrors};
 use crate::snbt::markers::{ArrayPrefix, Base, IntegerLiteral, Sign, SignedPrefix, TypeSuffix};
 use crate::string_reader::StringReader;
 use crate::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
@@ -46,6 +46,25 @@ pub const EXPECTED_INTEGER_TYPE: CommandErrorType<0> = CommandErrorType::new(
     translation::java::SNBT_PARSER_EXPECTED_INTEGER_TYPE,
 );
 
+pub const TOO_DEEP: CommandErrorType<0> = CommandErrorType::new(
+    translation::java::ARGUMENTS_NBTPATH_TOO_DEEP,
+    translation::java::ARGUMENTS_NBTPATH_TOO_DEEP,
+);
+
+/// How deeply values may be nested inside each other, the outermost value
+/// counting as the first level. This is the depth vanilla allows NBT to have.
+pub const MAX_DEPTH: usize = 512;
+
+/// Values nested at most this deeply are parsed on the calling thread. Each
+/// level of nesting takes a few kilobytes of stack in an unoptimized build,
+/// so this keeps the parser within a few hundred kilobytes there.
+const INLINE_DEPTH: usize = 64;
+
+/// The stack of the thread that parses values nested more deeply than
+/// [`INLINE_DEPTH`]: several times what [`MAX_DEPTH`] levels take in an
+/// unoptimized build. Only the part that is used is ever backed by memory.
+const DEEP_PARSE_STACK_BYTES: usize = 16 << 20;
+
 /// A structure that parses SNBT.
 ///
 /// This stores a reader and gives the furthest error, or suggestions
@@ -53,26 +72,84 @@ pub const EXPECTED_INTEGER_TYPE: CommandErrorType<0> = CommandErrorType::new(
 pub struct SnbtParser<'r, 's> {
     reader: &'r mut StringReader<'s>,
     errors: ParserErrors,
+    /// How many values the one being parsed is nested in.
+    depth: usize,
+    /// The deepest nesting this parser accepts.
+    max_depth: usize,
+    /// Where a value was nested more than `max_depth` levels deep, if one
+    /// was. Nothing is parsed after that, and the parse as a whole fails.
+    too_deep_at: Option<usize>,
 }
 
 //
 // USAGE
 //
 impl SnbtParser<'_, '_> {
+    /// Parses one value with the given nesting limit. The last value is where
+    /// that limit was exceeded, if it was; the result is then meaningless.
+    fn parse_with_limit(
+        reader: &mut StringReader,
+        max_depth: usize,
+    ) -> (Option<NbtTag>, ParserErrors, Option<usize>) {
+        let mut parser = SnbtParser {
+            reader,
+            errors: ParserErrors::default(),
+            depth: 0,
+            max_depth,
+            too_deep_at: None,
+        };
+        let literal = parser.parse();
+        (literal, parser.errors, parser.too_deep_at)
+    }
+
+    /// Parses one value, giving the result and the errors recorded on the way.
+    ///
+    /// The parser calls itself for every level of nesting. Values of ordinary
+    /// depth are parsed right here. A deeper one is parsed again from the
+    /// start on a thread whose stack has room for [`MAX_DEPTH`] levels, so the
+    /// stack of the caller never has to hold more than [`INLINE_DEPTH`].
+    fn parse_bounded(reader: &mut StringReader) -> (Option<NbtTag>, ParserErrors) {
+        let start = reader.cursor();
+        let (literal, errors, too_deep_at) = Self::parse_with_limit(reader, INLINE_DEPTH);
+        if too_deep_at.is_none() {
+            return (literal, errors);
+        }
+
+        reader.set_cursor(start);
+        let deep = std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .name("snbt-parser".to_string())
+                .stack_size(DEEP_PARSE_STACK_BYTES)
+                .spawn_scoped(scope, || Self::parse_with_limit(reader, MAX_DEPTH))
+                .ok()
+                .and_then(|thread| thread.join().ok())
+        });
+        // Without that thread the value cannot be parsed safely, which is
+        // reported like a value that is nested too deeply.
+        let (literal, errors, too_deep_at) =
+            deep.unwrap_or((None, ParserErrors::default(), too_deep_at));
+        let Some(cursor) = too_deep_at else {
+            return (literal, errors);
+        };
+
+        reader.set_cursor(start);
+        let errors = ParserErrors {
+            cursor,
+            command_error: Some(DelayedCommandSyntaxError {
+                error_type: &TOO_DEEP,
+                java_translation_key: TOO_DEEP.java_translation_key,
+                bedrock_translation_key: TOO_DEEP.bedrock_translation_key,
+                arguments: Vec::new(),
+            }),
+            suggestions: Vec::new(),
+        };
+        (None, errors)
+    }
+
     /// Parses SNBT with a given [`StringReader`], giving the result or error from parsing.
     #[expect(deprecated)]
     pub fn parse_for_commands(reader: &mut StringReader) -> Result<NbtTag, CommandSyntaxError> {
-        let (result, errors) = {
-            let mut parser = SnbtParser {
-                reader,
-                errors: ParserErrors::default(),
-            };
-
-            let literal = parser.parse();
-            let errors = parser.errors;
-
-            (literal, errors)
-        };
+        let (result, errors) = Self::parse_bounded(reader);
 
         result.ok_or_else(|| {
             if let Some(error) = errors.command_error {
@@ -109,13 +186,7 @@ impl SnbtParser<'_, '_> {
             let mut reader = StringReader::new(&builder.input);
             reader.set_cursor(builder.start);
 
-            let mut parser = SnbtParser {
-                reader: &mut reader,
-                errors: ParserErrors::default(),
-            };
-
-            let _ = parser.parse();
-            parser.errors
+            Self::parse_bounded(&mut reader).1
         };
 
         if !errors.suggestions.is_empty() {

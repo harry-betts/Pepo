@@ -7,20 +7,22 @@ use std::{
     pin::Pin,
     sync::{
         Arc, Mutex as StdMutex, OnceLock,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
+    time::{Duration, Instant},
 };
 
 use futures::{StreamExt, stream::FuturesUnordered};
 use tokio::sync::{Mutex, mpsc, oneshot};
 use wasmtime::{
-    AsContext, AsContextMut, Store, StoreContextMut,
+    AsContext, AsContextMut, Store, StoreContextMut, Trap, UpdateDeadline,
     component::{Accessor, ComponentNamedList, Func, Lift, Lower, TypedFunc},
 };
 
 use crate::{
     RuntimeSpawner,
     chain::{ReentryContext, RootAdmissionGuard, scope, sync_scope},
+    epoch::epoch_ticks,
     lifecycle::{DriverError, DriverJoin, DriverState, Lifecycle},
     policy::{LegacySyncReentry, StorePolicy},
 };
@@ -90,6 +92,7 @@ struct ShutdownStoreCall<F, R> {
     call: F,
     result: oneshot::Sender<wasmtime::Result<R>>,
     context: ReentryContext,
+    clock: Arc<CallClock>,
 }
 
 impl<F, R> ShutdownStoreCall<F, R>
@@ -126,10 +129,11 @@ where
             call,
             result,
             context,
+            clock,
         } = *self;
         let future = call(LegacyGuestScope::concurrent(
             accessor,
-            Arc::new(GuestCallFailure::default()),
+            Arc::new(GuestCallFailure::with_clock(clock)),
         ));
         Box::pin(Self::finish(context, result, future))
     }
@@ -139,10 +143,11 @@ where
             call,
             result,
             context,
+            clock,
         } = *self;
         let future = call(LegacyGuestScope::sequential(
             store,
-            Arc::new(GuestCallFailure::default()),
+            Arc::new(GuestCallFailure::with_clock(clock)),
             false,
         ));
         Box::pin(Self::finish(context, result, future))
@@ -158,18 +163,118 @@ struct GuestStoreCall<T, F, R> {
     root_admission: Option<RootAdmissionGuard>,
 }
 
+/// Why a Store stopped taking guest calls.
+#[derive(Clone, Debug)]
+pub struct GuestFailure {
+    /// The error of the guest call that failed.
+    pub message: String,
+    /// Whether the call was stopped because it ran past the Store's call deadline.
+    pub timed_out: bool,
+}
+
+type GuestFailureHook = Box<dyn Fn(&GuestFailure) + Send + Sync>;
+
+/// Measures how long the guest has been running in the current root call of a Store.
+#[derive(Default)]
+struct CallClock {
+    /// Epoch ticks of guest time a root call may use; `None` leaves the Store's deadline alone.
+    deadline_ticks: Option<u64>,
+    /// When the current root call started.
+    started: StdMutex<Option<Instant>>,
+    /// Time of the current root call spent waiting for host work the guest asked for.
+    host_wait_nanos: AtomicU64,
+    /// Root guest calls running right now.
+    active_calls: AtomicUsize,
+}
+
+impl CallClock {
+    fn with_deadline(deadline_ticks: Option<u64>) -> Self {
+        Self {
+            deadline_ticks,
+            ..Self::default()
+        }
+    }
+
+    fn start_call(&self) {
+        *self
+            .started
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Instant::now());
+        self.host_wait_nanos.store(0, Ordering::Release);
+    }
+
+    fn add_host_wait(&self, waited: Duration) {
+        let nanos = u64::try_from(waited.as_nanos()).unwrap_or(u64::MAX);
+        self.host_wait_nanos.fetch_add(nanos, Ordering::AcqRel);
+    }
+
+    /// Epoch ticks the guest may still run for in the current root call, or `None` when its
+    /// time is used up.
+    fn remaining_ticks(&self, deadline_ticks: u64) -> Option<u64> {
+        let started = (*self
+            .started
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner))?;
+        let host_wait = Duration::from_nanos(self.host_wait_nanos.load(Ordering::Acquire));
+        let guest_time = started.elapsed().saturating_sub(host_wait);
+        let used = epoch_ticks(guest_time);
+        (used <= deadline_ticks).then(|| (deadline_ticks - used).max(1))
+    }
+}
+
+/// The first failed guest call of a Store, and the clock that limits its guest calls.
 #[derive(Default)]
 struct GuestCallFailure {
     message: OnceLock<String>,
+    hook: OnceLock<GuestFailureHook>,
+    clock: Arc<CallClock>,
 }
 
 impl GuestCallFailure {
+    fn with_clock(clock: Arc<CallClock>) -> Self {
+        Self {
+            clock,
+            ..Self::default()
+        }
+    }
+
     fn record(&self, error: &wasmtime::Error) {
-        let _ = self.message.set(format!("{error:#}"));
+        let message = format!("{error:#}");
+        if self.message.set(message.clone()).is_ok()
+            && let Some(hook) = self.hook.get()
+        {
+            hook(&GuestFailure {
+                message,
+                timed_out: matches!(error.downcast_ref::<Trap>(), Some(Trap::Interrupt)),
+            });
+        }
     }
 
     fn message(&self) -> Option<String> {
         self.message.get().cloned()
+    }
+}
+
+/// What the driver needs to report a failure of its own: the Store's failure state, and
+/// whether the Store was still taking work when it failed.
+struct FailureReport {
+    failure: Arc<GuestCallFailure>,
+    accepting: Arc<AtomicBool>,
+}
+
+/// Counts one running root guest call for as long as it lives.
+struct ActiveCall<'a>(&'a AtomicUsize);
+
+impl<'a> ActiveCall<'a> {
+    fn begin(counter: &'a AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::AcqRel);
+        Self(counter)
+    }
+}
+
+impl Drop for ActiveCall<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -240,10 +345,6 @@ enum LegacyGuestAccess<'a, T: 'static> {
     /// host import that is already running on the Store.
     Sequential {
         store: StoreContextMut<'a, T>,
-        #[cfg_attr(
-            not(test),
-            expect(dead_code, reason = "tests assert which path routed the call")
-        )]
         reentrant: bool,
     },
 }
@@ -326,11 +427,26 @@ where
         if let Some(message) = self.guest_call_failure.message() {
             return Err(wasmtime::Error::msg(message));
         }
+        let clock = Arc::clone(&self.guest_call_failure.clock);
         let result = match &mut self.access {
             LegacyGuestAccess::Concurrent(accessor) => {
+                let _active = ActiveCall::begin(&clock.active_calls);
+                if let Some(ticks) = clock.deadline_ticks {
+                    clock.start_call();
+                    accessor.with(|mut access| access.as_context_mut().set_epoch_deadline(ticks));
+                }
                 function.call_concurrent(&**accessor, params).await
             }
-            LegacyGuestAccess::Sequential { store, .. } => {
+            LegacyGuestAccess::Sequential { store, reentrant } => {
+                // A call routed into a running host import shares the deadline of the root
+                // call it belongs to.
+                let _active = (!*reentrant).then(|| ActiveCall::begin(&clock.active_calls));
+                if let Some(ticks) = clock.deadline_ticks
+                    && !*reentrant
+                {
+                    clock.start_call();
+                    store.set_epoch_deadline(ticks);
+                }
                 function.call_async(store.as_context_mut(), params).await
             }
         };
@@ -594,6 +710,12 @@ where
         self.shared.lifecycle.subscribe()
     }
 
+    /// Sets what runs once, when a guest call on this Store fails for the first time. A hook
+    /// set earlier stays.
+    pub fn on_guest_failure(&self, hook: impl Fn(&GuestFailure) + Send + Sync + 'static) {
+        let _ = self.shared.guest_call_failure.hook.set(Box::new(hook));
+    }
+
     /// Queues a short synchronous operation on the Store data. Once accepted,
     /// the operation runs even if the caller stops waiting for its result.
     ///
@@ -755,10 +877,16 @@ where
             .current_context()
             .map(ReentryContext::child)
             .transpose()?;
-        Ok(match context {
+        let waiting = Instant::now();
+        let output = match context {
             Some(context) => scope(context, future).await,
             None => future.await,
-        })
+        };
+        self.shared
+            .guest_call_failure
+            .clock
+            .add_host_wait(waiting.elapsed());
+        Ok(output)
     }
 
     /// Runs synchronous host work on Tokio's blocking pool in the active guest call's chain
@@ -782,7 +910,8 @@ where
             .current_context()
             .map(ReentryContext::child)
             .transpose()?;
-        tokio::task::spawn_blocking(move || match context {
+        let waiting = Instant::now();
+        let output = tokio::task::spawn_blocking(move || match context {
             Some(context) => sync_scope(context, operation),
             None => operation(),
         })
@@ -791,7 +920,12 @@ where
             wasmtime::Error::msg(format!(
                 "Synchronous Wasm plugin host operation failed: {error}"
             ))
-        })
+        });
+        self.shared
+            .guest_call_failure
+            .clock
+            .add_host_wait(waiting.elapsed());
+        output
     }
 
     /// Waits for an outbound host operation while servicing callbacks routed
@@ -842,14 +976,21 @@ where
         let scoped_future = scope(context, future);
         tokio::pin!(scoped_future);
 
+        // Only the waiting counts as host time; a callback into the guest runs on the
+        // guest's own time.
+        let clock = &self.shared.guest_call_failure.clock;
+        let mut waiting = Instant::now();
         let output = loop {
             tokio::select! {
                 Some(job) = receiver.recv() => {
+                    clock.add_host_wait(waiting.elapsed());
                     job.run_sequential(store.as_context_mut(), true).await?;
+                    waiting = Instant::now();
                 }
                 output = &mut scoped_future => break output,
             }
         };
+        clock.add_host_wait(waiting.elapsed());
 
         registration.close();
         receiver.close();
@@ -917,11 +1058,47 @@ where
         spawner: Arc<dyn RuntimeSpawner>,
         mode: StoreMode,
     ) -> wasmtime::Result<Self> {
+        Self::start_with_call_deadline(store, policy, spawner, mode, None).await
+    }
+
+    /// Like [`Self::start`], with a limit on how long one root guest call may run.
+    ///
+    /// `deadline_ticks` counts epoch ticks of the Store's engine, which must have epoch
+    /// interruption enabled and be advanced by [`crate::watch_engine`]. The time runs from the
+    /// start of the call and is checked whenever guest code runs. Time the call spends in
+    /// [`StoreHandle::pump_blocking`], [`StoreHandle::pump_reentry`],
+    /// [`StoreHandle::in_active_context`] or
+    /// [`StoreHandle::spawn_blocking_in_active_context`] is not counted; any other wait on
+    /// the host is. A call that runs past the limit fails with a trap, after which the Store
+    /// takes no more guest calls.
+    pub async fn start_with_call_deadline(
+        mut store: Store<T>,
+        policy: P,
+        spawner: Arc<dyn RuntimeSpawner>,
+        mode: StoreMode,
+        deadline_ticks: Option<u64>,
+    ) -> wasmtime::Result<Self> {
         let (sender, receiver) = mpsc::channel(STORE_QUEUE_CAPACITY);
         let (control, control_receiver) = mpsc::unbounded_channel();
         let lifecycle = Lifecycle::new();
         let accepting = Arc::new(AtomicBool::new(true));
-        let guest_call_failure = Arc::new(GuestCallFailure::default());
+        let clock = Arc::new(CallClock::with_deadline(deadline_ticks));
+        let guest_call_failure = Arc::new(GuestCallFailure::with_clock(Arc::clone(&clock)));
+        if let Some(ticks) = deadline_ticks {
+            store.epoch_deadline_callback(move |_| {
+                Ok(match clock.remaining_ticks(ticks) {
+                    // The deadline was reached only because the call waited on the host.
+                    Some(remaining) => UpdateDeadline::Continue(remaining),
+                    None if clock.active_calls.load(Ordering::Acquire) > 0 => {
+                        UpdateDeadline::Interrupt
+                    }
+                    // Guest tasks of a concurrent Store keep running between root calls.
+                    // With no root call waiting they give way to other work and carry on.
+                    None if mode == StoreMode::Concurrent => UpdateDeadline::Yield(ticks),
+                    None => UpdateDeadline::Interrupt,
+                })
+            });
+        }
         let shared = Arc::new(StoreShared {
             sender,
             accepting: Arc::clone(&accepting),
@@ -935,6 +1112,10 @@ where
         });
         let (ready_sender, ready) = oneshot::channel();
         let policy_name = P::NAME;
+        let failure_report = FailureReport {
+            failure: Arc::clone(&shared.guest_call_failure),
+            accepting: Arc::clone(&accepting),
+        };
         let task_guard = DriverTaskGuard::new(Arc::clone(&lifecycle), accepting);
 
         tracing::debug!(
@@ -953,6 +1134,7 @@ where
                     ready_sender,
                     policy_name,
                     mode,
+                    Some(failure_report),
                 )
                 .await;
                 task_guard.disarm();
@@ -1071,6 +1253,7 @@ where
                 call,
                 result,
                 context,
+                clock: Arc::clone(&self.handle.shared.guest_call_failure.clock),
             }),
             root_admission,
         });
@@ -1139,6 +1322,7 @@ fn control_result(message: Option<&ControlMessage>) -> wasmtime::Result<()> {
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "the parts of one store's driver")]
 async fn run_driver<T>(
     store: Store<T>,
     receiver: mpsc::Receiver<StoreMessage<T>>,
@@ -1147,12 +1331,22 @@ async fn run_driver<T>(
     ready: oneshot::Sender<()>,
     policy_name: &'static str,
     mode: StoreMode,
+    failure_report: Option<FailureReport>,
 ) where
     T: Send + 'static,
 {
     match mode {
         StoreMode::Concurrent => {
-            run_concurrent_driver(store, receiver, control, lifecycle, ready, policy_name).await;
+            run_concurrent_driver(
+                store,
+                receiver,
+                control,
+                lifecycle,
+                ready,
+                policy_name,
+                failure_report,
+            )
+            .await;
         }
         StoreMode::Sequential => {
             run_sequential_driver(store, receiver, control, lifecycle, ready, policy_name).await;
@@ -1274,6 +1468,7 @@ async fn run_concurrent_driver<T>(
     lifecycle: Arc<Lifecycle>,
     ready: oneshot::Sender<()>,
     policy_name: &'static str,
+    failure_report: Option<FailureReport>,
 ) where
     T: Send + 'static,
 {
@@ -1369,6 +1564,13 @@ async fn run_concurrent_driver<T>(
     match result {
         Ok(Ok(())) => lifecycle.transition(DriverState::Stopped),
         Ok(Err(error)) | Err(error) => {
+            // A trap in a concurrent Store ends the driver without passing through the call
+            // that caused it, so it is reported from here.
+            if let Some(report) = failure_report
+                && report.accepting.load(Ordering::Acquire)
+            {
+                report.failure.record(&error);
+            }
             let error = Arc::new(DriverError::new(error.to_string()));
             tracing::error!(
                 %error,
@@ -1466,6 +1668,7 @@ mod tests {
             ready_sender,
             "test",
             mode,
+            None,
         ));
 
         timeout(Duration::from_secs(10), async {

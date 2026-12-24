@@ -57,6 +57,7 @@ mod custom_dimensions;
 pub(crate) mod debug_profiler;
 pub mod enchantment;
 mod key_store;
+pub mod online_profiles;
 pub mod recipe;
 mod saved_data;
 pub mod scheduler;
@@ -164,10 +165,14 @@ pub struct Server {
     pub stop_token: CancellationToken,
     /// Set once shutdown closes admission, so the shutdown kick pass sees every admitted player.
     admission_closed: std::sync::RwLock<bool>,
+    /// The profiles that are joining or in the game: each is there at most once.
+    pub online_profiles: online_profiles::OnlineProfiles<Player>,
     /// Stores the latest available Pumpkin release if the startup update checker found a newer version.
     pub available_update: std::sync::OnceLock<crate::update_checker::GitHubRelease>,
     /// The newest release that fixes a security problem this server still has, when there is one.
     pub security_update: std::sync::Mutex<Option<crate::update_checker::SecurityNotice>>,
+    /// Counts the Java connections that have not finished logging in.
+    pub connection_limiter: Arc<crate::net::connection_limiter::ConnectionLimiter>,
 
     // world stuff which maybe should be put into a struct
     pub level_info: Arc<ArcSwap<LevelData>>,
@@ -243,12 +248,17 @@ impl Server {
         crate::command::set_broadcast_rcon_to_ops(advanced_config.networking.rcon.broadcast_to_ops);
 
         let world_path = basic_config.get_world_path();
+        // before anything in the world is read or written: a link in it would take that outside the folder
+        if let Err(err) = pumpkin_world::symlinks::validate_world_folder(
+            &world_path,
+            std::path::Path::new(pumpkin_world::symlinks::ALLOWED_SYMLINKS_FILE),
+        ) {
+            error!("Failed to load the world: {err}");
+            std::process::exit(1);
+        }
         let session_lock = acquire_session_lock(&world_path)?;
 
         let block_registry = super::block::registry::default_registry();
-
-        // a chunk of an unsupported version found later stops the server cleanly, everything else is saved
-        pumpkin_world::datafix::set_stop_handler(crate::stop_server);
 
         // a world saved by an older version: vanilla's folder layout and saved data files, before anything reads them
         if let Err(err) = pumpkin_world::datafix::upgrade_world_folder(&world_path) {
@@ -428,6 +438,10 @@ impl Server {
 
         let random_sequences =
             crate::world::random_sequences::RandomSequences::load(&basic_config.get_world_path());
+        let connection_limiter = Arc::new(crate::net::connection_limiter::ConnectionLimiter::new(
+            advanced_config.networking.java.connection_limiter.clone(),
+            advanced_config.networking.proxy.enabled,
+        ));
         let server = Self {
             basic_config,
             advanced_config,
@@ -466,6 +480,7 @@ impl Server {
             tasks: TaskTracker::new(),
             stop_token: crate::STOP_INTERRUPT.child_token(),
             admission_closed: std::sync::RwLock::new(false),
+            online_profiles: online_profiles::OnlineProfiles::default(),
             runtime: tokio::runtime::Handle::current(),
             simulation_pool,
             compute_pool,
@@ -479,6 +494,7 @@ impl Server {
             management_hub,
             available_update: std::sync::OnceLock::new(),
             security_update: std::sync::Mutex::new(None),
+            connection_limiter,
         };
         let server = Arc::new(server);
         crate::command::registry_lookup::install(
@@ -1032,29 +1048,138 @@ impl Server {
     /// # Note
     ///
     /// You still have to spawn the `Player` in a `World` to let them join and make them visible.
+    /// The world a player joins and its saved data. `Err` when the player has saved data that cannot be loaded.
+    #[allow(clippy::type_complexity)]
     fn load_player_world(
         &self,
         id: &uuid::Uuid,
-    ) -> Option<(Arc<World>, Option<pumpkin_nbt::compound::NbtCompound>)> {
-        let first_world = self.worlds.load().first().cloned()?;
-        let Ok(Some(data)) = self.player_data_storage.load_data(id) else {
-            return Some((first_world, None));
+    ) -> Result<
+        Option<(Arc<World>, Option<pumpkin_nbt::compound::NbtCompound>)>,
+        pumpkin_world::data::player_data::PlayerDataError,
+    > {
+        let Some(first_world) = self.worlds.load().first().cloned() else {
+            return Ok(None);
+        };
+        let Some(data) = self.player_data_storage.load_data(id)? else {
+            return Ok(Some((first_world, None)));
         };
         let Some(dimension_key) = data.get_string("Dimension") else {
-            return Some((first_world, Some(data)));
+            return Ok(Some((first_world, Some(data))));
         };
         let Some(dimension) = Dimension::from_name(dimension_key) else {
             warn!("Invalid dimension key in player data: {dimension_key}");
-            return Some((first_world, Some(data)));
+            return Ok(Some((first_world, Some(data))));
         };
-        Some((self.get_world_from_dimension(dimension), Some(data)))
+        Ok(Some((self.get_world_from_dimension(dimension), Some(data))))
     }
 
+    /// [`Self::load_player_world`] for a client that is joining. A player whose saved data cannot be loaded is
+    /// refused: a new player in the place of that data would be saved over it.
+    #[allow(clippy::type_complexity)]
+    fn load_player_world_or_kick(
+        &self,
+        client: &ClientPlatform,
+        id: &uuid::Uuid,
+    ) -> Option<(Arc<World>, Option<pumpkin_nbt::compound::NbtCompound>)> {
+        let Ok(loaded) = self.load_player_world(id) else {
+            client.try_kick(
+                DisconnectReason::Kicked,
+                &TextComponent::text(
+                    "Your saved player data could not be read, so you cannot join. Please tell the operator of this server.",
+                ),
+            );
+            return None;
+        };
+        loaded
+    }
+
+    /// The message of vanilla `PlayerList.DUPLICATE_LOGIN_DISCONNECT_MESSAGE`.
+    fn duplicate_login_message() -> TextComponent {
+        TextComponent::translate_cross(
+            pumpkin_data::translation::java::MULTIPLAYER_DISCONNECT_DUPLICATE_LOGIN,
+            pumpkin_data::translation::bedrock::DISCONNECTIONSCREEN_LOGGEDINOTHERLOCATION,
+            [],
+        )
+    }
+
+    /// Adds a player for `profile`, which replaces a player of the same profile that is still in
+    /// the game: that one is disconnected with vanilla's "You logged in from another location"
+    /// (`PlayerList.disconnectAllPlayersWithProfile`), and the new player is created only after
+    /// the old one has left and its data is saved, so it starts from that data. A profile that
+    /// does not become free in time refuses the new connection instead, with the same message
+    /// (`ServerConfigurationPacketListenerImpl.handleConfigurationFinished`).
+    pub async fn add_player_when_free(
+        self: &Arc<Self>,
+        client: Arc<ClientPlatform>,
+        profile: GameProfile,
+        config: Option<PlayerConfig>,
+    ) -> Option<(Arc<Player>, Arc<World>)> {
+        /// How often the profile is tried, [`PROFILE_RETRY`] apart.
+        const PROFILE_TRIES: u32 = 100;
+        const PROFILE_RETRY: std::time::Duration = std::time::Duration::from_millis(50);
+
+        let mut asked_to_leave: Option<Arc<Player>> = None;
+        for _ in 0..PROFILE_TRIES {
+            let claim = match self.online_profiles.claim(profile.id, &profile.name) {
+                Ok(claim) => claim,
+                Err(taken) => {
+                    if let online_profiles::ProfileTaken::By(holder) = taken
+                        && asked_to_leave
+                            .as_ref()
+                            .is_none_or(|asked| !Arc::ptr_eq(asked, &holder))
+                    {
+                        debug!(
+                            "Player '{}' ('{}') joined again, disconnecting the earlier connection",
+                            profile.name, profile.id
+                        );
+                        holder
+                            .client
+                            .try_kick(DisconnectReason::Kicked, &Self::duplicate_login_message());
+                        asked_to_leave = Some(holder);
+                    }
+                    if client.closed() || self.stop_token.is_cancelled() {
+                        return None;
+                    }
+                    tokio::time::sleep(PROFILE_RETRY).await;
+                    continue;
+                }
+            };
+            return self.add_claimed_player(client, profile, config, claim);
+        }
+        client.try_kick(DisconnectReason::Kicked, &Self::duplicate_login_message());
+        None
+    }
+
+    /// Adds a player for `profile` unless one with the same profile is joining or in the game;
+    /// the new connection is then refused with vanilla's duplicate login message. See
+    /// [`Self::add_player_when_free`] for the variant that replaces the earlier player.
     pub fn add_player(
         self: &Arc<Self>,
         client: Arc<ClientPlatform>,
         profile: GameProfile,
         config: Option<PlayerConfig>,
+    ) -> Option<(Arc<Player>, Arc<World>)> {
+        let Ok(claim) = self.online_profiles.claim(profile.id, &profile.name) else {
+            client.try_kick(DisconnectReason::Kicked, &Self::duplicate_login_message());
+            return None;
+        };
+        self.add_claimed_player(client, profile, config, claim)
+    }
+
+    /// Gives up the profile `player` held, once its data is saved. Only the player object that
+    /// holds the profile frees it.
+    pub fn release_profile(&self, player: &Arc<Player>) {
+        self.online_profiles.release(player);
+        // The player owns its client, which would otherwise keep the player alive for good
+        player.client.clear_player();
+    }
+
+    fn add_claimed_player(
+        self: &Arc<Self>,
+        client: Arc<ClientPlatform>,
+        profile: GameProfile,
+        config: Option<PlayerConfig>,
+        claim: online_profiles::ProfileClaim<'_, Player>,
     ) -> Option<(Arc<Player>, Arc<World>)> {
         let gamemode = self
             .defaultgamemode
@@ -1062,7 +1187,7 @@ impl Server {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .gamemode;
 
-        let (world, nbt) = self.load_player_world(&profile.id)?;
+        let (world, nbt) = self.load_player_world_or_kick(&client, &profile.id)?;
 
         let mut player = Player::new(
             client,
@@ -1097,6 +1222,7 @@ impl Server {
 
         // Wrap in Arc after data is loaded
         let player = Arc::new(player);
+        claim.bind(&player);
         // Joining already sends play packets, which must reach `PacketSentEvent` for translation.
         player.client.set_player(player.clone());
         let player_clone = player.clone();
@@ -1126,12 +1252,13 @@ impl Server {
             self;
             &mut PlayerLoginEvent::new(player.clone(), TextComponent::text("You have been kicked from the server"));
             'after: {
-                player.screen_handler_sync_handler.store_player(player.clone());
+                player.screen_handler_sync_handler.store_player(&player);
                 if !self.admit_player(&world, &player) {
                     player.kick(DisconnectReason::Shutdown, &TextComponent::text("Server stopped"));
                     player.client.clear_player();
                     return None;
                 }
+                claim.keep();
                 Some({
                     {
                         let mut user_cache = self
@@ -1651,14 +1778,18 @@ impl Server {
             world.flush_synced_block_events();
 
             let players = world.players.load();
-            players.par_iter().for_each(|player| {
+            // one player after another, see `World::tick`
+            for player in players.iter() {
                 player.process_inbound_packets();
-            });
+            }
             players.par_iter().for_each(|player| {
                 player.tick(self);
                 // frozen: no level tick, so the living tick (vanilla `doTick`) keeps running here
                 player.do_tick(self);
             });
+            for player in players.iter() {
+                player.tick_block_breaking();
+            }
         }
     }
 
@@ -1729,7 +1860,7 @@ impl Server {
     /// Updates the tick time statistics with the duration of the last tick.
     pub fn update_tick_times(&self, tick_duration_nanos: i64) {
         let tick_count = self.tick_count.fetch_add(1, Ordering::Relaxed);
-        let index = (tick_count % 100) as usize;
+        let index = tick_count.rem_euclid(100) as usize;
 
         let mut tick_times = self
             .tick_times_nanos
@@ -1838,5 +1969,77 @@ impl Server {
                 plugin_name,
             );
         self.plugin_manager.fire(self, &mut disable_event).await;
+    }
+}
+
+#[cfg(test)]
+mod player_release_tests {
+    use std::sync::{Arc, Weak};
+
+    use arc_swap::ArcSwap;
+    use pumpkin_config::{AdvancedConfiguration, BasicConfiguration, TelemetryConfig};
+
+    use super::Server;
+    use crate::data::VanillaData;
+    use crate::net::{
+        ClientPlatform, GameProfile, PlayerConfig,
+        java::{JavaClient, pending::PendingConnection},
+        packet_limiter::PacketRateLimiter,
+    };
+
+    /// Joins and leaves the way a connection does, then nothing may hold the player.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_player_who_left_is_dropped() {
+        let folder = tempfile::tempdir().unwrap();
+        let basic_config = BasicConfiguration {
+            default_level_name: folder.path().join("world").display().to_string(),
+            ..Default::default()
+        };
+        let server = Server::new(
+            basic_config,
+            AdvancedConfiguration::default(),
+            TelemetryConfig {
+                enabled: false,
+                ..Default::default()
+            },
+            VanillaData::default(),
+            Vec::new(),
+        )
+        .await
+        .unwrap();
+        let pending = PendingConnection::from_transport(
+            Box::new(tokio::io::empty()),
+            Box::new(tokio::io::sink()),
+            "127.0.0.1:1".parse().unwrap(),
+            0,
+            PacketRateLimiter::new(false, 0.0, 0.0),
+            Weak::new(),
+        );
+        let profile = GameProfile {
+            id: uuid::Uuid::from_u128(1),
+            name: "Leaver".to_owned(),
+            properties: ArcSwap::new(Arc::new(Vec::new())),
+            profile_actions: None,
+        };
+        let client = JavaClient::from_pending(pending, profile.clone(), PlayerConfig::default());
+        let (player, _world) = server
+            .add_player(Arc::new(ClientPlatform::Java(client)), profile, None)
+            .unwrap();
+
+        player.remove().await;
+        server.remove_player(&player);
+        server.release_profile(&player);
+
+        let weak = Arc::downgrade(&player);
+        drop(player);
+        // The skin lookup started by the join holds the player until it ends
+        for _ in 0..200 {
+            if weak.upgrade().is_none() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert!(weak.upgrade().is_none(), "{} left", weak.strong_count());
+        server.stop();
     }
 }

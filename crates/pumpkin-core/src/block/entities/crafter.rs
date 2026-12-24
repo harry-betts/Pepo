@@ -1,5 +1,6 @@
 use crate::block::entities::BlockEntity;
 use crate::world::World;
+use pumpkin_data::Block;
 use pumpkin_data::block_properties::CrafterLikeProperties;
 use pumpkin_data::item_stack::ItemStack;
 use pumpkin_inventory::crafting::recipes::RecipeInputInventory;
@@ -105,6 +106,10 @@ impl BlockEntity for CrafterBlockEntity {
             self.crafting_ticks_remaining.store(next, Ordering::Relaxed);
             if next == 0 {
                 let state = world.get_block_state(&self.position);
+                // the block may have been replaced since the tick list was made
+                if state.id.to_block().id != Block::CRAFTER.id {
+                    return;
+                }
                 let mut props = CrafterLikeProperties::from_state_id(state.id);
                 if props.crafting {
                     props.crafting = false;

@@ -14,7 +14,14 @@ pub struct PluginsConfig {
     pub ask_permission_confirmation: bool,
     /// Whether to allow loading unsigned WASM plugins.
     pub allow_unsigned: bool,
+    /// Whether native plugins (`.so`, `.dll`, `.dylib` files) are loaded. A native plugin is
+    /// not sandboxed: it runs with every right the server process has.
+    pub allow_native: bool,
+    /// SHA-256 digests (hex) of the native plugin files that may be loaded. When the list is
+    /// empty and `allow_native` is on, every native plugin file is loaded.
+    pub native_sha256: Vec<String>,
     /// List of permissions that are globally pre-approved for all plugins (bypassing confirmation).
+    /// Permission names are written with dots, such as `fs.read.data` or `server.bans`.
     pub allowed_permissions: Vec<String>,
     /// List of permissions that are globally blocked for all plugins.
     pub blocked_permissions: Vec<String>,
@@ -25,6 +32,11 @@ pub struct PluginsConfig {
     /// Optional global maximum memory limit in megabytes (MB) per plugin instance.
     /// If not set, memory is only constrained by the host system's available memory.
     pub max_memory_mb: Option<u64>,
+    /// How long one call into a WASM plugin may run, in milliseconds. Time the plugin waits
+    /// for server work it asked for is not counted; time it waits on its own network or file
+    /// access is. A plugin whose call runs longer is stopped and unloaded. `0` turns the
+    /// limit off.
+    pub max_call_time_ms: u64,
     /// Per-plugin configuration and overrides, keyed by plugin name.
     ///
     /// Each entry is named after the plugin it applies to (for example `my_plugin`).
@@ -37,8 +49,8 @@ pub struct PluginsConfig {
     /// enabled = true
     /// allow_unsigned = true
     /// max_memory_mb = 128
-    /// allowed_permissions = ["fs:read:data", "fs:write:data"]
-    /// blocked_permissions = ["network:outbound"]
+    /// allowed_permissions = ["fs.read.data", "fs.write.data"]
+    /// blocked_permissions = ["network.outbound"]
     /// loopback_only = true
     ///
     /// [plugins.overrides.my_plugin.environment]
@@ -47,6 +59,10 @@ pub struct PluginsConfig {
     pub overrides: HashMap<String, PluginOverride>,
     /// Whether Pumpkin should verify WASM plugin signatures before loading.
     pub verify_signatures: bool,
+    /// Hex-encoded Ed25519 public keys whose plugin signatures the server accepts. A plugin
+    /// signed with any other key, including the key stored in the plugin file itself, counts
+    /// as unsigned.
+    pub trusted_keys: Vec<String>,
 }
 
 impl Default for PluginsConfig {
@@ -56,13 +72,17 @@ impl Default for PluginsConfig {
             hot_reload: false,
             ask_permission_confirmation: true,
             allow_unsigned: true,
+            allow_native: false,
+            native_sha256: Vec::new(),
             allowed_permissions: Vec::new(),
             blocked_permissions: Vec::new(),
             inherit_env: false,
             loopback_only: false,
             max_memory_mb: None,
+            max_call_time_ms: 10_000,
             overrides: HashMap::new(),
             verify_signatures: true,
+            trusted_keys: Vec::new(),
         }
     }
 }
@@ -80,6 +100,8 @@ pub struct PluginOverride {
     /// Overrides the global `max_memory_mb` setting if specified.
     pub max_memory_mb: Option<u64>,
     /// Permissions pre-approved specifically for this plugin (skips interactive confirmation).
+    /// A permission listed here is given to the plugin even when the plugin does not ask
+    /// for it.
     pub allowed_permissions: Vec<String>,
     /// Additional permissions blocked specifically for this plugin.
     pub blocked_permissions: Vec<String>,
@@ -114,13 +136,17 @@ mod tests {
         assert!(!config.hot_reload);
         assert!(config.ask_permission_confirmation);
         assert!(config.allow_unsigned);
+        assert!(!config.allow_native);
+        assert!(config.native_sha256.is_empty());
         assert!(config.allowed_permissions.is_empty());
         assert!(config.blocked_permissions.is_empty());
         assert!(!config.inherit_env);
         assert!(!config.loopback_only);
         assert_eq!(config.max_memory_mb, None);
+        assert_eq!(config.max_call_time_ms, 10_000);
         assert!(config.overrides.is_empty());
         assert!(config.verify_signatures);
+        assert!(config.trusted_keys.is_empty());
     }
 
     #[test]
@@ -130,8 +156,8 @@ mod tests {
             hot_reload = true
             ask_permission_confirmation = false
             allow_unsigned = false
-            allowed_permissions = ["fs:read:data"]
-            blocked_permissions = ["network:outbound"]
+            allowed_permissions = ["fs.read.data"]
+            blocked_permissions = ["network.outbound"]
             inherit_env = true
             loopback_only = true
             max_memory_mb = 256
@@ -141,8 +167,8 @@ mod tests {
             enabled = false
             allow_unsigned = true
             max_memory_mb = 128
-            allowed_permissions = ["network:tcp"]
-            blocked_permissions = ["fs:write:data"]
+            allowed_permissions = ["network.tcp"]
+            blocked_permissions = ["fs.write.data"]
             loopback_only = false
 
             [overrides.my_plugin.environment]
@@ -154,8 +180,8 @@ mod tests {
         assert!(config.hot_reload);
         assert!(!config.ask_permission_confirmation);
         assert!(!config.allow_unsigned);
-        assert_eq!(config.allowed_permissions, vec!["fs:read:data"]);
-        assert_eq!(config.blocked_permissions, vec!["network:outbound"]);
+        assert_eq!(config.allowed_permissions, vec!["fs.read.data"]);
+        assert_eq!(config.blocked_permissions, vec!["network.outbound"]);
         assert!(config.inherit_env);
         assert!(config.loopback_only);
         assert_eq!(config.max_memory_mb, Some(256));
@@ -165,8 +191,8 @@ mod tests {
         assert!(!override_cfg.enabled);
         assert_eq!(override_cfg.allow_unsigned, Some(true));
         assert_eq!(override_cfg.max_memory_mb, Some(128));
-        assert_eq!(override_cfg.allowed_permissions, vec!["network:tcp"]);
-        assert_eq!(override_cfg.blocked_permissions, vec!["fs:write:data"]);
+        assert_eq!(override_cfg.allowed_permissions, vec!["network.tcp"]);
+        assert_eq!(override_cfg.blocked_permissions, vec!["fs.write.data"]);
         assert_eq!(override_cfg.loopback_only, Some(false));
         assert_eq!(override_cfg.environment.get("API_KEY").unwrap(), "12345");
     }

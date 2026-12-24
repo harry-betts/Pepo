@@ -235,8 +235,10 @@ pub trait NetworkReadExt {
             if tag_id == pumpkin_nbt::END_ID {
                 return Ok(None);
             }
-            let mut helper =
-                pumpkin_nbt::deserializer::NbtReadHelperJava::new(NetworkReadDataSource(self));
+            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+                NetworkReadDataSource(self),
+                crate::MAX_NETWORK_NBT_SIZE,
+            );
             if *version < JavaMinecraftVersion::V_1_20_2 {
                 let _name = helper
                     .get_string()
@@ -259,13 +261,20 @@ pub trait NetworkReadExt {
             }
             let mut compressed = vec![0u8; length as usize];
             self.read_bytes_to_buf(&mut compressed)?;
-            let mut decoder = flate2::read::GzDecoder::new(&compressed[..]);
+            let decoder = flate2::read::GzDecoder::new(&compressed[..]);
             let mut decompressed = Vec::new();
             decoder
+                .take(crate::MAX_NETWORK_NBT_SIZE as u64 + 1)
                 .read_to_end(&mut decompressed)
                 .map_err(|e| ReadingError::Message(e.to_string()))?;
+            if decompressed.len() > crate::MAX_NETWORK_NBT_SIZE {
+                return Err(ReadingError::TooLarge("compressed NBT".into()));
+            }
             let mut cursor = std::io::Cursor::new(decompressed);
-            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+                &mut cursor,
+                crate::MAX_NETWORK_NBT_SIZE,
+            );
             let tag_id = helper
                 .get_u8()
                 .map_err(|e| ReadingError::Message(e.to_string()))?;
@@ -449,7 +458,10 @@ impl<'a> NetworkReadSliceExt<'a> for &'a [u8] {
                 .map_err(|e| ReadingError::Message(format!("Invalid component JSON: {e}")))
         } else {
             let mut cursor = std::io::Cursor::new(*self);
-            let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+            let mut nbt_reader = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+                &mut cursor,
+                crate::MAX_NETWORK_NBT_SIZE,
+            );
             let nbt = NbtTag::deserialize(&mut nbt_reader)
                 .map_err(|e| ReadingError::Message(format!("Invalid component NBT: {e}")))?;
             let bytes_read = cursor.position() as usize;
@@ -474,7 +486,10 @@ impl<'a> NetworkReadSliceExt<'a> for &'a [u8] {
                 return Ok(None);
             }
             let mut cursor = std::io::Cursor::new(*self);
-            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+                &mut cursor,
+                crate::MAX_NETWORK_NBT_SIZE,
+            );
             let tag_id = helper
                 .get_u8()
                 .map_err(|e| ReadingError::Message(e.to_string()))?;
@@ -513,13 +528,20 @@ impl<'a> NetworkReadSliceExt<'a> for &'a [u8] {
             }
             let compressed = &(*self)[..length];
             *self = &(*self)[length..];
-            let mut decoder = flate2::read::GzDecoder::new(compressed);
+            let decoder = flate2::read::GzDecoder::new(compressed);
             let mut decompressed = Vec::new();
             decoder
+                .take(crate::MAX_NETWORK_NBT_SIZE as u64 + 1)
                 .read_to_end(&mut decompressed)
                 .map_err(|e| ReadingError::Message(e.to_string()))?;
+            if decompressed.len() > crate::MAX_NETWORK_NBT_SIZE {
+                return Err(ReadingError::TooLarge("compressed NBT".into()));
+            }
             let mut cursor = std::io::Cursor::new(decompressed);
-            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::new(&mut cursor);
+            let mut helper = pumpkin_nbt::deserializer::NbtReadHelperJava::with_quota(
+                &mut cursor,
+                crate::MAX_NETWORK_NBT_SIZE,
+            );
             let tag_id = helper
                 .get_u8()
                 .map_err(|e| ReadingError::Message(e.to_string()))?;
@@ -886,11 +908,15 @@ pub fn read_nbt_payload(
             }
             let compressed = &bytebuf[..length as usize];
             *bytebuf = &bytebuf[length as usize..];
-            let mut decoder = flate2::read::GzDecoder::new(compressed);
+            let decoder = flate2::read::GzDecoder::new(compressed);
             let mut decompressed = Vec::new();
             decoder
+                .take(crate::MAX_NETWORK_NBT_SIZE as u64 + 1)
                 .read_to_end(&mut decompressed)
                 .map_err(|e| ReadingError::Message(e.to_string()))?;
+            if decompressed.len() > crate::MAX_NETWORK_NBT_SIZE {
+                return Err(ReadingError::TooLarge("compressed NBT".into()));
+            }
             if decompressed.len() >= 3
                 && decompressed[0] == 0x0A
                 && decompressed[1] == 0
@@ -1259,5 +1285,41 @@ impl<W: Write> NetworkWriteExt for W {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NetworkReadExt, NetworkReadSliceExt};
+    use pumpkin_util::version::JavaMinecraftVersion;
+
+    /// A nameless network list tag of `count` byte tags.
+    fn byte_list(count: i32) -> Vec<u8> {
+        let mut bytes = vec![pumpkin_nbt::LIST_ID, pumpkin_nbt::BYTE_ID];
+        bytes.extend_from_slice(&count.to_be_bytes());
+        bytes.resize(bytes.len() + count as usize, 1);
+        bytes
+    }
+
+    #[test]
+    fn nbt_read_from_a_packet_has_a_size_allowance() {
+        let version = JavaMinecraftVersion::V_1_21;
+        let large = byte_list(400_000);
+        let mut read = &large[..];
+        assert!(NetworkReadExt::get_nbt_with_version(&mut read, &version).is_err());
+        let mut read = &large[..];
+        assert!(NetworkReadSliceExt::get_nbt_borrowed(&mut read, &version).is_err());
+
+        let small = byte_list(1000);
+        let mut read = &small[..];
+        assert!(matches!(
+            NetworkReadExt::get_nbt_with_version(&mut read, &version),
+            Ok(Some(_))
+        ));
+        let mut read = &small[..];
+        assert!(matches!(
+            NetworkReadSliceExt::get_nbt_borrowed(&mut read, &version),
+            Ok(Some(_))
+        ));
     }
 }
