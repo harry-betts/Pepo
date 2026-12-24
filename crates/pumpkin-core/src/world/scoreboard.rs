@@ -238,7 +238,7 @@ impl Scoreboard {
         entity_scores
     }
 
-    /// Names of every score holder that has at least one score, sorted for stable output.
+    /// Names of every score holder that has at least one score, in vanilla's hash-map order.
     #[must_use]
     pub fn get_tracked_holders(&self) -> Vec<String> {
         let mut names: Vec<String> = self
@@ -248,7 +248,8 @@ impl Scoreboard {
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter()
             .collect();
-        names.sort();
+        // vanilla `getTrackedPlayers`: the keys of a fastutil open hash map
+        crate::command::commands::data::fastutil_hash_map_order(&mut names);
         names
     }
 

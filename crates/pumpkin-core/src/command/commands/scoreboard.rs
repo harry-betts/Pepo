@@ -374,8 +374,9 @@ impl CommandExecutor for ObjectivesListExecutor {
             .scoreboard
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // vanilla lists `Scoreboard.getObjectives()`, the values of a fastutil open hash map keyed by name
         let mut names: Vec<&String> = scoreboard.get_objectives().keys().collect();
-        names.sort();
+        crate::command::commands::data::fastutil_hash_map_order(&mut names);
         let count = names.len();
         if count == 0 {
             drop(scoreboard);
