@@ -418,6 +418,9 @@ impl WorldInfoReader for AnvilLevelInfo {
             if let Some(overworld) = clocks.clocks.get("minecraft:overworld") {
                 level_data.day_time = overworld.total_ticks;
             }
+            if let Some(end) = clocks.clocks.get("minecraft:the_end") {
+                level_data.end_day_time = end.total_ticks;
+            }
         }
 
         // weather.dat
@@ -507,6 +510,12 @@ impl WorldInfoWriter for AnvilLevelInfo {
             .or_insert(crate::world_info::data_files::DimensionClock {
                 total_ticks: info.day_time,
             });
+        clocks.clocks.insert(
+            "minecraft:the_end".to_string(),
+            crate::world_info::data_files::DimensionClock {
+                total_ticks: info.end_day_time,
+            },
+        );
 
         if let Err(e) = write_world_clocks(level_folder, &clocks) {
             error!("Failed to write world_clocks.dat: {e}");

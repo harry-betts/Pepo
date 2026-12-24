@@ -578,6 +578,14 @@ impl World {
             entity_tracker: entity_tracker::EntityTracker::new(),
         };
 
+        if world.dimension.minecraft_name == Dimension::THE_END.minecraft_name {
+            world
+                .level_time
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .time_of_day = world.level_info.load().end_day_time;
+        }
+
         // The overworld owns the persisted game time, clock and weather (`level.dat` `Time`, `world_clocks.dat`,
         // `weather.dat`); vanilla `ServerLevel.prepareWeather` starts a saved rain/thunder at full strength.
         if world.dimension.minecraft_name == Dimension::OVERWORLD.minecraft_name {

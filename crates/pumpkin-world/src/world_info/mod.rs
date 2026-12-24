@@ -96,6 +96,10 @@ pub struct LevelData {
     #[serde(skip_serializing, default)]
     pub day_time: i64,
 
+    /// Time of the `the_end` clock, persisted to `data/minecraft/world_clocks.dat`.
+    #[serde(skip)]
+    pub end_day_time: i64,
+
     /// Game time (world age) of the overworld, persisted as `Time` in `level.dat`.
     #[serde(rename = "Time", skip_serializing, default)]
     pub game_time: i64,
@@ -708,6 +712,7 @@ impl LevelData {
             game_rules: GameRuleRegistry::default(),
             world_gen_settings: WorldGenSettings::new(seed),
             day_time: 0,
+            end_day_time: 0,
             game_time: 0,
             clear_weather_time: -1,
             raining: false,

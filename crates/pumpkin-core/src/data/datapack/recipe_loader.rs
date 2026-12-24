@@ -60,6 +60,36 @@ fn json_int(v: &Value) -> Option<i32> {
     }
 }
 
+/// The component patch of a recipe result. The patch lives as long as the server, so results with the same
+/// components share it and reloading the data packs does not leak another copy.
+fn shared_patch(key: &str, compound: &NbtCompound) -> Option<StaticComponents> {
+    static PATCHES: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<String, StaticComponents>>,
+    > = std::sync::LazyLock::new(Default::default);
+    let mut patches = PATCHES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(patch) = patches.get(key) {
+        return Some(StaticComponents(patch.0));
+    }
+    let decoded = ItemStack::read_item_stack(compound)?;
+    let patch: Vec<_> = decoded
+        .patch
+        .iter()
+        .map(|(id, v)| {
+            let v: &'static dyn pumpkin_data::data_component_impl::DataComponentImpl = match v {
+                Some(v) => Box::leak(v.clone_dyn()),
+                // `"!minecraft:x"`: the marker the crafting handlers turn into a removal
+                None => &pumpkin_data::data_component_impl::REMOVED_COMPONENT,
+            };
+            (*id, v)
+        })
+        .collect();
+    let patch: &'static [_] = Box::leak(patch.into_boxed_slice());
+    patches.insert(key.to_owned(), StaticComponents(patch));
+    Some(StaticComponents(patch))
+}
+
 fn leak_str(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
 }
@@ -344,21 +374,7 @@ fn parse_result_rest(
                 tags.put(k, json_value_to_nbt(&v));
             }
             compound.put_compound("components", tags);
-            let decoded = ItemStack::read_item_stack(&compound)?;
-            let patch: Vec<_> = decoded
-                .patch
-                .iter()
-                .map(|(id, v)| {
-                    let v: &'static dyn pumpkin_data::data_component_impl::DataComponentImpl =
-                        match v {
-                            Some(v) => Box::leak(v.clone_dyn()),
-                            // `"!minecraft:x"`: the marker the crafting handlers turn into a removal
-                            None => &pumpkin_data::data_component_impl::REMOVED_COMPONENT,
-                        };
-                    (*id, v)
-                })
-                .collect();
-            patch_out = StaticComponents(Box::leak(patch.into_boxed_slice()));
+            patch_out = shared_patch(&Value::Object(obj.clone()).to_string(), &compound)?;
             Some(Value::Object(obj.clone()))
         }
         Some(_) => return None,

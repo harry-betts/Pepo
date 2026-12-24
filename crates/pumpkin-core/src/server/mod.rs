@@ -788,6 +788,18 @@ impl Server {
                 info.thunder_time = weather.thunder_time;
             });
         }
+        if let Some(world) = self
+            .worlds
+            .load()
+            .iter()
+            .find(|w| w.dimension.minecraft_name == Dimension::THE_END.minecraft_name)
+        {
+            info.end_day_time = world
+                .level_time
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .time_of_day;
+        }
         Arc::new(info)
     }
 
