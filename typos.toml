@@ -10,6 +10,8 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
+# vanilla's own spelling, InstantenousMobEffect
+Instantenous = "Instantenous"
 handled = "handled"
 received = "received"
 ba = "ba"
