@@ -11,7 +11,7 @@ import lab  # noqa: E402
 import clicks  # noqa: E402
 
 NAME = "bundle"
-AREA = "pumpkin-data BundleContentsImpl (BundleContents.Mutable weight / insert / remove / selection)"
+AREA = "pepo-data BundleContentsImpl (BundleContents.Mutable weight / insert / remove / selection)"
 ORACLE = "BundleOracle"
 PROBE = "bundle"
 stk, bundle = clicks.stk, clicks.bundle

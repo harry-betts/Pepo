@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "clock_marker"
-AREA = "pumpkin-util math/clock_marker.rs"
+AREA = "pepo-util math/clock_marker.rs"
 ORACLE = "ClockMarkerOracle"
 PROBE = "clock_marker"
 

@@ -1,4 +1,4 @@
-"""Live L3 item scenarios 4 (vanilla 26.3 vs Pumpkin, bot): ITMS-11d per-action durability call sites. Complements
+"""Live L3 item scenarios 4 (vanilla 26.3 vs Pepo, bot): ITMS-11d per-action durability call sites. Complements
 `live_misc3.m3_durability_sites` (flint and steel, shears on a sheep, hoe, bow) with crossbow, trident, fishing rod, brush and goat horn,
 for a survival bot and a creative twin. Final inventories (damage components) and the per-tick view of the first slots."""
 import sys

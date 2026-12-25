@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "durability"
-AREA = "pumpkin-data item_stack hurt_and_break_with / hurt_without_breaking_with (ItemStack durability)"
+AREA = "pepo-data item_stack hurt_and_break_with / hurt_without_breaking_with (ItemStack durability)"
 ORACLE = "DurabilityOracle"
 PROBE = "durability"
 

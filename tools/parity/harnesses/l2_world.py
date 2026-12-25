@@ -1,4 +1,4 @@
-"""L2 evidence for the world rows WORLD-01..07, 09, 12..16 (plus DIMN-08 custom dimensions): vanilla 26.3 vs Pumpkin.
+"""L2 evidence for the world rows WORLD-01..07, 09, 12..16 (plus DIMN-08 custom dimensions): vanilla 26.3 vs Pepo.
 
 Three parts, selected with `L2WORLD_PART=live|gen|presets|all` (default all):
 
@@ -14,7 +14,7 @@ LIVE  (live bot traces, `tools/parity/live_lib.py`, scenarios below; `LIVE_ONLY=
             a flat dimension and a debug dimension: blocks per layer, build limits, biome, the bot's `Dimension`/`respawn`
             packet in it, and the debug grid counts. Disable with `L2WORLD_NO_PACK=1` if the pack stops a server booting.
 
-GEN   isolated chunk generation, vanilla oracle vs `pumpkin-parity features` (tools/parity/harnesses/worldgen_features.py
+GEN   isolated chunk generation, vanilla oracle vs `pepo-parity features` (tools/parity/harnesses/worldgen_features.py
       machinery), at status `terrain` (noise + surface rules + carvers) and `features`, over overworld, Nether and End, with
       every block difference classified into the rows it belongs to:
         WORLD-03  terrain stage, both blocks are solid materials (surface rules, bedrock, ice/snow, material placement)
@@ -26,7 +26,7 @@ GEN   isolated chunk generation, vanilla oracle vs `pumpkin-parity features` (to
         WORLD-06  the explicit structure start chunks of L2WORLD_STRUCT (default: the End spike / end city centres)
       A row passes when its count is 0. Env: L2WORLD_GEN_CASES="seed:dim:cx0,cz0,cx1,cz1[:step];..." (worldgen_features
       format), L2WORLD_STRUCT="seed:dim:x,z/x,z;...", L2WORLD_GEN_DETAIL=<n> prints the first n differing blocks per class.
-PRESETS  `level-type` world presets: vanilla creates a world with `level-type=flat` (and the debug preset), Pumpkin loads its
+PRESETS  `level-type` world presets: vanilla creates a world with `level-type=flat` (and the debug preset), Pepo loads its
       level.dat + data/ (generator settings live in `data/minecraft/world_gen_settings.dat`) and both answer block probes
       (flat layers, barrier floor, biome). Covers DIMN-08 / WORLD-01 world creation by preset.
 
@@ -212,10 +212,10 @@ def world16_weather_and_daylight(S):
     thunder = 'if predicate {type:"minecraft:weather_check",thundering:true}'
     for i, t in enumerate((23, 24, 25)):
         mask_probe(S, probe(S, i), t, [("", rain)],
-                   known="D58: KNOWN_ISSUES round 5 (WORLD-16): the vanilla console injects each command at an arbitrary moment of a server tick, so a probe next to a weather ramp crossing flips by one tick from run to run (23 false/24 true in round 3, 23 false/24 false/25 true in round 5); Pumpkin's driver runs it at a fixed phase")
+                   known="D58: KNOWN_ISSUES round 5 (WORLD-16): the vanilla console injects each command at an arbitrary moment of a server tick, so a probe next to a weather ramp crossing flips by one tick from run to run (23 false/24 true in round 3, 23 false/24 false/25 true in round 5); Pepo's driver runs it at a fixed phase")
     for i, t in enumerate((130, 131, 132)):
         mask_probe(S, probe(S, 3 + i), t, [("", thunder)],
-                   known="D59: KNOWN_ISSUES l2 round 3 (d): vanilla runs the level's weather tick before the console commands of a tick, Pumpkin after them, so `thunderLevel * rainLevel > 0.9` turns true one probe tick later (rain crossing matches because its probes straddle the phase)")
+                   known="D59: KNOWN_ISSUES l2 round 3 (d): vanilla runs the level's weather tick before the console commands of a tick, Pepo after them, so `thunderLevel * rainLevel > 0.9` turns true one probe tick later (rain crossing matches because its probes straddle the phase)")
     for i, t in enumerate((60, 120, 200)):
         p = probe(S, 6 + i)
         S.cmd(f"execute store result entity {U(p)} AbsorptionAmount float 1 run time query daytime", tick=t)
@@ -232,7 +232,7 @@ def world12_forceload_lifecycle(S):
     """WORLD-12. Forced chunk lifecycle 100 blocks from the bot (outside its view): `if loaded` and `forceload query`
     probes before the add (tick 1), after it (tick 6) and on every tick 11..16 after the remove at tick 10 (the unload
     timing), plus the same pair in the Nether for a chunk nobody else loads. An item with NoGravity summoned in the far
-    forced chunk records `Age` at the end (vanilla ticks it, Pumpkin does not load entities of force-loaded chunks without a
+    forced chunk records `Age` at the end (vanilla ticks it, Pepo does not load entities of force-loaded chunks without a
     player, KNOWN_ISSUES 31f) next to a control item beside the bot."""
     S.rules(**RULES)
     S.bot("Wf", 0.5, 0, 0.5)
@@ -251,7 +251,7 @@ def world12_forceload_lifecycle(S):
     mask_probe(S, probe(S, 1), 6, checks)
     S.cmd(f"forceload remove {X} {Z}", tick=10)
     S.cmd(f"{NETHER}forceload remove {nx} {nz}", tick=10)
-    unl = "D44: KNOWN_ISSUES (l2 round 3): Pumpkin unloads unforced chunks in a sweep every 100 world ticks (batched for speed), vanilla a few ticks after the ticket is gone"
+    unl = "D44: KNOWN_ISSUES (l2 round 3): Pepo unloads unforced chunks in a sweep every 100 world ticks (batched for speed), vanilla a few ticks after the ticket is gone"
     for i, t in enumerate(range(11, 17)):
         mask_probe(S, probe(S, 2 + i), t, checks, known=unl)
     mask_probe(S, probe(S, 8), 40, checks, known=unl)
@@ -287,7 +287,7 @@ def world12_player_tickets(S):
     """WORLD-12. Player tickets (no forceload ticket on the probed chunks): the bot starts at the origin, so the origin chunk is
     loaded and a column 300 blocks east is not (tick 3). At tick 5 the bot teleports there; at tick 120 the east chunk is loaded
     (generated and ticking) and at tick 400 the origin chunk, 300 blocks behind, is no longer loaded (vanilla unloads it a few
-    ticks after the ticket expires, Pumpkin in its 100 tick sweep, D44: both are gone by then). The result probe is a husk in a
+    ticks after the ticket expires, Pepo in its 100 tick sweep, D44: both are gone by then). The result probe is a husk in a
     forced chunk 250 blocks south (forced chunks stay loaded, B11), written with the bits of the five `if loaded` checks."""
     S.rules(**RULES)
     S.bot("Wt", 0.5, 0, 0.5)
@@ -331,7 +331,7 @@ def world13_light_propagation_and_updates(S):
     S.cmd("setblock %d %d %d minecraft:torch" % S.abs(-4, 0, 0), tick=3)
     mask_probe(S, probe(S, 0), 6, [lv(-4, 0, 0, 14), lv(-3, 0, 0, 13), lv(-2, 0, 0, 12), lv(-1, 0, 0, 11), lv(1, 0, 0, 9),
                                    lv(4, 0, 0, 6), lv(6, 0, 0, 4), lv(-2, 0, 3, 9), lv(-4, 5, 0, 9), lv(-4, 8, 0, 6)],
-               known="D58: the vanilla light thread has not applied the first edit of the scenario 3 ticks after it (probe reads 0 on vanilla, the exact levels on Pumpkin; the later edits match)")
+               known="D58: the vanilla light thread has not applied the first edit of the scenario 3 ticks after it (probe reads 0 on vanilla, the exact levels on Pepo; the later edits match)")
     S.cmd("setblock %d %d %d minecraft:air" % S.abs(-4, 0, 0), tick=8)
     mask_probe(S, probe(S, 1), 11, [lv(-4, 0, 0, 0), lv(-3, 0, 0, 0), lv(1, 0, 0, 0), lv(6, 0, 0, 0)], known=LIGHT_KNOWN)
     S.cmd("setblock %d %d %d minecraft:glowstone" % S.abs(4, 3, 4), tick=13)
@@ -509,7 +509,7 @@ def world01_custom_dimensions_flat_debug(S):
 def world01_custom_dimension_noise(S):
     """WORLD-01/DIMN-08 (noise). The pack's `parity:noise_test` is a `minecraft:noise` level (overworld noise settings, fixed
     desert biome) typed by the data-pack `parity:dark_type` (no skylight, ambient light 0.5). Read with commands at tick 20
-    after forceloading chunk 0 0 there (tick 14 was too early for Pumpkin on a loaded machine: its forced chunk finished
+    after forceloading chunk 0 0 there (tick 14 was too early for Pepo on a loaded machine: its forced chunk finished
     generating between two commands of the same tick, so the first check failed on an unloaded position, one run in many): the biome, the bedrock floor at y=-64, the build limits (y=-64 and 319 ok, -65 and
     320 fail), `if dimension` and air at the top; separately the sand count of chunk 0 0 between y=40 and 100 (a
     `fill .. replace sand` result: the generated desert terrain). The bot is moved onto a glass block at y=200 there at
@@ -603,7 +603,7 @@ def world_sculk_patch_statistics(S):
     times each in the live world (a 31x31 box with a deepslate floor and an air cavity per placement, spread out so the patches
     do not touch); the blocks of each kind are counted with `fill .. replace` and summed per feature. The two servers draw
     different random numbers, so the sums are compared with a tolerance (L2WORLD_SCULK_TOL_*): a systematic difference shows
-    (2026-12-19, 5 placements each: ancient city sculk 935 vanilla / 964 Pumpkin, veins 396 / 479; deep dark sculk 1008 / 997,
+    (2026-12-19, 5 placements each: ancient city sculk 935 vanilla / 964 Pepo, veins 396 / 479; deep dark sculk 1008 / 997,
     veins 488 / 483)."""
     S.rules(**RULES)
     S.extent = (-40, -40, 2 * SCULK_N * 34 + 40, 40)
@@ -677,11 +677,11 @@ def feature_kind(a, b):
 
 
 def stage_diffs(wf, lab_, seed, dim, cs, stage):
-    """{(chunk x, chunk z, block index): (vanilla name, pumpkin name)} over the 3x3 areas of the isolated centres, and the
+    """{(chunk x, chunk z, block index): (vanilla name, pepo name)} over the 3x3 areas of the isolated centres, and the
     number of missing chunks."""
     wf.STATUS = stage
     vout, vworld = wf.vanilla_dump(seed, dim, cs)
-    pout = wf.pumpkin_dump(vworld, seed, dim, cs)
+    pout = wf.pepo_dump(vworld, seed, dim, cs)
     vch, _ = wf.parse(vout)
     pch, _ = wf.parse(pout)
     diffs, missing = {}, 0
@@ -728,7 +728,7 @@ def run_gen(lab, fresh, show):
         feat, miss_f = stage_diffs(wf, lab, seed, dim, cs, "features")
         cases += 2 * len(cs)
         # Documented single-block known differences (KNOWN_ISSUES 13/17, WORLD-03): the surface cell below is grass_block on vanilla and
-        # snow_block on Pumpkin. Stored biomes of the 3x3 area are identical on both sides (PARITY_BIOME_FILE dump, qy 18..24), the
+        # snow_block on Pepo. Stored biomes of the 3x3 area are identical on both sides (PARITY_BIOME_FILE dump, qy 18..24), the
         # fuzzy zoom is exact (`biome_zoom` corpus has this very position), so the cause is in the rule evaluation, not the biome.
         # Only this exact position is held apart: any other terrain-stage difference still fails WORLD-03.
         def _pos(k):
@@ -756,16 +756,16 @@ def run_gen(lab, fresh, show):
               f"known surface-rule block held apart (KNOWN_ISSUES 17): {len(known_terr)}")
         pairs = collections.Counter(terr.values()) + collections.Counter(new.values())
         for (a, b), c in pairs.most_common(show):
-            print(f"      vanilla={a} pumpkin={b}: {c}")
+            print(f"      vanilla={a} pepo={b}: {c}")
         for k, (a, b) in list(sorted(terr.items()))[:5]:
             # terrain stage differences are few (surface rules / carvers): print the world position (index order y, z, x)
             y0 = -64
             iy, rem = divmod(k[2], 256)
             iz, ix = divmod(rem, 16)
-            print(f"      terrain-stage diff at block ({k[0] * 16 + ix}, {y0 + iy}, {k[1] * 16 + iz}): vanilla={a} pumpkin={b}")
+            print(f"      terrain-stage diff at block ({k[0] * 16 + ix}, {y0 + iy}, {k[1] * 16 + iz}): vanilla={a} pepo={b}")
         if detail:
             for k, (a, b) in list(sorted(new.items()))[:detail]:
-                print(f"      features-only chunk {k[:2]} index {k[2]}: vanilla={a} pumpkin={b}")
+                print(f"      features-only chunk {k[:2]} index {k[2]}: vanilla={a} pepo={b}")
     for seed, dim, cs_, step in struct_cases:
         cs = wf.centres(cs_, step)
         d, miss = stage_diffs(wf, lab, seed, dim, cs, "features")
@@ -792,7 +792,7 @@ def run_presets(lab, fresh, show):
     import e2e_import as E
     import perf
     import vanilla_world
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     cases = bad = 0
     for level, probes in PRESETS:
         name = level.split(":")[1]
@@ -819,7 +819,7 @@ def run_presets(lab, fresh, show):
         shutil.copy(vdir / "world" / "level.dat", src / "level.dat")
         if (vdir / "world" / "data").exists():
             shutil.copytree(vdir / "world" / "data", src / "data")
-        ps = E.launch_pumpkin(perf, lab, lab.LOCAL / "worlds" / f"l2w-preset-p-{name}", world_src=src)
+        ps = E.launch_pepo(perf, lab, lab.LOCAL / "worlds" / f"l2w-preset-p-{name}", world_src=src)
         pans = {}
         try:
             ps.ready(timeout=240)
@@ -833,7 +833,7 @@ def run_presets(lab, fresh, show):
             same = answers[p] == pans[p]
             bad += 0 if same else 1
             if not same or os.environ.get("L2WORLD_SHOW_ALL"):
-                print(f"  preset {name} {p[1:]}: vanilla {answers[p]} pumpkin {pans[p]}: {'same' if same else 'MISMATCH'}")
+                print(f"  preset {name} {p[1:]}: vanilla {answers[p]} pepo {pans[p]}: {'same' if same else 'MISMATCH'}")
         print(f"[l2_world] preset {level}: {sum(1 for p in probes if answers[p] == pans[p])}/{len(probes)} probes identical")
     return {"cases": cases, "mismatches": bad}
 

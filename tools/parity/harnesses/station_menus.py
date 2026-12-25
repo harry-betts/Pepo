@@ -2,7 +2,7 @@
 result take (input consumption, take sound, stats, level events), close handling, banner output (layers, 6-layer cap).
 
 Same click machinery as the `clicks` harness (ClickOracle / clicks.rs: vanilla AbstractContainerMenu.clicked on the real
-StonecutterMenu / LoomMenu / SmithingMenu vs the Pumpkin screen handlers). Extra ops: ["BUTTON": id], ["CLOSE"], ["TICK": n].
+StonecutterMenu / LoomMenu / SmithingMenu vs the Pepo screen handlers). Extra ops: ["BUTTON": id], ["CLOSE"], ["TICK": n].
 The result also carries `x`: selected index, offered list (stonecutter) / selectable patterns (loom) / recipe error flag
 (smithing), the level sound / event log and the crafted-stat log.
 """
@@ -18,7 +18,7 @@ import anvil  # noqa: E402
 import clicks  # noqa: E402
 
 NAME = "station_menus"
-AREA = "pumpkin-inventory stonecutter / loom / smithing menus (clickMenuButton, slotsChanged, onTake, quickMoveStack, mayPlace)"
+AREA = "pepo-inventory stonecutter / loom / smithing menus (clickMenuButton, slotsChanged, onTake, quickMoveStack, mayPlace)"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

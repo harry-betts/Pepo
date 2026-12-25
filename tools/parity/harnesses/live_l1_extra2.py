@@ -1,4 +1,4 @@
-"""Live L1 extra headline scenarios, set 2 (vanilla vs Pumpkin, bot): bundle vs beehive-with-bees (ITMS-13f), kelp item
+"""Live L1 extra headline scenarios, set 2 (vanilla vs Pepo, bot): bundle vs beehive-with-bees (ITMS-13f), kelp item
 placement (BLOCK-06p), scheduled fluid tick across a chunk unload (BLOCK-04j, best effort), random zombie equipment
 rates (MOB-29a/29b, statistical), brain memory expiry (MOB-30b). Same DSL as live_l1_extra.py (`tools/parity/live_lib.py`,
 METHODS.md "Writing a live scenario"); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`.
@@ -177,7 +177,7 @@ def mob30b_memory_expiry(S):
     """MOB-30b: a goat, an allay and a zoglin (mobs whose brain is saved) are hit once by a survival bot with resistance
     (ticks 3, 5, 7); `Brain.memories.minecraft:hurt_by_entity` (set by the hurt-by sensor, expires after 100 ticks) is
     recorded as a value sequence over 120 ticks: absent, the attacker UUID, absent again. Timing is not compared
-    (`seq`), only the order. Pumpkin stores `Brain: {memories: {"minecraft:<name>": {value, ttl}}}`; the ttl itself is
+    (`seq`), only the order. Pepo stores `Brain: {memories: {"minecraft:<name>": {value, ttl}}}`; the ttl itself is
     compared only as 'did it ever appear'."""
     S.rules(difficulty="normal", time=6000)
     floor(S)

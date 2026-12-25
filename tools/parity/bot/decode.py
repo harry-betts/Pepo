@@ -381,7 +381,7 @@ def _plain_arg(x):
 
 def _text_args(c):
     """Translation arguments that are numbers (vanilla `Component.translatable(key, 3, 8)`) and the same value as text
-    (Pumpkin has no numeric component argument) compare equal: numbers become their decimal text."""
+    (Pepo has no numeric component argument) compare equal: numbers become their decimal text."""
     if isinstance(c, dict):
         out = {}
         for k, v in c.items():

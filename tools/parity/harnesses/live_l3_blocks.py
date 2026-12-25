@@ -1,4 +1,4 @@
-"""Live L3 block scenarios (vanilla 26.3 server vs Pumpkin, bot): full-scope, deterministic setups for the BLOCK rows that the
+"""Live L3 block scenarios (vanilla 26.3 server vs Pepo, bot): full-scope, deterministic setups for the BLOCK rows that the
 smoke scenarios of `live_blocks.py` / `live_blocks2.py` / `live_misc3.py` cover only by one headline (see
 docs/parity/L3_BLOCKERS.md, family BLOCK, "needs coverage"). Written without being run: the coordinator debugs.
 Method as in `live_blocks2.py` (`tools/parity/live_lib.py`): block states of every cell via `S.blk` compared every tick
@@ -23,7 +23,7 @@ NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,Rotation:[0f,0f]"
 BIG = NOAI + (',Health:100f,attributes:[{id:"minecraft:max_health",base:100d}],'
               'active_effects:[{id:"minecraft:fire_resistance",duration:100000,show_particles:0b}]')   # noon sun burn is a random draw (D1)
 PROBE = NOAI + ",Invulnerable:1b"
-D71 = ("D71: falling block tracker cadence: Pumpkin sends fewer position updates for a falling block than vanilla (the block lands in the "
+D71 = ("D71: falling block tracker cadence: Pepo sends fewer position updates for a falling block than vanilla (the block lands in the "
        "same tick; the per-tick intermediate position a client reads differs)")
 KD1 = "D1: random draw of the vanilla rule (drop velocity, bone meal layout, egg target, anvil damage, coral delay, spawn position)"
 
@@ -875,11 +875,11 @@ def l3_blks12_leaves(S):
         # the 7th/8th leaves have distance 7 and decay at random ticks (D1)
         S.watch(bot, None, S.blk(*pt), mode="tick", window=(1, 12), known=(KD1 if n >= 6 else ""))
         S.watch(bot, None, S.blk(*pt), mode="tick", window=(0, 0),
-                known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pumpkin sends the settled state in the chunk")
+                known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pepo sends the settled state in the chunk")
     for pt in pts[8:]:
         S.watch(bot, None, S.blk(*pt), mode="tick", window=(1, 60))
         S.watch(bot, None, S.blk(*pt), mode="tick", window=(0, 0),
-                known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pumpkin sends the settled state in the chunk")
+                known="D60: spawn-time block states reach the vanilla bot as block updates (the pre-update leaf), Pepo sends the settled state in the chunk")
     for pt in pts[:8]:
         S.watch(bot, None, S.blk(*pt), mode="changed", known=KD1)
 
@@ -918,7 +918,7 @@ def l3_block09_block_entity_updates(S):
     # block entities is compared with `data get` probes below
     S.watch(bot, None, events=("block_entity_data",), event_ignore=("pitch", "seed"), event_shift=1,
             event_known=[("\"type\": 9", "D1: a spawner's update tag is re-sent on every delay roll (the Delay draw and its timing are random) by vanilla"),
-                         ("pumpkin at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
+                         ("pepo at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
     checks = [(-8, '{front_text:{color:"red"},is_waxed:1b}'), (-6, '{patterns:[{pattern:"minecraft:stripe_top",color:"red"}]}'),
               (-4, '{Command:"say hi",auto:1b}'), (-2, '{SpawnCount:3s,MaxNearbyEntities:9s}'), (0, '{Page:2}'),
               (2, '{profile:{name:"Notch"}}')]

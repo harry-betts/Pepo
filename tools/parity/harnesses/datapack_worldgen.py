@@ -5,7 +5,7 @@ usage: python3 tools/parity/harnesses/datapack_worldgen.py [case ...]
        DATAPACK_WORLDGEN_STATUS=features also decorates each listed chunk (isolated)
 
 Each case is one data pack: it is installed in a new world, the vanilla server generates the listed chunks (and their
-eight neighbours) of the listed levels at status `terrain`, then Pumpkin's probe does the same with the same pack and
+eight neighbours) of the listed levels at status `terrain`, then Pepo's probe does the same with the same pack and
 every block state is compared.
 
   inline    a level whose `noise_settings` are written inline (vanilla's overworld document) and one referring to a
@@ -432,7 +432,7 @@ def vanilla_run(case, files, dims, seed):
     return out, work / "world"
 
 
-def pumpkin_run(case, vworld, files, dim, seed):
+def pepo_run(case, vworld, files, dim, seed):
     root = lab.LOCAL / "worlds" / f"ppack-{case}-{seed}-{dim.replace(':', '_')}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
@@ -448,7 +448,7 @@ def pumpkin_run(case, vworld, files, dim, seed):
     shutil.rmtree(root, ignore_errors=True)
     corpus.unlink(missing_ok=True)
     if r.returncode:
-        print(f"  pumpkin failed:\n{log[-3000:]}")
+        print(f"  pepo failed:\n{log[-3000:]}")
         return None, log
     return out, log
 
@@ -482,7 +482,7 @@ def compare(names):
             want = sections_of(vout)
             for dim in dims:
                 levels += 1
-                pout, log = pumpkin_run(case, vworld, files, dim, seed)
+                pout, log = pepo_run(case, vworld, files, dim, seed)
                 if pout is None:
                     bad += 1
                     continue
@@ -496,7 +496,7 @@ def compare(names):
                         continue
                     other_min, b = got[key]
                     if other_min != min_y or len(a) != len(b):
-                        print(f"  {case} {dim}: chunk {key} shape vanilla {min_y}/{len(a)} pumpkin {other_min}/{len(b)}")
+                        print(f"  {case} {dim}: chunk {key} shape vanilla {min_y}/{len(a)} pepo {other_min}/{len(b)}")
                         bad += 1
                         continue
                     chunks += 1
@@ -508,7 +508,7 @@ def compare(names):
                 kinds = len({s for _, (_, a) in want[dim].items() for s in a})
                 top = sorted(examples.items(), key=lambda e: -e[1][0])[:4]
                 print(f"{case} seed {seed} {dim}: {chunks} chunks, {total} blocks ({kinds} states), {differing} differ"
-                      + "".join(f"\n      {n}x vanilla {x} pumpkin {y} e.g. chunk {k} y {h}" for (x, y), (n, k, h) in top))
+                      + "".join(f"\n      {n}x vanilla {x} pepo {y} e.g. chunk {k} y {h}" for (x, y), (n, k, h) in top))
                 if differing:
                     bad += 1
                     print("\n".join(l for l in log.splitlines() if "ERROR" in l or "WARN" in l)[:2000])

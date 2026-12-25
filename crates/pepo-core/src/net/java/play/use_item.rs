@@ -1,0 +1,262 @@
+#[allow(clippy::wildcard_imports)]
+use super::*;
+use pepo_util::math::wrap_degrees;
+use pepo_util::version::JavaMinecraftVersion;
+
+impl JavaClient {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat sequence that follows vanilla's source"
+    )]
+    pub fn handle_use_item(&self, player: &Arc<Player>, use_item: &SUseItem, server: &Arc<Server>) {
+        if !player.has_client_loaded() {
+            return;
+        }
+        player.update_last_action_time();
+
+        let inventory = player.inventory();
+        let Ok(hand) = Hand::from_packet_id(use_item.hand.0) else {
+            self.try_kick(&TextComponent::text("InvalidHand"));
+            return;
+        };
+        if self.version.load() >= JavaMinecraftVersion::V_1_21
+            && (!use_item.yaw.is_finite() || !use_item.pitch.is_finite())
+        {
+            self.try_kick(&TextComponent::text("Invalid item use rotation"));
+            return;
+        }
+        self.update_sequence(use_item.sequence.0);
+
+        // vanilla `handleUseItem`: the packet carries the look direction the item is used with
+        if self.version.load() >= JavaMinecraftVersion::V_1_21 {
+            let (yaw, pitch) = (wrap_degrees(use_item.yaw), wrap_degrees(use_item.pitch));
+            if (yaw, pitch) != player.rotation() {
+                player
+                    .get_entity()
+                    .set_rotation(yaw, pitch.clamp(-90.0, 90.0));
+            }
+        }
+
+        // vanilla `ServerPlayerGameMode.useItem`: nothing happens for spectators and items on cooldown
+        if player.is_spectator() || Self::is_hand_item_on_cooldown(player, hand) {
+            return;
+        }
+
+        let mut item_in_hand = inventory.get_stack_in_hand(hand);
+
+        let mut consume_event =
+            crate::plugin::api::events::player::player_item_consume::PlayerItemConsumeEvent::new(
+                player.clone(),
+                item_in_hand.item.registry_key.to_string(),
+            );
+        server
+            .plugin_manager
+            .fire_blocking(server, &mut consume_event);
+        if consume_event.cancelled {
+            return;
+        }
+
+        let (item_id, _item) = (item_in_hand.item.id, item_in_hand.item);
+        // vanilla awards `ITEM_USED` inside the item's own use (an item without a use, like a stick, counts nothing); several
+        // Pepo items count themselves, so the generic count below only happens when the use left the stat unchanged
+        let used_before = player.get_stat(StatisticCategory::Used, item_id as i32);
+
+        let hit = player.world().clip(&pepo_world::clip::ClipContext::new(
+            player.eye_position(),
+            player.eye_position().add(
+                &(Vector3::rotation_vector(f64::from(use_item.pitch), f64::from(use_item.yaw))
+                    * 4.5),
+            ),
+            pepo_world::clip::ClipBlock::Outline,
+            pepo_world::clip::ClipFluid::None,
+        ));
+
+        let event = if hit.is_miss {
+            PlayerInteractEvent::new(player, InteractAction::RightClickAir, &Block::AIR, None)
+        } else {
+            let hit_pos = hit.block_pos;
+            PlayerInteractEvent::new(
+                player,
+                InteractAction::RightClickBlock,
+                player.world().get_block(&hit_pos),
+                Some(hit_pos),
+            )
+        };
+        let (item_for_use, stack_for_use) = (item_in_hand.item, item_in_hand.clone());
+        let (use_yaw, use_pitch) = if self.version.load() >= JavaMinecraftVersion::V_1_21 {
+            (use_item.yaw, use_item.pitch)
+        } else {
+            player.rotation()
+        };
+        Self::prepare_hand_item_for_use(player, hand, &mut item_in_hand);
+
+        if !Self::should_continue_use_after_fish_event(server, player, hand, item_for_use) {
+            return;
+        }
+
+        send_cancellable_blocking! {{
+            server;
+            event;
+            'after: {
+                server
+                    .item_registry
+                    .on_use_with_rotation(&stack_for_use, player, use_yaw, use_pitch, hand);
+            }
+        }}
+
+        // an item whose use started a use animation (bow, food, shield...) counts when the use finishes or is released
+        let use_started = player
+            .living_entity
+            .active_hand
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some();
+        // the items whose own `use()` awards the stat in vanilla and that Pepo does not count itself
+        let counts_on_use = matches!(
+            item_for_use.registry_key,
+            "ender_pearl"
+                | "experience_bottle"
+                | "splash_potion"
+                | "lingering_potion"
+                | "writable_book"
+                | "written_book"
+        );
+        if !use_started
+            && counts_on_use
+            && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
+        {
+            player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+        }
+
+        // vanilla `ServerPlayerGameMode.useItem`: when the use did not start a use animation the whole player menu is
+        // resent (`inventoryMenu.sendAllDataToRemote`), e.g. the firing tick of a crossbow (debug18).
+        if player
+            .living_entity
+            .active_hand
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_none()
+            && let Ok(mut handler) = player.player_screen_handler.try_lock()
+        {
+            handler.sync_state();
+        }
+    }
+
+    /// `ItemCooldowns.isOnCooldown`: by the `use_cooldown` group, else by the item id.
+    fn is_hand_item_on_cooldown(player: &Player, hand: Hand) -> bool {
+        let held = player.inventory().get_stack_in_hand(hand);
+        let group = held
+            .get_use_cooldown()
+            .and_then(|cooldown| cooldown.cooldown_group.clone());
+        player.is_on_cooldown(group.as_deref().unwrap_or(held.item.registry_key))
+    }
+
+    fn prepare_hand_item_for_use(player: &Arc<Player>, hand: Hand, held: &mut ItemStack) {
+        let inventory = player.inventory();
+
+        if held.get_data_component::<ConsumableImpl>().is_some()
+            || held.get_data_component::<BlocksAttacksImpl>().is_some()
+        {
+            // If its food we want to make sure we can actually consume it
+            if let Some(food) = held.get_data_component::<FoodImpl>() {
+                if player.can_eat(food.can_always_eat) {
+                    player.living_entity.set_active_hand(
+                        hand,
+                        held.clone(),
+                        held.get_max_use_time(),
+                    );
+                }
+            } else {
+                player
+                    .living_entity
+                    .set_active_hand(hand, held.clone(), held.get_max_use_time());
+            }
+        }
+        let equipment_slot = held
+            .get_data_component::<EquippableImpl>()
+            .filter(|equippable| equippable.swappable)
+            .map(|equippable| equippable.slot.clone());
+        if let Some(slot) = equipment_slot {
+            let one_id = held.item.id as i32;
+            // The equipment lock has to be released before touching the hand again:
+            // the off hand lives in the same map, so holding it here would deadlock.
+            let current_equipped = inventory
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .get(&slot);
+            if current_equipped.are_items_and_components_equal(held) {
+                return;
+            }
+            // `Equippable.swapWithEquipmentSlot`: curse of binding blocks the swap outside creative.
+            if !current_equipped.is_empty()
+                && player.gamemode.load() != pepo_util::GameMode::Creative
+                && current_equipped.get_enchantment_level(&pepo_data::Enchantment::BINDING_CURSE)
+                    > 0
+            {
+                return;
+            }
+
+            // `Equippable.swapWithEquipmentSlot`: from a stack of more than one only a single item is equipped, the
+            // item it replaces goes to the inventory (or is dropped) and the rest of the stack stays in hand.
+            if held.item_count > 1 {
+                let mut one = held.clone();
+                one.item_count = 1;
+                player.enqueue_equipment_change(&slot, &one);
+                held.decrement_unless_creative(player.gamemode.load(), 1);
+                inventory
+                    .entity_equipment
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .put(&slot, one);
+                inventory.set_stack_in_hand(hand, held.clone());
+                if !current_equipped.is_empty() {
+                    inventory.offer(current_equipped, true, player.as_ref());
+                }
+                // vanilla `Equippable.swapWithEquipmentSlot`: the swap counts as a use of the item
+                player.increment_stat(StatisticCategory::Used, one_id, 1);
+                return;
+            }
+
+            player.increment_stat(StatisticCategory::Used, one_id, 1);
+            player.enqueue_equipment_change(&slot, held);
+
+            let equipped = if current_equipped.is_empty() {
+                let equipped = held.clone();
+                held.decrement_unless_creative(player.gamemode.load(), 1);
+                equipped
+            } else {
+                std::mem::replace(held, current_equipped)
+            };
+            inventory
+                .entity_equipment
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .put(&slot, equipped);
+            inventory.set_stack_in_hand(hand, held.clone());
+        }
+    }
+
+    fn should_continue_use_after_fish_event(
+        server: &Arc<Server>,
+        player: &Arc<Player>,
+        hand: Hand,
+        item_for_use: &Item,
+    ) -> bool {
+        if item_for_use.id != Item::FISHING_ROD.id {
+            return true;
+        }
+
+        let mut fish_event = PlayerFishEvent::new(
+            player.clone(),
+            None,
+            uuid::Uuid::nil(),
+            String::new(),
+            PlayerFishState::Fishing,
+            hand,
+            0,
+        );
+        server.plugin_manager.fire_blocking(server, &mut fish_event);
+        !fish_event.cancelled
+    }
+}

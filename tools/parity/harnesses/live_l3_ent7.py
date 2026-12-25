@@ -1,4 +1,4 @@
-"""Live L3 movement traces, round 8 (vanilla 26.3 server vs Pumpkin, bots): teleportation landing searches (chorus fruit, ender pearl).
+"""Live L3 movement traces, round 8 (vanilla 26.3 server vs Pepo, bots): teleportation landing searches (chorus fruit, ender pearl).
 Machinery and conventions as `live_l3_ent5.py`."""
 import functools
 import sys
@@ -113,7 +113,7 @@ def move06_elytra_wall(S):
             x, y, z = c.pos
             c.move(x=x, y=y - (0.02 if i == 2 else 0.0), z=min(wall, z + step), on_ground=False, collide=z + step >= wall)
         S.every(9, 40, glide)
-        kn = "D2: the server-side fly-into-wall damage follows the client reported motion: vanilla re-simulates the glide speed (the fast bot takes none, the slow ones 1.95), Pumpkin takes the speed lost between the client's own reports"
+        kn = "D2: the server-side fly-into-wall damage follows the client reported motion: vanilla re-simulates the glide speed (the fast bot takes none, the slow ones 1.95), Pepo takes the speed lost between the client's own reports"
         S.record(a, "Pos", "DeathTime", tol=1e-3)
         S.record(a, "Health", tol=1e-3, known=kn)
         S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID")

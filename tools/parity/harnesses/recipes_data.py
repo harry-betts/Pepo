@@ -1,5 +1,5 @@
 """Recipes: the 26.3 datapack recipes (byte-identical to the jar's data/, checked by registry harnesses) parsed in
-Python with vanilla defaults vs the generated pumpkin-data recipe tables (canonical lines, multiset compare).
+Python with vanilla defaults vs the generated pepo-data recipe tables (canonical lines, multiset compare).
 Covers shaped, shapeless, transmute, cooking (4 kinds), stonecutting, smithing; result components are ignored."""
 import collections
 import glob
@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 NAME = "recipes_data"
-AREA = "recipes (pumpkin-data generated/recipes.rs)"
+AREA = "recipes (pepo-data generated/recipes.rs)"
 
 COOK_DEFAULT = {"smelting": 200, "blasting": 100, "smoking": 100, "campfire_cooking": 100}
 
@@ -93,5 +93,5 @@ def run(lab, fresh, show):
         if want[k] != have[k]:
             bad += 1
             if bad <= show * 3:
-                print(f"  vanilla x{want[k]} pumpkin x{have[k]}: {k[:230]}")
+                print(f"  vanilla x{want[k]} pepo x{have[k]}: {k[:230]}")
     return {"cases": sum(want.values()), "mismatches": bad}

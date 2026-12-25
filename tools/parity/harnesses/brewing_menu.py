@@ -25,7 +25,7 @@ def case(menu, setup, cursor, clicks_):
     return json.dumps(c, separators=(",", ":"), sort_keys=True)
 
 NAME = "brewing_menu"
-AREA = "pumpkin-inventory brewing stand menu (slot rules, quickMoveStack)"
+AREA = "pepo-inventory brewing stand menu (slot rules, quickMoveStack)"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

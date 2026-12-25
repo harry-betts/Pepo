@@ -2,7 +2,7 @@
 import structure_starts
 
 NAME = "structure_start_selection"
-AREA = "pumpkin-world structure selection per chunk and generated piece counts"
+AREA = "pepo-world structure selection per chunk and generated piece counts"
 
 
 def project(line):
@@ -21,13 +21,13 @@ def run(lab, fresh=False, show=8):
         key = lab.sha(seed, dim, cs, lab.file_sha(lab.PARITY / "oracle" / "StructuresOracle.java"))[:12]
         work = lab.LOCAL / "worlds" / f"vstruct-{seed}-{dim}-{key}"
         vanilla = structure_starts.parse((work / "starts.out").read_text())
-        pumpkin = structure_starts.parse((work / "pumpkin.out").read_text())
+        pepo = structure_starts.parse((work / "pepo.out").read_text())
         for chunk in cs:
             total += 1
             a = sorted(project(line) for line in vanilla.get(chunk, []))
-            b = sorted(project(line) for line in pumpkin.get(chunk, []))
+            b = sorted(project(line) for line in pepo.get(chunk, []))
             if a != b:
                 mismatches += 1
                 if mismatches <= show:
-                    print(f"  projected start mismatch at {dim} seed={seed} chunk={chunk}: vanilla={a} pumpkin={b}")
+                    print(f"  projected start mismatch at {dim} seed={seed} chunk={chunk}: vanilla={a} pepo={b}")
     return {"cases": total, "mismatches": mismatches}

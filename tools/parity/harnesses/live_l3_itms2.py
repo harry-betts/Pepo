@@ -1,4 +1,4 @@
-"""Live L3 item scenarios 2 (vanilla 26.3 server vs Pumpkin, bot): ITMS-04 entity and special placement items (armor stand, boat,
+"""Live L3 item scenarios 2 (vanilla 26.3 server vs Pepo, bot): ITMS-04 entity and special placement items (armor stand, boat,
 minecart on rail, end crystal on obsidian, scaffolding, lily pad on water, seeds on farmland, painting, item frame, spawn egg on ground and
 on a spawner). The result is read by commands at tick 20 (counts of the entities by type near the bot and placed block states)."""
 import sys
@@ -147,7 +147,7 @@ def itms01_cake_bowls_full(S):
     for b in (fc, fs):
         S.watch(b, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.38", "slot.39")
     S.watch(ff, None, "food", "saturation", "effects", "slot.36", "slot.37", "slot.39")
-    S.watch(ff, None, "slot.38", known="D60: Pumpkin resyncs the whole inventory after the refused use (multi-slot sync, same client state)")
+    S.watch(ff, None, "slot.38", known="D60: Pepo resyncs the whole inventory after the refused use (multi-slot sync, same client state)")
     S.watch(fk, None, "slot.36", "slot.37", "slot.38")
     for p in ((-9, 0, 2), (-8, 0, 2), (4, 0, 2), (5, 0, 2)):
         S.watch(fc if p[0] < 0 else ff, None, S.blk(*p), window=(0, 205))   # diagnostic: from the join on (the stray candle item of vanilla)

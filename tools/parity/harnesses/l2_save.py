@@ -1,5 +1,5 @@
 """Live L2 persistence traces for SAVE-02 (entity and block entity NBT round trips through chunk save/unload/reload) and SAVE-04
-(light data after a chunk reload). Vanilla 26.3 vs Pumpkin, bots. Written without being run: the coordinator debugs.
+(light data after a chunk reload). Vanilla 26.3 vs Pepo, bots. Written without being run: the coordinator debugs.
 
 Idiom (as live_conn `pers_*`): the subject is created 100 blocks away in a force-loaded chunk, `save-all flush`, the forceload is
 removed (the chunk and its entities unload), `save-all flush`, the forceload is added again (the chunk is read back from the saved

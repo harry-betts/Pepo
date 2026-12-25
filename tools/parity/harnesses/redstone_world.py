@@ -1,5 +1,5 @@
 """Redstone / block-tick behaviour: the same command script (setblock/fill + server ticks) is run on the real vanilla dedicated
-server (frozen ticking, `tick step`) and on an in-process Pumpkin server (`pumpkin-parity redstone`); the saved blocks of every
+server (frozen ticking, `tick step`) and on an in-process Pepo server (`pepo-parity redstone`); the saved blocks of every
 scenario area are compared per position.
 
 Each scenario instance lives in its own chunk (index i -> chunk (i, 0), y 199..207) so instances do not interfere. Several
@@ -21,7 +21,7 @@ import anvil  # noqa: E402
 import vanilla_world  # noqa: E402
 
 NAME = "redstone_world"
-AREA = "block tick / redstone behaviour (pumpkin-core block logic) vs vanilla dedicated server"
+AREA = "block tick / redstone behaviour (pepo-core block logic) vs vanilla dedicated server"
 SEED = 12345
 Y0 = 200
 
@@ -533,7 +533,7 @@ def scenarios():
                 "lava", "glass", "sand", "oak_fence", "flower_pot", "oak_pressure_plate",
                 "lily_pad", "short_grass", "vine[south=true]", "redstone_wire", "cobweb", "piston[facing=up,extended=false]",
                 "sticky_piston[facing=up,extended=true]"]
-    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): a lone bed foot (Pumpkin's `placed` hook
+    # Left out on purpose (open parity gaps, see KNOWN_ISSUES): a lone bed foot (Pepo's `placed` hook
     # creates the head even for /setblock, vanilla only does that for player placement).
     surfaces += ["water", "bubble_column"]
     for faller in fallers:
@@ -797,7 +797,7 @@ def instance_events(idx, name, build, ticks):
         return [], ticks  # slot reserved by the neighbouring wide scenario (see `box_of`): do not clear it
     x1, z1, top = box_of(build, ox)
     # Only this instance's own box: a radius selector also killed entities of neighbouring instances that had started earlier
-    # (vanilla keeps a killed mob for its 20-tick death animation, Pumpkin removes it at once, so mobs on plates diverged).
+    # (vanilla keeps a killed mob for its 20-tick death animation, Pepo removes it at once, so mobs on plates diverged).
     ev = [(0, f"kill @e[x={ox - 2},y={Y0 - 1},z=0,dx={x1 - ox + 2},dy={top - Y0 + 2},dz={z1},type=!player]")]
     # `fill` is limited to 32768 blocks: clear in slices of 16 columns
     for xs in range(ox - 2, x1 + 1, 16):
@@ -821,7 +821,7 @@ def full_script(instances):
     for i, (n, b, t) in enumerate(instances):
         ev, total = instance_events(i, n, b, t)
         start = end - total
-        # load the chunk right before the instance starts (Pumpkin unloads chunks nobody watches; vanilla force-loads)
+        # load the chunk right before the instance starts (Pepo unloads chunks nobody watches; vanilla force-loads)
         timeline.append((start, i, f"@chunk {i}"))
         for k in range(1, getattr(instances[i][1], "span", 1)):
             timeline.append((start, i, f"@chunk {i + k}"))
@@ -938,7 +938,7 @@ def vanilla_run(root, seed, instances, fresh):
                     if int(l2.split("game time is")[1].split()[0]) >= start + n:
                         break
                     time.sleep(0.05)
-            # `chunk` is Pumpkin-only (vanilla uses forceload)
+            # `chunk` is Pepo-only (vanilla uses forceload)
         srv.cmd("save-all flush")
         srv.wait_for("Saved the game", 300)
     finally:
@@ -949,8 +949,8 @@ def vanilla_run(root, seed, instances, fresh):
     return root / "world"
 
 
-def pumpkin_run(lab, vroot, instances, tag="", probe=None):
-    root = lab.LOCAL / "worlds" / f"pumpkin-redstone{tag}"
+def pepo_run(lab, vroot, instances, tag="", probe=None):
+    root = lab.LOCAL / "worlds" / f"pepo-redstone{tag}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
@@ -958,8 +958,8 @@ def pumpkin_run(lab, vroot, instances, tag="", probe=None):
     _install_cmdx_pack(instances, root / "datapacks")
     lines = full_script(instances)
     # Opt-in game-time phase alignment (REDSTONE_PHASE_ALIGN=20): the vanilla world is at an arbitrary game time when the script starts
-    # (its first `game time is` line, different in every fresh world) while Pumpkin starts from the saved level.dat; timers keyed to
-    # absolute game time (daylight detector `% 20`, ...) would otherwise be phase shifted. Pumpkin ticks until its age has the same
+    # (its first `game time is` line, different in every fresh world) while Pepo starts from the saved level.dat; timers keyed to
+    # absolute game time (daylight detector `% 20`, ...) would otherwise be phase shifted. Pepo ticks until its age has the same
     # remainder as vanilla's start age, right before the first `tick` line (the commands before it run at the frozen start age).
     pa = int(os.environ.get("REDSTONE_PHASE_ALIGN", "0"))
     if pa > 0:
@@ -976,7 +976,7 @@ def pumpkin_run(lab, vroot, instances, tag="", probe=None):
     env = dict(os.environ, PARITY_FEEDBACK="1") if os.environ.get("CMDX_FEEDBACK", "1") != "0" and any(n.startswith("cmdx_") for n, _, _ in instances) else None
     r = subprocess.run([str(probe or lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
     if r.returncode:
-        raise RuntimeError(f"pumpkin redstone failed (shard {tag}):\n{r.stderr[-3000:]}")
+        raise RuntimeError(f"pepo redstone failed (shard {tag}):\n{r.stderr[-3000:]}")
     (root / "feedback.json").write_text(json.dumps(extract_feedback(r.stdout.splitlines(), vanilla=False)))
     return root, r.stderr
 
@@ -1039,7 +1039,7 @@ def read_block_entities(chunks, ox, full_all=False):
 
 # ---------------------------------------------------------------- sharded execution
 # The corpus is split into stable shards (membership = hash of the scenario, so adding scenarios only changes the shards
-# they land in); every shard is a complete independent run (own vanilla server + own in-process Pumpkin server) and shards
+# they land in); every shard is a complete independent run (own vanilla server + own in-process Pepo server) and shards
 # run in parallel processes. Vanilla results are cached per shard, so a changed shard is the only thing re-run on vanilla.
 # REDSTONE_SHARDS (default 6) sets the shard count; 1 gives the old single-run behaviour.
 _SHARDS = []
@@ -1074,7 +1074,7 @@ def _shard_key(lab, instances):
 
 
 def _compare(vc, pc, instances, show):
-    """-> list of (name, ticks, [(key, vanilla, pumpkin)]) for failing instances."""
+    """-> list of (name, ticks, [(key, vanilla, pepo)]) for failing instances."""
     out = []
     for idx, (name, build, ticks) in enumerate(instances):
         ox = idx * 16 + 2
@@ -1107,7 +1107,7 @@ def _compare(vc, pc, instances, show):
             print(f"  == {name} ticks={ticks}")
             for k in sorted(set(v) | set(p)):
                 if k[1] >= Y0:
-                    print(f"      {k}: vanilla={v.get(k, 'air')} pumpkin={p.get(k, 'air')}")
+                    print(f"      {k}: vanilla={v.get(k, 'air')} pepo={p.get(k, 'air')}")
         diffs = [(k, v.get(k, "air"), p.get(k, "air")) for k in sorted(set(v) | set(p)) if v.get(k) != p.get(k)]
         if diffs:
             out.append((name, ticks, diffs))
@@ -1160,7 +1160,7 @@ def _shard_job(si):
     time.sleep(si * 4)  # stagger server starts so lab.free_port() cannot hand the same port to two servers
     key = _shard_key(lab, instances)
     vroot, unstable = _vanilla_verified(lab, lab.LOCAL / "worlds" / f"vanilla-redstone-{key}", instances, _FRESH)
-    proot, perr = pumpkin_run(lab, vroot, instances, tag=f"-s{si}", probe=_PROBE)
+    proot, perr = pepo_run(lab, vroot, instances, tag=f"-s{si}", probe=_PROBE)
     vc = anvil.read_dimension_chunks(vroot / "dimensions" / "minecraft" / "overworld" / "region")
     pc = anvil.read_dimension_chunks(proot / "dimensions" / "minecraft" / "overworld" / "region")
     bad_list = [b for b in _compare(vc, pc, instances, 8) if (b[0], b[1]) not in unstable]
@@ -1199,8 +1199,8 @@ def run(lab, fresh=False, show=8):
     _SHARDS = _make_shards(lab, instances, count)
     _FRESH = fresh
     _PROBE = lab.probe_binary()  # build once up front, workers only run the binary
-    # memory guard: each vanilla shard is a JVM (-Xmx 1.5 GB by default) plus an in-process Pumpkin server; do not start the
-    # shards while the machine is short of memory (other agents compile pumpkin_core at ~8 GB per rustc)
+    # memory guard: each vanilla shard is a JVM (-Xmx 1.5 GB by default) plus an in-process Pepo server; do not start the
+    # shards while the machine is short of memory (other agents compile pepo_core at ~8 GB per rustc)
     need = 2 + 3 * max(1, min(len(_SHARDS), int(os.environ.get("REDSTONE_WORKERS", str(len(_SHARDS))))))
     while int(open("/proc/meminfo").read().split("MemAvailable:")[1].split()[0]) / 1048576 < need:
         print(f"  waiting for {need} GB of free memory...", flush=True)
@@ -1238,9 +1238,9 @@ def run(lab, fresh=False, show=8):
             if by_name[name] <= 2:
                 print(f"  {name} ticks={ticks}: {len(diffs)} block diffs")
                 for k, a, b in diffs[:show]:
-                    print(f"      {k}: vanilla={a} pumpkin={b}")
+                    print(f"      {k}: vanilla={a} pepo={b}")
     if errs:
-        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
+        print("  pepo stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
     print(f"  failing instances by circuit: {dict(by_name)}")
     if all_unstable:
         names = collections.Counter(n for n, _ in all_unstable)

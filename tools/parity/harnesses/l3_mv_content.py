@@ -1,9 +1,9 @@
 """Content an older client's version lacks or names differently (row CONN-12h), for 26.2, 26.1.2 and 1.21.11.
 
-`pumpkin-parity mv_content` writes, with Pumpkin's own packet writers in the client's version, one packet per current
+`pepo-parity mv_content` writes, with Pepo's own packet writers in the client's version, one packet per current
 (26.3) block state (`block_update`), item (`container_set_slot`), entity type (`add_entity`) and sound event (`sound`).
 The client version's vanilla decoder reads every one (`MvWireOracle show`). Expectations come from the vanilla data of
-both versions (`assets/multiversion/<v>.json.gz`), not from Pumpkin's tables:
+both versions (`assets/multiversion/<v>.json.gz`), not from Pepo's tables:
   conn12h_<v>_blocks    every state of a block the client has decodes as that block with the same property values (for
                         the properties both versions have); every state of a block it lacks decodes as the block listed in
                         FALLBACK_BLOCKS (reviewed table), never air unless the current block is air-like.
@@ -12,7 +12,7 @@ both versions (`assets/multiversion/<v>.json.gz`), not from Pumpkin's tables:
                         FALLBACK_ENTITIES or is not sent (NOT_SENT).
   conn12h_<v>_sounds    every sound event the client has is sent by its id; one it lacks by name (the client looks the name
                         up in its resource packs: silent unless a pack provides it).
-Every packet must decode completely (a decode error is a mismatch). Needs target/parity/pumpkin-parity and java.
+Every packet must decode completely (a decode error is a mismatch). Needs target/parity/pepo-parity and java.
 Run: python3 tools/parity/parity.py l3_mv_content"""
 import gzip
 import json
@@ -31,7 +31,7 @@ AREA = "older-protocol fallbacks: blocks, items, entity types and sounds a clien
 
 MV = lab.ROOT / "tools" / "multiversion"
 sys.path.insert(0, str(MV))
-PROBE = Path(os.environ.get("CARGO_TARGET_DIR", lab.ROOT / "target")) / "parity" / "pumpkin-parity"
+PROBE = Path(os.environ.get("CARGO_TARGET_DIR", lab.ROOT / "target")) / "parity" / "pepo-parity"
 VERSIONS = ["26.3", "26.2", "26.1.2", "1.21.11"]
 AIR_LIKE = {"air", "cave_air", "void_air"}
 
@@ -809,7 +809,7 @@ NOT_SENT = {
     '1.21.11': {'cushion': None},
 }
 
-# 26.4 additions (calcite and packed ice families, snow bricks, brittle ice, icicles, ice items): the fallbacks Pumpkin's tables give
+# 26.4 additions (calcite and packed ice families, snow bricks, brittle ice, icicles, ice items): the fallbacks Pepo's tables give
 # every older client, reviewed 2026-12-18 against the block kind (slab/stairs/wall shapes keep their shape, cubes stay cubes, never air).
 _NEW_BLOCKS_26_4 = {'brittle_ice': 'frosted_ice', 'calcite_pillar': 'purpur_pillar', 'calcite_slab': 'oak_slab', 'calcite_stairs': 'oak_stairs', 'calcite_wall': 'tuff_wall', 'chiseled_packed_ice': 'packed_ice', 'chiseled_soulshale': 'chiseled_tuff', 'ice_crystal': 'ladder', 'icicle': 'stone', 'packed_ice_brick_slab': 'brick_slab', 'packed_ice_brick_stairs': 'brick_stairs', 'packed_ice_brick_wall': 'brick_wall', 'packed_ice_bricks': 'bricks', 'polished_calcite': 'calcite', 'polished_calcite_brick_slab': 'polished_blackstone_brick_slab', 'polished_calcite_brick_stairs': 'polished_blackstone_brick_stairs', 'polished_calcite_brick_wall': 'polished_blackstone_brick_wall', 'polished_calcite_bricks': 'polished_blackstone_bricks', 'polished_calcite_slab': 'polished_tuff_slab', 'polished_calcite_stairs': 'polished_tuff_stairs', 'polished_calcite_wall': 'polished_tuff_wall', 'snow_brick_slab': 'brick_slab', 'snow_brick_stairs': 'brick_stairs', 'snow_brick_wall': 'brick_wall', 'snow_bricks': 'bricks'}
 _NEW_ITEMS_26_4 = {'brittle_ice': 'ice', 'calcite_pillar': 'purpur_pillar', 'calcite_slab': 'oak_slab', 'calcite_stairs': 'oak_stairs', 'calcite_wall': 'tuff_wall', 'chiseled_packed_ice': 'packed_ice', 'chiseled_soulshale': 'chiseled_tuff', 'frostbite_spawn_egg': 'vex_spawn_egg', 'ice_ball': 'clay_ball', 'ice_crystal': 'ladder', 'icicle': 'stone', 'music_disc_flurry': 'stone', 'packed_ice_brick_slab': 'brick_slab', 'packed_ice_brick_stairs': 'brick_stairs', 'packed_ice_brick_wall': 'brick_wall', 'packed_ice_bricks': 'bricks', 'polished_calcite': 'calcite', 'polished_calcite_brick_slab': 'polished_blackstone_brick_slab', 'polished_calcite_brick_stairs': 'polished_blackstone_brick_stairs', 'polished_calcite_brick_wall': 'polished_blackstone_brick_wall', 'polished_calcite_bricks': 'polished_blackstone_bricks', 'polished_calcite_slab': 'polished_tuff_slab', 'polished_calcite_stairs': 'polished_tuff_stairs', 'polished_calcite_wall': 'polished_tuff_wall', 'snow_brick_slab': 'brick_slab', 'snow_brick_stairs': 'brick_stairs', 'snow_brick_wall': 'brick_wall', 'snow_bricks': 'bricks'}

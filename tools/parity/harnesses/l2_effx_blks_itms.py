@@ -1,4 +1,4 @@
-"""Live L2 traces for EFFX, ENCH, BLKS and ITMS rows (vanilla 26.3 server vs Pumpkin, bots). Written without being run:
+"""Live L2 traces for EFFX, ENCH, BLKS and ITMS rows (vanilla 26.3 server vs Pepo, bots). Written without being run:
 the coordinator debugs. Machinery: `tools/parity/live_lib.py`, `tools/parity/l2_common.py`, METHODS.md "Writing a live
 scenario"; `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP=<file>`.
 
@@ -24,7 +24,7 @@ RULES = dict(difficulty="normal", time=6000)
 NIGHT = dict(difficulty="normal", time=18000)
 P = "PersistenceRequired:1b"
 NOAI = P + ",NoAI:1b,Silent:1b,NoGravity:1b"
-D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
+D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pepo's chunk "
        "broadcast reaches the whole view distance (performance/view distance deviation)")
 
 NOT_COVERED = {
@@ -86,12 +86,12 @@ def plan(S, bot, steps):
 def trace(S, bot, blocks=(), extra=(), events=EV, ignore=(), event_known=None, known=""):
     """Per-tick client view: the given blocks, the hotbar/armor/offhand slots and the held slot; packets `events`."""
     S.watch(bot, None, *[S.blk(*b) for b in blocks], *INV, *extra, events=events, event_ignore=("pitch", "seed", "pos") + tuple(ignore), known=known,
-            event_known=event_known or [("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"),
+            event_known=event_known or [("animate {\"action\": 2", "D46: wake-up animation of another scenario's bot: Pepo broadcasts to its larger view distance, vanilla to the 128-block tracking range (performance/view distance deviation)"),
                                         ('"entity": "rabbit@', "D58: a naturally spawned rabbit of the shared vanilla world hops (entity_event 1, `rabbit@N` is not a scenario entity)"),
                                         ('"event": 2001', D46),
-                                        ('"entity": "cow@', "D46: entity event of a cow of another scenario or the shared world (death poof 60): Pumpkin broadcasts to its larger view distance (performance/view distance deviation)"),
-                                        ('"entity": "villager@', "D46: entity event of a villager of another scenario or the shared world (happy 14): Pumpkin broadcasts to its larger view distance (performance/view distance deviation)"),
-                                        ('"sound": "item.goat_horn', "D46: a goat horn sound of another scenario's bot: Pumpkin broadcasts to its larger view distance, vanilla to the sound's own range (performance/view distance deviation)")])
+                                        ('"entity": "cow@', "D46: entity event of a cow of another scenario or the shared world (death poof 60): Pepo broadcasts to its larger view distance (performance/view distance deviation)"),
+                                        ('"entity": "villager@', "D46: entity event of a villager of another scenario or the shared world (happy 14): Pepo broadcasts to its larger view distance (performance/view distance deviation)"),
+                                        ('"sound": "item.goat_horn', "D46: a goat horn sound of another scenario's bot: Pepo broadcasts to its larger view distance, vanilla to the sound's own range (performance/view distance deviation)")])
     S.record(bot, "Inventory", mode="final")
 
 
@@ -179,7 +179,7 @@ def effx04_sensory_effects(S):
     S.cmd("damage {bot:Es} 3 minecraft:generic", tick=base + 6)
     S.watch(obs, z, "meta.DATA_SHARED_FLAGS_ID", "effects", "present")
     S.watch(obs, bot, "meta.DATA_SHARED_FLAGS_ID", mode="shift", shift=1,
-            known="D58: vanilla sends no entity data of an earlier-joined bot to a later observer in this harness (cached trace: no set_entity_data for the bot at all); Pumpkin does")   # Pumpkin syncs the flag when the effect is added, vanilla with the tick's entity data
+            known="D58: vanilla sends no entity data of an earlier-joined bot to a later observer in this harness (cached trace: no set_entity_data for the bot at all); Pepo does")   # Pepo syncs the flag when the effect is added, vanilla with the tick's entity data
     S.watch(obs, bot, "effects")
     S.watch(bot, None, "health", "effects", events=("damage_event", "update_mob_effect", "remove_mob_effect"))
     S.record(bot, "Health", tol=1e-4)
@@ -230,7 +230,7 @@ def effx05_beacon_range_and_amp(S):
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Ef} ~25.5 ~ ~0.5", tick=2)
     store(S, ps[2], 170, "if entity @e[type=player,distance=..30,nbt={active_effects:[{id:\"minecraft:speed\"}]}]", how="result",
           prefix="execute positioned {x0} {y0} {z0} run ")
-    # round 15 diagnostics (counts of the selector with one option removed, to see which option makes Pumpkin count 0)
+    # round 15 diagnostics (counts of the selector with one option removed, to see which option makes Pepo count 0)
     variants = ("@e[type=player,distance=..30]", "@e[type=player,nbt={active_effects:[{id:\"minecraft:speed\"}]}]",
                 "@e[distance=..30,nbt={active_effects:[{id:\"minecraft:speed\"}]}]", "@a[distance=..30,nbt={active_effects:[{id:\"minecraft:speed\"}]}]")
     for k, sel in enumerate(variants):
@@ -397,7 +397,7 @@ def blks02f_sculk_sensor_events(S):
     """BLKS-02f. A sculk sensor 4 blocks east of the bot receives one vibration at a time, 45 ticks apart: a block placed by
     the bot, the same block broken (creative), a NoAI zombie killed, an arrow landing on the floor, damage to a zombie and the
     bot walking. The sensor's block state (phase, power = vibration frequency) every tick, shift 1. Known gaps (catalog):
-    arrow landing, block break, death and minecart vibrations were missed by Pumpkin."""
+    arrow landing, block break, death and minecart vibrations were missed by Pepo."""
     S.rules(**RULES)
     S.near_events = 14                 # natural terrain fluid ticks far from the arena are vanilla-only noise
     bot = S.bot("Bs", 0.5, 0, 0.5, yaw=0, gamemode="creative")
@@ -427,7 +427,7 @@ def blks02g_sculk_damage_diag(S):
     S.rules(**RULES)
     S.near_events = 60
     # the third sensor stands 44 blocks east: outside the default +-32 forced area vanilla's first setup pass still wrote it (the
-    # border chunks of a forced area are loaded there) while Pumpkin's refused it, so it reached the Pumpkin bot as a block
+    # border chunks of a forced area are loaded there) while Pepo's refused it, so it reached the Pepo bot as a block
     # update of the second pass and the vanilla bot as chunk data
     S.extent = (-32, -32, 64, 32)
     bot = S.bot("Bg", 0.5, 0, -10.5, yaw=0, gamemode="creative")
@@ -522,7 +522,7 @@ def blks07_sign_bed_pot(S):
     trace(S, bot, blocks=[(3, 0, 2), (-2, 0, 2), (-2, 0, 3), (3, 0, 4)],
           event_known=[('@', "D58: a naturally spawned animal or villager of the shared vanilla world dies/is hurt (entity_event 3/60, `cow@N` is not a scenario entity)"),
                        ('"event": 2001', "D46: block-break level events of other scenarios or natural terrain (the data is a leaf/sign state far from the arena): "
-                       "vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance")])
+                       "vanilla sends them to players within 64 blocks, Pepo's chunk broadcast reaches the whole view distance")])
     S.watch(bot, bot, "meta.DATA_POSE", "pos", mode="tick", tol=1e-3)
     S.record(bot, "SleepTimer", "Pos", "equipment", mode="final", tol=1e-3)
 
@@ -545,7 +545,7 @@ def blks09_pointed_dripstone_fall(S):
     S.watch(bot, "falling_block#1", "pos", mode="tick", tol=1e-3, known="D58: the vanilla headless bot simulates the falling block from the add packet motion (KNOWN_ISSUES l2_move_entity round 3, stalactite): the bot view differs from the server position")
     S.watch(bot, None, S.blk(0, 0, 4), mode="shift", shift=1)
     S.watch(bot, None, S.blk(0, 6, 4), S.blk(0, 7, 4), S.blk(0, 8, 4), mode="shift", shift=1,
-            known="D60: the stalactite blocks set at tick 0 reach the vanilla bot as block updates, Pumpkin sends them in the chunk (initial state, not a change)")
+            known="D60: the stalactite blocks set at tick 0 reach the vanilla bot as block updates, Pepo sends them in the chunk (initial state, not a change)")
     p = probe(S, 0, x=-6.5, z=8.5)
     S.cmd("execute positioned {x0} {y0} {z0} run execute store result entity %s AbsorptionAmount float 1 if entity @e[type=item,distance=..30]" % U(p), tick=40)
     S.record(p, "AbsorptionAmount", mode="final",
@@ -665,7 +665,7 @@ def blks18_portal_frame_and_light(S):
     X, Y, Z = S.abs(0, 0, 5)
     trace(S, bot, blocks=ring_state + [(0, 0, 4), (0, 0, 5), (0, 0, 6), (5, 0, 2)],
           event_known=("level_event", "D46: level events of other scenarios (lava fizz 1501, block break particles 2001 at tick 6): vanilla sends "
-                       "them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
+                       "them to players within 64 blocks, Pepo's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
     p = [probe(S, i, x=-6.5, z=8.5) for i in range(3)]
     store(S, p[0], 40, "if entity @e[type=pig,distance=..6]", how="result", prefix="execute positioned {x0} {y0} {z0} run ")
     store(S, p[1], 40, "if entity @e[type=cow,distance=..60]", how="result", prefix="execute positioned {x0} {y0} {z0} run ")
@@ -735,7 +735,7 @@ def blks20_break_and_drops(S):
     S.cmd("execute positioned {x0} {y0} {z0} run fill ~5 ~ ~9 ~5 ~ ~9 minecraft:air destroy", tick=t + 5)
     trace(S, bot, blocks=[(-3 + i, 0, 5) for i in range(7)] + [(-8, 0, 9), (-8, 0, 12), (-5, 0, 9), (-4, 0, 9), (5, 0, 9)], events=("take_item_entity",))
     # the water placed above the torch runs down a long column below the arena: vanilla's first flow tick lands one game tick
-    # before Pumpkin's and the per-tick block/section updates of that column interleave differently (water decay/tick order
+    # before Pepo's and the per-tick block/section updates of that column interleave differently (water decay/tick order
     # between the column and the neighbouring terrain; KNOWN_ISSUES round 5 blks20), the cells of the arena are compared strictly above
     S.watch(bot, None, events=("block_update", "section_blocks_update"), event_ignore=("pitch", "seed", "pos"),
             known="D59: water column below the arena: fluid tick phase of a long falling column differs by one tick (blks20)")
@@ -767,7 +767,7 @@ def itms02_buckets_and_bottles(S):
                   (25, "hot", 5)])
     poke(S, bot, cow, 27)
     PS = ("D110: the decaying water remnant reaches the powder snow cell in the level tick of the click: vanilla handles the packet first (snow placed, then "
-          "replaced by the water in the same tick), Pumpkin runs the scheduled ticks first (water, then the snow replaces it; water again 5 ticks later)")
+          "replaced by the water in the same tick), Pepo runs the scheduled ticks first (water, then the snow replaces it; water again 5 ticks later)")
     trace(S, bot, blocks=[(0, 0, 3), (2, 0, 3), (4, 0, 4), (4, 1, 4), (5, 0, 4)])
     S.watch(bot, None, S.blk(-2, 0, 3), known=PS)
     S.watch(bot, "cod#1", "present", "pos", mode="final", tol=1e-3)
@@ -801,7 +801,7 @@ def itms02_fish_buckets_and_milking(S):
         for path in ("FromBucket", "Variant", "PuffState", "BucketVariantTag", "Age", "Health", "Air", "NoAI", "Silent", "CustomName"):
             if kind == "tropical_fish" and path == "Variant":
                 # D1: vanilla ignores `BucketVariantTag` for a placed tropical fish and draws a fresh random variant (three
-                # runs: 918273, 117506305, 67699456); Pumpkin applies the stored one
+                # runs: 918273, 117506305, 67699456); Pepo applies the stored one
                 S.record(e, path, mode="final", known="D1: placed tropical fish variant is a random draw on vanilla")
             else:
                 S.record(e, path, mode="final")
@@ -915,7 +915,7 @@ def itms05_map_content(S):
     (it becomes a filled map centred on the bot) and walks 3 blocks; every `map_item_data` packet (scale, lock, decorations with the
     player marker, patch rectangle, md5 of all colour bytes and the first runs) and the map item slot are compared per tick, then the
     block under a patch changes (red wool becomes lime wool, a stone column is added) and the map item data follows."""
-    S.rules(random_tick_speed=0, **RULES)   # a random tick freezing one of the water pools changed a map pixel at a random tick on Pumpkin (flaky one pixel patch)
+    S.rules(random_tick_speed=0, **RULES)   # a random tick freezing one of the water pools changed a map pixel at a random tick on Pepo (flaky one pixel patch)
     S.extent = (-80, -80, 64, 64)
     S.fill(-80, -1, -80, 63, -1, 63, "stone")
     a = S.bot("Mp", 0.5, 0, 0.5, yaw=0)
@@ -993,7 +993,7 @@ def itms08_horns_and_discs(S):
     plan(S, bot, [(3, "hot", 0), (4, "use"), (6, "use"), (10, "hot", 1), (11, "on", (3, 0, 3), 1), (60, "hot", 8), (61, "on", (3, 0, 3), 1)])
     trace(S, bot, blocks=[(3, 0, 3), (3, 0, 4), (3, 0, 5)], events=EV + ("cooldown",),
           ignore=("dist", "speed", "count"),   # jukebox note particle: random colour/offset draws
-          event_known=('"event": 2001', "D46: block-break level events of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
+          event_known=('"event": 2001', "D46: block-break level events of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pepo's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
 
 
 def itms10_armor_equip(S):
@@ -1011,7 +1011,7 @@ def itms10_armor_equip(S):
                   (15, "hot", 4), (16, "use"), (18, "hot", 5), (19, "use")])
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~5 ~-1 ~3 redstone_block", tick=22)
     trace(S, bot, extra=("attributes",), events=EV + ("update_attributes", "set_equipment"),
-          event_known=("item.goat_horn.sound", "D46: goat horn of another scenario's bot (itms08, volume 16): vanilla sends it to players within 16 * 16 blocks, Pumpkin's chunk broadcast reaches further (performance/view distance deviation)"))
+          event_known=("item.goat_horn.sound", "D46: goat horn of another scenario's bot (itms08, volume 16): vanilla sends it to players within 16 * 16 blocks, Pepo's chunk broadcast reaches further (performance/view distance deviation)"))
     S.watch(bot, z, "equipment.head", "equipment.chest", mode="tick")
 
 
@@ -1035,7 +1035,7 @@ def itms12_components_use(S):
                   (115, "hot", 4), (116, "use"), (118, "hot", 5), (119, "use")])
     S.at(60, lambda T: T.bot(bot).release_use())
     trace(S, bot, events=("cooldown", "sound", "entity_event", "take_item_entity", "add_entity"), extra=("health", "food", "saturation"),
-          known="D58: the bot decoder keeps the rest of the packet as `_raw` after a component it cannot decode (equippable): Pumpkin syncs the slot inside a "
+          known="D58: the bot decoder keeps the rest of the packet as `_raw` after a component it cannot decode (equippable): Pepo syncs the slot inside a "
                 "wider container packet than vanilla's single slot packet, so the raw tails differ",
           event_known=("add_entity {", "D1: the thrown pearl's inaccuracy is a random draw (motion differs in the last digits) and a falling block of another scenario is "
                        "tracked by vanilla's 128-block range only (performance/view distance deviation)"))

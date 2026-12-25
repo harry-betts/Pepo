@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Does an older client read the same thing a 26.3 client reads? Pumpkin writes every packet of the
+"""Does an older client read the same thing a 26.3 client reads? Pepo writes every packet of the
 `protocol_clientbound` probe twice, in 26.3 and in <version>; each copy is decoded by its own version's vanilla
 decoder (`MvWireOracle show`, registry entries by name) and the two decodings are compared field by field.
 
@@ -7,7 +7,7 @@ decoder (`MvWireOracle show`, registry entries by name) and the two decodings ar
 
 A sample whose decodings differ is listed with both texts; differences that are expected (content the older version
 lacks, fields the older layout does not have) are accepted by EXPECTED below with a reason. --all prints every pair.
-Build the probe first: tools/parity/cargo_locked.sh build --profile parity -p pumpkin-parity
+Build the probe first: tools/parity/cargo_locked.sh build --profile parity -p pepo-parity
 """
 import gzip
 import json
@@ -44,14 +44,14 @@ for _v in ("26.2", "26.1", "1.21"):
         (_v, "explode2"): "26.3 added play_sound",
         (_v, "explode_tnt"): "26.3 added play_sound",
         (_v, "animate"): "26.3 renumbered the animate actions (leave_bed is 0 in 26.3, 2 before); same action",
-        (_v, "swing_animation"): "no swing_animation packet before 26.3: Pumpkin sends animate swing_off_hand (3)",
-        (_v, "swing_animation_stab"): "no swing_animation packet before 26.3: Pumpkin sends animate swing_main_hand (0)",
+        (_v, "swing_animation"): "no swing_animation packet before 26.3: Pepo sends animate swing_off_hand (3)",
+        (_v, "swing_animation_stab"): "no swing_animation packet before 26.3: Pepo sends animate swing_main_hand (0)",
         (_v, "open_sign_editor"): "26.3 sends a SignTextSlot (FRONT) instead of is_front_text (true); same side",
         (_v, "move_vehicle"): "26.3 wraps position and rotation in a movement record; same values",
         (_v, "move_entity_pos"): "26.3 wraps the deltas in a Linear movement; same entity, deltas, rotation, on-ground",
         (_v, "move_entity_pos_rot"): "26.3 wraps the deltas in a Linear movement; same values",
         (_v, "move_entity_rot"): "26.3 wraps the deltas in a Linear movement; same values",
-        (_v, "entity_position_sync"): "26.3 dropped the delta movement (Pumpkin sends its velocity to older clients); "
+        (_v, "entity_position_sync"): "26.3 dropped the delta movement (Pepo sends its velocity to older clients); "
                                       "same position, rotation, on-ground",
     })
 for _v in ("26.1", "1.21"):
@@ -86,8 +86,8 @@ def show(version, rows, labels):
 
 
 def particles_26_3(s):
-    """level_particles of 26.3 in the older shape: one max speed (Pumpkin writes the same value on every axis) and
-    no randomization type (Pumpkin always sends the default)."""
+    """level_particles of 26.3 in the older shape: one max speed (Pepo writes the same value on every axis) and
+    no randomization type (Pepo always sends the default)."""
     m = re.match(r"(ClientboundLevelParticlesPacket\[alwaysShow=\w+, count=-?\d+, )(.*)$", s)
     speeds = re.findall(r"([xyz])MaxSpeed=([^,\]]*)", s)
     if not m or len(speeds) != 3 or len({v for _, v in speeds}) != 1 or "randomizationType=DEFAULT" not in s:

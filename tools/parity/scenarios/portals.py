@@ -265,7 +265,7 @@ def register(add, ctx):
                 reg(f"inner_{axis}_{blk.split('[')[0]}{'_' + blk.split('=')[-1].rstrip(']') if '[' in blk else ''}_{i}_{j}", build)
     # water / lava that flows into the empty frame from the side before the fire is placed. A water source gets a glass block
     # above it (`roof`): the corpus stands at y 200 in a grove, where `tickPrecipitation` turns a water source open to the sky
-    # into ice at random on either server (1 / 48 per chunk and tick; a Pumpkin run froze one, its flow fell back and also
+    # into ice at random on either server (1 / 48 per chunk and tick; a Pepo run froze one, its flow fell back and also
     # changed the neighbouring instance)
     def roof(pos, liquid):
         return [setb((pos[0], pos[1] + 1, pos[2]), "glass")] if liquid == "water" else []

@@ -2956,16 +2956,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin"
+name = "pepo"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "console-subscriber",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-util",
- "pumpkin-wasm-host",
- "pumpkin-world",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-util",
+ "pepo-wasm-host",
+ "pepo-world",
  "rayon",
  "rustls",
  "tikv-jemalloc-ctl",
@@ -2985,7 +2985,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-auth"
+name = "pepo-auth"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "base64 0.23.1",
@@ -3005,7 +3005,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-codecs"
+name = "pepo-codecs"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "serde_json",
@@ -3013,7 +3013,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-codegen"
+name = "pepo-codegen"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "base64 0.23.1",
@@ -3022,9 +3022,9 @@ dependencies = [
  "indexmap",
  "md5",
  "proc-macro2",
- "pumpkin-nbt",
- "pumpkin-util",
- "pumpkin-worldgen-json",
+ "pepo-nbt",
+ "pepo-util",
+ "pepo-worldgen-json",
  "quote",
  "rayon",
  "semver",
@@ -3037,15 +3037,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-command"
+name = "pepo-command"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "indexmap",
- "pumpkin-codecs",
- "pumpkin-data",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
+ "pepo-codecs",
+ "pepo-data",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
  "rustc-hash",
  "serde_json",
  "tracing",
@@ -3053,10 +3053,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-config"
+name = "pepo-config"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
- "pumpkin-util",
+ "pepo-util",
  "rand 0.10.3",
  "serde",
  "toml",
@@ -3065,7 +3065,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-core"
+name = "pepo-core"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "aes 0.9.4",
@@ -3091,17 +3091,17 @@ dependencies = [
  "md5",
  "notify",
  "png",
- "pumpkin-auth",
- "pumpkin-command",
- "pumpkin-config",
- "pumpkin-data",
- "pumpkin-gametest",
- "pumpkin-inventory",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-world",
+ "pepo-auth",
+ "pepo-command",
+ "pepo-config",
+ "pepo-data",
+ "pepo-gametest",
+ "pepo-inventory",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-world",
  "rand 0.10.3",
  "rayon",
  "regex",
@@ -3131,15 +3131,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-data"
+name = "pepo-data"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "crc32c",
  "criterion",
  "flate2",
  "phf",
- "pumpkin-nbt",
- "pumpkin-util",
+ "pepo-nbt",
+ "pepo-util",
  "rand 0.10.3",
  "reqwest",
  "rustls",
@@ -3150,7 +3150,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-fuzzer"
+name = "pepo-fuzzer"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "clap",
@@ -3160,15 +3160,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-gametest"
+name = "pepo-gametest"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "async-trait",
- "pumpkin-data",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-util",
- "pumpkin-world",
+ "pepo-data",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-util",
+ "pepo-world",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3176,13 +3176,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-inventory"
+name = "pepo-inventory"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
- "pumpkin-data",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
+ "pepo-data",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
  "rand 0.10.3",
  "rustc-hash",
  "thiserror 2.0.21",
@@ -3190,7 +3190,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-macros"
+name = "pepo-macros"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "heck",
@@ -3201,13 +3201,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-nbt"
+name = "pepo-nbt"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "bytes",
  "criterion",
  "flate2",
- "pumpkin-codecs",
+ "pepo-codecs",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
@@ -3215,19 +3215,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-parity"
+name = "pepo-parity"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "bytes",
- "pumpkin-command",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-world",
+ "pepo-command",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-world",
  "rayon",
  "rustc-hash",
  "serde",
@@ -3248,7 +3248,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-plugin-runtime"
+name = "pepo-plugin-runtime"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "futures",
@@ -3278,7 +3278,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-protocol"
+name = "pepo-protocol"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "aes 0.9.4",
@@ -3288,10 +3288,10 @@ dependencies = [
  "cfb8",
  "flate2",
  "hybrid-array",
- "pumpkin-data",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-util",
+ "pepo-data",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-util",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3300,7 +3300,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-scheduler"
+name = "pepo-scheduler"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "futures",
@@ -3310,16 +3310,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-tester"
+name = "pepo-tester"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "bytes",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-gametest",
- "pumpkin-protocol",
- "pumpkin-util",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-gametest",
+ "pepo-protocol",
+ "pepo-util",
  "rayon",
  "rustls",
  "serde_json",
@@ -3330,7 +3330,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-util"
+name = "pepo-util"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "bytes",
@@ -3340,8 +3340,8 @@ dependencies = [
  "md5",
  "num-traits",
  "proc-macro2",
- "pumpkin-codecs",
- "pumpkin-nbt",
+ "pepo-codecs",
+ "pepo-nbt",
  "quote",
  "serde",
  "serde_json",
@@ -3351,14 +3351,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-wasm-host"
+name = "pepo-wasm-host"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
- "pumpkin-core",
- "pumpkin-plugin-runtime",
- "pumpkin-wasm-host-common",
- "pumpkin-wasm-host-v0_1",
- "pumpkin-wasm-host-v0_2",
+ "pepo-core",
+ "pepo-plugin-runtime",
+ "pepo-wasm-host-common",
+ "pepo-wasm-host-v0_1",
+ "pepo-wasm-host-v0_2",
  "tempfile",
  "tokio",
  "tracing",
@@ -3369,20 +3369,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-wasm-host-common"
+name = "pepo-wasm-host-common"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "ed25519-dalek",
  "hex",
  "hyper",
  "postcard",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-plugin-runtime",
- "pumpkin-util",
- "pumpkin-world",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-plugin-runtime",
+ "pepo-util",
+ "pepo-world",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -3397,20 +3397,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-wasm-host-v0_1"
+name = "pepo-wasm-host-v0_1"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "bytes",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-wasm-host-common",
- "pumpkin-world",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-wasm-host-common",
+ "pepo-world",
  "rand 0.10.3",
  "serde_json",
  "sysinfo",
@@ -3422,20 +3422,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-wasm-host-v0_2"
+name = "pepo-wasm-host-v0_2"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "bytes",
- "pumpkin-config",
- "pumpkin-core",
- "pumpkin-data",
- "pumpkin-inventory",
- "pumpkin-macros",
- "pumpkin-nbt",
- "pumpkin-protocol",
- "pumpkin-util",
- "pumpkin-wasm-host-common",
- "pumpkin-world",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-wasm-host-common",
+ "pepo-world",
  "rand 0.10.3",
  "serde_json",
  "sysinfo",
@@ -3447,7 +3447,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-world"
+name = "pepo-world"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "arc-swap",
@@ -3460,11 +3460,11 @@ dependencies = [
  "futures",
  "lz4-java-wrc",
  "md5",
- "pumpkin-config",
- "pumpkin-data",
- "pumpkin-nbt",
- "pumpkin-util",
- "pumpkin-worldgen-json",
+ "pepo-config",
+ "pepo-data",
+ "pepo-nbt",
+ "pepo-util",
+ "pepo-worldgen-json",
  "rand 0.10.3",
  "rayon",
  "rustc-hash",
@@ -3483,7 +3483,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pumpkin-worldgen-json"
+name = "pepo-worldgen-json"
 version = "0.2.9+26.4.1-26.63"
 dependencies = [
  "serde_json",

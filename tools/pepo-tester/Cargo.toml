@@ -1,0 +1,25 @@
+[package]
+name = "pepo-tester"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+bytes.workspace = true
+pepo-config.workspace = true
+pepo-core.workspace = true
+pepo-data.workspace = true
+pepo-gametest.workspace = true
+pepo-protocol.workspace = true
+pepo-util.workspace = true
+rayon.workspace = true
+rustls.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full"] }
+tokio-util.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-"""Live L3 traces for the game-rule family (GAME-11) and related client-visible state (vanilla 26.3 server vs Pumpkin, bots).
+"""Live L3 traces for the game-rule family (GAME-11) and related client-visible state (vanilla 26.3 server vs Pepo, bots).
 
 `game11d_rule_commands` drives `/gamerule` for EVERY built-in rule through an operator bot's own `chat_command` packets, one command per tick,
 so the command feedback and the errors reach the bot as `system_chat` packets (compared per tick, exact bytes of the decoded component)
@@ -102,7 +102,7 @@ def game11d_rule_commands(S):
     for i, c in enumerate(seq):
         S.at(3 + i, lambda T, c=c: T.bot(bot).send("chat_command", C.W().string(c).bytes()))
     S.watch(bot, None, events=("system_chat", "game_event"),
-            event_known=[("chat.type.admin", "D113: Pumpkin always relays console feedback (the `/op` of the bot and every other console command of the scenario) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+            event_known=[("chat.type.admin", "D113: Pepo always relays console feedback (the `/op` of the bot and every other console command of the scenario) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
                          ("chat.type.advancement", "D58: advancement announcement of another scenario's bot in the same shared server run (its timing is compared by game11h_advancement_messages)")])
     S.ticks_override = 3 + len(seq) + 4
 
@@ -195,7 +195,7 @@ def game11e_rule_effects(S):
     S.cmd("gamerule show_death_messages false", tick=141)
     S.cmd("kill {bot:Ga}", tick=142)
     S.at(146, lambda T: T.bot(a).respawn())
-    # the Pumpkin world starts from the finished vanilla run's level.dat: every rule must be back at its default by the end
+    # the Pepo world starts from the finished vanilla run's level.dat: every rule must be back at its default by the end
     S.cmd("gamerule show_death_messages true", tick=149)
     S.watch(b, None, events=("system_chat", "player_combat_kill"))
     S.watch(a, None, events=("system_chat", "player_combat_kill"))
@@ -342,7 +342,7 @@ def cmd07_rule_command_block_output(S):
     S.cmd("gamerule command_block_output true", tick=10)
     S.cmd("execute positioned {x0} {y0} {z0} run setblock ~7 ~ ~5 command_block{auto:1b,Command:\"scoreboard players set #cb gs 4\"}", tick=12)
     S.watch(a, None, events=("system_chat",),
-            event_known=('"Server"', "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+            event_known=('"Server"', "D113: Pepo always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
 
 
 def cmd07_rule_forgive_dead_players(S):

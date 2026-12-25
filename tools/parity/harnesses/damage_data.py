@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "damage_data"
-AREA = "pumpkin-data damage_type.rs"
+AREA = "pepo-data damage_type.rs"
 ORACLE = "DamageDataOracle"
 PROBE = "damage_data"
 

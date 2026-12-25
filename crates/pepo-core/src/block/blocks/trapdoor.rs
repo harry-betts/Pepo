@@ -1,0 +1,204 @@
+use crate::block::blocks::redstone::block_receives_redstone_power;
+use crate::block::registry::BlockActionResult;
+use crate::block::{
+    BlockBehaviour, GetStateForNeighborUpdateArgs, NormalUseArgs, OnNeighborUpdateArgs,
+    OnPlaceArgs, PathComputationType,
+};
+use crate::entity::EntityBase;
+use crate::entity::player::Player;
+use crate::world::World;
+use pepo_data::BlockDirection;
+use pepo_data::block_properties::Half;
+use pepo_data::fluid::Fluid;
+use pepo_data::sound::{Sound, SoundCategory};
+use pepo_data::tag::Taggable;
+use pepo_data::{Block, BlockState, BlockStateId, tag};
+use pepo_macros::pepo_block_from_tag;
+use pepo_util::math::position::BlockPos;
+use pepo_world::tick::TickPriority;
+use pepo_world::world::BlockFlags;
+use std::sync::Arc;
+
+type TrapDoorProperties = pepo_data::block_properties::OakTrapdoorLikeProperties;
+
+fn toggle_trapdoor(player: &Player, world: &Arc<World>, block_pos: &BlockPos) {
+    let (block, block_state) = world.get_block_and_state_id(block_pos);
+    let mut trapdoor_props = TrapDoorProperties::from_state_id(block_state);
+    trapdoor_props.open = !trapdoor_props.open;
+
+    world.play_block_sound_expect(
+        player,
+        get_sound(block, trapdoor_props.open),
+        SoundCategory::Blocks,
+        *block_pos,
+    );
+
+    let game_event = if trapdoor_props.open {
+        pepo_data::game_event::GameEvent::BlockOpen
+    } else {
+        pepo_data::game_event::GameEvent::BlockClose
+    };
+    world.emit_game_event(game_event.name(), block_pos.to_centered_f64());
+
+    world.set_block_state(
+        block_pos,
+        trapdoor_props.to_state_id(block),
+        BlockFlags::NOTIFY_LISTENERS,
+    );
+}
+
+fn can_open_trapdoor(block: &Block) -> bool {
+    block != &Block::IRON_TRAPDOOR
+}
+
+fn get_sound(block: &Block, open: bool) -> Sound {
+    if open {
+        if block.has_tag(&tag::Block::MINECRAFT_WOODEN_TRAPDOORS) {
+            Sound::BlockWoodenTrapdoorOpen
+        } else if block == &Block::IRON_TRAPDOOR {
+            Sound::BlockIronTrapdoorOpen
+        } else {
+            Sound::BlockCopperTrapdoorOpen
+        }
+    } else if block.has_tag(&tag::Block::MINECRAFT_WOODEN_TRAPDOORS) {
+        Sound::BlockWoodenTrapdoorClose
+    } else if block == &Block::IRON_TRAPDOOR {
+        Sound::BlockIronTrapdoorClose
+    } else {
+        Sound::BlockCopperTrapdoorClose
+    }
+}
+
+#[pepo_block_from_tag("minecraft:trapdoors")]
+pub struct TrapDoorBlock;
+
+impl BlockBehaviour for TrapDoorBlock {
+    /// Vanilla `TrapDoorBlock.onExplosionHit`.
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        let mut props =
+            TrapDoorProperties::from_state_id(args.world.get_block_state_id(args.position));
+        if can_open_trapdoor(args.block) && !props.powered {
+            props.open = !props.open;
+            args.world.play_block_sound(
+                get_sound(args.block, props.open),
+                SoundCategory::Blocks,
+                *args.position,
+            );
+            let game_event = if props.open {
+                pepo_data::game_event::GameEvent::BlockOpen
+            } else {
+                pepo_data::game_event::GameEvent::BlockClose
+            };
+            args.world
+                .emit_game_event(game_event.name(), args.position.to_centered_f64());
+            args.world.set_block_state(
+                args.position,
+                props.to_state_id(args.block),
+                BlockFlags::NOTIFY_LISTENERS,
+            );
+        }
+    }
+
+    fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
+        {
+            if !can_open_trapdoor(args.block) {
+                return BlockActionResult::Pass;
+            }
+
+            toggle_trapdoor(args.player, args.world, args.position);
+
+            BlockActionResult::Success
+        }
+    }
+
+    fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
+        let mut trapdoor_props = TrapDoorProperties::default(args.block);
+        trapdoor_props.waterlogged = args.replacing.water_source();
+
+        let powered = block_receives_redstone_power(args.world, args.position);
+
+        let player_facing = args.player.get_entity().get_horizontal_facing();
+
+        // Correct facing logic using Option unwrap
+        let facing = args
+            .direction
+            .to_horizontal_facing()
+            .unwrap_or(player_facing);
+
+        trapdoor_props.facing = facing;
+
+        trapdoor_props.half = match args.direction {
+            BlockDirection::Up => Half::Top,
+            BlockDirection::Down => Half::Bottom,
+            _ => {
+                if args.use_item_on.cursor_pos.y > 0.5 {
+                    Half::Top
+                } else {
+                    Half::Bottom
+                }
+            }
+        };
+
+        trapdoor_props.powered = powered;
+        trapdoor_props.open = powered;
+
+        trapdoor_props.to_state_id(args.block)
+    }
+
+    fn get_state_for_neighbor_update(
+        &self,
+        args: GetStateForNeighborUpdateArgs<'_>,
+    ) -> BlockStateId {
+        let trapdoor_props = TrapDoorProperties::from_state_id(args.state_id);
+        if trapdoor_props.waterlogged {
+            args.world.schedule_fluid_tick(
+                &Fluid::WATER,
+                *args.position,
+                Fluid::WATER.flow_speed as u8,
+                TickPriority::Normal,
+            );
+        }
+        args.state_id
+    }
+
+    fn on_neighbor_update(&self, args: OnNeighborUpdateArgs<'_>) {
+        let block_state = args.world.get_block_state(args.position);
+        let mut trapdoor_props = TrapDoorProperties::from_state_id(block_state.id);
+        let powered = block_receives_redstone_power(args.world, args.position);
+
+        if powered != trapdoor_props.powered {
+            if powered != trapdoor_props.open {
+                trapdoor_props.open = powered;
+
+                args.world.play_block_sound(
+                    get_sound(args.block, powered),
+                    SoundCategory::Blocks,
+                    *args.position,
+                );
+                let game_event = if powered {
+                    pepo_data::game_event::GameEvent::BlockOpen
+                } else {
+                    pepo_data::game_event::GameEvent::BlockClose
+                };
+                args.world
+                    .emit_game_event(game_event.name(), args.position.to_centered_f64());
+            }
+
+            trapdoor_props.powered = powered;
+
+            args.world.set_block_state(
+                args.position,
+                trapdoor_props.to_state_id(args.block),
+                BlockFlags::NOTIFY_LISTENERS,
+            );
+        }
+    }
+
+    fn is_pathfindable(&self, state: &BlockState, computation_type: PathComputationType) -> bool {
+        let props = TrapDoorProperties::from_state_id(state.id);
+        match computation_type {
+            PathComputationType::Land | PathComputationType::Air => props.open,
+            PathComputationType::Water => props.waterlogged,
+        }
+    }
+}

@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BASE = Path(os.environ.get("PUMPKIN_MV_BASE", Path.home() / ".cache" / "pumpkin-mv"))
+BASE = Path(os.environ.get("PEPO_MV_BASE", Path.home() / ".cache" / "pumpkin-mv"))
 
 
 def asm_jars():

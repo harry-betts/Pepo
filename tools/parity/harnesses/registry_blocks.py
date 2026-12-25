@@ -1,4 +1,4 @@
-"""Blocks / block states in assets/blocks.json (source of the generated pumpkin-data block tables) vs vanilla
+"""Blocks / block states in assets/blocks.json (source of the generated pepo-data block tables) vs vanilla
 BuiltInRegistries.BLOCK: id, name, translation key, friction/speed/jump factor, blast resistance, default state,
 state count, light emission/dampening, piston reaction, destroy speed, collision/outline shapes, instrument, sound."""
 import json
@@ -51,7 +51,7 @@ def run(lab, fresh, show):
         shown.setdefault(field, 0)
         shown[field] += 1
         if shown[field] <= show:
-            print(f"  {kind} {key} {field}: vanilla={v!r} pumpkin={p!r}")
+            print(f"  {kind} {key} {field}: vanilla={v!r} pepo={p!r}")
 
     cur = None
     seen_blocks = set()

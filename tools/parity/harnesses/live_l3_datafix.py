@@ -1,8 +1,8 @@
 """Live L3 data fixing of old-format entity NBT (ENTITY-16): entity chunk files (`dimensions/minecraft/overworld/entities/r.*.mca`) written by this harness with a `DataVersion`
 of 1.20.1 (3465) and entities in the formats of that version (`HandItems` / `ArmorItems`, `Count:1b` + `tag`, JSON `CustomName`, `Attributes` with `generic.` ids, `ActiveEffects`
 with numeric ids, `Saddle`, `Color`, `CollarColor`, villager `Offers.Recipes`, ...) are given to both servers before their first boot. Vanilla runs its DataFixers when the chunk
-loads, so `data get entity` shows the current format; the top-level keys of each entity (the keys vanilla reports for the type) are compared after 5 ticks. Pumpkin upgrades the
-same data while loading (`pumpkin-world/src/datafix/`)."""
+loads, so `data get entity` shows the current format; the top-level keys of each entity (the keys vanilla reports for the type) are compared after 5 ticks. Pepo upgrades the
+same data while loading (`pepo-world/src/datafix/`)."""
 import functools
 import struct
 import sys
@@ -43,8 +43,8 @@ OLD = {
     "tnt_minecart": 'Invulnerable:1b,NoGravity:1b,TNTFuse:-1',
 }
 TYPES = list(OLD)
-KNOWN = "load-tick phase: a chunk-loaded entity has ticked two more times in Pumpkin than in vanilla when the probe runs (Age, effect duration, gossip decay), and an armor stand loaded with Fire:-1s reads back 0, and the helmet of the zombie that burns in daylight loses a random amount of durability (none of these is a data fixer difference)"
-# keys that still differ after the load-time upgrade (pumpkin-world `datafix`): only tick phase, see KNOWN
+KNOWN = "load-tick phase: a chunk-loaded entity has ticked two more times in Pepo than in vanilla when the probe runs (Age, effect duration, gossip decay), and an armor stand loaded with Fire:-1s reads back 0, and the helmet of the zombie that burns in daylight loses a random amount of durability (none of these is a data fixer difference)"
+# keys that still differ after the load-time upgrade (pepo-world `datafix`): only tick phase, see KNOWN
 FIXED_KEYS = {"Fire", "active_effects", "LastGossipDecay", "Age", "equipment"}
 # keys that only an entity with the old-format content has (the zoo keys are those of a fresh entity)
 EXTRA_KEYS = {

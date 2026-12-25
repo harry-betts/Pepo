@@ -1,4 +1,4 @@
-"""Live L3 block-mechanics traces (vanilla 26.3 server vs Pumpkin, bots) for the BLKS rows that had no naming scenario:
+"""Live L3 block-mechanics traces (vanilla 26.3 server vs Pepo, bots) for the BLKS rows that had no naming scenario:
 doors / trapdoors / fence gates by hand and by redstone (BLKS-01), beehives and nests (BLKS-06), amethyst and dripstone
 (BLKS-09), snow, ice and powder snow (BLKS-10), plants (BLKS-11), dye interactions (BLKS-13), fluid interactions (BLKS-17),
 block entity blocks (BLKS-18), heads and eggs (BLKS-19). Scenario DSL as `live_l3_items.py` (`tools/parity/live_lib.py`);
@@ -18,7 +18,7 @@ RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
 EV = ("sound", "level_event", "block_event", "game_event")
 EV_IGN = ("pitch", "seed", "pos")
 D1 = "D1: random draw"
-D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
+D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pepo's chunk "
        "broadcast reaches the whole view distance (performance/view distance deviation)")
 
 

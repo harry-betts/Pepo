@@ -1,4 +1,4 @@
-"""Live L3 item / menu scenarios 2 (vanilla 26.3 vs Pumpkin, bot): the copper golem half of MENU-07d. Kept out of `live_misc3` (a 35th
+"""Live L3 item / menu scenarios 2 (vanilla 26.3 vs Pepo, bot): the copper golem half of MENU-07d. Kept out of `live_misc3` (a 35th
 scenario there shifted the world tick alignment of `m3_time_progress` by one tick between the two servers in a full run, passing alone)."""
 import sys
 from pathlib import Path

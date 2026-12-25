@@ -1,4 +1,4 @@
-"""Live L3 block scenarios 2 (vanilla 26.3 vs Pumpkin, bot): BLKS-02i player use of buttons and levers."""
+"""Live L3 block scenarios 2 (vanilla 26.3 vs Pepo, bot): BLKS-02i player use of buttons and levers."""
 import sys
 from pathlib import Path
 

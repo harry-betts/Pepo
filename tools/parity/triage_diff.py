@@ -1,8 +1,8 @@
-"""Per-chunk block diff between the cached vanilla and Pumpkin worlds of a worldgen_e2e case.
+"""Per-chunk block diff between the cached vanilla and Pepo worlds of a worldgen_e2e case.
 
 usage: python3 tools/parity/triage_diff.py <dimension> <seed> <N chunks to list>
 Run from tools/parity/ (paths are relative). Lists the N chunks with the fewest (non-zero) diffs and prints every
-diff (y z x vanilla pumpkin) for chunks with < 80 diffs: small diffs usually isolate one feature.
+diff (y z x vanilla pepo) for chunks with < 80 diffs: small diffs usually isolate one feature.
 """
 import sys, glob, collections
 sys.path.insert(0,'.')
@@ -12,7 +12,7 @@ anvil.set_defaults(lab.run_oracle("BlockDefaults", lab.LOCAL/"empty.txt").splitl
 dim=sys.argv[1]; seed=sys.argv[2]
 W=Path('../../.local/parity/worlds')
 v=sorted(W.glob(f'vanilla-{seed}-{dim}-*'), key=lambda q:q.stat().st_mtime)[-1]/'world/dimensions/minecraft'/dim/'region'
-p=sorted(W.glob(f'pumpkin-{seed}-{dim}-*'))[-1]/'dimensions/minecraft'/dim/'region'
+p=sorted(W.glob(f'pepo-{seed}-{dim}-*'))[-1]/'dimensions/minecraft'/dim/'region'
 vc=anvil.read_dimension_chunks(v); pc=anvil.read_dimension_chunks(p)
 res=[]
 for k in sorted(vc):

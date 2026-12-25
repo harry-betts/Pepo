@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "router_fields"
-AREA = "pumpkin-world noise router (multi-noise stack, surface estimator)"
+AREA = "pepo-world noise router (multi-noise stack, surface estimator)"
 ORACLE = "RouterOracle"
 PROBE = "router"
 

@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "enchant_data"
-AREA = "pumpkin-data enchantment.rs"
+AREA = "pepo-data enchantment.rs"
 ORACLE = "EnchantDataOracle"
 PROBE = "enchant_data"
 

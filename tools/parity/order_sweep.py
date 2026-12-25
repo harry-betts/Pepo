@@ -2,9 +2,9 @@
 
 Vanilla generates features of neighbouring chunks in a scheduling dependent order (and so does any
 multi-threaded engine), so cells that several chunks' features can write are not reproducible even
-between two vanilla runs. This tool runs the case with several vanilla runs and several Pumpkin request
+between two vanilla runs. This tool runs the case with several vanilla runs and several Pepo request
 orders, marks every cell that differs between any two runs of the SAME engine as "unstable" and reports the
-remaining vanilla-vs-Pumpkin differences ("hard diffs"), which cannot be explained by ordering.
+remaining vanilla-vs-Pepo differences ("hard diffs"), which cannot be explained by ordering.
 
 usage: python3 tools/parity/order_sweep.py <seed> <dimension> cx0 cz0 cx1 cz1 [--vanilla-runs N] [--orders par,rev,shuf]
 Writes the hard diffs to .local/parity/hard_diffs_<dim>.txt.
@@ -31,7 +31,7 @@ for i in range(1, a.vanilla_runs):
 exe = lab.probe_binary()
 proots = []
 for order in a.orders.split(","):
-    root = lab.LOCAL / "worlds" / f"pumpkin-{a.seed}-{a.dimension}-order-{order}"
+    root = lab.LOCAL / "worlds" / f"pepo-{a.seed}-{a.dimension}-order-{order}"
     shutil.rmtree(root, ignore_errors=True); root.mkdir(parents=True)
     shutil.copy(vroots[0] / "level.dat", root / "level.dat"); shutil.copytree(vroots[0] / "data", root / "data")
     env = dict(os.environ); env["PARITY_GEN_ORDER"] = order
@@ -84,13 +84,13 @@ print("pairwise block differences (whole rectangle):")
 for i in range(len(V)):
     for j in range(i + 1, len(V)): print(f"   vanilla run{i} vs run{j}: {pair_diff(V[i], V[j])}")
 for k, order in enumerate(a.orders.split(",")):
-    for j in range(len(V)): print(f"   pumpkin {order} vs vanilla run{j}: {pair_diff(P[k], V[j])}")
+    for j in range(len(V)): print(f"   pepo {order} vs vanilla run{j}: {pair_diff(P[k], V[j])}")
 for i in range(len(P)):
-    for j in range(i + 1, len(P)): print(f"   pumpkin {a.orders.split(',')[i]} vs {a.orders.split(',')[j]}: {pair_diff(P[i], P[j])}")
-print(f"{a.dimension} seed={a.seed} rect={rect}: vanilla runs={len(V)} pumpkin orders={a.orders}")
+    for j in range(i + 1, len(P)): print(f"   pepo {a.orders.split(',')[i]} vs {a.orders.split(',')[j]}: {pair_diff(P[i], P[j])}")
+print(f"{a.dimension} seed={a.seed} rect={rect}: vanilla runs={len(V)} pepo orders={a.orders}")
 print(f"raw diffs (run0 vs run0): {raw}; order-unstable: {unstable_cells}; HARD diffs: {len(hard)}")
 cnt = collections.Counter((b[10:], c[10:]) for _, _, _, b, c in hard)
-for (b, c), n in cnt.most_common(15): print(f"   vanilla={b} pumpkin={c}: {n}")
+for (b, c), n in cnt.most_common(15): print(f"   vanilla={b} pepo={c}: {n}")
 out = lab.LOCAL / f"hard_diffs_{a.dimension}.txt"
 out.write_text("".join(f"x{x} y{y} z{z} van={b} pum={c}\n" for x, y, z, b, c in sorted(hard)))
 print("wrote", out)

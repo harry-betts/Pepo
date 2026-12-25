@@ -1,5 +1,5 @@
 """Live L3 mob traces, set G (round 9): ravager stun and leaf breaking, witch drinking, wither skull types, shulker teleport, enderman block
-placing, silverfish hiding, evoker fangs and vex summons (vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as
+placing, silverfish hiding, evoker fangs and vex summons (vanilla 26.3 server vs Pepo, bots). Machinery and conventions as
 `live_l3_mobs_f.py`; markers cite DEVIATIONS.md ids."""
 import sys
 from pathlib import Path

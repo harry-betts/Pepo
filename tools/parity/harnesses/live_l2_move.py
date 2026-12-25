@@ -223,7 +223,7 @@ def move04_poses_swim_glide(S):
     S.record(b, "Pos", tol=1e-3)
     S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health", "food", "saturation")
     S.watch(b, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "health")
-    # the observer's first sighting of a bot: Pumpkin sends the join-time spawn position at tick 0, vanilla shows the
+    # the observer's first sighting of a bot: Pepo sends the join-time spawn position at tick 0, vanilla shows the
     # first position at the first tracker update (tick 3 / 30), so the windows start there
     S.watch(o, a, "meta.DATA_POSE", tol=1e-3)
     S.watch(o, a, "meta.DATA_SHARED_FLAGS_ID", known="D61: sprint flag reaches observers one tick early", window=(1, 90))
@@ -237,7 +237,7 @@ def move04_spin_attack(S):
     releases it after 15 ticks: the server launches it (spin attack flag in the living-entity flags and the SPIN_ATTACK pose for 20 ticks, a velocity
     packet to the bot, the trident loses one durability, a riptide sound) and the spin hits a NoAI zombie standing in front of it. The pose and the
     flags depend on the spin ending at the zombie hit (D2); the parts that depend on the player's own movement (the bot's position and
-    motion, the spin hit on the zombie and the trident's second durability point) are client driven on Pumpkin (D2: vanilla's server moves the bot
+    motion, the spin hit on the zombie and the trident's second durability point) are client driven on Pepo (D2: vanilla's server moves the bot
     itself and hits in the release tick, the headless bot sends no positions) and carry that marker."""
     S.rules(**RULES)
     S.fill(-1, 0, -1, 1, 0, 1, "water")
@@ -249,11 +249,11 @@ def move04_spin_attack(S):
     S.at(5, lambda T: T.bot(a).use_item())
     S.at(20, lambda T: T.bot(a).release_use())
     K = ("D2: client-authoritative movement: vanilla's server moves the bot itself through the spin and hits the zombie in the release tick (health 12.128), "
-         "Pumpkin's player movement is client driven and the headless bot sends no positions")
+         "Pepo's player movement is client driven and the headless bot sends no positions")
     S.record(a, "Pos", "equipment", tol=1e-3, known=K)
     S.record(z, "Health", "Pos", "Motion", tol=1e-3, known=K)
     K2 = ("D2: vanilla's spin attack ends in the release tick when it hits the zombie (`checkAutoSpinAttack` clears `autoSpinAttackTicks`), so its flags and pose never "
-          "show the 20 tick spin; Pumpkin does not move the bot server side and keeps the 20 ticks (see `move04_spin_attack_free` for the unobstructed spin, exact)")
+          "show the 20 tick spin; Pepo does not move the bot server side and keeps the 20 ticks (see `move04_spin_attack_free` for the unobstructed spin, exact)")
     S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health", known=K2)
     S.watch(a, None, "motion", known=K)
     S.watch(o, a, "meta.DATA_POSE", "meta.DATA_LIVING_ENTITY_FLAGS", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3, known=K2)
@@ -272,7 +272,7 @@ def move04_spin_attack_free(S):
     S.at(3, lambda T: T.bot(a).hotbar(0))
     S.at(5, lambda T: T.bot(a).use_item())
     S.at(20, lambda T: T.bot(a).release_use())
-    K = "D2: client-authoritative movement: vanilla's server moves the bot itself through the spin, Pumpkin's player movement is client driven"
+    K = "D2: client-authoritative movement: vanilla's server moves the bot itself through the spin, Pepo's player movement is client driven"
     S.record(a, "Pos", tol=1e-3, known=K)
     S.record(a, "equipment", tol=1e-3)
     S.watch(a, None, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_LIVING_ENTITY_FLAGS", "health")
@@ -316,7 +316,7 @@ def move01_friction_surfaces(S):
         S.record(h, "Pos", tol=1e-3)
         if FLOORS[i] == "soul_sand":
             # the bot claims y=0 on the 14/16 high soul sand (0.125 above it): vanilla's own server-side tick drops it
-            # and toggles OnGround every tick; Pumpkin takes the client's onGround (client-authoritative movement)
+            # and toggles OnGround every tick; Pepo takes the client's onGround (client-authoritative movement)
             S.record(h, "OnGround", known="D63: client-authoritative onGround (floating over soul sand)")
         else:
             S.record(h, "OnGround")

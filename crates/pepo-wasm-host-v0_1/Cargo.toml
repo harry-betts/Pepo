@@ -1,0 +1,34 @@
+[package]
+name = "pepo-wasm-host-v0_1"
+version.workspace = true
+description = "Pepo WebAssembly plugin host for API v0.1."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+pepo-core.workspace = true
+pepo-wasm-host-common.workspace = true
+pepo-config.workspace = true
+pepo-data = { workspace = true, features = ["default"] }
+pepo-inventory.workspace = true
+pepo-macros.workspace = true
+pepo-nbt.workspace = true
+pepo-protocol = { workspace = true, features = ["default"] }
+pepo-util.workspace = true
+pepo-world.workspace = true
+bytes.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true
+time = { workspace = true, features = ["parsing", "macros", "local-offset"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing.workspace = true
+uuid.workspace = true
+wasmtime = { workspace = true }
+
+[lints]
+workspace = true

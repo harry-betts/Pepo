@@ -1,7 +1,7 @@
 """RandomSequences (loot tables and `/random`): seed derivation from world seed, salt, include_world_seed /
 include_sequence_id and the sequence id (MD5), per-sequence state advancement, reset / reset with options / clear /
 new defaults, and the saved-data codec (`random_sequences.dat`: encode, decode with absent optional fields, round trip
-keeping the stream position). Real vanilla `net.minecraft.world.RandomSequences` vs `pumpkin_core::world::random_sequences`."""
+keeping the stream position). Real vanilla `net.minecraft.world.RandomSequences` vs `pepo_core::world::random_sequences`."""
 import random as pyrandom
 
 NAME = "random_sequences"

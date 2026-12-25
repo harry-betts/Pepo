@@ -1,5 +1,5 @@
 """Live L3 mob traces, set K: the creaking heart (MOB-15b link and damage transfer, MOB-15c resin generation, MOB-15d night spawn;
-vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as `live_l3_mobs_g.py`; markers cite DEVIATIONS.md ids.
+vanilla 26.3 server vs Pepo, bots). Machinery and conventions as `live_l3_mobs_g.py`; markers cite DEVIATIONS.md ids.
 
 `CreakingHeartBlockEntity.serverTick` refreshes the heart every 20 + nextInt(5) ticks (a random draw of the world), so state
 sequences are compared and the tick of a change only where the scenario fixes it (a neighbour update schedules the block tick, one

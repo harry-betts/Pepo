@@ -4,7 +4,7 @@ global term of `getCurrentDifficultyAt` is the overworld clock (`getOverworldClo
 `N` zombies without NBT (`/summon` runs `finalizeSpawn`, so the regional difficulty applies) per batch at night (full moon) and counts the
 zombies that picked a trait that scales with `DifficultyInstance.getSpecialMultiplier` m: `CanPickUpLoot` (0.55 m), boots (armour roll 0.15 m, the boots are the
 last slot of the helmet / chest / legs / boots order), `CanBreakDoors` (0.1 m, leader zombies 0.05 m), plus the unscaled main-hand weapon as a control. The per-batch counts are compared with an envelope of 5 sigma (D1: the
-draws are random on Pumpkin), and `check_traces` compares the totals with the formula (4.5 sigma, both servers) and with each other, so a fixture
+draws are random on Pepo), and `check_traces` compares the totals with the formula (4.5 sigma, both servers) and with each other, so a fixture
 that was not applied (both servers equal, but at the base difficulty) fails too. Run with `python3 tools/parity/parity.py live_l3_cmb16`."""
 import functools
 import math
@@ -19,7 +19,7 @@ NAME = "live_l3_cmb16"
 AREA = "L3 regional difficulty: preset game time and chunk inhabited time (world fixture), mob equipment / loot / door-breaking rates"
 CLOCK_TIME = 786000       # overworld clock (`/time set`): night of a full moon day (day 32), global term (786000 - 72000) / 1440000 * 0.25 = 0.124
 PRESET = {}               # no level.dat patch: the global term of the regional difficulty is the overworld clock, not the game time (`getOverworldClockTime`)
-D1 = "D1: the spawn draws are random on Pumpkin, the counts are compared as an envelope"
+D1 = "D1: the spawn draws are random on Pepo, the counts are compared as an envelope"
 BATCHES, PER = 2, 300
 OBS = [("total", "@e[type=zombie,nbt=!{NoAI:1b}]"),
        ("pickup", "@e[type=zombie,nbt={CanPickUpLoot:1b}]"),
@@ -153,7 +153,7 @@ def check_traces(group, V, P):
         if not exp:
             continue
         tot = {}
-        for side, SD in (("vanilla", V), ("pumpkin", P)):
+        for side, SD in (("vanilla", V), ("pepo", P)):
             k = 0
             for bi in range(BATCHES):
                 for name, _ in OBS:
@@ -173,7 +173,7 @@ def check_traces(group, V, P):
                         out.append(f"{s.name} {side}: only {v:.0f} of {n} zombies counted")
                 elif abs(v - n * p) > 4.5 * sd:
                     out.append(f"{s.name} {side} {name}: {v:.0f}, expected {n * p:.1f} +- {sd:.1f} (p={p:.4f})")
-            print(f"    {s.name} {name}: vanilla {sides['vanilla']:.0f} pumpkin {sides['pumpkin']:.0f} expected {n * p:.1f}")
+            print(f"    {s.name} {name}: vanilla {sides['vanilla']:.0f} pepo {sides['pepo']:.0f} expected {n * p:.1f}")
     return out
 
 

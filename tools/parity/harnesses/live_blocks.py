@@ -1,5 +1,5 @@
 """Live block interaction smoke scenarios (pass A, L1): headline outcome of a player or world action on a block, compared
-on vanilla and Pumpkin with `mode="changed"`/`"final"` (no exact trace). Levers/buttons/doors by player use, block
+on vanilla and Pepo with `mode="changed"`/`"final"` (no exact trace). Levers/buttons/doors by player use, block
 break drops, falling anvil damage, dragon egg click, composter empty, jukebox insert, spawner spawn, piston carrying an
 entity, wheat harvest, azalea bone meal. Same machinery as live_move (`tools/parity/live_lib.py`).
 Rows: BLKS-02i, BLOCK-02, BLOCK-03, BLOCK-08k/08n, BLOCK-08l, BLOCK-11k, BLOCK-12s, BLOCK-12u, BLOCK-12w, BLOCK-14d/14f,
@@ -62,7 +62,7 @@ def break_drops(S):
     S.watch(bot, None, S.blk(-3, 0, 3), mode="final")
     S.watch(bot, None, S.blk(3, 0, 3), mode="final")
     why = ("D58: vanilla oracle: the setup-time wheat pops once (async light engine) and its two items (pre-tick eids) shift "
-           "the `item#n` numbering by two; Pumpkin has no pre-tick items")
+           "the `item#n` numbering by two; Pepo has no pre-tick items")
     S.watch(bot, "item#1", "present", mode="final", known=why)
     S.watch(bot, "item#2", "present", mode="final", known=why)
 

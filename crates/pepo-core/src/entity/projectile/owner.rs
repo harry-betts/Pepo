@@ -1,0 +1,301 @@
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+
+use crossbeam::atomic::AtomicCell;
+use pepo_nbt::compound::NbtCompound;
+use uuid::Uuid;
+
+use crate::entity::player::Player;
+use crate::entity::{Entity, EntityBase};
+use crate::world::World;
+
+/// Vanilla `EntityReference`: an entity known by UUID, found in any dimension.
+#[derive(Default)]
+pub struct EntityReference {
+    uuid: AtomicCell<Option<Uuid>>,
+    /// Vanilla keeps the resolved entity until it is removed. Players are always looked up,
+    /// since leaving the server does not mark them removed.
+    resolved: Mutex<Option<Weak<dyn EntityBase>>>,
+}
+
+impl EntityReference {
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            uuid: AtomicCell::new(None),
+            resolved: Mutex::new(None),
+        }
+    }
+
+    #[must_use]
+    pub fn new(entity: Option<&Entity>) -> Self {
+        Self {
+            uuid: AtomicCell::new(entity.map(|entity| entity.entity_uuid)),
+            resolved: Mutex::new(None),
+        }
+    }
+
+    #[must_use]
+    pub fn uuid(&self) -> Option<Uuid> {
+        self.uuid.load()
+    }
+
+    /// Replaces the referenced entity (vanilla `Projectile.setOwner`).
+    pub fn set(&self, entity: Option<&Entity>) {
+        self.uuid.store(entity.map(|entity| entity.entity_uuid));
+        *self.resolved.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    #[must_use]
+    pub fn matches(&self, entity: &Entity) -> bool {
+        self.uuid() == Some(entity.entity_uuid)
+    }
+
+    #[must_use]
+    pub fn get(&self, world: &World) -> Option<Arc<dyn EntityBase>> {
+        let uuid = self.uuid()?;
+        let mut resolved = self.resolved.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(entity) = resolved.as_ref().and_then(Weak::upgrade)
+            && !entity.get_entity().is_removed()
+        {
+            return Some(entity);
+        }
+        *resolved = None;
+        if let Some(player) = self.get_player(world) {
+            return Some(player);
+        }
+        let entity = world.get_entity_by_uuid(uuid).or_else(|| {
+            world
+                .server
+                .upgrade()?
+                .worlds
+                .load()
+                .iter()
+                .find_map(|other| other.get_entity_by_uuid(uuid))
+        })?;
+        *resolved = Some(Arc::downgrade(&entity));
+        Some(entity)
+    }
+
+    #[must_use]
+    pub fn get_player(&self, world: &World) -> Option<Arc<Player>> {
+        let uuid = self.uuid()?;
+        world
+            .get_player_by_uuid(uuid)
+            .or_else(|| world.server.upgrade()?.get_player_by_uuid(uuid))
+    }
+
+    pub fn write_nbt(&self, nbt: &mut NbtCompound, key: &str) {
+        if let Some(uuid) = self.uuid() {
+            nbt.put_uuid(key, uuid);
+        }
+    }
+
+    /// Updates only when `key` is present
+    /// an invalid UUID clears it like vanilla.
+    pub fn read_nbt(&self, nbt: &NbtCompound, key: &str) {
+        if nbt.has(key) {
+            self.set_uuid(nbt.get_uuid(key));
+        }
+    }
+
+    /// Forgets the entity, e.g. `data remove`.
+    pub fn clear(&self) {
+        self.set_uuid(None);
+    }
+
+    fn set_uuid(&self, uuid: Option<Uuid>) {
+        self.uuid.store(uuid);
+        *self.resolved.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}
+
+/// Vanilla `Projectile` owner state: who shot it and whether it has cleared them.
+#[derive(Default)]
+pub struct ProjectileOwner {
+    owner: EntityReference,
+    left_owner: AtomicBool,
+    /// Vanilla `Projectile.hasBeenShot`: `PROJECTILE_SHOOT` is emitted in the first tick.
+    has_been_shot: AtomicBool,
+    /// Vanilla `Projectile.lastDeflectedBy`: entity id of the last deflector.
+    last_deflected_by: AtomicCell<Option<i32>>,
+    /// Vanilla `Projectile.canBreak`: the adventure mode block predicate in the entity data (`can_break`), kept as raw NBT.
+    can_break: Mutex<Option<pepo_nbt::tag::NbtTag>>,
+}
+
+impl ProjectileOwner {
+    /// The `can_break` block predicate of the projectile's entity data.
+    #[must_use]
+    pub fn can_break(&self) -> Option<pepo_nbt::tag::NbtTag> {
+        self.can_break
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    #[must_use]
+    pub const fn none() -> Self {
+        Self {
+            owner: EntityReference::none(),
+            left_owner: AtomicBool::new(false),
+            has_been_shot: AtomicBool::new(false),
+            last_deflected_by: AtomicCell::new(None),
+            can_break: Mutex::new(None),
+        }
+    }
+
+    #[must_use]
+    pub fn new(owner: Option<&Entity>) -> Self {
+        Self {
+            owner: EntityReference::new(owner),
+            left_owner: AtomicBool::new(false),
+            has_been_shot: AtomicBool::new(false),
+            last_deflected_by: AtomicCell::new(None),
+            can_break: Mutex::new(None),
+        }
+    }
+
+    /// Records a deflector; `false` if it was already the last one (it deflects only once).
+    pub fn note_deflected_by(&self, entity_id: i32) -> bool {
+        self.last_deflected_by.swap(Some(entity_id)) != Some(entity_id)
+    }
+
+    /// Vanilla `Projectile.setOwner`.
+    pub fn set_owner(&self, owner: Option<&Entity>) {
+        self.owner.set(owner);
+    }
+
+    /// Vanilla `Projectile.tick` start: the first tick emits `PROJECTILE_SHOOT` (vibration frequency 3) at the
+    /// projectile's current position. `AbstractArrow.tick` runs its movement before `super.tick`, so arrows call this
+    /// after moving (see `ArrowEntity::tick`).
+    pub fn emit_shoot_once(&self, projectile: &Entity) {
+        if !self.has_been_shot.swap(true, Relaxed) {
+            let world = projectile.world.load();
+            let owner = self.owner.get(&world);
+            world.emit_game_event_with_context(
+                pepo_data::game_event::GameEvent::ProjectileShoot.name(),
+                projectile.pos.load(),
+                &crate::world::game_event::GameEventContext {
+                    source_entity: owner.as_deref(),
+                },
+            );
+        }
+    }
+
+    /// Vanilla `checkLeftOwner`, once per tick before moving (preceded by the first-tick shoot event).
+    pub fn check_left_owner(&self, projectile: &Entity) {
+        self.emit_shoot_once(projectile);
+        self.update_left_owner(projectile);
+    }
+
+    /// Vanilla `checkLeftOwner` without the shoot event.
+    pub fn update_left_owner(&self, projectile: &Entity) {
+        if self.left_owner.load(Relaxed) {
+            return;
+        }
+        let outside = self
+            .owner
+            .get(&projectile.world.load())
+            .is_none_or(|owner| Self::outside_owner_collision_range(projectile, &*owner));
+        self.left_owner.store(outside, Relaxed);
+    }
+
+    /// Vanilla `isOutsideOwnerCollisionRange`: nothing of the owner's vehicle near the path.
+    fn outside_owner_collision_range(projectile: &Entity, owner: &dyn EntityBase) -> bool {
+        let velocity = projectile.velocity.load();
+        let area = projectile
+            .bounding_box
+            .load()
+            .expand_towards(velocity.x, velocity.y, velocity.z)
+            .expand_all(1.0);
+        let root = owner.get_entity().get_root_vehicle();
+        !Self::any_self_or_passenger(root.as_deref().unwrap_or(owner), &|entity| {
+            entity.get_entity().bounding_box.load().intersects(&area)
+        })
+    }
+
+    fn any_self_or_passenger(
+        entity: &dyn EntityBase,
+        predicate: &dyn Fn(&dyn EntityBase) -> bool,
+    ) -> bool {
+        predicate(entity)
+            || entity
+                .get_entity()
+                .passengers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .any(|passenger| Self::any_self_or_passenger(&**passenger, predicate))
+    }
+
+    /// Vanilla `canHitEntity` owner rule: the owner's vehicle group only once it has left.
+    #[must_use]
+    pub fn can_hit(&self, world: &World, entity: &Entity) -> bool {
+        self.left_owner.load(Relaxed)
+            || self
+                .owner
+                .get(world)
+                .is_none_or(|owner| !owner.get_entity().is_passenger_of_same_vehicle(entity))
+    }
+
+    pub fn write_nbt(&self, nbt: &mut NbtCompound) {
+        self.owner.write_nbt(nbt, "Owner");
+        if self.left_owner.load(Relaxed) {
+            nbt.put_bool("LeftOwner", true);
+        }
+        // vanilla `Projectile.addAdditionalSaveData`: `HasBeenShot` is always written
+        nbt.put_bool("HasBeenShot", self.has_been_shot.load(Relaxed));
+        if let Some(can_break) = self.can_break() {
+            // `AdventureModePredicate.CODEC` writes a single predicate as a compound, several as a list
+            let written = match can_break {
+                pepo_nbt::tag::NbtTag::List(mut list) if list.len() == 1 => list.remove(0),
+                other => other,
+            };
+            nbt.put("can_break", written);
+        }
+    }
+
+    /// Updates only the keys present, so a partial read keeps the rest.
+    pub fn read_nbt(&self, nbt: &NbtCompound) {
+        self.owner.read_nbt(nbt, "Owner");
+        if nbt.has("LeftOwner") {
+            self.left_owner
+                .store(nbt.get_bool("LeftOwner").unwrap_or(false), Relaxed);
+        }
+        if let Some(shot) = nbt.get_bool("HasBeenShot") {
+            self.has_been_shot.store(shot, Relaxed);
+        }
+        if let Some(can_break) = nbt.get("can_break") {
+            *self
+                .can_break
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(can_break.clone());
+        }
+    }
+
+    /// Resets the removed keys to vanilla's defaults.
+    pub fn remove_nbt(&self, removed: &[Box<str>]) {
+        for key in removed {
+            match &**key {
+                "Owner" => self.owner.clear(),
+                "LeftOwner" => self.left_owner.store(false, Relaxed),
+                "HasBeenShot" => self.has_been_shot.store(false, Relaxed),
+                "can_break" => {
+                    *self
+                        .can_break
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner) = None;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+impl std::ops::Deref for ProjectileOwner {
+    type Target = EntityReference;
+
+    fn deref(&self) -> &EntityReference {
+        &self.owner
+    }
+}

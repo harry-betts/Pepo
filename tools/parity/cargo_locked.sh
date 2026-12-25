@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Machine-wide serialised cargo: only ONE rustc-heavy build at a time (pumpkin_core needs up to ~8 GB), limited jobs.
-# Usage: tools/parity/cargo_locked.sh build --release -p pumpkin-parity   (any cargo args)
+# Machine-wide serialised cargo: only ONE rustc-heavy build at a time (pepo_core needs up to ~8 GB), limited jobs.
+# Usage: tools/parity/cargo_locked.sh build --release -p pepo-parity   (any cargo args)
 # Waits until MemAvailable >= 6 GB after taking the lock.
 # Every build runs inside the shared pumpkin.slice (~/.config/systemd/user/pumpkin.slice: MemoryMax=20G for ALL builds
 # and live runs together), so no mix of agents can OOM the desktop; an over-budget build is killed alone.

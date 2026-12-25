@@ -1,4 +1,4 @@
-"""Live L2 mob traces, set B (MOB-11b .. MOB-25d; vanilla 26.3 server vs Pumpkin, bots). Same method and rules as
+"""Live L2 mob traces, set B (MOB-11b .. MOB-25d; vanilla 26.3 server vs Pepo, bots). Same method and rules as
 `live_l2_mobs_a.py`: wherever a behaviour is deterministic (NoAI mobs, timers set through NBT, `/damage` kills, fixed
 positions, `Age`/`scute_time`/`Moistness` countdowns) the entity NBT, the client-visible state (pos, metadata, equipment,
 slots) and the packets (damage_event, sound, entity_event, boss_event, level_event, take_item_entity) are compared every
@@ -31,7 +31,7 @@ DAY = 6000
 
 KI_RANDOM = "D1: KI live_l2_mobs_b: random AI outcome (Entity.random not reproduced)"
 KI_LOOT = "D1: KI live_l2_mobs_b: loot draws"
-KI_WARDEN_DIG = ("B2: KI live_l2_mobs_b: Pumpkin warden has no brain DIG activity: a /summon-ed warden (no dig cooldown, no finalizeSpawn "
+KI_WARDEN_DIG = ("B2: KI live_l2_mobs_b: Pepo warden has no brain DIG activity: a /summon-ed warden (no dig cooldown, no finalizeSpawn "
                  "emerge) digs from tick 3 and ignores hits while digging/emerging in vanilla")
 SND = dict(event_ignore=("pitch", "seed"))
 
@@ -238,7 +238,7 @@ def mob14b_warden_anger_hit(S):
     bot = S.bot("Wd", 0.5, 0, 0.5, yaw=0)
     tough(S, [bot], amp=3)
     # a `/summon` with NBT skips `finalizeSpawn`: vanilla's warden has no dig cooldown and digs away at tick 3 (B2), so it gets the
-    # cooldown a spawned warden has (`Brain` memory `dig_cooldown`, 1200 ticks), like a warden met in survival (Pumpkin's goal
+    # cooldown a spawned warden has (`Brain` memory `dig_cooldown`, 1200 ticks), like a warden met in survival (Pepo's goal
     # based warden ignores the Brain tag)
     wd = S.summon("warden", 0.5, 0, 4.5, f'{P},{FACE},Brain:{{memories:{{"minecraft:dig_cooldown":{{value:{{}},ttl:1200L}}}}}}')
     hit(S, bot, wd, 8)
@@ -705,13 +705,13 @@ def mob24b_build_iron_golem(S):
     give(S, bot, "hotbar.0", "carved_pumpkin")
     X, Y, Z = S.abs(0, 1, 6)
     S.at(4, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
-    # The iron blocks were set before the bot joined: vanilla tells the bot about them with block updates at tick 0, Pumpkin
+    # The iron blocks were set before the bot joined: vanilla tells the bot about them with block updates at tick 0, Pepo
     # with the chunk (the bot only tracks updates), so the iron cells are compared from the tick they are cleared.
     for x, y in ((0, 0), (-1, 1), (0, 1), (1, 1)):
         S.watch(bot, None, S.blk(x, y, 6), window=(4, 40))
     S.watch(bot, None, S.blk(0, 2, 6))
     S.watch(bot, "iron_golem#1", "present")
-    S.watch(bot, "iron_golem#1", L.F("pos", tol=1e-6, known="D59: KI live_l2_mobs_b: Pumpkin sends the spawn packet "
+    S.watch(bot, "iron_golem#1", L.F("pos", tol=1e-6, known="D59: KI live_l2_mobs_b: Pepo sends the spawn packet "
             "immediately (y+0.05) and the golem falls on its first own tick; vanilla's tracker sends after that tick"))
     S.watch(bot, None, events=("level_event", "sound"), **SND)
 

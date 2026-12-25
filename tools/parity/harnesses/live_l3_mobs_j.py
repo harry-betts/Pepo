@@ -1,5 +1,5 @@
 """Live L3 mob traces, set J (round 10): dragon phases, sculk, phantoms, fish, cats, golems, allay, sniffer, panda, raid, trader, brain
-(vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as `live_l3_mobs_h.py`; every marker cites a DEVIATIONS.md id."""
+(vanilla 26.3 server vs Pepo, bots). Machinery and conventions as `live_l3_mobs_h.py`; every marker cites a DEVIATIONS.md id."""
 import sys
 from pathlib import Path
 
@@ -268,7 +268,7 @@ def mob16a_phantom_counts_easy(S):
 def mob16e_sleep_resets_insomnia(S):
     """MOB-16e (sleep): a survival bot with an insomnia of 5000 ticks sleeps in a bed at night (use of the bed at tick 5): the `SleepTimer`, `sleeping_pos`
     and Pos NBT every tick, the client's pose metadata, the time of day probe (the night is skipped after 100 ticks of sleep: `time query daytime`
-    at tick 160). The insomnia reset itself (`time_since_rest` := 0 when the sleep starts) is not visible to commands on Pumpkin (its scoreboard
+    at tick 160). The insomnia reset itself (`time_since_rest` := 0 when the sleep starts) is not visible to commands on Pepo (its scoreboard
     does not follow statistics, a CMD gap) and is covered by the phantom spawn counts (a rested bot gets no phantom)."""
     S.rules(difficulty="normal", time=18140, spawn_mobs=False, spawn_monsters=False)
     S.extent = (-16, -16, 16, 16)
@@ -397,8 +397,8 @@ def mob18c_dolphin_grace_swim(S):
 def mob25d_sniffer_dig_cycle(S):
     """MOB-25d (statistical structure): six AI sniffers on a grass field watched by one creative bot for 2400 ticks. Every state change of
     `DATA_STATE` (idling, feeling_happy, scenting, sniffing, searching, digging, rising) is read from the bot's packets; `check_traces` compares the
-    state transitions that occur (Pumpkin's set must be inside vanilla's), the dwell time of every state that has one fixed length on vanilla (it must
-    be equal on Pumpkin within one tick) and that both servers drop seeds (`item` entities) while the idle wait and the search length are random draws (D1)."""
+    state transitions that occur (Pepo's set must be inside vanilla's), the dwell time of every state that has one fixed length on vanilla (it must
+    be equal on Pepo within one tick) and that both servers drop seeds (`item` entities) while the idle wait and the search length are random draws (D1)."""
     S.rules(difficulty="normal", time=DAY, spawn_mobs=False, spawn_monsters=False)
     S.extent = (-32, -32, 32, 32)
     S.fill(-30, -1, -8, 30, -1, 20, "grass_block")
@@ -444,24 +444,24 @@ def check_traces(group, V, P_):
     out = []
     for s in group:
         if s.name == "mob16b_phantom_bite_rate":
-            bites = {side: _bite_ticks(SD["packets"], "Pq") for side, SD in (("vanilla", V), ("pumpkin", P_))}
+            bites = {side: _bite_ticks(SD["packets"], "Pq") for side, SD in (("vanilla", V), ("pepo", P_))}
             for side, ticks in bites.items():
                 print(f"    {side}: {len(ticks)} bites at {ticks[:30]}")
-            bv, bp = bites["vanilla"], bites["pumpkin"]
+            bv, bp = bites["vanilla"], bites["pepo"]
             if not bv:
                 out.append(f"{s.name}: vanilla phantoms never bit the bot (fixture)")
             elif not bp:
-                out.append(f"{s.name}: pumpkin phantoms never bit the bot (vanilla {len(bv)} bites)")
+                out.append(f"{s.name}: pepo phantoms never bit the bot (vanilla {len(bv)} bites)")
             else:
                 if not (len(bv) / 3.0 <= len(bp) <= len(bv) * 3.0):
-                    out.append(f"{s.name}: {len(bp)} bites on pumpkin against {len(bv)} on vanilla (outside a factor of 3)")
+                    out.append(f"{s.name}: {len(bp)} bites on pepo against {len(bv)} on vanilla (outside a factor of 3)")
                 for side, ticks in bites.items():
                     if ticks and not 40 <= ticks[0] <= 400:
                         out.append(f"{s.name}: first {side} bite at tick {ticks[0]} (expected 40..400)")
         if s.name != "mob25d_sniffer_dig_cycle":
             continue
         res = {}
-        for side, SD in (("vanilla", V), ("pumpkin", P_)):
+        for side, SD in (("vanilla", V), ("pepo", P_)):
             ents, items = _sniffer_states(SD["packets"], "Sq")
             trans, dwell = set(), {}
             for eid, seq in ents.items():
@@ -472,20 +472,20 @@ def check_traces(group, V, P_):
             print(f"    {side}: dwell per state {{{', '.join(f'{k}: {sorted(set(v))}' for k, v in dwell.items())}}}")
             res[side] = (trans, dwell, items)
         tv, dv, iv = res["vanilla"]
-        tp, dp, ip = res["pumpkin"]
+        tp, dp, ip = res["pepo"]
         if not iv:
             out.append(f"{s.name}: vanilla dropped no seed in 2400 ticks (fixture)")
         elif not ip:
-            out.append(f"{s.name}: pumpkin dropped no seed (vanilla {len(iv)})")
+            out.append(f"{s.name}: pepo dropped no seed (vanilla {len(iv)})")
         for tr in sorted(tp - tv, key=str):
-            out.append(f"{s.name}: pumpkin state transition {tr} never occurs on vanilla")
+            out.append(f"{s.name}: pepo state transition {tr} never occurs on vanilla")
         for tr in sorted(tv - tp, key=str):
             if all(n in (dp.keys() | {tr[0]}) for n in tr):
-                out.append(f"{s.name}: vanilla state transition {tr} never occurs on pumpkin")
+                out.append(f"{s.name}: vanilla state transition {tr} never occurs on pepo")
         for st, v in dv.items():
             if len(v) >= 2 and len(set(v)) == 1 and st in dp:
                 if any(abs(x - v[0]) > 1 for x in dp[st]):
-                    out.append(f"{s.name}: state {st} lasts {v[0]} ticks on vanilla (every time) but {sorted(set(dp[st]))} on pumpkin")
+                    out.append(f"{s.name}: state {st} lasts {v[0]} ticks on vanilla (every time) but {sorted(set(dp[st]))} on pepo")
     return out
 
 

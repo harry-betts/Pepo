@@ -1,9 +1,9 @@
-"""BLOCK-17 explosions: seeded vanilla (ParityAgent, `-Dparity.expl=reseed`) vs in-process Pumpkin, saved world diff.
+"""BLOCK-17 explosions: seeded vanilla (ParityAgent, `-Dparity.expl=reseed`) vs in-process Pepo, saved world diff.
 
 Every scenario is a *cell* (48x48 blocks = 3x3 chunks, own forced chunks) in one flat world. All cells are built while the
 server is frozen, then `tick step N` runs them concurrently. With `-Dparity.expl=reseed` the vanilla agent sets `Level.random`
-to a hash of the explosion centre at the start of every `ServerExplosion.explode()`, and Pumpkin does the same under
-`PUMPKIN_PARITY_EXPLOSION_RESEED=1`; so the 1,352 ray draws, the position shuffle, `popResource` offsets, fire placement and
+to a hash of the explosion centre at the start of every `ServerExplosion.explode()`, and Pepo does the same under
+`PEPO_PARITY_EXPLOSION_RESEED=1`; so the 1,352 ray draws, the position shuffle, `popResource` offsets, fire placement and
 TNT chain priming of every explosion are drawn from the same stream on both sides whatever else happens in the world.
 
 Compared per cell: every non-air block state (the saved chunks) and every saved entity (type, position bits, Motion bits,
@@ -251,7 +251,7 @@ for name, (etype, nbt) in ENTITY_VICTIMS.items():
                     c.append(f"fill {cx + 2} {cy - 1} {cz - 1} {cx + 2} {cy + 1} {cz + 1} stone")
                 # victim first: entities tick in creation order, so it has not moved yet when the charge goes off
                 # no trailing space without NBT: Brigadier only descends past a separator followed by more input, so
-                # `summon minecart x y z ` fails (command.unknown.argument) on vanilla and Pumpkin alike
+                # `summon minecart x y z ` fails (command.unknown.argument) on vanilla and Pepo alike
                 c.append(f"summon {etype} {cx + 0.5 + d + 1.0} {cy + 0.0} {cz + 0.5} {nbt}".rstrip())
                 c.append(tnt(cx + 0.5, cy + 1, cz + 0.5, 4.0, 1))
                 return c
@@ -400,13 +400,13 @@ def vanilla_run(cells, lab, fresh):
     return root / "world", expl
 
 
-def pumpkin_run(cells, vroot, lab):
-    root = Path(lab.LOCAL) / "explosion_world" / "pumpkin"
+def pepo_run(cells, vroot, lab):
+    root = Path(lab.LOCAL) / "explosion_world" / "pepo"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
     if (vroot / "data").exists():
-        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))   # the saved world data, except vanilla's final loot RNG state (Pumpkin starts like vanilla did: no sequences)
+        shutil.copytree(vroot / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))   # the saved world data, except vanilla's final loot RNG state (Pepo starts like vanilla did: no sequences)
     lines = ["cmd gamerule random_tick_speed 0"] + [f"cmd gamerule {g.replace('=', ' ')}" for g in gamerules(cells)]
     for name, ticks, ox, oz, cmds in cells:
         for i in range(CELL // 48):
@@ -419,10 +419,10 @@ def pumpkin_run(cells, vroot, lab):
     lines.append(f"tick {max(t for _, t, *_ in cells)}")
     sp = Path(lab.LOCAL) / "explosion_world" / "script.txt"
     sp.write_text("\n".join(lines) + "\n")
-    env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED), PUMPKIN_PARITY_EXPLOSION_RESEED="1", PUMPKIN_PARITY_TRACE="1")
+    env = dict(os.environ, PEPO_PARITY_SEED=str(SEED), PEPO_PARITY_EXPLOSION_RESEED="1", PEPO_PARITY_TRACE="1")
     r = subprocess.run([str(lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
     if r.returncode:
-        raise RuntimeError("pumpkin redstone failed:\n" + r.stderr[-3000:])
+        raise RuntimeError("pepo redstone failed:\n" + r.stderr[-3000:])
     return root, r.stderr
 
 
@@ -455,10 +455,10 @@ def world_blocks(world, bounds=None):
 SKIP_ENT_KEYS = {"UUID", "Air", "FallDistance", "PortalCooldown", "Invulnerable", "CustomNameVisible", "TicksFrozen", "HurtTime", "HurtByTimestamp",
                  "DeathTime", "AbsorptionAmount", "Age", "PickupDelay", "Rotation", "attributes", "active_effects", "Brain", "LeftHanded", "CanPickUpLoot",
                  "PersistenceRequired", "NoAI", "NoGravity", "Silent", "Glowing", "HasVisualFire", "OnGround",
-                 # entity base NBT serialisation differences unrelated to explosions (KNOWN_ISSUES "explosions" 7): Pumpkin writes Fire -1 and no fall_distance
+                 # entity base NBT serialisation differences unrelated to explosions (KNOWN_ISSUES "explosions" 7): Pepo writes Fire -1 and no fall_distance
                  "Fire", "fall_distance", "invulnerable_time"}
 # EXPL_FULL_NBT=1 (BLOCK-17r evidence): compare the entity base NBT keys `Fire` and `fall_distance` and every key of falling blocks (BlockState,
-# Time, DropItem, ...). `invulnerable_time` stays skipped: a damaged mob still carries the countdown (Pumpkin) or has finished it (vanilla)
+# Time, DropItem, ...). `invulnerable_time` stays skipped: a damaged mob still carries the countdown (Pepo) or has finished it (vanilla)
 # when the world is saved, a timing artifact of the settle phase, the damage itself is compared through Health.
 FULL_NBT = os.environ.get("EXPL_FULL_NBT") == "1"
 if FULL_NBT:
@@ -479,10 +479,10 @@ def world_entity_dicts(world):
                     # on the other entity types. -0.0 is folded into 0.0 for the same reason.
                     d["Motion"] = [float("%.13g" % v) + 0.0 for v in d["Motion"]]
                 if d.get("id") == "minecraft:falling_block" and not FULL_NBT:
-                    # Pumpkin does not save BlockState/Time/DropItem/... of a falling block (entity NBT row), compare position and motion
+                    # Pepo does not save BlockState/Time/DropItem/... of a falling block (entity NBT row), compare position and motion
                     d = {k: v for k, v in d.items() if k in ("id", "Pos", "Motion")}
                 if d.get("Health") is not None and float(d["Health"]) <= 0.0 and "Item" not in d:
-                    # a killed mob: vanilla keeps the corpse for 20 ticks (death animation), Pumpkin removes it at once (the corpse is not
+                    # a killed mob: vanilla keeps the corpse for 20 ticks (death animation), Pepo removes it at once (the corpse is not
                     # compared; its loot is, like any other item)
                     dead_cells.add(cell_of(d["Pos"][0], d["Pos"][2]))
                     continue
@@ -512,7 +512,7 @@ def random_sequences(world):
     import gzip
     f = Path(world) / "data" / "minecraft" / "random_sequences.dat"
     if not f.exists():
-        return {"#defaults": (0, None, None)}     # vanilla writes the file only once a sequence was drawn from (Pumpkin writes a stub)
+        return {"#defaults": (0, None, None)}     # vanilla writes the file only once a sequence was drawn from (Pepo writes a stub)
     d = anvil.parse_nbt(gzip.decompress(f.read_bytes())).get("data", {})
     out = {k: tuple(v.get("source", [])) for k, v in (d.get("sequences") or {}).items()}
     out["#defaults"] = (d.get("salt"), d.get("include_world_seed"), d.get("include_sequence_id"))
@@ -565,10 +565,10 @@ def run_group(lab_, sel, fresh, show):
     show = int(os.environ.get("EXPL_SHOW", show))
     print(f"  {len(cells)} cells")
     vroot, vexpl = vanilla_run(cells, lab_, fresh)
-    proot, perr = pumpkin_run(cells, vroot, lab_)
+    proot, perr = pepo_run(cells, vroot, lab_)
     for l in perr.splitlines():
         if "command failed" in l:
-            print("    pumpkin:", l[:240])
+            print("    pepo:", l[:240])
     bounds = (max(ox for n, t, ox, oz, c in cells) + CELL, max(oz for n, t, ox, oz, c in cells) + CELL)
     vb, pb = world_blocks(vroot, bounds), world_blocks(proot, bounds)
     cellname = {(ox // CELL, oz // CELL): name for name, t, ox, oz, c in cells}
@@ -610,10 +610,10 @@ def run_group(lab_, sel, fresh, show):
                 shown += 1
                 a, b = ve_[k], pe_.get(k, [])
                 i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
-                print(f"   explosion {k}: first detail divergence at its line {i} (vanilla {len(a)} lines, pumpkin {len(b)} lines)")
-                print(f"     vanilla {a[i] if i < len(a) else None}\n     pumpkin {b[i] if i < len(b) else None}")
+                print(f"   explosion {k}: first detail divergence at its line {i} (vanilla {len(a)} lines, pepo {len(b)} lines)")
+                print(f"     vanilla {a[i] if i < len(a) else None}\n     pepo {b[i] if i < len(b) else None}")
     vt, pt = sorted(vt), sorted(pt)
-    print(f"  blocks: vanilla {len(vb)} pumpkin {len(pb)}; entities: vanilla {len(ve)} pumpkin {len(pe)}; explosions: vanilla {len(vt)} pumpkin {len(pt)}")
+    print(f"  blocks: vanilla {len(vb)} pepo {len(pb)}; entities: vanilla {len(ve)} pepo {len(pe)}; explosions: vanilla {len(vt)} pepo {len(pt)}")
     trace_bad = []
     cvt, cpt = Counter(l.rsplit(" random=", 1)[0] for l in vt), Counter(l.rsplit(" random=", 1)[0] for l in pt)
     for l in set(cvt) | set(cpt):
@@ -621,16 +621,16 @@ def run_group(lab_, sel, fresh, show):
             trace_bad.append((l, cvt[l], cpt[l]))
     vs, ps = random_sequences(vroot), random_sequences(proot)
     seq_bad = sorted(k for k in set(vs) | set(ps) if vs.get(k) != ps.get(k))
-    print(f"  random sequences: vanilla {len(vs) - 1} pumpkin {len(ps) - 1}, differing {len(seq_bad)}")
+    print(f"  random sequences: vanilla {len(vs) - 1} pepo {len(ps) - 1}, differing {len(seq_bad)}")
     for k in seq_bad[:8]:
-        print(f"   sequence {k}: vanilla {vs.get(k)} pumpkin {ps.get(k)}")
+        print(f"   sequence {k}: vanilla {vs.get(k)} pepo {ps.get(k)}")
     failing = set(bad) | set(ent_bad)
     ncell = len(cells)
     print(f"  cells mismatching: {len(failing)} of {ncell} (blocks {len(bad)}, entities {len(ent_bad)}); explosion trace lines differing: {len(trace_bad)}")
     for key in sorted(failing, key=lambda k: (k[1] if k else 0, k[0] if k else 0))[:show]:
         print(f"   cell {cellname.get(key)} {key}:")
         for k in sorted(bad.get(key, []), key=lambda k: (k[1], k[2], k[0]))[:int(os.environ.get("EXPL_NB", 6))]:
-            print(f"      block {k}: vanilla={vb.get(k)} pumpkin={pb.get(k)}")
+            print(f"      block {k}: vanilla={vb.get(k)} pepo={pb.get(k)}")
         print(f"      {len(bad.get(key, []))} block diffs")
         if os.environ.get("EXPL_ALLENT"):
             for lbl, lst in (("V", ve), ("P", pe)):
@@ -638,9 +638,9 @@ def run_group(lab_, sel, fresh, show):
                     if entity_cell(e) == key:
                         print(f"      all {lbl}: {e[:200]}")
         for e, a, b in ent_bad.get(key, [])[:int(os.environ.get("EXPL_NB", 4))]:
-            print(f"      entity vanilla x{a} pumpkin x{b}: {e[:260]}")
+            print(f"      entity vanilla x{a} pepo x{b}: {e[:260]}")
     for l, a, b in trace_bad[:5]:
-        print(f"   trace {l}: vanilla x{a} pumpkin x{b}")
+        print(f"   trace {l}: vanilla x{a} pepo x{b}")
     print("   cells with block diffs:", ",".join(sorted(cellname.get(k, str(k)) for k in bad)))
     failing_names = sorted(cellname.get(k, str(k)) for k in failing)
     # one result line per cell, `raise_l2.py` own-harness rows match them by name (own_harness_rows.json)

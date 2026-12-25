@@ -1,4 +1,4 @@
-"""Live L2 item/menu traces (vanilla vs Pumpkin, bot): foods (ITEM-03), furnace shift-clicks (MENU-04), use cooldowns
+"""Live L2 item/menu traces (vanilla vs Pepo, bot): foods (ITEM-03), furnace shift-clicks (MENU-04), use cooldowns
 (ITEM-02), container close/resync (MENU-10), potion variants (EFFX-06). Same scenario DSL as live_items.py
 (`tools/parity/live_lib.py`, METHODS.md "Writing a live scenario"); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`.
 Menu slots: furnace 0 input, 1 fuel, 2 output, 3-29 main, 30-38 hotbar; chest (3 rows) 0-26 chest, 27-53 main,
@@ -83,7 +83,7 @@ def item03_foods(S):
     S.record(bot, "Inventory", "foodLevel", "foodSaturationLevel", "foodExhaustionLevel", "active_effects")
     S.watch(bot, None, "food", "saturation", "effects", "held")
     S.watch(bot, None, *[f"slot.{36 + i}" for i in range(8)],
-            known="D60: KI live_l2_items: Pumpkin sends a multi-slot sync (extra trailing slot bytes) for the `item replace` stew slot")
+            known="D60: KI live_l2_items: Pepo sends a multi-slot sync (extra trailing slot bytes) for the `item replace` stew slot")
     S.watch(bot, None, **EV_SND, known="D1: KI live_l2_items: chorus fruit teleport position (random) differs; all eat/burp/drink sounds equal")
 
 
@@ -136,7 +136,7 @@ def item02_use_cooldowns(S):
     give(S, bot, "hotbar.1", 'goat_horn[instrument="minecraft:ponder_goat_horn"]')
     give(S, bot, "hotbar.2", "shield")
     give(S, bot, "hotbar.3", "chorus_fruit 3")
-    # ender pearls are left out: the pearl lands one tick earlier in Pumpkin (KNOWN_ISSUES live_l2_items)
+    # ender pearls are left out: the pearl lands one tick earlier in Pepo (KNOWN_ISSUES live_l2_items)
     hotbar(S, bot, 45, 1)
     use(S, bot, 47)
     use(S, bot, 52)                # horn cooldown running

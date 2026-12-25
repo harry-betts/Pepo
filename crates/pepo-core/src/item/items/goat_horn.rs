@@ -1,0 +1,86 @@
+use std::any::Any;
+
+use crate::entity::player::Player;
+use crate::item::{ItemBehaviour, ItemMetadata};
+use pepo_data::data_component_impl::{CustomDataImpl, InstrumentImpl};
+use pepo_data::game_event::GameEvent;
+use pepo_data::instrument::Instrument;
+use pepo_data::item::Item;
+use pepo_data::sound::SoundCategory;
+use pepo_data::statistic::StatisticCategory;
+use pepo_util::Hand;
+
+pub struct GoatHornItem;
+
+impl ItemMetadata for GoatHornItem {
+    fn ids() -> Box<[u16]> {
+        Box::new([Item::GOAT_HORN.id])
+    }
+}
+
+impl ItemBehaviour for GoatHornItem {
+    fn normal_use(&self, item: &Item, player: &Player) {
+        let (yaw, pitch) = player.rotation();
+        self.normal_use_with_hand(item, player, yaw, pitch, Hand::Right);
+    }
+
+    fn normal_use_with_hand(
+        &self,
+        item: &Item,
+        player: &Player,
+        _yaw: f32,
+        _pitch: f32,
+        hand: Hand,
+    ) {
+        let stack = player.inventory().get_stack_in_hand(hand);
+        let Some(instrument) = stack
+            .get_data_component::<InstrumentImpl>()
+            .and_then(|inst| Instrument::from_name(&inst.instrument))
+            .or_else(|| {
+                stack
+                    .get_data_component::<CustomDataImpl>()
+                    .and_then(|custom| {
+                        custom
+                            .data
+                            .get_string("instrument")
+                            .or_else(|| custom.data.get_string("Instrument"))
+                    })
+                    .and_then(Instrument::from_name)
+            })
+        else {
+            return;
+        };
+
+        let duration = instrument.use_duration_ticks() as i32;
+        let volume = instrument.range() / 16.0;
+        let world = player.world();
+        let pos = player.position();
+
+        player.living_entity.set_active_hand(hand, stack, duration);
+        // vanilla `InstrumentItem.play`: the sound excludes the player playing it
+        world.play_sound_raw_expect(
+            player,
+            instrument.sound() as u16,
+            SoundCategory::Records,
+            &pos,
+            volume,
+            1.0,
+        );
+        world.emit_game_event(GameEvent::InstrumentPlay.name(), pos);
+        player.increment_stat(StatisticCategory::Used, i32::from(item.id), 1);
+        // vanilla `addCooldown(stack, floor(useDuration * 20))` under the stack's cooldown group (the item id)
+        player.start_cooldown(item.registry_key.to_string(), duration);
+    }
+
+    fn get_use_duration(&self) -> i32 {
+        Instrument::PonderGoatHorn.use_duration_ticks() as i32
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+impl GoatHornItem {
+    pub const USE_DURATION: i32 = Instrument::PonderGoatHorn.use_duration_ticks() as i32;
+}

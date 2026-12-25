@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Pumpkin-written packet samples in an older version, checked with that version's vanilla decoder.
+"""Pepo-written packet samples in an older version, checked with that version's vanilla decoder.
 
   python3 tools/multiversion/samples.py <version>
 
-Runs the `pumpkin-parity clientbound` probe (the hand-built packets of the protocol_clientbound harness) with
+Runs the `pepo-parity clientbound` probe (the hand-built packets of the protocol_clientbound harness) with
 PARITY_MV_PROTOCOL set, names each packet by its id in that version's packet table and decodes it with
-`wire.py <version> check`. Build the probe first: tools/parity/cargo_locked.sh build --profile parity -p pumpkin-parity
+`wire.py <version> check`. Build the probe first: tools/parity/cargo_locked.sh build --profile parity -p pepo-parity
 """
 import gzip
 import json
@@ -20,7 +20,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import wire  # noqa: E402
 
-PROBE = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "parity" / "pumpkin-parity"
+PROBE = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "parity" / "pepo-parity"
 
 
 def varint(b):
@@ -54,7 +54,7 @@ def main():
     tmp.write_text("".join(f"{d} {s} {n} {p}\n" for d, s, n, _, p in rows))
     res = wire.run(version, "check", str(tmp), capture=True).splitlines()
     tally = Counter(r.split(" ")[0] for r in res)
-    print(f"{version}: {len(rows)} Pumpkin-written packets, {dict(tally)}; not sent to this version: {skipped}")
+    print(f"{version}: {len(rows)} Pepo-written packets, {dict(tally)}; not sent to this version: {skipped}")
     bad = 0
     for (d, s, n, label, _), r in zip(rows, res):
         # The probe's chunk samples carry opaque synthetic section bytes (framing only), so the per-section

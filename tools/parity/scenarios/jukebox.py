@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 def songs():
-    z = zipfile.ZipFile(Path(os.environ.get("PUMPKIN_MC_JAR", os.path.expanduser("~/.cache/pumpkin-mc/versions/26.4.1/26.4.1.jar"))))
+    z = zipfile.ZipFile(Path(os.environ.get("PEPO_MC_JAR", os.path.expanduser("~/.cache/pumpkin-mc/versions/26.4.1/26.4.1.jar"))))
     out = []
     for n in sorted(z.namelist()):
         if n.startswith("data/minecraft/jukebox_song/") and n.endswith(".json"):

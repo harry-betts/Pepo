@@ -1,4 +1,4 @@
-"""L3 evidence for the server lifecycle and persistence-cadence rows OPS-01 and PERS-07 (vanilla 26.3 dedicated server vs the real `pumpkin`
+"""L3 evidence for the server lifecycle and persistence-cadence rows OPS-01 and PERS-07 (vanilla 26.3 dedicated server vs the real `pepo`
 binary, headless, stdin console, offline mode, same seed, no player).
 
 Checks (one comparable value each, listed with its row):
@@ -8,7 +8,7 @@ Checks (one comparable value each, listed with its row):
            `lock_after_stop`        after `stop` the world opens again (restart reaches the ready line)
            `autosave_interval`      `level.dat` is rewritten by the periodic autosave: the 250-tick sprint step (counted from server
                                     boot) in which its mtime first changes, with no `save-all` involved (tolerance: the step index
-                                    must be equal, vanilla and Pumpkin both save at 6000 ticks)
+                                    must be equal, vanilla and Pepo both save at 6000 ticks)
            `save_all_files`         names of the files directly in the world folder after `save-all flush` (crash-safe write order:
                                     no leftover temporary `level.dat_new`)
   OPS-01   `crash_flushed_block`    a block placed before `save-all flush` survives a SIGKILL of the server and a restart
@@ -17,7 +17,7 @@ Checks (one comparable value each, listed with its row):
            `crash_gametime_monotonic` game time after the crash restart is not below the one stored by the flush
 
 Run: python3 tools/parity/parity.py l3_lifecycle   (about 6-8 minutes; vanilla results are cached by jar and harness source, --fresh reruns)
-Result: .local/parity/l3_lifecycle/{vanilla-<key>.json,pumpkin-last.json}
+Result: .local/parity/l3_lifecycle/{vanilla-<key>.json,pepo-last.json}
 """
 import json
 import os
@@ -44,7 +44,7 @@ def _boot(perf, kind, workdir):
         s = perf.Server("vanilla", workdir, seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2,
                         props={"sync-chunk-writes": "true"})
     else:
-        s = perf.Server("pumpkin", workdir, seed=SEED, vd=2, sd=2)
+        s = perf.Server("pepo", workdir, seed=SEED, vd=2, sd=2)
     s.ready(300)
     return s
 
@@ -132,7 +132,7 @@ def run_side(lab, perf, kind, base):
             out2, code2 = p2.communicate()[0], "timeout"
         locked_text = "already locked" in (out2 or "")
         r["lock_second_instance"] = {"log_says_locked": locked_text}
-        r["_second_exit_code"] = code2   # D152: vanilla exits 0 after the failed start, Pumpkin non-zero
+        r["_second_exit_code"] = code2   # D152: vanilla exits 0 after the failed start, Pepo non-zero
         time.sleep(1)
         r["lock_first_still_answers"] = _gametime(s) is not None
 
@@ -205,7 +205,7 @@ DOCUMENTED = {}
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l3_lifecycle"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -215,8 +215,8 @@ def run(lab, fresh, show):
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = run_side(lab, perf, "pumpkin", out / "pumpkin")
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    p = run_side(lab, perf, "pepo", out / "pepo")
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     bad = []
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     for k in keys:
@@ -225,9 +225,9 @@ def run(lab, fresh, show):
         if not same:
             bad.append(k)
         if not same or os.environ.get("L3LC_SHOW_ALL"):
-            print(f"  {'==' if same else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:300]}\n      pumpkin: {json.dumps(b, default=str)[:300]}")
+            print(f"  {'==' if same else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:300]}\n      pepo: {json.dumps(b, default=str)[:300]}")
     for k in ("_autosave_gametime", "_second_exit_code", "_failure"):
-        print(f"  info {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
+        print(f"  info {k}: vanilla={v.get(k)} pepo={p.get(k)}")
     for row, pre in ROWS.items():
         ks = [k for k in keys if k.startswith(pre)]
         print(f"[l3_lifecycle] {row}: {len([k for k in ks if k not in bad])} same, {len([k for k in ks if k in bad])} DIFF")

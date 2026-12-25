@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "noise_fill"
-AREA = "pumpkin-world ProtoChunk::step_to_noise (chunk noise router, interpolation, aquifer, ore veins)"
+AREA = "pepo-world ProtoChunk::step_to_noise (chunk noise router, interpolation, aquifer, ore veins)"
 ORACLE = "NoiseFillOracle"
 PROBE = "noise_fill"
 

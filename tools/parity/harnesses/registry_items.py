@@ -20,7 +20,7 @@ def cmp(a, b, path, out):
             if k not in a:
                 out.append(f"{path}/{k}: missing in vanilla")
             elif k not in b:
-                out.append(f"{path}/{k}: missing in pumpkin ({json.dumps(a[k])[:80]})")
+                out.append(f"{path}/{k}: missing in pepo ({json.dumps(a[k])[:80]})")
             else:
                 cmp(a[k], b[k], f"{path}/{k}", out)
     elif isinstance(a, list) and isinstance(b, list):

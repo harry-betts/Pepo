@@ -334,7 +334,7 @@ def d_dialog(S):
     S.cmd("dialog clear {bot:Dl}", tick=8)
     S.watch(bot, None, events=("show_dialog", "clear_dialog"),
             event_known=("show_dialog", "D60: NBT compound key order: vanilla HashMap order is String.hashCode-deterministic, "
-                         "Pumpkin's NbtCompound HashMap order is random per run (wire-equivalent)"))
+                         "Pepo's NbtCompound HashMap order is random per run (wire-equivalent)"))
 
 
 # ------------------------------------------------------------------------------------------------ world
@@ -355,7 +355,7 @@ def d_portal_light(S):
     LP = "if predicate {condition:\"minecraft:location_check\",predicate:{light:{light:{min:12}}}}"
     S.cmd(f"execute positioned %d %d %d run execute store success entity {U(ps[1])} AbsorptionAmount float 1 {LP}" % S.abs(5, 0, 7), tick=13)
     S.record(ps[1], "AbsorptionAmount", mode="final",
-             known="D58: vanilla's light engine runs on its own thread: nine ticks after the torch was placed vanilla's `light` predicate sometimes still reads the old level (round 5: vanilla 0, earlier runs 1); Pumpkin relights synchronously")
+             known="D58: vanilla's light engine runs on its own thread: nine ticks after the torch was placed vanilla's `light` predicate sometimes still reads the old level (round 5: vanilla 0, earlier runs 1); Pepo relights synchronously")
     S.cmd("setblock %d %d %d air" % S.abs(5, 0, 6), tick=16)
     store(S, ps[2], 20, LP, how="success", prefix="execute positioned %d %d %d run " % S.abs(5, 0, 7))
 

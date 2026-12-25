@@ -1,10 +1,10 @@
-"""Server-mode compatibility matrix (E2EX-08): the same short bot session on real vanilla 26.3 and the real `pumpkin`
+"""Server-mode compatibility matrix (E2EX-08): the same short bot session on real vanilla 26.3 and the real `pepo`
 binary for each server-configuration variant, comparing what the client observes.
 
 Variants (all offline mode, fixed seed, one session each per server):
-  compress_-1 / _0 / _64 / _256   vanilla `network-compression-threshold` = Pumpkin `[networking.java.compression]`
+  compress_-1 / _0 / _64 / _256   vanilla `network-compression-threshold` = Pepo `[networking.java.compression]`
                                   (-1 = `enabled = false`; otherwise `enabled = true`, `threshold = N`)
-  status_off                      vanilla `enable-status=false` = Pumpkin `[networking.java] enable_status = false`: the server-list ping
+  status_off                      vanilla `enable-status=false` = Pepo `[networking.java] enable_status = false`: the server-list ping
                                   must go unanswered on both (`status_ping` check).
 Skipped, never run (documented in the output): online-mode=true (needs Mojang session auth), BungeeCord / Velocity /
 HAProxy forwarding (needs a proxy in front), `prevent-proxy-connections` (needs online mode).
@@ -21,7 +21,7 @@ Observables per server (a check is the same on both or a MISMATCH):
   status_ping            handshake + status request answered with a JSON document (True) or not (False)
 
 Run: python3 tools/parity/parity.py e2e_modes     (about 3-4 minutes: 10 short server runs)
-Env: PUMPKIN_BIN (default target/parity/pumpkin), PARITY_XMX, E2E_MODES_ONLY=<variant,...>
+Env: PEPO_BIN (default target/parity/pepo), PARITY_XMX, E2E_MODES_ONLY=<variant,...>
 Result: .local/parity/e2e_modes/last.json
 """
 import json
@@ -42,7 +42,7 @@ from client import Bot  # noqa: E402
 from proto import PROTOCOL, SB, CB_NAME, W, Buf, Framer, offline_uuid  # noqa: E402
 
 NAME = "e2e_modes"
-AREA = "server modes: compression thresholds, enable-status (vanilla vs Pumpkin, one bot session each)"
+AREA = "server modes: compression thresholds, enable-status (vanilla vs Pepo, one bot session each)"
 
 SEED = 12345
 USER = "ModeBot"
@@ -58,11 +58,11 @@ VARIANTS = [
     ("status_off", {"threshold": 256, "enable_status": False}),
 ]
 # L3: login-phase variants (no play session): what the server answers to a login start (`hello_probe`). `online_hello` = online-mode=true
-# (vanilla) / `online_mode = true` + `encryption = true` (Pumpkin): the encryption request must carry the same fields; `encryption_offline` =
-# offline mode, Pumpkin with its default `encryption = true` (vanilla sends no encryption request offline).
+# (vanilla) / `online_mode = true` + `encryption = true` (Pepo): the encryption request must carry the same fields; `encryption_offline` =
+# offline mode, Pepo with its default `encryption = true` (vanilla sends no encryption request offline).
 HELLO_VARIANTS = [
     ("online_hello", {"threshold": 256, "online": True}),
-    ("encryption_offline", {"threshold": 256, "pumpkin_encryption": True}),
+    ("encryption_offline", {"threshold": 256, "pepo_encryption": True}),
 ]
 # Only variants that need a Mojang session or a proxy stay unrun. The 26.3 client sees nothing of the proxy modes (D187); online mode
 # is covered up to the encryption request by `online_hello`.
@@ -165,9 +165,9 @@ def start(perf, lab, e2e_import, kind, var):
             edits.append(("networking.java", "enable_status", "false"))
         if var.get("online"):
             edits += [("networking.java", "online_mode", "true"), ("networking.java", "encryption", "true")]
-        elif var.get("pumpkin_encryption"):
+        elif var.get("pepo_encryption"):
             edits.append(("networking.java", "encryption", "true"))
-        s = e2e_import.launch_pumpkin(perf, lab, base, edits=edits, vd=4, sd=3)
+        s = e2e_import.launch_pepo(perf, lab, base, edits=edits, vd=4, sd=3)
     s.ready(timeout=240)
     return s
 
@@ -291,7 +291,7 @@ def run_variant(perf, lab, e2e_import, kind, var):
 def run(lab, fresh=False, show=8):
     import perf
     import e2e_import
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     only = {x.strip() for x in os.environ.get("E2E_MODES_ONLY", "").split(",") if x.strip()}
     out = lab.LOCAL / "e2e_modes"
     out.mkdir(parents=True, exist_ok=True)
@@ -301,7 +301,7 @@ def run(lab, fresh=False, show=8):
         if only and name not in only:
             continue
         res = {}
-        for kind in ("vanilla", "pumpkin"):
+        for kind in ("vanilla", "pepo"):
             t0 = time.time()
             try:
                 res[kind], _ = run_variant(perf, lab, e2e_import, kind, var)
@@ -309,11 +309,11 @@ def run(lab, fresh=False, show=8):
                 res[kind] = {"_failure": f"{type(e).__name__}: {str(e)[:300]}"}
             print(f"[e2e_modes] {name} {kind} done in {time.time() - t0:.0f}s", flush=True)
         results[name] = res
-        v, p = res["vanilla"], res["pumpkin"]
+        v, p = res["vanilla"], res["pepo"]
         if "_failure" in v or "_failure" in p:
             cases += 1
             mism += 1
-            print(f"  {name}: FAILURE vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+            print(f"  {name}: FAILURE vanilla={v.get('_failure')} pepo={p.get('_failure')}")
             continue
         for k in CHECKS:
             a, b = v.get(k), p.get(k)
@@ -324,12 +324,12 @@ def run(lab, fresh=False, show=8):
                 mism += 1
                 verdict = "DIFF"
                 if k == "play_packets" and a is not None and b is not None:
-                    verdict = f"DIFF only vanilla: {sorted(set(a) - set(b))}; only pumpkin: {sorted(set(b) - set(a))}"
-                    print(f"    counts vanilla={v.get('_play_counts')}\n    counts pumpkin={p.get('_play_counts')}\n    block_entity_data pumpkin={p.get('_bed_samples')} vanilla={v.get('_bed_samples')}")
+                    verdict = f"DIFF only vanilla: {sorted(set(a) - set(b))}; only pepo: {sorted(set(b) - set(a))}"
+                    print(f"    counts vanilla={v.get('_play_counts')}\n    counts pepo={p.get('_play_counts')}\n    block_entity_data pepo={p.get('_bed_samples')} vanilla={v.get('_bed_samples')}")
             shown = lambda x: x if k != "play_packets" else f"{len(x or [])} names"  # noqa: E731
-            print(f"  {name:13} {k:22} vanilla={str(shown(a)):12} pumpkin={str(shown(b)):12} {verdict[:300]}")
+            print(f"  {name:13} {k:22} vanilla={str(shown(a)):12} pepo={str(shown(b)):12} {verdict[:300]}")
         if v.get("join_error") or p.get("join_error"):
-            print(f"  {name}: join errors vanilla={v.get('join_error')} pumpkin={p.get('join_error')}")
+            print(f"  {name}: join errors vanilla={v.get('join_error')} pepo={p.get('join_error')}")
     for n, why in SKIPPED:
         print(f"[e2e_modes] SKIPPED {n}: {why}")
     (out / "last.json").write_text(json.dumps({"results": results, "skipped": dict(SKIPPED)}, indent=1, default=str))

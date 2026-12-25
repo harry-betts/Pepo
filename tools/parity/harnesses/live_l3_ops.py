@@ -1,4 +1,4 @@
-"""Live L3 traces for CMD-05 (command chains, `/reload`) (vanilla 26.3 server vs Pumpkin, bots).
+"""Live L3 traces for CMD-05 (command chains, `/reload`) (vanilla 26.3 server vs Pepo, bots).
 
 `cmd05_chain_limit`: the `max_command_sequence_length` game rule on plain `/execute` chains (no function involved): a fork over N tagged
 armor stands and a chain of nested `execute run` with the limit at its default, at 20, 8 and 3; each run's effect is read back as a score.
@@ -58,7 +58,7 @@ def cmd05_reload_packets(S):
     S.at(4, lambda T: T.bot(bot).send("chat_command", C.W().string("reload").bytes()))
     S.watch(bot, None, events=("system_chat", "commands", "update_tags", "update_recipes", "update_advancements", "recipe_book_add", "recipe_book_remove"),
             event_shift=3,
-            event_known=("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators"))
+            event_known=("commands.op.success", "D113: Pepo always relays console feedback (here the `/op` of the bot) to operators"))
 
 
 SCENARIOS = [

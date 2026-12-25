@@ -24,7 +24,7 @@ import structure_starts as ss  # noqa: E402
 import worldgen_features as wf  # noqa: E402
 
 NAME = "stru06_mineshaft"
-AREA = "STRU-06 mineshaft blocks, spawners and chest minecarts over whole start boxes (vanilla vs Pumpkin)"
+AREA = "STRU-06 mineshaft blocks, spawners and chest minecarts over whole start boxes (vanilla vs Pepo)"
 
 MATERIALS = {"rail", "cobweb", "oak_planks", "dark_oak_planks", "oak_fence", "dark_oak_fence", "oak_log", "dark_oak_log",
              "iron_chain", "spawner", "wall_torch", "cave_air"}
@@ -40,7 +40,7 @@ def _boxes(rect_case):
     key = lab.sha(seed, dim, cs, lab.file_sha(lab.PARITY / "oracle" / "StructuresOracle.java"))[:12]
     work = lab.LOCAL / "worlds" / f"vstruct-{seed}-{dim}-{key}"
     v = ss.parse((work / "starts.out").read_text())
-    p = ss.parse((work / "pumpkin.out").read_text())
+    p = ss.parse((work / "pepo.out").read_text())
     out, bad = [], 0
     for c in cs:
         a = sorted(l for l in v.get(c, []) if l.startswith("mineshaft"))
@@ -115,7 +115,7 @@ def run(lab_, fresh=False, show=8):
     seen = collections.Counter()
     for seed, cs in plan:
         vout, vworld = wf.vanilla_dump(seed, "overworld", cs, "StructureContentsOracle")    # blocks + contents
-        pout = wf.pumpkin_dump(vworld, seed, "overworld", cs)
+        pout = wf.pepo_dump(vworld, seed, "overworld", cs)
         vtext, ptext = vout.read_text(), pout.read_text()
         vch, _ = _parse(vout)
         pch, _ = _parse(pout)
@@ -123,7 +123,7 @@ def run(lab_, fresh=False, show=8):
         for line in va:
             f = line.split()
             seen[("cave spider " if "mob=minecraft:cave_spider" in line else "") + (f[6])] += 1
-        print(f"  seed={seed}: {len(cs)} isolated chunks; vanilla contents {len(va)}, pumpkin {len(pa)}")
+        print(f"  seed={seed}: {len(cs)} isolated chunks; vanilla contents {len(va)}, pepo {len(pa)}")
         for cx, cz in cs:
             total += 1
             pairs = collections.Counter()
@@ -159,7 +159,7 @@ def run(lab_, fresh=False, show=8):
                 for l in sorted(set(a) - set(b))[:show]:
                     print(f"        vanilla only: {l}")
                 for l in sorted(set(b) - set(a))[:show]:
-                    print(f"        pumpkin only: {l}")
+                    print(f"        pepo only: {l}")
     print("NOTE vanilla sample holds: " + ", ".join(f"{k}={v}" for k, v in sorted(seen.items())))
     print("  mineshaft_blocks: " + ("ok" if total and not blocks_bad else f"{blocks_bad} mismatch(es)") + f" ({total} chunks)")
     print("  mineshaft_contents: " + ("ok" if total and not contents_bad else f"{contents_bad} mismatch(es)") + f" ({total} chunks)")

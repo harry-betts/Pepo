@@ -1,4 +1,4 @@
-"""Live L3 enchantment traces (vanilla 26.3 server vs Pumpkin, bots): the protection family with slot stacking and the
+"""Live L3 enchantment traces (vanilla 26.3 server vs Pepo, bots): the protection family with slot stacking and the
 protection cap (ENCH-01), respiration / aqua affinity / depth strider / swift sneak / soul speed attribute effects (ENCH-01),
 curse edge cases (ENCH-05) and the generic effect kinds (ENCH-10). Scenario DSL as `live_l3_items.py`
 (`tools/parity/live_lib.py`); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP_EVENTS=<name,...>`."""
@@ -329,7 +329,7 @@ def ench02_mace_smash(S):
         S.record(z, "Health", "Motion", tol=1e-4)
         S.watch(b, None, "slot.36", mode="tick", events=("set_entity_motion", "explosion", "sound", "damage_event", "level_event"),
                 event_ignore=("pitch", "seed", "pos"), event_self=True,
-                event_known=('"event": 2001', "D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
+                event_known=('"event": 2001', "D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pepo's chunk broadcast reaches the whole view distance (performance/view distance deviation)"))
         S.record(b, "Inventory", mode="final")
 
 
@@ -381,7 +381,7 @@ def ench04_bow_crossbow_shots(S):
         else:
             # Power III is drawn for 18 ticks: at 19 the hit is 4.0 * 2.78 = 11.1 points before `ceil`, and the shot inaccuracy
             # (speed +-1.7 %) takes it below 11.0 in about one run of ten on either server (11 instead of 12 damage: vanilla 89 HP
-            # against Pumpkin's 88 in one cycle). At 18 ticks it is 10.35 (10.17..10.53): always 11.
+            # against Pepo's 88 in one cycle). At 18 ticks it is 10.35 (10.17..10.53): always 11.
             draw = 18 if "power" in item else 19
             S.at(4 + draw, lambda T, b=b: T.bot(b).release_use())
         zs = []
@@ -454,8 +454,8 @@ def ench04_riptide(S):
         # different phase on the two servers and is not part of this row
         S.watch(b, None, "slot.36", "meta.#8", "meta.#6", mode="tick", events=("set_entity_motion", "sound", "sound_entity", "entity_event", "animate"),
                 event_ignore=("pitch", "seed", "pos"), event_self=True,
-                event_known=(('"event": 2001', "D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk broadcast reaches the whole view distance (performance/view distance deviation)"),
-                             ("item.trident.hit_ground", "D46: the landing sound of a neighbouring bot's thrown trident: Pumpkin's chunk broadcast reaches further than vanilla's 16 block sound range"),
+                event_known=(('"event": 2001', "D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pepo's chunk broadcast reaches the whole view distance (performance/view distance deviation)"),
+                             ("item.trident.hit_ground", "D46: the landing sound of a neighbouring bot's thrown trident: Pepo's chunk broadcast reaches further than vanilla's 16 block sound range"),
                              ("entity.player.swim", "D2: the server does not simulate the player's spin attack movement through the water, vanilla's swim sounds follow its server side velocity")))
         S.record(b, "Inventory", mode="final")
 
@@ -476,7 +476,7 @@ def ench09_enchant_loot_chests(S):
         b = S.bot(f"Ec{i}", x + 0.5, 0, 0.5)
         S.at(3, lambda T, b=b, x=x: (lambda X, Y, Z: (T.bot(b).look_at(X + 0.5, Y + 0.5, Z + 0.5), T.bot(b).use_item_on(X, Y, Z, 2)))(*S.abs(x, 0, 3)))
         S.at(10, lambda T, b=b: T.bot(b).close_container())
-        # D60: the entries of an enchantment map are written in vanilla's hash order, Pumpkin's order differs (the same enchantments)
+        # D60: the entries of an enchantment map are written in vanilla's hash order, Pepo's order differs (the same enchantments)
         S.watch(b, None, events=("open_screen", "container_set_content", "container_close"), event_ignore=("state",),
                 event_known=("container_set_content", "D60: enchantment map entry order of stacks with several enchantments (wire-equivalent encoding)") if t == "ancient_city" else None)
         S.record(b, "Inventory", mode="final")
@@ -710,8 +710,8 @@ def ench03_plain_bite_rate(S):
     _bite_pond(S, "fishing_rod", "Fr")
 
 
-LURE_BITES = (3, 16)     # of 4 lure V bobbers in 295 ticks (2026-12-14 run: vanilla 7, Pumpkin 9; about 8 expected)
-PLAIN_BITES = (0, 5)     # of 4 plain bobbers (2026-12-14 run: vanilla 3, Pumpkin 2)
+LURE_BITES = (3, 16)     # of 4 lure V bobbers in 295 ticks (2026-12-14 run: vanilla 7, Pepo 9; about 8 expected)
+PLAIN_BITES = (0, 5)     # of 4 plain bobbers (2026-12-14 run: vanilla 3, Pepo 2)
 
 
 def _bites(SD, s):
@@ -731,12 +731,12 @@ def check_traces(group, V, P):
         lo, hi = LURE_BITES if "lure" in s.name else PLAIN_BITES
         v, p = _bites(V, s), _bites(P, s)
         seen[s.name] = (v, p)
-        print(f"    {s.name}: bites in 295 ticks vanilla {v} / pumpkin {p} (envelope {lo}..{hi})")
-        for side, n in (("vanilla", v), ("pumpkin", p)):
+        print(f"    {s.name}: bites in 295 ticks vanilla {v} / pepo {p} (envelope {lo}..{hi})")
+        for side, n in (("vanilla", v), ("pepo", p)):
             if not lo <= n <= hi:
                 out.append(f"{s.name}: {side} {n} bites, outside {lo}..{hi}")
     if len(seen) == 2:
-        for i, side in enumerate(("vanilla", "pumpkin")):
+        for i, side in enumerate(("vanilla", "pepo")):
             if seen["ench03_lure_bite_rate"][i] < seen["ench03_plain_bite_rate"][i]:
                 out.append(f"ench03_lure_bite_rate: {side} lure V {seen['ench03_lure_bite_rate'][i]} bites is fewer than plain {seen['ench03_plain_bite_rate'][i]}")
     return out
@@ -744,7 +744,7 @@ def check_traces(group, V, P):
 
 def probe_b16_bucket_water_spread(S):
     """PROBE B16: a water bucket placed at tick 4 (the scoop at tick 7 does not hit the source: the water spreads), the cells around
-    watched per tick: vanilla's first ring appears one tick before Pumpkin's (the `setblock` source of `probe_b16_setblock_water_spread` is exact)."""
+    watched per tick: vanilla's first ring appears one tick before Pepo's (the `setblock` source of `probe_b16_setblock_water_spread` is exact)."""
     S.rules(**RULES)
     floor(S)
     bot = S.bot("Ib", 0.5, 0, 0.5, yaw=0)
@@ -755,7 +755,7 @@ def probe_b16_bucket_water_spread(S):
     S.at(6, lambda T: T.bot(bot).look_at(X + 0.5, Y + 1.2, Z + 0.5))
     S.at(7, lambda T: T.bot(bot).use_item())
     S.watch(bot, None, *[S.blk(x, 0, 3) for x in range(-4, 3)], *[S.blk(x, 0, 2) for x in range(-2, 2)],
-            known="B16: the first spread of a bucket-placed water source is one tick later on Pumpkin than on vanilla (a `setblock` source is exact)")
+            known="B16: the first spread of a bucket-placed water source is one tick later on Pepo than on vanilla (a `setblock` source is exact)")
 
 
 def probe_b16_setblock_water_spread(S):

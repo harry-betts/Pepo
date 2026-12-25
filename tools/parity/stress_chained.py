@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Stress for the `block updates chained beyond N` give-up of `world::neighbor_updater` (D-open since the 26.3 -> 26.4
-world loads): builds big redstone / fluid / leaf / falling-block / observer structures with commands in a Pumpkin world, runs it,
+world loads): builds big redstone / fluid / leaf / falling-block / observer structures with commands in a Pepo world, runs it,
 stops, boots the saved world again (twice) and greps the server output for the message.
 
 Usage: python3 tools/parity/stress_chained.py [--keep] [--world SRC_WORLD_DIR ...]
   --world: boot the given (old-format) pump / anvil saves as they are (a copy) and grep, instead of building a stress world.
-Environment: PARITY_PROBE_BIN (the pumpkin-parity binary), CARGO_TARGET_DIR.
+Environment: PARITY_PROBE_BIN (the pepo-parity binary), CARGO_TARGET_DIR.
 Prints one line per boot: boot name, chained-update lines, the lines themselves (first 3)."""
 import argparse
 import os
@@ -24,7 +24,7 @@ WORK = lab.LOCAL / "worlds"
 
 
 def fresh_driver(root, seed_world, reuse):
-    return L.PumpkinDriver(root, seed_world, lab.probe_binary(), reuse=reuse)
+    return L.PepoDriver(root, seed_world, lab.probe_binary(), reuse=reuse)
 
 
 def build(d):
@@ -97,7 +97,7 @@ def main():
             root = WORK / f"stress-old-{src.name}"
             shutil.rmtree(root, ignore_errors=True)
             shutil.copytree(src, root)
-            d = L.PumpkinDriver(root, seed_root or src, lab.probe_binary(), reuse=True)
+            d = L.PepoDriver(root, seed_root or src, lab.probe_binary(), reuse=True)
             d.step(400)
             d.close()
             total += report(f"old world {src.name}", root.parent / (root.name + ".stderr"))

@@ -1,4 +1,4 @@
-"""Live L3 row scenarios, weather / biome / farming / Nether family (vanilla 26.3 server vs Pumpkin): BIOM-01, 03, 04, 05, 06, 07, 08 and
+"""Live L3 row scenarios, weather / biome / farming / Nether family (vanilla 26.3 server vs Pepo): BIOM-01, 03, 04, 05, 06, 07, 08 and
 DIMN-04. Written code-only (2026-12-07, never run): expect harness tuning on the first run. Random outcomes are envelopes."""
 import sys
 from pathlib import Path
@@ -179,7 +179,7 @@ def biom06_fire_rain_lava_tnt(S):
     S.block(0, -1, 5, "lava")
     S.fill(1, 0, 4, 2, 1, 6, "oak_planks")
     # checked at tick 1200: within 300 ticks no plank had burnt away in roughly one run in five (the lava's random tick lights
-    # a fire, each fire tick then burns a plank with 20 in 300; a Pumpkin run kept all twelve)
+    # a fire, each fire tick then burns a plank with 20 in 300; a Pepo run kept all twelve)
     env(S, 1200, "fill ~1 ~ ~4 ~2 ~1 ~6 barrier replace oak_planks", 0, 11, "l")
     env(S, 1202, "execute positioned ~1 ~ ~5 if entity @e[type=item,distance=..5]", 0, 0, "d")
     S.fill(10, 4, 2, 16, 4, 8, "glass")

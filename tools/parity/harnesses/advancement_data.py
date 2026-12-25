@@ -1,4 +1,4 @@
-"""Compare Pumpkin's shipped vanilla advancement resources to the 26.3 jar byte-for-byte."""
+"""Compare Pepo's shipped vanilla advancement resources to the 26.3 jar byte-for-byte."""
 from pathlib import Path
 import zipfile
 
@@ -17,22 +17,22 @@ def run(lab, fresh=False, show=8):
                 vanilla[name] = jar.read(name)
 
     directory = root / "data/minecraft/advancement"
-    pumpkin = {
+    pepo = {
         PREFIX + path.relative_to(directory).as_posix(): path.read_bytes()
         for path in directory.rglob("*.json")
     }
     mismatches = 0
     shown = 0
-    for name in sorted(vanilla.keys() | pumpkin.keys()):
-        if vanilla.get(name) != pumpkin.get(name):
+    for name in sorted(vanilla.keys() | pepo.keys()):
+        if vanilla.get(name) != pepo.get(name):
             mismatches += 1
             if shown < show:
                 if name not in vanilla:
-                    reason = "extra in Pumpkin"
-                elif name not in pumpkin:
-                    reason = "missing in Pumpkin"
+                    reason = "extra in Pepo"
+                elif name not in pepo:
+                    reason = "missing in Pepo"
                 else:
                     reason = "bytes differ"
                 print(f"  {name}: {reason}")
                 shown += 1
-    return {"cases": len(vanilla.keys() | pumpkin.keys()), "mismatches": mismatches}
+    return {"cases": len(vanilla.keys() | pepo.keys()), "mismatches": mismatches}

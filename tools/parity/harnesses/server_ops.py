@@ -1,5 +1,5 @@
 """Server operations smoke/exact corpus: the same script against a real vanilla 26.3 dedicated server and a real
-`pumpkin` binary (both headless, stdin console, offline mode, same seed), without a player.
+`pepo` binary (both headless, stdin console, offline mode, same seed), without a player.
 
 Probes (one check = one comparable value, normalised; every check is listed with its row in CHECKS below):
   * status (server list ping, modern): handshake -> status JSON (version, players, description), ping/pong echo;
@@ -13,10 +13,10 @@ Probes (one check = one comparable value, normalised; every check is listed with
     `level.dat` top-level key set.
 
 Run: `python3 tools/parity/parity.py server_ops` (env `SOPS_ONLY=<prefix,..>` limits the printed checks,
-`SOPS_SHOW_ALL=1` prints every check with both values). Pumpkin binary: `PUMPKIN_BIN` (default
-`target/parity/pumpkin`, build with `tools/parity/cargo_locked.sh build --profile parity -p pumpkin`).
+`SOPS_SHOW_ALL=1` prints every check with both values). Pepo binary: `PEPO_BIN` (default
+`target/parity/pepo`, build with `tools/parity/cargo_locked.sh build --profile parity -p pepo`).
 Vanilla results are cached by (jar, harness source); `--fresh` reruns vanilla.
-Clean console lines: vanilla `[hh:mm:ss] [Server thread/INFO]: text`, Pumpkin `[..] text` -> `text`.
+Clean console lines: vanilla `[hh:mm:ss] [Server thread/INFO]: text`, Pepo `[..] text` -> `text`.
 """
 import base64
 import gzip
@@ -254,7 +254,7 @@ def clean(line):
     m = re.match(r"^\[\d\d:\d\d:\d\d\] \[[^\]]*\]: (.*)$", line)     # vanilla
     if m:
         return m.group(1)
-    m = re.match(r"^\[?[0-9T:\-.+Z ]+\]?\s*\[?(INFO|WARN|ERROR|DEBUG)\]?\s*(?:[\w:]+:\s)?(.*)$", line)   # pumpkin
+    m = re.match(r"^\[?[0-9T:\-.+Z ]+\]?\s*\[?(INFO|WARN|ERROR|DEBUG)\]?\s*(?:[\w:]+:\s)?(.*)$", line)   # pepo
     if m:
         return m.group(2)
     return line.strip()
@@ -402,7 +402,7 @@ def restart_script():
         ("re_entity_late", "execute if entity @e[type=minecraft:armor_stand,tag=keep]"),
         ("re_entity_data", "data get entity @e[type=minecraft:armor_stand,tag=keep,limit=1] CustomName"),
         # BLOCK-04j: ticks are not frozen after a restart; wait for the saved fluid / falling-block ticks to run. Wall-clock
-        # wait: 5 s was too short once on a loaded machine (Pumpkin's east cell was still dry, the west / south / north cells
+        # wait: 5 s was too short once on a loaded machine (Pepo's east cell was still dry, the west / south / north cells
         # read a moment later were wet).
         ("re_ticks_wait", "sleep:15"),
         ("re_ticks_water_source", "execute if block 8 100 8 minecraft:water"),
@@ -538,7 +538,7 @@ def run_side(lab, kind, workdir, protocol=None):
         for name, cmd in console_script():
             res[name] = console(srv, cmd)
         for f in ("ops.json", "whitelist.json", "banned-players.json", "banned-ips.json"):
-            # Pumpkin keeps these files in `data/` (DEVIATIONS "server ops files"); the content is compared.
+            # Pepo keeps these files in `data/` (DEVIATIONS "server ops files"); the content is compared.
             path = srv.dir / f if kind == "vanilla" else srv.dir / "data" / f
             res["file_" + f] = norm_json_file(path, f)
         # stop + restart
@@ -566,7 +566,7 @@ def run_side(lab, kind, workdir, protocol=None):
 def _start(perf, kind, workdir, game_port, query_port, msmp_port, props):
     if kind == "vanilla":
         return perf.Server("vanilla", workdir, seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *NO_MOJANG_API], port=game_port, props=props)
-    srv = _PumpkinOps(workdir, game_port, query_port, msmp_port)
+    srv = _PepoOps(workdir, game_port, query_port, msmp_port)
     return srv
 
 
@@ -584,8 +584,8 @@ def _restart(perf, kind, old):
     return srv
 
 
-class _PumpkinOps:
-    """perf.Server('pumpkin') with the ops settings (query, MSMP, MOTD, max players) patched into pumpkin.toml."""
+class _PepoOps:
+    """perf.Server('pepo') with the ops settings (query, MSMP, MOTD, max players) patched into pepo.toml."""
 
     def __new__(cls, workdir, game_port, query_port, msmp_port):
         import perf
@@ -593,7 +593,7 @@ class _PumpkinOps:
 
         def patch(self, seed, vd, sd, gamemode):
             orig(self, seed, vd, sd, gamemode)
-            path = self.dir / "pumpkin.toml"
+            path = self.dir / "pepo.toml"
             want = {("networking.java", "motd"): json.dumps(MOTD), ("networking.java", "max_players"): str(MAX_PLAYERS),
                     ("networking.query", "enabled"): "true", ("networking.query", "address"): f'"127.0.0.1:{query_port}"',
                     ("networking.management", "enabled"): "true", ("networking.management", "address"): f'"127.0.0.1:{msmp_port}"',
@@ -610,12 +610,12 @@ class _PumpkinOps:
                     seen.add((sec, k.group(1)))
                 out.append(line)
             if seen != set(want):
-                raise SystemExit(f"pumpkin.toml keys not found: {set(want) - seen}")
+                raise SystemExit(f"pepo.toml keys not found: {set(want) - seen}")
             path.write_text("\n".join(out) + "\n")
 
         perf.Server._patch_config = patch
         try:
-            return perf.Server("pumpkin", workdir, seed=SEED, port=game_port)
+            return perf.Server("pepo", workdir, seed=SEED, port=game_port)
         finally:
             perf.Server._patch_config = orig
 
@@ -637,7 +637,7 @@ def console(srv, cmd, settle=0.6):
             if not lines and time.time() - last > 2.5:
                 break
             continue
-        c = clean(line).removeprefix("System chat: ").rstrip()   # Pumpkin's logger trims trailing blanks
+        c = clean(line).removeprefix("System chat: ").rstrip()   # Pepo's logger trims trailing blanks
         if not c or IGNORE.search(c):
             continue
         lines.append(c)
@@ -647,7 +647,7 @@ def console(srv, cmd, settle=0.6):
 
 IGNORE = re.compile(r"Can't keep up|^Saving \d+ chunks \(collected|Management connection (closed|opened)|RPC Connection|Saving chunks|ThreadedAnvilChunkStorage|Saving the game \(this may take|^>|"
                     r"GS4 status listener|Query running on|Query Listener|Preparing spawn|Time elapsed|Loading|took \d|^\s*$|autosave|\[parity|Serialization errors|"
-                    # Pumpkin's start-up lines: they reach the console after `ready` on a loaded machine and landed in the first command's feedback
+                    # Pepo's start-up lines: they reach the console after `ready` on a loaded machine and landed in the first command's feedback
                     r"^Server is now running\. Connect using port|^The input is not a TTY|^Management server is listening on")
 
 
@@ -686,19 +686,19 @@ def normalise(name, v):
 # Checks whose difference is understood and recorded (DEVIATIONS.md / KNOWN_ISSUES.md "server ops"). They are
 # counted and printed as documented differences, never silently passed.
 NAME_CASE = ("D26: vanilla offline-mode name resolution lowercases the name before the (failing) profile lookup and "
-             "keys the offline UUID on it; Pumpkin keeps the typed case (the UUID the player logs in with)")
+             "keys the offline UUID on it; Pepo keeps the typed case (the UUID the player logs in with)")
 DOCUMENTED = {
     "cmd_ticks_clear": "D3: terrain at the fixed test spot differs between the two worldgens (46 vs 21 blocks cleared); not a command difference",
     "cmd_ticks_sand_column_clear": "D3: same: terrain at the test spot differs (7 vs 3 blocks)",
     "cmd_save_on": "D133: vanilla logs an authlib connection error line right after; log noise",
     "cmd_save_off_again": "D133: vanilla's asynchronous authlib connection error (an earlier name lookup) lands in this command's console capture; log noise (the answer line is identical)",
-    "re_difficulty": "D133: Pumpkin prints startup log lines before the answer after a restart; log noise",
+    "re_difficulty": "D133: Pepo prints startup log lines before the answer after a restart; log noise",
     **{k: NAME_CASE for k in ("cmd_ban", "cmd_ban_noreason", "cmd_banlist", "cmd_banlist_players", "cmd_deop", "cmd_op",
                               "cmd_op2", "cmd_pardon", "cmd_whitelist_add", "cmd_whitelist_add2", "cmd_whitelist_list",
                               "cmd_whitelist_remove", "re_banlist", "re_whitelist_list", "file_ops.json",
                               "file_whitelist.json", "file_banned-players.json")},
-    "cmd_setworldspawn": "D133: console text of keys renamed by lang/deprecated.json (Pumpkin renders the old text)",
-    "level_dat_keys": "D133: Pumpkin writes the pre-26.x level.dat layout (Border*/Spawn*/Difficulty keys); round trip works",
+    "cmd_setworldspawn": "D133: console text of keys renamed by lang/deprecated.json (Pepo renders the old text)",
+    "level_dat_keys": "D133: Pepo writes the pre-26.x level.dat layout (Border*/Spawn*/Difficulty keys); round trip works",
     "status_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
     "status_old_protocol_version": "D28: native multi-version (MULTIVERSION.md): the status version name is the supported range (\"1.21.11-26.3\"), the protocol echoes the client's; vanilla names one version",
 }
@@ -716,10 +716,10 @@ def run(lab, fresh, show):
         v, protocol = run_side(lab, "vanilla", out / "vanilla", None)
         cache.write_text(json.dumps(v, indent=1, sort_keys=True))
     import perf
-    binp = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
-    perf.PUMPKIN_BIN = binp
-    p, _ = run_side(lab, "pumpkin", out / "pumpkin", protocol)
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
+    binp = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
+    perf.PEPO_BIN = binp
+    p, _ = run_side(lab, "pepo", out / "pepo", protocol)
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     only = [x for x in os.environ.get("SOPS_ONLY", "").split(",") if x]
     bad, documented = [], []
@@ -729,7 +729,7 @@ def run(lab, fresh, show):
             (documented if k in DOCUMENTED else bad).append(k)
         if os.environ.get("SOPS_SHOW_ALL") or (a != b and (not only or any(k.startswith(o) for o in only))):
             mark = "==" if a == b else ("~=" if k in DOCUMENTED else "!=")
-            print(f"  {mark} {k}\n      vanilla: {json.dumps(a)[:400]}\n      pumpkin: {json.dumps(b)[:400]}")
+            print(f"  {mark} {k}\n      vanilla: {json.dumps(a)[:400]}\n      pepo: {json.dumps(b)[:400]}")
     same = len(keys) - len(bad) - len(documented)
     print(f"[server_ops] {same}/{len(keys)} checks identical, {len(documented)} documented differences "
           f"({', '.join(documented)}), {len(bad)} undocumented: {', '.join(bad)}")

@@ -1,22 +1,22 @@
-"""World export harness (E2EX-06, export direction): the mirror of `e2e_import`. The real `pumpkin` binary generates a world
+"""World export harness (E2EX-06, export direction): the mirror of `e2e_import`. The real `pepo` binary generates a world
 (seed 12345, force-loaded 9x9 chunks around the origin, `[world.chunk] type = "anvil"`), saves and stops; the unmodified vanilla
 26.3 dedicated server then boots on a copy of that world directory.
 
 Checks (counted as cases; a mismatch is a failed expectation):
-  (a) load       vanilla boots on the Pumpkin world and force-loads the area: no ERROR / WARN lines about reading, corrupt or
+  (a) load       vanilla boots on the Pepo world and force-loads the area: no ERROR / WARN lines about reading, corrupt or
                  unreadable chunks, region files or level.dat in the vanilla log (1 case).
-  (b) probes     ~45 block positions sampled from the Pumpkin region files (surface, deep, control probes that must fail) are asked
+  (b) probes     ~45 block positions sampled from the Pepo region files (surface, deep, control probes that must fail) are asked
                  of vanilla with `execute if block`: True for the sampled state, False for the controls (one case each; a command
                  error counts as a mismatch).
   (c) no rewrite after `save-all flush` + `stop`, the block states of the loaded full chunks in vanilla's region files equal the
-                 Pumpkin region files they came from (vanilla must not regenerate or alter them; one case per chunk).
-  (d) entities and block entities (L3, `E2E_EXPORT_EXT=0` skips (d) and (e)): before the save the Pumpkin server builds a fixture (chests, barrel,
+                 Pepo region files they came from (vanilla must not regenerate or alter them; one case per chunk).
+  (d) entities and block entities (L3, `E2E_EXPORT_EXT=0` skips (d) and (e)): before the save the Pepo server builds a fixture (chests, barrel,
       trapped chest, brewing stand, decorated pot, banner, villager with offers, cat, iron golem, cow, sheep, wolf, horse, armor stand, item
       frame, all NoAI); after the export both servers read the same blocks/entities back through `data get` (`e2e_import.run_extended`).
   (e) simulation (L3): both servers then simulate the world for `E2E_IMPORT_SIM_TICKS` ticks (default 72000 = one game hour), and entity counts,
       stable block entities, the clock and the saved region files are compared (tolerances: `e2e_import._is_sim_diff`, `_is_dynamic_diff`).
 
-Run: python3 tools/parity/parity.py e2e_export      Env: PUMPKIN_BIN, PARITY_XMX, E2E_EXPORT_KEEP=1 (keep scratch dirs).
+Run: python3 tools/parity/parity.py e2e_export      Env: PEPO_BIN, PARITY_XMX, E2E_EXPORT_KEEP=1 (keep scratch dirs).
 Scratch: .local/parity/worlds/export-pump, export-van; result .local/parity/e2e_export/last.json
 """
 import json
@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import e2e_import as ei  # noqa: E402
 
 NAME = "e2e_export"
-AREA = "world export: a world generated and saved by Pumpkin (anvil) loaded by the vanilla 26.3 server, block probes, no rewrite"
+AREA = "world export: a world generated and saved by Pepo (anvil) loaded by the vanilla 26.3 server, block probes, no rewrite"
 
 R = 4                                         # chunks around the origin (9x9)
 RECT = [(-R * 16, -R * 16, R * 16 + 15, R * 16 + 15)]
@@ -68,7 +68,7 @@ FIXTURE_ENTITIES = [
 
 def run(lab, fresh=False, show=8):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     anvil = ei._anvil()
     try:
         anvil.set_defaults(lab.run_oracle("BlockDefaults", lab.LOCAL / "empty.txt").splitlines())
@@ -81,12 +81,12 @@ def run(lab, fresh=False, show=8):
     t0 = time.time()
     report = {}
 
-    # ---- Pumpkin generates and saves
+    # ---- Pepo generates and saves
     pump_dir = wroot / "export-pump"
-    ps = ei.launch_pumpkin(perf, lab, pump_dir, anvil_chunks=True)
+    ps = ei.launch_pepo(perf, lab, pump_dir, anvil_chunks=True)
     try:
         ps.ready(timeout=240)
-        report["pumpkin_forceload"] = ei.forceload(ps, RECT, 300)
+        report["pepo_forceload"] = ei.forceload(ps, RECT, 300)
         if EXT:
             for c in FIXTURE + FIXTURE_ENTITIES:
                 ps.cmd(c)
@@ -103,10 +103,10 @@ def run(lab, fresh=False, show=8):
     ref_region = ei.region_dir(world)
     chunks = anvil.read_dimension_chunks(ref_region)
     cand = [c for c in sorted(chunks) if ei.is_full(chunks[c]) and abs(c[0]) <= ei.SAMPLE_CHUNKS and abs(c[1]) <= ei.SAMPLE_CHUNKS]
-    report["pumpkin_chunks"], report["full_candidates"] = len(chunks), len(cand)
-    print(f"[e2e_export] Pumpkin world ready in {time.time() - t0:.0f}s: {len(chunks)} chunks saved, {len(cand)} full candidates")
+    report["pepo_chunks"], report["full_candidates"] = len(chunks), len(cand)
+    print(f"[e2e_export] Pepo world ready in {time.time() - t0:.0f}s: {len(chunks)} chunks saved, {len(cand)} full candidates")
     if len(cand) < 20:
-        print(f"[e2e_export] FAILURE: only {len(cand)} full Pumpkin chunks in the sampled area")
+        print(f"[e2e_export] FAILURE: only {len(cand)} full Pepo chunks in the sampled area")
         return {"cases": 1, "mismatches": 1}
     samples = ei.pick_samples(anvil, chunks, cand)
 
@@ -155,9 +155,9 @@ def run(lab, fresh=False, show=8):
     n, bad, detail = ei.compare_regions(anvil, ref_region, ei.region_dir(van_dir / "world"), cand, dynamic_ok=True)  # vanilla random-ticks kelp, vines and cave vines (and flows fluids) while it holds the world
     cases += n
     mism += bad
-    print(f"[e2e_export] (c) vanilla region files after save vs the Pumpkin originals: {n} chunks, {bad} changed/missing")
+    print(f"[e2e_export] (c) vanilla region files after save vs the Pepo originals: {n} chunks, {bad} changed/missing")
     for d in detail[:show]:
-        print(f"    {d[:700]}".replace("Pumpkin region", "vanilla region"))
+        print(f"    {d[:700]}".replace("Pepo region", "vanilla region"))
     report["region_diffs"] = detail
     if EXT:
         c2, m2, rep = ei.run_extended(perf, lab, anvil, world, RECT, chunks, cand, wroot / "export-ext", show)  # own folder: e2e_import runs its own `import-ext-*` servers at the same time under a parallel cycle

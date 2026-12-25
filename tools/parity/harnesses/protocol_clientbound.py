@@ -1,9 +1,9 @@
-"""Clientbound packet layouts: Pumpkin encodes hand-built instances (tools/pumpkin-parity/src/clientbound.rs); the
+"""Clientbound packet layouts: Pepo encodes hand-built instances (tools/pepo-parity/src/clientbound.rs); the
 vanilla StreamCodec must decode them without leftover bytes and re-encode to the identical bytes."""
 import subprocess
 
 NAME = "protocol_clientbound"
-AREA = "clientbound packet encoders (pumpkin-protocol java/client)"
+AREA = "clientbound packet encoders (pepo-protocol java/client)"
 
 
 def run(lab, fresh, show):
@@ -39,7 +39,7 @@ def run(lab, fresh, show):
         else:
             bad += 1
             if bad <= show * 4:
-                print(f"  {s} {label}: pumpkin={h[:100]}\n      vanilla={g[:140]}")
+                print(f"  {s} {label}: pepo={h[:100]}\n      vanilla={g[:140]}")
     if semantic_reencodes:
         print(f"  {semantic_reencodes} packets decode to the same vanilla packet after canonical re-encoding")
     return {"cases": len(rows), "mismatches": bad}

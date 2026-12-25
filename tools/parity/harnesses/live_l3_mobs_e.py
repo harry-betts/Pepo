@@ -98,7 +98,7 @@ def mob_sun_burn_rain(S):
     rain level is still above 0.2 at tick 140): six bare mobs of each type (zombie, drowned, zombie villager, skeleton, stray, bogged,
     phantom) are summoned at tick 30 in the open; whether any of them is alight (`Fire` not 0) is stored by selector into a probe at tick 140
     (ignition is a random roll per tick, D1, so each type has six chances: either some are alight on both servers, or none is; vanilla
-    lets skeleton-family mobs and phantoms burn in rain, the zombie family does not, and Pumpkin does the same)."""
+    lets skeleton-family mobs and phantoms burn in rain, the zombie family does not, and Pepo does the same)."""
     S.rules(difficulty="normal", time=DAY)
     S.extent = (-64, -64, 64, 64)
     S.fill(-60, -1, -4, 60, -1, 60, "stone")
@@ -646,7 +646,7 @@ def mob24a_poppy_ensemble(S, cols=8, rows=5, spacing=14, ticks=1700, tag="pe", z
 def mob24a_poppy_rate(S):
     """MOB-24a / B60 statistics: 105 golems (15 x 7 pens of 7x7, 2400 ticks = 252000 golem ticks, expected offers at the vanilla draw
     `nextInt(8000)` on every second tick: 16): the number of start events (entity event 11) per server, both counts are random (D1) and listed
-    as NOTE lines (`vanilla n / pumpkin m`); the golems alive stay equal."""
+    as NOTE lines (`vanilla n / pepo m`); the golems alive stay equal."""
     mob24a_poppy_ensemble(S, cols=15, rows=7, spacing=8, ticks=2400, tag="pr", zs=8)
 
 

@@ -6,7 +6,7 @@
 # This cycle builds and runs from a separate checkout of the COMMITTED head (../wt-integ, own target dir), so
 #   * an agent's half-written edit can never break or taint an evidence run,
 #   * every result names the commit it was measured on (outputs are integ_<sha>_<harness>.out),
-#   * harnesses that insist on target/parity/pumpkin get a fresh binary too (no STALE banner).
+#   * harnesses that insist on target/parity/pepo get a fresh binary too (no STALE banner).
 # Steps: check out HEAD in ../wt-integ, build, ask l3_pipeline.py which harnesses rows still need (unrun + failing),
 # run them in STREAMS parallel streams through live_slot.sh, print the pipeline table for exactly this commit.
 # Promotion stays a separate, reviewed step: `l3_pipeline.py --glob 'integ_<sha>_*.out' --apply`.
@@ -24,7 +24,7 @@ cd "$WT" || exit 1
 bad=$(for f in tools/parity/*.py tools/parity/harnesses/*.py; do python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$f" 2>/dev/null || echo "$f"; done)
 [ -z "$bad" ] || { echo "PYTHON SYNTAX ERROR on committed $sha: $bad"; exit 1; }
 echo "$(date +%H:%M) $TAG build"
-CARGO_TARGET_DIR=$WT/target CARGO_JOBS=${CARGO_JOBS:-8} tools/parity/cargo_locked.sh build --profile parity -p pumpkin -p pumpkin-parity \
+CARGO_TARGET_DIR=$WT/target CARGO_JOBS=${CARGO_JOBS:-8} tools/parity/cargo_locked.sh build --profile parity -p pepo -p pepo-parity \
   > "$Q/${TAG}_build.log" 2>&1 || { echo "BUILD FAILED on committed $sha"; grep -E "^error" -A6 "$Q/${TAG}_build.log" | head -30; exit 1; }
 LIST=${2:-}
 if [ -z "$LIST" ]; then

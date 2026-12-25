@@ -1,4 +1,4 @@
-"""Live L3 serverbound action matrix (vanilla 26.3 server vs Pumpkin, bots): CONN-09.
+"""Live L3 serverbound action matrix (vanilla 26.3 server vs Pepo, bots): CONN-09.
 
 `conn09_action_matrix`: one bot performs, one action per few ticks, the serverbound actions of a normal client: hotbar change, block placement
 (`use_item_on`), creative instant break (`player_action` start), a swing, an entity interaction (right-click on a no-AI pig), an attack on the
@@ -58,11 +58,11 @@ def conn09_action_matrix(S):
     S.watch(bot, None, "held", S.blk(0, 0, 3), S.blk(-2, 0, 2), mode="shift", shift=1,
             events=("raw:block_changed_ack", "entity_event", "raw:hurt_animation", "system_chat"), event_shift=1)
     S.watch(bot, None, events=("set_player_inventory",), event_shift=1,
-            event_known=("set_player_inventory", "D155: Pumpkin sends a `set_player_inventory` for the changed hotbar slot next to the container slot update; vanilla sends only the container slot"))
+            event_known=("set_player_inventory", "D155: Pepo sends a `set_player_inventory` for the changed hotbar slot next to the container slot update; vanilla sends only the container slot"))
     S.watch(bot, None, events=("block_update",), event_shift=1,
-            event_known=("block_update", "D156: Pumpkin repeats the neighbour `block_update` of a placed or broken block (extra copies of the same state); vanilla sends one per position"))
+            event_known=("block_update", "D156: Pepo repeats the neighbour `block_update` of a placed or broken block (extra copies of the same state); vanilla sends one per position"))
     S.watch(bot, None, events=("container_set_slot",), event_shift=1,
-            event_known=('"state"', "D157: the container state id of `container_set_slot` is a running counter that starts at another value on Pumpkin (48 vs 2 after the give commands); the clients echo it back, only its continuity matters"))
+            event_known=('"state"', "D157: the container state id of `container_set_slot` is a running counter that starts at another value on Pepo (48 vs 2 after the give commands); the clients echo it back, only its continuity matters"))
     S.record(pig, "Health", mode="final")
     S.record(bot, "SelectedItemSlot", "foodLevel", "Inventory", mode="final")
 

@@ -3,7 +3,7 @@ import random as pyrandom
 import struct
 
 NAME = "geometry"
-AREA = "pumpkin-util math/block_box.rs, math/boundingbox.rs"
+AREA = "pepo-util math/block_box.rs, math/boundingbox.rs"
 ORACLE = "GeometryOracle"
 PROBE = "geometry"
 

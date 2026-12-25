@@ -1,17 +1,17 @@
 """L2 evidence for the performance rows PERF-01..PERF-08.
 
-L1 (`perf_smoke`) accepted Pumpkin up to 3x vanilla time and 1.5x vanilla RSS ("a documented performance difference, never
+L1 (`perf_smoke`) accepted Pepo up to 3x vanilla time and 1.5x vanilla RSS ("a documented performance difference, never
 a hard failure"). L2 for a performance row (docs/parity/STRATEGY.md, owner rule "speed and low RAM beat bit-exact
-parity") means: the metrics are MEASURED against real vanilla 26.3 and Pumpkin is AT LEAST AS GOOD as vanilla within a
+parity") means: the metrics are MEASURED against real vanilla 26.3 and Pepo is AT LEAST AS GOOD as vanilla within a
 small tolerance; every metric that is not goes into KNOWN below with the KNOWN_ISSUES.md reference (a documented
 deviation), otherwise it is a mismatch.
 
 Thresholds (env overridable):
-  time-like (startup, ms/tick mean/p95/p99, save and shutdown seconds, CPU cores)   Pumpkin <= 1.10 x vanilla
-  throughput (chunk generation chunks/s)                                            vanilla / Pumpkin <= 1.10
-  memory (RSS, world size on disk, RSS per chunk, RSS per bot)                      Pumpkin <= 1.05 x vanilla
+  time-like (startup, ms/tick mean/p95/p99, save and shutdown seconds, CPU cores)   Pepo <= 1.10 x vanilla
+  throughput (chunk generation chunks/s)                                            vanilla / Pepo <= 1.10
+  memory (RSS, world size on disk, RSS per chunk, RSS per bot)                      Pepo <= 1.05 x vanilla
   noise floors: ms/tick < 1.0, seconds < 0.5, cores < 0.05, p95/p99 < 5 ms count as pass (a 0.3 ms tick vs 0.1 ms is noise)
-PERF-08 stability (absolute, not relative to vanilla): the 60 s soak logs 0 panic/ERROR/Exception lines on Pumpkin, RSS growth
+PERF-08 stability (absolute, not relative to vanilla): the 60 s soak logs 0 panic/ERROR/Exception lines on Pepo, RSS growth
 over the soak <= max(30 MB, 1.5 x vanilla growth + 20 MB), and N consecutive stop/start cycles on the SAME world directory
 (PERF_L2_CYCLES, default 3) all reach "Started server", exit with code 0 inside 60 s and log no panic. The 24 h soak of the
 row text is NOT run here (L3).
@@ -19,7 +19,7 @@ row text is NOT run here (L3).
 Data: runs the full `perf_smoke` measurement in this process (about 8-10 minutes, servers one at a time) and judges
 .local/parity/perf_smoke/last.json; PERF_L2_REUSE=1 judges the existing last.json without measuring (percentiles are then
 not available: they are captured from `tick query` calls during the live run only). PERF_QUICK / PERF_CACHE / PERF_SPRINT /
-PERF_BOTS / PUMPKIN_BIN / PARITY_XMX behave as in perf_smoke (use the same release-profile binary as for perf_smoke).
+PERF_BOTS / PEPO_BIN / PARITY_XMX behave as in perf_smoke (use the same release-profile binary as for perf_smoke).
 
 PASS MARK: 0 mismatches = every row's metrics pass or are in KNOWN, nothing is NOT MEASURED and no run failure. The coordinator
 fills KNOWN after the first run: metric -> (reason, KNOWN_ISSUES.md anchor), and cites it on the row.
@@ -39,7 +39,7 @@ sys.path.insert(0, str(HERE))
 import perf_smoke as ps  # noqa: E402
 
 NAME = "l2_perf"
-AREA = "PERF-01..08 L2: Pumpkin at least as good as vanilla (time <=1.10x, RSS <=1.05x) with documented exceptions, plus stability cycles"
+AREA = "PERF-01..08 L2: Pepo at least as good as vanilla (time <=1.10x, RSS <=1.05x) with documented exceptions, plus stability cycles"
 
 T_TIME = float(os.environ.get("PERF_L2_TIME", "1.10"))
 T_MEM = float(os.environ.get("PERF_L2_MEM", "1.05"))
@@ -100,10 +100,10 @@ def judge(row, name, unit, direction, kind, a, b, factor, known):
 
 
 def restart_cycles(lab, perf, n):
-    """n stop/start cycles of Pumpkin on one world directory: (failures list, shutdown seconds list)."""
+    """n stop/start cycles of Pepo on one world directory: (failures list, shutdown seconds list)."""
     import server_ops as so
     fails, shut = [], []
-    s = perf.Server("pumpkin", lab.LOCAL / "worlds" / "l2perf-cycles", seed=ps.SEED, vd=2, sd=2)
+    s = perf.Server("pepo", lab.LOCAL / "worlds" / "l2perf-cycles", seed=ps.SEED, vd=2, sd=2)
     try:
         s.ready(timeout=120)
         for i in range(n):
@@ -129,7 +129,7 @@ def restart_cycles(lab, perf, n):
                 fails.append(f"cycle {i + 1}: panic in log")
             if i == n - 1:
                 break
-            s = so._restart(perf, "pumpkin", s)
+            s = so._restart(perf, "pepo", s)
             try:
                 s.ready(timeout=120)
             except Exception as e:  # noqa: BLE001
@@ -170,13 +170,13 @@ def run(lab, fresh, show):
     out = lab.LOCAL / "l2_perf"
     out.mkdir(parents=True, exist_ok=True)
     last = lab.LOCAL / "perf_smoke" / "last.json"
-    pct = {"vanilla": [], "pumpkin": []}
-    binp = os.environ.get("PUMPKIN_BIN")
+    pct = {"vanilla": [], "pepo": []}
+    binp = os.environ.get("PEPO_BIN")
     if not binp:
-        binp = lab.ROOT / "target-perf" / "release" / "pumpkin"
+        binp = lab.ROOT / "target-perf" / "release" / "pepo"
         if not Path(binp).exists():
-            binp = lab.ROOT / "target" / "parity" / "pumpkin"
-    perf.PUMPKIN_BIN = Path(binp)
+            binp = lab.ROOT / "target" / "parity" / "pepo"
+    perf.PEPO_BIN = Path(binp)
     if os.environ.get("PERF_L2_REUSE") and last.exists():
         print(f"[l2_perf] judging existing {last}")
     else:
@@ -193,13 +193,13 @@ def run(lab, fresh, show):
         finally:
             perf.Server.tick_query = orig
     data = json.loads(last.read_text())
-    v, p, errs = data.get("vanilla", {}), data.get("pumpkin", {}), data.get("errors", [])
-    v, p = derive(v, pct["vanilla"][:4] if len(pct["vanilla"]) >= 4 else []), derive(p, pct["pumpkin"][:4] if len(pct["pumpkin"]) >= 4 else [])
+    v, p, errs = data.get("vanilla", {}), data.get("pepo", {}), data.get("errors", [])
+    v, p = derive(v, pct["vanilla"][:4] if len(pct["vanilla"]) >= 4 else []), derive(p, pct["pepo"][:4] if len(pct["pepo"]) >= 4 else [])
 
     results, fails = [], []
     rows = {}
     print(f"\n[l2_perf] L2 thresholds: time <= {T_TIME:g}x, memory <= {T_MEM:g}x vanilla")
-    print(f"  {'row':8} {'metric':28} {'vanilla':>10} {'pumpkin':>10} {'ratio':>7}  verdict")
+    print(f"  {'row':8} {'metric':28} {'vanilla':>10} {'pepo':>10} {'ratio':>7}  verdict")
     table = [(r, n, u, d, "time" if f == ps.TIME_FACTOR else "mem") for r, n, u, d, f in ps.METRICS] + EXTRA
     seen = set()
     for row, name, unit, direction, kind in table:
@@ -209,7 +209,7 @@ def run(lab, fresh, show):
         factor = T_TIME if kind == "time" else T_MEM
         verdict, ratio = judge(row, name, unit, direction, kind, v.get(name), p.get(name), factor, KNOWN)
         rows.setdefault(row, []).append(verdict)
-        results.append({"row": row, "metric": name, "vanilla": v.get(name), "pumpkin": p.get(name), "ratio": ratio, "verdict": verdict})
+        results.append({"row": row, "metric": name, "vanilla": v.get(name), "pepo": p.get(name), "ratio": ratio, "verdict": verdict})
         if verdict in ("FAIL", "NOT MEASURED"):
             fails.append(f"{name} {verdict}" + (f" {ratio:.2f}x" if ratio else ""))
         note = f"  ({KNOWN[name]})" if verdict == "KNOWN" and name in KNOWN else ""
@@ -217,7 +217,7 @@ def run(lab, fresh, show):
     # PERF-08 absolute stability checks
     stab = []
     errs_n = p.get("soak_log_errors")
-    stab.append(("soak_log_errors == 0 on Pumpkin", errs_n is not None and errs_n == 0, f"{errs_n}"))
+    stab.append(("soak_log_errors == 0 on Pepo", errs_n is not None and errs_n == 0, f"{errs_n}"))
     g_p, g_v = p.get("soak_rss_growth_mb"), v.get("soak_rss_growth_mb")
     lim = max(30.0, 1.5 * (g_v or 0.0) + 20.0)
     stab.append((f"soak RSS growth <= {lim:.0f} MB", g_p is not None and g_p <= lim, f"{g_p} (vanilla {g_v})"))

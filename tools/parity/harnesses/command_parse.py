@@ -1,5 +1,5 @@
 """Brigadier parse results (matched node chain, remaining input, per-node errors with cursor and translation key) of a
-large generated command corpus: vanilla's dispatcher (all permissions, dedicated server commands) vs Pumpkin's default
+large generated command corpus: vanilla's dispatcher (all permissions, dedicated server commands) vs Pepo's default
 dispatcher. Covers every command path of the vanilla tree with valid values, with one bad value per argument, with
 trailing garbage, and a value-pool stress test per argument type."""
 import sys
@@ -9,11 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "command_parse"
-AREA = "pumpkin-command parsing, argument types and error keys (default dispatcher)"
+AREA = "pepo-command parsing, argument types and error keys (default dispatcher)"
 ORACLE = "CommandParseOracle"
 PROBE = "command_parse"
 
-# Intentionally NOT registered in Pumpkin (DEVIATIONS.md, KNOWN_ISSUES #19): vanilla development/profiling commands.
+# Intentionally NOT registered in Pepo (DEVIATIONS.md, KNOWN_ISSUES #19): vanilla development/profiling commands.
 # A mismatching case of these is reported under "documented exclusion set", never silently dropped.
 EXCLUDED_COMMANDS = {"jfr", "perf"}
 EXCLUDED_TEST_SUBCOMMANDS = {"create", "pos", "clearall", "clearthat", "clearthese", "resetclosest", "resetthat", "resetthese",

@@ -1,7 +1,7 @@
 """Chest-like container MENUS: chest (3 rows) / double chest (6 rows) / ender chest / shulker box / hopper (5) / dispenser+dropper (3x3)
 menus: slot layout, mayPlace (ShulkerBoxSlot refuses shulker boxes), quickMoveStack (container size split: 27 / 54 / 5 / 9),
 every click type, drags, swaps, close. Barrel and trapped chest use the same ChestMenu class as the chest (3 rows) and are the
-`chest3` cases of the `clicks` harness. Same machinery as `clicks` (ClickOracle vs the Pumpkin generic container handlers).
+`chest3` cases of the `clicks` harness. Same machinery as `clicks` (ClickOracle vs the Pepo generic container handlers).
 Container-block behaviour (viewer counting, lid animation, open/close sounds, comparator, loot, locks) is M2/M4, see the row."""
 import json
 import random
@@ -15,7 +15,7 @@ import clicks  # noqa: E402
 from clicks import stk, bundle, case, setup_of  # noqa: E402
 
 NAME = "container_menus"
-AREA = "pumpkin-inventory chest-like menus (ChestMenu ender/6 rows, ShulkerBoxMenu, HopperMenu, DispenserMenu): clicks, mayPlace, quickMove"
+AREA = "pepo-inventory chest-like menus (ChestMenu ender/6 rows, ShulkerBoxMenu, HopperMenu, DispenserMenu): clicks, mayPlace, quickMove"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

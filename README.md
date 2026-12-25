@@ -99,7 +99,7 @@ The program is then at `target/release/pepo`.
 
 ## Settings
 
-On first start Pepo writes `pumpkin.toml` next to the world. Edit it and restart. Most of what people change is in the `[networking.java]` section:
+On first start Pepo writes `pepo.toml` next to the world. Edit it and restart. Most of what people change is in the `[networking.java]` section:
 
 - `address` – the port to listen on (default `0.0.0.0:25565`)
 - `motd` – the text in the server list
@@ -117,7 +117,7 @@ Most things behave the same. The main differences:
 - Players move on their own side (the server trusts the client), like most fast servers.
 - Same seed gives the same terrain and biomes, but small details like trees and ores can land in slightly different spots.
 - Worlds saved by Minecraft 1.18 or newer are upgraded when you open them. Older worlds are refused with a clear message.
-- RCON is there but off by default. Turn it on under `[networking.rcon]` in `pumpkin.toml` and set a password.
+- RCON is there but off by default. Turn it on under `[networking.rcon]` in `pepo.toml` and set a password.
 
 The full list, with the settings you can change, is in [docs/DIFFERENCES.md](docs/DIFFERENCES.md).
 
@@ -127,6 +127,6 @@ The full list, with the settings you can change, is in [docs/DIFFERENCES.md](doc
 
 ## License
 
-GPL-3.0, same as Pumpkin. See [LICENSE](LICENSE).
+GPL-3.0, same as Pepo. See [LICENSE](LICENSE).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

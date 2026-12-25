@@ -21,7 +21,7 @@ public class TradeSetOracle {
 
     static int cnt(JsonObject o) { return o.has("count") ? o.get("count").getAsInt() : 1; }
 
-    /** One trade reduced to what Pumpkin models: [wants id, count, wants components, extra id, extra count, gives id, count, max uses,
+    /** One trade reduced to what Pepo models: [wants id, count, wants components, extra id, extra count, gives id, count, max uses,
      *  xp, reputation discount (float bits), modifier signature, allowed villager types (sorted)]. */
     static JsonArray norm(JsonObject t) {
         JsonArray n = new JsonArray();

@@ -14,7 +14,7 @@ import clicks  # noqa: E402
 from clicks import stk, case  # noqa: E402
 
 NAME = "grindstone_menu"
-AREA = "pumpkin-inventory grindstone menu clicks + xp orb amount (GrindstoneMenu)"
+AREA = "pepo-inventory grindstone menu clicks + xp orb amount (GrindstoneMenu)"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 
@@ -52,7 +52,7 @@ POOL = [
     stk("ender_pearl", 8, enchantments=e(unbreaking=1)),
 ]
 # NOTE: counts stay within the item's max stack size: vanilla SimpleContainer.setItem clamps to it (setup via Slot.set),
-# Pumpkin's SimpleInventory does not (not reachable through clicks; see KNOWN_ISSUES).
+# Pepo's SimpleInventory does not (not reachable through clicks; see KNOWN_ISSUES).
 PINV = [s for s in POOL if s is not None]
 DAMAGED_PAIRS = [(stk(SW, 1, damage=d1, enchantments=en1), stk(SW, 1, damage=d2, enchantments=en2))
                  for d1 in (0, 1, 300, 1560) for d2 in (0, 7, 800, 1561)

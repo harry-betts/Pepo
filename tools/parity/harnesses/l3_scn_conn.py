@@ -1,6 +1,6 @@
 """CONN-12a/b/c/e/g row scenarios beyond `l2_mv`, with a small Python client speaking the old protocol (packet ids from
 `assets/multiversion/<version>.json.gz`):
-  conn12a_kick_*     login of unsupported protocols on vanilla 26.3 and Pumpkin: the `login_disconnect` reason must be equal;
+  conn12a_kick_*     login of unsupported protocols on vanilla 26.3 and Pepo: the `login_disconnect` reason must be equal;
   conn12b_<v>_nocore a client that answers `select_known_packs` with nothing (it then needs full registry data), against the official
                      server of that version: per registry the entry names with / without data, and per registry the tag names and sizes;
   conn12<c|e|g>_<v>  play: the same console script (blocks with states, entities, items, effects, weather, titles) on both; the block
@@ -23,7 +23,7 @@ import lab  # noqa: E402
 from proto import Buf, Framer, W, offline_uuid  # noqa: E402
 
 NAME = "l3_scn_conn"
-AREA = "older protocols: kick messages, configuration without the core pack, play remaps (vanilla vs Pumpkin)"
+AREA = "older protocols: kick messages, configuration without the core pack, play remaps (vanilla vs Pepo)"
 VERSIONS = [("26.3", "i"), ("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
 KICK = [47, 340, 753, 754, 773, 779, 100000]  # not 778: Pepo still accepts 26.4 clients, vanilla 26.4.1 does not
 CLIENT = "scncli"
@@ -282,25 +282,25 @@ def remaps(log, start):
 
 # Scenario names as printed by run(), with the rows they cover (tools/parity/raise_l3.py reads these docstrings).
 def conn12a_kick_47():
-    """CONN-12a: protocol 47 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 47 on vanilla 26.3 and Pepo gets the same login_disconnect reason."""
 
 def conn12a_kick_340():
-    """CONN-12a: protocol 340 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 340 on vanilla 26.3 and Pepo gets the same login_disconnect reason."""
 
 def conn12a_kick_753():
-    """CONN-12a: protocol 753 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 753 on vanilla 26.3 and Pepo gets the same login_disconnect reason."""
 
 def conn12a_kick_754():
-    """CONN-12a: protocol 754 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 754 on vanilla 26.3 and Pepo gets the same login_disconnect reason."""
 
 def conn12a_kick_773():
-    """CONN-12a: protocol 773 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 773 on vanilla 26.3 and Pepo gets the same login_disconnect reason."""
 
 def conn12a_kick_778():
-    """CONN-12a: protocol 778 and 779 on vanilla 26.4.1 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 778 and 779 on vanilla 26.4.1 and Pepo gets the same login_disconnect reason."""
 
 def conn12a_kick_100000():
-    """CONN-12a: protocol 100000 on vanilla 26.3 and Pumpkin gets the same login_disconnect reason."""
+    """CONN-12a: protocol 100000 on vanilla 26.3 and Pepo gets the same login_disconnect reason."""
 
 def conn12b_26_2_nocore():
     """CONN-12b: a 26.2 client without the core pack gets the same registry data entries and tags as from the official 26.2 server."""
@@ -312,13 +312,13 @@ def conn12b_1_21_11_nocore():
     """CONN-12b: a 1.21.11 client without the core pack gets the same registry data entries and tags as from the official 1.21.11 server."""
 
 def conn12c_26_2_remaps():
-    """CONN-12c: the same console script on the official 26.2 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 26.2 client reads them."""
+    """CONN-12c: the same console script on the official 26.2 server and Pepo; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 26.2 client reads them."""
 
 def conn12e_26_1_2_remaps():
-    """CONN-12e: the same console script on the official 26.1.2 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 26.1.2 client reads them."""
+    """CONN-12e: the same console script on the official 26.1.2 server and Pepo; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 26.1.2 client reads them."""
 
 def conn12g_1_21_11_remaps():
-    """CONN-12g: the same console script on the official 1.21.11 server and Pumpkin; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 1.21.11 client reads them."""
+    """CONN-12g: the same console script on the official 1.21.11 server and Pepo; scripted block states, mobs and their metadata, items, effects, titles, xp and sound as the 1.21.11 client reads them."""
 
 
 META_SIZE = {0: 1, 8: 1, 3: 4}     # serializer ids with the same meaning in 1.21.11..26.3: byte, boolean, float
@@ -338,20 +338,20 @@ def meta_items(hexs):
 
 
 def entity_data_diffs(vr, pr):
-    """Every item of vanilla's spawn metadata of a scripted mob must be in Pumpkin's spawn metadata, byte for byte in the
-    client's version (index, serializer id, value). Pumpkin's spawn packet also lists default-valued fields and orders
+    """Every item of vanilla's spawn metadata of a scripted mob must be in Pepo's spawn metadata, byte for byte in the
+    client's version (index, serializer id, value). Pepo's spawn packet also lists default-valued fields and orders
     them differently (D258); later updates (burning, damage) are timing and are not compared."""
     pd = {tuple(k): v for k, v in pr.get("entity_data", [])}
     out = []
     for k, v in vr.get("entity_data", []):
         k = tuple(k)
         if k not in pd:
-            out.append(f"entity_data {k}: no spawn metadata from pumpkin")
+            out.append(f"entity_data {k}: no spawn metadata from pepo")
             continue
         items = meta_items(v)
         missing = [x for x in items if x not in pd[k]] if items is not None else ([] if v == pd[k] else [v])
         if missing:
-            out.append(f"entity_data {k}: vanilla items {missing} not in pumpkin's {pd[k]}")
+            out.append(f"entity_data {k}: vanilla items {missing} not in pepo's {pd[k]}")
     return out
 
 
@@ -367,12 +367,12 @@ def run(lab_, fresh=False, show=8):
     work = lab.LOCAL / NAME
     cases = bad = 0
     ports = {s: lab.free_port() for s in ("v", "p")}
-    servers = {"v": M.vanilla_server("26.4.1", work / "kick-v", ports["v"]), "p": M.pumpkin_server(work / "kick-p", ports["p"])}
+    servers = {"v": M.vanilla_server("26.4.1", work / "kick-v", ports["v"]), "p": M.pepo_server(work / "kick-p", ports["p"])}
     try:
         for proto in KICK:
             a, b = (kick_reason(ports[s], proto) for s in ("v", "p"))
             cases += 1
-            bad += report(f"conn12a_kick_{proto}", [] if a == b else [f"vanilla {a} pumpkin {b}"], show)
+            bad += report(f"conn12a_kick_{proto}", [] if a == b else [f"vanilla {a} pepo {b}"], show)
     finally:
         for s in servers.values():
             s.stop()
@@ -382,7 +382,7 @@ def run(lab_, fresh=False, show=8):
         for side in ("v", "p"):
             port = lab.free_port()
             d = work / f"{version}-{side}"
-            srv = M.vanilla_server(version, d, port) if side == "v" else M.pumpkin_server(d, port)
+            srv = M.vanilla_server(version, d, port) if side == "v" else M.pepo_server(d, port)
             try:
                 nocore, _ = session(srv, port, data, False, [])
                 log, start = session(srv, port, data, True, SCRIPT)
@@ -394,19 +394,19 @@ def run(lab_, fresh=False, show=8):
         (va, vt), vr, vk, _ = got["v"]
         (pa, pt), pr, pk, closed = got["p"]
         tag = version.replace(".", "_")
-        diffs = [f"{r}: vanilla {va.get(r, [])[:5]} pumpkin {pa.get(r, [])[:5]}" for r in sorted(set(va) | set(pa)) if va.get(r) != pa.get(r)]
+        diffs = [f"{r}: vanilla {va.get(r, [])[:5]} pepo {pa.get(r, [])[:5]}" for r in sorted(set(va) | set(pa)) if va.get(r) != pa.get(r)]
         diffs += [f"tags {r}: {sorted(set(vt.get(r, {}).items()) ^ set(pt.get(r, {}).items()))[:6]}"
                   for r in sorted(set(vt) | set(pt)) if vt.get(r) != pt.get(r)]
         cases += 2
         bad += report(f"conn12b_{tag}_nocore", diffs, show)
         kinds = [k for k in REMAPPED if k not in ("block_update", "section_blocks_update", "add_entity", "set_entity_data")]
         diffs = [f"{k}: only vanilla {sorted(set(map(str, vr.get(k, []))) - set(map(str, pr.get(k, []))))[:3]} "
-                 f"only pumpkin {sorted(set(map(str, pr.get(k, []))) - set(map(str, vr.get(k, []))))[:3]}"
+                 f"only pepo {sorted(set(map(str, pr.get(k, []))) - set(map(str, vr.get(k, []))))[:3]}"
                  for k in kinds + ["blocks", "entities"] if vr.get(k) != pr.get(k)]
         diffs += entity_data_diffs(vr, pr)
         if (vk - pk) & set(REMAPPED):
-            diffs.append(f"remapped packet kinds never sent by pumpkin: {sorted((vk - pk) & set(REMAPPED))}")
-        (work / f"{version}-remaps.json").write_text(json.dumps({"vanilla": vr, "pumpkin": pr}, indent=1, default=str))
-        diffs += [f"pumpkin closed the connection: {x[2]}" for x in closed]
+            diffs.append(f"remapped packet kinds never sent by pepo: {sorted((vk - pk) & set(REMAPPED))}")
+        (work / f"{version}-remaps.json").write_text(json.dumps({"vanilla": vr, "pepo": pr}, indent=1, default=str))
+        diffs += [f"pepo closed the connection: {x[2]}" for x in closed]
         bad += report(f"conn12{letter}_{tag}_remaps", diffs, show)
     return {"cases": cases, "mismatches": bad}

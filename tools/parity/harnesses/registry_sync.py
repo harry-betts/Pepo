@@ -1,11 +1,11 @@
 """Registry sync data (registry_data packets): vanilla RegistryDataLoader + RegistrySynchronization.packRegistries
-on the 26.3 datapack vs pumpkin-data `Registry::get_synced`. Registry order, entry order, entry presence and the
+on the 26.3 datapack vs pepo-data `Registry::get_synced`. Registry order, entry order, entry presence and the
 NBT payload (tag types, values; compound key order ignored) are compared."""
 import subprocess
 import sys
 
 NAME = "registry_sync"
-AREA = "registry sync data (pumpkin-data generated/registry.rs)"
+AREA = "registry sync data (pepo-data generated/registry.rs)"
 
 
 def parse(text):
@@ -43,10 +43,10 @@ def run(lab, fresh, show):
 
     for reg in sorted(set(vo) | set(po)):
         if reg not in vr:
-            note(f"registry {reg}: only in pumpkin ({len(pr[reg])} entries)")
+            note(f"registry {reg}: only in pepo ({len(pr[reg])} entries)")
             continue
         if reg not in pr:
-            note(f"registry {reg}: missing in pumpkin ({len(vr[reg])} entries)")
+            note(f"registry {reg}: missing in pepo ({len(vr[reg])} entries)")
             continue
         ve, pe = [x[0] for x in vr[reg]], [x[0] for x in pr[reg]]
         if ve != pe:
@@ -71,7 +71,7 @@ def run(lab, fresh, show):
             if real:
                 note(f"{reg} {e}: {len(real)} diffs, e.g. {real[:3]}")
     if extra_keys:
-        print("  benign: keys Pumpkin sends that vanilla's network codec omits (registry, key): count", extra_keys)
+        print("  benign: keys Pepo sends that vanilla's network codec omits (registry, key): count", extra_keys)
     if vo != po:
-        note(f"registry order differs:\n    vanilla {vo}\n    pumpkin {po}")
+        note(f"registry order differs:\n    vanilla {vo}\n    pepo {po}")
     return {"cases": cases, "mismatches": bad}

@@ -1,10 +1,10 @@
 """Packet ids per (direction, state): vanilla ProtocolInfo details vs assets/packets.json and the generated
-pumpkin-data packet.rs constants."""
+pepo-data packet.rs constants."""
 import json
 import re
 
 NAME = "protocol_ids"
-AREA = "packet ids (assets/packets.json, pumpkin-data generated/packet.rs)"
+AREA = "packet ids (assets/packets.json, pepo-data generated/packet.rs)"
 
 
 def run(lab, fresh, show):
@@ -23,7 +23,7 @@ def run(lab, fresh, show):
             for n, i in pk.items():
                 n = n.replace("/", "_")
                 got_json[(d, s, n)] = i
-    rs = (lab.ROOT / "crates/pumpkin-data/src/generated/packet.rs").read_text()
+    rs = (lab.ROOT / "crates/pepo-data/src/generated/packet.rs").read_text()
     got_rs = {}
     d = s = None
     rs = re.sub(r"=\s*\n\s*", "= ", rs)
@@ -44,12 +44,12 @@ def run(lab, fresh, show):
             if got.get(k) != v:
                 bad += 1
                 if bad <= show * 4:
-                    print(f"  {label}: {k} vanilla={v} pumpkin={got.get(k)}")
+                    print(f"  {label}: {k} vanilla={v} pepo={got.get(k)}")
         for k in sorted(set(got) - set(van)):
             if label == "packets.json":
                 bad += 1
                 print(f"  {label}: extra {k}={got[k]}")
-    # coverage: every vanilla packet should have a #[java_packet(..)] struct in pumpkin-protocol
+    # coverage: every vanilla packet should have a #[java_packet(..)] struct in pepo-protocol
     consts = {}
     d = s = None
     for line in rs.splitlines():
@@ -85,7 +85,7 @@ def run(lab, fresh, show):
                 if (dd, ss, n) in consts:
                     covered.add((dd, ss, res((dd, ss, n))))
     # structs with a manual MultiVersionJavaPacket impl reference the id constant through a `use` instead
-    for f in (lab.ROOT / "crates/pumpkin-protocol/src/java").rglob("*.rs"):
+    for f in (lab.ROOT / "crates/pepo-protocol/src/java").rglob("*.rs"):
         t = f.read_text()
         for m in re.finditer(r"packet::(clientbound|serverbound)::(\w+)::(\{[^}]*\}|\w+)", t):
             dd, ss = m.group(1), "configuration" if m.group(2) == "config" else m.group(2)

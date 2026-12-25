@@ -1,5 +1,5 @@
 """Entity trace corpus (ENB-03 / method M3): items, falling blocks, projectiles, xp orbs, tnt, vehicles with explicit
-Pos/Motion/UUID, compared tick by tick between real vanilla and Pumpkin (see tools/parity/etrace_lib.py).
+Pos/Motion/UUID, compared tick by tick between real vanilla and Pepo (see tools/parity/etrace_lib.py).
 `ETRACE_ONLY=<substring>` selects scenarios, `ETRACE_SHARDS=n` sets parallel servers (default 2), `ETRACE_TICKS=n`.
 """
 import os

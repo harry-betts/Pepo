@@ -1,5 +1,5 @@
 """L2 evidence for the persistence rows PERS-01..06 and PERS-08 (and WORLD-01 / WORLD-15 world-creation and saved-data facts):
-the same script on a real vanilla 26.3 dedicated server and the real `pumpkin` binary (offline mode, same seed, Pumpkin with
+the same script on a real vanilla 26.3 dedicated server and the real `pepo` binary (offline mode, same seed, Pepo with
 `[world.chunk] type = "anvil"`), then everything the servers wrote to disk and everything they answer after a restart is
 compared as named facts (like `server_ops` / `l2_srvc`; rows below are printed with same / documented / DIFF counts).
 
@@ -20,8 +20,8 @@ light are terrain-independent; the clock is frozen with `tick freeze` before the
            block-light array of the torch section, structure keys, Status progression of the saved chunks
   PERS-02 / WORLD-15 / WORLD-01  `level.dat` key set and the values of the keys both have, file tree of `world/`, the `data/`
            files (names + top-level keys), random sequences / scoreboard / command storage / boss bars / world border / game
-           rules / time / weather / forced chunks after a restart (`re_*` queries), a vanilla server loading Pumpkin's saved
-           world and Pumpkin loading vanilla's saved world (every `re_*` answer must equal the origin server's)
+           rules / time / weather / forced chunks after a restart (`re_*` queries), a vanilla server loading Pepo's saved
+           world and Pepo loading vanilla's saved world (every `re_*` answer must equal the origin server's)
   PERS-03  a bot (`pdat`) joins, receives inventory/ender chest/xp/effects/attributes/game mode/spawn point/recipe/advancement,
            leaves: `players/` tree, player `.dat` keys and values, advancement and stats JSON, `usercache.json`
   PERS-08  two data packs written into `world/datapacks` while running: `/reload`, `/datapack list` (available, enabled),
@@ -29,8 +29,8 @@ light are terrain-independent; the clock is frozen with `tick freeze` before the
            `schedule function` saved in the world, enabled list after the restart
 
 Run: python3 tools/parity/parity.py l2_pers        (about 12-15 minutes; vanilla results are cached by jar + harness source)
-Env: PUMPKIN_BIN, L2PERS_ONLY=<prefix,..> limits the printed checks, L2PERS_SHOW_ALL=1 prints every check, L2PERS_SKIP_CROSS=1 skips
-the two cross-loading runs, L2PERS_KEEP=1 keeps the scratch worlds. Result: .local/parity/l2_pers/{vanilla-*.json,pumpkin-last.json}
+Env: PEPO_BIN, L2PERS_ONLY=<prefix,..> limits the printed checks, L2PERS_SHOW_ALL=1 prints every check, L2PERS_SKIP_CROSS=1 skips
+the two cross-loading runs, L2PERS_KEEP=1 keeps the scratch worlds. Result: .local/parity/l2_pers/{vanilla-*.json,pepo-last.json}
 Not covered: crash-safe write ordering and `session.lock` semantics (PERS-07, already L2), external `.mcc` chunk files larger than 1 MiB
 (listed only: no scenario makes a chunk that large), brain memories of villagers, maps/idcounts (WORLD-15 open item), per-dimension
 scoreboard (KNOWN_ISSUES 31e), entities of force-loaded chunks without a player (31f, shows as `ent_re_*` diffs).
@@ -66,7 +66,7 @@ DROP_KEYS = {"Age", "Air", "FallDistance", "fall_distance", "HurtTime", "HurtByT
              # clocks that keep running between `build` and the save / the dump (a tick or two apart on the two servers)
              "fuse", "Delay", "CookingTimes", "lit_time_remaining", "cooking_time_spent", "LastGossipDecay", "duration",
              "minecraft:damage", "invulnerable_time",
-             # Pumpkin does not write the (always false) `keepPacked` of block entities; no behaviour attached
+             # Pepo does not write the (always false) `keepPacked` of block entities; no behaviour attached
              "keepPacked"}
 UUID_RX = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
@@ -205,8 +205,8 @@ def q(s, cmd, settle=0.5):
 
 
 def dp_norm(lines):
-    """Datapack command output without the reload log chatter (`Loaded N advancements` / Pumpkin's `Loaded ...`), the game time of
-    `schedule` and Pumpkin's built-in game test pack (`pumpkin-unit-test`, selected by default; vanilla has no such pack)."""
+    """Datapack command output without the reload log chatter (`Loaded N advancements` / Pepo's `Loaded ...`), the game time of
+    `schedule` and Pepo's built-in game test pack (`pumpkin-unit-test`, selected by default; vanilla has no such pack)."""
     out = []
     for l in lines:
         if l.startswith("Loaded "):
@@ -229,7 +229,7 @@ def passed(s, cmd):
 
 def strip(v):
     """Recursive clean-up of a parsed NBT value before it is canonicalised: time-dependent keys dropped, -0.0 -> 0.0, plain-text
-    components (`{text:'a'}`, Pumpkin writes them as compounds on purpose, see sign.rs) folded to the string vanilla writes,
+    components (`{text:'a'}`, Pepo writes them as compounds on purpose, see sign.rs) folded to the string vanilla writes,
     attribute lists order-independent."""
     if isinstance(v, dict):
         out = {}
@@ -297,7 +297,7 @@ def start(perf, kind, workdir, extra_toml=()):
 
     def patch(self, seed, vd, sd, gamemode):
         orig(self, seed, vd, sd, gamemode)
-        path = self.dir / "pumpkin.toml"
+        path = self.dir / "pepo.toml"
         text = path.read_text()
         for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", '"ZLib"'),
                           ("world.chunk.compression", "level", "6"), *extra_toml):
@@ -306,7 +306,7 @@ def start(perf, kind, workdir, extra_toml=()):
 
     perf.Server._patch_config = patch
     try:
-        return perf.Server("pumpkin", workdir, seed=SEED, vd=4, sd=3)
+        return perf.Server("pepo", workdir, seed=SEED, vd=4, sd=3)
     finally:
         perf.Server._patch_config = orig
 
@@ -831,7 +831,7 @@ def run_side(lab, perf, kind, workdir, keep_world=None):
 
 
 def cross_load(lab, perf, loader, src_saved, tag):
-    """`loader` ("vanilla"/"pumpkin") boots on a copy of the other server's saved world; -> {query: lines}."""
+    """`loader` ("vanilla"/"pepo") boots on a copy of the other server's saved world; -> {query: lines}."""
     root = lab.LOCAL / "worlds" / f"l2pers-x-{tag}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
@@ -849,9 +849,9 @@ def cross_load(lab, perf, loader, src_saved, tag):
                     pass
             srv.drain = _drain
     else:
-        srv = E.launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=src_saved)
+        srv = E.launch_pepo(perf, lab, root, anvil_chunks=True, world_src=src_saved)
     try:
-        srv.ready(300) if loader == "pumpkin" else None
+        srv.ready(300) if loader == "pepo" else None
         out.update(restart_facts(srv, "x_"))
         for i, (label, _, _) in enumerate(ENTITIES):
             out[f"x_ent_{label}"] = ent_clean(label, snbt_flat(q(srv, f"data get entity {uuid_str(i)}", 0.4)))
@@ -875,16 +875,16 @@ ROWS = {
     "WORLD-15": ("pers02_",),
     "WORLD-01": ("pers02_tree", "pers02_dims", "pers02_level"),
 }
-LEVEL_LAYOUT = "D133: Pumpkin writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b); the keys both have are compared separately"
+LEVEL_LAYOUT = "D133: Pepo writes the pre-26.x level.dat layout (KNOWN_ISSUES 31b); the keys both have are compared separately"
 DOCUMENTED = {
     "pers02_level_keys": LEVEL_LAYOUT,
     "pers02_re_objectives": "D130: objective list order follows the hash order of each server (KNOWN_ISSUES 31d)",
     "pers02_re_sb_players": "D130: the tracked entity list order follows the hash order of each server",
-    "pers02_datafile_minecraft/game_rules.dat": "D32: Pumpkin also saves `max_minecart_speed` (vanilla registers that rule only with the minecart_improvements experiment)",
+    "pers02_datafile_minecraft/game_rules.dat": "D32: Pepo also saves `max_minecart_speed` (vanilla registers that rule only with the minecart_improvements experiment)",
     "pers02_save_flush": "D133: console wording of the save feedback differs by server; only the files matter (DEVIATIONS.md `Console log wording`)",
 }
-# (regex on the check name, reason): real Pumpkin differences that are accepted / not fixed yet (see KNOWN_ISSUES `l2_pers`)
-CHUNK_OMIT = ("D45: Pumpkin chunks do not store `LastUpdate`, `PostProcessing` and `structures` (structure starts and references are "
+# (regex on the check name, reason): real Pepo differences that are accepted / not fixed yet (see KNOWN_ISSUES `l2_pers`)
+CHUNK_OMIT = ("D45: Pepo chunks do not store `LastUpdate`, `PostProcessing` and `structures` (structure starts and references are "
               "recomputed from the seed; saves space and RAM), and no `OCEAN_FLOOR` heightmap (KNOWN_ISSUES `l2_pers`)")
 DOC_RULES = [
     (r"pers01_c\d_\d_(keys|heightmaps)$", CHUNK_OMIT),
@@ -893,18 +893,18 @@ DOC_RULES = [
     (r"pers06_c\d_\d_ticks$", "D243: scheduled fluid ticks are saved with the flowing fluid id (`minecraft:flowing_water`), vanilla with the source fluid"),
     (r"xp_x_(objectives|sb_players)$|xv_x_(objectives|sb_players)$", "D130: objective and tracked entity list order follows the hash order of each server"),
     (r"pers02_datafile_minecraft/(scoreboard|world_clocks)\.dat$", "D172: scoreboard.dat has an extra `DisplaySlots`; world_clocks.dat only holds the overworld clock"),
-    (r"pers02_datafile_minecraft/wandering_trader\.dat$", "D172: Pumpkin saves the wandering trader timers to `wandering_trader.dat`, vanilla keeps them elsewhere"),
-    (r"pers02_(datafiles|tree)$", "D172: file tree: Pumpkin has `wandering_trader.dat` (vanilla keeps the timers elsewhere)"),
+    (r"pers02_datafile_minecraft/wandering_trader\.dat$", "D172: Pepo saves the wandering trader timers to `wandering_trader.dat`, vanilla keeps them elsewhere"),
+    (r"pers02_(datafiles|tree)$", "D172: file tree: Pepo has `wandering_trader.dat` (vanilla keeps the timers elsewhere)"),
     (r"pers03_(stats|tree)$", "D133: file tree / stats listing differences of the player folder (extra `wandering_trader.dat` only)"),
-    (r"pers03_dat_keys$", "Pumpkin player `.dat` has extra `AirSupply`, `DrowningTick`, `HasPlayedBefore`, `Statistics`, `id` and lacks `Brain`, `post_effects`, `previousPlayerGameType`"),
+    (r"pers03_dat_keys$", "Pepo player `.dat` has extra `AirSupply`, `DrowningTick`, `HasPlayedBefore`, `Statistics`, `id` and lacks `Brain`, `post_effects`, `previousPlayerGameType`"),
     (r"(pers04_(ent_data|ent_re|ent_saved)|xp_x_ent)_(armor_stand|wolf|boat|item_frame|minecart_chest|block_display|text_display|villager)$",
      "entity NBT gaps: attribute sets (vanilla saves armor/armor_toughness/max_health), boats ignore `NoGravity`, item frames use another position/rotation and no `block_pos`, "
-     "minecart flags, display `glow_color_override`, villager `Gossips`; block_display `block_state` is read in the old `{Name}` form by Pumpkin only"),
+     "minecart flags, display `glow_color_override`, villager `Gossips`; block_display `block_state` is read in the old `{Name}` form by Pepo only"),
     (r"xv_x_ent_item_frame$",
-     "a vanilla item frame keeps the `Pos` / `Rotation` it was saved with (summon position, yaw 0); Pumpkin derives both from the hanging position and facing (face offset 0.46875, yaw of the facing) when it loads the entity (the frame's block_pos and facing are identical)"),
-    (r"xv_x_ent_(armor_stand|wolf)$", "attribute sets: vanilla saves only the attribute instances that exist, Pumpkin saves armor/armor_toughness/max_health too"),
+     "a vanilla item frame keeps the `Pos` / `Rotation` it was saved with (summon position, yaw 0); Pepo derives both from the hanging position and facing (face offset 0.46875, yaw of the facing) when it loads the entity (the frame's block_pos and facing are identical)"),
+    (r"xv_x_ent_(armor_stand|wolf)$", "attribute sets: vanilla saves only the attribute instances that exist, Pepo saves armor/armor_toughness/max_health too"),
     (r"x[vp]_x_ent_(item|tnt|minecart_chest|boat)$",
-     "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pumpkin"),
+     "the loading server ticks the entity for a moment: items, TNT and minecarts fall (`Pos[1]`) on the side that applies gravity; boats ignore `NoGravity` on Pepo"),
     (r"pers04_ent_data_pig_rider$", "the zombie passenger burns in the daylight and loses one hp more or less depending on tick alignment of the burn (timing, not data)"),
     (r"pers08_dp_(list_before|list_available)$", "`datapack list available` shows the experimental feature packs (vanilla hides packs whose features are off)"),
 ]
@@ -952,7 +952,7 @@ def norm(v):
 
 def run(lab, fresh=False, show=8):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l2_pers"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -966,10 +966,10 @@ def run(lab, fresh=False, show=8):
             shutil.rmtree(saved_v, ignore_errors=True)
             shutil.copytree(saved, saved_v)
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p, saved_p = run_side(lab, perf, "pumpkin", out / "pumpkin")
+    p, saved_p = run_side(lab, perf, "pepo", out / "pepo")
     if not os.environ.get("L2PERS_SKIP_CROSS"):
         try:
-            xv = cross_load(lab, perf, "vanilla", saved_p, "v-in-p")        # vanilla reading Pumpkin's world
+            xv = cross_load(lab, perf, "vanilla", saved_p, "v-in-p")        # vanilla reading Pepo's world
             for k, val in xv.items():
                 p["xv_" + k] = val
                 v["xv_" + k] = origin_fact(p, k)
@@ -977,14 +977,14 @@ def run(lab, fresh=False, show=8):
             p["xv_failure"] = f"{type(e).__name__}: {e}"
             v["xv_failure"] = "ok"
         try:
-            xp = cross_load(lab, perf, "pumpkin", saved_v, "p-in-v")        # Pumpkin reading vanilla's world
+            xp = cross_load(lab, perf, "pepo", saved_v, "p-in-v")        # Pepo reading vanilla's world
             for k, val in xp.items():
                 p["xp_" + k] = val
                 v["xp_" + k] = origin_fact(v, k)
         except BaseException as e:  # noqa: BLE001
             p["xp_failure"] = f"{type(e).__name__}: {e}"
             v["xp_failure"] = "ok"
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     if not os.environ.get("L2PERS_KEEP"):
         shutil.rmtree(saved_p, ignore_errors=True)
     only = [x for x in os.environ.get("L2PERS_ONLY", "").split(",") if x]
@@ -1005,7 +1005,7 @@ def run(lab, fresh=False, show=8):
             per_row[r][kind] += 1
         if os.environ.get("L2PERS_SHOW_ALL") or (a != b and (not only or any(k.startswith(o) for o in only))):
             mark = "==" if a == b else "~=" if kind == "doc" else "!="
-            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:500]}\n      pumpkin: {json.dumps(b, default=str)[:500]}")
+            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:500]}\n      pepo: {json.dumps(b, default=str)[:500]}")
     for r, st in per_row.items():
         print(f"[l2_pers] {r}: {st['same']} same, {st['doc']} documented, {st['diff']} DIFF")
     for reason in sorted(reasons):

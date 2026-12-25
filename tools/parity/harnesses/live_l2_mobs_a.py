@@ -1,4 +1,4 @@
-"""Live L2 mob traces, set A (MOB-01a .. MOB-11a; vanilla 26.3 server vs Pumpkin, bots). Full-trace scenarios: wherever a
+"""Live L2 mob traces, set A (MOB-01a .. MOB-11a; vanilla 26.3 server vs Pepo, bots). Full-trace scenarios: wherever a
 behaviour is deterministic (NoAI mobs, timers set through NBT, `/damage` kills, fixed positions) the entity NBT, the
 client-visible state (pos, metadata, equipment, effects) and the packets (damage_event, take_item_entity, set_passengers,
 boss_event, explode, level_event) are compared every tick with tolerance 0. Where vanilla draws from `Entity.random`
@@ -115,7 +115,7 @@ def mob01i_drowned_trident_nautilus(S):
     """MOB-01i. A drowned holding a trident throws it at a survival bot at night (TridentAttackGoal: `trident#1` appears,
     target sequence with shift 60, bot health `ever`; the throw timing and spread are random draws). The first target is a
     1 in 5 draw on every second tick (`NearestAttackableTargetGoal` interval 10, halved): vanilla took it at tick 2, 9, 13
-    and 35 in four runs, Pumpkin at 1, 1, 15 and 37, so a shift of 30 failed about one run in 30 (D1). A NoAI drowned
+    and 35 in four runs, Pepo at 1, 1, 15 and 37, so a shift of 30 failed about one run in 30 (D1). A NoAI drowned
     riding a NoAI nautilus (passenger NBT, set_passengers packet, positions every tick with tolerance 1e-6) covers the
     nautilus mount path; nautilus swimming/steering is not covered."""
     S.rules(difficulty="normal", time=NIGHT)
@@ -226,7 +226,7 @@ def mob01d_door_breaking(S):
         S.watch(b, None, S.blk(cx, 0, 3), S.blk(cx, 1, 3), mode="shift", shift=80, known=KI_RANDOM)
         S.watch(b, None, events=("level_event",), event_shift=80, known=KI_RANDOM)
         # a target that is lost (unseen for 60 ticks) and found again by the next 1 in 10 target scan is a random AI outcome (D1): vanilla dropped it at
-        # tick 396 in one run and Pumpkin never did (B61)
+        # tick 396 in one run and Pepo never did (B61)
         S.record(z, "@target", mode="shift", shift=40, known=KI_RANDOM)
         S.record(z, "CanBreakDoors", mode="final")
 
@@ -245,7 +245,7 @@ def mob01f_zombie_villager_cure(S):
     S.cmd("effect give @e[type=zombie_villager,x={x0},y={y0},z={z0},distance=..3] weakness 120 0", tick=1)
     give(S, bot, "hotbar.0", "golden_apple 2")
     poke(S, bot, zv, 5)
-    S.watch(bot, zv, "meta.DATA_CONVERTING_ID", mode="seq")     # vanilla sends no value while at its default, Pumpkin sends false
+    S.watch(bot, zv, "meta.DATA_CONVERTING_ID", mode="seq")     # vanilla sends no value while at its default, Pepo sends false
     S.watch(bot, None, "slot.36")
     S.record(zv, "active_effects", mode="ever")
     S.record(zv2, "ConversionTime", window=(2, 40))
@@ -254,7 +254,7 @@ def mob01f_zombie_villager_cure(S):
     S.watch(bot, "villager#1", "present", "pos")
     S.watch(bot, None, events=("sound",), event_ignore=("pitch", "seed"))
     S.watch(bot, None, events=("level_event",), event_ignore=("pitch", "seed"),
-            known="D46: KI live_l2_mobs_a: Pumpkin broadcasts level events per chunk column (vanilla 64 blocks 3D): block-destroy particles "
+            known="D46: KI live_l2_mobs_a: Pepo broadcasts level events per chunk column (vanilla 64 blocks 3D): block-destroy particles "
                   "(2014) of the terrain 130 blocks below the platform reach the bot")
 
 
@@ -338,8 +338,8 @@ def mob02a_02b_02c_02g_skeleton_shooters(S):
     spec = [("skeleton", "bow"), ("stray", "bow"), ("bogged", "bow"), ("skeleton", "bow"), ("wither_skeleton", "stone_sword")]
     for i, (kind, item) in enumerate(spec):
         # the three archers stand 5 blocks off: each shoots only about three arrows in the window, and from 9 blocks all
-        # of them missed now and then (bogged: 2 of 8 vanilla runs and 2 of 8 Pumpkin runs without poison; skeleton: one
-        # Pumpkin run without a hit), so the "ever" outcomes were chance
+        # of them missed now and then (bogged: 2 of 8 vanilla runs and 2 of 8 Pepo runs without poison; skeleton: one
+        # Pepo run without a hit), so the "ever" outcomes were chance
         z = 5.5 if i < 3 else 9.5
         m = S.summon(kind, cs[i] + 0.5, 0, z, f"{P},{FACE},equipment:{{{eq('mainhand', item)}}}")
         S.record(m, "@target", mode="shift", shift=80)    # first target: a 1 in 5 draw per goal tick (30 was passed by chance, 0.8^15)
@@ -421,7 +421,7 @@ def mob03b_creeper_no_griefing(S):
     c = S.summon("creeper", 0.5, 0, 3.5, f"{NOAI},Fuse:20s,ignited:1b")
     S.watch(b, c, "present", "meta.DATA_SWELL_DIR")
     for x, y, z in ((0, 2, 5), (2, 1, 3), (-2, 0, 3), (0, 0, 5), (1, 2, 4)):
-        # `final`: a destroyed block would end as air (the bot sees the initial fill as a change on Pumpkin: chunk/update
+        # `final`: a destroyed block would end as air (the bot sees the initial fill as a change on Pepo: chunk/update
         # arrival order at tick 0 differs, so `changed` is not usable)
         S.watch(b, None, S.blk(x, y, z), mode="final")
     # blocks = ray-cast block count (random draws)
@@ -533,7 +533,7 @@ def mob04_spider_lanes(S):
 
 def mob04b_spider_daylight_neutral(S):
     """MOB-04b. In daylight (brightness above 0.5) a spider does not target a survival bot: the target sequence stays
-    empty, the bot's health and damage events stay unchanged for the whole run (tolerance 0, every tick). Pumpkin's
+    empty, the bot's health and damage events stay unchanged for the whole run (tolerance 0, every tick). Pepo's
     daylight check and vanilla's `SpiderTargetGoal` agree on both a spider and a cave spider."""
     S.rules(difficulty="normal", time=DAY)
     cs = lanes(S, 2)
@@ -575,7 +575,7 @@ def mob05a_05b_05d_enderman_lanes(S):
     """MOB-05a/05b/05d. Four lanes at night: an enderman hit once by a bot (tick 3; hurt damage exact, it teleports and
     targets the bot: Health every tick, `@target` sequence with shift 5, position `changed`, damage_event), an enderman a
     bot stares at (anger after the stare check: target sequence with shift 30), one whose stared-at bot wears a carved
-    pumpkin (never targets: sequence exact) and one standing in water (water damage every tick, teleports out; health
+    pepo (never targets: sequence exact) and one standing in water (water damage every tick, teleports out; health
     sequence with shift 5)."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-32, -32, 32, 32)
@@ -641,7 +641,7 @@ def mob05c_enderman_take_block(S):
     # with the summon NBT per bytecode, the value is `!isAir`-filtered: dirt passes), from tick 2 both agree: oracle snapshot timing, unverified
     S.record(c, "carriedBlockState", window=(1, 1), known="D58: KI live_l2_mobs_a: oracle snapshot timing of a NBT-summoned enderman at tick 1 (vanilla absent, equal from tick 2), unverified")
     S.record(c, "carriedBlockState", window=(2, 160))
-    # seq: vanilla sends no value for the empty default, Pumpkin sends 0 with the spawn (lib folds that in `seq` mode)
+    # seq: vanilla sends no value for the empty default, Pepo sends 0 with the spawn (lib folds that in `seq` mode)
     S.watch(w, a, "meta.DATA_CARRY_STATE", mode="seq", known=KI_RANDOM)
     S.watch(w, b, "meta.DATA_CARRY_STATE", mode="seq")
     S.watch(w, c, "meta.DATA_CARRY_STATE", mode="seq")
@@ -851,7 +851,7 @@ def mob08_piglin_lanes(S):
     # lane 0: bare bot
     b0 = S.bot("Pg0", cs[0] + 0.5, 0, 0.5, yaw=0)
     p0 = S.summon("piglin", cs[0] + 0.5, 0, 6.5, f"{imm},{FACE},equipment:{{{eq('mainhand', 'golden_sword')}}}")
-    S.record(p0, "@target", mode="shift", shift=40, window=(0, 140))  # the target clear (Pumpkin ~180, vanilla ~198) follows random attack cooldowns: window ends well before it so shift 40 cannot straddle it
+    S.record(p0, "@target", mode="shift", shift=40, window=(0, 140))  # the target clear (Pepo ~180, vanilla ~198) follows random attack cooldowns: window ends well before it so shift 40 cannot straddle it
     # lane 2: gold armor neutral (exact: never targets)
     b2 = S.bot("Pg2", cs[2] + 0.5, 0, 0.5, yaw=0)
     give(S, b2, "armor.head", "golden_helmet", tick=0)
@@ -1034,7 +1034,7 @@ def mob11a_wither_build(S):
     X, Y, Z = S.abs(0, 1, 6)
     S.at(4, lambda T: (T.bot(bot).look_at(X + 0.5, Y + 1.0, Z + 0.5), T.bot(bot).use_item_on(X, Y, Z, face=1)))
     for x, y in ((0, 0), (-1, 1), (0, 1), (1, 1), (-1, 2), (1, 2)):
-        # setup blocks reach vanilla's bot as tick-0 block_update packets (Pumpkin sends the chunk instead): compare the
+        # setup blocks reach vanilla's bot as tick-0 block_update packets (Pepo sends the chunk instead): compare the
         # clearing from tick 4 on
         S.watch(bot, None, S.blk(x, y, 6), window=(4, 60))
     S.watch(bot, None, S.blk(0, 2, 6))

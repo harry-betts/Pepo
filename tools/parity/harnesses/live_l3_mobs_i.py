@@ -56,7 +56,7 @@ def mob20d_pig_steered(S):
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     b, m = _steer(S, "pig", -10.0, -8.0, 0.0, SADDLE, "carrot_on_a_stick",
                   [(30, lambda T, b: b.look(90.0, -10.0)), (50, lambda T, b: b.forward_input(False))],
-                  known="D240: a pig ridden by a player is client controlled on vanilla (the server takes the reported position) and server simulated on Pumpkin")
+                  known="D240: a pig ridden by a player is client controlled on vanilla (the server takes the reported position) and server simulated on Pepo")
     # a pig steered by a player is client controlled on vanilla (`Entity.isControlledByLocalInstance`: the server runs no `travel` and takes the position of the
     # rider's `ServerboundMoveVehiclePacket`); the bot plays the client and reports a straight walk of 0.1 blocks per tick from tick 4 (the vanilla client's
     # own prediction is not reproducible by a bot): both servers must hold exactly the reported positions
@@ -77,7 +77,7 @@ def mob09d_strider_steered(S):
     S.fill(0, -1, 10, 12, -1, 24, "lava")
     _steer(S, "strider", 2.5, 12.0, 0.0, SADDLE, "warped_fungus_on_a_stick",
            [(30, lambda T, b: b.look(90.0, 0.0)), (50, lambda T, b: b.forward_input(False))],
-           known="D251: a strider ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pumpkin (D240 class)")
+           known="D251: a strider ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pepo (D240 class)")
 
 
 def mob10c_happy_ghast_steered(S):
@@ -89,12 +89,12 @@ def mob10c_happy_ghast_steered(S):
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     _steer(S, "happy_ghast", 14.0, -8.0, 3.0, 'equipment:{body:{id:"minecraft:blue_harness",count:1}}', None,
            [(30, lambda T, b: b.look(90.0, 25.0)), (40, lambda T, b: b.jump_input(True)), (50, lambda T, b: (b.forward_input(False), b.jump_input(False)))],
-           known="D251: a happy ghast ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pumpkin (D240 class)")
+           known="D251: a happy ghast ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pepo (D240 class)")
 
 
 def mob21e_camel_dash(S):
     """MOB-21e (B53): a saddled tame camel ridden by a bot that holds forward from tick 3 and charges the jump bar from tick 30 to 42 (START /
-    STOP_RIDING_JUMP at power 100): the camel's Pos / Motion / Rotation every tick (the camel is a horse-family mount: Pumpkin takes its position from the
+    STOP_RIDING_JUMP at power 100): the camel's Pos / Motion / Rotation every tick (the camel is a horse-family mount: Pepo takes its position from the
     client's vehicle move packets, D2, vanilla simulates `travelRidden` from the rider's input)."""
     S.rules(difficulty="normal", time=DAY, keep_inventory=True, respawn_radius=0)
     S.extent = (-40, -40, 40, 40)
@@ -112,7 +112,7 @@ def mob01i_nautilus_steered(S):
     rider's pitch) and `travelRidden` zeroes its motion; the position comes from the rider's vehicle packets (the bot sends none).
     Pos / Motion / pitch every tick, the yaw at the end: the stepped vanilla server keeps ticking an entity with a player passenger while the
     tick is frozen (`TickRateManager.isEntityFrozen`; the agent's player step only holds the players), about 7 passes per harness tick, so its
-    yaw closes the half-way steps to the rider's within one harness tick and Pumpkin's, ticked once per step, within several."""
+    yaw closes the half-way steps to the rider's within one harness tick and Pepo's, ticked once per step, within several."""
     S.rules(difficulty="normal", time=DAY, keep_inventory=True, respawn_radius=0)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
@@ -124,7 +124,7 @@ def mob01i_nautilus_steered(S):
 # ------------------------------------------------------------------------------------------------ MOB-17d
 def mob17d_monument_spawn_rate(S):
     """MOB-17d (statistical). A creative bot stands in the middle of the ocean monument that `/locate` finds on seed 12345 (the vanilla run stores the
-    coordinates, the Pumpkin run reuses them) for 3000 night ticks with monsters on. `check_traces` counts the guardians (and elder guardians) the bot
+    coordinates, the Pepo run reuses them) for 3000 night ticks with monsters on. `check_traces` counts the guardians (and elder guardians) the bot
     sees being added after tick 300 (the monument's own generated ones are added before) on both servers: natural spawning in the monument's
     bounding box (`StructureSpawnOverride`, category monster) should give the same order of magnitude."""
     S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
@@ -196,7 +196,7 @@ def mob10a_ghast_shot_statistics(S):
     """MOB-10a (statistical, D1 / D182). Five ghasts (3 blocks above the floor, so inside the 4 block target band at the start) 16 blocks south of five
     survival bots with resistance IV, 12 blocks apart, for 600 ticks. Target choice and the random float goal are random draws, so `check_traces`
     compares the STRUCTURE (see `_ghast_structure`: a charge window of at least 9 ticks before every shot, shots of one ghast at least 20 ticks apart) and the fireball COUNT over the
-    run with a tolerance (default +-50 percent of the vanilla count, `GHAST_TOL`: vanilla ghasts drop their target and drift out of the 4 block band more than Pumpkin's, 36 against 46 fireballs in the first run)."""
+    run with a tolerance (default +-50 percent of the vanilla count, `GHAST_TOL`: vanilla ghasts drop their target and drift out of the 4 block band more than Pepo's, 36 against 46 fireballs in the first run)."""
     S.rules(difficulty="normal", time=NIGHT)
     S.extent = (-32, -32, 32, 32)
     floor(S, z1=30)
@@ -307,7 +307,7 @@ def _first_adds(packets, prefix, typ, scen=None):
 
 
 def _dedupe_changes(meta, key):
-    """[(tick, value)] of `key` with consecutive repeats of the same value removed (several bots see the same entity; Pumpkin also resends the default)."""
+    """[(tick, value)] of `key` with consecutive repeats of the same value removed (several bots see the same entity; Pepo also resends the default)."""
     seq = sorted((t, v) for t, k, v in meta if k == key)
     out = []
     for t, v in seq:
@@ -399,7 +399,7 @@ def check_traces(group, V, P_):
     for s in group:
         if s.name == "mob17d_monument_spawn_rate":
             counts = {}
-            for side, SD in (("vanilla", V), ("pumpkin", P_)):
+            for side, SD in (("vanilla", V), ("pepo", P_)):
                 late, early = 0, 0
                 for typ in ("guardian", "elder_guardian"):
                     for t in _first_adds(SD["packets"], "Mr", typ):
@@ -408,8 +408,8 @@ def check_traces(group, V, P_):
                         else:
                             early += 1
                 counts[side] = (early, late)
-            print(f"    monument guardians seen (before tick 300 / after): vanilla {counts['vanilla']}, pumpkin {counts['pumpkin']}")
-            for side, SD in (("vanilla", V), ("pumpkin", P_)):      # triage aid: where and when each guardian appeared
+            print(f"    monument guardians seen (before tick 300 / after): vanilla {counts['vanilla']}, pepo {counts['pepo']}")
+            for side, SD in (("vanilla", V), ("pepo", P_)):      # triage aid: where and when each guardian appeared
                 seen, rows = set(), []
                 for _bot, log in SD["packets"].items():
                     if not _bot.startswith("Mr"):
@@ -420,14 +420,14 @@ def check_traces(group, V, P_):
                             rows.append((t, d["type"][:1], tuple(round(c) for c in d["pos"])))
                 print(f"    {side} guardian adds (tick, type, pos): {sorted(rows)}")
             ev, lv = counts["vanilla"]
-            ep, lp = counts["pumpkin"]
+            ep, lp = counts["pepo"]
             if lv < 5:
                 out.append(f"{s.name}: vanilla saw only {lv} natural guardians (the fixture did not spawn: monument not located?)")
             elif lp < 0.6 * lv:
-                out.append(f"{s.name}: pumpkin saw {lp} natural guardian spawns against {lv} on vanilla (below 60 percent)")
+                out.append(f"{s.name}: pepo saw {lp} natural guardian spawns against {lv} on vanilla (below 60 percent)")
         elif s.name == "mob10a_ghast_shot_statistics":
             counts = {}
-            for side, SD in (("vanilla", V), ("pumpkin", P_)):
+            for side, SD in (("vanilla", V), ("pepo", P_)):
                 ev = _events(SD["packets"], "Rt", ["ghast"], ("DATA_IS_CHARGING",), s)
                 owned = _owned_adds(SD["packets"], "Rt", "fireball", s, set(ev["ghast"]))
                 shots = sorted(t for v in owned.values() for t in v)
@@ -439,14 +439,14 @@ def check_traces(group, V, P_):
                     print(f"    {side} ghast#{eid} charging windows: {_charge_windows(info)[:14]}, shots {(owned or {}).get(eid, '?')}")
                 out += _ghast_structure(s.name, side, ev["ghast"], shots, ticks=s.ticks, owned=owned)
             tol = float(os.environ.get("GHAST_TOL", "0.5"))
-            cv, cp = counts["vanilla"], counts["pumpkin"]
+            cv, cp = counts["vanilla"], counts["pepo"]
             if cv < 3:
                 out.append(f"{s.name}: vanilla ghasts shot only {cv} fireballs (fixture failed?)")
             elif abs(cp - cv) > tol * cv:
-                out.append(f"{s.name}: fireball counts differ by more than {tol * 100:.0f} percent: vanilla {cv}, pumpkin {cp}")
+                out.append(f"{s.name}: fireball counts differ by more than {tol * 100:.0f} percent: vanilla {cv}, pepo {cp}")
         elif s.name == "mob10_shooting_structure":
             res = {}
-            for side, SD in (("vanilla", V), ("pumpkin", P_)):
+            for side, SD in (("vanilla", V), ("pepo", P_)):
                 ev = _events(SD["packets"], "Rs", ["ghast", "blaze", "breeze"], ("DATA_IS_CHARGING", "DATA_POSE", "DATA_FLAGS_ID"), s)
                 for typ, ents in ev.items():
                     for eid, info in ents.items():
@@ -467,10 +467,10 @@ def check_traces(group, V, P_):
             # D1 (DEVIATIONS D1 / D182): the first shot of every cycle follows a random target acquisition, so only the structure above is exact; the
             # shot COUNT over the run must be of the same order (at least one cycle on each server, never more than the cadence allows)
             for typ, name in (("fireball", "ghast"), ("small_fireball", "blaze")):
-                nv, np_ = len(res["vanilla"][1][typ]), len(res["pumpkin"][1][typ])
-                print(f"    {name} projectiles over the run: vanilla {nv}, pumpkin {np_}")
+                nv, np_ = len(res["vanilla"][1][typ]), len(res["pepo"][1][typ])
+                print(f"    {name} projectiles over the run: vanilla {nv}, pepo {np_}")
                 if nv and not np_:
-                    out.append(f"{s.name}: pumpkin {name} never shot (vanilla {nv})")
+                    out.append(f"{s.name}: pepo {name} never shot (vanilla {nv})")
     return out
 
 

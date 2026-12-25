@@ -1,16 +1,16 @@
 """Isolated world-generation FEATURES parity: one chunk decorated at a time, on both sides.
 
-`worldgen_e2e` compares whole regions, but vanilla (and Pumpkin) decorate neighbouring chunks in a
+`worldgen_e2e` compares whole regions, but vanilla (and Pepo) decorate neighbouring chunks in a
 scheduler-dependent order and features write into neighbouring chunks, so two *vanilla* runs already differ by
 ~25k blocks (see docs/parity/KNOWN_ISSUES.md #4). Here each corpus chunk is the only one decorated within its 3x3
 neighbourhood: vanilla via `oracle/FeaturesOracle.java` (the real dedicated server, chunk requested at status
-FEATURES, neighbours stay at TERRAIN), Pumpkin via `pumpkin-parity features` (3x3 chunks generated to Carvers,
+FEATURES, neighbours stay at TERRAIN), Pepo via `pepo-parity features` (3x3 chunks generated to Carvers,
 Features run on the centre only). The 3x3 block areas are then compared exactly.
 
 Cases: env WORLDGEN_FEATURES_CASES="seed:dimension:cx0,cz0,cx1,cz1[:step]" (centres every `step` chunks, default 3,
 must be >= 3 so neighbourhoods are disjoint). Default: far from the world spawn (the vanilla server fully generates the chunks around spawn at start-up, which
 decorates them in the normal scheduler order and would contaminate the isolation).
-Env WORLDGEN_FEATURES_DETAIL=<n>: print every differing block (y z x vanilla pumpkin) of the n smallest diffs.
+Env WORLDGEN_FEATURES_DETAIL=<n>: print every differing block (y z x vanilla pepo) of the n smallest diffs.
 """
 import collections
 import os
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "worldgen_features"
-AREA = "pumpkin-world feature placement (isolated per chunk)"
+AREA = "pepo-world feature placement (isolated per chunk)"
 
 CASES = [
     (12345, "overworld", (24, 24, 39, 39), 5),
@@ -93,7 +93,7 @@ def centres(rect, step):
 
 
 SPAWN_GUARD = 4
-ONLY = os.environ.get("PARITY_ONLY_FEATURES", "")   # isolate placed features (vanilla datapack + PUMPKIN_PARITY_ONLY_FEATURES)
+ONLY = os.environ.get("PARITY_ONLY_FEATURES", "")   # isolate placed features (vanilla datapack + PEPO_PARITY_ONLY_FEATURES)
 STATUS = os.environ.get("WORLDGEN_FEATURES_STATUS", "features")   # "terrain": compare the state before decoration
 
 
@@ -130,7 +130,7 @@ def vanilla_dump(seed, dim, cs, oracle="FeaturesOracle"):
     return out, work / "world"
 
 
-def pumpkin_dump(vworld, seed, dim, cs):
+def pepo_dump(vworld, seed, dim, cs):
     key = lab.sha(seed, dim, cs, STATUS, ONLY)[:12]
     root = lab.LOCAL / "worlds" / f"pfeat-{seed}-{dim}-{key}"
     shutil.rmtree(root, ignore_errors=True)
@@ -144,7 +144,7 @@ def pumpkin_dump(vworld, seed, dim, cs):
     r = subprocess.run([str(exe), "features", str(root), str(seed), dim, str(corpus), str(out), STATUS],
                        capture_output=True, text=True)
     if r.returncode:
-        sys.exit(f"pumpkin features probe failed:\n{r.stderr[-3000:]}")
+        sys.exit(f"pepo features probe failed:\n{r.stderr[-3000:]}")
     return out
 
 
@@ -178,7 +178,7 @@ def run(lab_, fresh=False, show=8):
         cs = centres(rect, step)
         if dim == "overworld" and not os.environ.get("WORLDGEN_FEATURES_NEAR_SPAWN"):
             # The vanilla server decorates the spawn area (spawn is ~(0,0)) in normal scheduler order at start-up, so
-            # neighbour-spilled blobs/caves are present in the oracle but not in an isolated Pumpkin chunk: centres
+            # neighbour-spilled blobs/caves are present in the oracle but not in an isolated Pepo chunk: centres
             # within SPAWN_GUARD chunks of the origin are false positives (seed 1795976482347272840 centre (-1,-1):
             # 13663 diffs, (0,0): 30769, but (-4,4)/(-5,-5)/(10,-10) pass). Set WORLDGEN_FEATURES_NEAR_SPAWN=1 to keep them.
             kept = [c for c in cs if max(abs(c[0]), abs(c[1])) > SPAWN_GUARD]
@@ -188,7 +188,7 @@ def run(lab_, fresh=False, show=8):
             if not cs:
                 continue
         vout, vworld = vanilla_dump(seed, dim, cs)
-        pout = pumpkin_dump(vworld, seed, dim, cs)
+        pout = pepo_dump(vworld, seed, dim, cs)
         vch, vcen = parse(vout)
         pch, pcen = parse(pout)
         cats = collections.Counter()
@@ -222,7 +222,7 @@ def run(lab_, fresh=False, show=8):
         print(f"  seed={seed} {dim} rect={rect} step={step}: {len(cs)} isolated chunks, {bad} differ, "
               f"{sum(x[0] for x in per_centre)} block diffs (3x3 areas)")
         for (a, b), c in cats.most_common(show):
-            print(f"      vanilla={a} pumpkin={b}: {c}")
+            print(f"      vanilla={a} pepo={b}: {c}")
         _row_summary(per_centre)
         if os.environ.get("WORLDGEN_FEATURES_PER_CENTRE"):
             for n, c, _, ccats in per_centre:
@@ -231,5 +231,5 @@ def run(lab_, fresh=False, show=8):
             for n, c, diffs, ccats in sorted((x for x in per_centre if x[0]), key=lambda x: x[:2])[:detail]:
                 print(f"    centre {c}: {n} diffs; " + ", ".join(f"{a}->{b}:{k}" for (a, b), k in ccats.most_common(6)))
                 for d in diffs[:200]:
-                    print("       y%d z%d x%d vanilla=%s pumpkin=%s" % d)
+                    print("       y%d z%d x%d vanilla=%s pepo=%s" % d)
     return {"cases": total, "mismatches": bad_total}

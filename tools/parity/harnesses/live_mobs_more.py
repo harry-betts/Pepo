@@ -1,6 +1,6 @@
 """Mob smoke scenarios, second set (Pass A, L1): illagers, nether mobs, bosses, aquatic mobs, horses, bees, misc
 animals, villagers, wandering traders and other entities. Same method as `live_mobs.py` (headline outcome compared on
-vanilla 26.3 and Pumpkin with a bot; see METHODS.md "Writing a live scenario"). `LIVE_ONLY=<name,...>` selects."""
+vanilla 26.3 and Pepo with a bot; see METHODS.md "Writing a live scenario"). `LIVE_ONLY=<name,...>` selects."""
 import sys
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from live_mobs import DAY, KI_RANDOM, NIGHT, P, eq, ground, use_on, uuid_ints, w
 KI_GAP = "B1: KI live_mobs: mob gaps (rows left at L0)"
 
 NAME = "live_mobs_more"
-AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
+AREA = "mob behaviour smoke scenarios, second set (MOB sub-rows, L1): live vanilla server vs Pepo with a bot"
 
 RES = "effect give {bot:%s} resistance 120 2 true"   # 60 %: damage still shows
 
@@ -88,7 +88,7 @@ def mob06g_vex(S):
     v2 = S.summon("vex", 6.5, 1, 6.5, f"{P},NoAI:1b,life_ticks:5")
     tough(S, "Vx")
     # whether the vex charges and hits inside the window is chance on both servers: vanilla's first hit came at tick 20,
-    # 109, 183, 254 and 280 in five runs and not at all in a sixth (it never charged, only drifted off); Pumpkin's at
+    # 109, 183, 254 and 280 in five runs and not at all in a sixth (it never charged, only drifted off); Pepo's at
     # tick 20..311, none in two of seven. Charge goal, move control and goal priorities are the same as vanilla's.
     S.watch(bot, None, "health", mode="ever", known=KI_RANDOM)
     S.record(v2, "Health", mode="changed")

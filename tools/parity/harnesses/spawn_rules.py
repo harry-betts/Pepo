@@ -1,10 +1,10 @@
 """ENTITY-06 deterministic spawn gates: is a spawn of mob type T at position P legal, for every mob type x environment?
 
 Vanilla: `oracle/SpawnRulesOracle.java` boots the real dedicated server in-process (flat world, frozen), builds each
-environment with `/setblock ... strict` (the same commands run on Pumpkin), waits for the light engine and calls the real
+environment with `/setblock ... strict` (the same commands run on Pepo), waits for the light engine and calls the real
 `SpawnPlacements.isSpawnPositionOk` and `SpawnPlacements.checkSpawnRules` with a scripted RandomSource that returns the
 lowest (mode `z`) or highest (mode `m`) value for every draw and logs every draw (`i<bound>`, `f`, `B`...).
-Pumpkin: `pumpkin-parity spawn_rules` runs the same script on an in-process Pumpkin server and calls
+Pepo: `pepo-parity spawn_rules` runs the same script on an in-process Pepo server and calls
 `check_spawn_rules` / `spawn_placement_ok` with the same scripted draws (`entity::spawn_rand`). Compared per line:
 placement-ok flag, rule result and the draw log (so the number, order and bounds of the random draws match too), plus the
 light diagnostics (`E` lines: sky light, block light, max local raw brightness, sky darken, thundering, difficulty).
@@ -364,8 +364,8 @@ def run_vanilla(script_path, out_path, work):
         sys.exit(f"SpawnRulesOracle failed:\n{r.stdout[-2000:]}\n{r.stderr[-3000:]}")
 
 
-def run_pumpkin(script_path, out_path, vwork):
-    root = vwork.parent / (vwork.name + "-pumpkin")
+def run_pepo(script_path, out_path, vwork):
+    root = vwork.parent / (vwork.name + "-pepo")
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vwork / "world" / "level.dat", root / "level.dat")
@@ -374,7 +374,7 @@ def run_pumpkin(script_path, out_path, vwork):
     cmd = [str(lab.probe_binary()), "spawn_rules", str(root), str(script_path), str(out_path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode or not Path(out_path).exists():
-        sys.exit(f"pumpkin spawn_rules probe failed:\n{r.stderr[-3000:]}")
+        sys.exit(f"pepo spawn_rules probe failed:\n{r.stderr[-3000:]}")
     return r.stderr
 
 
@@ -437,7 +437,7 @@ def run(lab_, fresh=False, show=8):
     reuse = os.environ.get("SPAWN_REUSE_VANILLA")      # developer shortcut: vanilla output of an identical script
     if reuse and not vout.exists():
         shutil.copy(reuse, vout)
-        src = next(d for d in sorted(wdir.glob("vwork-*")) if (d / "world" / "level.dat").exists() and not d.name.endswith("pumpkin"))
+        src = next(d for d in sorted(wdir.glob("vwork-*")) if (d / "world" / "level.dat").exists() and not d.name.endswith("pepo"))
         shutil.copytree(src, vwork, dirs_exist_ok=True)
     t0 = time.time()
     if fresh or not vout.exists():
@@ -449,8 +449,8 @@ def run(lab_, fresh=False, show=8):
         run_vanilla(sp, wdir / "vanilla.discard", vwork)
     tv = time.time() - t0
     t0 = time.time()
-    pout = wdir / f"pumpkin-{tag}.out"
-    run_pumpkin(sp, pout, vwork)
+    pout = wdir / f"pepo-{tag}.out"
+    run_pepo(sp, pout, vwork)
     tp = time.time() - t0
     v, p = parse(vout), parse(pout)
     total = 0
@@ -469,7 +469,7 @@ def run(lab_, fresh=False, show=8):
     light_bad = {k[1] for k in bad if k[0] == "E"}
     rule_bad = {k: x for k, x in bad.items() if k[0] != "E" and k[1] not in light_bad}
     lit_bad = {k: x for k, x in bad.items() if k[0] != "E" and k[1] in light_bad}
-    print(f"[spawn_rules] stages={stages} lines={total} vanilla {tv:.0f}s pumpkin {tp:.0f}s mismatches={len(bad)} "
+    print(f"[spawn_rules] stages={stages} lines={total} vanilla {tv:.0f}s pepo {tp:.0f}s mismatches={len(bad)} "
           f"(light diagnostics differ in {len(light_bad)} environments; {len(lit_bad)} results in those, {len(rule_bad)} rule mismatches elsewhere)")
     bad = rule_bad if os.environ.get("SPAWN_RULES_ONLY") else bad
     groups = collections.defaultdict(list)
@@ -484,7 +484,7 @@ def run(lab_, fresh=False, show=8):
     for g, items in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:show]:
         print(f"  {g[0]} {g[1]} {','.join(g[2])}: {len(items)}")
         for k, a, b in items[:3]:
-            print(f"     {k[1:]} vanilla={a!r} pumpkin={b!r}")
+            print(f"     {k[1:]} vanilla={a!r} pepo={b!r}")
     (wdir / "last_mismatches.txt").write_text("".join(f"{k}\tvanilla={a!r}\tpumpkin={b!r}\n" for k, (a, b) in bad.items()))
     return {"cases": total, "mismatches": len(bad_all) if False else len(bad)}
 

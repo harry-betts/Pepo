@@ -383,7 +383,7 @@ def m3_level_events(S):
     """GAME-08: level events and sounds: a dispenser fired by a redstone block (click + smoke events, the arrow), fire punched
     out by a bot (extinguish event), a bell rung by a bot (block event, bell sound)."""
     S.rules(**RULES)
-    S.near_events = 40   # a natural block break far below the arena (y=65, tick 22) reached Pumpkin's bot only
+    S.near_events = 40   # a natural block break far below the arena (y=65, tick 22) reached Pepo's bot only
     bot = S.bot("Le", 0.5, 0, 0.5, yaw=0)
     S.block(3, 0, 3, 'dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:stone",count:1}]}')
     S.block(-2, -1, 3, "netherrack")
@@ -454,7 +454,7 @@ def m3_player_files(S):
     p = probe(S)
     store(S, p, 18, "if entity @a[name={bot:%s},advancements={minecraft:story/mine_stone=true}]" % n, prefix=P)
     S.record(bot, "active_effects", mode="final",
-             known="D59: a player that logs in during a tick is ticked once more in that tick on Pumpkin (effect duration one tick ahead)")
+             known="D59: a player that logs in during a tick is ticked once more in that tick on Pepo (effect duration one tick ahead)")
     S.record(bot, "foodLevel", "XpLevel", "XpTotal", "respawn", "recipeBook", "EnderItems",
              "LastDeathLocation", "Health", mode="final")
     S.watch(bot, None, "xp", mode="final")
@@ -636,7 +636,7 @@ def m3_harvest_drops(S):
         S.at(t + 10, lambda T: T.bot(bot).dig(X, Y, Z, 1, 2))
     R = ("D1: a mined block's drop leaves with a random velocity (`ItemEntity` spawn draw) and is collected only when it stays inside the "
          "pickup box: which of the stacks reach the bot differs from run to run on both servers (vanilla lacked the cobblestone in round 6, "
-         "Pumpkin in round 5)")
+         "Pepo in round 5)")
     S.record(bot, "Inventory", mode="final", known=R)
     S.watch(bot, None, "slot.39", "slot.40", "slot.41", "slot.42", "slot.43", mode="final", known=R)
     S.watch(bot, None, S.blk(0, 0, 1), mode="final")
@@ -664,7 +664,7 @@ def m3_map_extend(S):
     give(S, bot, "hotbar.0", "map")
     give(S, bot, "hotbar.1", "paper 8")
     # tick 4, not 3: `m3_map_clone` uses its map at tick 3 in the same server run, and map ids are handed out in tick/player order
-    # (vanilla served the extend scenario first, Pumpkin the clone first: clone id 1 vs 0)
+    # (vanilla served the extend scenario first, Pepo the clone first: clone id 1 vs 0)
     S.at(4, lambda T: T.bot(bot).use_item())
     use_on(S, bot, 6, 2, 0, 2)
     click(S, bot, 8, 37)

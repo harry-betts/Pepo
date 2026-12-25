@@ -3,7 +3,7 @@ import random as pyrandom
 import struct
 
 NAME = "mth"
-AREA = "pumpkin-util/src/math/mod.rs (Mth)"
+AREA = "pepo-util/src/math/mod.rs (Mth)"
 ORACLE = "MthOracle"
 PROBE = "mth"
 

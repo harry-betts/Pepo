@@ -1,4 +1,4 @@
-"""Live L3 entity traces, round 8 (vanilla 26.3 server vs Pumpkin): random-free mob AI chase triggered by a NoAI attacker mob (ENTITY-05 / ENTITY-08).
+"""Live L3 entity traces, round 8 (vanilla 26.3 server vs Pepo): random-free mob AI chase triggered by a NoAI attacker mob (ENTITY-05 / ENTITY-08).
 Machinery and conventions as `live_l3_ent4.py`; markers cite DEVIATIONS.md ids."""
 import functools
 import sys
@@ -20,7 +20,7 @@ P = "PersistenceRequired:1b,Silent:1b"
 
 def entity05_noai_attacker_chase(S):
     """ENTITY-05/ENTITY-08 (random-free trigger): the only player is a spectator (no target scan finds it; it stands 20 blocks away so that
-    it sees the mobs: the harness gives Pumpkin's mobs the entity ids the vanilla bot saw, and `Mob.serverAiStep` selects goals only on the
+    it sees the mobs: the harness gives Pepo's mobs the entity ids the vanilla bot saw, and `Mob.serverAiStep` selects goals only on the
     ticks where `tickCount + id` is even, so with unaligned ids either server started some mobs one tick, or without `WAKE` 21 ticks, apart;
     vanilla's own ids changed between runs). A NoAI cow with 1000 health (not invulnerable: invulnerable mobs are no valid hurt-by target; a
     cow, because zombies scan for iron golems, villagers and players by themselves) stands at the arena centre; at tick 3
@@ -179,7 +179,7 @@ def _chunk_diff(a, b, ox=0, oz=0):
     for kind in sorted(set(a["heightmaps"]) & set(b["heightmaps"])):
         bad = [c for c in cols if _height(a["heightmaps"][kind], c) != _height(b["heightmaps"][kind], c)]
         if bad:
-            out.append("heightmap %s: %d of %d fixture columns differ, first column %d vanilla %d pumpkin %d" % (
+            out.append("heightmap %s: %d of %d fixture columns differ, first column %d vanilla %d pepo %d" % (
                 kind, len(bad), len(cols), bad[0], _height(a["heightmaps"][kind], bad[0]), _height(b["heightmaps"][kind], bad[0])))
     if len(a["sections"]) != len(b["sections"]):
         out.append("section count %d vs %d" % (len(a["sections"]), len(b["sections"])))
@@ -193,17 +193,17 @@ def _chunk_diff(a, b, ox=0, oz=0):
             bad = [j for j in range(len(x[key])) if x[key][j] != y[key][j]]
             if bad:
                 j = bad[0]
-                out.append("section %d %s: %d cells differ, first cell %d vanilla id %d pumpkin id %d" % (i, key, len(bad), j, x[key][j], y[key][j]))
+                out.append("section %d %s: %d cells differ, first cell %d vanilla id %d pepo id %d" % (i, key, len(bad), j, x[key][j], y[key][j]))
     # every block entity of the fixture, also those without client data (chest, hopper, furnace: listed with no tag)
     ka = sorted((e for e in a["block_entities"] if e["y"] >= L.Y0 - 1), key=lambda e: (e["x"], e["y"], e["z"]))
     kb = sorted((e for e in b["block_entities"] if e["y"] >= L.Y0 - 1), key=lambda e: (e["x"], e["y"], e["z"]))
     if ka != kb:
-        out.append("block entities vanilla %s pumpkin %s" % (ka, kb))
+        out.append("block entities vanilla %s pepo %s" % (ka, kb))
     for key in ("sky", "block"):
         la, lb = _light_of(a, key), _light_of(b, key)
         la = {i: v for i, v in la.items() if i > FIXTURE_SECTION}
         lb = {i: v for i, v in lb.items() if i > FIXTURE_SECTION}
-        # D255: Pumpkin also sends the (uniform) layers above the content that vanilla does not keep, so only the layers vanilla has are compared
+        # D255: Pepo also sends the (uniform) layers above the content that vanilla does not keep, so only the layers vanilla has are compared
         if set(la) - set(lb):
             out.append("%s light sections only vanilla has: %s" % (key, sorted(set(la) - set(lb))))
         bad = [i for i in sorted(set(la) & set(lb)) if la[i] != lb[i]]
@@ -217,9 +217,9 @@ def check_traces(group, V, P):
     for s in group:
         if "chunk_light" in s.name:
             cv, cp = _chunks(V, s), _chunks(P, s)
-            print("    chunk packets around the origin: vanilla %d pumpkin %d" % (len(cv), len(cp)))
+            print("    chunk packets around the origin: vanilla %d pepo %d" % (len(cv), len(cp)))
             if set(cv) != set(cp):
-                out.append(f"{s.name}: chunks vanilla {sorted(set(cv) - set(cp))} / pumpkin {sorted(set(cp) - set(cv))} only")
+                out.append(f"{s.name}: chunks vanilla {sorted(set(cv) - set(cp))} / pepo {sorted(set(cp) - set(cv))} only")
             if not cv:
                 out.append(f"{s.name}: no chunk packet decoded on vanilla")
             for k in sorted(set(cv) & set(cp)):
@@ -229,10 +229,10 @@ def check_traces(group, V, P):
         if "local_cap" not in s.name:
             continue
         cv, cp = _counts(V, s), _counts(P, s)
-        print("    tick: monsters near bot A / bot B / union (190 around the midpoint): vanilla | pumpkin")
+        print("    tick: monsters near bot A / bot B / union (190 around the midpoint): vanilla | pepo")
         for t0 in LS:
             print(f"    {t0:5d}: {cv[t0]} | {cp[t0]}")
-        for side, cc in (("vanilla", cv), ("pumpkin", cp)):
+        for side, cc in (("vanilla", cv), ("pepo", cp)):
             for t0 in LS[1:]:
                 a, b, u = cc[t0]
                 if a > 78 or b > 78:
@@ -245,7 +245,7 @@ def check_traces(group, V, P):
             for i, nm in enumerate(("A", "B", "union")):
                 a, b = cv[t0][i], cp[t0][i]
                 if abs(a - b) > max(10.0, 0.35 * max(a, b)):
-                    out.append(f"{s.name} tick {t0}: monsters near {nm} vanilla {a:.0f} vs pumpkin {b:.0f}")
+                    out.append(f"{s.name} tick {t0}: monsters near {nm} vanilla {a:.0f} vs pepo {b:.0f}")
     return out
 
 

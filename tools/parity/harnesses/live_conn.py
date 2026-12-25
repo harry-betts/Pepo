@@ -11,7 +11,7 @@ Re-login idiom: the scenario action `rejoin` closes (or keeps, for the duplicate
 connects a `ConnBot` with the same name; the new bot continues the old bot's packet log (same list) so the harness'
 per-tick folding sees both sessions. `ConnBot` adds synthetic log entries (events) summarising the login/config/join
 packets the stock bot does not log: `login_finished`, `custom_payload` (channel only; the brand string differs by
-server name), `config_order`, `join_fields`, `join_core`, `join_order`. The pumpkin driver is stepped while joining."""
+server name), `config_order`, `join_fields`, `join_core`, `join_order`. The pepo driver is stepped while joining."""
 import sys
 import threading
 import time
@@ -24,7 +24,7 @@ from client import Bot  # noqa: E402
 from proto import CB_NAME, Buf, W  # noqa: E402
 
 NAME = "live_conn"
-AREA = "login/join sequence, disconnect and reconnect, block change batching, plugin channels, player/entity persistence (live vanilla vs Pumpkin, bot)"
+AREA = "login/join sequence, disconnect and reconnect, block change batching, plugin channels, player/entity persistence (live vanilla vs Pepo, bot)"
 
 RULES = dict(difficulty="normal", time=6000)
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,NoGravity:1b"
@@ -321,7 +321,7 @@ def conn_kick_reconnect(S):
 
 
 def conn_dead_disconnect(S):
-    """D80/D257: a player that is dead for more than 20 ticks (removed from the level on vanilla and Pumpkin) leaves while dead
+    """D80/D257: a player that is dead for more than 20 ticks (removed from the level on vanilla and Pepo) leaves while dead
     (kick at tick 34) and logs in again at tick 40. The observer sees the corpse vanish (tick ~29), the leave message and the
     join; Health of the new login is compared."""
     S.rules(**RULES, keep_inventory=True, respawn_radius=0)
@@ -342,7 +342,7 @@ def conn_dead_disconnect(S):
 
 def conn_credits_disconnect(S):
     """D100: a player that leaves the End by the exit portal and disconnects while the credits play (it is out of the level
-    on vanilla and Pumpkin, only the connection stays): kick at tick 24, login again at tick 30. The player is saved where
+    on vanilla and Pepo, only the connection stays): kick at tick 24, login again at tick 30. The player is saved where
     it was (End, at the portal), `seenCredits` is true, the observer sees the leave message and the join."""
     S.rules(**RULES, keep_inventory=True, respawn_radius=0)
     END = "execute in minecraft:the_end run "
@@ -507,8 +507,8 @@ def pers_mob_nbt(S):
                                        ("Pos", "Rotation", "Health", "CustomName", "CustomNameVisible", "Tags", "Invulnerable",
                                         "LeftHanded", "IsBaby", "CanBreakDoors", "equipment", "attributes",
                                         "PersistenceRequired", "NoAI", "Silent", "NoGravity")), "Pm")
-    # Pumpkin ticks an entity loaded from a chunk once in its load tick (one more air refill / effect tick than vanilla)
-    S.record(e, "Air", "active_effects", mode="final", tol=1e-6, known="D59: entity loaded from a chunk is ticked in the load tick on Pumpkin")
+    # Pepo ticks an entity loaded from a chunk once in its load tick (one more air refill / effect tick than vanilla)
+    S.record(e, "Air", "active_effects", mode="final", tol=1e-6, known="D59: entity loaded from a chunk is ticked in the load tick on Pepo")
 
 
 def pers_armor_stand_nbt(S):

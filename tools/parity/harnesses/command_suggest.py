@@ -1,6 +1,6 @@
 """Brigadier completion suggestions (replacement range, count, order, texts) at the end of a line: vanilla
 `CommandDispatcher.getCompletionSuggestions` (all-permission source, same CommandBuildContext as command_parse) vs
-Pumpkin `suggest_with_range`. The corpus is derived from the command_parse corpus: every line is cut at each token
+Pepo `suggest_with_range`. The corpus is derived from the command_parse corpus: every line is cut at each token
 boundary (empty last token after a space), plus the first one and two characters of every token (partial last token),
 plus the full line. Registries that suggest thousands of ids are compared by count + digest + first 12 texts.
 CS_LIMIT=<n> keeps only the first n corpus lines (smoke slice)."""
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import command_parse  # noqa: E402
 
 NAME = "command_suggest"
-AREA = "pumpkin-command suggestions: range, order and texts (default dispatcher, console-like source)"
+AREA = "pepo-command suggestions: range, order and texts (default dispatcher, console-like source)"
 ORACLE = "CommandSuggestOracle"
 PROBE = "command_suggest"
 
@@ -31,7 +31,7 @@ def oracle_unavailable(vanilla_line):
 
 
 ROOT_LIST_NOTE = ("completion lists of the root command names (a bare partial first token, `execute ... run <cmd>`, `return run <cmd>`) differ "
-                  "by the documented command set deviation: Pumpkin-only plugin/plugins/pumpkin/raid, missing jfr/perf and /test subcommands")
+                  "by the documented command set deviation: Pepo-only plugin/plugins/pepo/raid, missing jfr/perf and /test subcommands")
 
 
 def root_list(case):

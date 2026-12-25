@@ -1,7 +1,7 @@
 """ENB-01 determinism proof for the vanilla oracle: the same -Dparity.seed gives byte-identical saved worlds after a
 random-tick-heavy scenario, a different seed gives a different world.
 
-Vanilla side only (Pumpkin's seeded stream is the second half of ENB-01). Runs the dedicated server under
+Vanilla side only (Pepo's seeded stream is the second half of ENB-01). Runs the dedicated server under
 oracle/ParityAgent three times with seed A and once with seed B on a flat world (no worldgen thread races), with
 `randomTickSpeed 3000`, forced chunks full of crops, saplings, grass spread, fire, lava, leaves, cactus, vines ...
 frozen and advanced with `tick step`. The saved region/entities files are canonicalised (block states, block

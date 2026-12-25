@@ -1,5 +1,5 @@
 """DATA-15b. A data pack that extends or replaces `minecraft:` tags must change the behaviour that reads them, not only
-the `#tag` command arguments: vanilla 26.4 server vs Pumpkin, one bot.
+the `#tag` command arguments: vanilla 26.4 server vs Pepo, one bot.
 
 The pack `l2_tags_mc`:
   * `tags/block/wooden_fences.json` adds `nether_brick_fence` and `stone` (extends the built-in tag): an oak fence then

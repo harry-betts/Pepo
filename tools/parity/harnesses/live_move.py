@@ -169,12 +169,12 @@ def item_frame(S):
     S.at(9, lambda T: T.bot(bot).attack(T.eid(f)))
     S.at(20, lambda T: T.bot(bot).attack(T.eid(f)))
     S.record(f, "Item", "ItemRotation", "Facing", "Pos")
-    S.record(bot, "Inventory", known="D59: Pumpkin ticks an item entity in its spawn tick: pickup delay ends one tick early")
+    S.record(bot, "Inventory", known="D59: Pepo ticks an item entity in its spawn tick: pickup delay ends one tick early")
     S.watch(bot, f, "present", "meta.DATA_ITEM", "meta.DATA_ROTATION")
     S.watch(bot, "item#1", "present", mode="seq", reason="drop motion is a random draw",
-            known="D59: Pumpkin ticks an item entity in its spawn tick: picked up one tick early")
+            known="D59: Pepo ticks an item entity in its spawn tick: picked up one tick early")
     S.watch(bot, "item#2", "present", mode="seq", reason="drop motion is a random draw (the frame's item may land within the bot's reach by tick 29-30)",
-            known="D59: Pumpkin ticks an item entity in its spawn tick: its 10-tick pickup delay ends one tick early (tick 29 instead of 30, the last tick of the run)")
+            known="D59: Pepo ticks an item entity in its spawn tick: its 10-tick pickup delay ends one tick early (tick 29 instead of 30, the last tick of the run)")
     S.watch(bot, "item#1", "pos", mode="tick", known="D1: PROBE (round 8): per-tick view of the item, compare the vanishing tick and position with vanilla")
 
 
@@ -196,7 +196,7 @@ def armor_stand(S):
     S.record(a, "equipment", "ShowArms", "Pose")
     S.record(bot, "Inventory")
     S.record(d, "transformation", "interpolation_duration")
-    S.record(d, "block_state", known="D59: vanilla reads the display's block state as air in the summon tick, Pumpkin has it at once")
+    S.record(d, "block_state", known="D59: vanilla reads the display's block state as air in the summon tick, Pepo has it at once")
     S.record(t, "text", "billboard")
     S.watch(bot, a, "present", "equipment.5")
     S.watch(bot, d, "meta.DATA_SCALE_ID", "meta.DATA_TRANSLATION_ID", "meta.DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID")

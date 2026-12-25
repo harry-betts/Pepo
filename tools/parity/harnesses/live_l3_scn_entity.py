@@ -1,4 +1,4 @@
-"""Live L3 row scenarios, entity / villager / orb family (vanilla 26.3 server vs Pumpkin): ENTITY-06f, ENTITY-09, ITEM-16c, ITEM-16d,
+"""Live L3 row scenarios, entity / villager / orb family (vanilla 26.3 server vs Pepo): ENTITY-06f, ENTITY-09, ITEM-16c, ITEM-16d,
 ITEM-16e, ITEM-16f, MOVE-13. Written code-only (2026-12-07, never run): expect harness tuning on the first run. Random outcomes are envelopes."""
 import sys
 from pathlib import Path
@@ -41,7 +41,7 @@ def entity06f_despawn_rules(S):
     S.bot("Ea", 0.5, 0, 0.5, gamemode="creative")
     S.fill(-12, -1, 136, 12, -1, 144, "stone")
     # `Mob.requiresCustomPersistence` = isPassenger || isLeashed: the zombie RIDING a chicken stays (a zombie that only carries a
-    # passenger despawns); a zombie carrying a chicken is the second "plain" case. Pumpkin has no leads yet: no leashed case.
+    # passenger despawns); a zombie carrying a chicken is the second "plain" case. Pepo has no leads yet: no leashed case.
     far = {"plain": ("zombie", ""), "persist": ("zombie", "PersistenceRequired:1b"), "villager": ("villager", ""), "cow": ("cow", ""),
            "rider": ("zombie", ""), "fish": ("cod", "FromBucket:1b"), "carrier": ("zombie", 'Passengers:[{id:"minecraft:chicken",NoAI:1b}]')}
     for i, (key, (kind, extra)) in enumerate(far.items()):

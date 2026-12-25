@@ -1,6 +1,6 @@
 """Live L2 traces for PROG (advancements, stats, teams, boss bars, tab list, chat, titles), STRU-12 (`/locate`), BIOM
 (weather, lightning, fire/rain, snow golem, powder snow) and DATA (biome packets, tag packs). Vanilla 26.3 server vs
-Pumpkin, bots. Written without being run: the coordinator debugs. Machinery: `tools/parity/live_lib.py`,
+Pepo, bots. Written without being run: the coordinator debugs. Machinery: `tools/parity/live_lib.py`,
 `tools/parity/l2_common.py` (RawBot exact packet bytes / parsed packets as events), METHODS.md "Writing a live scenario".
 
 Exact bytes are compared where a packet is deterministic (titles, boss bars, teams, chat, particles, biome updates); the
@@ -93,7 +93,7 @@ def _parse_adv_no_xy(b):
         if isinstance(a, dict):
             # round 22: ALL positions are dropped. The vanilla layout of the vanilla tabs moves with the data pack too (the
             # same `minecraft:husbandry/balanced_diet` is at y 8.5, 11.0 ... in different vanilla runs: the children order
-            # follows the Java hash-map iteration order of every loaded advancement id, data pack ones included); Pumpkin's
+            # follows the Java hash-map iteration order of every loaded advancement id, data pack ones included); Pepo's
             # codegen positions are the pure-vanilla layout.
             a.pop("xy", None)
     try:   # round 10: the diff output cuts packets at 300 characters; keep the full parsed packets for comparison
@@ -110,7 +110,7 @@ ADV_PARSE = {"update_advancements": _parse_adv_no_xy}
 def _parse_stats_no_pickup(b):
     """`C.parse_award_stats` without the `picked_up` category (4): whether the mined block's drop (random velocity, 10 tick
     pickup delay) is collected before the bot's next action differs run to run on BOTH servers (r28: vanilla had `4:55`,
-    then Pumpkin had it and vanilla not, with the bot standing next to the block)."""
+    then Pepo had it and vanilla not, with the bot standing next to the block)."""
     out = C.parse_award_stats(b)
     out["stats"] = [t for t in out["stats"] if t[0] != 4]
     return out
@@ -191,7 +191,7 @@ def prog01_grant_revoke_commands(S):
 # ================================================================================================ PROG-02 statistics
 class StatsBot(RawBot):
     """Accumulates `award_stats` (vanilla answers every REQUEST_STATS with only the changed statistics and the answer tick
-    depends on the round trip: the harness cadence differs from Pumpkin's, so the per-tick packets are not comparable).
+    depends on the round trip: the harness cadence differs from Pepo's, so the per-tick packets are not comparable).
     The last value of every (category, stat) is logged once as `p:stats_final` by `final()`."""
 
     def __init__(self, *a, **kw):
@@ -210,9 +210,9 @@ class StatsBot(RawBot):
 
 
 def request_stats(S, bot, ticks):
-    """Pumpkin does not get vanilla's REQUEST_STATS sync round trips, so ask for the statistics every tick."""
+    """Pepo does not get vanilla's REQUEST_STATS sync round trips, so ask for the statistics every tick."""
     for t in ticks:
-        S.at(t, lambda T: T.bot(bot).send("client_command", W().varint(1).bytes()) if T.run.d.side == "pumpkin" else None)
+        S.at(t, lambda T: T.bot(bot).send("client_command", W().varint(1).bytes()) if T.run.d.side == "pepo" else None)
 
 
 def prog02_stat_increments(S):
@@ -233,7 +233,7 @@ def prog02_stat_increments(S):
     for i in range(10):
         S.at(4 + i, lambda T, i=i: T.bot(bot).move(x=X + 0.2 * (i + 1), y=Y, z=Z, on_ground=True))
     # round 24: the bot ends the walk next to the dirt block (z + 1.0: at +1.4 the bot box overlapped the block, the move was rejected and the jump stat was lost; block at z 2..3) so the mined block's drop (random
-    # velocity) is always inside the pickup box: vanilla picked it up (`picked_up` stat 4:55), Pumpkin's drop missed it
+    # velocity) is always inside the pickup box: vanilla picked it up (`picked_up` stat 4:55), Pepo's drop missed it
     S.at(15, lambda T: T.bot(bot).move(x=X + 2.0, y=Y + 0.42, z=Z + 1.0, on_ground=False))
     S.at(16, lambda T: T.bot(bot).move(x=X + 2.0, y=Y, z=Z + 1.0, on_ground=True))
     D = S.abs(2, 0, 2)
@@ -243,14 +243,14 @@ def prog02_stat_increments(S):
     S.at(23, lambda T: T.bot(bot).hotbar(1))
     S.cmd("damage {bot:Ps} 3 minecraft:generic", tick=26)
     # r28: no walk away at tick 28: the mined dirt's drop (pickup delay 10 ticks after tick 19) is collected at tick 29-30 on
-    # vanilla (`picked_up` 4:55) and one tick later on Pumpkin (spawn-tick skip), after the bot had left the pickup box
+    # vanilla (`picked_up` 4:55) and one tick later on Pepo (spawn-tick skip), after the bot had left the pickup box
     hit(S, bot, z, 30)
     S.cmd("kill {bot:Ps}", tick=36)
     S.at(40, lambda T: T.bot(bot).respawn())
     # registered last: the request of a tick must follow that tick's bot actions (vanilla answers the previous tick's
     # REQUEST_STATS after the same tick's packets)
     request_stats(S, bot, range(1, 46))
-    # r28: no block watch of the dirt cell: Pumpkin's rejoined bot never decodes the setup block (only the break update), so the series differ from the first tick; the break is covered by the `mined` stat
+    # r28: no block watch of the dirt cell: Pepo's rejoined bot never decodes the setup block (only the break update), so the series differ from the first tick; the break is covered by the `mined` stat
     S.at(45, lambda T: T.bot(bot).final())
     S.watch(bot, None, events=("p:stats_final",))
 
@@ -323,7 +323,7 @@ def prog06_tab_updates(S):
     S.rules(random_tick_speed=3, **RULES)  # sentinel rule (default value): own server run, other scenarios' bots join/leave and chat in the same run otherwise
     a = S.bot("Ta", 0.5, 0, 0.5)
     o = S.bot("To", 4.5, 0, 0.5)
-    S.cmd("team remove tab", tick=0)   # round 10: a team `tab` left by an earlier run showed up in the observer's join packets on Pumpkin
+    S.cmd("team remove tab", tick=0)   # round 10: a team `tab` left by an earlier run showed up in the observer's join packets on Pepo
     S.at(1, lambda T: rejoin(T, o, RawBot, raw={"player_info_remove": 0, "set_player_team": 0}))
     for t, gm in ((3, "creative"), (5, "spectator"), (7, "adventure"), (9, "survival")):
         S.cmd(f"gamemode {gm} {{bot:Ta}}", tick=t)
@@ -332,7 +332,7 @@ def prog06_tab_updates(S):
     S.cmd("team join tab {bot:Ta}", tick=13)
     S.at(16, lambda T: rejoin(T, a, RawBot))
     # the observer's own join carries Ta's add entry once (vanilla `placeNewPlayer`: own entry, then one packet with the others);
-    # Pumpkin sent it a second time per player already present until 2026-12-14 (`spawn_java_player`)
+    # Pepo sent it a second time per player already present until 2026-12-14 (`spawn_java_player`)
     S.watch(o, None, events=("player_info_update", "raw:player_info_remove", "raw:set_player_team", "system_chat"), event_shift=1)
 
 
@@ -408,7 +408,7 @@ def stru12_locate(S):
     # trilateration probes (round 6): the distance from two more origins pins the position of the found monument /
     # desert pyramid (n = 8..11), so the next run shows which candidate chunk each server picks
     n = len(qs)
-    # biome of the two candidates only Pumpkin accepts (round 7 trace: monument chunk (138,-16), desert pyramid chunk (-188,76)):
+    # biome of the two candidates only Pepo accepts (round 7 trace: monument chunk (138,-16), desert pyramid chunk (-188,76)):
     # does the structure's biome tag hold there on vanilla too (probes 12..)? absolute coordinates, bit-per-probe
     cands = [("minecraft:has_structure/ocean_monument", 2216, y, -248) for y in (30, 45, 62)] + \
             [("minecraft:has_structure/desert_pyramid", -3000, y, 1224) for y in (62, 70, 80)]
@@ -451,7 +451,7 @@ def biom01_lightning_effects(S):
     """BIOM-01. `summon lightning_bolt` on: a pig (zombified piglin), a villager (witch), a creeper (powered), a red
     mooshroom (brown), a cow (damage and fire ticks), a block of planks (fire above it), a dropped item (survives) and an
     armor stand: results as probe counts/NBT after 40 ticks. Known open (KNOWN_ISSUES): a lightning-struck turtle is killed
-    in vanilla and not in Pumpkin."""
+    in vanilla and not in Pepo."""
     S.rules(**RULES)
     S.extent = (-40, -40, 40, 40)
     S.bot("Bl", -30.5, 0, -30.5)
@@ -478,7 +478,7 @@ def biom01_lightning_effects(S):
     store(S, ps[3], 30, "if entity @e[type=mooshroom,nbt={Type:\"brown\"},distance=..40]", how="success", prefix=H)
     store(S, ps[4], 30, "if entity @e[type=pig,distance=..40]", how="success", prefix=H)
     store(S, ps[5], 30, "if entity @e[type=item,distance=..40]", how="success", prefix=H,
-          known="D182: (b) with D1: any item left = the diamond surviving the 1..3 flash draws (same draw as ps[7]; failed 2026-12-11 integ run: vanilla burned, Pumpkin kept)")
+          known="D182: (b) with D1: any item left = the diamond surviving the 1..3 flash draws (same draw as ps[7]; failed 2026-12-11 integ run: vanilla burned, Pepo kept)")
     store(S, ps[6], 30, "if block ~-12 ~ ~-6 minecraft:fire", how="success", prefix=H)
     # round 25 diagnostic: is it the diamond that survives (vs another item entity of the scenario)?
     store(S, ps[7], 30, 'if entity @e[type=item,nbt={Item:{id:"minecraft:diamond"}},distance=..40]', how="success", prefix=H,
@@ -586,7 +586,7 @@ def biom09_powder_snow_freeze(S):
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Fz} ~4.5 ~ ~3.5", tick=2)
     S.cmd("execute positioned {x0} {y0} {z0} run tp {bot:Fy} ~-4.5 ~ ~3.5", tick=2)
     why = ("D58: KNOWN_ISSUES round 5 (biom09): TicksFrozen counts +1 per tick in powder snow on both servers; the entity / bot is in "
-           "the snow a different number of setup ticks before tick 0 (vanilla 9 / 70 / 70, Pumpkin 11 / 73 / 71 at the first "
+           "the snow a different number of setup ticks before tick 0 (vanilla 9 / 70 / 70, Pepo 11 / 73 / 71 at the first "
            "sample), so the damage ticks (140 + 40n) shift by that offset")
     S.record(cow, "TicksFrozen", "Health", known=why)
     S.record(a, "TicksFrozen", "Health", known=why)
@@ -619,8 +619,8 @@ def data15_tag_pack_reload(S):
     after enabling it again; the update_tags digest each reload sends. Results stored in probes."""
     S.rules(**RULES)
     bot = S.bot("Dt", 0.5, 0, 0.5)
-    # round 13: the Pumpkin world starts from the level.dat of the FINISHED vanilla run, where this scenario's
-    # `datapack disable` left l2_tags in `DataPacks.Disabled` (no pack tags at all on Pumpkin, even at startup and
+    # round 13: the Pepo world starts from the level.dat of the FINISHED vanilla run, where this scenario's
+    # `datapack disable` left l2_tags in `DataPacks.Disabled` (no pack tags at all on Pepo, even at startup and
     # after /reload). Enable it again first (a no-op error on vanilla, where it is still enabled at the start).
     S.cmd('datapack enable "file/l2_tags"', tick=0)
     S.at(1, lambda T: rejoin(T, bot, RawBot, raw={"update_tags": ("tags", 0)}))

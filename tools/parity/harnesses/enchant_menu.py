@@ -2,13 +2,13 @@
 and result, lapis consumption, player level cost, enchantment seed reroll, book -> enchanted book, slot rules, quickMoveStack,
 close) plus the bookshelf counting of EnchantingTableBlock.BOOKSHELF_OFFSETS / isValidBookShelf on a fixture block map.
 
-Same click machinery as `clicks` / `station_menus` (ClickOracle on the real EnchantmentMenu vs the Pumpkin
+Same click machinery as `clicks` / `station_menus` (ClickOracle on the real EnchantmentMenu vs the Pepo
 EnchantingTableScreenHandler). Case extras: "xp" player level, "seed" player enchantment seed, "blocks" [[dx,dy,dz,block]]
 around the table. Result `x`: costs / enchantClue / levelClue arrays, menu seed, player level, player seed, sound +
 sound events ("ev"), stat log ("st"). Player.random is a LegacyRandomSource(777) on both sides (seed reroll); the sound
 pitch (Level.random) is the only uncompared draw. The ENCHANTED_ITEM advancement trigger is not run by the oracle (no
 advancement tracker; an empty PlayerAdvancements stub swallows it), so its level argument (= button + 1) is covered by a
-unit test on the Pumpkin side only (M4 packet/advancement scope).
+unit test on the Pepo side only (M4 packet/advancement scope).
 """
 import json
 import random
@@ -22,7 +22,7 @@ import anvil  # noqa: E402
 import clicks  # noqa: E402
 
 NAME = "enchant_menu"
-AREA = "pumpkin-inventory enchanting table menu (EnchantmentMenu: slotsChanged, clickMenuButton, quickMoveStack, mayPlace) + bookshelf power"
+AREA = "pepo-inventory enchanting table menu (EnchantmentMenu: slotsChanged, clickMenuButton, quickMoveStack, mayPlace) + bookshelf power"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

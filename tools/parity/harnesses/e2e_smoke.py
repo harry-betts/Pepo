@@ -1,5 +1,5 @@
 """End-to-end bot-session SMOKE harness (E2E-01..03, E2EX-01..05, E2EX-07): long multi-step sessions run by headless
-protocol bots (tools/parity/bot) against real vanilla 26.3 and the real `pumpkin` binary (offline mode, same seed, real
+protocol bots (tools/parity/bot) against real vanilla 26.3 and the real `pepo` binary (offline mode, same seed, real
 time, 20 TPS), comparing HEADLINE OUTCOMES only (level L1 of docs/parity/STRATEGY.md): did the player join, move, build,
 craft, fight, change dimension, relog, and did the world/player state end up the way a player would expect.
 
@@ -12,7 +12,7 @@ understood by that server (reported, never a pass). A row is
 A scenario that raises (bot refused, server died) on either server is a harness failure (counted).
 
 Run: python3 tools/parity/parity.py e2e_smoke   (about 6-8 minutes)
-Env: PUMPKIN_BIN (default target/parity/pumpkin), E2E_ONLY=<row,...>, E2E_SERVERS=vanilla|pumpkin (raw outcomes only),
+Env: PEPO_BIN (default target/parity/pepo), E2E_ONLY=<row,...>, E2E_SERVERS=vanilla|pepo (raw outcomes only),
 E2E_VERBOSE=1 prints each check as it runs.
 Results: .local/parity/e2e_smoke/last.json
 """
@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bot"))
 from client import Bot  # noqa: E402
 
 NAME = "e2e_smoke"
-AREA = "end-to-end bot sessions: join/move/build/craft/fight/dimension/relog/multiplayer/datapack (vanilla vs Pumpkin, headline outcomes)"
+AREA = "end-to-end bot sessions: join/move/build/craft/fight/dimension/relog/multiplayer/datapack (vanilla vs Pepo, headline outcomes)"
 
 SEED = 12345
 Y = 100                      # platform surface = Y (stone at Y-1)
@@ -215,7 +215,7 @@ def e2e_02(c):
         dbg(c, "data get entity Ben Pos")
         dbg(c, "data get entity Ann Pos")
     out["ann_sees_ben"] = sent(a, "add_entity") > 0      # an add_entity packet arrived (the bot's own entity map can race)
-    # vanilla 26.3 (this rig) does not send the FIRST player's add_entity to the second joiner here, Pumpkin does: not compared
+    # vanilla 26.3 (this rig) does not send the FIRST player's add_entity to the second joiner here, Pepo does: not compared
     # (recorded in docs/parity/round/perf22.md); the symmetric headline is "someone sees the other player".
     out["players_see_each_other"] = sent(a, "add_entity") > 0 or sent(b, "add_entity") > 0
     give(c, "Ann", "oak_planks", 8)
@@ -685,10 +685,10 @@ def run_kind(perf, lab, kind, only):
 
 def run(lab, fresh, show):
     import perf
-    binp = os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin")
-    perf.PUMPKIN_BIN = Path(binp)
+    binp = os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo")
+    perf.PEPO_BIN = Path(binp)
     only = {x.strip() for x in os.environ.get("E2E_ONLY", "").split(",") if x.strip()}
-    kinds = [k for k in ("vanilla", "pumpkin") if not os.environ.get("E2E_SERVERS") or os.environ["E2E_SERVERS"] == k]
+    kinds = [k for k in ("vanilla", "pepo") if not os.environ.get("E2E_SERVERS") or os.environ["E2E_SERVERS"] == k]
     out = lab.LOCAL / "e2e_smoke"
     out.mkdir(parents=True, exist_ok=True)
     results, errs = {}, []
@@ -705,9 +705,9 @@ def run(lab, fresh, show):
     if len(kinds) < 2:
         print(json.dumps(results, default=str))
         return {"cases": 0, "mismatches": len(errs)}
-    v, p = results["vanilla"], results["pumpkin"]
+    v, p = results["vanilla"], results["pepo"]
     mism, cases = 0, 0
-    print(f"  {'row':8} {'check':34} {'vanilla':>8} {'pumpkin':>8}  verdict")
+    print(f"  {'row':8} {'check':34} {'vanilla':>8} {'pepo':>8}  verdict")
     summary = {}
     for row, _ in SCENARIOS:
         if row not in v or row not in p:

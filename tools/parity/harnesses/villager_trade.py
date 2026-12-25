@@ -2,7 +2,7 @@
 updateDemand), MerchantOffer demand + price arithmetic (getCostA with demand, special price, price multiplier), the special price
 update from gossip reputation and Hero of the Village (updateSpecialPrices), GossipContainer add / remove / decay /
 getReputation (clamp at the type max, discard threshold, weights) and VillagerData xp thresholds / canLevelUp.
-Vanilla runs on a Villager allocated without a constructor; Pumpkin on the pure RestockState / special_price_diff /
+Vanilla runs on a Villager allocated without a constructor; Pepo on the pure RestockState / special_price_diff /
 GossipContainer functions the Villager entity uses. Not covered here (separate rows): the random parts of Villager.gossip
 transfers, trade generation, brain scheduling."""
 import json
@@ -16,7 +16,7 @@ import lab  # noqa: E402
 import merchant_menu as mm  # noqa: E402
 
 NAME = "villager_trade"
-AREA = "pumpkin-core villager restock / demand / special price / gossip / xp thresholds"
+AREA = "pepo-core villager restock / demand / special price / gossip / xp thresholds"
 ORACLE = "VillagerTradeOracle"
 PROBE = "villager"
 

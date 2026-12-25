@@ -20,7 +20,7 @@ import net.minecraft.server.Bootstrap;
 /**
  * Wire-format oracle for multi-version support. Compiled and run against ONE vanilla server jar (any 1.21.x / 26.x),
  * it decodes packets with that version's own StreamCodecs. Packets are addressed by name, so a dump taken from a
- * Pumpkin connection (or samples generated with another version's jar) can be checked against this version.
+ * Pepo connection (or samples generated with another version's jar) can be checked against this version.
  *
  *   gen <out>      write "<dir> <state> <name> <hex payload>" samples: small random byte strings that decode, in
  *                  canonical (re-encoded) form, PER_PACKET per packet type.

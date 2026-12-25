@@ -1,4 +1,4 @@
-"""Live L3 row scenarios, structure family (vanilla 26.3 server vs Pumpkin): STRU-01, 02, 03, 05, 08, 11, 13, 14 and DIMN-04 spawn rules.
+"""Live L3 row scenarios, structure family (vanilla 26.3 server vs Pepo): STRU-01, 02, 03, 05, 08, 11, 13, 14 and DIMN-04 spawn rules.
 Structure mobs are looked for at the structure `/locate` finds (`live_l1_extra4._structure_spawn`); chest loot is compared with fixed
 loot seeds. Piece blocks are compared by `l2_stru`. Written code-only (2026-12-07, never run): expect harness tuning."""
 import sys
@@ -67,7 +67,7 @@ def stru02_outpost_garrison(S):
     `present ever` within 300 ticks differed between vanilla runs). The pillagers come from the structure's monster spawn
     override, not from the template: the ordinary night monsters around the outpost are culled every 40 ticks, else they fill
     the monster cap within seconds and whether one of the few early attempts landed in the outpost box was chance (vanilla's
-    first pillager came at tick 3 in one run; Pumpkin's within the window in four cycles and at tick 697, after it, in a fifth)."""
+    first pillager came at tick 3 in one run; Pepo's within the window in four cycles and at tick 697, after it, in a fifth)."""
     spawns(S, "Sb", "pillager_outpost", "overworld", 100, "pillager", "scn_outpost", cull=OVERWORLD_FILLERS, cull_until=560)
     # the caged iron golem is there in some vanilla runs and gone in others with the same harness source (probe 0 in two
     # runs of the whole harness, 1 in a fresh run of this scenario alone; the vanilla bot was sent the golem in one run of
@@ -117,7 +117,7 @@ def stru13_swamp_hut(S):
 
 def stru05_stronghold_portal_room(S):
     """STRU-05: the stronghold nearest the origin: twelve end portal frames, one silverfish spawner and library shelves are counted in
-    the 16x16 chunks around the located start chunk (forceloaded at tick 1, counted at tick 600 once generated) (position taken from vanilla's `/locate`, which Pumpkin's answer must equal)."""
+    the 16x16 chunks around the located start chunk (forceloaded at tick 1, counted at tick 600 once generated) (position taken from vanilla's `/locate`, which Pepo's answer must equal)."""
     S.rules(**quiet())        # not peaceful: that discards the zombie probes on vanilla
     S.near_any = True
     S.bot("Sh", 0.5, 0, 0.5, gamemode="spectator")

@@ -25,12 +25,12 @@ Game rules, crafting, mob stats, damage, hunger, redstone, fluids, commands, adv
 * **Mounts are simulated by the server.** Pigs, striders and happy ghasts ridden by a player move by server physics. A normal client sees no difference.
 * **Some details of rare mobs and items are simplified.** A pig, goat or warden may start moving a tick or a few ticks earlier or later than in vanilla, a dying mob loses its potion effects a little earlier than in vanilla, and an instant effect given with a long duration is applied once.
 * **Some `server.properties` options have no setting.** For example `region-file-compression`, `sync-chunk-writes`, `rate-limit` and `max-world-size`. Pepo uses vanilla's default values for them.
-* **Offline-mode UUIDs follow vanilla's rule** since November 2026. Offline players in a world that was last run on Pumpkin get new UUIDs, so their player data and op or whitelist entries need to be moved.
+* **Offline-mode UUIDs follow vanilla's rule** since November 2026. Offline players in a world that was last run on Pepo get new UUIDs, so their player data and op or whitelist entries need to be moved.
 * **Extra features:** BungeeCord, Velocity and HAProxy forwarding, a plugin system, and Bedrock support (still in development).
 
 ## Settings you might want
 
-Everything is in `pumpkin.toml`, which Pepo writes into the server folder the first time it starts.
+Everything is in `pepo.toml`, which Pepo writes into the server folder the first time it starts.
 
 * **RCON:** section `[networking.rcon]`, off by default. Set `enabled = true`.
 * **`world.decoration_passes`:** `1` by default. `2` makes trees, ores and fungi land closer to vanilla's layout, at the cost of about 50% more world generation CPU and 55% more RAM.
@@ -47,7 +47,7 @@ Everything is in `pumpkin.toml`, which Pepo writes into the server folder the fi
 
 Some things are stricter than before. If your server stops at start or a player cannot join after updating, look here.
 
-* **Config:** a `pumpkin.toml` that cannot be read, or has a value of the wrong type, stops the start instead of falling back to defaults.
+* **Config:** a `pepo.toml` that cannot be read, or has a value of the wrong type, stops the start instead of falling back to defaults.
 * **BungeeCord:** needs a `secret` (BungeeGuard) or a `trusted_proxies` list. The HAProxy protocol is only accepted from `trusted_proxies` (the local machine by default).
 * **Linked folders:** a world that contains symbolic links is refused unless the link targets are listed in `allowed_symlinks.txt` in the server folder.
 * **Damaged data:** chunks that cannot be read are moved to a `corrupted` folder. A player whose data cannot be read, with no backup, cannot join until the file is fixed or removed.

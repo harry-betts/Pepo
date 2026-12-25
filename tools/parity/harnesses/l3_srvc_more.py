@@ -1,4 +1,4 @@
-"""L3 gap coverage for SRVC-03/05/06/08/09/10 that `l2_srvc` / `l2_srvc_cfg` do not reach (vanilla 26.3 vs the real `pumpkin` binary,
+"""L3 gap coverage for SRVC-03/05/06/08/09/10 that `l2_srvc` / `l2_srvc_cfg` do not reach (vanilla 26.3 vs the real `pepo` binary,
 offline mode, same seed, headless bots).
 
 BOOTS
@@ -274,7 +274,7 @@ BOOTS = {"access": boot_access, "transfer": boot_transfer, "links": boot_links, 
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / NAME
     out.mkdir(parents=True, exist_ok=True)
     only = [x for x in os.environ.get("L3SRVC_ONLY", "").split(",") if x] or list(BOOTS)
@@ -286,7 +286,7 @@ def run(lab, fresh, show):
         if b not in vcache:
             vcache[b] = BOOTS[b](perf, "vanilla", out / "vanilla")
             cache.write_text(json.dumps(vcache, indent=1, sort_keys=True, default=str))
-        pres[b] = BOOTS[b](perf, "pumpkin", out / "pumpkin")
+        pres[b] = BOOTS[b](perf, "pepo", out / "pepo")
         v, p = vcache[b], pres[b]
         for k in sorted(set(v) | set(p)):
             total += 1
@@ -297,7 +297,7 @@ def run(lab, fresh, show):
                     print(f"  == {full}: {json.dumps(a)[:300]}")
                 continue
             (doc if full in DOCUMENTED else bad).append(full)
-            print(f"  {'~=' if full in DOCUMENTED else '!='} {full}\n      vanilla: {json.dumps(a)[:700]}\n      pumpkin: {json.dumps(c)[:700]}")
-    (out / "pumpkin-last.json").write_text(json.dumps(pres, indent=1, sort_keys=True, default=str))
+            print(f"  {'~=' if full in DOCUMENTED else '!='} {full}\n      vanilla: {json.dumps(a)[:700]}\n      pepo: {json.dumps(c)[:700]}")
+    (out / "pepo-last.json").write_text(json.dumps(pres, indent=1, sort_keys=True, default=str))
     print(f"[{NAME}] {total} checks, {len(doc)} documented, {len(bad)} undocumented: {', '.join(bad)}")
     return {"cases": total, "mismatches": len(bad)}

@@ -103,4 +103,4 @@ jobs:
           tail -n 15 boot.log
           grep -q "Server is now running" boot.log
           grep -q "The server has stopped" boot.log
-          test -f pumpkin.toml
+          test -f pepo.toml

@@ -1,4 +1,4 @@
-"""Live L3 traces for single row gaps (vanilla 26.3 server vs Pumpkin, bots): item-frame map marker removal (GAME-09), `/fillbiome`
+"""Live L3 traces for single row gaps (vanilla 26.3 server vs Pepo, bots): item-frame map marker removal (GAME-09), `/fillbiome`
 (CMD-01), block update batching (CONN-08), fire support and extinguishing (BIOM-06), copper bulb / note block / powered rail inputs
 (BLKS-03), end crystal placement (ITMS-09). Written code-only (2026-12-07, never run): expect harness tuning on the first run.
 Scenario DSL as `live_l3_blks4.py`; `LIVE_ONLY=<name,...>`."""

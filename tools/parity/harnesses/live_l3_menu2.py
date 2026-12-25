@@ -1,4 +1,4 @@
-"""Live L3 menu scenarios 2 (vanilla 26.3 vs Pumpkin, bot): MENU-06g container viewer counting beyond `live_misc3.m3_chest_viewers`
+"""Live L3 menu scenarios 2 (vanilla 26.3 vs Pepo, bot): MENU-06g container viewer counting beyond `live_misc3.m3_chest_viewers`
 (double chests opened from both halves, a spectator that is not counted, barrels, shulker boxes, 5-tick close recheck)."""
 import sys
 from pathlib import Path

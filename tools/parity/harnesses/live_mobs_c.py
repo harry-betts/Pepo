@@ -9,7 +9,7 @@ import live_lib as L  # noqa: E402
 from live_mobs import DAY, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # noqa: E402
 
 NAME = "live_mobs_c"
-AREA = "mob behaviour smoke scenarios, set C (MOB/BIOM sub-rows, L1): live vanilla server vs Pumpkin with a bot"
+AREA = "mob behaviour smoke scenarios, set C (MOB/BIOM sub-rows, L1): live vanilla server vs Pepo with a bot"
 
 
 def biom02h_snow_golem_melts_in_desert(S):
@@ -188,11 +188,11 @@ def itms13c_bundle_use_drops(S):
           '{id:"minecraft:stick",count:5}]] 1', tick=1)
     S.at(3, lambda T: T.bot(bot).use_item())
     # the drop velocity is random (D1: only presence and the item metadata are compared per tick); vanilla sends the bundle
-    # slot update one tick after the use, Pumpkin in the same tick (shift 1)
+    # slot update one tick after the use, Pepo in the same tick (shift 1)
     for n in (1, 2):
         S.watch(bot, f"item#{n}", "present", "meta.DATA_ITEM", mode="tick")
     S.watch(bot, None, "slot.36", mode="shift", shift=1,
-            known="D125: vanilla syncs the bundle slot one tick after the use, Pumpkin in the same tick")
+            known="D125: vanilla syncs the bundle slot one tick after the use, Pepo in the same tick")
 
 
 def itms13g_bundle_click_sounds(S):
@@ -253,7 +253,7 @@ def mob16d_phantom_spawn_height(S):
     bot sees is added within that band (client-visible spawn height relative to the bot; a boolean, not the exact y)."""
     bot = _phantom_bot(S, "Ph")
     S.watch(bot, "phantom#1", "present", "spawn_in_20_34", mode="ever",
-            known="D1: KI live_mobs_c: whether the spawner's random draws (difficulty scaling, nextInt) spawn a phantom within 3000 ticks is random; Pumpkin's phantom spawns in the 20..34 band")
+            known="D1: KI live_mobs_c: whether the spawner's random draws (difficulty scaling, nextInt) spawn a phantom within 3000 ticks is random; Pepo's phantom spawns in the 20..34 band")
 
 
 def block12v_bee_grows_crop(S):
@@ -263,7 +263,7 @@ def block12v_bee_grows_crop(S):
     Growth is random, so only that headline (did the counter change) is compared; random ticks are off so no wheat
     grows on its own. The field is a glass box 3 high: the goal only looks 1 and 2 blocks below the bee, and a free bee
     climbs or wanders off towards its hive, so the first growth came late (vanilla tick 46, 198 and 213 in three runs,
-    Pumpkin 1, 82 and not within 600 ticks, D1); in the box the bee stays over the wheat."""
+    Pepo 1, 82 and not within 600 ticks, D1); in the box the bee stays over the wheat."""
     S.rules(difficulty="normal", time=DAY, random_tick_speed=0)
     w = watcher(S, 0.5, -7.5, "Bg")
     S.fill(-13, 0, -4, 13, 3, 13, "glass")

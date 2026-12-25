@@ -1,4 +1,4 @@
-"""Live L3 combat traces, round 4 (vanilla 26.3 server vs Pumpkin, bots): the parts of CMB-04/06/09/11/15/16 that
+"""Live L3 combat traces, round 4 (vanilla 26.3 server vs Pepo, bots): the parts of CMB-04/06/09/11/15/16 that
 `live_l3_cmb` leaves out: trident channeling / void return / breaking, lunge and spear charge, egg and eye of ender,
 fishing hooks pulling entities, kill advancement and statistics, hard mode door breaking and regional difficulty.
 Machinery and conventions as `live_l3_cmb.py` (`LIVE_ONLY=<name,...>`, markers cite DEVIATIONS.md ids)."""
@@ -158,7 +158,7 @@ def cmb09_egg_eye(S):
     e = S.bot("Ee", 8.5, 0, 0.5, yaw=0, pitch=-30)
     give(S, e, "hotbar.0", "ender_eye 2")
     S.at(4, lambda T: T.bot(e).use_item())
-    S.watch(e, "eye_of_ender#1", "present", "pos", mode="seq", known="D56: tracker cadence of projectiles (the eye's motion values per tick are identical on both servers, Pumpkin sends position updates every second tick, vanilla every tick)", window=(0, 40))
+    S.watch(e, "eye_of_ender#1", "present", "pos", mode="seq", known="D56: tracker cadence of projectiles (the eye's motion values per tick are identical on both servers, Pepo sends position updates every second tick, vanilla every tick)", window=(0, 40))
     S.record(e, "Inventory", mode="final")
 
 

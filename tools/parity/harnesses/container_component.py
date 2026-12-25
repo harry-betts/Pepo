@@ -1,8 +1,8 @@
-"""Vanilla codec and Pumpkin NBT round-trip for item container component slots."""
+"""Vanilla codec and Pepo NBT round-trip for item container component slots."""
 import json
 
 NAME = "container_component"
-AREA = "pumpkin-data ItemContainerContents component codec"
+AREA = "pepo-data ItemContainerContents component codec"
 ORACLE = "ContainerComponentOracle"
 PROBE = "container_component"
 

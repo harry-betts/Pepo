@@ -1,4 +1,4 @@
-"""Live L3 entity id allocation (ENTITY-01): Pumpkin runs WITHOUT the id alignment of the harness (`NO_ID_PLAN`) and allocates its own entity ids. 60 summons of
+"""Live L3 entity id allocation (ENTITY-01): Pepo runs WITHOUT the id alignment of the harness (`NO_ID_PLAN`) and allocates its own entity ids. 60 summons of
 mixed types (20 types in 3 rounds, a few per tick, the first round's entities killed at tick 12 before the third round is summoned) are compared in
 `check_traces` as the differences between the consecutive ids the bot saw in the `add_entity` packets (vanilla: one global counter, ids never reused)."""
 import functools
@@ -11,7 +11,7 @@ import live_l3_zoo as Z  # noqa: E402
 from l2_common import U  # noqa: E402
 
 NAME = "live_l3_ent_ids"
-AREA = "L3 entity id allocation (Pumpkin without the harness id alignment)"
+AREA = "L3 entity id allocation (Pepo without the harness id alignment)"
 NO_ID_PLAN = True
 BASE = "PersistenceRequired:1b,NoAI:1b,Silent:1b,NoGravity:1b"
 ID_TYPES = ["pig", "cow", "item_frame", "armor_stand", "zombie", "minecart", "oak_boat", "sheep", "creeper", "villager", "chicken", "skeleton", "spider",
@@ -42,14 +42,14 @@ SCENARIOS = [("entity01_id_allocation", entity01_id_allocation, 30)]
 def check_traces(group, V, P):
     """Entity ids of the 60 summons as the bot saw them: (a) strictly increasing in spawn order on both servers (one counter, an id of a killed entity is never reused),
     (b) the summons of one tick get consecutive ids (difference 1) on both servers. Across ticks only the order is compared: vanilla's counter also advances for the
-    transient entity objects the server creates and discards between ticks (the ids 36..40 between the first two summon ticks of the vanilla run), which Pumpkin does not
+    transient entity objects the server creates and discards between ticks (the ids 36..40 between the first two summon ticks of the vanilla run), which Pepo does not
     create (docs/parity/DEVIATIONS.md, entity id allocation)."""
     out = []
     for s in group:
         if s.name != "entity01_id_allocation":
             continue
         seqs = {}
-        for side, SD in (("vanilla", V), ("pumpkin", P)):
+        for side, SD in (("vanilla", V), ("pepo", P)):
             ids = []
             for botname, log in SD["packets"].items():
                 if not botname.startswith("Zi"):
@@ -69,10 +69,10 @@ def check_traces(group, V, P):
                 if t1 == t2 and e2 - e1 != 1:
                     out.append(f"{s.name} {side}: two summons of tick {t1} got ids {e1} and {e2} (not consecutive)")
         dv = [b[2] - a[2] for a, b in zip(seqs["vanilla"], seqs["vanilla"][1:])]
-        dp = [b[2] - a[2] for a, b in zip(seqs["pumpkin"], seqs["pumpkin"][1:])]
-        print(f"    id allocation: vanilla {len(seqs['vanilla'])} entities, pumpkin {len(seqs['pumpkin'])}; id differences between consecutive summons:")
+        dp = [b[2] - a[2] for a, b in zip(seqs["pepo"], seqs["pepo"][1:])]
+        print(f"    id allocation: vanilla {len(seqs['vanilla'])} entities, pepo {len(seqs['pepo'])}; id differences between consecutive summons:")
         print(f"      vanilla {dv}")
-        print(f"      pumpkin {dp}")
+        print(f"      pepo {dp}")
     return out
 
 

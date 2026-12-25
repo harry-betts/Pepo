@@ -20,7 +20,7 @@ import net.minecraft.server.Bootstrap;
 /**
  * Generates valid packet encodings by decoding pseudo-random "small" byte strings with the vanilla codecs.
  * Output per success: "<dir> <state> <id> <name> <hex of canonical re-encoding (id + payload)>".
- * Args: <corpus> gen [direction] | <file> check. Check mode reads lines "<dir> <state> <hex>" (Pumpkin-written packets incl. id),
+ * Args: <corpus> gen [direction] | <file> check. Check mode reads lines "<dir> <state> <hex>" (Pepo-written packets incl. id),
  * decodes them with vanilla and prints "ok <canonical hex>" or "ERR <exception>" (+ "TRAILING n" when bytes are left).
  */
 public class PacketSamplesOracle {

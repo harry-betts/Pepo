@@ -1,4 +1,4 @@
-"""Live L3 row scenarios, items / menus / loot family (vanilla 26.3 server vs Pumpkin): ITEM-01, CMB-11, ENCH-03, ITMS-07, ITMS-09,
+"""Live L3 row scenarios, items / menus / loot family (vanilla 26.3 server vs Pepo): ITEM-01, CMB-11, ENCH-03, ITMS-07, ITMS-09,
 ITMS-14, MENU-05, PROG-10. Written code-only (2026-12-07, never run): expect harness tuning on the first run."""
 import sys
 from pathlib import Path
@@ -204,7 +204,7 @@ def itms14_cooking_and_remainders(S):
         cmd_at(S, 2, f'setblock ~{x} ~ ~3 {block}{{Items:[{{Slot:0b,id:"minecraft:{item}",count:2}},{{Slot:1b,id:"minecraft:coal",count:1}}]}}')
         # output count after 150 / 300 / 425 ticks (furnace) and 60 / 150 / 250 (blast furnace, smoker): the counts vanilla reads
         # (1, 2, 2 each, read off vanilla: the cookers run ahead of the recipes' 200-tick cook times under the harness clock, for a
-        # reason not yet understood; Pumpkin matches every read)
+        # reason not yet understood; Pepo matches every read)
         for i, t in enumerate((150, 300, 425) if block == "furnace" else (60, 150, 250)):
             env(S, t, f"data get block ~{x} ~ ~3 Items[{{Slot:2b}}].count", min(i + 1, 2), min(i + 1, 2), f"{-x}_{i}")
         has(S, 430, f"if data block ~{x} ~ ~3 RecipesUsed")

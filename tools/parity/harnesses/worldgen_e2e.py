@@ -1,7 +1,7 @@
-"""End-to-end world generation: real vanilla server vs Pumpkin, compared chunk by chunk.
+"""End-to-end world generation: real vanilla server vs Pepo, compared chunk by chunk.
 
 Vanilla generates `minecraft:full` chunks for a seed/dimension/rectangle (tools/parity/vanilla_world.py);
-Pumpkin generates the same rectangle from the same level.dat; block states, biomes (and optionally more)
+Pepo generates the same rectangle from the same level.dat; block states, biomes (and optionally more)
 are compared per position. Use `--show N` to print more per-chunk detail, and env WORLDGEN_CASES to pick
 cases ("seed:dimension:cx0,cz0,cx1,cz1;...").
 """
@@ -17,7 +17,7 @@ import anvil  # noqa: E402
 import vanilla_world  # noqa: E402
 
 NAME = "worldgen_e2e"
-AREA = "pumpkin-world generation (noise, surface, carvers, features, structures)"
+AREA = "pepo-world generation (noise, surface, carvers, features, structures)"
 
 CASES = [
     (12345, "overworld", (0, 0, 7, 7)),
@@ -38,9 +38,9 @@ def cases():
     return out
 
 
-def pumpkin_world(lab, vanilla_root, seed, dimension, rect, fresh):
+def pepo_world(lab, vanilla_root, seed, dimension, rect, fresh):
     key = lab.sha(seed, dimension, rect)[:12]
-    root = lab.LOCAL / "worlds" / f"pumpkin-{seed}-{dimension}-{key}"
+    root = lab.LOCAL / "worlds" / f"pepo-{seed}-{dimension}-{key}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vanilla_root / "level.dat", root / "level.dat")
@@ -48,7 +48,7 @@ def pumpkin_world(lab, vanilla_root, seed, dimension, rect, fresh):
     exe = lab.probe_binary()
     r = subprocess.run([str(exe), "worldgen", str(root), str(seed), dimension, *map(str, rect)], capture_output=True, text=True)
     if r.returncode:
-        sys.exit(f"pumpkin worldgen failed:\n{r.stderr[-3000:]}")
+        sys.exit(f"pepo worldgen failed:\n{r.stderr[-3000:]}")
     return root
 
 
@@ -57,7 +57,7 @@ def dim_dir(root, dimension):
 
 
 def compare_chunk(v, p):
-    """-> (block_mismatches Counter[(vanilla, pumpkin)], biome_mismatches, n_blocks)"""
+    """-> (block_mismatches Counter[(vanilla, pepo)], biome_mismatches, n_blocks)"""
     blocks = collections.Counter()
     biomes = collections.Counter()
     vs = {s["Y"]: s for s in v["sections"]}
@@ -89,7 +89,7 @@ def run(lab, fresh=False, show=8):
     mismatched = 0
     for seed, dimension, rect in cases():
         vroot = vanilla_world.generate(seed, dimension, rect, fresh=fresh)
-        proot = pumpkin_world(lab, vroot, seed, dimension, rect, fresh)
+        proot = pepo_world(lab, vroot, seed, dimension, rect, fresh)
         vc = anvil.read_dimension_chunks(dim_dir(vroot, dimension))
         pc = anvil.read_dimension_chunks(dim_dir(proot, dimension))
         bad_chunks = 0
@@ -114,7 +114,7 @@ def run(lab, fresh=False, show=8):
         print(f"  seed={seed} {dimension} rect={rect}: {n} chunks, {bad_chunks} differ, {missing} missing/not-full; "
               f"{sum(all_blocks.values())} block diffs, {sum(all_biomes.values())} biome-cell diffs")
         for (a, b), c in all_blocks.most_common(show):
-            print(f"      block vanilla={a} pumpkin={b}: {c}")
+            print(f"      block vanilla={a} pepo={b}: {c}")
         for (a, b), c in all_biomes.most_common(min(show, 4)):
-            print(f"      biome vanilla={a} pumpkin={b}: {c}")
+            print(f"      biome vanilla={a} pepo={b}: {c}")
     return {"cases": total_cases, "mismatches": mismatched}

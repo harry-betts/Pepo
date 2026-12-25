@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "stonecutter"
-AREA = "pumpkin-inventory stonecutter recipe list per input item (StonecutterMenu / SelectableRecipe.SingleInputSet)"
+AREA = "pepo-inventory stonecutter recipe list per input item (StonecutterMenu / SelectableRecipe.SingleInputSet)"
 ORACLE = "StonecutterOracle"
 PROBE = "stonecutter"
 

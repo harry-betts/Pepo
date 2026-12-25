@@ -40,7 +40,7 @@ def run(lab, fresh, show):
                 bad += 1
                 shown[field] = shown.get(field, 0) + 1
                 if shown[field] <= show:
-                    print(f"  {f[0]} {field}: vanilla={v!r} pumpkin={p!r}")
+                    print(f"  {f[0]} {field}: vanilla={v!r} pepo={p!r}")
     for k in set(ents) - seen:
         bad += 1
         print("  extra entity", k)

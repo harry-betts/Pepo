@@ -1,4 +1,4 @@
-"""Live L3 mob traces, set H (round 9): pets, aquatic and farm families (vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as
+"""Live L3 mob traces, set H (round 9): pets, aquatic and farm families (vanilla 26.3 server vs Pepo, bots). Machinery and conventions as
 `live_l2_mobs_a.py` / `live_l3_mobs_f.py`; every marker cites a DEVIATIONS.md id (D1 = random AI draw, `Entity.random` not reproduced)."""
 import sys
 from pathlib import Path

@@ -1,9 +1,9 @@
-"""Reproducibility check of Pumpkin world generation: the same seed must give byte-identical chunks whatever the
+"""Reproducibility check of Pepo world generation: the same seed must give byte-identical chunks whatever the
 request order and the number of generation threads.
 
 usage: python3 tools/parity/determinism.py [--seed 12345] [--dimension overworld] [--rect 0 0 7 7]
                                            [--configs par:4,fwd:1,rev:16,shuf:2] [--sub x0 z0 x1 z1] [--restart]
-       order = par (all chunks requested at once), fwd, rev, shuf (one at a time); threads = PUMPKIN_GEN_THREADS.
+       order = par (all chunks requested at once), fwd, rev, shuf (one at a time); threads = PEPO_GEN_THREADS.
        --sub: besides the full rectangle, also generate only this sub rectangle and compare the chunks of its
               interior (one chunk in from the border of the sub rectangle) with the full run: a chunk must not depend
               on which other chunks were requested.
@@ -60,7 +60,7 @@ def run(name, order, threads, r):
     root = lab.LOCAL / "worlds" / f"{tag}-{name}"
     shutil.rmtree(root, ignore_errors=True); root.mkdir(parents=True)
     shutil.copy(template / "level.dat", root / "level.dat"); shutil.copytree(template / "data", root / "data")
-    env = dict(os.environ, PARITY_GEN_ORDER=order, PUMPKIN_GEN_THREADS=str(threads))
+    env = dict(os.environ, PARITY_GEN_ORDER=order, PEPO_GEN_THREADS=str(threads))
     return root, lambda rr: subprocess.run([str(exe), "worldgen", str(root), str(a.seed), a.dimension, *map(str, rr)],
                                            capture_output=True, text=True, env=env)
 

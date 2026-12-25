@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Serverbound layouts of an older version, read by Pumpkin in that version.
+"""Serverbound layouts of an older version, read by Pepo in that version.
 
   python3 tools/multiversion/serverbound.py <version> [<samples>]
 
 <samples> are "serverbound <state> <name> <hex payload>" lines generated with that version's own jar
 (`wire.py <version> gen > <file>`; generated here when omitted, cached under .local/multiversion/<version>/). Each is
-given to Pumpkin's `ServerPacket::read` for that version (the `pumpkin-parity packets` probe with
+given to Pepo's `ServerPacket::read` for that version (the `pepo-parity packets` probe with
 PARITY_MV_PROTOCOL set); every reader must consume the payload exactly. Build the probe first:
-tools/parity/cargo_locked.sh build --profile parity -p pumpkin-parity
+tools/parity/cargo_locked.sh build --profile parity -p pepo-parity
 """
 import gzip
 import json
@@ -72,7 +72,7 @@ def main():
     for (s, n), v in sorted(bad.items()):
         print(f"  {s} {n}: {len(v)} bad, e.g. {v[0][0][:80]} -> {v[0][1][:160]}")
     for (s, n), c in sorted(noreader.items()):
-        print(f"  no Pumpkin reader: {s} {n} ({c})")
+        print(f"  no Pepo reader: {s} {n} ({c})")
     sys.exit(1 if bad else 0)
 
 

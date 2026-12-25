@@ -1,11 +1,11 @@
-"""ENB-01 comparison: a seeded random-tick-heavy flat world, vanilla (ParityAgent, `-Dparity.seed`) vs Pumpkin
-(`PUMPKIN_PARITY_SEED`, same value), compared block by block after N ticks.
+"""ENB-01 comparison: a seeded random-tick-heavy flat world, vanilla (ParityAgent, `-Dparity.seed`) vs Pepo
+(`PEPO_PARITY_SEED`, same value), compared block by block after N ticks.
 
 Both sides start the world with `random_tick_speed 0`, force-load chunks (0,0)..(1,1), settle, only then raise the speed
 and build the scenario with commands (so the world random streams are untouched until the first counted tick; see
 METHODS.md ENB-01 "chunk promotion timing"). Families are strips of one block type each; select with
 `RT_FAMILIES=wheat,sapling` (default: all families that are enabled in FAMILIES). Ticks: `RT_TICKS=1,2,5,20,100`
-(each a separate vanilla+Pumpkin run, the first count that differs is reported with the first differing positions, in
+(each a separate vanilla+Pepo run, the first count that differs is reported with the first differing positions, in
 vanilla sampling order of the section). `RT_SPEED` = randomTickSpeed (default 3000, vanilla default is 3).
 """
 import json
@@ -21,7 +21,7 @@ import anvil  # noqa: E402
 import vanilla_world  # noqa: E402
 
 NAME = "random_tick_world"
-AREA = "ENB-01 random ticks, seeded vanilla vs Pumpkin"
+AREA = "ENB-01 random ticks, seeded vanilla vs Pepo"
 SEED = 123456789
 Y = -60
 
@@ -78,7 +78,7 @@ FAMILIES = {
     ],
     "lava": [
         # x 4..27: vanilla lava returns when the sampled neighbour chunk is not loaded (chunk 2 is not forced in vanilla,
-        # Pumpkin's `chunk` script op loads it), so keep the row away from the chunk border
+        # Pepo's `chunk` script op loads it), so keep the row away from the chunk border
         f"fill 4 {Y+3} 26 27 {Y+3} 26 lava",
         f"fill 4 {Y} 26 27 {Y+2} 26 oak_planks",
     ],
@@ -171,7 +171,7 @@ FAMILIES = {
     "propagule": [
         f"fill 0 {Y-1} 11 31 {Y-1} 11 dirt",
         # x 10..21: a mangrove's roots reach 8+ blocks sideways, a tree near the forced-chunk edge reads the unloaded
-        # neighbour chunk (vanilla generates it on demand, Pumpkin sees air there and its roots grow without limit)
+        # neighbour chunk (vanilla generates it on demand, Pepo sees air there and its roots grow without limit)
         f"fill 10 {Y} 11 21 {Y} 11 mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false]",
     ],
     "leaves": [f"fill 0 {Y} 27 31 {Y} 27 oak_leaves[persistent=false,distance=7]"],
@@ -289,8 +289,8 @@ def vanilla_run(label, ticks, speed, lab):
     return root / "world"
 
 
-def pumpkin_run(label, vroot, ticks, speed, lab):
-    root = Path(lab.LOCAL) / "random_tick_world" / f"pumpkin-{label}"
+def pepo_run(label, vroot, ticks, speed, lab):
+    root = Path(lab.LOCAL) / "random_tick_world" / f"pepo-{label}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "level.dat", root / "level.dat")
@@ -308,12 +308,12 @@ def pumpkin_run(label, vroot, ticks, speed, lab):
     sp.write_text("\n".join(lines) + "\n")
     env = dict(os.environ)
     if os.environ.get("RT_PROD") != "1":
-        env["PUMPKIN_PARITY_SEED"] = str(SEED)      # RT_PROD=1: production path (parallel callbacks, entropy-seeded stream)
+        env["PEPO_PARITY_SEED"] = str(SEED)      # RT_PROD=1: production path (parallel callbacks, entropy-seeded stream)
     if os.environ.get("PARITY_RTRACE"):
-        env["PUMPKIN_PARITY_TRACE"] = "1"
+        env["PEPO_PARITY_TRACE"] = "1"
     r = subprocess.run([str(lab.probe_binary()), "redstone", str(root), str(sp)], capture_output=True, text=True, env=env)
     if r.returncode:
-        raise RuntimeError("pumpkin redstone failed:\n" + r.stderr[-3000:])
+        raise RuntimeError("pepo redstone failed:\n" + r.stderr[-3000:])
     (root.parent / f"ptrace-{label}.txt").write_text("\n".join(l for l in r.stderr.splitlines() if l.startswith("[parity-")))
     return root, r.stderr
 
@@ -339,7 +339,7 @@ def blocks(world):
 
 
 def trace_diff(vroot, perr, show=6):
-    """RT_TRACE=1 (vanilla -Dparity.rtrace, Pumpkin PUMPKIN_PARITY_TRACE): first differing sampled random tick."""
+    """RT_TRACE=1 (vanilla -Dparity.rtrace, Pepo PEPO_PARITY_TRACE): first differing sampled random tick."""
     import re
     v = []
     for l in (vroot.parent / "rtrace.txt").read_text().splitlines():
@@ -366,12 +366,12 @@ def trace_diff(vroot, perr, show=6):
             ev = ev[1:]
         return ev
     v, p = trim(v), trim(p)
-    print(f"    trace: vanilla {len(v)} events, pumpkin {len(p)} events")
+    print(f"    trace: vanilla {len(v)} events, pepo {len(p)} events")
     for i, (a, b) in enumerate(zip(v, p)):
         if a != b:
-            print(f"    first trace divergence at event {i}: vanilla {a} pumpkin {b}")
+            print(f"    first trace divergence at event {i}: vanilla {a} pepo {b}")
             print(f"       vanilla ctx {v[max(0, i - 2):i + 3]}")
-            print(f"       pumpkin ctx {p[max(0, i - 2):i + 3]}")
+            print(f"       pepo ctx {p[max(0, i - 2):i + 3]}")
             return
     if len(v) != len(p):
         print(f"    traces agree on the common prefix of {min(len(v), len(p))}; lengths differ")
@@ -389,10 +389,10 @@ def run(lab_, fresh=False, show=int(os.environ.get("RT_SHOW", "8"))):
     cases = 0
     for t in ticks_list:
         vroot = vanilla_run(f"t{t}", t, speed, lab_)
-        proot, err = pumpkin_run(f"t{t}", vroot, t, speed, lab_)
+        proot, err = pepo_run(f"t{t}", vroot, t, speed, lab_)
         for l in err.splitlines():
             if "command failed" in l:
-                print("    pumpkin:", l[:200])
+                print("    pepo:", l[:200])
         v, p = blocks(vroot), blocks(proot / "")
         cases += 1
         if os.environ.get("RT_PROD") == "1":
@@ -408,7 +408,7 @@ def run(lab_, fresh=False, show=int(os.environ.get("RT_SHOW", "8"))):
                 if abs(a - b) > 5 * (a + b) ** 0.5 + 2:
                     outliers.append((st, a, b))
             n_states = len(set(cv) | set(cp))
-            print(f"  ticks={t}: STATISTICAL {n_states} distinct states, vanilla {sum(cv.values())} blocks, pumpkin {sum(cp.values())}, worst |a-b|/sqrt(a+b)={worst:.2f}, outliers(>5 sigma+2)={len(outliers)}")
+            print(f"  ticks={t}: STATISTICAL {n_states} distinct states, vanilla {sum(cv.values())} blocks, pepo {sum(cp.values())}, worst |a-b|/sqrt(a+b)={worst:.2f}, outliers(>5 sigma+2)={len(outliers)}")
             for o in outliers[:show]:
                 print(f"     outlier {o}")
             bad += bool(outliers)
@@ -417,13 +417,13 @@ def run(lab_, fresh=False, show=int(os.environ.get("RT_SHOW", "8"))):
             import json as _j
             Path(os.environ["RT_DUMP"]).write_text(_j.dumps({"v": {",".join(map(str, k)): x for k, x in v.items()}, "p": {",".join(map(str, k)): x for k, x in p.items()}}))
         diff = sorted((k for k in set(v) | set(p) if v.get(k) != p.get(k)), key=lambda k: (k[1], k[2], k[0]))
-        print(f"  ticks={t}: vanilla {len(v)} blocks, pumpkin {len(p)} blocks, {len(diff)} differ")
+        print(f"  ticks={t}: vanilla {len(v)} blocks, pepo {len(p)} blocks, {len(diff)} differ")
         if os.environ.get("PARITY_RTRACE"):
             trace_diff(vroot, err)
         if diff:
             bad += 1
             for k in diff[:int(os.environ.get("RT_SHOW", show))]:
-                print(f"     {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
+                print(f"     {k}: vanilla={v.get(k)} pepo={p.get(k)}")
             if os.environ.get("RT_CONTINUE") != "1":
                 print(f"  FIRST DIVERGENCE at tick count {t} (previous counts matched: {ticks_list[:ticks_list.index(t)]})")
                 break

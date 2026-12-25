@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the datafix fixtures (crates/pumpkin-world/src/datafix/fixtures/*.txt): old-format inputs and what the vanilla
+"""Writes the datafix fixtures (crates/pepo-world/src/datafix/fixtures/*.txt): old-format inputs and what the vanilla
 26.4 DataFixers make of them (tools/parity/datafix_oracle.sh). One line = TYPE, DataVersion, input SNBT, vanilla SNBT."""
 import contextlib
 import io
@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parents[1] / "crates/pumpkin-world/src/datafix/fixtures"
+OUT = HERE.parents[1] / "crates/pepo-world/src/datafix/fixtures"
 
 
 def items():
@@ -273,7 +273,7 @@ def trial_chambers():
         if isinstance(v, float):
             return "%sf" % v
         return json.dumps(v)
-    configs = json.loads((HERE.parents[1] / "crates/pumpkin-world/src/datafix/trial_chambers.json").read_text())
+    configs = json.loads((HERE.parents[1] / "crates/pepo-world/src/datafix/trial_chambers.json").read_text())
     for n, (normal, ominous) in enumerate(configs.values()):
         if n == 0:
             normal = dict(normal, total_mobs=99.0)  # no vanilla config: stays inline

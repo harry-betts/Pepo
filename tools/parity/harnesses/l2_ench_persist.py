@@ -1,10 +1,10 @@
 """D105 (ENCH-10, PERS-04/05): an item with a data pack enchantment that has a NEW id (`parity:swift_boots`, `parity:sharpness`) survives
-a save, a restart and a cross-load. The same script on a real vanilla 26.4 server and the real `pumpkin` binary (offline mode, same
+a save, a restart and a cross-load. The same script on a real vanilla 26.4 server and the real `pepo` binary (offline mode, same
 seed, anvil chunks): a data pack with the enchantments is written into `world/datapacks` and loaded by a restart, then
   * a chest holds boots with the pack enchantment, an enchanted book with the pack enchantment next to a built-in one, a sword with
     the pack's clone of sharpness; an armor stand wears boots with it; an item entity lies next to it;
   * `data get block` / `data get entity` answers before the save, after `save-all flush` + restart, and in a cross-load (vanilla reading
-    Pumpkin's saved world and Pumpkin reading vanilla's);
+    Pepo's saved world and Pepo reading vanilla's);
   * `/enchant` of a pack enchantment on a player is not possible without a player; the anvil and the enchanting flows with a bot are
     in `live_ench_pack` (`ench12_pack_anvil`).
 Every fact must be the same on both servers and the same before and after the restart. Run: `python3 tools/parity/parity.py l2_ench_persist`."""
@@ -51,9 +51,9 @@ def facts(srv, prefix, with_item=False):
     out = {}
     queries = [("chest", "data get block 0 250 0"),
                ("armor_stand", "data get entity 00000001-0000-0002-0000-000300000004")]
-    if with_item:     # an item entity does not survive a restart on Pumpkin without a player nearby (KNOWN_ISSUES 31f)
+    if with_item:     # an item entity does not survive a restart on Pepo without a player nearby (KNOWN_ISSUES 31f)
         queries.append(("item_entity", "data get entity 00000001-0000-0002-0000-000300000005"))
-    # entities of a freshly loaded chunk come alive a little after its blocks (Pumpkin: next ticks): wait for the stand to exist
+    # entities of a freshly loaded chunk come alive a little after its blocks (Pepo: next ticks): wait for the stand to exist
     # (a stand that never appears still fails below), instead of a fixed pause that depends on the machine load
     end = time.time() + 30
     while time.time() < end:
@@ -132,9 +132,9 @@ def cross(lab, perf, loader, saved, tag):
                     pass
             srv.drain = _drain
     else:
-        srv = E.launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=saved)
+        srv = E.launch_pepo(perf, lab, root, anvil_chunks=True, world_src=saved)
     try:
-        if loader == "pumpkin":
+        if loader == "pepo":
             srv.ready(300)
         P.q(srv, "forceload add 0 0", 0.5)
         P.wait_loaded(srv, [(0, 250, 0)], 60)
@@ -146,7 +146,7 @@ def cross(lab, perf, loader, saved, tag):
 
 def run(lab, fresh=False, show=8):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l2_ench_persist"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -160,11 +160,11 @@ def run(lab, fresh=False, show=8):
             shutil.rmtree(saved_v, ignore_errors=True)
             shutil.copytree(saved, saved_v)
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p, saved_p = run_side(lab, perf, "pumpkin", out / "pumpkin")
+    p, saved_p = run_side(lab, perf, "pepo", out / "pepo")
     for k, val in cross(lab, perf, "vanilla", saved_p, "v-in-p").items():
         p[k] = val
         v[k] = v["live_" + k[2:]]
-    for k, val in cross(lab, perf, "pumpkin", saved_v, "p-in-v").items():
+    for k, val in cross(lab, perf, "pepo", saved_v, "p-in-v").items():
         p["p" + k] = val
         v["p" + k] = v["live_" + k[2:]]
     bad = []
@@ -173,9 +173,9 @@ def run(lab, fresh=False, show=8):
         if a != b:
             bad.append(k)
             if len(bad) <= show:
-                print(f"  != {k}\n      vanilla: {json.dumps(a, default=str)[:500]}\n      pumpkin: {json.dumps(b, default=str)[:500]}")
+                print(f"  != {k}\n      vanilla: {json.dumps(a, default=str)[:500]}\n      pepo: {json.dumps(b, default=str)[:500]}")
     # a fact has to survive the restart on each server unchanged
-    for side, res in (("vanilla", v), ("pumpkin", p)):
+    for side, res in (("vanilla", v), ("pepo", p)):
         for name in ("chest", "armor_stand"):
             if res.get("live_" + name) != res.get("restart_" + name):
                 bad.append(f"{side}_restart_{name}")

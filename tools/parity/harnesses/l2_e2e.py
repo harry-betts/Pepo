@@ -1,6 +1,6 @@
 """L2 end-to-end evidence (E2E-01..03, E2EX-01..05, E2EX-07): the L1 smoke scenarios (e2e_smoke) compared only booleans
 ("did it work"). L2 (docs/parity/STRATEGY.md) needs the COMMON PATH TO MATCH EXACTLY, so every scenario here runs the same
-bot session on real vanilla 26.3 and the real `pumpkin` binary and compares EXACT values read back through console
+bot session on real vanilla 26.3 and the real `pepo` binary and compares EXACT values read back through console
 commands both servers share: `data get entity/block/storage` reply text (positions, health, inventory slot layout, owner
 arrays, items of containers), full block-state tests, scoreboard values, console log lines ("X joined the game", chat
 lines, command feedback), and raw/decoded clientbound packets the bot saw (login and respawn payload bytes, block updates,
@@ -37,7 +37,7 @@ elytra flight and landing (E2EX-04b), operator commands sent by a client, whispe
 Env: L2E2E_SET=l2|l3 (default both), L2E2E_ONLY=<row,...> (e.g. E2EX-03b).
 
 Run: python3 tools/parity/parity.py l2_e2e        (about 12-15 minutes for the L2 set, 15-20 more for the L3 set: two sequential server runs)
-Env: PUMPKIN_BIN (default target/parity/pumpkin), PARITY_XMX, L2E2E_ONLY=<row,...>, L2E2E_SERVERS=vanilla|pumpkin (raw
+Env: PEPO_BIN (default target/parity/pepo), PARITY_XMX, L2E2E_ONLY=<row,...>, L2E2E_SERVERS=vanilla|pepo (raw
 values only).
 Result: .local/parity/l2_e2e/last.json
 """
@@ -65,11 +65,11 @@ NOISE = {"keep_alive", "ping", "set_time", "move_entity_pos", "move_entity_pos_r
 
 # (row, check) -> reason. Only differences understood and recorded in KNOWN_ISSUES.md / DEVIATIONS.md belong here.
 DOCUMENTED = {
-    ("E2E-01", "join_packet_order"): "D34: join packet order (l2_e2e): Pumpkin sends player_info_update/ticking_state/ticking_step early and set_health before player_position",
-    ("E2E-01", "login_payload_after_entity_id"): "D35, D188: enforcesSecureChat in login (Pumpkin always sends true) and the order of the dimension names (vanilla set order end/nether, Pumpkin nether/end); the rest of the payload is identical",
-    ("E2EX-07", "datapack_list"): "D15: command suggestions (CMD-09 / GAME-02): Pumpkin's own `pumpkin-unit-test` pack is enabled by default",
-    ("E2EX-01", "death_packet_names"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
-    ("E2EX-01", "respawn_packets"): "D39: experience sync on death (l2_e2e): Pumpkin resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
+    ("E2E-01", "join_packet_order"): "D34: join packet order (l2_e2e): Pepo sends player_info_update/ticking_state/ticking_step early and set_health before player_position",
+    ("E2E-01", "login_payload_after_entity_id"): "D35, D188: enforcesSecureChat in login (Pepo always sends true) and the order of the dimension names (vanilla set order end/nether, Pepo nether/end); the rest of the payload is identical",
+    ("E2EX-07", "datapack_list"): "D15: command suggestions (CMD-09 / GAME-02): Pepo's own `pumpkin-unit-test` pack is enabled by default",
+    ("E2EX-01", "death_packet_names"): "D39: experience sync on death (l2_e2e): Pepo resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
+    ("E2EX-01", "respawn_packets"): "D39: experience sync on death (l2_e2e): Pepo resets experience on death and sends set_experience then; vanilla sends it with the respawn (same final state)",
     ("E2EX-05", "tp_to_player_feedback"): "D40: vanilla movement log noise (l2_e2e): vanilla appends its own movement-validation log line `Player X standing on air - force-sending blocks below`; the command feedback is identical",
 }
 
@@ -129,7 +129,7 @@ def count(c, sel):
 
 def dedupe(seq):
     """Consecutive duplicates removed: vanilla re-sends the clicked and the adjacent block after every use_item_on (ack
-    updates), Pumpkin only sends changes; the state ids the client ends up with are what is compared."""
+    updates), Pepo only sends changes; the state ids the client ends up with are what is compared."""
     out = []
     for x in seq:
         if not out or out[-1] != x:
@@ -1530,9 +1530,9 @@ def short(v, n=260):
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     only = {x.strip() for x in os.environ.get("L2E2E_ONLY", "").split(",") if x.strip()}
-    kinds = [k for k in ("vanilla", "pumpkin") if not os.environ.get("L2E2E_SERVERS") or os.environ["L2E2E_SERVERS"] == k]
+    kinds = [k for k in ("vanilla", "pepo") if not os.environ.get("L2E2E_SERVERS") or os.environ["L2E2E_SERVERS"] == k]
     out = lab.LOCAL / "l2_e2e"
     out.mkdir(parents=True, exist_ok=True)
     results, errs = {}, []
@@ -1549,7 +1549,7 @@ def run(lab, fresh, show):
     if len(kinds) < 2:
         print(json.dumps(results, default=str))
         return {"cases": 0, "mismatches": len(errs)}
-    v, p = results["vanilla"], results["pumpkin"]
+    v, p = results["vanilla"], results["pepo"]
     cases = mism = doc = weak = 0
     per_row = {}
     for row, _ in _selected():
@@ -1577,7 +1577,7 @@ def run(lab, fresh, show):
                 continue
             s["diff"] += 1
             mism += 1
-            print(f"  {row:8} {k:34} DIFF\n      vanilla: {short(a)}\n      pumpkin: {short(b)}")
+            print(f"  {row:8} {k:34} DIFF\n      vanilla: {short(a)}\n      pepo: {short(b)}")
         per_row[row] = f"{s['same']} same, {s['diff']} DIFF, {s['doc']} documented, {s['weak']} no-answer"
     print("[l2_e2e] per row: " + "; ".join(f"{r}: {s}" for r, s in per_row.items()))
     print(f"[l2_e2e] {cases} checks, {mism} mismatches, {doc} documented, {weak} no-answer-on-both")

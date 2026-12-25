@@ -1,6 +1,6 @@
 """Mob smoke scenarios, set A (L0 -> L1): warden and sculk shrieker, creaking heart, bees and hives, copper golem,
 sniffer, villager schedule / beds / iron golem / farming / breeding / bell. Same method as `live_mobs.py` (headline
-outcome compared on vanilla 26.3 and Pumpkin with a bot; see METHODS.md "Writing a live scenario"). Mobs are NoAI
+outcome compared on vanilla 26.3 and Pepo with a bot; see METHODS.md "Writing a live scenario"). Mobs are NoAI
 where behaviour is not the point; bots never leave the ground. `LIVE_ONLY=<name,...>` selects."""
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ import live_lib as L  # noqa: E402
 from live_mobs import DAY, KI_RANDOM, NIGHT, P, ground, use_on, uuid_ints, watcher  # noqa: E402
 
 NAME = "live_mobs_a"
-AREA = "mob behaviour smoke scenarios, set A (MOB-14/15/23/24/25/26 sub-rows, L1): live vanilla server vs Pumpkin with a bot"
+AREA = "mob behaviour smoke scenarios, set A (MOB-14/15/23/24/25/26 sub-rows, L1): live vanilla server vs Pepo with a bot"
 
 STRONG = "effect give {bot:%s} resistance 3000 4 true"    # amplifier 4 = 100 %: the bot survives anything
 

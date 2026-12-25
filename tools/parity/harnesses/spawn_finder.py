@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "spawn_finder"
-AREA = "pumpkin-world biome/position_finder.rs (SpawnFinder), VanillaGenerator::find_spawn_position"
+AREA = "pepo-world biome/position_finder.rs (SpawnFinder), VanillaGenerator::find_spawn_position"
 ORACLE = "RouterOracle"
 PROBE = "router"
 

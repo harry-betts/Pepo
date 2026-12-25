@@ -1,4 +1,4 @@
-"""Live L3 item scenarios 3 (vanilla 26.3 vs Pumpkin, bot): the rest of the ITEM-09 furnace / campfire / dispenser surface.
+"""Live L3 item scenarios 3 (vanilla 26.3 vs Pepo, bot): the rest of the ITEM-09 furnace / campfire / dispenser surface.
 ITEM-09h xp awarded on any take of a furnace output (all stored recipe xp at once, then nothing), ITEM-09i food placed on
 campfires (four slots, full, unlit, soul, creative, non-food rejected), ITEM-09k item pop-out positions (dropper and dispenser
 in all six facings), ITEM-09l lit / unlit transitions of furnaces and the campfires (light emission itself is compared per
@@ -88,7 +88,7 @@ def item09i_campfire_food(S):
     S.watch(bot, None, "slot.36", "slot.37", "slot.38", "slot.39", "slot.40", "slot.41", "slot.42", "slot.44", mode="final")
     S.watch(cr, None, S.blk(4, 0, 3), "slot.36", mode="final", **EV)
     S.watch(bot, None, mode="seq", events=("block_entity_data", "sound"), event_ignore=("state",),
-            event_known=[("pumpkin at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
+            event_known=[("pepo at tick 1:", "D72: the initial update tag of a block entity set at scenario setup arrives as a separate packet at tick 1 (vanilla: inside the chunk packet at tick 0)")])
 
 
 def item09k_dispense_positions(S):
@@ -139,7 +139,7 @@ def item09l_lit_transitions(S):
     late(S, 0, 0, 5, 'soul_campfire[facing=north,lit=true,waterlogged=false]')
     late(S, 2, 0, 5, 'campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]')
     for x, z in ((-4, 3), (-2, 3), (0, 3), (2, 3), (4, 3), (-4, 5)):
-        S.watch(bot, None, S.blk(x, 0, z), mode="seq", shift=1, **EV)   # the setup blocks of a scenario reach Pumpkin one tick later (D72)
+        S.watch(bot, None, S.blk(x, 0, z), mode="seq", shift=1, **EV)   # the setup blocks of a scenario reach Pepo one tick later (D72)
     for x, z in ((-2, 5), (0, 5), (2, 5)):      # static campfires: the final state (the first packet timing is a setup artefact)
         S.watch(bot, None, S.blk(x, 0, z), mode="final", **EV)
 

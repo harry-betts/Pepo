@@ -1,4 +1,4 @@
-"""Live L3 mob traces, round 5 set B (vanilla 26.3 server vs Pumpkin, bots): timer driven behaviours that NBT can pin down (elder
+"""Live L3 mob traces, round 5 set B (vanilla 26.3 server vs Pepo, bots): timer driven behaviours that NBT can pin down (elder
 guardian curse, wandering trader despawn/potions, armadillo scutes and rolling, snow golem trail/melting, iron golem repair, piglin pick-up
 preferences). Machinery and conventions as `live_l2_mobs_a.py`; markers cite DEVIATIONS.md ids."""
 import sys
@@ -85,7 +85,7 @@ def mob14b_warden_dig_summon(S):
 
 SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed"))
 D1_SNIFF = ("D1: the warden's first sensor scan is random (`Sensor.timeToTick = nextInt(scanRate)`): a vanilla warden near a player may "
-            "sniff (pose SNIFFING 84 ticks, +35 anger, listening sound) from tick 1..20 on; Pumpkin sniffs from tick 20")
+            "sniff (pose SNIFFING 84 ticks, +35 anger, listening sound) from tick 1..20 on; Pepo sniffs from tick 20")
 D1_AMBIENT = "D1: warden ambient sounds (`entity.warden.angry/agitated/ambient`) follow the random `ambientSoundTime` draw"
 D1_STEP = ("D1: a vanilla warden that sniffs or strolls at random before the walk has covered part of a step already, which shifts the "
            "phase of its step sounds")

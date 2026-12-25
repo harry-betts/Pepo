@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
 
 NAME = "live_player"
-AREA = "player login state, xp/item pickup, effects and potions, beacon, movement checks (live vanilla vs Pumpkin, bot)"
+AREA = "player login state, xp/item pickup, effects and potions, beacon, movement checks (live vanilla vs Pepo, bot)"
 
 RULES = dict(difficulty="normal", time=6000)
 KI_ORDER = "D59: KI live_trace: player tick order"
@@ -194,7 +194,7 @@ def sleep_respawn(S):
     S.at(10, lambda T: T.bot(bot).respawn())
     S.record(bot, "Health", "foodLevel", mode="final")
     S.record(bot, "Pos", mode="final",
-             known="D3: respawn on the world-spawn column (radius 0): the surface there is 145 in vanilla and 136 in Pumpkin, i.e. terrain/feature height at that column differs (worldgen parity, not the spawn search; PlayerSpawnFinder radius 0 is a single column since round 5)")
+             known="D3: respawn on the world-spawn column (radius 0): the surface there is 145 in vanilla and 136 in Pepo, i.e. terrain/feature height at that column differs (worldgen parity, not the spawn search; PlayerSpawnFinder radius 0 is a single column since round 5)")
     S.watch(bot, None, events=("player_combat_kill",))
 
 

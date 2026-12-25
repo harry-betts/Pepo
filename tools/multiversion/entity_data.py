@@ -10,7 +10,7 @@ class's ids continue where its superclass chain stopped, so the id of a field is
 
 Result: {entity type: [["DeclaringClass.FIELD", id, serializer name], ...]} in id order, serializer names being
 lower case `EntityDataSerializers` field names (the entries of the `entity_data_serializer` registry).
-`extract.py` stores it in `assets/multiversion/<version>.json.gz` as `entity_data`; `pumpkin-codegen` turns the
+`extract.py` stores it in `assets/multiversion/<version>.json.gz` as `entity_data`; `pepo-codegen` turns the
 difference between two versions into the per-type index tables of the older one. Checked against the reflection
 based tables of 26.1.2, 26.2 and 26.3 (identical for every type).
 """

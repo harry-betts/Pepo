@@ -1,0 +1,55 @@
+use pepo_command::argument_types::FromStringReader;
+use pepo_command::argument_types::argument_type::{ArgumentType, JavaClientArgumentType};
+use pepo_command::context::command_context::CommandContext;
+use pepo_command::errors::command_syntax_error::CommandSyntaxError;
+use pepo_command::source::CommandSource;
+use pepo_command::string_reader::StringReader;
+use pepo_command::suggestion::suggestions::{Suggestions, SuggestionsBuilder};
+use pepo_protocol::java::client::play::SuggestionProviders;
+use pepo_util::identifier::Identifier;
+
+pub struct TemplateNameArgumentType;
+
+impl<S: CommandSource> ArgumentType<S> for TemplateNameArgumentType {
+    type Item = String;
+
+    fn parse(&self, reader: &mut StringReader) -> Result<Self::Item, CommandSyntaxError> {
+        let identifier = Identifier::from_reader(reader)?;
+        Ok(identifier.path().to_string())
+    }
+
+    fn list_suggestions(
+        &self,
+        _context: &CommandContext<S>,
+        builder: SuggestionsBuilder,
+    ) -> Suggestions {
+        let names = pepo_world::generation::structure::template::all_template_names();
+        // The templates of Pepo's own `pumpkin-unit-test` pack are not offered (vanilla has none, D54).
+        builder
+            .filter_and_suggest_iter(
+                names
+                    .iter()
+                    .filter(|n| !n.starts_with("pumpkin:"))
+                    .map(|n| {
+                        if n.contains(':') {
+                            (*n).to_string()
+                        } else {
+                            format!("minecraft:{n}")
+                        }
+                    }),
+            )
+            .build()
+    }
+
+    fn client_side_parser(&'_ self) -> JavaClientArgumentType {
+        JavaClientArgumentType::ResourceLocation
+    }
+
+    fn override_suggestion_providers(&self) -> Option<SuggestionProviders> {
+        Some(SuggestionProviders::AskServer)
+    }
+
+    fn examples(&self) -> Vec<String> {
+        vec!["igloo/top".to_string()]
+    }
+}

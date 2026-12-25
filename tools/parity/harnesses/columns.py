@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "columns"
-AREA = "pumpkin-world generation/structure/height_sampler.rs"
+AREA = "pepo-world generation/structure/height_sampler.rs"
 ORACLE = "ColumnOracle"
 PROBE = "columns"
 

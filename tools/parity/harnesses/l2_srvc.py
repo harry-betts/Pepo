@@ -2,7 +2,7 @@
 
 L1 (`server_ops`) compared ~157 console/MSMP/status/query/restart checks without a player. L2 needs the common path of every
 row to match exactly, with every remaining difference documented. This harness is `server_ops` plus the following, run on
-real vanilla 26.3 and the real `pumpkin` binary (offline mode, same seed):
+real vanilla 26.3 and the real `pepo` binary (offline mode, same seed):
 
 PHASE A (no player, the `server_ops` script itself with extra checks spliced in; names start with `x_`):
   SRVC-06  `tick rate` get/set/invalid, `tick freeze`, `tick step 5` measured as an exact game-time delta of 5 through a
@@ -30,8 +30,8 @@ PASS MARK: 0 undocumented differences among the checks of the rows being raised;
 force-loaded chunks after restart, KNOWN_ISSUES 31f) keep SRVC-07 at L1 until fixed.
 
 Run: python3 tools/parity/parity.py l2_srvc      (about 10-12 minutes; vanilla results cached by jar + harness source, --fresh reruns)
-Env: PUMPKIN_BIN (default target/parity/pumpkin), L2SRVC_ONLY=<prefix,..> limits the printed checks, L2SRVC_SHOW_ALL=1 prints all,
-L2SRVC_SKIP_B=1 skips the bot phase. Result: .local/parity/l2_srvc/{vanilla-*.json,pumpkin-last.json}
+Env: PEPO_BIN (default target/parity/pepo), L2SRVC_ONLY=<prefix,..> limits the printed checks, L2SRVC_SHOW_ALL=1 prints all,
+L2SRVC_SKIP_B=1 skips the bot phase. Result: .local/parity/l2_srvc/{vanilla-*.json,pepo-last.json}
 """
 import json
 import os
@@ -146,12 +146,12 @@ ROWS = {
 }
 
 LOG_TEXT = ("D31: console log wording of connection events differs (vanilla `X lost connection: <reason>` / `System chat: ` prefix on "
-            "broadcast system messages / `handleDisconnection() called twice` noise; Pumpkin `Closing connection for <id>: <reason>`); "
+            "broadcast system messages / `handleDisconnection() called twice` noise; Pepo `Closing connection for <id>: <reason>`); "
             "the player-visible disconnect and chat texts are compared separately and identical (DEVIATIONS.md `Console log wording`)")
 L2_DOCUMENTED = {
     "x_setworldspawn_high": "D133: same as cmd_setworldspawn: console text of keys renamed by lang/deprecated.json (KNOWN_ISSUES #31 a)",
     "x_msmp_pause_when_empty": "D30: the vanilla harness server runs with `pause-when-empty-seconds=-1` (test config so it keeps ticking); "
-                               "vanilla's own default is 60, the value Pumpkin reports (DEVIATIONS.md `pause-when-empty`)",
+                               "vanilla's own default is 60, the value Pepo reports (DEVIATIONS.md `pause-when-empty`)",
     **{k: so.NAME_CASE for k in ("x_msmp_operators_add_l1", "x_msmp_operators_add_l4", "x_msmp_operators_list")},
     **{k: LOG_TEXT for k in ("b_join_line_zed", "b_leave_line_zed", "b_kick_feedback", "b_ban_feedback", "b_pardon_feedback")},
 }
@@ -198,8 +198,8 @@ def normalise(name, v):
     return v
 
 
-class _PumpkinOps:
-    """`server_ops._PumpkinOps` with the settings passed through `perf.Server(extra_cfg=...)` (its own `_patch_config` wrapper predates that argument)."""
+class _PepoOps:
+    """`server_ops._PepoOps` with the settings passed through `perf.Server(extra_cfg=...)` (its own `_patch_config` wrapper predates that argument)."""
 
     def __new__(cls, workdir, game_port, query_port, msmp_port):
         import perf
@@ -207,11 +207,11 @@ class _PumpkinOps:
                 ("networking.query", "enabled"): "true", ("networking.query", "address"): f'"127.0.0.1:{query_port}"',
                 ("networking.management", "enabled"): "true", ("networking.management", "address"): f'"127.0.0.1:{msmp_port}"',
                 ("networking.management", "secret"): f'"{so.SECRET}"', ("", "use_favicon"): "false", ("", "default_difficulty"): '"Normal"'}
-        return perf.Server("pumpkin", workdir, seed=SEED, port=game_port, extra_cfg=want)
+        return perf.Server("pepo", workdir, seed=SEED, port=game_port, extra_cfg=want)
 
 
 def install():
-    so._PumpkinOps = _PumpkinOps
+    so._PepoOps = _PepoOps
     so.console_script, so.msmp_script, so.console, so.normalise = console_script, msmp_script, console, normalise
 
 
@@ -229,7 +229,7 @@ def _edit_toml(path, want, optional=()):
         out.append(line)
     missing = set(want) - seen - set(optional)
     if missing:
-        raise SystemExit(f"pumpkin.toml keys not found: {missing}")
+        raise SystemExit(f"pepo.toml keys not found: {missing}")
     path.write_text("\n".join(out) + "\n")
     return set(want) - seen
 
@@ -243,7 +243,7 @@ def start_b(perf, lab, kind, workdir):
     else:
         want = {("", "spawn_protection"): "16", ("networking.java", "max_players"): "2", ("", "force_gamemode"): "true",
                 ("", "default_difficulty"): '"Normal"', ("pvp", "enabled"): "false"}
-        s = perf.Server("pumpkin", workdir, seed=SEED, gamemode="creative", vd=4, sd=3, extra_cfg=want)
+        s = perf.Server("pepo", workdir, seed=SEED, gamemode="creative", vd=4, sd=3, extra_cfg=want)
     s.ready(300)
     return s
 
@@ -413,7 +413,7 @@ def run(lab, fresh, show):
     install()
     out = lab.LOCAL / "l2_srvc"
     out.mkdir(parents=True, exist_ok=True)
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     skip_b = bool(os.environ.get("L2SRVC_SKIP_B"))
     key = lab.sha(lab.jar_id(), Path(so.__file__).read_text(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
@@ -425,14 +425,14 @@ def run(lab, fresh, show):
         v, protocol = so.run_side(lab, "vanilla", out / "vanilla-a", None)
         vb = {} if skip_b else run_phase_b(lab, "vanilla", out / "vanilla-b")
         cache.write_text(json.dumps({"a": v, "protocol": protocol, "b": vb}, indent=1, sort_keys=True, default=str))
-    p, _ = so.run_side(lab, "pumpkin", out / "pumpkin-a", protocol)
+    p, _ = so.run_side(lab, "pepo", out / "pepo-a", protocol)
     pb = {}
     if not skip_b:
         try:
-            pb = run_phase_b(lab, "pumpkin", out / "pumpkin-b")
+            pb = run_phase_b(lab, "pepo", out / "pepo-b")
         except BaseException as e:  # noqa: BLE001
             pb = {"b_failure": f"{type(e).__name__}: {e}"}
-    (out / "pumpkin-last.json").write_text(json.dumps({"a": p, "b": pb}, indent=1, sort_keys=True, default=str))
+    (out / "pepo-last.json").write_text(json.dumps({"a": p, "b": pb}, indent=1, sort_keys=True, default=str))
     v = {**{k: x for k, x in v.items() if not k.startswith("_")}, **vb}
     p = {**{k: x for k, x in p.items() if not k.startswith("_")}, **pb}
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("sleep:"))
@@ -452,14 +452,14 @@ def run(lab, fresh, show):
         show_it = os.environ.get("L2SRVC_SHOW_ALL") or (a != b and (not only or any(k.startswith(o) for o in only)))
         if show_it:
             mark = "==" if a == b else ("~=" if kind == "doc" else "!=")
-            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:400]}\n      pumpkin: {json.dumps(p.get(k, '<absent>') if a == b else b, default=str)[:400]}")
+            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:400]}\n      pepo: {json.dumps(p.get(k, '<absent>') if a == b else b, default=str)[:400]}")
     for k, a, b in info:
-        print(f"  info {k}: vanilla={a} pumpkin={b}")
+        print(f"  info {k}: vanilla={a} pepo={b}")
     for r, s in per_row.items():
         print(f"[l2_srvc] {r}: {s['same']} same, {s['doc']} documented, {s['diff']} DIFF")
     same = len([k for k in keys if not k.startswith("info_")]) - len(bad) - len(documented)
     print(f"[l2_srvc] {same}/{len(keys) - len(info)} checks identical, {len(documented)} documented ({', '.join(documented)}), "
           f"{len(bad)} undocumented: {', '.join(bad)}")
     if "b_failure" in p:
-        print(f"  FAILURE phase B on Pumpkin: {p['b_failure']}")
+        print(f"  FAILURE phase B on Pepo: {p['b_failure']}")
     return {"cases": len(keys) - len(info), "mismatches": len(bad)}

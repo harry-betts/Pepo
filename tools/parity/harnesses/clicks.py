@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "clicks"
-AREA = "pumpkin-inventory click handling (AbstractContainerMenu.doClick) player + chest menus"
+AREA = "pepo-inventory click handling (AbstractContainerMenu.doClick) player + chest menus"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

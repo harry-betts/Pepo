@@ -1,4 +1,4 @@
-"""Live L3 serverbound validation, part 2 (vanilla 26.3 server vs Pumpkin, bots): CONN-09. NEVER RUN YET (written code-only, see VERIFY_BACKLOG.md).
+"""Live L3 serverbound validation, part 2 (vanilla 26.3 server vs Pepo, bots): CONN-09. NEVER RUN YET (written code-only, see VERIFY_BACKLOG.md).
 
 Each scenario is one abusive input and the reaction compared as the disconnect text and tick (vanilla `ServerGamePacketListenerImpl`):
   * `conn09_illegal_command`   `chat_command` with a section sign / control character / DEL: `tryHandleChat` kicks with
@@ -33,7 +33,7 @@ def _one_kick(S, name, packet, body, bot_x):
     S.at(4, lambda T: T.bot(ok).send("chat_command", W().string("list").bytes()))
     S.watch(bot, None, events=("disconnect",), event_shift=1)
     S.watch(ok, None, events=("system_chat",),
-            event_known=("system_chat", "D49: KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pumpkin 1000"))
+            event_known=("system_chat", "D49: KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pepo 1000"))
 
 
 def conn09_illegal_command(S):

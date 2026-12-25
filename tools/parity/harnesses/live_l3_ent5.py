@@ -1,4 +1,4 @@
-"""Live L3 entity traces, round 7 (vanilla 26.3 server vs Pumpkin, bots): villager forced triggers (panic, gossip, food sharing, breeding,
+"""Live L3 entity traces, round 7 (vanilla 26.3 server vs Pepo, bots): villager forced triggers (panic, gossip, food sharing, breeding,
 farming) as statistical envelopes with probes. Machinery and conventions as `live_l3_ent4.py`."""
 import functools
 import sys
@@ -338,7 +338,7 @@ def mob_steering(S):
     vanilla and its strider kept its own AI) and a warped fungus on a stick in the rider's hand, and a happy ghast with a harness, are each ridden by a
     bot (`/ride mount` at tick 1, before the mount's first AI tick: the pre-mount wander is a random draw) that holds the forward key (`player_input`)
     from tick 6: the mount's Pos, Motion and rotation every tick. Vanilla takes a player-controlled mount's position from the rider's vehicle packets and
-    runs no travel for it; Pumpkin runs the ridden physics on the server (D251, as in `live_l3_mobs_i`)."""
+    runs no travel for it; Pepo runs the ridden physics on the server (D251, as in `live_l3_mobs_i`)."""
     S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
@@ -359,7 +359,7 @@ def mob_steering(S):
         if ty == "camel":
             S.at(30, lambda T, b=b: (T.bot(b).jump_input(True), T.bot(b).riding_jump(True)))
             S.at(42, lambda T, b=b: (T.bot(b).jump_input(False), T.bot(b).riding_jump(False, 100)))
-        d251 = "D251: a %s ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pumpkin (D240 class)" % ty.replace("_", " ")
+        d251 = "D251: a %s ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pepo (D240 class)" % ty.replace("_", " ")
         S.record(m, "Pos", "Motion", "Rotation", tol=1e-4, known=d251)
         S.record(b, "Pos", "Rotation", tol=1e-4, known=d251)
 

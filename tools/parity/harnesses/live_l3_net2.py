@@ -1,7 +1,7 @@
-"""Live L3 network traces, round 2 (vanilla 26.3 server vs the real `pumpkin` binary, raw protocol client): NET-01 handshake/login/transfer
+"""Live L3 network traces, round 2 (vanilla 26.3 server vs the real `pepo` binary, raw protocol client): NET-01 handshake/login/transfer
 transitions, NET-04 compression and negotiation lifecycle (threshold matrix), NET-06 keep-alive cadence / timeout and the encryption request.
 
-One server pair per configuration (vanilla `server.properties`, Pumpkin `pumpkin.toml` through `perf.Server(extra_cfg=...)`). Per configuration a
+One server pair per configuration (vanilla `server.properties`, Pepo `pepo.toml` through `perf.Server(extra_cfg=...)`). Per configuration a
 raw client (no bot library: it needs the frame-level compression flag) runs: a normal offline login (every login/config packet as name +
 frame compressed flag), a transfer login (handshake intent 3), logins with unsupported protocols, an encryption request (online mode: serverId,
 public key length, challenge length, should-authenticate), a garbage encryption response, and the keep-alive cadence of a client that answers and
@@ -29,7 +29,7 @@ NAME = "live_l3_net2"
 AREA = "NET-01/04/06 L3: handshake, login, transfer, compression matrix, encryption request, keep-alive cadence and timeout (raw client)"
 SEED = so.SEED
 
-# name -> (vanilla server.properties, pumpkin.toml (section, key) -> raw value)
+# name -> (vanilla server.properties, pepo.toml (section, key) -> raw value)
 CONFIGS = {
     "t256_transfer_off": ({"network-compression-threshold": "256", "accepts-transfers": "false"},
                           {("networking.java.compression", "threshold"): "256", ("", "accepts_transfers"): "false"}),
@@ -315,7 +315,7 @@ def run_side(lab, perf, kind, base):
                 s = perf.Server("vanilla", base / cfg, seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2,
                                 props=dict({"max-players": "20"}, **props))
             else:
-                s = perf.Server("pumpkin", base / cfg, seed=SEED, vd=2, sd=2, extra_cfg=toml)
+                s = perf.Server("pepo", base / cfg, seed=SEED, vd=2, sd=2, extra_cfg=toml)
             s.ready(300)
             for k, v in case_matrix(cfg, s.port).items():
                 res[f"{cfg}.{k}"] = v
@@ -365,7 +365,7 @@ def _group_lines(keys, bad, failed=False):
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "live_l3_net2"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(nm.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -375,8 +375,8 @@ def run(lab, fresh, show):
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = run_side(lab, perf, "pumpkin", out / "pumpkin")
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    p = run_side(lab, perf, "pepo", out / "pepo")
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     bad, doc = [], []
     for k in keys:
@@ -384,11 +384,11 @@ def run(lab, fresh, show):
         if a == b:
             continue
         (doc if k in DOCUMENTED else bad).append(k)
-        print(f"  {'~=' if k in DOCUMENTED else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:600]}\n      pumpkin: {json.dumps(b, default=str)[:600]}")
+        print(f"  {'~=' if k in DOCUMENTED else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:600]}\n      pepo: {json.dumps(b, default=str)[:600]}")
     fails = [k for k in list(v) + list(p) if k.startswith("_failure")]
     for k in fails:
         bad.append(k)
-        print(f"  failure {k}: vanilla={v.get(k)} pumpkin={p.get(k)}")
+        print(f"  failure {k}: vanilla={v.get(k)} pepo={p.get(k)}")
     _group_lines(keys, set(bad), bool(fails))
     print(f"[live_l3_net2] {len(keys)} checks, {len(doc)} documented, {len(bad)} mismatches" + (f": {', '.join(bad)}" if bad else ""))
     return {"cases": len(keys), "mismatches": len(bad)}

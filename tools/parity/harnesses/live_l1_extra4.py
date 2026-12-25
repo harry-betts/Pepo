@@ -1,4 +1,4 @@
-"""Live L1 extra headline scenarios 4 (vanilla vs Pumpkin, bot): monument guardian spawn override (MOB-17d), dragon
+"""Live L1 extra headline scenarios 4 (vanilla vs Pepo, bot): monument guardian spawn override (MOB-17d), dragon
 respawn from four crystals (MOB-12d), `item_durability_changed` advancement (ITMS-11f), dispenser equipping an elytra
 (ITMS-11g). Same DSL as live_l1_extra*.py (`tools/parity/live_lib.py`, METHODS.md "Writing a live scenario");
 `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`.
@@ -41,7 +41,7 @@ def _name(S, bot):
 def mob17d_monument_guardians(S):
     """MOB-17d, STRU-13. The live worlds are normal-type worlds of seed 12345 with generate-structures on (vanilla_world.Server
     defaults), so both servers hold the same ocean monument. At tick 1 `/locate structure minecraft:monument` runs on the
-    side's console; the vanilla run stores the coordinates in `worlds/mob17d_monument.json` and the Pumpkin run reuses
+    side's console; the vanilla run stores the coordinates in `worlds/mob17d_monument.json` and the Pepo run reuses
     them (it notes its own locate answer, so a locate difference is visible in the notes), then a creative bot (counts as
     a player for spawning, cannot be hurt) is teleported into the monument's middle (y 50) and waits 3200 ticks at night
     with monsters on. The monument's whole bounding box has a monster override (guardians), so the first `guardian#1`
@@ -85,12 +85,12 @@ NETHER_FILLERS = ("zombified_piglin", "piglin", "magma_cube", "skeleton", "ghast
 
 def _structure_spawn(S, label, struct, dim, y, mob, cache, cull=(), cull_until=0):
     """Common body of the STRU-13 scenarios: `/locate structure <struct>` (in `dim`) on each side's console at tick 1; the vanilla run
-    stores the answer in `worlds/<cache>.json` and the Pumpkin run reuses it (its own answer is noted); a creative bot (a player for
+    stores the answer in `worlds/<cache>.json` and the Pepo run reuses it (its own answer is noted); a creative bot (a player for
     spawning, cannot be hurt) is teleported there at height `y` and waits at night with monsters on; the first `<mob>#1` is compared
     (`present ever`: the spawn itself is random, the structure's spawn override decides whether it can happen at all).
     `cull`: entity types killed around the bot every 40 ticks up to `cull_until`. Without it the surrounding biome's own mobs fill
     the monster cap within the first seconds and spawning stops, so whether one of the few early attempts drew the override's mob
-    was chance (fortress blazes: vanilla False / Pumpkin True in one pair of runs, the reverse in the next). With the cap kept
+    was chance (fortress blazes: vanilla False / Pepo True in one pair of runs, the reverse in the next). With the cap kept
     free every tick has spawn attempts and the override's mob comes with near certainty on a server that has the override."""
     S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
     S.near_any = True
@@ -240,7 +240,7 @@ def itms11f_item_durability_advancement(S):
     not fire. A haste-4 efficiency-V iron pickaxe at damage 10 breaks one stone block (instant mining) so its damage goes
     10 -> 11 (durability 239). The announcements arrive as `system_chat` packets (compared per tick, 2 ticks of shift);
     the pickaxe's final slot and the stone block are compared too. Unverified: the `item_durability_changed` condition
-    names `item`/`durability`/`delta` as parsed by Pumpkin's predicate.rs, and that the pack is auto-enabled."""
+    names `item`/`durability`/`delta` as parsed by Pepo's predicate.rs, and that the pack is auto-enabled."""
     # no block drops: the cobblestone's flight and pick-up tick are random (D1) and would add the `mine_stone` advancement and a second
     # inventory entry on a run-dependent side
     S.rules(difficulty="normal", time=6000, block_drops=False)
@@ -390,7 +390,7 @@ def check_traces(group, V, P_):
             continue
         tol = float(os.environ.get("SPREAD_TOL", "0.4"))
         sums = {}
-        for side, SD in (("vanilla", V), ("pumpkin", P_)):
+        for side, SD in (("vanilla", V), ("pepo", P_)):
             per = []
             for pc, pv in probes:
                 per.append((_final_value(SD["trace"], s.ticks, pc.label), _final_value(SD["trace"], s.ticks, pv.label)))
@@ -398,13 +398,13 @@ def check_traces(group, V, P_):
             print(f"    {side} per-site (sculk, sculk_vein) within 8 blocks of each catalyst: {per}")
         for idx, kind in ((0, "sculk"), (1, "sculk_vein")):
             tv = sum(x[idx] or 0 for x in sums["vanilla"])
-            tp = sum(x[idx] or 0 for x in sums["pumpkin"])
-            print(f"    {kind} sums over {len(probes)} sites: vanilla {tv:.0f}, pumpkin {tp:.0f} (ratio {tp / tv if tv else float('nan'):.2f})")
+            tp = sum(x[idx] or 0 for x in sums["pepo"])
+            print(f"    {kind} sums over {len(probes)} sites: vanilla {tv:.0f}, pepo {tp:.0f} (ratio {tp / tv if tv else float('nan'):.2f})")
             if tv < 6:
                 out.append(f"{s.name}: vanilla produced only {tv} {kind} blocks over the sites (fixture failed?)")
             elif abs(tp - tv) > tol * tv:
-                out.append(f"{s.name}: {kind} sums differ by more than {tol * 100:.0f} percent: vanilla {tv:.0f}, pumpkin {tp:.0f}")
-        for side in ("vanilla", "pumpkin"):
+                out.append(f"{s.name}: {kind} sums differ by more than {tol * 100:.0f} percent: vanilla {tv:.0f}, pepo {tp:.0f}")
+        for side in ("vanilla", "pepo"):
             empty = [i for i, x in enumerate(sums[side]) if not x[0]]
             if empty:
                 out.append(f"{s.name}: {side} sites {empty} grew no sculk at all")

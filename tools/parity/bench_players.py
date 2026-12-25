@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Player scaling with real protocol clients: N bots (target/release/bench_bots, built from tools/pumpkin-tester) join a
-vanilla 26.3 server or the real Pumpkin binary in offline mode with spectator gamemode, then are moved outward on distinct
+"""Player scaling with real protocol clients: N bots (target/release/bench_bots, built from tools/pepo-tester) join a
+vanilla 26.3 server or the real Pepo binary in offline mode with spectator gamemode, then are moved outward on distinct
 radial lines (20 blocks per second, by console `/tp`, because the bot's own move packets are rejected by vanilla) so the server
 keeps generating and sending new terrain. Per run: server RSS (baseline / end / peak), CPU seconds per wall second during the
 steady window, `tick query` at the end, and what the clients actually received: chunk packets, decompressed chunk bytes, wire
 bytes. Medians over --reps runs.
-Usage: python3 tools/parity/bench_players.py [--reps N] [--players 1,10,50] [--vd 16,32] [--window S] [--only vanilla|pumpkin]
+Usage: python3 tools/parity/bench_players.py [--reps N] [--players 1,10,50] [--vd 16,32] [--window S] [--only vanilla|pepo]
 """
 import os
 import math
@@ -59,7 +59,7 @@ def run_once(kind, n, vd, window, tag):
 
 def bench(reps, players, vds, window, only=None):
     res = {}
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         if only and kind != only:
             continue
         for vd in vds:

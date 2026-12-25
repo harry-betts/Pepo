@@ -1,5 +1,5 @@
 """PROG-01 / D115: advancement entity, location, item and damage predicates evaluated against the live server (vanilla 26.4
-vs Pumpkin, bot). Data pack advancements on `minecraft:tick` (whose only condition is the `player` predicate, so the
+vs Pepo, bot). Data pack advancements on `minecraft:tick` (whose only condition is the `player` predicate, so the
 predicate under test is the whole condition) over every field of vanilla's entity predicate (flags, effects, equipment, slots,
 team, nbt, type_specific/player with gamemode, level, recipes, advancements, looking_at), the entities the bot looks at
 (`components` variants of a cat, frog, horse, wolf, axolotl, `type_specific` cube_mob size and sheep sheared, flags, effects,

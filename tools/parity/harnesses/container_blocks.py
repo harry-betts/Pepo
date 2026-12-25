@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from clicks import stk  # noqa: E402
 
 NAME = "container_blocks"
-AREA = "container comparator signal + LockCode (pumpkin-core block/mod.rs calculate_comparator_output, block/lock.rs)"
+AREA = "container comparator signal + LockCode (pepo-core block/mod.rs calculate_comparator_output, block/lock.rs)"
 ORACLE = "ContainerBlocksOracle"
 PROBE = "container_blocks"
 

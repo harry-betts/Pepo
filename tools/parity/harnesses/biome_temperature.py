@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "biome_temperature"
-AREA = "pumpkin-util biome.rs Weather::compute_temperature"
+AREA = "pepo-util biome.rs Weather::compute_temperature"
 ORACLE = "BiomeTemperatureOracle"
 PROBE = "biome_temperature"
 

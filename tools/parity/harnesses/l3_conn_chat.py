@@ -1,4 +1,4 @@
-"""L3 evidence for CONN-09 / NET-07 / GAME-06 signed chat (vanilla 26.3 vs the real `pumpkin` binary, online mode with a LOCAL FAKE SESSION AND KEY SERVER
+"""L3 evidence for CONN-09 / NET-07 / GAME-06 signed chat (vanilla 26.3 vs the real `pepo` binary, online mode with a LOCAL FAKE SESSION AND KEY SERVER
 as in `l3_conn_online`): the player certificate keys served at `/publickeys` are OUR key (RSA 2048 made with the `openssl` command line tool), so the bots can sign
 chat sessions that both servers accept.
 
@@ -267,7 +267,7 @@ def run_side(lab, perf, kind, base, keys):
 
             def patch(self, seed, vd, sd, gamemode, extra=None, _orig=orig):
                 _orig(self, seed, vd, sd, gamemode, extra)
-                path = self.dir / "pumpkin.toml"
+                path = self.dir / "pepo.toml"
                 t = path.read_text()
                 t = re.sub(r"(?m)^online_mode = .*$", "online_mode = true", t)
                 t = re.sub(r"(?m)^encryption = .*$", "encryption = true", t)
@@ -278,7 +278,7 @@ def run_side(lab, perf, kind, base, keys):
                 path.write_text(t)
             perf.Server._patch_config = patch
             try:
-                s = perf.Server("pumpkin", base / "w", seed=SEED, vd=2, sd=2)
+                s = perf.Server("pepo", base / "w", seed=SEED, vd=2, sd=2)
             finally:
                 perf.Server._patch_config = orig
         try:
@@ -311,7 +311,7 @@ def conn09_signed_chat_matrix():
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l3_conn_chat"
     out.mkdir(parents=True, exist_ok=True)
     keys = Keys(out / "keys")
@@ -322,8 +322,8 @@ def run(lab, fresh, show):
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla", keys)
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = run_side(lab, perf, "pumpkin", out / "pumpkin", keys)
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    p = run_side(lab, perf, "pepo", out / "pepo", keys)
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     bad, doc = [], []
     keys_ = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     for k in keys_:
@@ -334,10 +334,10 @@ def run(lab, fresh, show):
         for f in sorted(set(a if isinstance(a, dict) else {}) | set(b if isinstance(b, dict) else {})):
             x, y = (a or {}).get(f), (b or {}).get(f)
             if x != y:
-                print(f"  {'~=' if k in DOCUMENTED else '!='} {k}.{f}\n      vanilla: {json.dumps(x, default=str)[:500]}\n      pumpkin: {json.dumps(y, default=str)[:500]}")
+                print(f"  {'~=' if k in DOCUMENTED else '!='} {k}.{f}\n      vanilla: {json.dumps(x, default=str)[:500]}\n      pepo: {json.dumps(y, default=str)[:500]}")
     if "_failure" in v or "_failure" in p:
         bad.append("_failure")
-        print(f"  failure: vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+        print(f"  failure: vanilla={v.get('_failure')} pepo={p.get('_failure')}")
     print("  conn09_signed_chat_matrix: " + ("ok (%d cases)" % len(keys_) if not bad else "%d mismatches (%d cases)" % (len(bad), len(keys_))))
     print(f"[l3_conn_chat] {len(keys_)} cases, {len(doc)} documented, {len(bad)} mismatches" + (f": {', '.join(bad)}" if bad else ""))
     return {"cases": len(keys_), "mismatches": len(bad)}

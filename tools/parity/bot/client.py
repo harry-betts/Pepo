@@ -154,7 +154,7 @@ class Bot:
             return
         # play
         if name == "ping":
-            # the Pumpkin driver's delivery marker (`PumpkinDriver.settle_bots`): every packet the server sent before it
+            # the Pepo driver's delivery marker (`PepoDriver.settle_bots`): every packet the server sent before it
             # has been read by now; not logged (vanilla sends no play-state ping)
             self.last_ping = int.from_bytes(payload[:4], "big", signed=True)
             self.send("pong", payload)
@@ -190,7 +190,7 @@ class Bot:
                 self.ready.set()
             elif getattr(self, "need_loaded", False):
                 # a vanilla client reports ServerboundPlayerLoaded again once the level of a respawn / dimension change is
-                # loaded (Pumpkin holds the player's actions until it arrives)
+                # loaded (Pepo holds the player's actions until it arrives)
                 self.need_loaded = False
                 self.send("player_loaded")
         elif name == "set_health":
@@ -217,7 +217,7 @@ class Bot:
     # ------------------------------------------------------------------ sync
     def sync_stats(self, timeout=10):
         """Round trip handled on the vanilla server thread (client command REQUEST_STATS -> award_stats): every packet
-        sent before has been processed when this returns. Pumpkin may not answer; returns False on timeout."""
+        sent before has been processed when this returns. Pepo may not answer; returns False on timeout."""
         n = self.stats_seen
         self.send("client_command", W().varint(1).bytes())
         end = time.time() + timeout

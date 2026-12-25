@@ -1,4 +1,4 @@
-"""SRVC-02 / OPS-04 world-creation keys with non-default values on vanilla 26.3 and the real `pumpkin` binary (no player): `level-type`,
+"""SRVC-02 / OPS-04 world-creation keys with non-default values on vanilla 26.3 and the real `pepo` binary (no player): `level-type`,
 `generator-settings`, `initial-enabled-packs`, `initial-disabled-packs`. Each boot creates a fresh world; compared: the blocks of the
 column at 0,0 (flat layers), `/datapack list`, and after a restart-free `save-all flush` the same again. Written code-only
 (2026-12-07, never run): expect tuning on the first run.
@@ -48,7 +48,7 @@ def run_boot(perf, kind, base, name):
                                "initial-disabled-packs": disabled})
     else:
         # TOML literal strings keep the JSON quotes
-        s = perf.Server("pumpkin", base / name, seed=SEED, vd=2, sd=2,
+        s = perf.Server("pepo", base / name, seed=SEED, vd=2, sd=2,
                         extra_cfg={("", "level_type"): f"'{level_type}'", ("", "generator_settings"): f"'{settings}'",
                                    ("", "initial_enabled_packs"): f"'{enabled}'", ("", "initial_disabled_packs"): f"'{disabled}'"})
     r = {}
@@ -69,7 +69,7 @@ def run_boot(perf, kind, base, name):
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / NAME
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -83,14 +83,14 @@ def run(lab, fresh, show):
         cache.write_text(json.dumps(v, indent=1, sort_keys=True))
     p = {}
     for name in BOOTS:
-        p.update(run_boot(perf, "pumpkin", out / "pumpkin", name))
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
+        p.update(run_boot(perf, "pepo", out / "pepo", name))
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
     keys = sorted(set(v) | set(p))
     bad = []
     for k in keys:
         a, b = v.get(k, "<absent>"), p.get(k, "<absent>")
         if a != b or k.endswith("._failure"):
             bad.append(k)
-            print(f"  != {k}\n      vanilla: {json.dumps(a)[:300]}\n      pumpkin: {json.dumps(b)[:300]}")
+            print(f"  != {k}\n      vanilla: {json.dumps(a)[:300]}\n      pepo: {json.dumps(b)[:300]}")
     print(f"[{NAME}] {len(keys)} checks, {len(bad)} mismatches" + (f": {', '.join(bad[:show])}" if bad else ""))
     return {"cases": len(keys), "mismatches": len(bad)}

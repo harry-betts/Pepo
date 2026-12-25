@@ -6,7 +6,7 @@ lines = c.corpus()
 p = lab.LOCAL / "corpus" / "command_suggest.txt"; p.write_text("\n".join(lines) + "\n")
 v = lab.run_oracle("CommandSuggestOracle", p, cache=True).split("\n")
 pu = lab.run_probe("command_suggest", p).split("\n")
-(lab.LOCAL / "cs_vanilla.txt").write_text("\n".join(v)); (lab.LOCAL / "cs_pumpkin.txt").write_text("\n".join(pu))
+(lab.LOCAL / "cs_vanilla.txt").write_text("\n".join(v)); (lab.LOCAL / "cs_pepo.txt").write_text("\n".join(pu))
 pat = collections.Counter(); ex = {}
 for l, a, b in zip(lines, v, pu):
     if c.excluded(l) or a == b or a.startswith("<throw"): continue

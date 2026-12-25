@@ -1,4 +1,4 @@
-"""Live L3 connection matrix, part 3 (vanilla 26.3 server vs Pumpkin, bots): CONN-04, CONN-05, CONN-06.
+"""Live L3 connection matrix, part 3 (vanilla 26.3 server vs Pepo, bots): CONN-04, CONN-05, CONN-06.
 
 `conn04_join_digests`: after a re-login every play packet of the join sequence that has fixed content is compared as a {length, sha1} digest
 (login, commands, recipe book, server data, player info, game events, xp, health, inventory content, advancements, spawn position, border, ...) on
@@ -25,7 +25,7 @@ _bot_client.BULK.difference_update({"level_chunk_with_light"})   # keep the raw 
 NAME = "live_l3_conn3"
 AREA = "L3 connection matrix 3 (live, bot): CONN-04, CONN-05, CONN-06"
 RULES = dict(difficulty="normal", time=6000)
-PUMPKIN_ENV = {"PARITY_MAX_PLAYERS": "50", "PARITY_NO_FAVICON": "1", "PARITY_MOTD": "A Minecraft Server"}   # the vanilla lab runs max-players=50 and has no server-icon.png
+PEPO_ENV = {"PARITY_MAX_PLAYERS": "50", "PARITY_NO_FAVICON": "1", "PARITY_MOTD": "A Minecraft Server"}   # the vanilla lab runs max-players=50 and has no server-icon.png
 
 DIGEST = ("login", "commands", "update_recipes", "recipe_book_add", "server_data", "player_info_update", "game_event",
           "set_experience", "set_health", "container_set_content", "set_cursor_item", "update_advancements", "set_default_spawn_position",
@@ -57,11 +57,11 @@ def conn04_join_digests(S):
     S.at(4, lambda T: rejoin(T, bot, RawBot, raw=JOIN))
     S.watch(bot, None, events=tuple("raw:" + n for n in DIGEST) + ("join_order", "join_core", "join_fields", "config_order"),
             event_known=[("raw:login", "D194: dimension order (D188) and the secure chat flag"),
-                         ("raw:commands", "D194: Pumpkin-only root commands in the player's tree (D5)"),
-                         ("raw:recipe_book_add", "D195: the entries are the known recipes only (as vanilla), but their display ids are Pumpkin's table positions, vanilla numbers them in its recipe load order"),
+                         ("raw:commands", "D194: Pepo-only root commands in the player's tree (D5)"),
+                         ("raw:recipe_book_add", "D195: the entries are the known recipes only (as vanilla), but their display ids are Pepo's table positions, vanilla numbers them in its recipe load order"),
                          ("raw:set_entity_data", "D196: own player metadata set (health / ambience / defaults)"),
-                         ("raw:set_equipment", "D196: other lab bots are paired at join on Pumpkin (tracker timing)"),
-                         ("raw:player_info_update", "D196: own tab entry sent once more on Pumpkin"),
+                         ("raw:set_equipment", "D196: other lab bots are paired at join on Pepo (tracker timing)"),
+                         ("raw:player_info_update", "D196: own tab entry sent once more on Pepo"),
                          ("raw:update_advancements", "D196: digest of a hash ordered packet (vanilla's own digest varies between runs)"),
                          ("join_order", "D196: order of the join packets (other bots' packets differ)")])
 
@@ -102,7 +102,7 @@ def _arena_entities(c, s):
     out = []
     for e in c["block_entities"]:
         x, z = (c["x"] << 4) + e["x"], (c["z"] << 4) + e["z"]
-        if e["nbt"] is None:      # D197: Pumpkin leaves block entities without update data (chest, barrel, jukebox, bed...) out of the chunk packet
+        if e["nbt"] is None:      # D197: Pepo leaves block entities without update data (chest, barrel, jukebox, bed...) out of the chunk packet
             continue
         if s.ox - 2 <= x <= s.ox + 16 and s.oz - 2 <= z <= s.oz + 6 and L.Y0 - 1 <= e["y"] <= L.Y0 + 3:
             sec = c["sections"][(e["y"] + 64) >> 4]["blocks"]
@@ -121,7 +121,7 @@ def _chunk_diff(a, b, s):
         out.append("heightmap types %s vs %s" % (sorted(a["heightmaps"]), sorted(b["heightmaps"])))
     ea, eb = _arena_entities(a, s), _arena_entities(b, s)
     if ea != eb:
-        out.append("arena block entities vanilla %s pumpkin %s" % (ea, eb))
+        out.append("arena block entities vanilla %s pepo %s" % (ea, eb))
     return out, len(ea)
 
 
@@ -131,12 +131,12 @@ def check_traces(group, V, P):
         if "chunk_payloads" not in s.name:
             continue
         cv, cp = _chunks(V, s), _chunks(P, s)
-        for side, c in (("vanilla", cv), ("pumpkin", cp)):
+        for side, c in (("vanilla", cv), ("pepo", cp)):
             for e in c.pop("errors", []):
                 out.append(f"{s.name}: {side} chunk payload not decodable: {e}")
-        print("    chunk packets around the origin: vanilla %d pumpkin %d" % (len(cv), len(cp)))
+        print("    chunk packets around the origin: vanilla %d pepo %d" % (len(cv), len(cp)))
         if set(cv) != set(cp):
-            out.append(f"{s.name}: chunks vanilla {sorted(set(cv) - set(cp))} / pumpkin {sorted(set(cp) - set(cv))} only")
+            out.append(f"{s.name}: chunks vanilla {sorted(set(cv) - set(cp))} / pepo {sorted(set(cp) - set(cv))} only")
         if not cv:
             out.append(f"{s.name}: no chunk packet decoded on vanilla")
         seen = 0
@@ -176,7 +176,7 @@ def conn05_keepalive_silence(S):
     S.at(3, lambda T: C.tolerant(T.bot(bot)))
     S.at(755, lambda T: _summary(T, bot))
     # Vanilla's keep-alive is wall-clock (15 s); the lab ticks vanilla at ~3 ticks/s, so the disconnect lands at tick ~97 there and ~620 on
-    # Pumpkin: the tick of the disconnect is not comparable, only its presence and text.
+    # Pepo: the tick of the disconnect is not comparable, only its presence and text.
     S.watch(bot, None, events=("disconnect", "ka_summary"), event_shift=800)
 
 

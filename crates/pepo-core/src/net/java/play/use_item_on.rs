@@ -1,0 +1,488 @@
+#[allow(clippy::wildcard_imports)]
+use super::*;
+use crate::item::registry::should_try_block_placement;
+use pepo_data::block_properties::BlockProperties;
+
+impl JavaClient {
+    #[allow(clippy::too_many_lines)]
+    pub fn handle_use_item_on(
+        &self,
+        player: &Arc<Player>,
+        use_item_on: &SUseItemOn,
+        server: &Arc<Server>,
+    ) -> Result<(), BlockPlacingError> {
+        if !player.has_client_loaded() {
+            return Ok(());
+        }
+        player.update_last_action_time();
+        self.update_sequence(use_item_on.sequence.0);
+
+        let position = use_item_on.position;
+        let cursor_pos = use_item_on.cursor_pos;
+
+        let mut should_try_decrement = false;
+
+        if !player.can_interact_with_block_at(&position, 1.0) {
+            return Err(BlockPlacingError::BlockOutOfReach);
+        }
+        // vanilla `handleUseItemOn`: the hit location must be on the clicked block (NaN fails too)
+        if ![cursor_pos.x, cursor_pos.y, cursor_pos.z]
+            .iter()
+            .all(|c| (c - 0.5).abs() < 1.000_000_1)
+        {
+            warn!(
+                "Rejecting UseItemOnPacket from {}: location {cursor_pos:?} too far away from hit block {position}",
+                player.gameprofile.name
+            );
+            return Ok(());
+        }
+
+        let Ok(face) = BlockDirection::try_from(use_item_on.face.0) else {
+            return Err(BlockPlacingError::InvalidBlockFace);
+        };
+
+        let Ok(hand) = Hand::from_packet_id(use_item_on.hand.0) else {
+            return Err(BlockPlacingError::InvalidHand);
+        };
+
+        {
+            let world = player.world();
+            if position.0.y > world.get_top_y() {
+                send_build_limit_message(player, true, world.get_top_y());
+                return Ok(());
+            }
+            if position.0.y < world.get_bottom_y() {
+                send_build_limit_message(player, false, world.get_bottom_y());
+                return Ok(());
+            }
+            if world.is_in_spawn_protection(player, &position) {
+                send_spawn_protection_message(player, &position);
+                Self::resync_use_item_on(player, &world, position, face);
+                return Ok(());
+            }
+            let awaiting_teleport = player
+                .awaiting_teleport
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some();
+            if awaiting_teleport || !within_world_border(&world, &position) {
+                // vanilla sends the build limit message here
+                send_build_limit_message(player, true, world.get_top_y());
+                Self::resync_use_item_on(player, &world, position, face);
+                return Ok(());
+            }
+        }
+
+        if player.gamemode.load() == GameMode::Spectator {
+            let entity = &player.get_entity();
+            let world = entity.world.load_full();
+            let block = world.get_block(&position);
+
+            let event = PlayerInteractEvent::new(
+                player,
+                InteractAction::RightClickBlock,
+                block,
+                Some(position),
+            );
+
+            send_cancellable_blocking! {{
+                server;
+                event;
+                'cancelled: {
+                    let state_id = world.get_block_state_id(&position);
+                    player.try_send_client_packet(&CBlockUpdate::new(
+                        position,
+                        VarInt(i32::from(state_id.as_u16())),
+                    ));
+                    return Ok(());
+                }
+            }}
+
+            if let Some(factory) = server
+                .block_registry
+                .get_screen_handler_factory(block, player, &position, server, &world)
+            {
+                player.open_handled_screen(factory.as_ref(), Some(position));
+            }
+            return Ok(());
+        }
+
+        let inventory = player.inventory();
+        let held_item = inventory.held_item();
+        let off_hand_item = inventory.off_hand_item();
+        let held_item_empty = held_item.is_empty();
+        let off_hand_item_empty = off_hand_item.is_empty();
+
+        let mut item = inventory.get_stack_in_hand(hand);
+        let before = item.clone();
+        let item_id = item.item.id;
+        // vanilla awards `ITEM_USED` only where the use succeeds (`ItemStack.useOn` with an item interaction, a few blocks, the item
+        // classes themselves); a block placement counts nothing. Items that count themselves leave the stat changed.
+        let used_before = player.get_stat(StatisticCategory::Used, item_id as i32);
+
+        let entity = &player.get_entity();
+        let world = entity.world.load_full();
+        let block = world.get_block(&position);
+
+        let event = PlayerInteractEvent::new(
+            player,
+            InteractAction::RightClickBlock,
+            block,
+            Some(position),
+        );
+
+        send_cancellable_blocking! {{
+            server;
+            event;
+            'cancelled: {
+                let state_id = world.get_block_state_id(&position);
+                player.try_send_client_packet(&CBlockUpdate::new(
+                    position,
+                    VarInt(i32::from(state_id.as_u16())),
+                ));
+                return Ok(());
+            }
+        }}
+
+        let equipment_slot = if matches!(hand, Hand::Right) {
+            EquipmentSlot::MAIN_HAND
+        } else {
+            EquipmentSlot::OFF_HAND
+        };
+
+        let sneaking = player.get_entity().is_sneaking();
+
+        // Code based on the java class ServerPlayerInteractionManager
+        if !(sneaking && (!held_item_empty || !off_hand_item_empty)) {
+            let (result, via_default_use) = Self::call_use_item_on(
+                player,
+                &position,
+                &cursor_pos,
+                face,
+                &mut item,
+                &equipment_slot,
+                &world,
+                block,
+                server,
+            );
+            if result.consumes_action() {
+                if !via_default_use
+                    && Self::block_counts_item_use(block)
+                    && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
+                {
+                    player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+                }
+                let state =
+                    pepo_data::block_properties::CopperBulbLikeProperties::handles_block_id(
+                        block.id,
+                    )
+                    .then(|| {
+                        let props =
+                            pepo_data::block_properties::CopperBulbLikeProperties::from_state_id(
+                                world.get_block_state(&position).id,
+                            );
+                        ("lit".to_string(), props.r#lit.to_string())
+                    });
+
+                let mut is_smokey = false;
+                for dy in 1..=5 {
+                    let check_pos = BlockPos::new(position.0.x, position.0.y - dy, position.0.z);
+                    let b = world.get_block(&check_pos);
+                    if b == &pepo_data::Block::CAMPFIRE || b == &pepo_data::Block::SOUL_CAMPFIRE {
+                        is_smokey = true;
+                        break;
+                    }
+                    if !world.get_block_state(&check_pos).is_air() {
+                        break;
+                    }
+                }
+
+                let biome = Some(world.get_biome(&position).registry_id.to_string());
+
+                // vanilla fires `ITEM_USED_ON_BLOCK` for a consumed `useItemOn` (the default block use of an empty
+                // hand fires `DEFAULT_BLOCK_USE` instead, in `call_use_item_on`)
+                if !via_default_use {
+                    player.trigger_advancement_with(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::ItemUsedOnBlock {
+                            block_id: format!("minecraft:{}", block.name),
+                            item_id: before.item.registry_key.to_string(),
+                            state,
+                            smokey: Some(is_smokey),
+                            biome,
+                        },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .block_location(&world, &position, &before),
+                    );
+                }
+                // vanilla `handleUseItemOn`: a consumed use fires `ANY_BLOCK_USE`
+                player.trigger_advancement_with(
+                    crate::entity::player::advancement::trigger::AdvancementTrigger::AnyBlockUse,
+                    crate::entity::player::advancement::context::TriggerContext::complete()
+                        .block_location(&world, &position, &before),
+                );
+
+                if matches!(result, BlockActionResult::SuccessServer) {
+                    player.swing_hand(hand, true);
+                }
+                // the block's own handler may have consumed the held stack (honeycomb/dye on a sign)
+                if !item.are_equal(&before) {
+                    let slot_index = if matches!(hand, Hand::Right) {
+                        inventory.get_selected_slot() as usize
+                    } else {
+                        PlayerInventory::OFF_HAND_SLOT
+                    };
+                    player.sync_hand_slot(slot_index, item.clone());
+                    inventory.set_stack_in_hand(hand, item);
+                }
+                Self::resync_use_item_on(player, &world, position, face);
+                return Ok(());
+            }
+        }
+
+        let slot_index = if matches!(hand, Hand::Right) {
+            inventory.get_selected_slot() as usize
+        } else {
+            PlayerInventory::OFF_HAND_SLOT
+        };
+
+        if item.is_empty() {
+            // If the hand is empty we stop here
+            Self::resync_use_item_on(player, &world, position, face);
+            return Ok(());
+        }
+
+        let item_result = server
+            .item_registry
+            .use_on_block(&mut item, player, position, face, cursor_pos, block, server);
+
+        if should_try_block_placement(&item_result) {
+            // Check if the item is a block, because not every item can be placed :D
+            let item_id = item.item.id;
+            if let Some(block) = Block::from_item_id(item_id) {
+                should_try_decrement =
+                    Self::run_is_block_place(player, block, server, use_item_on, position, face)?;
+                // a placed block counts as a use of its item
+                if should_try_decrement {
+                    player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+                }
+            }
+        }
+
+        if should_try_decrement {
+            // Decrease block count
+            if player.gamemode.load() != GameMode::Creative {
+                item.decrement(1);
+            }
+        }
+
+        if item_result.consumes_action()
+            && player.get_stat(StatisticCategory::Used, item_id as i32) == used_before
+        {
+            player.increment_stat(StatisticCategory::Used, item_id as i32, 1);
+        }
+
+        let after = item.clone();
+
+        if item_result.consumes_action() || should_try_decrement || !item.are_equal(&before) {
+            player.trigger_advancement_with(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::AnyBlockUse,
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .block_location(&world, &position, &before),
+            );
+        }
+
+        if item_result.consumes_action() || !item.are_equal(&before) {
+            let state =
+                pepo_data::block_properties::CopperBulbLikeProperties::handles_block_id(block.id)
+                    .then(|| {
+                        let props =
+                            pepo_data::block_properties::CopperBulbLikeProperties::from_state_id(
+                                world.get_block_state(&position).id,
+                            );
+                        ("lit".to_string(), props.r#lit.to_string())
+                    });
+
+            let mut is_smokey = false;
+            for dy in 1..=5 {
+                let check_pos = BlockPos::new(position.0.x, position.0.y - dy, position.0.z);
+                let b = world.get_block(&check_pos);
+                if b == &pepo_data::Block::CAMPFIRE || b == &pepo_data::Block::SOUL_CAMPFIRE {
+                    is_smokey = true;
+                    break;
+                }
+                if !world.get_block_state(&check_pos).is_air() {
+                    break;
+                }
+            }
+
+            let biome = Some(world.get_biome(&position).registry_id.to_string());
+
+            player.trigger_advancement_with(
+                crate::entity::player::advancement::trigger::AdvancementTrigger::ItemUsedOnBlock {
+                    block_id: format!("minecraft:{}", block.name),
+                    item_id: before.item.registry_key.to_string(),
+                    state,
+                    smokey: Some(is_smokey),
+                    biome,
+                },
+                crate::entity::player::advancement::context::TriggerContext::complete()
+                    .block_location(&world, &position, &before),
+            );
+        }
+
+        if matches!(item_result, BlockActionResult::SuccessServer) {
+            player.swing_hand(hand, true);
+        }
+
+        // Broadcast the break entity status before the slot sync; the client
+        // needs the old item texture in the slot for break particles.
+        if !before.is_empty() && after.is_empty() {
+            let slot = if slot_index == player.inventory.get_selected_slot() as usize {
+                &EquipmentSlot::MAIN_HAND
+            } else {
+                &EquipmentSlot::OFF_HAND
+            };
+            if before.is_damageable() {
+                player.increment_stat(StatisticCategory::Broken, before.item.id as i32, 1);
+                player.play_item_break_sound(&before);
+            }
+            player.world().send_entity_status(
+                player.get_entity(),
+                equipment_break_status(slot),
+                ActorEventID::None,
+            );
+        }
+
+        if !after.are_equal(&before) {
+            player.sync_hand_slot(slot_index, after.clone());
+            inventory.set_stack_in_hand(hand, after);
+        }
+
+        Self::resync_use_item_on(player, &world, position, face);
+        Ok(())
+    }
+
+    /// The blocks whose `useItemOn` awards `ITEM_USED` for the item that worked on them (vanilla `BeehiveBlock`, `CakeBlock`,
+    /// `ChiseledBookShelfBlock`, `ComposterBlock`, `DecoratedPotBlock`, `PumpkinBlock`, `SignBlock`, `TntBlock`, and
+    /// `CauldronInteractions` for the cauldrons).
+    fn block_counts_item_use(block: &Block) -> bool {
+        let name = block.name;
+        matches!(
+            name,
+            "beehive"
+                | "bee_nest"
+                | "cake"
+                | "chiseled_bookshelf"
+                | "composter"
+                | "decorated_pot"
+                | "pumpkin"
+                | "tnt"
+        ) || name.ends_with("cauldron")
+            || (name.ends_with("_sign") && !name.ends_with("_hanging_sign"))
+    }
+
+    /// Vanilla `handleUseItemOn` ends by sending the real state of the clicked block and of the block next to the
+    /// clicked face, so a client whose prediction (a placement that was refused) was wrong is corrected.
+    fn resync_use_item_on(
+        player: &Arc<Player>,
+        world: &Arc<World>,
+        position: BlockPos,
+        face: BlockDirection,
+    ) {
+        for pos in [position, position.offset(face.to_offset())] {
+            player.try_send_client_packet(&CBlockUpdate::new(
+                pos,
+                VarInt(i32::from(world.get_block_state_id(&pos).as_u16())),
+            ));
+        }
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn call_use_item_on(
+        player: &Arc<Player>,
+        position: &BlockPos,
+        cursor_pos: &Vector3<f32>,
+        face: BlockDirection,
+        held_item: &mut ItemStack,
+        equipment_slot: &EquipmentSlot,
+        world: &Arc<World>,
+        block: &Block,
+        server: &Arc<Server>,
+    ) -> (BlockActionResult, bool) {
+        let result = server.block_registry.use_with_item(
+            block,
+            player,
+            position,
+            &BlockHitResult {
+                face: &face,
+                cursor_pos,
+            },
+            held_item,
+            equipment_slot,
+            server,
+            world,
+        );
+
+        if result.consumes_action() {
+            return (result, false);
+        }
+
+        if matches!(result, BlockActionResult::PassToDefaultBlockAction) {
+            let result = server.block_registry.on_use(
+                block,
+                player,
+                position,
+                &BlockHitResult {
+                    face: &face,
+                    cursor_pos,
+                },
+                server,
+                world,
+            );
+
+            if result.consumes_action() {
+                // vanilla `ServerPlayerGameMode.useItemOn`: `DEFAULT_BLOCK_USE` for a consumed use without an item
+                // (main hand only)
+                if *equipment_slot == EquipmentSlot::MAIN_HAND {
+                    player.trigger_advancement_with(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::DefaultBlockUse,
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .block_location(world, position, ItemStack::EMPTY),
+                    );
+                }
+                return (result, true);
+            }
+        }
+
+        (BlockActionResult::Pass, false)
+    }
+
+    fn run_is_block_place(
+        player: &Arc<Player>,
+        block: &'static Block,
+        server: &Arc<Server>,
+        use_item_on: &SUseItemOn,
+        location: BlockPos,
+        face: BlockDirection,
+    ) -> Result<bool, BlockPlacingError> {
+        match server
+            .block_registry
+            .place_block(player, block, server, use_item_on, location, face)
+        {
+            Ok(Some((final_block_pos, new_state))) => {
+                player.try_send_client_packet(&CBlockUpdate::new(
+                    final_block_pos,
+                    VarInt(i32::from(new_state.as_u16())),
+                ));
+                Ok(true)
+            }
+            Ok(None) => Ok(false),
+            Err(crate::block::registry::BlockPlacingError::InvalidGamemode) => {
+                Err(BlockPlacingError::InvalidGamemode)
+            }
+            Err(crate::block::registry::BlockPlacingError::BlockOutOfWorld) => {
+                Err(BlockPlacingError::BlockOutOfWorld)
+            }
+        }
+    }
+}

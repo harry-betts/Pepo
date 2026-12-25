@@ -4,13 +4,13 @@ version's own vanilla decoder.
 
   python3 tools/multiversion/bot.py <version> [--vanilla]
 
-Starts Pumpkin (PUMPKIN_BIN, default target/parity/pumpkin) in .local/multiversion/<version>/, or with --vanilla the
+Starts Pepo (PEPO_BIN, default target/parity/pepo) in .local/multiversion/<version>/, or with --vanilla the
 official server of that version (to check the bot itself against the real thing), ops the bot over the console and
 runs `mv_bot` (target/parity/mv_bot): log in offline, chunks, walk, place a block, chat, break it. Then every packet
 the bot sent and received is decoded by `wire.py <version> check`. Exit 0 only when the bot passed, the server log has
 no error and every recorded packet decodes cleanly.
 
-Build first: tools/parity/cargo_locked.sh build --profile parity -p pumpkin -p pumpkin-parity (mv_bot is a pumpkin-parity binary)
+Build first: tools/parity/cargo_locked.sh build --profile parity -p pepo -p pepo-parity (mv_bot is a pepo-parity binary)
 """
 import gzip
 import json
@@ -34,7 +34,7 @@ import wire  # noqa: E402
 import lab  # noqa: E402
 
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "parity"
-PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", TARGET / "pumpkin"))
+PEPO_BIN = Path(os.environ.get("PEPO_BIN", TARGET / "pepo"))
 BOT_BIN = Path(os.environ.get("MV_BOT_BIN", TARGET / "mv_bot"))
 BOT_NAME = "mvbot"
 
@@ -77,16 +77,16 @@ class Proc:
             self.p.kill()
 
 
-def pumpkin_server(workdir, port):
-    if not PUMPKIN_BIN.exists():
-        raise SystemExit(f"{PUMPKIN_BIN} missing; see the build line in this script's docstring")
+def pepo_server(workdir, port):
+    if not PEPO_BIN.exists():
+        raise SystemExit(f"{PEPO_BIN} missing; see the build line in this script's docstring")
     shutil.rmtree(workdir, ignore_errors=True)
     workdir.mkdir(parents=True)
-    subprocess.run([str(PUMPKIN_BIN)], cwd=workdir, input="stop\n", capture_output=True, text=True, timeout=180)
+    subprocess.run([str(PEPO_BIN)], cwd=workdir, input="stop\n", capture_output=True, text=True, timeout=180)
     want = {("networking.java", "address"): f'"127.0.0.1:{port}"', ("networking.java", "online_mode"): "false",
             ("networking.java", "encryption"): "false", ("networking.java", "view_distance"): "4",
             ("networking.bedrock", "enabled"): "false", ("", "spawn_protection"): "0", ("", "seed"): '"12345"'}
-    path = workdir / "pumpkin.toml"
+    path = workdir / "pepo.toml"
     out, sec = [], ""
     for line in path.read_text().splitlines():
         m = re.match(r"\[(.+)\]", line)
@@ -97,7 +97,7 @@ def pumpkin_server(workdir, port):
             line = f"{k.group(1)} = {want[(sec, k.group(1))]}"
         out.append(line)
     path.write_text("\n".join(out) + "\n")
-    s = Proc([str(PUMPKIN_BIN)], workdir)
+    s = Proc([str(PEPO_BIN)], workdir)
     s.wait_for("Started server", 300)
     return s
 
@@ -122,13 +122,13 @@ def main():
     version = args[0]
     use_vanilla = "--vanilla" in sys.argv
     data = json.loads(gzip.open(ROOT / "assets" / "multiversion" / f"{version}.json.gz").read())
-    base = ROOT / ".local" / "multiversion" / version / ("vanilla" if use_vanilla else "pumpkin")
+    base = ROOT / ".local" / "multiversion" / version / ("vanilla" if use_vanilla else "pepo")
     base.mkdir(parents=True, exist_ok=True)
     ids = base / "packets.json"
     ids.write_text(json.dumps(data["packets"]))
     dump = base / "dump.txt"
     port = lab.free_port()
-    server = vanilla_server(version, base / "server", port) if use_vanilla else pumpkin_server(base / "server", port)
+    server = vanilla_server(version, base / "server", port) if use_vanilla else pepo_server(base / "server", port)
     try:
         bot = subprocess.Popen([str(BOT_BIN), f"127.0.0.1:{port}", str(data["protocol"]), str(ids), str(dump), BOT_NAME],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -141,7 +141,7 @@ def main():
     bot_ok = bot.returncode == 0
     # `Failed to flush ... Broken pipe`: the bot closes its socket when it has passed while the server still writes (the end of every run)
     errors = [l for l in server.log if re.search(r"\b(ERROR|error|panicked|WARN)\b", l)
-              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|A new version of Pumpkin is available|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed|Failed to flush packets for client [0-9]+: Writing packet failed: Broken pipe", l)]
+              and not re.search(r"telemetry|OFFLINE|offline|authenticate|online-mode|internet access|heavy development|not a TTY|A new version of Pepo is available|moved wrongly|moved too quickly|Closing connection for [0-9]+: Server closed|Failed to flush packets for client [0-9]+: Writing packet failed: Broken pipe", l)]
     for l in errors[:20]:
         print("  server:", l.rstrip())
     results = wire.run(version, "check", str(dump), capture=True).splitlines()

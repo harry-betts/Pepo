@@ -1,0 +1,58 @@
+use pepo_data::noise_router::OVERWORLD_BASE_NOISE_ROUTER;
+use pepo_util::math::vector3::Vector3;
+
+use crate::generation::GlobalRandomConfig;
+use crate::generation::noise::router::chunk_density_function::ChunkNoiseFunctionBuilderOptions;
+use crate::generation::noise::router::chunk_noise_router::ChunkNoiseRouter;
+use crate::generation::noise::router::proto_noise_router::ProtoNoiseRouters;
+
+fn fnv1a_hash_f32(values: impl Iterator<Item = f32>) -> u64 {
+    const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const FNV_PRIME: u64 = 0x0000_0100_0000_01B3;
+    let mut hash = FNV_OFFSET;
+    for value in values {
+        for byte in value.to_bits().to_le_bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(FNV_PRIME);
+        }
+    }
+    hash
+}
+
+/// This just detects if a mass set of hashes is the same as it was previously, should reliably detect regressions.
+#[test]
+fn overworld_density_fingerprint_is_stable() {
+    let mut results = Vec::new();
+
+    for seed in [0u64, 1, 42, 1_779_920_288_596_261_407] {
+        let random_config = GlobalRandomConfig::new(seed, false);
+        let proto_routers =
+            ProtoNoiseRouters::generate(&OVERWORLD_BASE_NOISE_ROUTER, &random_config);
+
+        let builder_options = ChunkNoiseFunctionBuilderOptions::new(Vec::new(), Vec::new(), None);
+        let mut router = ChunkNoiseRouter::generate(&proto_routers.noise, &builder_options);
+
+        for x in (-64..64).step_by(11) {
+            for y in (-64..320).step_by(19) {
+                for z in (-64..64).step_by(13) {
+                    let pos = Vector3::new(x, y, z);
+
+                    results.push(router.final_density(&pos));
+                    results.push(router.vein_toggle(&pos));
+                    results.push(router.vein_ridged(&pos));
+                    results.push(router.vein_gap(&pos));
+                }
+            }
+        }
+    }
+
+    let hash = fnv1a_hash_f32(results.into_iter());
+    assert_eq!(
+        // changed 2026-12-19 on purpose: the cell interpolation now uses vanilla 26.4's `Upscaler` arithmetic (weights
+        // `(1 - t, t)`, `c1 * a + c2 * b`, x then z then y), which made the `router` harness 19,200 / 0 (was 498 last-bit
+        // differences in `final_density`)
+        hash,
+        2_394_732_274_407_580_563,
+        "Overworld density fingerprint changed"
+    );
+}

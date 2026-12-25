@@ -1,4 +1,4 @@
-"""Command execution corpus (CMD-*, GAME-02): run a command on vanilla and on Pumpkin and compare its *result code*,
+"""Command execution corpus (CMD-*, GAME-02): run a command on vanilla and on Pepo and compare its *result code*,
 *success flag* and *world effects*.
 
 Observation: the last command of an instance is run as
@@ -409,7 +409,7 @@ def register(add_real, ctx):
         ("comp_nested", "{a:{b:{c:[1b,2b]}}}"), ("ba", "[B;1b,-2b,3b]"), ("ia", "[I;1,-2,3]"), ("la", "[L;1L,-2L]"),
         ("ba_empty", "[B;]"), 
     ]
-    # hash collisions keep insertion order in Java; Pumpkin's compound is unordered (KNOWN_ISSUES 29)
+    # hash collisions keep insertion order in Java; Pepo's compound is unordered (KNOWN_ISSUES 29)
     case("cmdx_open_tc_comp_key_digit", lambda ox: [f"data modify storage cmdx:s{ox} v set value " + '{"1":1,"-2":2,"a-b":3,"a_b":4,"A.b":5}'], lambda ox: f"data get storage cmdx:s{ox} v")
     for nm, val in tc_values:
         case(f"cmdx_tc_{nm}", lambda ox, val=val: [f"data modify storage cmdx:s{ox} v set value {val}"], lambda ox: f"data get storage cmdx:s{ox} v")
@@ -426,14 +426,14 @@ def register(add_real, ctx):
 
     # --- game rule queries (read only; setting a rule would leak into every other instance on the shared server) -------------
     import re as _re
-    _rules_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "crates", "pumpkin-data", "src", "generated", "game_rules.rs")
+    _rules_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "crates", "pepo-data", "src", "generated", "game_rules.rs")
     try:
         _rules = sorted(set(_re.findall(r'write!\(f, "([a-z_]+)"\)', open(_rules_src).read())))
     except OSError:
         _rules = []
     for rule in _rules:
         # OPEN: `max_minecart_speed` needs the `minecart_improvements` feature flag, vanilla rejects it while parsing
-        # (Pumpkin has no feature flags, DEVIATIONS.md)
+        # (Pepo has no feature flags, DEVIATIONS.md)
         case(f"cmdx_{'open_' if rule == 'max_minecart_speed' else ''}gamerule_query_{rule}", [], f"gamerule {rule}", digits=4)
     case("cmdx_gamerule_query_unknown", [], "gamerule no_such_rule", digits=1)
 

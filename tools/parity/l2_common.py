@@ -89,7 +89,7 @@ def _nbt_payload(t, b, p):
 
 def canon_nbt(payload):
     """Re-emit every NBT compound found in a packet payload with its keys sorted. Vanilla writes compound entries in
-    hash-map order, Pumpkin in insertion order: the client reads both the same, so only the key order is normalised
+    hash-map order, Pepo in insertion order: the client reads both the same, so only the key order is normalised
     (compounds are found by scanning for a TAG_Compound byte that parses as a complete compound)."""
     out, i = bytearray(), 0
     while i < len(payload):
@@ -121,7 +121,7 @@ def canon_update_recipes(payload):
 
 def canon_tags(p):
     """`update_tags` payload (registry -> [(tag id, [ids])]) as an order independent digest plus the tag counts: vanilla
-    writes tags in hash-map order, Pumpkin in table order."""
+    writes tags in hash-map order, Pepo in table order."""
     pos = 0
 
     def var():
@@ -162,7 +162,7 @@ def canon_tags(p):
 
 def canon_biomes(p):
     """`chunks_biomes` payload with every biome container rewritten canonically: entries that no cell uses are dropped
-    (vanilla keeps the unused default plains entry of a generated section whose cells are all another biome, Pumpkin
+    (vanilla keeps the unused default plains entry of a generated section whose cells are all another biome, Pepo
     stores such a section single valued: wire equivalent), the used entries keep their order, bits per entry are the
     minimum. The chunk positions and the section count stay."""
     pos = 0
@@ -338,7 +338,7 @@ def rejoin(T, h, cls=RawBot, close_old=True, **kw):
 
 def run_blocking(T, fn, steps=120):
     """Run `fn()` (blocking network I/O against the server under test) in a thread while the server is stepped, so a
-    Pumpkin run (ticks driven by the harness) answers too. Returns ("ok", value) or ("err", repr)."""
+    Pepo run (ticks driven by the harness) answers too. Returns ("ok", value) or ("err", repr)."""
     d = T.run.d
     box = {}
 
@@ -429,7 +429,7 @@ def flat_nbt(v):
 
 
 def parse_adv(b):
-    """update_advancements (26.3 layout, as written by Pumpkin and read by the vanilla client): reset flag, added
+    """update_advancements (26.3 layout, as written by Pepo and read by the vanilla client): reset flag, added
     advancements (id, parent, display summary, requirements, telemetry flag, x/y), removed ids, progress per advancement as
     {criterion: obtained?} (the obtained timestamp is wall-clock time and is dropped), show flag. Maps are sorted by id
     (vanilla writes them in hash-map order). Icons with data components stop the parse: `error` names what was read."""

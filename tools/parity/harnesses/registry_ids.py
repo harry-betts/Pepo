@@ -29,7 +29,7 @@ def run(lab, fresh, show):
     pum = {
         "item": by_id_dict(load("items")),
         "entity_type": by_id_dict(load("entities")),
-        # Pumpkin keeps still and flowing fluids apart; 26.4 has only the still ones on the wire (`current_tag_ids`)
+        # Pepo keeps still and flowing fluids apart; 26.4 has only the still ones on the wire (`current_tag_ids`)
         "fluid": {(f["id"] + 1) // 2: f["name"] for f in load("fluids") if not f["name"].startswith("flowing_")},
         "sound_event": by_list(load("sounds")),
         "particle_type": by_list(load("particles")),
@@ -60,7 +60,7 @@ def run(lab, fresh, show):
                 bad += 1
                 shown += 1
                 if shown <= show:
-                    print(f"  {reg} id {i}: vanilla={v.get(i)} pumpkin={p.get(i)}")
+                    print(f"  {reg} id {i}: vanilla={v.get(i)} pepo={p.get(i)}")
         if shown > show:
             print(f"  {reg}: ... {shown - show} more")
     return {"cases": cases, "mismatches": bad}

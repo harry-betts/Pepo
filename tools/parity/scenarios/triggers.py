@@ -38,7 +38,7 @@ def register(add_real, ctx):
     # --- buttons and levers hit from above / from the side ---
     for btn in ("stone_button", "oak_button"):
         # EXCLUDED: `fireball` on a floor button: its explosion (fire=true) places fire on a random 1/3 of the exposed air
-        # blocks using the level RNG, so the result depends on RNG state (Pumpkin explosions also lack the fire step).
+        # blocks using the level RNG, so the result depends on RNG state (Pepo explosions also lack the fire step).
         for kind in PROJ:
             if kind == "fireball":
                 continue
@@ -139,7 +139,7 @@ def register(add_real, ctx):
     }
     for plate in plates:
         for kname, (kind, dy, nbt) in kinds.items():
-            # EXCLUDED (t=12 only): a motionless egg/snowball. Pumpkin's projectile sweep (box expanded by 0.3) hits the floor
+            # EXCLUDED (t=12 only): a motionless egg/snowball. Pepo's projectile sweep (box expanded by 0.3) hits the floor
             # with a zero-length move and discards it; vanilla's zero-length clip never hits. Unreachable in play.
             for t in ((2,) if kname in ("egg", "snowball") else (2, 12)):
                 def build(ox, plate=plate, kind=kind, dy=dy, nbt=nbt):

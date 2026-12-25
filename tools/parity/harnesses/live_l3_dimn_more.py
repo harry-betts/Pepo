@@ -1,4 +1,4 @@
-"""Live L3 traces for the dimension family, part 2 (vanilla 26.3 server vs Pumpkin, bots): DIMN-01 portal wait time per game mode and the
+"""Live L3 traces for the dimension family, part 2 (vanilla 26.3 server vs Pepo, bots): DIMN-01 portal wait time per game mode and the
 portal cooldown, DIMN-07 entities that cross a portal with a leash, DIMN-06 first-join spawn and the `spawn_radius` rule.
 
 Machinery as in `l2_dimn`: a flat Nether arena is built first so destination search and creation only see scenario blocks."""
@@ -17,7 +17,7 @@ RULES = dict(difficulty="normal", time=18200, keep_inventory=True, respawn_radiu
 NETHER = D.NETHER
 
 
-D3_EVENTS = ('"event": 2001', "D3: break-block level events (a plant or cave fluid block of generated terrain 150 blocks from the arena, at tick 40-50), only on Pumpkin: the two generators decorate differently")
+D3_EVENTS = ('"event": 2001', "D3: break-block level events (a plant or cave fluid block of generated terrain 150 blocks from the arena, at tick 40-50), only on Pepo: the two generators decorate differently")
 
 
 def portal(S, x, z, axis="x"):

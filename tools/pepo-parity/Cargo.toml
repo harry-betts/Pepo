@@ -1,0 +1,29 @@
+[package]
+name = "pepo-parity"
+description = "Probes that run Pepo code on parity-harness corpora (see tools/parity/)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+pepo-util.workspace = true
+pepo-world.workspace = true
+pepo-config.workspace = true
+pepo-command.workspace = true
+pepo-data = { workspace = true, features = ["game_rules", "recipes"] }
+pepo-core.workspace = true
+pepo-protocol.workspace = true
+pepo-inventory.workspace = true
+rustc-hash.workspace = true
+rayon.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net", "sync", "io-util"] }
+bytes.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+uuid.workspace = true
+pepo-nbt.workspace = true
+
+# a test tool: the server's lint set is not applied
+[lints]

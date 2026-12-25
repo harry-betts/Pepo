@@ -1,5 +1,5 @@
 """SAVE-03 / WORLD-15 L3: forced chunks, entities and blocks in forced chunks of all three dimensions across a restart, and the files
-under `world/data` (maps, idcounts, scoreboard, tickets ...), vanilla 26.3 dedicated server vs the real `pumpkin` binary (headless,
+under `world/data` (maps, idcounts, scoreboard, tickets ...), vanilla 26.3 dedicated server vs the real `pepo` binary (headless,
 offline mode, same seed, one protocol bot to create maps).
 
 Phase 1 (server running): `forceload add` in the overworld, the Nether and the End; blocks (`setblock`) and tagged NoAI entities in each
@@ -12,7 +12,7 @@ online, the scoreboard and storage values, `data get` of the map items is not ne
 `save-all flush`/stop and the same file dump (the maps and idcounts must be stable across the load/save round trip).
 
 Run: python3 tools/parity/parity.py l3_world_data   (vanilla cached by jar + harness source, --fresh reruns).
-Env: PUMPKIN_BIN, L3WD_SHOW_ALL=1 prints every check.
+Env: PEPO_BIN, L3WD_SHOW_ALL=1 prints every check.
 """
 import gzip
 import json
@@ -40,7 +40,7 @@ def _boot(perf, kind, workdir):
         s = perf.Server("vanilla", workdir, seed=so.SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2,
                         props={"spawn-protection": "0", "online-mode": "false", "enforce-secure-profile": "false"})
     else:
-        s = perf.Server("pumpkin", workdir, seed=so.SEED, vd=2, sd=2)
+        s = perf.Server("pepo", workdir, seed=so.SEED, vd=2, sd=2)
     s.ready(300)
     return s
 
@@ -194,7 +194,7 @@ def run_side(lab, perf, kind, base):
 
 
 # Differences understood and recorded (D ids of DEVIATIONS.md): the file layout of three small data files (D172).
-D172 = ("D172: wandering_trader.dat is Pumpkin's own file, world_clocks.dat lacks the End clock, random_sequences.dat holds the "
+D172 = ("D172: wandering_trader.dat is Pepo's own file, world_clocks.dat lacks the End clock, random_sequences.dat holds the "
         "sequences each server's loot / feature draws used (only `salt` is compared)")
 DOCUMENTED = {f"files_after_{w}_stop:minecraft/{f}": D172 for w in ("first", "second")
               for f in ("wandering_trader.dat", "world_clocks.dat", "random_sequences.dat")}
@@ -215,7 +215,7 @@ def run(lab, fresh, show):
     import perf
     out = lab.LOCAL / "l3_world_data"
     out.mkdir(parents=True, exist_ok=True)
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text(), Path(so.__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     import shutil
@@ -225,12 +225,12 @@ def run(lab, fresh, show):
         shutil.rmtree(out / "vanilla", ignore_errors=True)
         v = run_side(lab, perf, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    shutil.rmtree(out / "pumpkin", ignore_errors=True)
+    shutil.rmtree(out / "pepo", ignore_errors=True)
     try:
-        p = run_side(lab, perf, "pumpkin", out / "pumpkin")
+        p = run_side(lab, perf, "pepo", out / "pepo")
     except BaseException as e:  # noqa: BLE001
         p = {"failure": f"{type(e).__name__}: {e}"}
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     v, p = flat(v), flat(p)
     keys = sorted(set(v) | set(p))
     bad, documented = [], []
@@ -240,7 +240,7 @@ def run(lab, fresh, show):
             (documented if k in DOCUMENTED else bad).append(k)
         if os.environ.get("L3WD_SHOW_ALL") or a != b:
             mark = "==" if a == b else ("~=" if k in DOCUMENTED else "!=")
-            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:700]}\n      pumpkin: {json.dumps(b, default=str)[:700]}")
+            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:700]}\n      pepo: {json.dumps(b, default=str)[:700]}")
     same = len(keys) - len(bad) - len(documented)
     print(f"[l3_world_data] {same}/{len(keys)} checks identical, {len(documented)} documented ({', '.join(documented)}), "
           f"{len(bad)} undocumented: {', '.join(bad)}")

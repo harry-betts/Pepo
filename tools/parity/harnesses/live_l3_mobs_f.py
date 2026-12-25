@@ -1,4 +1,4 @@
-"""Live L3 mob traces, set F (round 8): golem building (vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as
+"""Live L3 mob traces, set F (round 8): golem building (vanilla 26.3 server vs Pepo, bots). Machinery and conventions as
 `live_l2_mobs_a.py`; markers cite DEVIATIONS.md ids."""
 import sys
 from pathlib import Path
@@ -227,7 +227,7 @@ def mob17f_guardian_target_rules(S):
     sq2 = S.summon("squid", 4.5, 1, 12.5, f"{P},NoAI:1b")
     # Only the first attack is compared (window 0..140: it ends by about tick 130 whenever the squid is picked up within the first 60
     # ticks, and a second attack cannot end before tick 149): the pick-up delay is a random draw (vanilla's is fixed by the mob's seeded
-    # random, Pumpkin's varies), and when the first attack ends the guardian drifts (a wobble of its move control), the 3 block rule of the
+    # random, Pepo's varies), and when the first attack ends the guardian drifts (a wobble of its move control), the 3 block rule of the
     # selector then decides at random whether and when it picks the squid again, so what follows is a random walk on both servers.
     S.record(eg2, "@target", mode="ever", window=(0, 140))
     S.record(sq2, "Health", mode="final", window=(0, 140))

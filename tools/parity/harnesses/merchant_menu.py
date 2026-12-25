@@ -1,7 +1,7 @@
 """Villager / wandering trader trade MENU: vanilla MerchantMenu (MerchantContainer.updateSellItem with
 MerchantOffers.getRecipeFor / MerchantOffer.satisfiedBy / getCostA price arithmetic, MerchantResultSlot mayPickup/onTake,
 tryMoveItems + setSelectionHint trade selection, quickMoveStack, removed, canTakeItemForPickAll) driven through
-AbstractContainerMenu.clicked against the Pumpkin MerchantScreenHandler. Same ClickOracle / `clicks` probe machinery.
+AbstractContainerMenu.clicked against the Pepo MerchantScreenHandler. Same ClickOracle / `clicks` probe machinery.
 
 The merchant is a stub on both sides: it records the notifyTrade calls (offer index, shouldRewardExp, whether the trade
 levels the villager up per VillagerData.canLevelUp / getMaxXpPerLevel), the villager xp, the last notifyTradeUpdated
@@ -26,7 +26,7 @@ import clicks  # noqa: E402
 from clicks import stk  # noqa: E402
 
 NAME = "merchant_menu"
-AREA = "pumpkin-inventory merchant menu (MerchantMenu / MerchantContainer / MerchantOffer / MerchantResultSlot)"
+AREA = "pepo-inventory merchant menu (MerchantMenu / MerchantContainer / MerchantOffer / MerchantResultSlot)"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 
@@ -87,7 +87,7 @@ MAXSTACK = {"ender_pearl": 16, "snowball": 16, "iron_sword": 1, "enchanted_book"
 
 
 def fit(s):
-    """Stack counts stay within the item's maximum: vanilla clamps only some setters (MerchantContainer.setItem), Pumpkin's
+    """Stack counts stay within the item's maximum: vanilla clamps only some setters (MerchantContainer.setItem), Pepo's
     inventories none (not reachable through clicks; see KNOWN_ISSUES)."""
     if s is None:
         return None

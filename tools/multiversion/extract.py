@@ -4,10 +4,10 @@
   python3 tools/multiversion/extract.py <version> [<version> ...]
 
 Downloads the official server jar for <version> from Mojang's version manifest into a cache outside the repository
-(~/.cache/pumpkin-mv/jars/<version>, override with PUMPKIN_MV_CACHE), runs the vanilla data generator on it
+(~/.cache/pumpkin-mv/jars/<version>, override with PEPO_MV_CACHE), runs the vanilla data generator on it
 (`--reports --server`) and writes the compact names-and-ids file assets/multiversion/<version>.json. Only names, ids
 and property layouts are written: no Mojang code, assets or full data files end up in the repository.
-Then run `cargo run --locked -p pumpkin-codegen -- multiversion` to regenerate the tables.
+Then run `cargo run --locked -p pepo-codegen -- multiversion` to regenerate the tables.
 """
 import gzip
 import hashlib
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "multiversion"
-CACHE = Path(os.environ.get("PUMPKIN_MV_CACHE", Path.home() / ".cache" / "pumpkin-mv" / "jars"))
+CACHE = Path(os.environ.get("PEPO_MV_CACHE", Path.home() / ".cache" / "pumpkin-mv" / "jars"))
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
 # Data-driven registries whose entry order (sorted by id, the order vanilla loads them in) defines network ids.

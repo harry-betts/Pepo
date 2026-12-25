@@ -3,7 +3,7 @@ import random as pyrandom
 import struct
 
 NAME = "random_sources"
-AREA = "pumpkin-util/src/random"
+AREA = "pepo-util/src/random"
 ORACLE = "RandomOracle"
 PROBE = "random"
 

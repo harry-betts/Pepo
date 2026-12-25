@@ -1,7 +1,7 @@
 """Performance SMOKE harness (PERF-01..PERF-08, OPS-05): the same short workloads against real vanilla 26.3 and the real
-`pumpkin` binary (headless, stdin console, offline mode, same seed), reported side by side.
+`pepo` binary (headless, stdin console, offline mode, same seed), reported side by side.
 
-Metrics (value on vanilla, value on Pumpkin, ratio where >1 always means "Pumpkin worse"):
+Metrics (value on vanilla, value on Pepo, ratio where >1 always means "Pepo worse"):
   PERF-01  startup_s          wall seconds from process start to the 'Done'/'Started server' line (cold, empty world)
            idle_rss_mb        RSS 15 s after startup, empty world
   PERF-02  chunkgen_cps       chunks/s generating a force-loaded square (radius 12 = 625 chunks) around the origin
@@ -16,14 +16,14 @@ Metrics (value on vanilla, value on Pumpkin, ratio where >1 always means "Pumpki
            shutdown_s         `stop` to process exit
   PERF-08  soak_rss_mb        RSS after a 60 s soak with 5 bots teleporting in circles; soak_mspt = tick query at the end;
            info rows soak_rss_growth_mb (RSS at 5 s -> end) and soak_log_errors (panic/ERROR/Exception lines)
-Rule per row: Pumpkin PASS if time <= 3x vanilla (throughput: vanilla/Pumpkin <= 3) and RSS/size <= 1.5x vanilla (or
+Rule per row: Pepo PASS if time <= 3x vanilla (throughput: vanilla/Pepo <= 3) and RSS/size <= 1.5x vanilla (or
 better); otherwise the row is printed as KNOWN (a documented performance difference, never a hard failure). A harness
 FAILURE (counted as a mismatch) means a measurement could not run or a server crashed/exited unexpectedly.
 
 Run: python3 tools/parity/parity.py perf_smoke   (about 8-10 minutes; servers run one at a time, vanilla heap capped at
 PARITY_XMX=1536m by default)
-Env: PUMPKIN_BIN (default target-perf/release/pumpkin, else target/parity/pumpkin), PERF_BOTS (bench_bots binary, default
-target/release/bench_bots; build: cargo build --release -p pumpkin-tester --bin bench_bots), PERF_ONLY=vanilla|pumpkin,
+Env: PEPO_BIN (default target-perf/release/pepo, else target/parity/pepo), PERF_BOTS (bench_bots binary, default
+target/release/bench_bots; build: cargo build --release -p pepo-tester --bin bench_bots), PERF_ONLY=vanilla|pepo,
 PERF_CACHE=1 (reuse the last vanilla numbers for the same jar; machine-load dependent), PERF_QUICK=1 (smaller workloads,
 bots 1/3, 30 s soak), PERF_SPRINT (ticks per sprint, default 200).
 Results are also written to .local/parity/perf_smoke/last.json.
@@ -37,7 +37,7 @@ import time
 from pathlib import Path
 
 NAME = "perf_smoke"
-AREA = "performance smoke: startup/RSS, chunk generation, redstone, entities, hoppers/furnaces, player scaling, save cost, soak (vanilla vs Pumpkin)"
+AREA = "performance smoke: startup/RSS, chunk generation, redstone, entities, hoppers/furnaces, player scaling, save cost, soak (vanilla vs Pepo)"
 
 SEED = 12345
 Y = 100
@@ -165,7 +165,7 @@ def find_bots(lab):
     for c in cands:
         if c and Path(c).exists():
             return str(c)
-    raise Failure("bench_bots binary missing (cargo build --release -p pumpkin-tester --bin bench_bots, or set PERF_BOTS)")
+    raise Failure("bench_bots binary missing (cargo build --release -p pepo-tester --bin bench_bots, or set PERF_BOTS)")
 
 
 def start(perf, lab, kind, tag, vd=2, sd=2, gamemode="survival"):
@@ -173,8 +173,8 @@ def start(perf, lab, kind, tag, vd=2, sd=2, gamemode="survival"):
     jvm = [f"-Xmx{os.environ.get('PARITY_XMX', '1536m')}", "-XX:+UseG1GC"]
     t0 = time.time()
     s = perf.Server(kind, lab.LOCAL / "worlds" / f"perfsmoke-{kind}-{tag}", seed=SEED, jvm=jvm, vd=vd, sd=sd, gamemode=gamemode)
-    if kind == "pumpkin":
-        t0 = time.time()   # the constructor boots Pumpkin once to write its config; the measured boot starts at its final Popen
+    if kind == "pepo":
+        t0 = time.time()   # the constructor boots Pepo once to write its config; the measured boot starts at its final Popen
     try:
         s.ready(timeout=120)
     except Exception as e:  # noqa: BLE001
@@ -202,7 +202,7 @@ def run_main(perf, lab, kind, quick, m, errs):
     s, boot = start(perf, lab, kind, "main")
     try:
         m["startup_s"] = boot
-        # Vanilla's 'Done' line comes after it generated the spawn area; Pumpkin loads lazily, so also time a
+        # Vanilla's 'Done' line comes after it generated the spawn area; Pepo loads lazily, so also time a
         # force-loaded 5x5 chunk area at the origin (vanilla: already loaded, so ~0 extra) for a fair cold-start figure.
         t0 = time.time()
         pts = s.forceload_square(2)
@@ -279,7 +279,7 @@ def run_main(perf, lab, kind, quick, m, errs):
                     alive(s)
                     continue
                 if "saved" in line or "save complete" in line or "saving complete" in line:
-                    # Pumpkin's /save-all returns once the save is queued on its IO thread, vanilla's flush is synchronous: wait
+                    # Pepo's /save-all returns once the save is queued on its IO thread, vanilla's flush is synchronous: wait
                     # until the world directory stops changing (150 ms quiet) for both, and subtract the quiet window.
                     quiet, sig, last = 0.15, world_sig(), time.time()
                     while time.time() - last < quiet and time.time() < end:
@@ -377,7 +377,7 @@ def fmt(v):
 
 def report(v, p, errs, quick):
     known, ok, missing = [], 0, []
-    print(f"  {'row':8} {'metric':26} {'vanilla':>10} {'pumpkin':>10} {'ratio':>7}  verdict")
+    print(f"  {'row':8} {'metric':26} {'vanilla':>10} {'pepo':>10} {'ratio':>7}  verdict")
     for row, name, unit, direction, factor in METRICS:
         a, b = v.get(name), p.get(name)
         if a is None or b is None:
@@ -406,12 +406,12 @@ def report(v, p, errs, quick):
 
 def run(lab, fresh, show):
     import perf
-    binp = os.environ.get("PUMPKIN_BIN")
+    binp = os.environ.get("PEPO_BIN")
     if not binp:
-        binp = lab.ROOT / "target-perf" / "release" / "pumpkin"
+        binp = lab.ROOT / "target-perf" / "release" / "pepo"
         if not Path(binp).exists():
-            binp = lab.ROOT / "target" / "parity" / "pumpkin"
-    perf.PUMPKIN_BIN = Path(binp)
+            binp = lab.ROOT / "target" / "parity" / "pepo"
+    perf.PEPO_BIN = Path(binp)
     quick = bool(os.environ.get("PERF_QUICK"))
     only = os.environ.get("PERF_ONLY")
     out = lab.LOCAL / "perf_smoke"
@@ -419,7 +419,7 @@ def run(lab, fresh, show):
     cache = out / f"vanilla-{lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]}.json"
     print(f"[perf_smoke] {perf.machine_info()}")
     results, errs = {}, []
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         if only and kind != only:
             continue
         if kind == "vanilla" and os.environ.get("PERF_CACHE") and cache.exists() and not fresh:
@@ -443,15 +443,15 @@ def run(lab, fresh, show):
             errs.append(f"{kind}: {type(e).__name__}: {e}")
         if kind == "vanilla" and len(errs) == n_before and not only:
             cache.write_text(json.dumps({k: x for k, x in m.items() if not k.startswith("_")}, indent=1))
-    v, p = results.get("vanilla", {}), results.get("pumpkin", {})
-    (out / "last.json").write_text(json.dumps({"vanilla": v, "pumpkin": p, "errors": errs}, indent=1, default=str))
+    v, p = results.get("vanilla", {}), results.get("pepo", {})
+    (out / "last.json").write_text(json.dumps({"vanilla": v, "pepo": p, "errors": errs}, indent=1, default=str))
     if only:
         print(f"[perf_smoke] PERF_ONLY={only}: raw values only: {json.dumps({k: x for k, x in (v or p).items()}, default=str)}")
         return {"cases": len(METRICS), "mismatches": len(errs)}
     missing = report(v, p, errs, quick)
-    # a metric vanilla produced that Pumpkin did not means the Pumpkin measurement could not run
-    pumpkin_gaps = [n for n, a, b in missing if a is not None and b is None]
-    if pumpkin_gaps and not errs:
-        errs.append("Pumpkin measurement missing: " + ", ".join(pumpkin_gaps))
+    # a metric vanilla produced that Pepo did not means the Pepo measurement could not run
+    pepo_gaps = [n for n, a, b in missing if a is not None and b is None]
+    if pepo_gaps and not errs:
+        errs.append("Pepo measurement missing: " + ", ".join(pepo_gaps))
         print(f"  FAILURE: {errs[-1]}")
     return {"cases": len(METRICS), "mismatches": len(errs)}

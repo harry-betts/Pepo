@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/parity/feature_bisect.sh [placed_feature ...]: isolated-feature bisection of the worldgen_features diff.
 # For every placed feature runs `parity.py worldgen_features` with only that feature enabled on BOTH sides
-# (vanilla: PARITY_ONLY_FEATURES datapack no-op for all other placed features; Pumpkin: PUMPKIN_PARITY_ONLY_FEATURES; feature
+# (vanilla: PARITY_ONLY_FEATURES datapack no-op for all other placed features; Pepo: PEPO_PARITY_ONLY_FEATURES; feature
 # indices / decoration seeds stay unchanged), and writes .local/parity/queue/fb_<feature>.out. The last line of
 # .local/parity/queue/fb_summary.txt per feature is "<feature> <diff centres line>".
 # A feature whose isolated run differs is a real placement difference; one that is 0 alone but differs in the full run
@@ -15,7 +15,7 @@ warm_ocean_vegetation"
 FEATURES=${@:-$DEFAULT}
 : > $Q/fb_summary.txt
 for f in $FEATURES; do
-  PARITY_ONLY_FEATURES=$f PUMPKIN_PARITY_ONLY_FEATURES=$f WORLDGEN_FEATURES_DETAIL=${WORLDGEN_FEATURES_DETAIL:-3} \
+  PARITY_ONLY_FEATURES=$f PEPO_PARITY_ONLY_FEATURES=$f WORLDGEN_FEATURES_DETAIL=${WORLDGEN_FEATURES_DETAIL:-3} \
     timeout 3600 python3 tools/parity/parity.py --show 20 worldgen_features > $Q/fb_$f.out 2>&1
   echo "exit $?" >> $Q/fb_$f.out
   echo "$f $(grep -E 'centres differ|block diffs|mismatch|differ' $Q/fb_$f.out | tail -1)" >> $Q/fb_summary.txt

@@ -3,7 +3,7 @@
 Runs the `portals.py` section 4 instances of the `redstone_world` corpus by themselves (the full corpus is not part of the
 evidence cycle): 27 block kinds in every interior cell of a 2x3 frame on both axes before the fire is placed (`portal_inner_*`,
 including `tall_grass[half=lower]` placed by command, the former exclusion of this row), and water or lava that flows into
-the frame from the side or from above before or after ignition (`portal_flow_*`). Vanilla and Pumpkin are compared block by
+the frame from the side or from above before or after ignition (`portal_flow_*`). Vanilla and Pepo are compared block by
 block after the instance's tick count, as in `redstone_world`. `REDSTONE_ONLY` set by the caller narrows the run further.
 """
 import os

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "redstone_connections"
-AREA = "redstone wire connection rules (vanilla RedstoneWireBlock vs Pumpkin get_connection_state)"
+AREA = "redstone wire connection rules (vanilla RedstoneWireBlock vs Pepo get_connection_state)"
 ORACLE = "RedstoneConnectionsOracle"
 PROBE = "wire_connections"
 
@@ -108,7 +108,7 @@ def run(lab_, fresh=False, show=8):
     source = next((p for p in candidates if (p / "level.dat").exists() and (p / "data").is_dir()), None)
     if source is None:
         sys.exit("redstone_connections requires a cached vanilla world with level.dat and data under .local/parity/worlds")
-    root = lab_.LOCAL / "worlds" / "pumpkin-wire-connections"
+    root = lab_.LOCAL / "worlds" / "pepo-wire-connections"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(source / "level.dat", root / "level.dat")
@@ -118,7 +118,7 @@ def run(lab_, fresh=False, show=8):
         raise SystemExit(f"wire probe result count mismatch: {len(probe.splitlines())} for {len(lines)} cases")
     n, bad = lab_.diff(vanilla, probe, lines)
     for i, case, expected, actual in bad[:show]:
-        print(f"  case {i}: {case[:240]}\n    vanilla: {expected}\n    pumpkin: {actual}")
+        print(f"  case {i}: {case[:240]}\n    vanilla: {expected}\n    pepo: {actual}")
     if len(bad) > show:
         print(f"  ... {len(bad) - show} more")
     return {"cases": n, "mismatches": len(bad)}

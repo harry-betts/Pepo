@@ -1,5 +1,5 @@
 """Mob smoke scenarios, set B (L0 -> L1 rows: MOB-01c, 05c, 11e, 16e, 17f, 18b, 19d, 21b, 27d, 28e, 28h, 28i, 28l,
-29c, 29d, 29g, 29h, 30a, 30d). Same method as `live_mobs_more.py`: headline outcome compared on vanilla 26.3 and Pumpkin
+29c, 29d, 29g, 29h, 30a, 30d). Same method as `live_mobs_more.py`: headline outcome compared on vanilla 26.3 and Pepo
 with a bot; deterministic outcomes only (NoAI where behaviour is not the point). `LIVE_ONLY=<name,...>` selects."""
 import sys
 from pathlib import Path
@@ -12,7 +12,7 @@ from live_mobs import DAY, NIGHT, P, eq, ground, use_on, uuid_ints, watcher  # n
 KI_GAP = "B1: KI live_mobs: mob gaps (rows left at L0)"
 
 NAME = "live_mobs_b"
-AREA = "mob behaviour smoke scenarios, set B (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
+AREA = "mob behaviour smoke scenarios, set B (MOB sub-rows, L1): live vanilla server vs Pepo with a bot"
 
 RES = "effect give {bot:%s} resistance 120 2 true"
 SWORD = "item replace entity {bot:%s} hotbar.0 with diamond_sword 1"
@@ -143,7 +143,7 @@ def mob19d_frog_eats_slime(S):
     S.summon("frog", 12.5, 0, 2.5, P)
     mc = S.summon("magma_cube", 12.5, 0, 5.5, f"{P},NoAI:1b,Size:0")
     S.watch(w, sl, "present", mode="seq", known="D1: random frog walk/jump before the tongue attack (Entity.random not reproduced; the eating itself and the froglight drops are exact in `live_l3_mobs_h.mob19d_frog_froglights`)")
-    S.watch(w, mc, "present", mode="seq", known="D1: KI live_mobs: the frog's tongue attack waits for a random walk/jump onto the target, which of the two servers eats the magma cube first varies between runs (this run: Pumpkin at tick 86, vanilla later)")
+    S.watch(w, mc, "present", mode="seq", known="D1: KI live_mobs: the frog's tongue attack waits for a random walk/jump onto the target, which of the two servers eats the magma cube first varies between runs (this run: Pepo at tick 86, vanilla later)")
 
 
 # --------------------------------------------------------------------------------------------- MOB-21b

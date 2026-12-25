@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""RAM and chunk-generation speed vs loaded-chunk radius: vanilla 26.3 (default heap and -Xmx2g) vs the real Pumpkin binary.
+"""RAM and chunk-generation speed vs loaded-chunk radius: vanilla 26.3 (default heap and -Xmx2g) vs the real Pepo binary.
 
 Both servers are real processes driven over the stdin console (see perf.py). Growing squares of chunks are force-loaded
 (`forceload add`; no players, so no send buffers) and "loaded" is decided by `execute if loaded` on a sample point of every
 forceload block, replies matched by counting (the old single-probe polling mis-matched replies and timed out).
 Per radius: wall seconds to generate/load the new ring, chunks per second, VmRSS after settling, and for vanilla the JVM
 live heap after `jcmd GC.run`. Medians over --reps runs (default 3).
-Usage: python3 tools/parity/bench_mem.py [radii, default 4,8,12,16,24,32] [--reps N] [--only vanilla|vanilla2g|pumpkin]
+Usage: python3 tools/parity/bench_mem.py [radii, default 4,8,12,16,24,32] [--reps N] [--only vanilla|vanilla2g|pepo]
 """
 import sys
 import time
@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lab  # noqa: E402
 import perf  # noqa: E402
 
-CONFIGS = {"vanilla": ("vanilla", perf.JVM_DEFAULT), "vanilla2g": ("vanilla", perf.JVM_2G), "pumpkin": ("pumpkin", None)}
+CONFIGS = {"vanilla": ("vanilla", perf.JVM_DEFAULT), "vanilla2g": ("vanilla", perf.JVM_2G), "pepo": ("pepo", None)}
 
 
 def run_once(name, radii, tag):

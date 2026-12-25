@@ -2,9 +2,9 @@
 """Run the whole PERF rig (ENB-07) with fixed seeds and print one markdown report.
 
 Sections: RAM + chunk generation speed (bench_mem), tick time under workloads (bench_tick), player scaling with real
-protocol bots (bench_players). Vanilla 26.3 = the jar in ~/.minecraft/versions/26.3 on this machine's java; Pumpkin = the
-real `pumpkin` binary built with the project's `[profile.release]` (CARGO_TARGET_DIR=target-perf cargo build --release -p
-pumpkin). The bots come from CARGO_PROFILE_RELEASE_LTO=false cargo build --release -p pumpkin-tester --bin bench_bots.
+protocol bots (bench_players). Vanilla 26.3 = the jar in ~/.minecraft/versions/26.3 on this machine's java; Pepo = the
+real `pepo` binary built with the project's `[profile.release]` (CARGO_TARGET_DIR=target-perf cargo build --release -p
+pepo). The bots come from CARGO_PROFILE_RELEASE_LTO=false cargo build --release -p pepo-tester --bin bench_bots.
 Usage: python3 tools/parity/bench_all.py [--reps N] [--quick] [--skip mem,tick,players] > report.md
 Run on an otherwise idle machine: the report records the load average; rerun when it is high.
 """
@@ -29,7 +29,7 @@ def main():
     print(f"# PERF report ({time.strftime('%Y-%m-%d %H:%M')})\n")
     print(f"- machine: {perf.machine_info()}")
     print(f"- seed {perf.SEED}, reps {reps} (medians), vanilla java: {os.popen('java -version 2>&1 | head -1').read().strip()}")
-    print(f"- Pumpkin binary: {perf.PUMPKIN_BIN} (project release profile: lto=true, codegen-units=1)\n", flush=True)
+    print(f"- Pepo binary: {perf.PEPO_BIN} (project release profile: lto=true, codegen-units=1)\n", flush=True)
     if "mem" not in skip:
         print("## RAM and chunk generation vs force-loaded radius\n")
         print(bench_mem.table(bench_mem.bench(radii, reps), radii), "\n", flush=True)

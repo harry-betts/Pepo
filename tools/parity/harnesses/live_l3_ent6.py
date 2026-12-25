@@ -1,4 +1,4 @@
-"""Live L3 traces on a hardcore world (vanilla `hardcore=true`, Pumpkin `PARITY_HARDCORE`): difficulty lock and death to spectator.
+"""Live L3 traces on a hardcore world (vanilla `hardcore=true`, Pepo `PARITY_HARDCORE`): difficulty lock and death to spectator.
 Machinery and conventions as `live_l3_ent5.py`."""
 import functools
 import sys
@@ -11,7 +11,7 @@ from l2_common import U, bn  # noqa: E402
 NAME = "live_l3_ent6"
 AREA = "L3 hardcore world: difficulty lock, hard damage scaling, death to spectator"
 SERVER_PROPS = {"hardcore": "true"}
-PUMPKIN_ENV = {"PARITY_HARDCORE": "true"}
+PEPO_ENV = {"PARITY_HARDCORE": "true"}
 P = "PersistenceRequired:1b,Silent:1b"
 
 

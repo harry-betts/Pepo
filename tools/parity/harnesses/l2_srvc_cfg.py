@@ -1,4 +1,4 @@
-"""L3 evidence for SRVC-02..SRVC-10 options and behaviours that need their own server boot (vanilla 26.3 vs the real `pumpkin` binary,
+"""L3 evidence for SRVC-02..SRVC-10 options and behaviours that need their own server boot (vanilla 26.3 vs the real `pepo` binary,
 offline mode, same seed, headless bot). Every key is one comparable value; `x_` keys of `l2_srvc` stay in that harness.
 
 BOOTS
@@ -14,7 +14,7 @@ BOOTS
   border      a survival bot outside a 40 block border: whether it is hit and the size of each hit (0.3 and 2.3 blocks out), placing/breaking outside the border, an item thrown at
               the border, the border after save and restart (SRVC-10)
   range       item entities every chunk out from the bot: which of them tick (Age) with view-distance 6 / simulation-distance 3 (SRVC-06/07)
-  status_off  `enable-status=false` / `enable_status = false`: a status handshake gets no reply, the legacy ping gets no reply either (measured on vanilla 26.3: it times out; Pumpkin gates it too), a login still works (SRVC-04, CONN-01)
+  status_off  `enable-status=false` / `enable_status = false`: a status handshake gets no reply, the legacy ping gets no reply either (measured on vanilla 26.3: it times out; Pepo gates it too), a login still works (SRVC-04, CONN-01)
   enforce_wl  `enforce-whitelist=true`: an unlisted player online is kicked by `whitelist on`, a listed player by `whitelist remove` (SRVC-03, SRVC-05)
   hardcore_login  (not run: the dying-bot flow is covered by l3_srvc_props `hardcore`)
 
@@ -55,7 +55,7 @@ def boot(perf, kind, workdir, vprops=None, pedits=None, vd=2, sd=2, gamemode="su
     vprops = {"online-mode": "false", "enforce-secure-profile": "false", "spawn-protection": "0", **(vprops or {})}
     if kind == "vanilla":
         return perf.Server("vanilla", workdir, seed=seed, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=vd, sd=sd, props=vprops, gamemode=gamemode)
-    return perf.Server("pumpkin", workdir, seed=seed, vd=vd, sd=sd, gamemode=gamemode, extra_cfg={("", "spawn_protection"): "0", ("networking.java", "max_players"): "100", **(pedits or {})})
+    return perf.Server("pepo", workdir, seed=seed, vd=vd, sd=sd, gamemode=gamemode, extra_cfg={("", "spawn_protection"): "0", ("networking.java", "max_players"): "100", **(pedits or {})})
 
 
 
@@ -89,7 +89,7 @@ def suggestions(bot, tid, text=""):
     while time.time() < end:
         for e in bot.log[n0:]:
             if e[1] == "command_suggestions" and isinstance(e[2], dict) and e[2].get("id") == tid:
-                # `n` (the number of root commands) is not compared: Pumpkin has extra roots (D5/D134 family); the first sorted names are.
+                # `n` (the number of root commands) is not compared: Pepo has extra roots (D5/D134 family); the first sorted names are.
                 return {k: e[2].get(k) for k in ("start", "length", "first")}
         time.sleep(0.1)
     return "<no reply>"
@@ -153,7 +153,7 @@ def boot_opl(perf, kind, base, lvl):
         r["log_ip_visible"] = any(re.search(r"\d+\.\d+\.\d+\.\d+", l) for l in lines if "Zed" in l)
         r["suggest_non_op"] = suggestions(zed, 1)
         r["cmds_non_op"] = {c: chat_command(zed, c) for c in ("gamemode creative", "ban Foo", "seed", "list")}
-        r["help_non_op"] = chat_command(zed, "help 1")  # D134: Pumpkin's /help is paginated and takes a page number
+        r["help_non_op"] = chat_command(zed, "help 1")  # D134: Pepo's /help is paginated and takes a page number
         s.cmd("gamemode survival Zed")
         time.sleep(0.5)
         s.drain()
@@ -222,7 +222,7 @@ def boot_misc(perf, kind, base):
     try:
         s.ready(300)
         time.sleep(1.0)
-        # Pumpkin's lab boot primes the config with a first start whose latest.log is rotated by the real boot: drop it (vanilla has none).
+        # Pepo's lab boot primes the config with a first start whose latest.log is rotated by the real boot: drop it (vanilla has none).
         for g in (s.dir / "logs").glob("*.log.gz"):
             g.unlink()
         r["levelname_seed"] = [so.clean(l) for l in so.console(s, "seed")]
@@ -615,7 +615,7 @@ def _norm(v):
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l2_srvc_cfg"
     out.mkdir(parents=True, exist_ok=True)
     only = [x for x in os.environ.get("L2CFG_ONLY", "").split(",") if x] or list(BOOTS)
@@ -627,14 +627,14 @@ def run(lab, fresh, show):
         if b not in vcache:
             vcache[b] = BOOTS[b](perf, "vanilla", out / "vanilla")
             cache.write_text(json.dumps(vcache, indent=1, sort_keys=True, default=str))
-        pres[b] = BOOTS[b](perf, "pumpkin", out / "pumpkin")
-    (out / "pumpkin-last.json").write_text(json.dumps(pres, indent=1, sort_keys=True, default=str))
+        pres[b] = BOOTS[b](perf, "pepo", out / "pepo")
+    (out / "pepo-last.json").write_text(json.dumps(pres, indent=1, sort_keys=True, default=str))
     bad, doc, total = [], [], 0
     for b in only:
         v, p = vcache[b], pres[b]
         for k in sorted(set(v) | set(p)):
             if k.startswith("info_"):
-                print(f"  info {b}.{k}: vanilla={json.dumps(v.get(k), default=str)[:300]} pumpkin={json.dumps(p.get(k), default=str)[:300]}")
+                print(f"  info {b}.{k}: vanilla={json.dumps(v.get(k), default=str)[:300]} pepo={json.dumps(p.get(k), default=str)[:300]}")
                 continue
             total += 1
             a, c = json.loads(json.dumps(v.get(k, "<absent>"), default=str)), json.loads(json.dumps(p.get(k, "<absent>"), default=str))
@@ -649,6 +649,6 @@ def run(lab, fresh, show):
                 continue
             kind = "doc" if full in DOCUMENTED or k in DOCUMENTED else "bad"
             (doc if kind == "doc" else bad).append(full)
-            print(f"  {'~=' if kind == 'doc' else '!='} {full}\n      vanilla: {json.dumps(a, default=str)[:600]}\n      pumpkin: {json.dumps(c, default=str)[:600]}")
+            print(f"  {'~=' if kind == 'doc' else '!='} {full}\n      vanilla: {json.dumps(a, default=str)[:600]}\n      pepo: {json.dumps(c, default=str)[:600]}")
     print(f"[l2_srvc_cfg] {total} checks, {len(doc)} documented, {len(bad)} undocumented: {', '.join(bad)}")
     return {"cases": total, "mismatches": len(bad)}

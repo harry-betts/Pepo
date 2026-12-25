@@ -1,9 +1,9 @@
-"""IntProvider / FloatProvider / HeightProvider / VerticalAnchor: vanilla codecs+samplers vs Pumpkin."""
+"""IntProvider / FloatProvider / HeightProvider / VerticalAnchor: vanilla codecs+samplers vs Pepo."""
 import json
 import random as pyrandom
 
 NAME = "providers"
-AREA = "pumpkin-util math/int_provider, float_provider, y_offset; pumpkin-world generation/height_provider"
+AREA = "pepo-util math/int_provider, float_provider, y_offset; pepo-world generation/height_provider"
 ORACLE = "ProvidersOracle"
 PROBE = "providers"
 

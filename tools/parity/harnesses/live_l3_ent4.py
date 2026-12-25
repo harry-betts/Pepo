@@ -1,4 +1,4 @@
-"""Live L3 entity traces, round 6 (vanilla 26.3 server vs Pumpkin, bots): mob loot with looting (statistical).
+"""Live L3 entity traces, round 6 (vanilla 26.3 server vs Pepo, bots): mob loot with looting (statistical).
 Machinery and conventions as `live_l3_ent3.py`; markers cite DEVIATIONS.md ids."""
 import functools
 import sys
@@ -112,7 +112,7 @@ def cmb04_riptide(S):
         S.at(3, lambda T, bot=bot: T.bot(bot).hotbar(0))
         S.at(5, lambda T, bot=bot: T.bot(bot).use_item())
         S.at(20, lambda T, bot=bot: T.bot(bot).release_use())
-    D2 = "D2: client-authoritative movement: the vanilla server moves the bot itself and hits through the spin, Pumpkin's player movement is client driven"
+    D2 = "D2: client-authoritative movement: the vanilla server moves the bot itself and hits through the spin, Pepo's player movement is client driven"
     S.record(a, "Pos", "Motion", tol=1e-3, known=D2)
     S.record(z, "Health", "Pos", "Motion", tol=1e-3, known=D2)
     S.record(a, "Inventory", "equipment", mode="final", known=D2)   # the spin hit costs the second point of durability on vanilla
@@ -385,7 +385,7 @@ def _mob_hurt_chase(S, ty, x, z, ax, az, y=0.0):
     """One zombie/husk hurt once at tick 3 by a NoAI skeleton at (ax, az) (`/damage ... magic by <skeleton>`, no knockback): vanilla `HurtByTargetGoal` sets
     the skeleton as target in that tick and the zombie paths to it. No survival player is in range (the only bot is a spectator 30 blocks away),
     so no random target scan decides. The zombie is `NoAI,OnGround:1b` until that tick (see `entity05_hurt_chase`: no idle ticks for a random
-    stroll before the chase starts; with AI from tick 0 a Pumpkin run had the straight-chase zombie stroll off at tick 20). Each case is its own scenario: `HurtByTargetGoal.setAlertOthers(Zombie)` hands the target to every zombie within
+    stroll before the chase starts; with AI from tick 0 a Pepo run had the straight-chase zombie stroll off at tick 20). Each case is its own scenario: `HurtByTargetGoal.setAlertOthers(Zombie)` hands the target to every zombie within
     the follow range, so cases in one arena would steer each other. The attacker must not be invulnerable: vanilla `LivingEntity.canBeSeenAsEnemy`
     is false for it, `HurtByTargetGoal` would never target it and the zombie would only take random strolls."""
     S.rules(difficulty="normal", **NIGHT)
@@ -413,7 +413,7 @@ def entity05_mob_hurt_chase_straight(S):
 
 def entity05_mob_hurt_chase_wall(S):
     """ENTITY-05/08: the skeleton is 10 blocks away behind a 1x7 wall (the zombie paths around it). The zombie starts one block to the side of
-    the wall's axis: from the axis both ways round cost the same and the two servers break that tie differently (vanilla +x, Pumpkin -x;
+    the wall's axis: from the axis both ways round cost the same and the two servers break that tie differently (vanilla +x, Pepo -x;
     open, see L3_BLOCKERS B113)."""
     _mob_hurt_chase(S, "zombie", 4.5, 16.5, 3.5, 6.5)
 

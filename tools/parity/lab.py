@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Shared plumbing for the vanilla-vs-Pumpkin parity harnesses.
+"""Shared plumbing for the vanilla-vs-Pepo parity harnesses.
 
 Vanilla is the oracle: the (unobfuscated) Minecraft server/client jar is put on
 a classpath and small Java programs under tools/parity/oracle/ call real
 vanilla classes. Nothing from Mojang is ever committed; the jar is taken from
 ~/.cache/pumpkin-mc (launcher layout: versions/<v>/<v>.jar + <v>.json, libraries/) when
 it holds the version, else from the user's own ~/.minecraft (override with
-PUMPKIN_MC_DIR, or PUMPKIN_MC_JAR / PUMPKIN_MC_LIBS).
+PEPO_MC_DIR, or PEPO_MC_JAR / PEPO_MC_LIBS).
 """
 import hashlib
 import json
@@ -20,27 +20,27 @@ ROOT = Path(__file__).resolve().parents[2]          # repo root
 PARITY = ROOT / "tools" / "parity"
 LOCAL = ROOT / ".local" / "parity"                   # git-ignored scratch/cache
 VERSION = "26.4.1"
-# Saved-data files that hold vanilla's state at the END of a run; Pumpkin starts without them like vanilla did.
+# Saved-data files that hold vanilla's state at the END of a run; Pepo starts without them like vanilla did.
 VANILLA_END_STATE_FILES = ("random_sequences.dat", "scoreboard.dat", "custom_boss_events.dat", "command_storage.dat")
 
 
 def mc_dir():
-    if os.environ.get("PUMPKIN_MC_DIR"):
-        return Path(os.environ["PUMPKIN_MC_DIR"])
+    if os.environ.get("PEPO_MC_DIR"):
+        return Path(os.environ["PEPO_MC_DIR"])
     cache = Path.home() / ".cache" / "pumpkin-mc"
     return cache if (cache / "versions" / VERSION).is_dir() else Path.home() / ".minecraft"
 
 
 def jar():
-    p = Path(os.environ.get("PUMPKIN_MC_JAR", mc_dir() / "versions" / VERSION / f"{VERSION}.jar"))
+    p = Path(os.environ.get("PEPO_MC_JAR", mc_dir() / "versions" / VERSION / f"{VERSION}.jar"))
     if not p.exists():
-        sys.exit(f"vanilla {VERSION} jar not found at {p}; set PUMPKIN_MC_JAR")
+        sys.exit(f"vanilla {VERSION} jar not found at {p}; set PEPO_MC_JAR")
     return p
 
 
 def libraries():
     """Library jars of the version, from the launcher's libraries/ folder."""
-    explicit = os.environ.get("PUMPKIN_MC_LIBS")
+    explicit = os.environ.get("PEPO_MC_LIBS")
     if explicit:
         return [Path(x) for x in explicit.split(os.pathsep) if x]
     manifest = json.loads((mc_dir() / "versions" / VERSION / f"{VERSION}.json").read_text())
@@ -150,16 +150,16 @@ def probe_binary(release=True):
         return Path(os.environ["PARITY_PROBE_BIN"])
     prof ="parity" if release else "debug"
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-    exe = target / prof / "pumpkin-parity"
+    exe = target / prof / "pepo-parity"
     if not _probe_built:
         # Build through the machine-wide serialising wrapper, inside the shared pumpkin.slice (one 20G budget for everything).
-        cmd = [str(ROOT / "tools/parity/cargo_locked.sh"), "build", "-q", "-p", "pumpkin-parity"] + (["--profile", "parity"] if release else [])
+        cmd = [str(ROOT / "tools/parity/cargo_locked.sh"), "build", "-q", "-p", "pepo-parity"] + (["--profile", "parity"] if release else [])
         if shutil.which("systemd-run"):
             cmd = ["systemd-run", "--user", "--scope", "-q", "--collect", "--slice=pumpkin.slice",
                    f"--unit=parity-build-{os.getpid()}-{os.urandom(3).hex()}"] + cmd  # unique: parity.py re-execs, so the pid-based default name collides
         r = subprocess.run(cmd, cwd=ROOT)
         if r.returncode:
-            sys.exit("cargo build of pumpkin-parity failed")
+            sys.exit("cargo build of pepo-parity failed")
         _probe_built = True
     return exe
 
@@ -167,15 +167,15 @@ def probe_binary(release=True):
 def run_probe(name, corpus_path, *args):
     r = subprocess.run([str(probe_binary()), name, str(corpus_path), *args], capture_output=True, text=True)
     if r.returncode:
-        sys.exit(f"pumpkin probe {name} failed:\n{r.stderr[-3000:]}")
+        sys.exit(f"pepo probe {name} failed:\n{r.stderr[-3000:]}")
     return r.stdout
 
 
-def diff(vanilla, pumpkin, corpus_lines, limit=10):
-    """Compare line-by-line. Returns (n_cases, [(idx, case, vanilla, pumpkin)])."""
+def diff(vanilla, pepo, corpus_lines, limit=10):
+    """Compare line-by-line. Returns (n_cases, [(idx, case, vanilla, pepo)])."""
     # split on \n only: str.splitlines() also splits on U+0085/U+2028/0x1c.. which can appear raw in outputs
     v = vanilla[:-1].split("\n") if vanilla.endswith("\n") else vanilla.split("\n") if vanilla else []
-    p = pumpkin[:-1].split("\n") if pumpkin.endswith("\n") else pumpkin.split("\n") if pumpkin else []
+    p = pepo[:-1].split("\n") if pepo.endswith("\n") else pepo.split("\n") if pepo else []
     bad = []
     n = max(len(v), len(p))
     for i in range(n):

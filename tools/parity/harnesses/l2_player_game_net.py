@@ -1,4 +1,4 @@
-"""Live L2 traces for the PLAYER, GAME and NET families (vanilla 26.3 server vs Pumpkin, bots). Pass B: full per-tick
+"""Live L2 traces for the PLAYER, GAME and NET families (vanilla 26.3 server vs Pepo, bots). Pass B: full per-tick
 comparison of player state (NBT every tick, the state each bot folds from its packets) and of the packets themselves
 (multisets per tick, tolerance 0). New decoders in `tools/parity/bot/decode.py` back this file: `map_item_data` (map id,
 scale, lock, decorations, md5 of the colour patch) and a raw byte-for-byte comparison of packets whose content is fixed by
@@ -208,10 +208,10 @@ def player02_look_sneak_tp_sync(S):
     S.watch(a, None, events=("player_position",))
     S.watch(o, a, "pos", "yaw", "pitch", "head_yaw", "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", tol=1e-3,
             events=("move_entity_pos_rot", "move_entity_pos", "move_entity_rot", "rotate_head", "entity_position_sync", "teleport_entity"),
-            # `steps`: 26.3 lerp-step list of the delta (vanilla `PositionPath`; Pumpkin sends the plain delta, same sum); entities
+            # `steps`: 26.3 lerp-step list of the delta (vanilla `PositionPath`; Pepo sends the plain delta, same sum); entities
             # labelled `<type>@<id>` are naturally spawned mobs/items of the shared vanilla world, not scenario entities
             event_ignore=("steps",), event_known=[("@", "D58: naturally spawned entities (pigs, items) of the vanilla world"),
-                         ('"delta": [0, 0, 0]', "D58: vanilla `ServerEntity.sendChanges` sends a zero-delta move_entity_pos when its own tickCount % 60 == 0 (`positionChanged`); that counter also advances in the oracle's idle loops between tick steps, so the phase is arbitrary (ticks 0/4/11/18/26/34/43). Pumpkin's tracker has the same rule for non-players")])
+                         ('"delta": [0, 0, 0]', "D58: vanilla `ServerEntity.sendChanges` sends a zero-delta move_entity_pos when its own tickCount % 60 == 0 (`positionChanged`); that counter also advances in the oracle's idle loops between tick steps, so the phase is arbitrary (ticks 0/4/11/18/26/34/43). Pepo's tracker has the same rule for non-players")])
 
 
 # ================================================================================================ PLAYER-04
@@ -228,7 +228,7 @@ def player04_xp_arithmetic_events(S):
                  (19, "xp add {bot:Xa} 2000 points")):
         S.cmd(c, tick=t)
     o1 = S.summon("experience_orb", 0.5, 0, 3.5, "Value:7s,Motion:[0.0d,0.0d,0.0d]", tick=21)
-    o2 = S.summon("experience_orb", 0.5, 1.5, 0.5, "Value:100s,Motion:[0.0d,0.0d,0.0d]", tick=42)  # after the first orb is taken: with two in reach the pick is a random draw (vanilla and Pumpkin)
+    o2 = S.summon("experience_orb", 0.5, 1.5, 0.5, "Value:100s,Motion:[0.0d,0.0d,0.0d]", tick=42)  # after the first orb is taken: with two in reach the pick is a random draw (vanilla and Pepo)
     S.record(o1, "Pos", "Motion", tol=1e-6)
     S.record(bot, "XpP", tol=1e-6)
     S.record(bot, "XpLevel", "XpTotal", "Score")
@@ -368,7 +368,7 @@ def player09_stats_scores_recipes(S):
     give(S, bot, "hotbar.2", "oak_planks 4", tick=62)
     give(S, bot, "hotbar.3", "diamond", tick=64)
     t = 24 + len(arc) + 6
-    why = "D2: vanilla 26.3 never books the bot's packet movement as walk_one_cm (no score appears; fall/fly/crouch/sprint probes are 0 on both); Pumpkin counts it like `checkMovementStatistics`"
+    why = "D2: vanilla 26.3 never books the bot's packet movement as walk_one_cm (no score appears; fall/fly/crouch/sprint probes are 0 on both); Pepo counts it like `checkMovementStatistics`"
     for p, obj in zip(ps[:4], ("sw", "sj", "sp", "sd")):
         M.store(S, p, t, f"run scoreboard players get {{bot:{n}}} {obj}")
         if obj == "sw":
@@ -457,7 +457,7 @@ def game06_chat_components(S):
     S.cmd("title {bot:Ca} reset", tick=26)
     for h in (a, b):
         S.watch(h, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_titles_animation", "clear_titles", "set_action_bar_text"),
-                event_known=("_text", "D60: title/subtitle NBT compound key order of a two-key component (vanilla hash-map order, Pumpkin insertion order); wire-equivalent"))
+                event_known=("_text", "D60: title/subtitle NBT compound key order of a two-key component (vanilla hash-map order, Pepo insertion order); wire-equivalent"))
 
 
 # ================================================================================================ GAME-07
@@ -554,7 +554,7 @@ def game09_map_item_updates(S):
     S.cmd("setblock %d %d %d lime_wool" % S.abs(-8, -1, 3), tick=30)
     S.record(a, "Inventory", "Pos", tol=1e-3)
     S.watch(a, None, "slot.36", events=("map_item_data",),
-            event_known=("map_item_data", "D3: the map covers 128x128 blocks of natural terrain around the arena; the colour runs differ where the two world generators differ (vanilla has plant-coloured leaves in the first rows where Pumpkin shows snow: a tree/snow-layer feature difference, not the map shading); the decoration list, patch rectangle and map id agree"))
+            event_known=("map_item_data", "D3: the map covers 128x128 blocks of natural terrain around the arena; the colour runs differ where the two world generators differ (vanilla has plant-coloured leaves in the first rows where Pepo shows snow: a tree/snow-layer feature difference, not the map shading); the decoration list, patch rectangle and map id agree"))
 
 
 # ================================================================================================ GAME-10
@@ -732,7 +732,7 @@ def net05_inventory_entity_payloads(S):
     updates) and the block states the bot sees. Chunk and light data (bulk) are not compared byte for byte."""
     S.rules(**RULES)
     bot = S.bot("Np", 0.5, 0, 0.5)
-    z = S.summon("zombie", 0.5, 0, 4.5, NOAI + HELM, tick=1)  # inside the recorded window (a tick-0 summon is paired before it on Pumpkin)
+    z = S.summon("zombie", 0.5, 0, 4.5, NOAI + HELM, tick=1)  # inside the recorded window (a tick-0 summon is paired before it on Pepo)
     give(S, bot, "hotbar.0", "stone 40", tick=1)
     give(S, bot, "hotbar.1", "dirt 20", tick=1)
     give(S, bot, "hotbar.2", "iron_sword", tick=1)
@@ -751,12 +751,12 @@ def net05_inventory_entity_payloads(S):
     S.cmd(f"fill {X} {Y} {Zz} {X + 3} {Y + 7} {Zz + 3} glass", tick=10)
     S.record(bot, "Inventory", "equipment", tol=0.0)
     S.record(z, "equipment", "Health", "CustomName", "attributes", tol=1e-5)
-    # `state` is the menu's state id counter (server-internal; vanilla and Pumpkin resync at different rates)
+    # `state` is the menu's state id counter (server-internal; vanilla and Pepo resync at different rates)
     S.watch(bot, None, *[f"slot.{n}" for n in range(0, 46)], events=("set_cursor_item", "container_set_slot", "set_player_inventory"),
             event_ignore=("state",))
     S.watch(bot, z, "equipment.mainhand", "equipment.feet", "meta.DATA_SHARED_FLAGS_ID", "meta.DATA_CUSTOM_NAME", "meta.DATA_HEALTH_ID",
             "attributes", events=("set_equipment", "set_entity_data", "update_attributes"))
-    S.near_events = 14                 # terrain fluid ticks far below the arena are vanilla-only noise; setup blocks at tick 0-1 on Pumpkin
+    S.near_events = 14                 # terrain fluid ticks far below the arena are vanilla-only noise; setup blocks at tick 0-1 on Pepo
     S.watch(bot, None, S.blk(-2, 4, 2), S.blk(1, 11, 5), mode="shift", shift=1, events=("section_blocks_update", "block_update"), event_ignore=("blocks",), event_shift=1)
 
 
@@ -823,7 +823,7 @@ def net07_player_list_chat_sync(S):
     S.cmd("say console to all", tick=23)
     # probes: the command results (stored into zombies) tell whether `team add` / `modify` run at all on both servers.
     # Invulnerable: a plain zombie probe catches fire in daylight on a random tick (D1) and the fire damage eats the stored
-    # AbsorptionAmount (rounds 13-16: 1.0 lost at tick 28 on vanilla in one run, at tick 34 on Pumpkin in another)
+    # AbsorptionAmount (rounds 13-16: 1.0 lost at tick 28 on vanilla in one run, at tick 34 on Pepo in another)
     ps = [S.summon("zombie", -6.5 + n, 0, 6.5, M.NOAI + ",Invulnerable:1b", label=f"dp{n}_{S.idx}") for n in range(3)]
     M.store(S, ps[0], 24, "run team add tv")
     S.cmd("team join tv {bot:Ta} {bot:Tb}", tick=25)
@@ -844,7 +844,7 @@ def net09_waypoint_lifecycle_exact(S):
     with `/waypoint modify`, reset, and bot B logs out. Every `waypoint` packet (op track/update/untrack, id, style, color,
     payload) each bot receives is compared at its tick. KNOWN_ISSUES NET-09 documents the current difference; this
     scenario is the exact trace to close it."""
-    # the Pumpkin world starts from the saved data of the finished vanilla run, where the rule is still off
+    # the Pepo world starts from the saved data of the finished vanilla run, where the rule is still off
     S.rules(max_entity_cramming=24, random_tick_speed=3, locator_bar=True, **RULES)
     a = S.bot("Wa", -6.5, 0, 0.5)
     b = S.bot("Wb", 5.5, 0, 0.5)
@@ -873,7 +873,7 @@ def cmd07_rule_locator_bar(S):
     off from tick 2 (no `waypoint` packet at all while bot B walks to 8 blocks and sneaks), switched on at tick 40 (the entries track, update
     and, when B moves again, untrack as in NET-09) and off again at tick 60 (untrack of the tracked entries). Every `waypoint` packet of each bot
     is compared at its tick."""
-    # the Pumpkin world starts from the saved data of the finished vanilla run, where the rule is still off
+    # the Pepo world starts from the saved data of the finished vanilla run, where the rule is still off
     S.rules(max_entity_cramming=24, random_tick_speed=3, locator_bar=True, **RULES)
     a = S.bot("Wa", -6.5, 0, 0.5)
     b = S.bot("Wb", 5.5, 0, 0.5)

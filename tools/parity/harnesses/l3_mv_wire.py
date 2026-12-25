@@ -4,14 +4,14 @@ Per older version (26.2 for CONN-12d, 26.1.2 for CONN-12f) and its newer neighbo
   *_fuzz        canonical samples of every packet of the newer version (`wire.py <newer> gen`) decoded by the older jar. A
                 sample the newer jar cannot read back itself is a fuzz artefact (random chunk-section bytes, set order) and
                 is skipped; every other non-identical result must be a layout change listed in LAYOUT below with the
-                Pumpkin code that handles it, and every packet only one side has must be listed in ONLY_NEWER.
-  *_samples     Pumpkin-written packets (`pumpkin-parity clientbound` probe written in the older version) decoded by the
+                Pepo code that handles it, and every packet only one side has must be listed in ONLY_NEWER.
+  *_samples     Pepo-written packets (`pepo-parity clientbound` probe written in the older version) decoded by the
                 older version's vanilla decoder (`tools/multiversion/samples.py`).
-  *_serverbound vanilla serverbound samples of the older version read by Pumpkin's readers in that version
+  *_serverbound vanilla serverbound samples of the older version read by Pepo's readers in that version
                 (`tools/multiversion/serverbound.py`), every byte consumed.
-  *_semantic    each probe packet written by Pumpkin in 26.3 and in the older version, decoded by each version's own
+  *_semantic    each probe packet written by Pepo in 26.3 and in the older version, decoded by each version's own
                 decoder and compared by value (`tools/multiversion/semantic.py`; explained differences listed there).
-Needs target/parity/pumpkin-parity (build -p pumpkin-parity) and java. The fuzz samples of a jar are cached under
+Needs target/parity/pepo-parity (build -p pepo-parity) and java. The fuzz samples of a jar are cached under
 .local/multiversion/<version>/fuzz_gen.txt (fresh=True regenerates them). See docs/parity/MULTIVERSION.md.
 Run: python3 tools/parity/parity.py l3_mv_wire"""
 import subprocess
@@ -23,12 +23,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "l3_mv_wire"
-AREA = "older-protocol packet layouts (26.2, 26.1): fuzz, Pumpkin-written samples, serverbound reads, semantic equality"
+AREA = "older-protocol packet layouts (26.2, 26.1): fuzz, Pepo-written samples, serverbound reads, semantic equality"
 
 MV = lab.ROOT / "tools" / "multiversion"
 sys.path.insert(0, str(MV))
 
-# (direction, name in the newer version) -> where Pumpkin handles the layout change. Only these may decode differently.
+# (direction, name in the newer version) -> where Pepo handles the layout change. Only these may decode differently.
 LAYOUT = {
     "26.2": {
         ("clientbound", "entity_position_sync"): "entity_position_sync.rs (26.3 drops the delta movement)",
@@ -39,14 +39,14 @@ LAYOUT = {
         ("clientbound", "move_entity_pos"): "update_entity_pos.rs (26.3 packs on-ground)",
         ("clientbound", "move_entity_pos_rot"): "update_entity_pos_rot.rs (26.3 packs on-ground)",
         ("clientbound", "move_entity_rot"): "update_entity_rot.rs (26.3 packs on-ground)",
-        ("clientbound", "place_ghost_recipe"): "only_with_component slot displays carry a data-component id (ids moved); Pumpkin never writes that display",
+        ("clientbound", "place_ghost_recipe"): "only_with_component slot displays carry a data-component id (ids moved); Pepo never writes that display",
         ("serverbound", "accept_teleportation"): "confirm_teleport.rs (26.3 adds position and rotation)",
         ("serverbound", "sign_update"): "update_sign.rs (26.2 is_front_text before the lines, 26.3 SignTextSlot after them)",
     },
     "26.1.2": {
         ("clientbound", "login_finished"): "login_success.rs (26.2 adds the session id)",
         ("clientbound", "login"): "login.rs (26.2 adds online_mode)",
-        ("clientbound", "level_particles"): "particle ids differ between the registries (Pumpkin remaps particle ids)",
+        ("clientbound", "level_particles"): "particle ids differ between the registries (Pepo remaps particle ids)",
         ("clientbound", "update_recipes"): "item-set order only",
     },
 }
@@ -113,17 +113,17 @@ def conn12d_26_2_fuzz(fresh):
 
 
 def conn12d_26_2_samples(fresh):
-    """CONN-12d: Pumpkin-written packets in 26.2 decoded by the 26.2 decoder, 0 errors."""
+    """CONN-12d: Pepo-written packets in 26.2 decoded by the 26.2 decoder, 0 errors."""
     return _tool("samples.py", "26.2")
 
 
 def conn12d_26_2_serverbound(fresh):
-    """CONN-12d: vanilla 26.2 serverbound samples read by Pumpkin, every byte consumed."""
+    """CONN-12d: vanilla 26.2 serverbound samples read by Pepo, every byte consumed."""
     return _tool("serverbound.py", "26.2")
 
 
 def conn12d_26_2_semantic(fresh):
-    """CONN-12d: Pumpkin packets in 26.3 and 26.2 decode to the same values (explained differences listed)."""
+    """CONN-12d: Pepo packets in 26.3 and 26.2 decode to the same values (explained differences listed)."""
     return _tool("semantic.py", "26.2")
 
 
@@ -133,17 +133,17 @@ def conn12f_26_1_2_fuzz(fresh):
 
 
 def conn12f_26_1_2_samples(fresh):
-    """CONN-12f: Pumpkin-written packets in 26.1.2 decoded by the 26.1.2 decoder, 0 errors."""
+    """CONN-12f: Pepo-written packets in 26.1.2 decoded by the 26.1.2 decoder, 0 errors."""
     return _tool("samples.py", "26.1.2")
 
 
 def conn12f_26_1_2_serverbound(fresh):
-    """CONN-12f: vanilla 26.1.2 serverbound samples read by Pumpkin, every byte consumed."""
+    """CONN-12f: vanilla 26.1.2 serverbound samples read by Pepo, every byte consumed."""
     return _tool("serverbound.py", "26.1.2")
 
 
 def conn12f_26_1_2_semantic(fresh):
-    """CONN-12f: Pumpkin packets in 26.3 and 26.1.2 decode to the same values (explained differences listed)."""
+    """CONN-12f: Pepo packets in 26.3 and 26.1.2 decode to the same values (explained differences listed)."""
     return _tool("semantic.py", "26.1.2")
 
 

@@ -1,9 +1,9 @@
 """BLOCK-11 pistons: all six directions, power from every neighbour, quasi-connectivity, pulse widths, sticky chains with
 slime/honey, pistons moving pistons, moving plants/components, portals/fire/fluids, waterlogged blocks.
 EXCLUDED (explicit): entities riding/standing on a piston (entities are not part of the saved-block comparison; see
-entity_trace); `setblock moving_piston` (vanilla leaves the engine block without block entity, Pumpkin removes it: not
+entity_trace); `setblock moving_piston` (vanilla leaves the engine block without block entity, Pepo removes it: not
 reachable in play); `trial_spawner` (default spawner state differs, KNOWN_ISSUES, trial spawner row); a lone
-`white_bed` foot (Pumpkin's `placed` hook creates the head for /setblock, KNOWN_ISSUES)."""
+`white_bed` foot (Pepo's `placed` hook creates the head for /setblock, KNOWN_ISSUES)."""
 
 DIRS = {"east": (1, 0, 0), "west": (-1, 0, 0), "south": (0, 0, 1), "north": (0, 0, -1), "up": (0, 1, 0), "down": (0, -1, 0)}
 OPP = {"east": "west", "west": "east", "south": "north", "north": "south", "up": "down", "down": "up"}

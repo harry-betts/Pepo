@@ -1,6 +1,6 @@
 """Loot generation vs vanilla: every chest/* table (chest context) and every blocks/* table (block context, with no
 tool, a diamond pickaxe and shears, and with an explosion radius: `survives_explosion` / `explosion_decay`) through
-vanilla LootTable.getRandomItems and Pumpkin's generator; every other built-in table (archaeology, entities, gameplay,
+vanilla LootTable.getRandomItems and Pepo's generator; every other built-in table (archaeology, entities, gameplay,
 shearing, ...) in a chest context (no entity, so entity/killer conditions take their absent-parameter branch).
 Two random sources: an explicit seed (`getRandomItems(params, seed)`, LegacyRandomSource) and the server's
 RandomSequences (`seq<worldSeed>x3`: no seed, so the table's `random_sequence` stream; three consecutive draws from
@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 NAME = "loot_gen"
-AREA = "loot table evaluation (pumpkin-core world/loot)"
+AREA = "loot table evaluation (pepo-core world/loot)"
 
 TOOLS = ["", ":diamond_pickaxe", ":shears"]
 
@@ -84,7 +84,7 @@ def run(lab, fresh, show):
     v = lab.run_oracle("LootOracle", path, cache=not fresh).splitlines()
     p = lab.run_probe("loot", path).splitlines()
     if len(v) != len(lines) or len(p) != len(lines):
-        raise SystemExit(f"loot result count mismatch: corpus={len(lines)}, vanilla={len(v)}, pumpkin={len(p)}")
+        raise SystemExit(f"loot result count mismatch: corpus={len(lines)}, vanilla={len(v)}, pepo={len(p)}")
     bad = skipped = 0
     bytable = {}
     for a, b in zip(v, p):

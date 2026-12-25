@@ -2,10 +2,10 @@
 
 A scenario is a function `build(S)` that summons entities (fixed UUIDs) with explicit Pos/Motion and may schedule
 commands at later ticks (`S.at(tick, command)`). All scenarios of a shard run concurrently on ONE real vanilla server (frozen,
-`tick step 1`) and ONE in-process Pumpkin server (`pumpkin-parity etrace`); each scenario lives in its own chunk column so
+`tick step 1`) and ONE in-process Pepo server (`pepo-parity etrace`); each scenario lives in its own chunk column so
 instances do not interact. After setup (tick 0) and after every tick the full entity NBT is captured:
   vanilla : `data get entity <uuid>`  (SNBT, parsed here)
-  Pumpkin : `EntityBase::write_nbt` for every entity in the world (flattened by the probe in the same format)
+  Pepo : `EntityBase::write_nbt` for every entity in the world (flattened by the probe in the same format)
 By default only fields present on both sides are compared (missing save-data keys are listed with ETRACE_SCHEMA=1;
 ETRACE_STRICT=1 makes them mismatches). Both are flattened to `path -> canonical value` (floats/doubles as raw IEEE bits, ints decimal) and compared; the report
 names the FIRST diverging tick and the diverging fields per entity.
@@ -217,7 +217,7 @@ def vanilla_uuid_hex(flat):
 
 # ---------------------------------------------------------------- script generation
 def full_script(scenarios, ticks, warmup=20):
-    """-> (pumpkin script lines, vanilla plan). Plan = list of ops (op, arg)."""
+    """-> (pepo script lines, vanilla plan). Plan = list of ops (op, arg)."""
     ops = []
     ops.append(("tick", warmup))
     ops.append(("cmd", "time set 6000"))
@@ -245,7 +245,7 @@ def full_script(scenarios, ticks, warmup=20):
     return ops
 
 
-def pumpkin_script(ops):
+def pepo_script(ops):
     out = []
     for op, a in ops:
         out.append(f"{op} {a}")
@@ -262,7 +262,7 @@ IDPROBE_TICKS = 10
 
 
 def idprobe_ops(first):
-    """Pumpkin side of the entity-id probe: four resting items whose ids are first..first+3 (mod 4 phases)."""
+    """Pepo side of the entity-id probe: four resting items whose ids are first..first+3 (mod 4 phases)."""
     ops = [("chunk", "-1 0"), ("cmd", "forceload add -16 0 -1 15"), ("tick", 2), ("cmd", f"fill -15 {Y0 - 1} 7 -3 {Y0 + 6} 9 air"), ("cmd", f"fill -15 {Y0 - 1} 7 -3 {Y0 - 1} 9 stone")]
     for k in range(4):
         ops.append(("ids", str(first + k)))
@@ -277,9 +277,9 @@ def idprobe_ops(first):
 def calibrate_ids(lab, vroot, probe, tag, scenarios, vt, ops):
     """Vanilla entity ids at a scenario's first summon are not predictable (world generation spawns mobs, other
     scenarios may create entities). Detect `id mod 4` of the probe item that precedes each scenario from the
-    resting-item move phase (Motion y sawtooth) by comparing with Pumpkin probes of known ids, and give Pumpkin's
+    resting-item move phase (Motion y sawtooth) by comparing with Pepo probes of known ids, and give Pepo's
     first scenario entity the next residue. -> ops with the `ids @idx` markers resolved."""
-    pt, _ = pumpkin_trace(lab, vroot, idprobe_ops(100), tag + "-idp", probe)
+    pt, _ = pepo_trace(lab, vroot, idprobe_ops(100), tag + "-idp", probe)
     table = {}
     for k in range(4):
         u = "".join(f"{i & 0xffffffff:08x}" for i in (0x7ffe, k, 0, 0))
@@ -288,7 +288,7 @@ def calibrate_ids(lab, vroot, probe, tag, scenarios, vt, ops):
     for c in scenarios:
         sig = tuple(vt[t][c.probe_hex]["Motion[1]"] for t in range(1, IDPROBE_TICKS + 1))
         if sig not in table:
-            raise RuntimeError(f"entity id probe of {c.name}: vanilla signature matches no Pumpkin phase")
+            raise RuntimeError(f"entity id probe of {c.name}: vanilla signature matches no Pepo phase")
         first[f"@{c.idx}"] = 1000 + 8 * c.idx + (table[sig] + 1) % 4
     return [(o, first.get(a, a)) if o == "ids" else (o, a) for o, a in ops]
 
@@ -353,19 +353,19 @@ def vanilla_trace(root, ops, uuids, fresh, log=None):
     return trace
 
 
-# ---------------------------------------------------------------- pumpkin run
-def pumpkin_trace(lab, vroot, ops, tag, probe):
-    root = lab.LOCAL / "worlds" / f"pumpkin-etrace{tag}"
+# ---------------------------------------------------------------- pepo run
+def pepo_trace(lab, vroot, ops, tag, probe):
+    root = lab.LOCAL / "worlds" / f"pepo-etrace{tag}"
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copy(vroot / "world" / "level.dat", root / "level.dat")
     shutil.copytree(vroot / "world" / "data", root / "data", ignore=shutil.ignore_patterns(*lab.VANILLA_END_STATE_FILES))
     sp = lab.LOCAL / "corpus" / f"etrace_script{tag}.txt"
     sp.parent.mkdir(parents=True, exist_ok=True)
-    sp.write_text("\n".join(pumpkin_script(ops)) + "\n")
+    sp.write_text("\n".join(pepo_script(ops)) + "\n")
     r = subprocess.run([str(probe), "etrace", str(root), str(sp)], capture_output=True, text=True)
     if r.returncode:
-        raise RuntimeError(f"pumpkin etrace failed ({tag}):\n{r.stderr[-3000:]}")
+        raise RuntimeError(f"pepo etrace failed ({tag}):\n{r.stderr[-3000:]}")
     trace = collections.defaultdict(lambda: collections.defaultdict(dict))
     for line in r.stdout.splitlines():
         if not line.startswith("F\t"):
@@ -380,7 +380,7 @@ _SCHEMA = collections.Counter()
 
 
 def compare(scenarios, vt, pt, ignore=()):
-    """-> list of (scenario, label, uuid, first_tick, [(field, vanilla, pumpkin)...]) for diverging entities; plus count."""
+    """-> list of (scenario, label, uuid, first_tick, [(field, vanilla, pepo)...]) for diverging entities; plus count."""
     bad, total = [], 0
     schema = _SCHEMA
     for c in scenarios:
@@ -389,7 +389,7 @@ def compare(scenarios, vt, pt, ignore=()):
             a0, b0 = vt.get(0, {}).get(u), pt.get(0, {}).get(u)
             if a0 is not None and b0 is not None:
                 for k in set(a0) ^ set(b0):
-                    schema[(label, "vanilla-only" if k in a0 else "pumpkin-only", re.sub(r"\[\d+\]", "[]", k))] += 1
+                    schema[(label, "vanilla-only" if k in a0 else "pepo-only", re.sub(r"\[\d+\]", "[]", k))] += 1
             for t in sorted(vt):
                 a = vt[t].get(u)
                 b = pt.get(t, {}).get(u)
@@ -434,7 +434,7 @@ def _job(si):
     vt = vanilla_trace(vroot, ops, uuids, fresh)
     (vroot / "world").mkdir(exist_ok=True)
     ops = calibrate_ids(lab, vroot, probe, f"-s{si}", mine, vt, ops)
-    pt, perr = pumpkin_trace(lab, vroot, ops, f"-s{si}", probe)
+    pt, perr = pepo_trace(lab, vroot, ops, f"-s{si}", probe)
     _SCHEMA.clear()
     r = compare(mine, vt, pt, ignore)
     return r, perr, dict(_SCHEMA)
@@ -471,14 +471,14 @@ def run_corpus(lab, scenarios_fn, ticks, fresh=False, show=8, ignore=(), label="
         if shown[name] <= int(os.environ.get("ETRACE_PER", "2")):
             print(f"  {name}/{lbl}: first divergence at tick {t}, {len(diffs)} field(s)")
             for k, a, b in diffs[:show]:
-                print(f"      {k}: vanilla={fmt(a)} pumpkin={fmt(b)}")
+                print(f"      {k}: vanilla={fmt(a)} pepo={fmt(b)}")
     if os.environ.get("ETRACE_SCHEMA"):
         print("  schema differences at tick 0 (entity, side, field):")
         for (lbl, side, k), n in sorted(schema.items()):
             if k.split(".")[0] not in ignore:
                 print(f"    {lbl}: {side} {k}")
     if errs:
-        print("  pumpkin stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
+        print("  pepo stderr (first lines):\n" + "\n".join("    " + l for l in errs[0].splitlines()[:6]))
     print(f"  diverging by scenario: {dict(shown)}")
     print(f"  ({len(scen)} scenarios, {total} entities, {ticks} ticks, {count} shards, {time.time() - t0:.0f}s)")
     return {"cases": total, "mismatches": len(bad)}

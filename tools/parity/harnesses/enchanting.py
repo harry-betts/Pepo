@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "enchanting"
-AREA = "pumpkin-inventory enchanting offers (EnchantmentHelper.getEnchantmentCost / selectEnchantment)"
+AREA = "pepo-inventory enchanting offers (EnchantmentHelper.getEnchantmentCost / selectEnchantment)"
 ORACLE = "EnchantingOracle"
 PROBE = "enchanting"
 

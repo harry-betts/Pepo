@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Shared plumbing of the PERF rig (ENB-07): start vanilla 26.3 and a real `pumpkin` binary the same way (headless, stdin
+"""Shared plumbing of the PERF rig (ENB-07): start vanilla 26.3 and a real `pepo` binary the same way (headless, stdin
 console, offline mode, fixed seed), measure RSS / JVM live heap / CPU seconds / tick percentiles, wait reliably for chunks.
 
-Pumpkin binary: PUMPKIN_BIN (default target-perf/release/pumpkin = the project's real `[profile.release]`, fat LTO).
+Pepo binary: PEPO_BIN (default target-perf/release/pepo = the project's real `[profile.release]`, fat LTO).
 """
 import os
 import platform
@@ -19,7 +19,7 @@ import lab
 import vanilla_world
 
 SEED = 12345
-PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target-perf" / "release" / "pumpkin"))
+PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target-perf" / "release" / "pepo"))
 JVM_DEFAULT = []                       # JVM ergonomics: max heap = 1/4 of RAM, G1
 JVM_2G = ["-Xmx2g", "-XX:+UseG1GC"]    # the floor
 TICK_RE = re.compile(r"Average time per tick: ([\d.,]+) ?ms")
@@ -30,17 +30,17 @@ _FRESH_CHECKED = False
 
 
 def ensure_fresh_binary():
-    """Guard against a stale `target/parity/pumpkin` (a harness result from an old binary proves nothing about the sources): the binary must
+    """Guard against a stale `target/parity/pepo` (a harness result from an old binary proves nothing about the sources): the binary must
     be newer than the newest `crates/**/*.rs`, `Cargo.toml` and `Cargo.lock`, else the default parity binary is rebuilt once through
-    `tools/parity/cargo_locked.sh build --profile parity -p pumpkin` (in its own systemd scope, like `lab.probe_binary`). `PARITY_NO_BUILD=1`
-    skips the build (run_queue_par.sh builds before it starts its streams); a custom PUMPKIN_BIN is only warned about. Always prints the
+    `tools/parity/cargo_locked.sh build --profile parity -p pepo` (in its own systemd scope, like `lab.probe_binary`). `PARITY_NO_BUILD=1`
+    skips the build (run_queue_par.sh builds before it starts its streams); a custom PEPO_BIN is only warned about. Always prints the
     binary's mtime."""
     global _FRESH_CHECKED
     if _FRESH_CHECKED:
         return
     _FRESH_CHECKED = True
-    binp = Path(PUMPKIN_BIN)
-    default = lab.ROOT / "target" / "parity" / "pumpkin"
+    binp = Path(PEPO_BIN)
+    default = lab.ROOT / "target" / "parity" / "pepo"
 
     def newest_source():
         best = 0.0
@@ -56,17 +56,17 @@ def ensure_fresh_binary():
         return (not binp.exists()) or binp.stat().st_mtime < newest_source()
 
     if stale() and os.environ.get("PARITY_NO_BUILD") != "1" and binp == default:
-        print("[parity] Pumpkin binary missing or older than the sources: building it (tools/parity/cargo_locked.sh build --profile parity -p pumpkin)", flush=True)
-        cmd = [str(lab.ROOT / "tools/parity/cargo_locked.sh"), "build", "--profile", "parity", "-p", "pumpkin"]
+        print("[parity] Pepo binary missing or older than the sources: building it (tools/parity/cargo_locked.sh build --profile parity -p pepo)", flush=True)
+        cmd = [str(lab.ROOT / "tools/parity/cargo_locked.sh"), "build", "--profile", "parity", "-p", "pepo"]
         if shutil.which("systemd-run"):
             cmd = ["systemd-run", "--user", "--scope", "-q", "--collect"] + cmd
         r = subprocess.run(cmd, cwd=lab.ROOT)
         if r.returncode:
-            raise SystemExit("cargo build of the parity pumpkin binary failed")
+            raise SystemExit("cargo build of the parity pepo binary failed")
     if not binp.exists():
-        raise SystemExit(f"{binp} missing: tools/parity/cargo_locked.sh build --profile parity -p pumpkin")
+        raise SystemExit(f"{binp} missing: tools/parity/cargo_locked.sh build --profile parity -p pepo")
     age = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(binp.stat().st_mtime))
-    note = "STALE (older than the sources, PARITY_NO_BUILD or a custom PUMPKIN_BIN: results do NOT cover the current code)" if stale() else "up to date"
+    note = "STALE (older than the sources, PARITY_NO_BUILD or a custom PEPO_BIN: results do NOT cover the current code)" if stale() else "up to date"
     print(f"[parity] ##### PUMPKIN BINARY {binp} built {age}: {note} #####", flush=True)
 
 
@@ -101,7 +101,7 @@ def jvm_live_heap_mb(pid):
 
 
 class Server(vanilla_world.Server):
-    """Common interface (cmd / wait_for / stop / q / p) for both servers. kind = 'vanilla' | 'pumpkin'."""
+    """Common interface (cmd / wait_for / stop / q / p) for both servers. kind = 'vanilla' | 'pepo'."""
 
     def __init__(self, kind, workdir, seed=SEED, jvm=None, vd=2, sd=2, props=None, port=None, gamemode="survival", extra_cfg=None):
         self.kind = kind
@@ -117,26 +117,26 @@ class Server(vanilla_world.Server):
                                           extra_props=dict({"pause-when-empty-seconds": "-1", "view-distance": str(vd), "simulation-distance": str(sd),
                                                             "server-port": str(self.port), "max-players": "100", "white-list": "false", "gamemode": gamemode, "enforce-whitelist": "false", "network-compression-threshold": "256", "allow-flight": "true"}, **(props or {})))
             return
-        # Pumpkin: the first boot writes config/*.toml, then patch them and boot again.
+        # Pepo: the first boot writes config/*.toml, then patch them and boot again.
         ensure_fresh_binary()
-        if not PUMPKIN_BIN.exists():
-            raise SystemExit(f"{PUMPKIN_BIN} missing: CARGO_TARGET_DIR=target-perf cargo build --release -p pumpkin")
-        subprocess.run([str(PUMPKIN_BIN)], cwd=self.dir, input="stop\n", capture_output=True, text=True, timeout=120)
+        if not PEPO_BIN.exists():
+            raise SystemExit(f"{PEPO_BIN} missing: CARGO_TARGET_DIR=target-perf cargo build --release -p pepo")
+        subprocess.run([str(PEPO_BIN)], cwd=self.dir, input="stop\n", capture_output=True, text=True, timeout=120)
         # The first boot already created a world with a random seed; drop it so the patched seed is used.
         shutil.rmtree(self.dir / "world", ignore_errors=True)
         self._patch_config(seed, vd, sd, gamemode, *((self.extra_cfg,) if self.extra_cfg else ()))  # old 4-arg monkeypatch wrappers stay valid when unused
-        self.p = subprocess.Popen([str(PUMPKIN_BIN)], cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.p = subprocess.Popen([str(PEPO_BIN)], cwd=self.dir, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=self._pump, daemon=True).start()
 
     def _patch_config(self, seed, vd, sd, gamemode, extra=None):
-        """Edit pumpkin.toml (written by the first boot): (section, key) -> raw TOML value."""
+        """Edit pepo.toml (written by the first boot): (section, key) -> raw TOML value."""
         want = {("", "seed"): f'"{seed}"', ("", "spawn_protection"): "0", ("", "pause_when_empty_seconds"): "-1", ("", "allow_flight"): "true", ("", "default_gamemode"): f'"{gamemode.capitalize()}"',
                 ("networking.java", "address"): f'"127.0.0.1:{self.port}"', ("networking.java", "online_mode"): "false", ("networking.java", "encryption"): "false",
                 ("networking.java", "view_distance"): str(vd), ("networking.java", "simulation_distance"): str(sd),
                 ("networking.java", "max_players"): "200", ("networking.bedrock", "enabled"): "false", ("telemetry", "enabled"): "false", ("update_checker", "enabled"): "false"}
         want.update(extra or {})
-        path = self.dir / "pumpkin.toml"
+        path = self.dir / "pepo.toml"
         out, sec, seen = [], "", set()
         for line in path.read_text().splitlines():
             m = re.match(r"\[(.+)\]", line)
@@ -148,7 +148,7 @@ class Server(vanilla_world.Server):
                 seen.add((sec, k.group(1)))
             out.append(line)
         if seen != set(want):
-            raise SystemExit(f"pumpkin.toml keys not found: {set(want) - seen}")
+            raise SystemExit(f"pepo.toml keys not found: {set(want) - seen}")
         path.write_text("\n".join(out) + "\n")
 
     def ready(self, timeout=300):

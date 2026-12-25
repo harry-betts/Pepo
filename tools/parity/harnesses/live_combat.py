@@ -1,6 +1,6 @@
 """Live combat smoke traces (pass A, L1): melee cooldown/crit/sweep/hurt time/kill credit/reach, shield, bow, crossbow,
 trident, thrown items, fishing, death handling, difficulty scaling, ranged/component enchantments. One bot per scenario
-(two for the shield-disable case) against NoAI targets on a vanilla 26.3 server and on Pumpkin (`tools/parity/live_lib.py`,
+(two for the shield-disable case) against NoAI targets on a vanilla 26.3 server and on Pepo (`tools/parity/live_lib.py`,
 METHODS.md "Writing a live scenario"). Night (no zombie sun burn), hard difficulty (`/damage` scaling).
 `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP=<file>` as for live_trace."""
 import sys
@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
 
 NAME = "live_combat"
-AREA = "player combat, ranged weapons, death and enchantment effects (live vanilla server vs Pumpkin, bot)"
+AREA = "player combat, ranged weapons, death and enchantment effects (live vanilla server vs Pepo, bot)"
 
 RULES = dict(difficulty="hard", time=18000)
 KI_ORDER = "D59: KI live_trace: player tick order"
@@ -320,7 +320,7 @@ def mace_smash(S):
     X, Y, Z = S.abs(0.5, 5, 0.5)
     S.every(3, 12, lambda T: T.bot(bot).move(x=X, y=Y - 0.25 * (T.tick - 3), z=Z, on_ground=False))
     S.at(13, lambda T: T.bot(bot).attack(T.eid(a)))
-    # land again so the bot is never left airborne (vanilla and Pumpkin both kick for flying)
+    # land again so the bot is never left airborne (vanilla and Pepo both kick for flying)
     S.at(15, lambda T: T.bot(bot).move(x=X, y=Y - 5.0, z=Z, on_ground=True))
     S.record(a, "Health", mode="final")
 

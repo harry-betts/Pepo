@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "anvil"
-AREA = "pumpkin-inventory anvil result (AnvilMenu.createResult)"
+AREA = "pepo-inventory anvil result (AnvilMenu.createResult)"
 ORACLE = "AnvilOracle"
 PROBE = "anvil"
 
@@ -324,8 +324,8 @@ def corpus_perm(u):
     """Order-dependent cases (KNOWN_ISSUES #20): vanilla iterates the addition's Holder map in identity-hash order.
     A `perm` case makes the oracle run vanilla's createResult under EVERY iteration order of the addition (forced
     through a substituted fastutil map) and print the sorted set of distinct outcomes; the probe does the same with
-    every stored order of Pumpkin's addition. Equal sets prove the per-order logic matches vanilla for all orders,
-    so Pumpkin's single (stored-order) result is always one of the outcomes a vanilla JVM can produce. Which one
+    every stored order of Pepo's addition. Equal sets prove the per-order logic matches vanilla for all orders,
+    so Pepo's single (stored-order) result is always one of the outcomes a vanilla JVM can produce. Which one
     vanilla produces on a given JVM run is identity-hash luck (documented exclusion)."""
     rng = random.Random(0x0DE7)
     items, maxd, info, ench = u["items"], u["max_damage"], u["info"], u["ench"]

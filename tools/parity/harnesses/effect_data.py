@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "effect_data"
-AREA = "pumpkin-data effect.rs + pumpkin-core entity/effect should_apply_effect_tick"
+AREA = "pepo-data effect.rs + pepo-core entity/effect should_apply_effect_tick"
 ORACLE = "EffectDataOracle"
 PROBE = "effect_data"
 

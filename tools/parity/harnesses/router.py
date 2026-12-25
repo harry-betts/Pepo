@@ -1,8 +1,8 @@
-"""Noise router / density functions: vanilla RandomState (uncached sampling) vs Pumpkin ProtoNoiseRouters."""
+"""Noise router / density functions: vanilla RandomState (uncached sampling) vs Pepo ProtoNoiseRouters."""
 import random as pyrandom
 
 NAME = "router"
-AREA = "pumpkin-world/src/generation/noise/router (proto router, chunk router, multi-noise sampler)"
+AREA = "pepo-world/src/generation/noise/router (proto router, chunk router, multi-noise sampler)"
 ORACLE = "RouterOracle"
 PROBE = "router"
 

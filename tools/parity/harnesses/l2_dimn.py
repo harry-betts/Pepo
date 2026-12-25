@@ -1,4 +1,4 @@
-"""L2 live traces for the dimension rows DIMN-01, 02, 04, 05, 06, 07 (and WORLD-10): vanilla 26.3 server vs Pumpkin, bots.
+"""L2 live traces for the dimension rows DIMN-01, 02, 04, 05, 06, 07 (and WORLD-10): vanilla 26.3 server vs Pepo, bots.
 
 Written without being run (the coordinator debugs). Machinery: `tools/parity/live_lib.py`, METHODS.md "Writing a live
 scenario"; `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP=<file>`; scenario docstrings start with the row ids so
@@ -80,7 +80,7 @@ def mask_probe(S, p, tick, checks, obj="l2m", known=""):
 
 def nether_arena(S, nx, nz, half=17):
     """Flat, terrain-free Nether area (floor y=60, air 61..126, roof y=127), force-loaded, filled at tick 3 and again at 8
-    (Pumpkin can lose the first fill while the chunks are still loading, see m_nether_ultrawarm)."""
+    (Pepo can lose the first fill while the chunks are still loading, see m_nether_ultrawarm)."""
     x0, x1, z0, z1 = nx - half, nx + half, nz - half, nz + half
     S.setup.append(f"{NETHER}forceload add {x0} {z0} {x1} {z1}")
     for t in (3, 8):
@@ -135,7 +135,7 @@ def dimn01_portal_to_nether(S):
     S.every(11, 88, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
     S.watch(bot, None, S.blk(0, 1, 4), S.blk(1, 2, 4), S.blk(0, 3, 4), mode="shift", shift=1, events=TRAVEL, event_ignore=("pitch", "seed"),
-            event_known=(', -25, ', "D3: lava/water fizz and break-block level events of generated terrain 225 blocks below the arena at tick 52, only on Pumpkin (cave fluids of the generated world, not scenario blocks)"))
+            event_known=(', -25, ', "D3: lava/water fizz and break-block level events of generated terrain 225 blocks below the arena at tick 52, only on Pepo (cave fluids of the generated world, not scenario blocks)"))
     mask_init(S)
     mask_probe(S, probe(S, 0), 125, arrival_checks(me(S, bot)))
 
@@ -159,7 +159,7 @@ def dimn01_portal_nether_to_overworld_linked(S):
     S.every(13, 92, lambda T: T.bot(bot).move(dx=0.0))
     record_traveller(S, bot)
     S.watch(bot, None, S.blk(0, 2, 4), mode="shift", shift=1, events=TRAVEL,
-            event_known=('"event": 2001', "D3: a single break-block level event (state tall_grass) of terrain 12 blocks from the portal at tick 118, only on Pumpkin (natural terrain plant outside the arena; support/neighbour tick order of generated terrain, unattributed)"))
+            event_known=('"event": 2001', "D3: a single break-block level event (state tall_grass) of terrain 12 blocks from the portal at tick 118, only on Pepo (natural terrain plant outside the arena; support/neighbour tick order of generated terrain, unattributed)"))
     mask_init(S)
     mask_probe(S, probe(S, 0), 130, arrival_checks(me(S, bot)))
 
@@ -194,7 +194,7 @@ def dimn07_entities_through_portal(S):
     tags = ("dpx_item", "dpx_pig", "dpx_stand", "dpx_arrow", "dpx_boat", "dpx_rider")
     checks = [(inn, f"if entity @e[tag={t},distance=..40]") for t in tags] + [(out, f"if entity @e[tag={t},distance=..12]") for t in tags]
     mask_init(S)
-    arrow_known = ("D59: the arrow (mask bit 3) hits the pig in the Nether on Pumpkin (PARITY_TRACE arrow_hit: pig x 34.82, hit x 34.36) and is discarded, "
+    arrow_known = ("D59: the arrow (mask bit 3) hits the pig in the Nether on Pepo (PARITY_TRACE arrow_hit: pig x 34.82, hit x 34.36) and is discarded, "
                    "vanilla's arrow passes: the pig exits 0.49 block apart from vanilla's exit point because of the entity push order (D59), so the "
                    "arrow's path crosses its box on one server only")
     mask_probe(S, probe(S, 0), 20, checks, known=arrow_known)
@@ -325,7 +325,7 @@ def dimn07_unloaded_destination(S):
     far = "execute in minecraft:the_nether positioned 3000 100 3000 run "
     for i, t in enumerate((6, 12, 40, 100)):
         mask_probe(S, probe(S, i), t, [(far, "if entity @e[tag=dun_item,distance=..5]"), (far, "if loaded 3000 100 3000")],
-                   known="D51: vanilla leaves the item of a `tp` into an unloaded Nether column unreachable (selector finds nothing, `if loaded` false, even 6 ticks later); Pumpkin loads the destination chunk and keeps the entity (behaviour deviation, entity not lost)")
+                   known="D51: vanilla leaves the item of a `tp` into an unloaded Nether column unreachable (selector finds nothing, `if loaded` false, even 6 ticks later); Pepo loads the destination chunk and keeps the entity (behaviour deviation, entity not lost)")
 
 
 # ================================================================================================ DIMN-02 end
@@ -343,12 +343,12 @@ def dimn02_end_portal_activate_and_arrive(S):
     portal and must arrive on the End platform: `Dimension`, `Pos`, `Rotation`, the `respawn` packet, and a bit mask of
     the obsidian platform (5x5 at y=49), the cleared air above it and the end crystals at tick 50. The first dragon-fight state
     (a dragon exists) is probed at tick 150: the fight creates the dragon once the 17x17 arena chunks are loaded
-    (`EnderDragonFight.isArenaLoaded`), which takes each server its own time (vanilla had it by tick 50, Pumpkin under a
+    (`EnderDragonFight.isArenaLoaded`), which takes each server its own time (vanilla had it by tick 50, Pepo under a
     loaded machine had not)."""
     S.rules(**RULES)
     S.near_any = True
     cx, cz = 0, -3
-    # the bot starts inside the ring (a move through the frame blocks is rejected by vanilla's collision check, Pumpkin
+    # the bot starts inside the ring (a move through the frame blocks is rejected by vanilla's collision check, Pepo
     # accepts any client position by design)
     bot = S.bot("Pf", 0.5, 0, cz + 0.5)
     ring = _end_frame(S, cx, cz)
@@ -392,7 +392,7 @@ def dimn02_end_exit_portal_return_and_credits(S):
     S.cmd(f"{END}tp {{bot:Px}} 1.5 100 1.5", tick=30)
     S.every(31, 32, lambda T: T.bot(bot).move(dx=0.0))
     S.at(38, lambda T: T.bot(bot).respawn())
-    K2 = "portal contact: Pumpkin checks the portal block one tick after the teleport into it (credits and the second trip's respawn packets are one tick later)"
+    K2 = "portal contact: Pepo checks the portal block one tick after the teleport into it (credits and the second trip's respawn packets are one tick later)"
     S.record(bot, "Dimension", "Health", known=K2)
     S.record(bot, "Pos", "Rotation", tol=1e-3, known=K2)
     S.record(bot, "seenCredits", mode="final")
@@ -450,7 +450,7 @@ def dimn04_respawn_anchor_nether(S):
     S.record(bot, "Pos", tol=1e-3)
     S.record(bot, "respawn", "Inventory", mode="final")
     S.watch(bot, None, "block.%d,%d,%d" % ax, "block.%d,%d,%d" % bx, mode="shift", shift=1,
-            known="D59: vanilla depletes the anchor while the respawning player is not in the chunk map (the new state reaches the client inside the re-sent chunk data); Pumpkin broadcasts a block update to the dead player's connection at the same tick (same final client state)")
+            known="D59: vanilla depletes the anchor while the respawning player is not in the chunk map (the new state reaches the client inside the re-sent chunk data); Pepo broadcasts a block update to the dead player's connection at the same tick (same final client state)")
     S.watch(bot, None, events=("respawn", "player_position", "game_event", "set_default_spawn_position", "system_chat", "sound", "level_event"))
 
 
@@ -644,7 +644,7 @@ def cmd07_rule_allow_entering_nether(S):
     nether_arena(S, nx, nz)
     # The arena fills pop the Nether vegetation standing on the replaced floor (warped roots, fungi) as item drops at random
     # offsets on both servers. One lying where the destination portal is created at tick ~90 travels back through it at once
-    # (items have no portal wait, and the rule only bars the way into the Nether) and the bot picks it up: Pumpkin ended a
+    # (items have no portal wait, and the rule only bars the way into the Nether) and the bot picks it up: Pepo ended a
     # run with one `warped_roots`, vanilla earlier runs with 2, 1 and 0 stacks. The drops are removed after both fills.
     for t in (9, 12):
         S.cmd(f"{NETHER}kill @e[type=item]", tick=t)

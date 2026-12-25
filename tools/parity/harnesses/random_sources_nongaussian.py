@@ -2,7 +2,7 @@
 from random_sources import corpus as source_corpus
 
 NAME = "random_sources_nongaussian"
-AREA = "pumpkin-util random sources (all non-Gaussian operations)"
+AREA = "pepo-util random sources (all non-Gaussian operations)"
 ORACLE = "RandomOracle"
 PROBE = "random"
 

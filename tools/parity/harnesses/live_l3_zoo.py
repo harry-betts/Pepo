@@ -1,6 +1,6 @@
 """Live L3 entity NBT zoo (ENTITY-16, ENTITY-01, MOB-28/29 save formats): every summonable entity type of 26.3 is summoned NoAI/silent/no gravity
 at a fixed place on both servers and the top-level NBT keys the vanilla server reports for that type (`zoo_keys.json`, harvested once from
-the vanilla server with `data get entity`) are compared after 6 ticks. A key that Pumpkin does not save (or saves with another value
+the vanilla server with `data get entity`) are compared after 6 ticks. A key that Pepo does not save (or saves with another value
 or type) is a mismatch of that type's `<key>`. Types that cannot be summoned from a command without extra data (player, item,
 fishing_bobber, firework_rocket, evoker_fangs) and the ones that act at once (lightning_bolt, tnt, end_crystal) are covered elsewhere."""
 import json
@@ -56,7 +56,7 @@ def build_chunk(i):
 
 
 D123 = ("D123: round trip of entity classes without a living base tick (projectiles, minecarts, boats, hanging entities): the projectile "
-        "/ minecart `Rotation` follows Pumpkin's own tick")
+        "/ minecart `Rotation` follows Pepo's own tick")
 PROJ = {"breeze_wind_charge", "dragon_fireball", "egg", "ender_pearl", "experience_bottle", "fireball", "lingering_potion", "llama_spit",
         "shulker_bullet", "small_fireball", "snowball", "splash_potion", "wind_charge", "wither_skull", "arrow", "spectral_arrow", "trident",
         "eye_of_ender", "potion", "thrown_trident"}

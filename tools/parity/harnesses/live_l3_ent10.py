@@ -1,4 +1,4 @@
-"""Live L3 entity traces, round 10 (vanilla 26.3 server vs Pumpkin, bots): the ENTITY-05 / 08 / 09 / 10 scenarios that `L3_BLOCKERS.md`
+"""Live L3 entity traces, round 10 (vanilla 26.3 server vs Pepo, bots): the ENTITY-05 / 08 / 09 / 10 scenarios that `L3_BLOCKERS.md`
 lists as missing (tempt, flee, door breaking, creeper fuse, job site claims, the warden summoned by a shrieker). Written code-only on
 2026-12-07 and NEVER RUN: expect harness tuning on the first run. Every random outcome is reduced to a probe boolean by a command
 (D1 / D182 envelopes) so the exact compare of the probes stays strict. Machinery and conventions as `live_l3_ent4.py`."""
@@ -51,8 +51,8 @@ def entity05_avoid_zombie(S):
     D1): a NoAI zombie 3 blocks from an AI villager. At tick 60 the villager is more than 5 blocks from the zombie on both servers
     (probe, strict), and a control villager 27 blocks from the zombie (24 from the probe zombies) did not come closer than 12 to any zombie (probe: at night a villager without a
     home strolls, `GoToClosestVillage` picks random points up to 15 blocks away at 0.135 blocks per tick, so in 60 ticks it covers at most
-    8 blocks; from 15 blocks away such a stroll brought the control within 12 in one Pumpkin run, D1). The panic starts after the
-    villager's first hostile scan (`Sensor`: a random first tick within the 20 tick scan rate, D1: vanilla fled from tick 13, Pumpkin from
+    8 blocks; from 15 blocks away such a stroll brought the control within 12 in one Pepo run, D1). The panic starts after the
+    villager's first hostile scan (`Sensor`: a random first tick within the 20 tick scan rate, D1: vanilla fled from tick 13, Pepo from
     tick 22 in one run pair), and the flee point is random, so at tick 40 a late, sideways flight could still be within 5 blocks; by tick 60
     every flight has run at least 35 ticks (about 9 blocks)."""
     S.rules(difficulty="normal", **NIGHT)

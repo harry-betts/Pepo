@@ -3,11 +3,11 @@
 NEVER RUN YET (written code-only while the machine was reserved; see docs/parity/VERIFY_BACKLOG.md). Only `python3 -m py_compile`.
 
 What the catalog rows ask for beyond l2_perf and where it is measured here:
-  PERF-01  "jar/binary size, RSS after 10 minutes idle"   -> binary_size_mb (info: vanilla jar size vs Pumpkin binary), idle_rss_1min_mb,
+  PERF-01  "jar/binary size, RSS after 10 minutes idle"   -> binary_size_mb (info: vanilla jar size vs Pepo binary), idle_rss_1min_mb,
            idle_rss_10min_mb, idle_rss_growth_mb (minute 1 -> end; the idle window is PERF_L3_IDLE seconds, default 600)
   PERF-02  "overworld/nether/end, 1 and N threads"       -> chunkgen_{overworld,nether,end}_cps and *_kb_per_chunk (radius 7 = 225 chunks,
            one forceload command per dimension via `execute in`), and the overworld throughput pinned to 1 CPU, 4 CPUs (PERF_L3_CPUS)
-           with os.sched_setaffinity on this process BEFORE the server starts (children inherit it; the same limit for the JVM and Pumpkin)
+           with os.sched_setaffinity on this process BEFORE the server starts (children inherit it; the same limit for the JVM and Pepo)
   PERF-06  "1/20/100 bot clients"                        -> players20_*, players100_* (cpu cores, mspt, rss) with perf_smoke.bots_run
   PERF-07  "load time of large worlds, shutdown time"    -> a radius-12 world is generated and saved, the server stops (reload_shutdown_s) and is
            started again on the SAME directory: reload_ready_s (boot to ready) and reload_chunks_s (every forced chunk loaded from disk again),
@@ -15,9 +15,9 @@ What the catalog rows ask for beyond l2_perf and where it is measured here:
   PERF-08  "long-run stability"                          -> a soak of PERF_L3_SOAK_MIN minutes (default 20; 1440 = the 24 h of the row) with 5 bots
            teleporting in circles: soak_log_errors == 0, soak_rss_growth_mb bounded, soak_mspt vs vanilla, final tick-query P99 sanity
 Judging is the same as l2_perf (time <= 1.10x, memory <= 1.05x vanilla with the same noise floors; stability rows absolute) so the
-two harnesses read alike. A metric Pumpkin could not measure is a mismatch.
+two harnesses read alike. A metric Pepo could not measure is a mismatch.
 
-Env: PUMPKIN_BIN, PERF_BOTS (bench_bots), PARITY_XMX (vanilla heap, default 1536m), PERF_L3_ONLY=vanilla|pumpkin, PERF_L3_PHASES=comma list of
+Env: PEPO_BIN, PERF_BOTS (bench_bots), PARITY_XMX (vanilla heap, default 1536m), PERF_L3_ONLY=vanilla|pepo, PERF_L3_PHASES=comma list of
 idle,dims,threads,reload,players,soak (default all), PERF_L3_IDLE, PERF_L3_SOAK_MIN, PERF_L3_CPUS (default "1,4"), PERF_L3_CACHE=1 reuses the
 last vanilla numbers for the same jar and harness source.
 Run: python3 tools/parity/parity.py l3_perf        Result: .local/parity/l3_perf/last.json
@@ -118,8 +118,8 @@ def boot(perf, lab, kind, tag, vd=2, sd=2):
 def phase_idle(perf, lab, kind, m):
     s, _ = boot(perf, lab, kind, "idle")
     try:
-        if kind == "pumpkin":
-            m["binary_size_mb"] = Path(perf.PUMPKIN_BIN).stat().st_size / 1048576
+        if kind == "pepo":
+            m["binary_size_mb"] = Path(perf.PEPO_BIN).stat().st_size / 1048576
         else:
             m["binary_size_mb"] = Path(lab.jar()).stat().st_size / 1048576
         ps.settle(s, 60)
@@ -249,12 +249,12 @@ def measure(perf, lab, kind, phases, errs):
 
 def run(lab, fresh, show):
     import perf
-    binp = os.environ.get("PUMPKIN_BIN")
+    binp = os.environ.get("PEPO_BIN")
     if not binp:
-        binp = lab.ROOT / "target-perf" / "release" / "pumpkin"
+        binp = lab.ROOT / "target-perf" / "release" / "pepo"
         if not Path(binp).exists():
-            binp = lab.ROOT / "target" / "parity" / "pumpkin"
-    perf.PUMPKIN_BIN = Path(binp)
+            binp = lab.ROOT / "target" / "parity" / "pepo"
+    perf.PEPO_BIN = Path(binp)
     out = lab.LOCAL / "l3_perf"
     out.mkdir(parents=True, exist_ok=True)
     only = os.environ.get("PERF_L3_ONLY")
@@ -263,7 +263,7 @@ def run(lab, fresh, show):
     cache = out / f"vanilla-{key}.json"
     print(f"[l3_perf] {perf.machine_info()}  phases={phases} idle={IDLE_S}s soak={SOAK_MIN:g}min")
     errs, res = [], {}
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         if only and kind != only:
             continue
         if kind == "vanilla" and os.environ.get("PERF_L3_CACHE") and cache.exists() and not fresh:
@@ -274,17 +274,17 @@ def run(lab, fresh, show):
         res[kind] = measure(perf, lab, kind, phases, errs)
         if kind == "vanilla" and len(errs) == n0:
             cache.write_text(json.dumps(res[kind], indent=1, default=str))
-    v, p = res.get("vanilla", {}), res.get("pumpkin", {})
+    v, p = res.get("vanilla", {}), res.get("pepo", {})
     fails, rows = [], {}
     print(f"\n[l3_perf] thresholds: time <= {T_TIME:g}x, memory <= {T_MEM:g}x vanilla")
-    print(f"  {'row':8} {'metric':32} {'vanilla':>10} {'pumpkin':>10} {'ratio':>7}  verdict")
+    print(f"  {'row':8} {'metric':32} {'vanilla':>10} {'pepo':>10} {'ratio':>7}  verdict")
     results = []
     for row, name, unit, direction, kind in METRICS:
         if not any(name in d for d in (v, p)) and not _wanted(name, phases):
             continue
         verdict, ratio = l2_perf.judge(row, name, unit, direction, kind, v.get(name), p.get(name), T_TIME if kind == "time" else T_MEM, KNOWN)
         rows.setdefault(row, []).append(verdict)
-        results.append({"row": row, "metric": name, "vanilla": v.get(name), "pumpkin": p.get(name), "ratio": ratio, "verdict": verdict})
+        results.append({"row": row, "metric": name, "vanilla": v.get(name), "pepo": p.get(name), "ratio": ratio, "verdict": verdict})
         if verdict in ("FAIL", "NOT MEASURED"):
             fails.append(f"{name} {verdict}" + (f" {ratio:.2f}x" if ratio else ""))
         note = f"  ({KNOWN[name]})" if verdict == "KNOWN" and name in KNOWN else ""
@@ -299,7 +299,7 @@ def run(lab, fresh, show):
         stab.append(("PERF-01", f"idle RSS growth minute 1 -> {IDLE_S // 60} <= {lim:.0f} MB", g_p is not None and g_p <= lim, f"{g_p} (vanilla {g_v})"))
     if "soak" in phases:
         e_p = p.get("soak_log_errors")
-        stab.append(("PERF-08", "soak_log_errors == 0 on Pumpkin", e_p is not None and e_p == 0, f"{e_p}"))
+        stab.append(("PERF-08", "soak_log_errors == 0 on Pepo", e_p is not None and e_p == 0, f"{e_p}"))
         g_p, g_v = p.get("soak_rss_growth_mb"), v.get("soak_rss_growth_mb")
         lim = max(30.0, 1.5 * (g_v or 0.0) + 20.0) * max(1.0, SOAK_MIN / 20.0 * 0.25)   # allow a quarter more per extra 20 min
         stab.append(("PERF-08", f"soak RSS growth <= {lim:.0f} MB over {SOAK_MIN:g} min", g_p is not None and g_p <= lim, f"{g_p} (vanilla {g_v})"))
@@ -312,7 +312,7 @@ def run(lab, fresh, show):
         fails.append(f"run failure: {e}")
         print(f"  FAILURE: {e}")
     print(f"[l3_perf] {len(results) + len(stab)} checks, {len(fails)} mismatches" + (": " + ", ".join(fails) if fails else ""))
-    (out / "last.json").write_text(json.dumps({"vanilla": v, "pumpkin": p, "results": results, "stability": stab, "failures": fails}, indent=1, default=str))
+    (out / "last.json").write_text(json.dumps({"vanilla": v, "pepo": p, "results": results, "stability": stab, "failures": fails}, indent=1, default=str))
     return {"cases": len(results) + len(stab), "mismatches": len(fails)}
 
 

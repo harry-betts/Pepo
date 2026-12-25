@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "structure_starts"
-AREA = "pumpkin-world generation/structure (placement, start generation)"
+AREA = "pepo-world generation/structure (placement, start generation)"
 
 CASES = [
     (12345, "overworld", (-48, -48, 47, 47)),
@@ -55,7 +55,7 @@ def parse_pieces(text):
 
 def compare_pieces(work, seed, dim, corpus, limit=20):
     """STRUCTURE_PIECES=1: per start, compare piece count and the box of every piece by index (vanilla `StructuresOracle` piece
-    trace vs `pumpkin-parity structures` piece trace); print the first differing piece of each start as NOTE lines."""
+    trace vs `pepo-parity structures` piece trace); print the first differing piece of each start as NOTE lines."""
     vp, pp = work / "pieces.out", work / "pumpkin_pieces.out"
     at = os.environ.get("STRUCTURE_PIECES_AT")        # "x,z;x,z": trace only these start chunks (cheap vanilla run, own cache files)
     if at and os.environ.get("STRUCTURE_PIECES_SEED") not in (None, str(seed)):
@@ -76,7 +76,7 @@ def compare_pieces(work, seed, dim, corpus, limit=20):
             print(f"NOTE pieces: StructuresOracle failed: {r.stderr[-800:]}")
             return 0
         vp.with_suffix(".tmp").rename(vp)
-    r = subprocess.run([str(lab.probe_binary()), "structures", str(seed), dim, str(corpus), str(work / "pumpkin.out"), str(pp)],
+    r = subprocess.run([str(lab.probe_binary()), "structures", str(seed), dim, str(corpus), str(work / "pepo.out"), str(pp)],
                        capture_output=True, text=True)
     if r.returncode:
         print(f"NOTE pieces: probe failed: {r.stderr[-800:]}")
@@ -86,14 +86,14 @@ def compare_pieces(work, seed, dim, corpus, limit=20):
     for key in sorted(set(v) | set(p)):
         a = sorted(v.get(key, []), key=lambda e: e[0])
         b = sorted(p.get(key, []), key=lambda e: e[0])
-        # mansion: Pumpkin has one extra (foundation) piece at the end
+        # mansion: Pepo has one extra (foundation) piece at the end
         why = None
         for i in range(min(len(a), len(b))):
             if a[i][1] != b[i][1]:
-                why = f"piece #{i} box vanilla={a[i][1]} pumpkin={b[i][1]} | vanilla detail: {a[i][2][:120]} | pumpkin detail: {b[i][2][:120]}"
+                why = f"piece #{i} box vanilla={a[i][1]} pepo={b[i][1]} | vanilla detail: {a[i][2][:120]} | pepo detail: {b[i][2][:120]}"
                 break
         if why is None and len(a) != len(b):
-            why = f"piece count vanilla={len(a)} pumpkin={len(b)}"
+            why = f"piece count vanilla={len(a)} pepo={len(b)}"
         if why:
             bad += 1
             if shown < limit:
@@ -126,7 +126,7 @@ def run(lab_, fresh=False, show=8):
             if r.returncode or not (work / "starts.tmp").exists():
                 sys.exit(f"StructuresOracle failed:\n{r.stdout[-1500:]}\n{r.stderr[-2500:]}")
             (work / "starts.tmp").rename(out)
-        pout = work / "pumpkin.out"
+        pout = work / "pepo.out"
         r = subprocess.run([str(lab.probe_binary()), "structures", str(seed), dim, str(work / "corpus.txt"), str(pout)],
                            capture_output=True, text=True)
         if r.returncode:
@@ -142,12 +142,12 @@ def run(lab_, fresh=False, show=8):
                 nbad += 1
                 sa = {l.split()[0] for l in a}; sb = {l.split()[0] for l in b}
                 for k in sa ^ sb:
-                    kinds[("missing-in-pumpkin" if k in sa else "extra-in-pumpkin", k)] += 1
+                    kinds[("missing-in-pepo" if k in sa else "extra-in-pepo", k)] += 1
                 for k in sa & sb:
                     kinds[("differs", k)] += 1
                 if shown < show:
                     shown += 1
-                    print(f"    chunk {c}\n      vanilla: {a}\n      pumpkin: {b}")
+                    print(f"    chunk {c}\n      vanilla: {a}\n      pepo: {b}")
         total += len(cs); bad += nbad
         if os.environ.get("STRUCTURE_PIECES"):
             compare_pieces(work, seed, dim, work / "corpus.txt", int(os.environ.get("STRUCTURE_PIECES_LIMIT", "20")))

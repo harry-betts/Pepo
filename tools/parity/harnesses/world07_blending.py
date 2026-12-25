@@ -5,28 +5,28 @@ Vanilla marks a chunk as 'old terrain' with the chunk NBT compound `blending_dat
 overworld = minSectionY, maxSectionY+1). When vanilla generates a NEW chunk with such chunks nearby
 (`Blender.of(WorldGenRegion)`), the terrain height / density / biomes at the seam are blended towards the old chunk.
 
-Procedure (all with the real vanilla 26.3 server and the real `pumpkin` binary, anvil format):
+Procedure (all with the real vanilla 26.3 server and the real `pepo` binary, anvil format):
   1. vanilla generates chunks 0..11 x 0..11 (fixed seed), save, `forceload remove all`, stop (cached; --fresh redoes).
   2. Two edited copies of that world are built by rewriting the region files with tools/parity-local NBT code:
        blend   chunks x 0..5 (full ones) get `blending_data {min_section:-4, max_section:20}`; chunks x >= 6 are deleted
        control chunks x >= 6 deleted, no marker (the new chunks are generated next to ordinary full chunks)
      (entity/poi region files are removed in both copies; the western chunks keep their blocks unchanged)
-  3. vanilla and Pumpkin each start on a copy of `blend` and of `control`, force-load chunks 6..11 x 0..11 (generated NEW,
+  3. vanilla and Pepo each start on a copy of `blend` and of `control`, force-load chunks 6..11 x 0..11 (generated NEW,
      next to the old west chunks), save, stop => 4 runs.
   4. Reports (cases counted):
        - blending effect on vanilla (blend vs control blocks differ at all; if not, the harness itself is invalid)  1 case
-       - blending effect on Pumpkin (Pumpkin blend vs Pumpkin control blocks differ)                                 1 case
+       - blending effect on Pepo (Pepo blend vs Pepo control blocks differ)                                 1 case
        - edge smoothing: for the first generated column (chunk x=6, local x=0, 192 z columns) the terrain height
-         |h(6,0,z) - h(5,15,z)| against the old neighbour column: mean per run; Pumpkin blend must be below Pumpkin
+         |h(6,0,z) - h(5,15,z)| against the old neighbour column: mean per run; Pepo blend must be below Pepo
          control iff vanilla blend is below vanilla control, and |pumpkin_blend - vanilla_blend| <= BLEND_STEP_TOL (1.5) 2 cases
-       - per chunk x 6..8 (the blended band) x z 0..11 (36 chunks): Pumpkin-vs-vanilla differing block states in the
+       - per chunk x 6..8 (the blended band) x z 0..11 (36 chunks): Pepo-vs-vanilla differing block states in the
          blend runs and in the control runs; mismatch when the blend diff exceeds the control diff by more than
-         BLEND_EXCESS_TOL (128, see the constant) blocks (Pumpkin worldgen without blending already differs from vanilla in places).
+         BLEND_EXCESS_TOL (128, see the constant) blocks (Pepo worldgen without blending already differs from vanilla in places).
 Terrain height = topmost block that is not air / liquid / leaves / log / plant-like (a proxy for the WG heightmaps, which
 full chunks do not save).
 
 Run: python3 tools/parity/parity.py world07_blending     (several minutes; base world cached, --fresh regenerates)
-Env: PUMPKIN_BIN, PARITY_XMX, BLEND_SEED (12345), BLEND_KEEP=1 keep scratch dirs, BLEND_STEP_TOL, BLEND_EXCESS_TOL,
+Env: PEPO_BIN, PARITY_XMX, BLEND_SEED (12345), BLEND_KEEP=1 keep scratch dirs, BLEND_STEP_TOL, BLEND_EXCESS_TOL,
 BLEND_ONLY_FEATURES (trace aid, see the constant; the verdicts are meaningless with it).
 Scratch: .local/parity/worlds/blend-*; result .local/parity/world07_blending/last.json
 """
@@ -42,12 +42,12 @@ from pathlib import Path
 PARITY = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PARITY))
 sys.path.insert(0, str(PARITY / "harnesses"))
-import e2e_import as E  # noqa: E402  (helpers: set_toml, launch_pumpkin, forceload, wait_line, drain, region_dir, blocks_of)
+import e2e_import as E  # noqa: E402  (helpers: set_toml, launch_pepo, forceload, wait_line, drain, region_dir, blocks_of)
 import nbt as N  # noqa: E402  (tag-preserving reader; we add a writer below)
 import vanilla_world  # noqa: E402
 
 NAME = "world07_blending"
-AREA = "chunk blending: old-terrain (blending_data) edges smoothed into newly generated neighbours, vanilla vs Pumpkin"
+AREA = "chunk blending: old-terrain (blending_data) edges smoothed into newly generated neighbours, vanilla vs Pepo"
 
 SEED = int(os.environ.get("BLEND_SEED", "12345"))
 AREA_CHUNKS = 12                  # chunks 0..11 on x and z
@@ -60,7 +60,7 @@ STEP_TOL = float(os.environ.get("BLEND_STEP_TOL", "1.5"))
 # shape blocks (chunks (6,5)/(6,7): moss/clay/deepslate pool floor + water vs air, no terrain, aquifer or carver difference).
 EXCESS_TOL = int(os.environ.get("BLEND_EXCESS_TOL", "128"))
 # Trace aid: only these placed features (comma list) run in the NEW chunks, on both servers (vanilla: no-op datapack in
-# the world copy, Pumpkin: PUMPKIN_PARITY_ONLY_FEATURES); a name that matches nothing (e.g. "none") gives terrain only.
+# the world copy, Pepo: PEPO_PARITY_ONLY_FEATURES); a name that matches nothing (e.g. "none") gives terrain only.
 # The cached base world (the old chunks) is never affected.
 ONLY_FEATURES = os.environ.get("BLEND_ONLY_FEATURES", "")
 DETAIL_CHUNKS = int(os.environ.get("BLEND_DETAIL_CHUNKS", "6"))   # worst chunks that get a per-block-kind / y / x breakdown
@@ -267,7 +267,7 @@ def east_want():
 
 
 def run_server(lab, perf, anvil, kind, name, world_copy, wroot):
-    """Start `kind` ('vanilla'|'pumpkin') on a copy of world_copy, force-load the east chunks (generated new), save, stop.
+    """Start `kind` ('vanilla'|'pepo') on a copy of world_copy, force-load the east chunks (generated new), save, stop.
     -> (region dir, diagnostics dict)"""
     root = wroot / f"blend-{name}"
     diag = {"run": name, "kind": kind}
@@ -281,8 +281,8 @@ def run_server(lab, perf, anvil, kind, name, world_copy, wroot):
         flush = "save-all flush"
     else:
         if ONLY_FEATURES:
-            os.environ["PUMPKIN_PARITY_ONLY_FEATURES"] = ONLY_FEATURES
-        s = E.launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=world_copy, seed=SEED)
+            os.environ["PEPO_PARITY_ONLY_FEATURES"] = ONLY_FEATURES
+        s = E.launch_pepo(perf, lab, root, anvil_chunks=True, world_src=world_copy, seed=SEED)
         s.ready(timeout=240)
         flush = "save-all"
     region = E.region_dir(root / "world")
@@ -303,7 +303,7 @@ def run_server(lab, perf, anvil, kind, name, world_copy, wroot):
     finally:
         s.stop()
     diag["time_s"] = int(time.time() - t0)
-    if kind == "pumpkin":
+    if kind == "pepo":
         bad = [E.ANSI.sub("", l).strip() for l in s.log if E.BAD_LOG.search(E.ANSI.sub("", l))]
         diag["bad_log_lines"] = bad[:20]
     print(f"[world07] run {name}: {diag}", flush=True)
@@ -411,7 +411,7 @@ def count_diff(anvil, a_chunks, b_chunks, c, shape=False):
 
 
 def diff_detail(anvil, a_chunks, b_chunks, c):
-    """what differs in chunk c (a = vanilla, b = Pumpkin): Counter of (vanilla block, pumpkin block) without properties,
+    """what differs in chunk c (a = vanilla, b = Pepo): Counter of (vanilla block, pepo block) without properties,
     Counter of y (16-block bands) and Counter of x (chunk local, 4-block bands); None when missing on one side"""
     from collections import Counter
     if c not in a_chunks or c not in b_chunks:
@@ -432,11 +432,11 @@ def diff_detail(anvil, a_chunks, b_chunks, c):
 
 
 def print_detail(anvil, chunks, c, tag, top=6):
-    d = diff_detail(anvil, chunks["vanilla-" + tag], chunks["pumpkin-" + tag], c)
+    d = diff_detail(anvil, chunks["vanilla-" + tag], chunks["pepo-" + tag], c)
     if d is None:
         return None
     kinds, ybands, xbands = d
-    print(f"      {tag:7s} vanilla->pumpkin " + ", ".join(f"{k[0]}->{k[1]} {n}" for k, n in kinds.most_common(top)))
+    print(f"      {tag:7s} vanilla->pepo " + ", ".join(f"{k[0]}->{k[1]} {n}" for k, n in kinds.most_common(top)))
     print(f"      {tag:7s} by y band " + " ".join(f"{y}:{n}" for y, n in sorted(ybands.items())) +
           " | by local x band " + " ".join(f"{x}:{n}" for x, n in sorted(xbands.items())))
     return {"kinds": [(list(k), n) for k, n in kinds.most_common(12)], "y": dict(sorted(ybands.items())),
@@ -458,7 +458,7 @@ def total_diff(anvil, a_chunks, b_chunks, chunks_list):
 def run(lab, fresh=False, show=8):
     import perf
     import anvil
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     try:
         anvil.set_defaults(lab.run_oracle("BlockDefaults", lab.LOCAL / "empty.txt").splitlines())
     except SystemExit:
@@ -497,7 +497,7 @@ def run(lab, fresh=False, show=8):
 
     # ---- the four runs
     regions, diags = {}, []
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         for tag in ("blend", "control"):
             name = f"{kind}-{tag}"
             regions[name], d = run_server(lab, perf, anvil, kind, name, copies[tag], wroot)
@@ -520,7 +520,7 @@ def run(lab, fresh=False, show=8):
 
     # ---- (1)/(2) blending effect inside each server (blend run vs control run, same server)
     effect = {}
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         tot, miss = total_diff(anvil, chunks[f"{kind}-blend"], chunks[f"{kind}-control"], new_chunks)
         by_x = {}
         for c in new_chunks:
@@ -542,34 +542,34 @@ def run(lab, fresh=False, show=8):
     report["edge_mean_step"] = {n: {"mean_abs": m, "columns": k} for n, (m, k) in mean.items()}
     for n, (m, k) in mean.items():
         print(f"[world07] seam |h(chunk 6,x=0) - h(chunk 5,x=15)| {n}: mean {m:.2f} over {k} columns")
-    first = [(z, steps["vanilla-blend"][z], steps["vanilla-control"][z], steps["pumpkin-blend"][z], steps["pumpkin-control"][z])
+    first = [(z, steps["vanilla-blend"][z], steps["vanilla-control"][z], steps["pepo-blend"][z], steps["pepo-control"][z])
              for z in range(min(AREA_CHUNKS * 16, 12))]
     for z, vb, vc, pb, pc in first:
-        print(f"    z={z}: (new,old) vanilla blend {vb} control {vc}; pumpkin blend {pb} control {pc}")
+        print(f"    z={z}: (new,old) vanilla blend {vb} control {vc}; pepo blend {pb} control {pc}")
     vb, vc = mean["vanilla-blend"][0], mean["vanilla-control"][0]
-    pb, pc = mean["pumpkin-blend"][0], mean["pumpkin-control"][0]
+    pb, pc = mean["pepo-blend"][0], mean["pepo-control"][0]
     cases += 1
     smooth_v = vb < vc
     smooth_p = pb < pc
     ok = (smooth_v == smooth_p) and smooth_v
     mism += 0 if ok else 1
     print(f"[world07] smoothing: vanilla blend {vb:.2f} vs control {vc:.2f} ({'smoothed' if smooth_v else 'NOT smoothed'}); "
-          f"pumpkin blend {pb:.2f} vs control {pc:.2f} ({'smoothed' if smooth_p else 'NOT smoothed'}): "
+          f"pepo blend {pb:.2f} vs control {pc:.2f} ({'smoothed' if smooth_p else 'NOT smoothed'}): "
           f"{'ok' if ok else 'MISMATCH'}")
     cases += 1
     close = abs(pb - vb) <= STEP_TOL
     mism += 0 if close else 1
-    print(f"[world07] blended seam step pumpkin {pb:.2f} vs vanilla {vb:.2f} (tolerance {STEP_TOL}): {'ok' if close else 'MISMATCH'}")
+    print(f"[world07] blended seam step pepo {pb:.2f} vs vanilla {vb:.2f} (tolerance {STEP_TOL}): {'ok' if close else 'MISMATCH'}")
 
-    # ---- (4) per chunk of the blended band: Pumpkin vs vanilla
+    # ---- (4) per chunk of the blended band: Pepo vs vanilla
     rows = []
     for x in BAND_X:
         for z in range(AREA_CHUNKS):
             c = (x, z)
-            nb = count_diff(anvil, chunks["vanilla-blend"], chunks["pumpkin-blend"], c)
-            nc = count_diff(anvil, chunks["vanilla-control"], chunks["pumpkin-control"], c)
-            sb = count_diff(anvil, chunks["vanilla-blend"], chunks["pumpkin-blend"], c, shape=True)
-            sc = count_diff(anvil, chunks["vanilla-control"], chunks["pumpkin-control"], c, shape=True)
+            nb = count_diff(anvil, chunks["vanilla-blend"], chunks["pepo-blend"], c)
+            nc = count_diff(anvil, chunks["vanilla-control"], chunks["pepo-control"], c)
+            sb = count_diff(anvil, chunks["vanilla-blend"], chunks["pepo-blend"], c, shape=True)
+            sc = count_diff(anvil, chunks["vanilla-control"], chunks["pepo-control"], c, shape=True)
             cases += 1
             if nb is None or nc is None:
                 mism += 1
@@ -583,7 +583,7 @@ def run(lab, fresh=False, show=8):
     report["band"] = rows
     for x in BAND_X:
         rs = [r for r in rows if r["chunk"][0] == x and r.get("blend") is not None and r.get("control") is not None]
-        print(f"[world07] band chunk x={x}: pumpkin-vs-vanilla differing blocks, blend runs {sum(r['blend'] for r in rs)} / "
+        print(f"[world07] band chunk x={x}: pepo-vs-vanilla differing blocks, blend runs {sum(r['blend'] for r in rs)} / "
               f"control runs {sum(r['control'] for r in rs)} over {len(rs)} chunks")
     badrows = [r for r in rows if r["verdict"] != "ok"]
     print(f"[world07] per-chunk: {len(rows)} chunks, {len(badrows)} with blend shape diff > control shape diff + "
@@ -612,7 +612,7 @@ def run(lab, fresh=False, show=8):
     if not os.environ.get("BLEND_KEEP"):
         for tag in ("blend", "control"):
             shutil.rmtree(wroot / f"blend-src-{tag}", ignore_errors=True)
-        for kind in ("vanilla", "pumpkin"):
+        for kind in ("vanilla", "pepo"):
             for tag in ("blend", "control"):
                 shutil.rmtree(wroot / f"blend-{kind}-{tag}", ignore_errors=True)
     return {"cases": cases, "mismatches": mism}

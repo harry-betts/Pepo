@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
       - run: rustup update stable && rustup default stable
       - name: Build
-        run: cargo build --release --locked -p pumpkin
+        run: cargo build --release --locked -p pepo
       - name: Package
         shell: bash
         run: |

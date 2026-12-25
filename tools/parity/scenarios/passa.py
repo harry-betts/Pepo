@@ -142,7 +142,7 @@ def register(add, ctx):
     golem("iron_lantern", iron_t, "setblock {x} " + str(Y + 2) + " {z} jack_o_lantern[facing=east]", [lambda ox: ent(ox, 0, "type=iron_golem")])
     golem("iron_incomplete", ["setblock {x} {y} {z} iron_block", "fill {x} " + str(Y + 1) + " 5 {x} " + str(Y + 1) + " 6 iron_block"],
           "setblock {x} " + str(Y + 2) + " {z} carved_pumpkin[facing=east]", [lambda ox: ent(ox, 0, "type=iron_golem")])
-    golem("iron_plain_pumpkin", iron_t, "setblock {x} " + str(Y + 2) + " {z} pumpkin", [lambda ox: ent(ox, 0, "type=iron_golem")])
+    golem("iron_plain_pumpkin", iron_t, "setblock {x} " + str(Y + 2) + " {z} pepo", [lambda ox: ent(ox, 0, "type=iron_golem")])
     golem("snow", ["setblock {x} {y} {z} snow_block", "setblock {x} " + str(Y + 1) + " {z} snow_block"],
           "setblock {x} " + str(Y + 2) + " {z} carved_pumpkin[facing=east]", [lambda ox: ent(ox, 0, "type=snow_golem")])
     golem("copper", ["setblock {x} {y} {z} copper_block"], "setblock {x} " + str(Y + 1) + " {z} carved_pumpkin[facing=east]",

@@ -1,6 +1,6 @@
 [files]
 # vanilla data and generated code; old-format fixtures hold vanilla's misspelled keys
-extend-exclude = ["assets/", "crates/pumpkin-data/src/generated", "crates/pumpkin-world/src/datafix/fixtures", "tools/parity/", "docs/parity/", "tools/multiversion/", "tools/pumpkin-parity/"]
+extend-exclude = ["assets/", "crates/pepo-data/src/generated", "crates/pepo-world/src/datafix/fixtures", "tools/parity/", "docs/parity/", "tools/multiversion/", "tools/pepo-parity/"]
 
 [default]
 extend-ignore-re = [

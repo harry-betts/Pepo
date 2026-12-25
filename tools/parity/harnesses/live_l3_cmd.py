@@ -1,4 +1,4 @@
-"""Live L3 command traces (vanilla 26.3 server vs Pumpkin, bots), family CMD: the world-editing commands (fill modes, setblock, clone,
+"""Live L3 command traces (vanilla 26.3 server vs Pepo, bots), family CMD: the world-editing commands (fill modes, setblock, clone,
 fillbiome, forceload), the entity commands (ride/rotate/damage/effect/attribute/tag/enchant/give/clear/item/loot/tp/spectate),
 selector sort/limit/player-only options, `/execute` geometry (positioned/rotated/facing/align/anchored/in/on/summon) and
 conditions/stores, functions and `/schedule` (data pack), scoreboard/team/bossbar/trigger/title commands, game administration
@@ -551,7 +551,7 @@ def cmd06_scoreboard_team_bossbar(S):
             event_known=[("set_title_text", "D60: a styled component's NBT keys go on the wire in another order (`color` before `text` in vanilla's hash order); the client reads the same component"),
                          ("set_subtitle_text", "D60: same NBT key order of a styled component"),
                          ("set_action_bar_text", "D60: same NBT key order of a styled component"),
-                         ("commands.trigger.failed", "D60: a command error is wrapped as `{text:'', extra:[..], color:red}` by vanilla and sent as the translatable itself by Pumpkin (same rendering)")])
+                         ("commands.trigger.failed", "D60: a command error is wrapped as `{text:'', extra:[..], color:red}` by vanilla and sent as the translatable itself by Pepo (same rendering)")])
 
 
 # ------------------------------------------------------------------------------------------------ CMD-07
@@ -619,7 +619,7 @@ def cmd08_player_management(S):
              (f"run msg {b} hello", "result")]
     run_all(S, items, 3, P)
     S.watch(a, None, events=("entity_event", "system_chat", "disguised_chat"),
-            event_known=[("commands.tick.step.success", "D58: vanilla's harness driver steps the game with console `tick step` commands whose feedback the opped bot receives; the Pumpkin probe steps internally"),
+            event_known=[("commands.tick.step.success", "D58: vanilla's harness driver steps the game with console `tick step` commands whose feedback the opped bot receives; the Pepo probe steps internally"),
                          ('"entity": "cow@', "D1: natural animal spawns and their deaths in the shared flat world are random draws")])
 
 
@@ -632,7 +632,7 @@ def cmd07_defaultgamemode_waypoint_datapack(S):
     wp = S.summon("zombie", 0.5, 0, 4.5, NOAI + ",Invulnerable:1b,Tags:[\"l3wp\"]")
     items = [("run defaultgamemode creative", "result"), ("run defaultgamemode creative", "result"), ("run defaultgamemode survival", "result"),
              ("run defaultgamemode no_such_mode", "result"), ("run seed", "success"),
-             ("run datapack list", "result", "D15: Pumpkin lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"), ("run datapack list enabled", "result", "D15: Pumpkin lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"), ("run datapack list available", "result", "D15: Pumpkin lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"),
+             ("run datapack list", "result", "D15: Pepo lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"), ("run datapack list enabled", "result", "D15: Pepo lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"), ("run datapack list available", "result", "D15: Pepo lists its own pumpkin-unit-test pack and the feature packs (no feature flags) that vanilla hides"),
              ("run datapack enable vanilla", "result"), ("run datapack enable no_such_pack", "result"), ("run datapack disable no_such_pack", "result"),
              ("run waypoint list", "result"),
              ("run waypoint modify @e[tag=l3wp] color red", "result"), ("run waypoint modify @e[tag=l3wp] color hex ff8800", "result"),
@@ -692,12 +692,12 @@ def cmd08_permission_levels(S):
         elif phase == 1:
             S.cmd("deop {bot:Pl}", tick=t - 1)
     S.watch(bot, None, events=("system_chat", "disguised_chat", "entity_event"),
-            event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
-                         ("commands.deop.success", "D113: Pumpkin always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
+            event_known=[("commands.op.success", "D113: Pepo always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
+                         ("commands.deop.success", "D113: Pepo always relays console feedback to operators; the vanilla lab server runs with broadcast-console-to-ops=false"),
                          ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick"),
-                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)"),
-                         ('"content": "/', "D134: vanilla's /help sends one usage line per command; Pumpkin's smart usage still differs for `msg` (no `<message>`), the redirect aliases (`/tell -> msg`), `/trigger` (`[add|set]`) and lists its own `/pumpkin`"),
-                         ("<<<", "D134: Pumpkin's /help <page> is one paginated component"),
+                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pepo default 1000)"),
+                         ('"content": "/', "D134: vanilla's /help sends one usage line per command; Pepo's smart usage still differs for `msg` (no `<message>`), the redirect aliases (`/tell -> msg`), `/trigger` (`[add|set]`) and lists its own `/pepo`"),
+                         ("<<<", "D134: Pepo's /help <page> is one paginated component"),
                          ("commands.seed.success", "D137: the world seed differs per server (each lab server has its own seed)"),
                          ("disguised_chat", "D135: NBT key order of the sender name component")])
     S.ticks_override = t + 4
@@ -832,12 +832,12 @@ def cmd09d_feedback_texts(S):
     for i, c in enumerate(seq):
         S.at(4 + i, lambda T, c=c: T.bot(bot).send("chat_command", __import__("proto").W().string(c).bytes()))
     S.watch(bot, None, events=("system_chat", "set_title_text", "set_subtitle_text", "set_action_bar_text", "set_titles_animation", "clear_titles"),
-            event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
-                         ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick (the Pumpkin probe steps internally)"),
-                         ("commands.item.entity", "D113: Pumpkin always relays console feedback (here the `/item replace` of the setup) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
-                         ("enchant.failed.incompatible", "D127: vanilla sends the resolved English item name, Pumpkin the translatable one"),
-                         ("chat.type.advancement.task", "D129: the advancement announced after `/give` comes one tick later on Pumpkin"),
-                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pumpkin default 1000)")])
+            event_known=[("commands.op.success", "D113: Pepo always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("commands.tick.step.success", "D58: the vanilla lab server steps its ticks with the console `tick step`, whose feedback reaches an operator bot every tick (the Pepo probe steps internally)"),
+                         ("commands.item.entity", "D113: Pepo always relays console feedback (here the `/item replace` of the setup) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("enchant.failed.incompatible", "D127: vanilla sends the resolved English item name, Pepo the translatable one"),
+                         ("chat.type.advancement.task", "D129: the advancement announced after `/give` comes one tick later on Pepo"),
+                         ("commands.list.players", "D128: max player count is configuration (vanilla lab server 50, Pepo default 1000)")])
     S.ticks_override = 4 + len(seq) + 4
 
 

@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "seeds"
-AREA = "pumpkin-util/src/random (population/decorator/large-feature/slime seeds)"
+AREA = "pepo-util/src/random (population/decorator/large-feature/slime seeds)"
 ORACLE = "SeedsOracle"
 PROBE = "seeds"
 

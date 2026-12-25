@@ -91,9 +91,9 @@ def diff(a, b, path="", numeric=True):
     if t == 10:
         for k in sorted(set(a[1]) | set(b[1])):
             if k not in a[1]:
-                out.append(f"{path}/{k}: missing in vanilla (pumpkin has {_show(b[1][k])})")
+                out.append(f"{path}/{k}: missing in vanilla (pepo has {_show(b[1][k])})")
             elif k not in b[1]:
-                out.append(f"{path}/{k}: missing in pumpkin (vanilla has {_show(a[1][k])})")
+                out.append(f"{path}/{k}: missing in pepo (vanilla has {_show(a[1][k])})")
             else:
                 out += diff(a[1][k], b[1][k], f"{path}/{k}", numeric)
     elif t == 9:

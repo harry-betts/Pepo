@@ -1,0 +1,145 @@
+//! Id translation for clients on an older, natively supported version.
+//!
+//! Every function takes the version the packet is written in and is the identity for the current
+//! version (one table lookup that returns `None`), so 26.3 clients pay a single branch.
+
+use pepo_data::multiversion::{VersionTables, tables};
+use pepo_data::tag::RegistryKey;
+use pepo_util::version::JavaMinecraftVersion;
+
+/// Current block state id -> the client's block state id.
+#[must_use]
+#[inline]
+pub fn block_state(version: JavaMinecraftVersion, id: u16) -> u16 {
+    tables(version).map_or(id, |t| {
+        t.block_states.get(usize::from(id)).copied().unwrap_or(0)
+    })
+}
+
+/// Current item id -> the client's item id.
+#[must_use]
+#[inline]
+pub fn item(version: JavaMinecraftVersion, id: u16) -> u16 {
+    tables(version).map_or(id, |t| t.items.get(usize::from(id)).copied().unwrap_or(0))
+}
+
+/// The client's item id -> current item id.
+#[must_use]
+#[inline]
+pub fn item_to_current(version: JavaMinecraftVersion, id: u16) -> u16 {
+    tables(version).map_or(id, |t| {
+        t.items_to_current
+            .get(usize::from(id))
+            .copied()
+            .unwrap_or(0)
+    })
+}
+
+/// Entity type id meaning "unknown": synched data indices are written as they are.
+pub const UNKNOWN_ENTITY_TYPE: u16 = u16::MAX;
+
+/// Current synched data index of an entity type -> the client's index. `None` when the client has no such
+/// field on that type (the entry is left out). The identity for the current version and unknown types.
+#[must_use]
+#[inline]
+pub fn entity_data_index(version: JavaMinecraftVersion, entity_type: u16, index: u8) -> Option<u8> {
+    tables(version).map_or(Some(index), |t| t.entity_data_index(entity_type, index))
+}
+
+/// Current entity type id -> the id the client spawns: the type itself, a stand-in for a type the client's
+/// version lacks (a slime for a sulfur cube), or -1 when the entity cannot be shown.
+#[must_use]
+#[inline]
+pub fn entity_type_for_spawn(version: JavaMinecraftVersion, id: i32) -> i32 {
+    tables(version).map_or(id, |t| t.entity_type_id(id))
+}
+
+/// Current id -> the client's id in a built-in registry (`"sound_event"`, `"entity_type"`, ...).
+/// -1 when the client has no such entry.
+#[must_use]
+#[inline]
+pub fn registry(version: JavaMinecraftVersion, registry: &str, id: i32) -> i32 {
+    tables(version).map_or(id, |t| t.registry_id(registry, id))
+}
+
+/// The client's id -> current id in a built-in registry. -1 when there is no such entry.
+#[must_use]
+#[inline]
+pub fn registry_to_current(version: JavaMinecraftVersion, registry: &str, id: i32) -> i32 {
+    tables(version).map_or(id, |t| t.registry_id_to_current(registry, id))
+}
+
+/// Current id -> the client's id in a data-driven registry (`"worldgen/biome"`, ...).
+#[must_use]
+#[inline]
+pub fn data_registry(version: JavaMinecraftVersion, registry: &str, id: i32) -> i32 {
+    tables(version).map_or(id, |t| t.data_registry_id(registry, id))
+}
+
+/// Id of a tag entry for the client, or `None` when the client has no such entry.
+#[must_use]
+pub fn tag_entry(tables: &VersionTables, key: RegistryKey, id: u16) -> Option<u16> {
+    let name = key.identifier_string();
+    let mapped = match key {
+        RegistryKey::Item => i32::from(tables.items.get(usize::from(id)).copied()?),
+        _ if tables.data_registry(name).is_some() => tables.data_registry_id(name, i32::from(id)),
+        _ => tables.registry_id(name, i32::from(id)),
+    };
+    u16::try_from(mapped).ok()
+}
+
+/// Whether the client knows the registry a tag list belongs to.
+#[must_use]
+pub fn has_tag_registry(tables: &VersionTables, key: RegistryKey) -> bool {
+    let name = key.identifier_string();
+    tables.data_registry(name).is_some() || tables.has_registry(name)
+}
+
+/// A sound event as the client knows it: its own id, or the sound by name when it has no id for it.
+#[must_use]
+pub fn sound_event(
+    version: JavaMinecraftVersion,
+    sound: &crate::IdOr<crate::SoundEvent>,
+) -> crate::IdOr<crate::SoundEvent> {
+    match sound {
+        crate::IdOr::Id(id) => {
+            let mapped = registry(version, "sound_event", i32::from(*id));
+            u16::try_from(mapped).map_or_else(
+                |_| {
+                    crate::IdOr::Value(crate::SoundEvent {
+                        sound_name: format!(
+                            "minecraft:{}",
+                            pepo_data::sound::Sound::NAMES
+                                .get(usize::from(*id))
+                                .copied()
+                                .unwrap_or("ambient.cave")
+                        ),
+                        range: None,
+                    })
+                },
+                crate::IdOr::Id,
+            )
+        }
+        crate::IdOr::Value(event) => crate::IdOr::Value(event.clone()),
+    }
+}
+
+/// Tag entry ids of the current protocol. Pepo keeps separate still and flowing fluids
+/// (`flowing_water` 1, `water` 2, `flowing_lava` 3, `lava` 4); 26.4 only has `water` 1 and `lava` 2.
+pub(crate) fn current_tag_ids(
+    version: JavaMinecraftVersion,
+    key: pepo_data::tag::RegistryKey,
+    ids: &[u16],
+) -> std::borrow::Cow<'_, [u16]> {
+    if version < JavaMinecraftVersion::V_26_4 || key != pepo_data::tag::RegistryKey::Fluid {
+        return std::borrow::Cow::Borrowed(ids);
+    }
+    let mut mapped: Vec<u16> = Vec::with_capacity(ids.len());
+    for &id in ids {
+        let id = id.div_ceil(2);
+        if !mapped.contains(&id) {
+            mapped.push(id);
+        }
+    }
+    std::borrow::Cow::Owned(mapped)
+}

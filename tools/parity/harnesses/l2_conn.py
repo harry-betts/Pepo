@@ -1,4 +1,4 @@
-"""Live L2 connection traces (CONN-01 .. CONN-10; vanilla 26.3 server vs Pumpkin, bots). Written without being run: the
+"""Live L2 connection traces (CONN-01 .. CONN-10; vanilla 26.3 server vs Pepo, bots). Written without being run: the
 coordinator debugs. Machinery: `tools/parity/live_lib.py`, `tools/parity/l2_common.py` (RawBot: exact packet bytes as
 events, re-login idiom, refused logins), `live_conn.py` (ConnBot join summaries).
 
@@ -104,7 +104,7 @@ def _status_probe(port, protocol):
 def conn01_status_live(S):
     """CONN-01. The server list ping answered while bots are online: protocol echo, max/online counts, the sample lists
     only online players (names compared as a set of "is a bot name"), the key set, the secure-chat flag, pong echoes the
-    token. Not compared: description, max players and favicon are server configuration (Pumpkin's defaults are its own
+    token. Not compared: description, max players and favicon are server configuration (Pepo's defaults are its own
     MOTD, 1000 slots and its icon, vanilla's are "A Minecraft Server" and 20/50 slots); known (DEVIATIONS): the version
     name is a range."""
     S.rules(**RULES)
@@ -390,7 +390,7 @@ def conn09_hotbar_and_reach(S):
     S.near_events = 24
     S.watch(bot, None, "held", S.blk(0, 0, 12), S.blk(2, 0, 2), S.blk(-2, 0, 2), S.blk(4, 0, 2), mode="shift", shift=1,
             events=("raw:block_changed_ack", "block_update"), event_shift=1,
-            event_known=("block_update", "D60: KNOWN_ISSUES l2_conn (f): the correction `block_update` of a dig stop / abort without a start: vanilla resends the state of its stored destroy position (initially the world origin / the last dug block), Pumpkin the state of the claimed position (same final client state; the acks are compared strictly)"))
+            event_known=("block_update", "D60: KNOWN_ISSUES l2_conn (f): the correction `block_update` of a dig stop / abort without a start: vanilla resends the state of its stored destroy position (initially the world origin / the last dug block), Pepo the state of the claimed position (same final client state; the acks are compared strictly)"))
     S.record(bot, "SelectedItemSlot", "playerGameType", mode="final")
 
 
@@ -426,7 +426,7 @@ def conn09_chat_spam(S):
     S.at(4, lambda T: T.bot(ok).send("chat_command", W().string("list").bytes()))
     S.watch(bot, None, events=("disconnect",), event_shift=1)
     S.watch(ok, None, events=("system_chat",),
-            event_known=("system_chat", "D49: KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pumpkin 1000"))
+            event_known=("system_chat", "D49: KNOWN_ISSUES CONN-01: max players (`/list` header) is configuration: vanilla 50, Pepo 1000"))
 
 
 def conn09_wrong_teleport_confirm(S):

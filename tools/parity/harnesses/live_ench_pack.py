@@ -3,7 +3,7 @@
 `soul_speed` (`movement_speed` +0.1 +0.05 per level, `movement_efficiency` +0.5); the vanilla scenario
 `ench01_attribute_enchants` (depth strider III boots, swift sneak III leggings, soul speed III / I boots on soul sand, a control,
 a bot walking off the soul sand) then runs against them: the bots' `attributes` and the client's attribute view are compared
-per tick, with the attribute values read through `/attribute`. Vanilla 26.4 vs Pumpkin."""
+per tick, with the attribute values read through `/attribute`. Vanilla 26.4 vs Pepo."""
 import json
 import re
 import sys

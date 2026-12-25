@@ -1,4 +1,4 @@
-"""Live L3 row scenarios, redstone / block family (vanilla 26.3 server vs Pumpkin): BLOCK-05, BLOCK-12x, BLOCK-17p, BLKS-03, BLKS-05, CONN-08.
+"""Live L3 row scenarios, redstone / block family (vanilla 26.3 server vs Pepo): BLOCK-05, BLOCK-12x, BLOCK-17p, BLKS-03, BLKS-05, CONN-08.
 Written code-only (2026-12-07, never run): expect harness tuning on the first run. `LIVE_ONLY=<name,...>`.
 Also holds the helpers (`env`, `has`, `grid`) shared by the other `live_l3_scn_*` files."""
 import sys
@@ -159,7 +159,7 @@ def block17p_damage_attribution(S):
     # the zombie only names a cause; a non-damageable head item keeps it from burning in the sun (random ignition, D1)
     z = S.summon("zombie", -6.5, 0, 6.5, 'NoAI:1b,PersistenceRequired:1b,equipment:{head:{id:"minecraft:stone_button",count:1}}')
     # vanilla starts tracking a player for another one only when it changes section (`ChunkMap.tick`) or the viewer's chunk is
-    # already sent at join; bots joining in a row miss each other until then (vanilla quirk, Pumpkin tracks at once). Wc steps
+    # already sent at join; bots joining in a row miss each other until then (vanilla quirk, Pepo tracks at once). Wc steps
     # into the next chunk and back so both servers show Wc to Wd before anything is attributed to it
     stand(S, a, 1, -8.5, 0.5)
     stand(S, a, 2, 0.5, 0.5)

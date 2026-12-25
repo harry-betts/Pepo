@@ -1,4 +1,4 @@
-"""Live L3 row scenarios, progression / command family (vanilla 26.3 server vs Pumpkin): PLAYER-09, PROG-01, PROG-06, CMD-01, CMD-10.
+"""Live L3 row scenarios, progression / command family (vanilla 26.3 server vs Pepo): PLAYER-09, PROG-01, PROG-06, CMD-01, CMD-10.
 Written code-only (2026-12-07, never run): expect harness tuning on the first run."""
 import json
 import sys
@@ -167,7 +167,7 @@ def prog01_remaining_triggers(S):
     give(S, bot, "hotbar.5", "wheat 4", tick=134)
     for i, c in enumerate(cows):
         S.at(137 + 3 * i, lambda T, c=c: (T.bot(bot).hotbar(5), T.bot(bot).look_at_entity(T.eid(c)), T.bot(bot).interact(T.eid(c))))
-    # the fed cows walk to each other and breed after a random wait: Pumpkin was not always done by tick 280
+    # the fed cows walk to each other and breed after a random wait: Pepo was not always done by tick 280
     has(S, 380, "if entity @a[name={bot:Pb},advancements={scn:bred=true}]")
     for k in ("hook", "chan", "interact", "enter", "bed", "consume", "use", "hurt", "killed", "bucket", "shear"):
         has(S, 130, "if entity @a[name={bot:Pb},advancements={scn:%s=true}]" % k, must=k != "chan")
@@ -177,7 +177,7 @@ def prog01_target_hit(S):
     """PROG-01 `target_hit` and the target block's projectile hits: (a) an arrow summoned 1.5 blocks in front of a target (owner:
     the bot) hits its face: power, the `target_hit` statistic and the advancement; (b) an arrow whose first move ends exactly on a
     target's face is inside the block's collision box on its next tick: vanilla `AbstractArrow.tick` puts it in the ground at once
-    without a block hit, so no power and no statistic (Pumpkin ray-cast it into the block and powered the target); (c) an arrow
+    without a block hit, so no power and no statistic (Pepo ray-cast it into the block and powered the target); (c) an arrow
     falling onto a target's top; (d) the bot's own bow shot from 5.5 blocks."""
     S.rules(**quiet())
     floor(S)

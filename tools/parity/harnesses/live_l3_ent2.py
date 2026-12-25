@@ -1,4 +1,4 @@
-"""Live L3 entity/effect traces, round 4 (vanilla 26.3 server vs Pumpkin, bots): omen effects and frogspawn.
+"""Live L3 entity/effect traces, round 4 (vanilla 26.3 server vs Pepo, bots): omen effects and frogspawn.
 Machinery and conventions as `live_l3_ent.py`; markers cite DEVIATIONS.md ids."""
 import functools
 import sys

@@ -84,21 +84,21 @@ def check_traces(group, V, P):
     for s in group:
         tv, nv = _totals(V, s)
         tp, np_ = _totals(P, s)
-        print("    tick: vanilla total (per type) | pumpkin total (per type)")
+        print("    tick: vanilla total (per type) | pepo total (per type)")
         for t0 in SAMPLES:
             fmt = lambda per: ",".join(f"{t[:3]}{int(v)}" for t, v in per.items() if v)
             print(f"    {t0:5d}: {tv[t0][0]:5.0f} ({fmt(tv[t0][1])}) | {tp[t0][0]:5.0f} ({fmt(tp[t0][1])})")
-        print(f"    zombies within 22 blocks at ticks {NEAR_SAMPLES}: vanilla {[nv[t] for t in NEAR_SAMPLES]} pumpkin {[np_[t] for t in NEAR_SAMPLES]}")
+        print(f"    zombies within 22 blocks at ticks {NEAR_SAMPLES}: vanilla {[nv[t] for t in NEAR_SAMPLES]} pepo {[np_[t] for t in NEAR_SAMPLES]}")
         for t0 in SAMPLES[-3:]:
             a, b = tv[t0][0], tp[t0][0]
             if abs(a - b) > max(8.0, 0.35 * max(a, b)):
-                out.append(f"{s.name} tick {t0}: monsters within 128 blocks vanilla {a:.0f} vs pumpkin {b:.0f}")
-        for side, tt in (("vanilla", tv), ("pumpkin", tp)):   # cap saturation: the monster cap is 70 (global, 289 spawnable chunks); packs of up to 4 may overshoot it
+                out.append(f"{s.name} tick {t0}: monsters within 128 blocks vanilla {a:.0f} vs pepo {b:.0f}")
+        for side, tt in (("vanilla", tv), ("pepo", tp)):   # cap saturation: the monster cap is 70 (global, 289 spawnable chunks); packs of up to 4 may overshoot it
             for t0 in SAMPLES[2:]:
                 if not 60 <= tt[t0][0] <= 78:
                     out.append(f"{s.name} tick {t0}: {side} has {tt[t0][0]:.0f} monsters within 128 blocks, expected the saturated cap of about 70")
         if any(v for v in np_.values()) or any(v for v in nv.values()):
-            out.append(f"{s.name}: a zombie within 22 blocks of the bot (spawn distance rule) vanilla {nv} pumpkin {np_}")
+            out.append(f"{s.name}: a zombie within 22 blocks of the bot (spawn distance rule) vanilla {nv} pepo {np_}")
     return out
 
 

@@ -1,9 +1,9 @@
 """L3 evidence for CONN-02 online-mode login (encryption handshake, session-service verification, refusals) on vanilla 26.3 and the real
-`pumpkin` binary, with a LOCAL FAKE SESSION SERVER (no Mojang service is contacted).
+`pepo` binary, with a LOCAL FAKE SESSION SERVER (no Mojang service is contacted).
 
 The stub is a thread with an HTTP server: `/hasjoined?username=&serverId=[&ip=]` answers 200 with a profile when the (name, serverId hash) pair was
 registered by the scenario (what `session/minecraft/join` does for a real client) and 204 otherwise; the name `Err500` always gets a 500. Vanilla finds it
-through the authlib discovery document (`-Dminecraft.api.discovery.host`, endpoints `session.verify` / `session.join`), Pumpkin through
+through the authlib discovery document (`-Dminecraft.api.discovery.host`, endpoints `session.verify` / `session.join`), Pepo through
 `[networking.java.authentication] url`. The client is a raw socket that does the real handshake (RSA PKCS#1 v1.5 of the shared secret and verify token with the server's
 public key, AES-128-CFB8 both ways through libcrypto, vanilla's signed SHA-1 server hash, zlib frames after `set_compression`).
 
@@ -112,7 +112,7 @@ def server_hash(server_id, secret, pub):
 # ----------------------------------------------------------------------------------------------- 26.4 key exchange (X25519, HKDF, HMAC)
 # Vanilla 26.4 `SessionKeyExchange`: the server's `key` packet carries a salt and an X.509 X25519 public key; the client answers with its
 # own public key and an HMAC over the connection parameters; both derive the two AES-128-CFB8 stream keys, their IVs (from `java.util.Random`
-# seeded by the signature) and the session-server digest with HKDF-SHA256. (Vectors: crates/pumpkin-core/src/server/session_key_exchange.rs.)
+# seeded by the signature) and the session-server digest with HKDF-SHA256. (Vectors: crates/pepo-core/src/server/session_key_exchange.rs.)
 KEX_SALT = [3_195_254_534_265_565_831, 8_302_438_179_253_405_948, 6_794_457_759_077_931_664]
 X509_X25519 = bytes.fromhex("302a300506032b656e032100")
 FLAG_ENCRYPTION, FLAG_COMPRESSION = 1, 2
@@ -540,10 +540,10 @@ def _status_after(port, pre):
 
 
 def haproxy_cases(lab, perf, base):
-    """Pumpkin with `[networking.proxy.haproxy]` enabled: the PROXY protocol v1/v2 headers of the haproxy specification; vanilla has no counterpart, so the expected
+    """Pepo with `[networking.proxy.haproxy]` enabled: the PROXY protocol v1/v2 headers of the haproxy specification; vanilla has no counterpart, so the expected
     answers are the specification's (SPEC_HAPROXY): a valid header (TCP4, UNKNOWN, v2 PROXY/LOCAL) is consumed and the connection is served, anything else is dropped."""
     r = {}
-    s = perf.Server("pumpkin", base / "haproxy", seed=SEED, vd=2, sd=2,
+    s = perf.Server("pepo", base / "haproxy", seed=SEED, vd=2, sd=2,
                     extra_cfg={("networking.proxy", "enabled"): "true", ("networking.proxy.haproxy", "enabled"): "true", ("", "scrub_ips"): "false"})
     try:
         s.ready(300)
@@ -614,7 +614,7 @@ def run_side(lab, perf, kind, base):
 
                 def patch(self, seed, vd, sd, gamemode, extra=None, _orig=orig, _boot=boot):
                     _orig(self, seed, vd, sd, gamemode, extra)
-                    path = self.dir / "pumpkin.toml"
+                    path = self.dir / "pepo.toml"
                     t = path.read_text()
                     t = re.sub(r'(?m)^online_mode = .*$', "online_mode = true", t)
                     t = re.sub(r'(?m)^encryption = .*$', "encryption = true", t)
@@ -628,7 +628,7 @@ def run_side(lab, perf, kind, base):
                     path.write_text(t)
                 perf.Server._patch_config = patch
                 try:
-                    s = perf.Server("pumpkin", base / boot, seed=SEED, vd=2, sd=2)
+                    s = perf.Server("pepo", base / boot, seed=SEED, vd=2, sd=2)
                 finally:
                     perf.Server._patch_config = orig
             try:
@@ -661,7 +661,7 @@ def run_side(lab, perf, kind, base):
 DOCUMENTED = {"plain_bad_secret": "D252: wording of the disconnect after a refused encryption response", "plain_bad_token": "D252: wording of the disconnect after a refused encryption response",
               "plain_profile_name": "D245: a session profile named differently from the login name (not possible with Mojang's service)",
               "plain_no_key_after_hello": "D245: wording of the disconnect for a repeated login start",
-              "plain_profile_bad_textures": "D246: Pumpkin validates the textures profile property", **{f"{b}_{m}_order": "D186: Pumpkin sends login_compression before the encryption request" for b, m in [("plain", c[0]) for c in CASES] + [("proxy", "proxy_ip")]}}
+              "plain_profile_bad_textures": "D246: Pepo validates the textures profile property", **{f"{b}_{m}_order": "D186: Pepo sends login_compression before the encryption request" for b, m in [("plain", c[0]) for c in CASES] + [("proxy", "proxy_ip")]}}
 
 
 def conn02_online_login_encryption():
@@ -675,7 +675,7 @@ def _group_line(keys, bad, failed):
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l3_conn_online"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -685,8 +685,8 @@ def run(lab, fresh, show):
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = run_side(lab, perf, "pumpkin", out / "pumpkin")
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    p = run_side(lab, perf, "pepo", out / "pepo")
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     bad, doc = [], []
     for k in keys:
@@ -694,12 +694,12 @@ def run(lab, fresh, show):
         if a == b:
             continue
         (doc if k in DOCUMENTED else bad).append(k)
-        print(f"  {'~=' if k in DOCUMENTED else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:400]}\n      pumpkin: {json.dumps(b, default=str)[:400]}")
+        print(f"  {'~=' if k in DOCUMENTED else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:400]}\n      pepo: {json.dumps(b, default=str)[:400]}")
     if "_failure" in v or "_failure" in p:
         bad.append("_failure")
-        print(f"  failure: vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+        print(f"  failure: vanilla={v.get('_failure')} pepo={p.get('_failure')}")
     if show:
-        print(f"  stub paths: vanilla={v.get('_hits')} pumpkin={p.get('_hits')}")
+        print(f"  stub paths: vanilla={v.get('_hits')} pepo={p.get('_hits')}")
     _group_line(keys, bad, "_failure" in v or "_failure" in p)
     print(f"[l3_conn_online] {len(keys)} cases, {len(bad)} mismatches" + (f": {', '.join(bad)}" if bad else ""))
     return {"cases": len(keys), "mismatches": len(bad)}

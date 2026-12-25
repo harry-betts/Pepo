@@ -110,7 +110,7 @@ public class ParityAgent {
 
     /** -Dparity.expl=trace|reseed (BLOCK-17): log every ServerExplosion.explode (centre bits, radius bits, Level.random state);
      *  `reseed` also sets Level.random to a hash of the centre first, so every explosion is independent of the global stream
-     *  position (Pumpkin: PUMPKIN_PARITY_EXPLOSION_RESEED=1 does the same). */
+     *  position (Pepo: PEPO_PARITY_EXPLOSION_RESEED=1 does the same). */
     static final String EXPL = System.getProperty("parity.expl");
 
     static final boolean RTRACE = System.getProperty("parity.rtrace") != null;
@@ -216,7 +216,7 @@ public class ParityAgent {
      */
     public static final class Seed {
         static final long BASE = Long.parseLong(System.getProperty("parity.seed"));
-        /** Opt-in (-Dparity.draw.log=N): print the first N Server-thread draws with their callers, so Pumpkin can map
+        /** Opt-in (-Dparity.draw.log=N): print the first N Server-thread draws with their callers, so Pepo can map
          *  `Level.random`/`Level.randValue` to a draw index. */
         static final long DRAWLOG_MAX = Long.parseLong(System.getProperty("parity.draw.log", "0"));
         static final boolean DRAWLOG = DRAWLOG_MAX > 0;

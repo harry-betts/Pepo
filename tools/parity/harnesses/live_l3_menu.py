@@ -1,4 +1,4 @@
-"""Live L3 menu traces (vanilla 26.3 server vs Pumpkin, bots): click validation (MENU-01b), carried/cursor sync and quick-craft
+"""Live L3 menu traces (vanilla 26.3 server vs Pepo, bots): click validation (MENU-01b), carried/cursor sync and quick-craft
 drags (MENU-01c), equipment broadcast (MENU-01d), creative slots and pick block (MENU-02), a crafting table flow (MENU-03), furnace
 fuel remainders (MENU-04), anvil / grindstone / stonecutter / loom flows (MENU-05), seeded loot chests and lid events (MENU-06),
 hand swaps and attribute refresh (MENU-09) and remote changes / auto close (MENU-10). Same DSL as live_l2_items.py
@@ -19,12 +19,12 @@ AREA = "L3 menu traces: click validation, cursor sync, creative, crafting flow, 
 RULES = dict(difficulty="normal", time=6000, players_sleeping_percentage=100)
 EV = dict(events=("open_screen", "container_set_content", "container_set_slot", "container_close", "set_cursor_item"),
           event_ignore=("state",))
-D59_DATA = ("D59: the furnace data (burn/cook progress) changed by the block entity tick reaches the menu one tick later: Pumpkin broadcasts "
+D59_DATA = ("D59: the furnace data (burn/cook progress) changed by the block entity tick reaches the menu one tick later: Pepo broadcasts "
             "menus in the player tick, which runs before the world tick (vanilla: after)")
 D1 = "D1: random draw (furnace xp fraction / grindstone xp / anvil break)"
 D60 = "D60: wire-equivalent encoding"
 D1_SEED = ("D1: random draw (the enchantment seed rerolled by an enchant is `Player.random.nextInt()`, an entity random stream "
-           "Pumpkin does not reproduce: the new seed and the offers derived from it differ)")
+           "Pepo does not reproduce: the new seed and the offers derived from it differ)")
 
 
 def _name(S, bot):
@@ -416,7 +416,7 @@ def menu10_remote_changes(S):
     S.exclude(bot, "Pos", "respawn point search draws from the level random")
     S.watch(bot, None, "held", "health", *[f"slot.{n}" for n in (9, 10, 11, 36, 37)],
             event_known=('"count": 26, "id": "stone"', "D59: the hopper's transfer of the last stone and the removal of the chest fall in the same tick; "
-                         "vanilla's player tick (menu broadcast) runs after the world tick, Pumpkin's before it"), **EV)
+                         "vanilla's player tick (menu broadcast) runs after the world tick, Pepo's before it"), **EV)
 
 
 def menu10_dimension_close(S):
@@ -600,7 +600,7 @@ def menu05_enchanting_seeded(S):
 def menu05_enchanting_reroll(S):
     """MENU-05 (enchanting table, seed reroll): two enchants in a row at a 15-shelf table (preset `XpSeed`): after the first the player's seed
     is rerolled (`Player.random.nextInt()`), so the offers of the second item differ from the first; the second enchant uses the new seed.
-    The new seed is a draw from the player's entity random (not reproduced by Pumpkin: D1), so the seed data slot after the first enchant and
+    The new seed is a draw from the player's entity random (not reproduced by Pepo: D1), so the seed data slot after the first enchant and
     the offers derived from it are known; the data sync (which slots, when) and the first enchant stay strict."""
     S.rules(**RULES)
     floor(S)

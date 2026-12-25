@@ -1,4 +1,4 @@
-"""SAVE-01 / SAVE-04 (L2 evidence, offline): the region files a real vanilla 26.3 server and the real `pumpkin` binary write for the
+"""SAVE-01 / SAVE-04 (L2 evidence, offline): the region files a real vanilla 26.3 server and the real `pepo` binary write for the
 same seed and the same force-loaded area, compared as NBT schemas.
 
 Both servers start headless (offline mode, same seed), `forceload add -16 -16 15 15` generates a 2x2 region corner, `save-all
@@ -12,7 +12,7 @@ Compared (each a `  <name>: ok | N mismatch(es)` line):
   * `chunk_schema`      the key/type schema of the chunk root, sections, block_entities, Heightmaps, structures, blending data;
   * `section_schema`    per section: block_states/biomes palette + data presence, SkyLight/BlockLight array presence and length (SAVE-04).
 A schema difference lists the first paths on each side. Not compared here: block values (worldgen rows), entity files.
-Run: `python3 tools/parity/parity.py l2_save_region` (Pumpkin binary: `PUMPKIN_BIN`, default `target/parity/pumpkin`)."""
+Run: `python3 tools/parity/parity.py l2_save_region` (Pepo binary: `PEPO_BIN`, default `target/parity/pepo`)."""
 import collections
 import json
 import re
@@ -28,11 +28,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import e2e_import  # noqa: E402
 
 NAME = "l2_save_region"
-AREA = "region file / chunk NBT schema written by vanilla vs Pumpkin (SAVE-01, SAVE-04)"
+AREA = "region file / chunk NBT schema written by vanilla vs Pepo (SAVE-01, SAVE-04)"
 
 SEED = 424242
 
-# Documented deviations (KNOWN_ISSUES "l2_save_region round 3"): Pumpkin re-derives structure starts/references from the seed
+# Documented deviations (KNOWN_ISSUES "l2_save_region round 3"): Pepo re-derives structure starts/references from the seed
 # instead of persisting them, keeps no `LastUpdate` / `PostProcessing` / `entities` in the chunk file (entities live in their own
 # files) and stores only the Heightmaps it needs (`WORLD_SURFACE`, `MOTION_BLOCKING*`); the generation scheduler stops
 # neighbour chunks at a different (usually higher) status than vanilla's fixed dependency radii, so `Status` is compared only
@@ -120,13 +120,13 @@ def region_dir(world):
 
 def side(kind, workdir, algo='"ZLib"'):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     orig = perf.Server._patch_config
 
     def patch(self, seed, vd, sd, gamemode):
-        # Pumpkin's default chunk format is the native `.pump`; the comparison needs Anvil `.mca` files.
+        # Pepo's default chunk format is the native `.pump`; the comparison needs Anvil `.mca` files.
         orig(self, seed, vd, sd, gamemode)
-        path = self.dir / "pumpkin.toml"
+        path = self.dir / "pepo.toml"
         text = path.read_text()
         for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", algo),
                           ("world.chunk.compression", "level", "6")):
@@ -176,7 +176,7 @@ FLAT_EDITS = [
     "setblock 22 -49 22 minecraft:lava",
     "setblock 28 -60 28 minecraft:oak_log[axis=x]",
 ]
-# fields that are timestamps / counters / not persisted by Pumpkin (DEVIATIONS D45): masked in the value comparison
+# fields that are timestamps / counters / not persisted by Pepo (DEVIATIONS D45): masked in the value comparison
 FLAT_MASK = ("LastUpdate", "InhabitedTime", "PostProcessing", "structures", "entities", "Heightmaps")
 
 
@@ -210,7 +210,7 @@ def _section_blocks(sec, key, n):
 
 
 def _light(arr):
-    """Light arrays; vanilla omits an all-15 sky light layer (absent == uniform 15), Pumpkin writes it: both read as None."""
+    """Light arrays; vanilla omits an all-15 sky light layer (absent == uniform 15), Pepo writes it: both read as None."""
     if arr is None:
         return None
     b = bytes(x & 0xFF for x in arr)
@@ -229,7 +229,7 @@ def flat_chunk_digest(ch):
     d["sections"] = secs
     bes = []
     for be in ch.get("block_entities", []):
-        # vanilla writes `keepPacked:0b` on every block entity it saves from a loaded chunk; Pumpkin writes it too now (compared)
+        # vanilla writes `keepPacked:0b` on every block entity it saves from a loaded chunk; Pepo writes it too now (compared)
         bes.append(json.dumps(be, sort_keys=True, default=repr))
     d["block_entities"] = sorted(bes)
     d["isLightOn"] = ch.get("isLightOn")
@@ -239,7 +239,7 @@ def flat_chunk_digest(ch):
 def flat_side(kind, workdir, vworld=None):
     import perf
     import vanilla_world
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     wd = Path(workdir)
     if kind == "vanilla":
         shutil.rmtree(wd, ignore_errors=True)
@@ -255,7 +255,7 @@ def flat_side(kind, workdir, vworld=None):
         shutil.copy(vworld / "level.dat", src / "level.dat")
         if (vworld / "data").exists():
             shutil.copytree(vworld / "data", src / "data")
-        srv = e2e_import.launch_pumpkin(perf, lab, wd, anvil_chunks=True, world_src=src)
+        srv = e2e_import.launch_pepo(perf, lab, wd, anvil_chunks=True, world_src=src)
         srv.ready(240)
     try:
         e2e_import.forceload(srv, [FLAT_RECT], 180)
@@ -283,10 +283,10 @@ def run_flat(out, show):
     """Chunk values (flat-world compare): the same edits on a flat world on both servers, saved, then every forced chunk compared field by field
     (blocks and biomes per section, sky / block light arrays, block entities, scalars)."""
     v, vworld = flat_side("vanilla", out / "flat_vanilla")
-    p, _ = flat_side("pumpkin", out / "flat_pumpkin", vworld)
+    p, _ = flat_side("pepo", out / "flat_pepo", vworld)
     want = {(0, 0), (0, 1), (1, 0), (1, 1)}
     if not v or not p or not want <= set(v) or not want <= set(p):
-        print(f"  flat_chunks: 1 mismatch(es) vanilla {sorted(v or {})[:4]} pumpkin {sorted(p or {})[:4]}")
+        print(f"  flat_chunks: 1 mismatch(es) vanilla {sorted(v or {})[:4]} pepo {sorted(p or {})[:4]}")
         return 1
     bad = collections.Counter()
     shown = 0
@@ -297,14 +297,14 @@ def run_flat(out, show):
                 bad[k] += 1
                 if shown < show:
                     shown += 1
-                    print(f"    {c} {k}: vanilla={str(a[k])[:200]} pumpkin={str(b[k])[:200]}")
+                    print(f"    {c} {k}: vanilla={str(a[k])[:200]} pepo={str(b[k])[:200]}")
         for y in sorted(set(a["sections"]) | set(b["sections"])):
             sa, sb = a["sections"].get(y), b["sections"].get(y)
             if sa is None or sb is None:
                 bad["section_presence"] += 1
                 if shown < show:
                     shown += 1
-                    print(f"    {c} section {y}: vanilla {'present' if sa else 'absent'} pumpkin {'present' if sb else 'absent'}")
+                    print(f"    {c} section {y}: vanilla {'present' if sa else 'absent'} pepo {'present' if sb else 'absent'}")
                 continue
             for i, name in enumerate(("blocks", "biomes", "sky_light", "block_light")):
                 if sa[i] != sb[i]:
@@ -364,12 +364,12 @@ def _console_lines(srv, cmd, rx, timeout=120, tag=None):
 def _pieces_session(kind, workdir, chunks):
     """One server: (vanilla) locate the structures, force-load every start chunk, save. Returns (located, {dim: chunks})."""
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     orig = perf.Server._patch_config
 
     def patch(self, seed, vd, sd, gamemode):
         orig(self, seed, vd, sd, gamemode)
-        path = self.dir / "pumpkin.toml"
+        path = self.dir / "pepo.toml"
         text = path.read_text()
         for sec, k, v in (("world.chunk", "type", '"anvil"'), ("world.chunk.compression", "algorithm", '"ZLib"'),
                           ("world.chunk.compression", "level", "6")):
@@ -454,12 +454,12 @@ def _norm_piece(v):
 
 def run_pieces(out, show):
     """D45: the `Children` of every structure start both servers saved for the same force-loaded start chunks (vanilla locates one start
-    of every structure kind per dimension; Pumpkin loads the same chunks), compared as values and in order."""
+    of every structure kind per dimension; Pepo loads the same chunks), compared as values and in order."""
     located, v = _pieces_session("vanilla", out / "pieces_vanilla", None)
     chunks = {}
     for (dim, name), cs in located.items():
         chunks.setdefault(dim, set()).update(cs)
-    _, p = _pieces_session("pumpkin", out / "pieces_pumpkin", chunks)
+    _, p = _pieces_session("pepo", out / "pieces_pepo", chunks)
     kinds = collections.Counter()
     bad = collections.Counter()
     shown = 0
@@ -483,9 +483,9 @@ def run_pieces(out, show):
                 if shown < show:
                     shown += 1
                     idx = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
-                    print(f"    {name} chunk {c} {dim}: {len(ca)} pieces vanilla / {len(cb)} pumpkin, first difference at piece {idx}:")
+                    print(f"    {name} chunk {c} {dim}: {len(ca)} pieces vanilla / {len(cb)} pepo, first difference at piece {idx}:")
                     print(f"      vanilla: {json.dumps(ca[idx] if idx < len(ca) else None, default=str)[:700]}")
-                    print(f"      pumpkin: {json.dumps(cb[idx] if idx < len(cb) else None, default=str)[:700]}")
+                    print(f"      pepo: {json.dumps(cb[idx] if idx < len(cb) else None, default=str)[:700]}")
     for name in sorted(kinds):
         print(f"  pieces {name}: " + ("ok" if not bad[name] else f"{bad[name]}/{kinds[name]} start(s) differ"))
     print(f"  pieces: {sum(kinds.values())} starts with pieces compared, {sum(bad.values())} differ")
@@ -496,7 +496,7 @@ CROSS_RADIUS = int(os.environ.get("L2SAVE_CROSS_RADIUS", "1"))
 CROSS_WAVE = int(os.environ.get("L2SAVE_CROSS_WAVE", "12"))
 STRUCTURE_LOG_RX = re.compile(r"had no pieces|Unknown structure piece|Failed to load structure|Structure start|StructureStart|"
                               r"Failed to read chunk|structure.*(error|exception|invalid)|Failed to create (structure|piece)", re.I)
-# D45 (a): flags a neighbouring chunk sets after the owner chunk left generation (a chest or spawner placed later by Pumpkin) are not in the
+# D45 (a): flags a neighbouring chunk sets after the owner chunk left generation (a chest or spawner placed later by Pepo) are not in the
 # owner's saved pieces; vanilla never regenerates that already generated neighbour, so the flag stays as saved
 STALE_FLAGS = ("Chest", "Mob", "hps", "hr", "Witch", "Cat", "placedMainChest", "placedHiddenChest", "placedTrap1", "placedTrap2",
                "hasPlacedChest0", "hasPlacedChest1", "hasPlacedChest2", "hasPlacedChest3")
@@ -584,7 +584,7 @@ def _vanilla_on(world_src, workdir, chunks, locate=()):
 
 
 def run_cross(out, show):
-    """D45 cross-load: vanilla opens the world Pumpkin saved (starts with their pieces) and the world vanilla saved itself, force-loads the
+    """D45 cross-load: vanilla opens the world Pepo saved (starts with their pieces) and the world vanilla saved itself, force-loads the
     chunks around every start so the structures are completed from the saved pieces, and saves again. The pieces vanilla re-saves must
     be the same for both worlds, `locate` must answer the same, and the log must not complain about a structure start (`had no pieces`,
     unknown piece ids)."""
@@ -592,12 +592,12 @@ def run_cross(out, show):
     for dim, names in PIECE_STRUCTURES.items():
         pass
     pv = out / "pieces_vanilla" / "world"
-    pp = out / "pieces_pumpkin" / "world"
+    pp = out / "pieces_pepo" / "world"
     if not pv.is_dir() or not pp.is_dir():
         print("  cross: no pieces worlds (run the pieces comparison first)")
         return {"cases": 1, "mismatches": 1}
     import anvil
-    # the start chunks of the Pumpkin world that carry pieces
+    # the start chunks of the Pepo world that carry pieces
     for dim in PIECE_STRUCTURES:
         rd = _dim_region_dir(pp, dim)
         if rd is None:
@@ -607,9 +607,9 @@ def run_cross(out, show):
                 chunks.setdefault(dim, set()).add(c)
     locate = [(d, n) for d, names in PIECE_STRUCTURES.items() for n in names]
     logv, ansv, wv = _vanilla_on(pv, out / "cross_vanilla", chunks, locate)
-    logp, ansp, wp = _vanilla_on(pp, out / "cross_pumpkin", chunks, locate)
+    logp, ansp, wp = _vanilla_on(pp, out / "cross_pepo", chunks, locate)
     bad = collections.Counter()
-    for tag, log in (("vanilla world", logv), ("pumpkin world", logp)):
+    for tag, log in (("vanilla world", logv), ("pepo world", logp)):
         hits = [l.rstrip() for l in log if STRUCTURE_LOG_RX.search(l) and "Caught previously unhandled exception" not in l]
         for l in hits[:show]:
             print(f"    log of vanilla on the {tag}: {l[:300]}")
@@ -617,7 +617,7 @@ def run_cross(out, show):
     for k in sorted(set(ansv) | set(ansp)):
         if ansv.get(k) != ansp.get(k):
             bad["locate"] += 1
-            print(f"    locate {k}: vanilla world {ansv.get(k)} / pumpkin world {ansp.get(k)}")
+            print(f"    locate {k}: vanilla world {ansv.get(k)} / pepo world {ansp.get(k)}")
     kinds = collections.Counter()
     shown = 0
     for dim, cs in chunks.items():
@@ -642,10 +642,10 @@ def run_cross(out, show):
     for name in sorted(kinds):
         print(f"  cross {name}: " + ("ok" if not bad[name] else f"{bad[name]}/{kinds[name]} start(s) differ after vanilla completed them"))
     be = sum(1 for l in logp if "Invalid block entity" in l) - sum(1 for l in logv if "Invalid block entity" in l)
-    print(f"  cross: log lines naming structures: {bad['log vanilla world']} on the vanilla world / {bad['log pumpkin world']} on the pumpkin world; "
+    print(f"  cross: log lines naming structures: {bad['log vanilla world']} on the vanilla world / {bad['log pepo world']} on the pepo world; "
           f"locate differences: {bad['locate']}; starts differing only in a stale placement flag (D45 a): {bad['stale flags (D45 a)']}; "
-          f"block entity errors the Pumpkin world adds (not structure data): {be}")
-    mism = bad["locate"] + max(0, bad["log pumpkin world"] - bad["log vanilla world"]) + sum(v for k, v in bad.items() if k.startswith("minecraft:"))
+          f"block entity errors the Pepo world adds (not structure data): {be}")
+    mism = bad["locate"] + max(0, bad["log pepo world"] - bad["log vanilla world"]) + sum(v for k, v in bad.items() if k.startswith("minecraft:"))
     return {"cases": len(locate) + sum(kinds.values()) + 1, "mismatches": mism}
 
 
@@ -664,15 +664,15 @@ def run(lab_, fresh=False, show=8):
         n = run_flat(out, show)
         return {"cases": 7, "mismatches": n}
     v = side("vanilla", out / "vanilla")
-    p = side("pumpkin", out / "pumpkin")
+    p = side("pepo", out / "pepo")
     if not v or not p:
-        print(f"  region_frame: {len(v or {})} vanilla / {len(p or {})} pumpkin chunks (no region files found)")
+        print(f"  region_frame: {len(v or {})} vanilla / {len(p or {})} pepo chunks (no region files found)")
         return {"cases": 1, "mismatches": 1}
     want = FORCED
-    missing = {"vanilla": sorted(want - set(v))[:3], "pumpkin": sorted(want - set(p))[:3]}
-    bad = {"region_frame": int(bool(missing["vanilla"] or missing["pumpkin"])), "chunk_scalars": 0, "chunk_schema": 0, "section_schema": 0, "structures": 0}
-    print(f"  region_frame: " + ("ok" if not bad["region_frame"] else f"1 mismatch(es) missing vanilla {missing['vanilla']} pumpkin {missing['pumpkin']}")
-          + f" ({len(v)} vanilla / {len(p)} pumpkin chunks)")
+    missing = {"vanilla": sorted(want - set(v))[:3], "pepo": sorted(want - set(p))[:3]}
+    bad = {"region_frame": int(bool(missing["vanilla"] or missing["pepo"])), "chunk_scalars": 0, "chunk_schema": 0, "section_schema": 0, "structures": 0}
+    print(f"  region_frame: " + ("ok" if not bad["region_frame"] else f"1 mismatch(es) missing vanilla {missing['vanilla']} pepo {missing['pepo']}")
+          + f" ({len(v)} vanilla / {len(p)} pepo chunks)")
     common = sorted(set(v) & set(p))
     shown = collections.Counter()
     keyset = collections.Counter()
@@ -685,7 +685,7 @@ def run(lab_, fresh=False, show=8):
                 bad["chunk_scalars"] += 1
                 if shown["s"] < show:
                     shown["s"] += 1
-                    print(f"    scalar {k} chunk {c}: vanilla={a.get(k)!r} pumpkin={b.get(k)!r}")
+                    print(f"    scalar {k} chunk {c}: vanilla={a.get(k)!r} pepo={b.get(k)!r}")
         if c not in FORCED:
             continue              # schema compared on the full-status chunks only (neighbours are stage-dependent)
         sa = _norm(collapse(schema({k: x for k, x in a.items() if k != "sections"})))
@@ -695,7 +695,7 @@ def run(lab_, fresh=False, show=8):
             for x in sa - sb:
                 keyset[("only vanilla", x)] += 1
             for x in sb - sa:
-                keyset[("only pumpkin", x)] += 1
+                keyset[("only pepo", x)] += 1
         ssa = _norm(collapse(set().union(*(schema(s, "/sections[]") for s in a.get("sections", []))))) if a.get("sections") else set()
         ssb = _norm(collapse(set().union(*(schema(s, "/sections[]") for s in b.get("sections", []))))) if b.get("sections") else set()
         if ssa != ssb:
@@ -703,7 +703,7 @@ def run(lab_, fresh=False, show=8):
             for x in ssa - ssb:
                 keyset[("section only vanilla", x)] += 1
             for x in ssb - ssa:
-                keyset[("section only pumpkin", x)] += 1
+                keyset[("section only pepo", x)] += 1
     for (k, x), n in keyset.most_common(max(show, 12)):
         print(f"    {k}: {x} ({n} chunks)")
     # D45: the structure starts (names, start chunk, references) and references of every chunk both servers saved far enough
@@ -722,7 +722,7 @@ def run(lab_, fresh=False, show=8):
                 bad["structures"] += 1
                 if shown["st"] < show:
                     shown["st"] += 1
-                    print(f"    structure starts chunk {c}: vanilla={ka} pumpkin={kb}")
+                    print(f"    structure starts chunk {c}: vanilla={ka} pepo={kb}")
         if ia >= 2 and ib >= 2:
             n_refs += 1
             ra = {n: sorted(x) for n, x in (a.get("structures") or {}).get("References", {}).items()}
@@ -731,17 +731,17 @@ def run(lab_, fresh=False, show=8):
                 bad["structures"] += 1
                 if shown["sr"] < show:
                     shown["sr"] += 1
-                    print(f"    structure references chunk {c}: vanilla={ra} pumpkin={rb}")
+                    print(f"    structure references chunk {c}: vanilla={ra} pepo={rb}")
     print("  structures: " + ("ok" if not bad["structures"] else f"{bad['structures']} mismatch(es)") + f" ({n_starts} chunks with starts, {n_refs} with references)")
     for name in ("chunk_scalars", "chunk_schema", "section_schema"):
         print(f"  {name}: " + ("ok" if not bad[name] else f"{bad[name]} mismatch(es)") + f" ({len(common)} common chunks)")
-    # compression variants (SAVE-01: region compression type byte 1 GZip / 2 ZLib / 4 LZ4): Pumpkin is run again with each other
+    # compression variants (SAVE-01: region compression type byte 1 GZip / 2 ZLib / 4 LZ4): Pepo is run again with each other
     # algorithm; every chunk must decode and the forced chunks must carry the same scalars and the same key/type schema as the
-    # ZLib run (vanilla's own `region-file-compression` choices are deflate/lz4/none, Pumpkin reads and writes the listed ones)
+    # ZLib run (vanilla's own `region-file-compression` choices are deflate/lz4/none, Pepo reads and writes the listed ones)
     variants = 0
     for name, algo in (("gzip", '"GZip"'), ("lz4", '"LZ4"')):
         variants += 1
-        w = side("pumpkin", out / f"pumpkin_{name}", algo)
+        w = side("pepo", out / f"pepo_{name}", algo)
         okv = bool(w) and FORCED <= set(w)
         diff = 0
         if okv:

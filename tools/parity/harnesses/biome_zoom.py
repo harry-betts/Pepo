@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "biome_zoom"
-AREA = "pumpkin-world generation/biome.rs get_biome_blend + biome::hash_seed"
+AREA = "pepo-world generation/biome.rs get_biome_blend + biome::hash_seed"
 ORACLE = "BiomeZoomOracle"
 PROBE = "biome_zoom"
 
@@ -12,7 +12,7 @@ def corpus():
     seeds = [0, 1, -1, 12345, -4172144997902289642, 987654321] + [rng.randrange(-2**63, 2**63) for _ in range(6)]
     for s in seeds:
         yield f"{s} 400 88 567"
-        # dense columns (exercise the per-column cell cache in Pumpkin, top-down and bottom-up)
+        # dense columns (exercise the per-column cell cache in Pepo, top-down and bottom-up)
         for _ in range(12):
             x, z = rng.randrange(-3000, 3000), rng.randrange(-3000, 3000)
             ys = list(range(-64, 320, 3))

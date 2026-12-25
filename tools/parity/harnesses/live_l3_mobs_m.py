@@ -1,5 +1,5 @@
 """Live L3 mob traces, set M: ghast target acquisition from above (MOB-10a), breeze projectile deflection (MOB-10d)
-(vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as `live_l3_mobs_j.py`; every marker cites a DEVIATIONS.md id."""
+(vanilla 26.3 server vs Pepo, bots). Machinery and conventions as `live_l3_mobs_j.py`; every marker cites a DEVIATIONS.md id."""
 import sys
 from pathlib import Path
 

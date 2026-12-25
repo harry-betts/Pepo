@@ -1,4 +1,4 @@
-"""Live L3 entity traces, round 9 (vanilla 26.3 server vs Pumpkin): primed TNT motion (CMB-10h).
+"""Live L3 entity traces, round 9 (vanilla 26.3 server vs Pepo): primed TNT motion (CMB-10h).
 Machinery and conventions as `live_l3_ent4.py`; markers cite DEVIATIONS.md ids."""
 import functools
 import sys

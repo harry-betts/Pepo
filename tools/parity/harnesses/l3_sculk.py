@@ -64,7 +64,7 @@ def run_side(lab, perf, kind, base):
     if kind == "vanilla":
         s = perf.Server("vanilla", base / "w", seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2)
     else:
-        s = perf.Server("pumpkin", base / "w", seed=SEED, vd=2, sd=2)
+        s = perf.Server("pepo", base / "w", seed=SEED, vd=2, sd=2)
     try:
         s.ready(300)
         s.cmd("forceload add 0 0 31 31")
@@ -113,7 +113,7 @@ def run_side(lab, perf, kind, base):
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l3_sculk"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -123,17 +123,17 @@ def run(lab, fresh, show):
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = run_side(lab, perf, "pumpkin", out / "pumpkin")
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    p = run_side(lab, perf, "pepo", out / "pepo")
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     bad = []
     for k in keys:
         a, b = v.get(k, "<absent>"), p.get(k, "<absent>")
         if a != b:
             bad.append(k)
-            print(f"  != {k}\n      vanilla: {json.dumps(a)[:400]}\n      pumpkin: {json.dumps(b)[:400]}")
+            print(f"  != {k}\n      vanilla: {json.dumps(a)[:400]}\n      pepo: {json.dumps(b)[:400]}")
     if "_failure" in v or "_failure" in p:
         bad.append("_failure")
-        print(f"  failure: vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+        print(f"  failure: vanilla={v.get('_failure')} pepo={p.get('_failure')}")
     print(f"[l3_sculk] {len(keys)} checks, {len(bad)} mismatches" + (f": {', '.join(bad[:12])}" if bad else ""))
     return {"cases": len(keys), "mismatches": len(bad)}

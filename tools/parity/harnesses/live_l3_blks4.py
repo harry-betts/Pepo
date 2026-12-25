@@ -1,4 +1,4 @@
-"""Live L3 block traces 4 (vanilla 26.3 server vs Pumpkin, bots): the gaps of `L3_BLOCKERS.md` B100 / BLKS-15 / BLKS-16 / BLKS-19 /
+"""Live L3 block traces 4 (vanilla 26.3 server vs Pepo, bots): the gaps of `L3_BLOCKERS.md` B100 / BLKS-15 / BLKS-16 / BLKS-19 /
 BLKS-20 that need an envelope check instead of a per-tick compare (random draws): every random outcome is reduced by a command to a
 boolean or a count inside a range (a probe, `AbsorptionAmount` of a NoAI zombie, compared exactly), so both servers must land in the same
 envelope. Written code-only (2026-12-07, never run): expect harness tuning on the first run. Scenario DSL as `live_l3_blks3.py`;

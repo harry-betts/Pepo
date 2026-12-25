@@ -1,8 +1,8 @@
-"""Live L3 traces for the connection family (vanilla 26.3 server vs Pumpkin, bots): CONN-01 status in depth (configured MOTD, max players,
+"""Live L3 traces for the connection family (vanilla 26.3 server vs Pepo, bots): CONN-01 status in depth (configured MOTD, max players,
 player sample, unknown protocol, legacy ping), CONN-03 resource pack push and the client's responses (required pack).
 
-Both servers get the same status/resource pack settings: vanilla through `SERVER_PROPS` (server.properties), Pumpkin through `PUMPKIN_ENV`
-(read by `tools/pumpkin-parity/src/worldgen.rs`)."""
+Both servers get the same status/resource pack settings: vanilla through `SERVER_PROPS` (server.properties), Pepo through `PEPO_ENV`
+(read by `tools/pepo-parity/src/worldgen.rs`)."""
 import json
 import socket
 import struct
@@ -24,7 +24,7 @@ PACK_SHA1 = "0123456789abcdef0123456789abcdef01234567"
 PACK_PROMPT = "Install the parity pack"
 SERVER_PROPS = {"enforce-secure-profile": "false", "motd": "\\u00a7aL3 \\u00a7lstatus test", "max-players": "7", "resource-pack": PACK_URL, "resource-pack-sha1": PACK_SHA1,
                 "resource-pack-prompt": json.dumps({"text": PACK_PROMPT}), "require-resource-pack": "true"}
-PUMPKIN_ENV = {"PARITY_MOTD": "\u00a7aL3 \u00a7lstatus test", "PARITY_MAX_PLAYERS": "7", "PARITY_RESOURCE_PACK": f"{PACK_URL}|{PACK_SHA1}|{PACK_PROMPT}|true"}
+PEPO_ENV = {"PARITY_MOTD": "\u00a7aL3 \u00a7lstatus test", "PARITY_MAX_PLAYERS": "7", "PARITY_RESOURCE_PACK": f"{PACK_URL}|{PACK_SHA1}|{PACK_PROMPT}|true"}
 RULES = dict(difficulty="normal", time=6000)
 
 
@@ -109,7 +109,7 @@ def _legacy_fields(data):
 
 def conn01_status_in_depth(S):
     """CONN-01: the status answer with two bots online and a configured MOTD / max players (7): MOTD text, `players.max`, `players.online`,
-    the sample (names and ids, sorted), the key set, `enforcesSecureChat`, `version.protocol`; the same request with protocol 0 (an unknown version: same answer) and the pong token echo. The favicon is only checked for presence (D49) and `version.name` for being a string (D49: Pumpkin's name is a range). The legacy ping is compared by `server_ops` / `l2_srvc` (the live probe has no legacy listener)."""
+    the sample (names and ids, sorted), the key set, `enforcesSecureChat`, `version.protocol`; the same request with protocol 0 (an unknown version: same answer) and the pong token echo. The favicon is only checked for presence (D49) and `version.name` for being a string (D49: Pepo's name is a range). The legacy ping is compared by `server_ops` / `l2_srvc` (the live probe has no legacy listener)."""
     S.rules(**RULES)
     a = S.bot("Sa", 0.5, 0, 0.5)
     S.bot("Sb", 4.5, 0, 0.5)
@@ -132,7 +132,7 @@ def conn01_status_in_depth(S):
                 "secure_chat": js.get("enforcesSecureChat"), "prevents_chat_reports": js.get("preventsChatReports"), "pong": pong}, 0))
     S.at(3, ping)
     S.watch(a, None, events=("status_known", "status_unknown"),
-            event_known=('"favicon_present"', "D49: a favicon is part of Pumpkin's default status (its own icon); the vanilla server without server-icon.png sends none"))
+            event_known=('"favicon_present"', "D49: a favicon is part of Pepo's default status (its own icon); the vanilla server without server-icon.png sends none"))
 
 
 class PackBot(RawBot):
@@ -254,7 +254,7 @@ def conn09_player_chat_delivery(S):
     S.at(14, say("/not a command"))
     for h in (a, b):
         S.watch(h, None, events=("p:player_chat", "raw:disguised_chat", "system_chat"), event_shift=0,
-                event_known=("chat", "D111: unsigned chat is delivered as a disguised_chat packet with the server-formatted line; vanilla sends player_chat; a '/'-prefixed chat packet runs as a command on Pumpkin"))
+                event_known=("chat", "D111: unsigned chat is delivered as a disguised_chat packet with the server-formatted line; vanilla sends player_chat; a '/'-prefixed chat packet runs as a command on Pepo"))
 
 
 SCENARIOS = [

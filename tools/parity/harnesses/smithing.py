@@ -10,7 +10,7 @@ import lab  # noqa: E402
 import anvil  # noqa: E402
 
 NAME = "smithing"
-AREA = "pumpkin-inventory smithing table results (SmithingTransformRecipe / SmithingTrimRecipe)"
+AREA = "pepo-inventory smithing table results (SmithingTransformRecipe / SmithingTrimRecipe)"
 ORACLE = "SmithingOracle"
 PROBE = "smithing"
 stk = anvil.stk

@@ -1,4 +1,4 @@
-"""Live L1 extra headline scenarios 3 (vanilla vs Pumpkin, bot): command suggestions (CMD-03c/03d), NBT selector predicates (CMD-11d), campfire water/rain (ITEM-09j). Same scenario DSL as
+"""Live L1 extra headline scenarios 3 (vanilla vs Pepo, bot): command suggestions (CMD-03c/03d), NBT selector predicates (CMD-11d), campfire water/rain (ITEM-09j). Same scenario DSL as
 live_items.py (`tools/parity/live_lib.py`, METHODS.md "Writing a live scenario"); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`."""
 import json
 import sys
@@ -28,7 +28,7 @@ DATAPACKS = {"l1_recipe": {"pack.mcmeta": json.dumps({"pack": {"description": "l
                                            "components": {"!minecraft:attribute_modifiers": {}, "minecraft:damage": 7}}})}}
 
 SUGGEST = ["time set ", "time set n", "time of minecraft:overworld set ", "time query ",
-           "time of minecraft:overworld query ", "place template minecraft:vil"]  # the full template list has 1514 ids in Pumpkin vs 1511 in vanilla (KNOWN_ISSUES)
+           "time of minecraft:overworld query ", "place template minecraft:vil"]  # the full template list has 1514 ids in Pepo vs 1511 in vanilla (KNOWN_ISSUES)
 
 
 def cmd03d_time_place_suggestions(S):
@@ -138,7 +138,7 @@ def item08g_datapack_recipe_override(S):
             events=("container_set_slot",), event_ignore=("state",), event_shift=1,
             event_known=('"item": null, "slot": 0}',
                          "D126: vanilla `CraftingMenu.slotChangedCraftingGrid` sends the result slot packet on EVERY grid change, even an empty "
-                         "result; Pumpkin sends the result slot only when it differs from what the client has (the slot values per tick agree)"))
+                         "result; Pepo sends the result slot only when it differs from what the client has (the slot values per tick agree)"))
     S.record(bot, "recipeBook", mode="final")
 
 

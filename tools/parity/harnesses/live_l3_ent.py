@@ -1,4 +1,4 @@
-"""Live L3 entity traces (full per-tick traces, vanilla 26.3 server vs Pumpkin, bots): the scenarios the L3 audit asked for beyond
+"""Live L3 entity traces (full per-tick traces, vanilla 26.3 server vs Pepo, bots): the scenarios the L3 audit asked for beyond
 the smoke scenarios, family ENTITY. Setups are deterministic (summoned entities with fixed UUIDs and NBT); random draws that
 remain are tolerated with `known=` markers citing DEVIATIONS.md. Machinery: `tools/parity/live_lib.py`;
 `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP=<file>`."""
@@ -38,7 +38,7 @@ def entity13_item_entities(S):
     w = item(S, -5.0, 3, 9.0, ("apple", 1), "PickupDelay:32767s")
     for h in (a, b, d1, d2):
         S.record(h, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9)
-    S.record(w, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pumpkin and one tick later on vanilla (b), and a burning item is removed one tick apart")
+    S.record(w, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pepo and one tick later on vanilla (b), and a burning item is removed one tick apart")
     # drops: breaking blocks with `destroy` drops their loot as item entities (ids and counts exact; the drop velocity is a random draw, not compared)
     for k, blk in enumerate(("diamond_ore", "stone")):
         S.block(6 + k * 2, 0, 12, blk)
@@ -52,7 +52,7 @@ def entity13_item_entities(S):
 
 def entity13_item_physics(S):
     """ENTITY-13: item physics: a full stack (64) and a 5 stack of the same item overlapping (they never merge and push each other
-    apart) and an item over lava (current and drag). B35: Pumpkin's item-pair push and fluid drift differ by 0.0003-0.003 blocks
+    apart) and an item over lava (current and drag). B35: Pepo's item-pair push and fluid drift differ by 0.0003-0.003 blocks
     in the first ticks."""
     S.rules(difficulty="normal", **NIGHT)
     S.fill(-24, -1, -24, 24, -1, 24, "stone")
@@ -67,7 +67,7 @@ def entity13_item_physics(S):
         S.record(h, "Age", "PickupDelay", "Item.count", "Health", "Pos", tol=1e-9)
     for h in (f1, f2):
         S.record(h, "Pos", "Motion", tol=1e-9)
-    S.record(lv, "Pos", "Motion", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pumpkin and one tick later on vanilla (b), and a burning item is removed one tick apart")
+    S.record(lv, "Pos", "Motion", tol=1e-9, known="D59: a summoned entity is ticked in its summon tick on Pepo and one tick later on vanilla (b), and a burning item is removed one tick apart")
 
 
 def effx02_effect_states(S):
@@ -87,7 +87,7 @@ def effx02_effect_states(S):
         x = -11.5 + (i % 12) * 2.0
         z = 1.5 + (i // 12) * 2.0
         h = S.summon("zombie", x, 0, z, "PersistenceRequired:1b,NoAI:1b,Silent:1b,Health:20f,attributes:[{id:\"minecraft:max_health\",base:40d}]")
-        S.cmd(f"effect give {U(h)} minecraft:{e} {1 if e.startswith('instant') else 200} 1 true", tick=2)   # an instant effect with a long duration is re-applied every tick by vanilla (not by Pumpkin): realistic duration 1
+        S.cmd(f"effect give {U(h)} minecraft:{e} {1 if e.startswith('instant') else 200} 1 true", tick=2)   # an instant effect with a long duration is re-applied every tick by vanilla (not by Pepo): realistic duration 1
         S.record(h, "Health", "AbsorptionAmount", "attributes", "active_effects", "Pos", "Motion", tol=1e-9)
         S.watch(obs, h, "meta.DATA_SHARED_FLAGS", "effects")
     # tick rates by amplifier (`shouldApplyEffectTickThisTick`: poison 25>>a, regeneration 50>>a, wither 40>>a)

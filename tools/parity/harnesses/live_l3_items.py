@@ -1,4 +1,4 @@
-"""Live L3 item traces (vanilla 26.3 server vs Pumpkin, bots): item entity merging and stack operations (ITEM-01), use
+"""Live L3 item traces (vanilla 26.3 server vs Pepo, bots): item entity merging and stack operations (ITEM-01), use
 interruption and consumption rules (ITEM-02/ITEM-03), per-action tool durability (ITEM-04), equip paths of armor
 (ITEM-05) and the shift-click routing of container menus (ITEM-17). Same scenario DSL as live_l2_items.py
 (`tools/parity/live_lib.py`); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`. NOT RUN when written (code-only round): menu slot numbers
@@ -316,7 +316,7 @@ def ench03_mending_orbs(S):
         S.cmd("execute positioned {x0} {y0} {z0} run summon experience_orb ~0.5 ~0.2 ~0.5 {Value:10s}", tick=4 + 6 * i)
     S.record(bot, "Inventory", "XpTotal", "XpLevel", mode="final")
     S.watch(bot, None, "slot.37", "slot.45")
-    S.watch(bot, None, "slot.36", known="D59: an experience orb summoned in a tick is ticked (picked up) in that tick on Pumpkin, one tick later on vanilla")
+    S.watch(bot, None, "slot.36", known="D59: an experience orb summoned in a tick is ticked (picked up) in that tick on Pepo, one tick later on vanilla")
 
 
 # ------------------------------------------------------------------------------------------------ ITMS-10
@@ -376,7 +376,7 @@ def itms06_collars(S):
 # ------------------------------------------------------------------------------------------------ ITMS-03
 def itms03_shears_and_fire(S):
     """ITMS-03: shears on a sheep (Sheared flag set, wool drops are D1), on a pumpkin (carved pumpkin, seeds drop), on a snow golem
-    (Pumpkin 0), on a beehive with honey level 5 (honey level 0, a bottle-less harvest) and on leaves (shears break nothing special);
+    (Pepo 0), on a beehive with honey level 5 (honey level 0, a bottle-less harvest) and on leaves (shears break nothing special);
     a fire charge on netherrack and on a stone top, flint and steel on a campfire (lit), and a bone meal-free brush on stone (no
     effect). Block states per tick, the entity NBT at the end, the shears durability (inventory) and the sound packets."""
     S.rules(**RULES)

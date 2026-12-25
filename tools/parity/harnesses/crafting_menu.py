@@ -1,6 +1,6 @@
 """Crafting grid result lifecycle (ITEM-08 / MENU-03): vanilla CraftingMenu / InventoryMenu with a real RecipeManager holding every jar
 recipe (slotsChanged recompute through RecipeManager.getRecipeFor, ResultSlot.onTake with recipe remainders, quickMoveStack crafting loop)
-against Pumpkin's crafting handlers. Grids are built from every shaped / shapeless / transmute / dye / imbue / decorated pot recipe of the jar
+against Pepo's crafting handlers. Grids are built from every shaped / shapeless / transmute / dye / imbue / decorated pot recipe of the jar
 (items picked from tags with a seeded rng, per-slot counts varied) plus hand-built special recipe grids (armor dye, banner duplicate, firework
 rocket / star / fade, repair item, shield decoration, book cloning). Excluded: map extending / cloning (need saved map data of a live level),
 recipe book unlock (M4), the crafted-stat of a take (awardStat is recorded)."""
@@ -18,7 +18,7 @@ import clicks  # noqa: E402
 import station_menus as sm  # noqa: E402
 
 NAME = "crafting_menu"
-AREA = "pumpkin-inventory crafting handlers: result slot lifecycle, remainders, shift-click crafting, special recipes"
+AREA = "pepo-inventory crafting handlers: result slot lifecycle, remainders, shift-click crafting, special recipes"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

@@ -22,7 +22,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
  * itself), not read from the level's chunk: a chunk the server generated during spawn preparation is saved and unloaded
  * before the oracle asks for it, and a reloaded `PoolElementStructurePiece(ctx, tag)` rebuilds its box from the template,
  * dropping the jigsaw expansion-hack height (seed -4172144997902289642 village_savanna at chunk (-32,-23), 4 chunks from
- * the world spawn: max y 90 reloaded vs 98 in memory). The generation itself is what Pumpkin is compared against.
+ * the world spawn: max y 90 reloaded vs 98 in memory). The generation itself is what Pepo is compared against.
  * `STRUCTURES_ORACLE_LOADED=1` reads the level chunk instead (old behaviour).
  */
 public class StructuresOracle {

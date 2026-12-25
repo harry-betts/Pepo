@@ -1,4 +1,4 @@
-"""Live L2 combat traces (full per-tick traces, vanilla 26.3 server vs Pumpkin, bots): damage-by-difficulty matrix
+"""Live L2 combat traces (full per-tick traces, vanilla 26.3 server vs Pepo, bots): damage-by-difficulty matrix
 (CMB-16), environmental damage (CMB-14: falls, drowning, cactus, lava, wither, poison, magma, suffocation), melee
 weapon/enchantment matrix (PLAYER-05/ENCH-02) and arrow matrix (CMB-02, summoned arrows with fixed Motion, no bow draw).
 Everything is compared every tick with tolerance 0 (no random draw is involved: no crits, no mob AI). Machinery:
@@ -82,7 +82,7 @@ FALLS = [   # (height, boots, floor block under the bot, extra setup)
 ]
 
 
-KI_WATER = "D2: KI live_l2_combat: vanilla applies fall damage when the landing packet is processed before the water-state update (client-driven landing in water); Pumpkin resets first"
+KI_WATER = "D2: KI live_l2_combat: vanilla applies fall damage when the landing packet is processed before the water-state update (client-driven landing in water); Pepo resets first"
 
 
 def cmb14_fall_damage(S):
@@ -112,7 +112,7 @@ def cmb14_fall_damage(S):
                 T.bot(b).move(x=X, y=Y + arc[k], z=Z, on_ground=(arc[k] == 0.0))
         S.every(t0, t0 + len(arc), mv)
         known = KI_WATER if floor == "water" else ""
-        S.record(b, "fall_distance", tol=1e-6, known=known)   # Pumpkin keeps the fall distance as f32 (vanilla double)
+        S.record(b, "fall_distance", tol=1e-6, known=known)   # Pepo keeps the fall distance as f32 (vanilla double)
         S.record(b, "Health", "HurtTime", known=known)
         S.watch(b, None, "health", events=("damage_event",), event_self=True, known=known)
 
@@ -140,7 +140,7 @@ def cmb14_env_damage(S):
             S.cmd(f"effect give {{bot:Ev{i}}} poison 6 1 true", tick=2)
         elif n == "magma":
             # placed at tick 8 (not at join): the bot's "client loaded" moment differs by a few ticks between the servers and a
-            # still-loading player takes no damage on Pumpkin, which would shift the whole series
+            # still-loading player takes no damage on Pepo, which would shift the whole series
             S.cmd(f"setblock {X} {Y - 1} {Z} magma_block", tick=8)
         elif n == "wall":
             S.cmd(f"setblock {X} {Y + 1} {Z} stone", tick=2)

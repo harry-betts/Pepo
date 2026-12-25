@@ -10,7 +10,7 @@ import lab  # noqa: E402
 import anvil  # noqa: E402
 
 NAME = "grindstone"
-AREA = "pumpkin-inventory grindstone result + experience (GrindstoneMenu)"
+AREA = "pepo-inventory grindstone result + experience (GrindstoneMenu)"
 ORACLE = "GrindstoneOracle"
 PROBE = "grindstone"
 stk = anvil.stk

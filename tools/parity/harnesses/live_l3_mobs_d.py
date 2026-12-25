@@ -1,5 +1,5 @@
 """Live L3 entity-class traces (round 6 set D): the MOB-28 entity classes (armor stand, interaction/marker, leash/hanging, cushion, ominous item
-spawner, lightning bolt, evoker fangs, llama spit, splash potion, minecarts) compared tick by tick on vanilla 26.3 and Pumpkin. Conventions as
+spawner, lightning bolt, evoker fangs, llama spit, splash potion, minecarts) compared tick by tick on vanilla 26.3 and Pepo. Conventions as
 `live_l2_mobs_a.py`; markers cite DEVIATIONS.md ids."""
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ from live_mobs import uuid_ints  # noqa: E402,F401
 from live_l2_mobs_a import (DAY, FACE, NIGHT, NOAI, P, bn, dash, floor, hit, poke, tough, watcher)  # noqa: E402,F401
 
 NAME = "live_l3_mobs_d"
-PUMPKIN_ENV = {"PARITY_MAX_PLAYERS": "50"}   # the vanilla lab runs max-players=50: a group of up to 48 bots must fit
+PEPO_ENV = {"PARITY_MAX_PLAYERS": "50"}   # the vanilla lab runs max-players=50: a group of up to 48 bots must fit
 AREA = "L3 entity classes set D (round 6): spit, fangs, spawner, lightning, potion, stands, minecarts (live, bot)"
 D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
 SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))

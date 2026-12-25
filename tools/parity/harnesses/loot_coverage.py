@@ -1,5 +1,5 @@
 """Loot table coverage: which loot function / condition / entry / number provider types used by the 26.3 loot
-tables and predicates are understood by pumpkin-util's loot parser (unknown ones are silently dropped there).
+tables and predicates are understood by pepo-util's loot parser (unknown ones are silently dropped there).
 Static check: mismatches = number of distinct unsupported types; each is printed with its usage count."""
 import collections
 import glob
@@ -7,7 +7,7 @@ import json
 import re
 
 NAME = "loot_coverage"
-AREA = "loot tables (pumpkin-util loot_table/parser.rs)"
+AREA = "loot tables (pepo-util loot_table/parser.rs)"
 
 
 def run(lab, fresh, show):
@@ -38,8 +38,8 @@ def run(lab, fresh, show):
 
     for f in glob.glob(str(base / "loot_table/**/*.json"), recursive=True) + glob.glob(str(base / "predicate/**/*.json"), recursive=True):
         walk(json.load(open(f)))
-    src = (lab.ROOT / "crates/pumpkin-util/src/loot_table/parser.rs").read_text()
-    src += (lab.ROOT / "crates/pumpkin-core/src/world/loot/raw.rs").read_text()
+    src = (lab.ROOT / "crates/pepo-util/src/loot_table/parser.rs").read_text()
+    src += (lab.ROOT / "crates/pepo-core/src/world/loot/raw.rs").read_text()
     known = set(re.findall(r'"([a-z_/]+)"', src))
     bad = 0
     for name, c in (("function", fn), ("condition", cond), ("entry", ent)):

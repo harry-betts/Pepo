@@ -1,4 +1,4 @@
-"""Container loot filling (MENU-06): vanilla LootTable.fill(container, params, seed) against Pumpkin's
+"""Container loot filling (MENU-06): vanilla LootTable.fill(container, params, seed) against Pepo's
 fill_chest_inventory_handle for every chests/* table and several container sizes (27 chest/barrel/shulker, 54 double
 chest, 9 dispenser/dropper, 5 hopper), seeds, and pre-occupied slots. The slot shuffle and stack splitting draw from the same
 random stream as the loot roll (vanilla LootContext.getRandom). Stacks are compared with the loot_gen tolerance rules."""
@@ -7,7 +7,7 @@ import json
 import sys
 
 NAME = "container_fill"
-AREA = "container loot fill (pumpkin-core world/loot fill_chest_inventory_handle)"
+AREA = "container loot fill (pepo-core world/loot fill_chest_inventory_handle)"
 
 SIZES = [27, 54, 9, 5]
 
@@ -49,7 +49,7 @@ def run(lab, fresh, show):
     v = [x for x in v if x.split("|", 1)[0] in known]  # vanilla logs "Tried to over-fill a container" to stdout
     p = [x for x in p if x.split("|", 1)[0] in known]
     if len(v) != len(lines) or len(p) != len(lines):
-        raise SystemExit(f"result count mismatch: corpus={len(lines)}, vanilla={len(v)}, pumpkin={len(p)}")
+        raise SystemExit(f"result count mismatch: corpus={len(lines)}, vanilla={len(v)}, pepo={len(p)}")
     bad = skipped = 0
     shown = 0
     for a, b in zip(v, p):

@@ -1,4 +1,4 @@
-"""Live L3 connection matrix, part 4 (vanilla 26.3 server vs Pumpkin, bots): CONN-07.
+"""Live L3 connection matrix, part 4 (vanilla 26.3 server vs Pepo, bots): CONN-07.
 
 `conn07_tracking_ranges`: per-entity-type tracking ranges. View distance 12 on both servers. For each entity type of the registry's
 `clientTrackingRange` classes (4 snowball, 5 bat, 6 item / experience orb, 8 creeper / enderman, 10 pig / armor stand / boat, 16 end crystal, 32 mannequin
@@ -17,7 +17,7 @@ NAME = "live_l3_conn4"
 AREA = "L3 connection matrix 4 (live, bot): CONN-07 per-type tracking ranges"
 RULES = dict(difficulty="normal", time=6000)
 SERVER_PROPS = {"view-distance": "12", "simulation-distance": "4"}
-PUMPKIN_ENV = {"PARITY_VD": "12", "PARITY_NO_FAVICON": "1"}
+PEPO_ENV = {"PARITY_VD": "12", "PARITY_NO_FAVICON": "1"}
 NOAI = "PersistenceRequired:1b,NoAI:1b,Silent:1b,NoGravity:1b"
 
 # (label, entity type, tracking range in chunks, extra NBT)

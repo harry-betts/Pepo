@@ -1,0 +1,24 @@
+[package]
+name = "pepo-gametest"
+version.workspace = true
+description = "Minecraft GameTest framework for Pepo."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+pepo-data = { workspace = true, features = ["block"] }
+pepo-macros.workspace = true
+pepo-nbt.workspace = true
+pepo-util.workspace = true
+pepo-world.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[lints]
+workspace = true

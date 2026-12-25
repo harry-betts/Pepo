@@ -1,4 +1,4 @@
-"""Live L3 combat traces (full per-tick traces, vanilla 26.3 server vs Pumpkin, bots): the scenarios the L3 audit
+"""Live L3 combat traces (full per-tick traces, vanilla 26.3 server vs Pepo, bots): the scenarios the L3 audit
 (docs/parity/L3_BLOCKERS.md, family CMB) asked for beyond the smoke scenarios of live_combat.py / live_l2_combat.py:
 attack-strength scaling, crit conditions, sweep matrix, axe vs shield, hurt-time window, kill credit, reach matrix, bow draw,
 arrow pickup states and ricochet/pierce/despawn, crossbow states, trident states, mace smash matrix, spear matrix, shield
@@ -520,7 +520,7 @@ def cmb07_shield_matrix(S):
         S.watch(b, None, "health", events=("cooldown",))
         S.watch(b, None, events=("damage_event",), event_self=True)
         S.watch(b, None, events=("sound",), event_ignore=("pitch", "seed"),
-                event_known=("block.stone.step", "D2: the footstep of a bot that vanilla's own tick moved after the knockback; Pumpkin does not run the player's movement"))
+                event_known=("block.stone.step", "D2: the footstep of a bot that vanilla's own tick moved after the knockback; Pepo does not run the player's movement"))
 
 
 # ------------------------------------------------------------------------------------------------ CMB-08
@@ -881,7 +881,7 @@ def cmb16_peaceful_rules(S):
     S.cmd("damage {bot:Pc} 10 minecraft:generic", tick=3)
     S.cmd("effect give {bot:Pc} minecraft:hunger 2 255 true", tick=4)
     # the Peaceful heal / saturation gain fire at `tickCount % 20 == 0` of the player: a bot that joined during a tick is ticked
-    # once more on Pumpkin (D59 b), so the whole regeneration series is shifted by one tick against vanilla's
+    # once more on Pepo (D59 b), so the whole regeneration series is shifted by one tick against vanilla's
     PH = "D59: the player's tickCount phase differs by one tick, which moves every `tickCount % 20` regeneration step"
     S.record(bot, "Health", "foodLevel", "foodSaturationLevel", known=PH)
     for h in hs:
@@ -957,7 +957,7 @@ def _wide(build):
     @functools.wraps(build)
     def f(S):
         S.fill(-24, -1, -24, 24, -1, 24, "stone")
-        S.drop_foreign_events = True    # D46: other scenarios' animations/events reach the observer on Pumpkin only
+        S.drop_foreign_events = True    # D46: other scenarios' animations/events reach the observer on Pepo only
         return build(S)
     return f
 

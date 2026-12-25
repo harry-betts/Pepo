@@ -3,7 +3,7 @@ import random as pyrandom
 import struct
 
 NAME = "noise_basic"
-AREA = "pumpkin-util/src/noise"
+AREA = "pepo-util/src/noise"
 ORACLE = "NoiseOracle"
 PROBE = "noise"
 

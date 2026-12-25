@@ -1,4 +1,4 @@
-"""Live block scenarios for the L1 -> L2 BLOCK sub-rows (vanilla vs Pumpkin, bot): `/setblock` and `/fill` hooks (BLOCK-04k),
+"""Live block scenarios for the L1 -> L2 BLOCK sub-rows (vanilla vs Pepo, bot): `/setblock` and `/fill` hooks (BLOCK-04k),
 unsupported pointed dripstone (BLOCK-04l), sponge absorption (BLOCK-06i), falling block onto tripwire (BLOCK-08b), falling
 block entity NBT keys (BLOCK-08j), moved daylight detector (BLOCK-11h), moved trial spawner (BLOCK-11i). Same DSL as
 live_blocks2 (`tools/parity/live_lib.py`; `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`). Written without a first run: the headline

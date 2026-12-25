@@ -1,4 +1,4 @@
-"""Live L3 traces for single row gaps, second set (vanilla 26.3 server vs Pumpkin, bots): undead burning (BIOM-04), light dependent
+"""Live L3 traces for single row gaps, second set (vanilla 26.3 server vs Pepo, bots): undead burning (BIOM-04), light dependent
 plant survival (BIOM-05), decay (BIOM-07), trampling and bone meal (BIOM-08), command blocks (BLKS-05, PERS-05 `LastOutput`), totem of
 undying (ITMS-09), item stack identity (ITEM-01). Written code-only (2026-12-07, never run): expect harness tuning on the first run.
 Random outcomes are checked as envelopes (probes), as in `live_l3_blks4.py`; `LIVE_ONLY=<name,...>`."""

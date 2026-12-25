@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generated terrain of an old version, opened by vanilla 26.4 and by Pumpkin.
+"""Generated terrain of an old version, opened by vanilla 26.4 and by Pepo.
 
 A real old server generates and saves a normal (non flat) world. One position of every distinct block state and biome
 found in its region files (and many more positions taken at random) is then asked on both servers with
@@ -93,7 +93,7 @@ def open_world(root, side, version, commands):
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copytree(W.WORK / f"{version}-terrain/old/world", root / "world")
-    server = W.vanilla(root, W.CURRENT_JAR) if side == "vanilla" else W.pumpkin(root, ANVIL)
+    server = W.vanilla(root, W.CURRENT_JAR) if side == "vanilla" else W.pepo(root, ANVIL)
     try:
         server.ask("tick freeze")
         time.sleep(60)  # the forced chunks load
@@ -136,7 +136,7 @@ def compare_light(vroot, proot):
             x, y = x or bytes(2048), y or bytes(2048)
         cells += 4096
         differ += sum((p & 15 != q & 15) + (p >> 4 != q >> 4) for p, q in zip(x, y))
-    print(f"datafix_terrain light: lit chunks vanilla {len(lit_a)} pumpkin {len(lit_b)}, {cells} stored cells, "
+    print(f"datafix_terrain light: lit chunks vanilla {len(lit_a)} pepo {len(lit_b)}, {cells} stored cells, "
           f"{differ} differ")
     return differ
 
@@ -151,7 +151,7 @@ def refusal(version):
     anvil.patch_chunks(root / "world/region", {(1, 1): lambda chunk: chunk[1].__setitem__("DataVersion", (3, 2730))})
     before = anvil.read_region_payloads(root / "world/region/r.0.0.mca")[(1, 1)][1]
     # anvil storage, so the untouched chunk can be read back (the default converts regions at start)
-    server = W.pumpkin(root, '[world.chunk]\ntype = "anvil"\n')
+    server = W.pepo(root, '[world.chunk]\ntype = "anvil"\n')
     try:
         code = server.p.wait(timeout=240)
     except Exception:  # noqa: BLE001 - still running: not stopped
@@ -182,20 +182,20 @@ def main():
     blocks, biomes, n_states, n_biomes = samples(base / "old/world/region")
     commands = blocks + biomes
     a = open_world(base / "vanilla", "vanilla", version, commands)
-    b = open_world(base / "pumpkin", "pumpkin", version, commands)
+    b = open_world(base / "pepo", "pepo", version, commands)
     bad = [(c, x, y) for c, x, y in zip(commands, a, b) if x != y]
     for c, x, y in bad[:40]:
-        print(f"DIFF {c}: vanilla `{x}` pumpkin `{y}`")
-    unknown = sorted({line.split("]: ")[-1][:120] for line in (base / "pumpkin.log").read_text().splitlines()
+        print(f"DIFF {c}: vanilla `{x}` pepo `{y}`")
+    unknown = sorted({line.split("]: ")[-1][:120] for line in (base / "pepo.log").read_text().splitlines()
                       if "Unknown block" in line})
     for line in unknown[:10]:
         print(line)
     passed = sum("passed" in y for y in b)
     print(f"datafix_terrain {version}: {len(commands)} checks ({n_states} block states, {n_biomes} biomes), "
-          f"{passed} passed on pumpkin, {len(bad)} differences, {len(unknown)} unknown block names")
-    light = compare_light(base / "vanilla", base / "pumpkin")
+          f"{passed} passed on pepo, {len(bad)} differences, {len(unknown)} unknown block names")
+    light = compare_light(base / "vanilla", base / "pepo")
     if "--keep" not in sys.argv:
-        for side in ("vanilla", "pumpkin"):
+        for side in ("vanilla", "pepo"):
             shutil.rmtree(base / side, ignore_errors=True)
     return 1 if bad or unknown or light else 0
 

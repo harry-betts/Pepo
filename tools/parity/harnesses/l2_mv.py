@@ -1,6 +1,6 @@
-"""L2 evidence for the older-protocol rows CONN-12a/b/c/e/g (vanilla vs Pumpkin, one headless bot session per server and version).
+"""L2 evidence for the older-protocol rows CONN-12a/b/c/e/g (vanilla vs Pepo, one headless bot session per server and version).
 
-`tools/multiversion/bot.py <version>` logs the mv_bot of that protocol into Pumpkin, and with `--vanilla` into the official
+`tools/multiversion/bot.py <version>` logs the mv_bot of that protocol into Pepo, and with `--vanilla` into the official
 server of that version (jar fetched by `extract.fetch_jar`), and leaves `.local/multiversion/<version>/<side>/dump.txt` (every packet
 as `direction phase name hex`). This harness runs both sides for 26.2 (776), 26.1.2 (775) and 1.21.11 (774) and compares:
   conn12a_<v>  login phase: clientbound packet names in order (compression, login_finished), the select_known_packs payload;
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "l2_mv"
-AREA = "older-protocol sessions (26.2, 26.1.2, 1.21.11): login, configuration and play packets, vanilla vs Pumpkin"
+AREA = "older-protocol sessions (26.2, 26.1.2, 1.21.11): login, configuration and play packets, vanilla vs Pepo"
 
 VERSIONS = [("26.3", "i"), ("26.2", "c"), ("26.1.2", "e"), ("1.21.11", "g")]
 CORE = ["login", "player_position", "level_chunk_with_light", "block_update", "system_chat", "game_event",
@@ -43,41 +43,41 @@ def _registry_id(hexs):
 
 
 def _compare(version):
-    d = {s: _dump(version, s) for s in ("pumpkin", "vanilla")}
+    d = {s: _dump(version, s) for s in ("pepo", "vanilla")}
     out = {}
     cb = lambda s, ph: [r for r in d[s] if r[0] == "clientbound" and r[1] == ph]
     # a: login phase
     a = []
-    la, lb = [r[2] for r in cb("vanilla", "login")], [r[2] for r in cb("pumpkin", "login")]
+    la, lb = [r[2] for r in cb("vanilla", "login")], [r[2] for r in cb("pepo", "login")]
     if la != lb:
-        a.append(f"login packets vanilla {la} pumpkin {lb}")
+        a.append(f"login packets vanilla {la} pepo {lb}")
     ka = [r[3] for r in cb("vanilla", "configuration") if r[2] == "select_known_packs"]
-    kb = [r[3] for r in cb("pumpkin", "configuration") if r[2] == "select_known_packs"]
+    kb = [r[3] for r in cb("pepo", "configuration") if r[2] == "select_known_packs"]
     if ka != kb:
-        a.append(f"select_known_packs vanilla {ka} pumpkin {kb}")
+        a.append(f"select_known_packs vanilla {ka} pepo {kb}")
     out["a"] = a
     # b: configuration phase
     b = []
     fa = [r[3] for r in cb("vanilla", "configuration") if r[2] == "update_enabled_features"]
-    fb = [r[3] for r in cb("pumpkin", "configuration") if r[2] == "update_enabled_features"]
+    fb = [r[3] for r in cb("pepo", "configuration") if r[2] == "update_enabled_features"]
     if fa != fb:
-        b.append(f"update_enabled_features vanilla {fa} pumpkin {fb}")
+        b.append(f"update_enabled_features vanilla {fa} pepo {fb}")
     ra = [_registry_id(r[3]) for r in cb("vanilla", "configuration") if r[2] == "registry_data"]
-    rb = [_registry_id(r[3]) for r in cb("pumpkin", "configuration") if r[2] == "registry_data"]
+    rb = [_registry_id(r[3]) for r in cb("pepo", "configuration") if r[2] == "registry_data"]
     if sorted(ra) != sorted(rb):
-        b.append(f"registry ids only on vanilla {sorted(set(ra) - set(rb))} only on pumpkin {sorted(set(rb) - set(ra))}")
+        b.append(f"registry ids only on vanilla {sorted(set(ra) - set(rb))} only on pepo {sorted(set(rb) - set(ra))}")
     ta = sum(1 for r in cb("vanilla", "configuration") if r[2] == "update_tags")
-    tb = sum(1 for r in cb("pumpkin", "configuration") if r[2] == "update_tags")
+    tb = sum(1 for r in cb("pepo", "configuration") if r[2] == "update_tags")
     if ta != tb:
-        b.append(f"update_tags packets vanilla {ta} pumpkin {tb}")
+        b.append(f"update_tags packets vanilla {ta} pepo {tb}")
     na = collections.Counter(r[2] for r in cb("vanilla", "configuration") if r[2] not in ("registry_data", "update_tags", "custom_payload"))
-    nb = collections.Counter(r[2] for r in cb("pumpkin", "configuration") if r[2] not in ("registry_data", "update_tags", "custom_payload"))
+    nb = collections.Counter(r[2] for r in cb("pepo", "configuration") if r[2] not in ("registry_data", "update_tags", "custom_payload"))
     if na != nb:
-        b.append(f"configuration packet names vanilla {dict(na)} pumpkin {dict(nb)}")
+        b.append(f"configuration packet names vanilla {dict(na)} pepo {dict(nb)}")
     out["b"] = b
     # play core packets
     s = []
-    for side in ("vanilla", "pumpkin"):
+    for side in ("vanilla", "pepo"):
         have = {r[2] for r in cb(side, "play")}
         miss = [c for c in CORE if c not in have]
         if miss:
@@ -90,7 +90,7 @@ def run(lab_, fresh=False, show=8):
     cases = mism = 0
     for version, letter in VERSIONS:
         ok = {}
-        for side in ("pumpkin", "vanilla"):
+        for side in ("pepo", "vanilla"):
             cmd = [sys.executable, str(lab.ROOT / "tools" / "multiversion" / "bot.py"), version] + (["--vanilla"] if side == "vanilla" else [])
             r = subprocess.run(cmd, cwd=lab.ROOT, capture_output=True, text=True, timeout=1500)
             ok[side] = r.returncode == 0
@@ -100,7 +100,7 @@ def run(lab_, fresh=False, show=8):
             res = _compare(version)
         except (OSError, ValueError) as e:
             res = {"a": [f"cannot compare dumps: {e}"], "b": [f"cannot compare dumps: {e}"], "s": [f"cannot compare dumps: {e}"]}
-        sess = list(res["s"]) + [f"bot.py {version} {s} did not PASS" for s in ("pumpkin", "vanilla") if not ok[s]]
+        sess = list(res["s"]) + [f"bot.py {version} {s} did not PASS" for s in ("pepo", "vanilla") if not ok[s]]
         for case, diffs in ((f"conn12a_{version.replace('.', '_')}", res["a"]), (f"conn12b_{version.replace('.', '_')}", res["b"]),
                             (f"conn12{letter}_{version.replace('.', '_')}_session", sess)):
             cases += 1

@@ -1,4 +1,4 @@
-"""Live L3 entity/effect traces, round 5 (vanilla 26.3 server vs Pumpkin, bots): conduit power, minecart variants, fluids and items.
+"""Live L3 entity/effect traces, round 5 (vanilla 26.3 server vs Pepo, bots): conduit power, minecart variants, fluids and items.
 Machinery and conventions as `live_l3_ent.py` / `live_l3_ent2.py`; markers cite DEVIATIONS.md ids."""
 import functools
 import sys

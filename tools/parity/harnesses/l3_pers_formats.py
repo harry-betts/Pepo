@@ -1,7 +1,7 @@
 """PERS-01 (region file formats): compression types and external `.mcc` chunks, written and read across the two servers.
 
 Origins (each a real server that writes a world): vanilla with the default compression and with `region-file-compression=lz4` / `none`;
-Pumpkin with ZLib, GZip and LZ4. Each origin builds marker blocks and a named chest item in the chunks (0..3, 0) and puts 60 barrels of
+Pepo with ZLib, GZip and LZ4. Each origin builds marker blocks and a named chest item in the chunks (0..3, 0) and puts 60 barrels of
 random `custom_data` strings in chunk (4, 0), so that chunk is larger than 255 sectors and must be written to `c.4.0.mcc`.
 
 Checks (`  <name>: ok | 1 mismatch(es)`):
@@ -30,7 +30,7 @@ import l2_pers as P  # noqa: E402
 import server_ops as so  # noqa: E402
 
 NAME = "l3_pers_formats"
-AREA = "region compression types and external .mcc chunks across vanilla and Pumpkin (PERS-01)"
+AREA = "region compression types and external .mcc chunks across vanilla and Pepo (PERS-01)"
 Y = 250
 MARKS = ("gold_block", "diamond_block", "emerald_block", "lapis_block")
 N_BIG = 60
@@ -175,7 +175,7 @@ def launch(lab, perf, kind, root, world=None, algo=None, vcomp=None):
             s.drain = drain
         return s
     edits = [("world.chunk.compression", "algorithm", f'"{algo}"')] if algo else []
-    s = E.launch_pumpkin(perf, lab, root, edits=edits, anvil_chunks=True, world_src=world, vd=4, sd=4)
+    s = E.launch_pepo(perf, lab, root, edits=edits, anvil_chunks=True, world_src=world, vd=4, sd=4)
     s.ready(300)
     return s
 
@@ -203,20 +203,20 @@ def read_back(s, skip=()):
 
 
 ORIGINS = {
-    # name: (kind, pumpkin algorithm, vanilla region-file-compression, expected compression byte)
+    # name: (kind, pepo algorithm, vanilla region-file-compression, expected compression byte)
     "vanilla_deflate": ("vanilla", None, None, 2),
     "vanilla_lz4": ("vanilla", None, "lz4", 4),
     "vanilla_none": ("vanilla", None, "none", 3),
-    "pumpkin_zlib": ("pumpkin", "ZLib", None, 2),
-    "pumpkin_gzip": ("pumpkin", "GZip", None, 1),
-    "pumpkin_lz4": ("pumpkin", "LZ4", None, 4),
-    "pumpkin_none": ("pumpkin", "None", None, 3),
+    "pepo_zlib": ("pepo", "ZLib", None, 2),
+    "pepo_gzip": ("pepo", "GZip", None, 1),
+    "pepo_lz4": ("pepo", "LZ4", None, 4),
+    "pepo_none": ("pepo", "None", None, 3),
 }
 
 
 def run(lab, fresh=False, show=8):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     base = lab.LOCAL / "worlds" / "l3_pers_formats"
     shutil.rmtree(base, ignore_errors=True)
     base.mkdir(parents=True)
@@ -252,16 +252,16 @@ def run(lab, fresh=False, show=8):
         if rec[4] != (byte | 128) or not (region_dir(world) / "c.4.0.mcc").exists():
             bad.append(f"big chunk not external (byte {rec[4]})")
         check(f"{origin}_written", bad)
-        other = "pumpkin" if kind == "vanilla" else "vanilla"
+        other = "pepo" if kind == "vanilla" else "vanilla"
         load(f"{other}_reads_{origin}", other, world)
 
     re_world = base / "rewritten" / "world"
     shutil.copytree(worlds["vanilla_deflate"], re_world, ignore=shutil.ignore_patterns("session.lock"))
     rewrite(re_world)
-    for loader in ("vanilla", "pumpkin"):
+    for loader in ("vanilla", "pepo"):
         load(f"{loader}_reads_rewritten_gzip_none_lz4_external", loader, re_world)
     (region_dir(re_world) / "c.3.0.mcc").unlink()
-    for loader in ("vanilla", "pumpkin"):
+    for loader in ("vanilla", "pepo"):
         load(f"{loader}_missing_mcc", loader, re_world, skip=(3,))
     if not os.environ.get("L3PERS_KEEP"):
         shutil.rmtree(base, ignore_errors=True)

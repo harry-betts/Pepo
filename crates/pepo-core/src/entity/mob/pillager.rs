@@ -1,0 +1,283 @@
+use pepo_data::tag::Taggable;
+use std::sync::{
+    Arc, Mutex, Weak,
+    atomic::{AtomicBool, Ordering},
+};
+
+use pepo_data::data_component_impl::EquipmentSlot;
+use pepo_data::entity::EntityType;
+use pepo_data::item::Item;
+use pepo_data::item_stack::ItemStack;
+use pepo_data::sound::Sound;
+use pepo_data::tracked_data;
+use pepo_nbt::compound::NbtCompound;
+use pepo_nbt::tag::NbtTag;
+
+use crate::entity::ai::behavior::fleeing::{self, Flee};
+use crate::entity::ai::behavior::hunting::{self, Hunt};
+use crate::entity::ai::target_match::TargetMatch;
+use crate::entity::mob::equipment::apply_pillager_crossbow_enchantments;
+use crate::entity::{
+    Entity, EntityBase,
+    ai::goal::{
+        look_at_entity::LookAtEntityGoal, ranged_crossbow_attack::RangedCrossbowAttackGoal,
+        swim::SwimGoal, wander_around::WanderAroundGoal,
+    },
+    mob::{
+        Mob, MobEntity,
+        crossbow_attack_mob::CrossbowAttackMob,
+        patrol::{LongDistancePatrolGoal, PatrolData, PatrollingMonster},
+        raider::{
+            self, HoldGroundAttackGoal, ObtainRaidLeaderBannerGoal, PathfindToRaidGoal, Raider,
+            RaiderCelebrationGoal, RaiderData, RaiderMoveThroughVillageGoal,
+        },
+    },
+};
+
+const PILLAGER_FLEES: &[Flee] = &[raider::flee_creaking(1, 1.0, 1.2)];
+
+const PILLAGER_HUNTS: &[Hunt] = &[
+    Hunt::new(2, TargetMatch::Type(&EntityType::PLAYER), true),
+    Hunt::new(3, TargetMatch::VILLAGER_LIKE, false),
+    Hunt::new(3, TargetMatch::Type(&EntityType::IRON_GOLEM), true),
+];
+
+pub struct PillagerEntity {
+    pub mob_entity: MobEntity,
+    pub raider_data: RaiderData,
+    pub is_charging_crossbow: AtomicBool,
+    pub inventory: Mutex<Vec<ItemStack>>,
+}
+
+impl PillagerEntity {
+    pub const INVENTORY_SIZE: usize = 5;
+
+    #[must_use]
+    pub fn new(entity: Entity) -> Arc<Self> {
+        let mob_arc = Arc::new(Self {
+            mob_entity: MobEntity::new(entity),
+            raider_data: RaiderData::default(),
+            is_charging_crossbow: AtomicBool::new(false),
+            inventory: Mutex::new(Vec::new()),
+        });
+
+        let mob_weak: Weak<dyn Mob> = {
+            let mob_arc: Arc<dyn Mob> = mob_arc.clone();
+            Arc::downgrade(&mob_arc)
+        };
+
+        {
+            let goal_selector = &mob_arc.mob_entity.goals_selector;
+
+            goal_selector.add_goal(0, Box::new(SwimGoal::default()));
+            fleeing::apply(goal_selector, PILLAGER_FLEES);
+            goal_selector.add_goal(1, Box::new(ObtainRaidLeaderBannerGoal::default()));
+            goal_selector.add_goal(2, Box::new(HoldGroundAttackGoal::new(10.0)));
+            goal_selector.add_goal(3, Box::new(RangedCrossbowAttackGoal::new(1.0, 8.0)));
+            goal_selector.add_goal(3, Box::new(PathfindToRaidGoal::default()));
+            goal_selector.add_goal(4, Box::new(LongDistancePatrolGoal::new(0.7, 0.595)));
+            goal_selector.add_goal(4, Box::new(RaiderMoveThroughVillageGoal::new(1.05)));
+            goal_selector.add_goal(5, Box::new(RaiderCelebrationGoal));
+            goal_selector.add_goal(8, Box::new(WanderAroundGoal::new(0.6)));
+            goal_selector.add_goal(
+                9,
+                Box::new(LookAtEntityGoal::new(
+                    mob_weak.clone(),
+                    &EntityType::PLAYER,
+                    15.0,
+                    1.0,
+                    false,
+                )),
+            );
+            goal_selector.add_goal(
+                10,
+                Box::new(LookAtEntityGoal::matching(
+                    mob_weak,
+                    TargetMatch::Mob,
+                    15.0,
+                    0.02,
+                    false,
+                )),
+            );
+
+            let target_selector = &mob_arc.mob_entity.target_selector;
+            target_selector.add_goal(1, raider::revenge_goal());
+            hunting::apply(target_selector, &mob_arc.mob_entity, PILLAGER_HUNTS);
+        };
+
+        mob_arc
+    }
+
+    #[must_use]
+    pub fn is_charging_crossbow(&self) -> bool {
+        self.is_charging_crossbow.load(Ordering::Relaxed)
+    }
+
+    pub fn set_charging_crossbow(&self, is_charging: bool) {
+        self.is_charging_crossbow
+            .store(is_charging, Ordering::Relaxed);
+        self.mob_entity
+            .living_entity
+            .entity
+            .set_synced_data(tracked_data::pillager::IS_CHARGING_CROSSBOW, is_charging);
+    }
+
+    pub fn add_to_inventory(&self, item: ItemStack) -> Option<ItemStack> {
+        let mut inv = self
+            .inventory
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if inv.len() < Self::INVENTORY_SIZE {
+            inv.push(item);
+            None
+        } else {
+            Some(item)
+        }
+    }
+
+    pub fn drop_inventory(&self) {
+        let items = self
+            .inventory
+            .try_lock()
+            .map_or_else(|_| Vec::new(), |mut inv| std::mem::take(&mut *inv));
+        let entity = &self.mob_entity.living_entity.entity;
+        let world = entity.world.load();
+        let pos = entity.pos.load();
+        for item in items {
+            if !item.is_empty() {
+                let item_entity = crate::entity::item::ItemEntity::new(
+                    Entity::new(world.clone(), pos, &EntityType::ITEM),
+                    item,
+                );
+                world.spawn_entity(Arc::new(item_entity));
+            }
+        }
+    }
+}
+
+impl Mob for PillagerEntity {
+    /// Vanilla `getPreferredWeaponType`: `ItemTags.PILLAGER_PREFERRED_WEAPONS`.
+    fn get_preferred_weapon_type(&self) -> Option<&'static pepo_data::tag::Tag> {
+        Some(&pepo_data::tag::Item::MINECRAFT_PILLAGER_PREFERRED_WEAPONS)
+    }
+
+    // Raid banners going into the inventory are not handled yet.
+    fn pick_up_item(&self, item: &crate::entity::item::ItemEntity) {
+        let is_banner = item
+            .get_item_stack()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .item
+            .has_tag(&pepo_data::tag::Item::MINECRAFT_BANNERS);
+        if is_banner {
+            crate::entity::mob::equipment::pick_up_item_as_equipment(self, item);
+        }
+    }
+
+    fn get_mob_entity(&self) -> &MobEntity {
+        &self.mob_entity
+    }
+
+    fn as_patrolling_monster(&self) -> Option<&dyn PatrollingMonster> {
+        Some(self)
+    }
+
+    fn as_raider(&self) -> Option<&dyn Raider> {
+        Some(self)
+    }
+
+    fn as_crossbow_attack_mob(&self) -> Option<&dyn CrossbowAttackMob> {
+        Some(self)
+    }
+
+    fn mob_init_data_tracker(&self) {
+        self.set_charging_crossbow(self.is_charging_crossbow.load(Ordering::Relaxed));
+    }
+
+    fn mob_write_nbt(&self, nbt: &mut NbtCompound) {
+        self.write_raider_nbt(nbt);
+        nbt.put_bool("CanPickUpLoot", true);
+
+        let inv = self
+            .inventory
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // vanilla `Pillager.addAdditionalSaveData`: `writeInventoryToTag` always writes the (possibly empty) list
+        let items_tag: Vec<NbtTag> = inv
+            .iter()
+            .filter(|item| !item.is_empty())
+            .map(|item| {
+                let mut item_nbt = NbtCompound::new();
+                item.write_item_stack(&mut item_nbt);
+                NbtTag::Compound(item_nbt)
+            })
+            .collect();
+        nbt.put_list("Inventory", items_tag);
+    }
+
+    fn mob_read_nbt(&self, nbt: &NbtCompound) {
+        self.read_raider_nbt(nbt);
+
+        if let Some(inv_list) = nbt.get_list("Inventory") {
+            let mut inv = self
+                .inventory
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            inv.clear();
+            for tag in inv_list {
+                if let Some(compound) = tag.extract_compound()
+                    && let Some(stack) = ItemStack::read_item_stack(compound)
+                {
+                    inv.push(stack);
+                }
+            }
+        }
+    }
+
+    fn on_damage(
+        &self,
+        _damage_type: pepo_data::damage::DamageType,
+        _source: Option<&dyn EntityBase>,
+    ) {
+        if self.mob_entity.living_entity.dead.load(Ordering::Relaxed) {
+            self.drop_inventory();
+        }
+    }
+}
+
+impl PatrollingMonster for PillagerEntity {
+    fn get_patrol_data(&self) -> &PatrolData {
+        &self.raider_data.patrol_data
+    }
+}
+
+impl Raider for PillagerEntity {
+    fn get_raider_data(&self) -> &RaiderData {
+        &self.raider_data
+    }
+
+    fn apply_raid_buffs(&self, wave: i32, enchant_odds: f32) {
+        // vanilla: nothing to roll for before wave 4
+        if rand::random::<f32>() > enchant_odds || wave <= 3 {
+            return;
+        }
+        let mut crossbow = ItemStack::new(1, &Item::CROSSBOW);
+        apply_pillager_crossbow_enchantments(&mut crossbow, Some(if wave > 5 { 5 } else { 3 }));
+        self.mob_entity
+            .set_item_slot(&EquipmentSlot::MAIN_HAND, crossbow);
+    }
+
+    fn get_celebrate_sound(&self) -> Sound {
+        Sound::EntityPillagerCelebrate
+    }
+}
+
+impl CrossbowAttackMob for PillagerEntity {
+    fn set_charging_crossbow(&self, is_charging: bool) {
+        self.set_charging_crossbow(is_charging);
+    }
+
+    fn is_charging_crossbow(&self) -> bool {
+        self.is_charging_crossbow()
+    }
+}

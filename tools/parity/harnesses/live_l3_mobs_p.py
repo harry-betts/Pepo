@@ -1,5 +1,5 @@
 """Live L3 mob traces, set P: strict scope completions for the MOB rows that were still L2 in the catalog (MOB-10a ghast, MOB-10d breeze,
-MOB-17d monument spawn composition) (vanilla 26.3 server vs Pumpkin, bots). Machinery and conventions as `live_l3_mobs_n.py` / `_i.py`; every
+MOB-17d monument spawn composition) (vanilla 26.3 server vs Pepo, bots). Machinery and conventions as `live_l3_mobs_n.py` / `_i.py`; every
 marker cites a DEVIATIONS.md id (D1 = random AI draw, `Entity.random` not reproduced). Written code-only (never run when authored: 2026-12-06).
 NOTE: `live_l3_mobs_k.py` already exists (creaking heart, MOB-15), so this set is named P.
 
@@ -66,7 +66,7 @@ def mob10a_ghast_reflect_rules(S):
     """MOB-10a (`Ghast.isReflectedFireball`, `hurtServer` 1000): lane A: a bot (creative) punches a stationary large fireball at tick 5 (deflect: owner :=
     the player, motion along the bot's look) towards a NoAI ghast 10 blocks ahead: the reflected fireball kills the ghast (1000 damage) on both servers.
     Lane B (x +14): a large fireball OWNED BY ANOTHER GHAST flies at a second NoAI ghast: the damage is the normal 6 (the causing entity is not a
-    player), so the ghast survives with less health and no 1000 damage (Pumpkin matched ANY `fireball` damage type before 2026-12-06). Health and presence are strict
+    player), so the ghast survives with less health and no 1000 damage (Pepo matched ANY `fireball` damage type before 2026-12-06). Health and presence are strict
     per tick (`Health` of both ghasts, the fireballs' `Pos`/`Motion` tolerance 1e-4)."""
     S.rules(difficulty="normal", time=DAY, spawn_mobs=False, spawn_monsters=False, mob_griefing=False)
     S.extent = (-32, -32, 32, 32)
@@ -139,7 +139,7 @@ def mob17d_monument_composition(S):
     structure (`OceanMonumentPieces$OceanMonumentPiece.spawnElder`: the two wing rooms and the penthouse, 3 per monument), so each side may see at most 3
     distinct elders. The add TIME of a structure elder is not a natural-spawn signal: vanilla (2026-12-08 run) first sent the wing-room elder at
     tick 451, already moved off its generated spot (624.5, 42, -1828.5) (late chunk send / tracking on the cold-generated monument), the same elder
-    Pumpkin sent at tick 4. `check_traces` also prints both sides' adds."""
+    Pepo sent at tick 4. `check_traces` also prints both sides' adds."""
     S.rules(difficulty="normal", time=NIGHT, spawn_mobs=True, spawn_monsters=True)
     S.near_any = True
     bot = S.bot("Mc", 0.5, 0, 0.5, gamemode="creative")
@@ -165,7 +165,7 @@ def check_traces(group, V, P_):
         if s.name != "mob17d_monument_composition":
             continue
         med = {}
-        for side, SD in (("vanilla", V), ("pumpkin", P_)):
+        for side, SD in (("vanilla", V), ("pepo", P_)):
             g = [(t, p) for t, p in _adds(SD["packets"], "Mc", "guardian") if t >= 300]
             e = _adds(SD["packets"], "Mc", "elder_guardian")
             late = [(t, p) for t, p in e if t >= 300]
@@ -183,8 +183,8 @@ def check_traces(group, V, P_):
             far = [p for _, p in g if abs(p[0] - mx) > 70 or abs(p[2] - mz) > 70]
             if far:
                 out.append(f"{s.name}: {side} guardians spawned far from the monument ({len(far)} beyond 70 blocks of {mx:.0f},{mz:.0f}) {far[:3]}")
-        if len(med) == 2 and (abs(med["vanilla"][0] - med["pumpkin"][0]) > 40 or abs(med["vanilla"][1] - med["pumpkin"][1]) > 40):
-            out.append(f"{s.name}: guardian clusters differ: vanilla {med['vanilla']}, pumpkin {med['pumpkin']}")
+        if len(med) == 2 and (abs(med["vanilla"][0] - med["pepo"][0]) > 40 or abs(med["vanilla"][1] - med["pepo"][1]) > 40):
+            out.append(f"{s.name}: guardian clusters differ: vanilla {med['vanilla']}, pepo {med['pepo']}")
     return out
 
 

@@ -1,10 +1,10 @@
 """Live bot/entity trace harness (methods M3 + M4; ENB-03 generalised, ENB-04).
 
-The same scenario runs on a real vanilla 26.3 dedicated server and on Pumpkin (`pumpkin-parity live`, an in-process
+The same scenario runs on a real vanilla 26.3 dedicated server and on Pepo (`pepo-parity live`, an in-process
 server with a real network listener), each driven tick by tick (vanilla `tick freeze` + `tick step 1`, players step too
-via the agent's `-Dparity.playerstep`; Pumpkin ticks only on request). Headless bots (`tools/parity/bot`) log in to
+via the agent's `-Dparity.playerstep`; Pepo ticks only on request). Headless bots (`tools/parity/bot`) log in to
 both servers and act at scripted ticks. Per tick the harness records
-  * NBT fields of entities and players (`data get entity` on vanilla, `EntityBase::write_nbt` on Pumpkin), and
+  * NBT fields of entities and players (`data get entity` on vanilla, `EntityBase::write_nbt` on Pepo), and
   * the client-visible state each bot folds from its packet stream (entity positions, motion, metadata, own health /
     food, inventory, effects) plus the per-tick events (sounds, entity events, damage events, particles, explosions),
 and compares them with per-field tolerances. Scenario API (see METHODS.md "Writing a live scenario"):
@@ -156,7 +156,7 @@ class Scenario:
         self.ox, self.oz = idx * SPACING + 8, 8
         self.setup = []                       # tick-0 world commands (blocks)
         self.near_events = None               # radius around (ox, oz): block_update/section_blocks_update events beyond it
-                                              # (terrain fluid ticks, the arena platform reaching Pumpkin at tick 1) are dropped
+                                              # (terrain fluid ticks, the arena platform reaching Pepo at tick 1) are dropped
         self.spawns = []                      # (tick, handle, command)
         self.cmds = collections.defaultdict(list)
         self.actions = collections.defaultdict(list)
@@ -170,10 +170,10 @@ class Scenario:
         self.difficulty = None
         self.time = None
         self.n = 0
-        self.idle_after = None                # Pumpkin probe: idle tracker passes after each stepped tick (`PARITY_IDLE_AFTER`, default 1)
+        self.idle_after = None                # Pepo probe: idle tracker passes after each stepped tick (`PARITY_IDLE_AFTER`, default 1)
         self.extent = (-32, -32, 32, 32)      # force-loaded rectangle around the origin (blocks)
         self.drop_foreign_events = False      # True: events about entities unknown to this scenario ("?<id>": another scenario's mobs/bots that
-                                              # Pumpkin broadcasts per chunk column, D46) are not compared
+                                              # Pepo broadcasts per chunk column, D46) are not compared
         self.inhabited = None                 # chunk `InhabitedTime` preset (ticks) in every chunk of the extent; needs module.PRESET (see `_prepare_world`)
         self.near_any = False                 # True: every entity a bot sees gets a `<type>#<n>` label (bot teleported far from the origin / into another dimension)
 
@@ -203,9 +203,9 @@ class Scenario:
 
     def bot(self, label="Bot", x=0.0, y=0.0, z=0.0, yaw=0.0, pitch=0.0, gamemode="survival", stats=None, xp_seed=None):
         """`stats={"minecraft:custom": {"minecraft:time_since_rest": 80000}}` presets the player's statistics on both
-        servers before the bot joins (vanilla `<world>/players/stats/<uuid>.json`, Pumpkin `players/data/<uuid>.dat`).
+        servers before the bot joins (vanilla `<world>/players/stats/<uuid>.json`, Pepo `players/data/<uuid>.dat`).
         `xp_seed=<non-zero int>` presets the enchantment seed (`XpSeed` of `players/data/<uuid>.dat` on both servers;
-        not combinable with `stats` on Pumpkin, which keeps its statistics in the same file)."""
+        not combinable with `stats` on Pepo, which keeps its statistics in the same file)."""
         name = f"{label[:12]}{self.idx}"
         h = Handle(name, offline_uuid(name), "bot", "player")
         if stats:
@@ -279,7 +279,7 @@ class TickCtx:
         return self.run.bots[h.label]
 
     def eid(self, h):
-        """Entity id on this server: from the bots' add_entity packets, else the aligned id (Pumpkin runs use vanilla's)."""
+        """Entity id on this server: from the bots' add_entity packets, else the aligned id (Pepo runs use vanilla's)."""
         if h.kind == "bot":
             return self.run.bots[h.label].entity_id
         e = self.run.eid_of(h.uuid)
@@ -310,18 +310,18 @@ Scenario.expand = _expand
 
 
 # ------------------------------------------------------------------------------------------------ preset statistics
-_PUMPKIN_STAT_FILE = Path(__file__).resolve().parents[2] / "crates" / "pumpkin-data" / "src" / "generated" / "statistic.rs"
+_PEPO_STAT_FILE = Path(__file__).resolve().parents[2] / "crates" / "pepo-data" / "src" / "generated" / "statistic.rs"
 
 
 def _snake(camel):
     return "".join(("_" if c.isupper() and i else "") + c.lower() for i, c in enumerate(camel))
 
 
-def _pumpkin_stat_ids():
-    """{"minecraft:custom": {"minecraft:time_since_rest": 4, ...}, ...} and category ids, from Pumpkin's generated
+def _pepo_stat_ids():
+    """{"minecraft:custom": {"minecraft:time_since_rest": 4, ...}, ...} and category ids, from Pepo's generated
     statistic.rs (`StatisticCategory` / `CustomStatistic` enums, discriminants are the ids stored in the NBT)."""
     import re
-    src = _PUMPKIN_STAT_FILE.read_text()
+    src = _PEPO_STAT_FILE.read_text()
 
     def enum(name):
         body = re.search(r"pub enum %s \{(.*?)\n\}" % name, src, re.S).group(1)
@@ -330,9 +330,9 @@ def _pumpkin_stat_ids():
 
 
 def _nbt_gzip_stats(stats):
-    """Gzip NBT `{Statistics: {"<category id>:<stat id>": Int}}` (Pumpkin `Statistics::read_nbt`; only custom stats)."""
+    """Gzip NBT `{Statistics: {"<category id>:<stat id>": Int}}` (Pepo `Statistics::read_nbt`; only custom stats)."""
     import gzip
-    cats, customs = _pumpkin_stat_ids()
+    cats, customs = _pepo_stat_ids()
 
     def name(n):
         b = n.encode()
@@ -340,7 +340,7 @@ def _nbt_gzip_stats(stats):
     out = b"\x0a" + name("") + b"\x0a" + name("Statistics")
     for cat, vals in stats.items():
         if cat != "minecraft:custom":
-            raise ValueError(f"preset stats: only minecraft:custom is supported for Pumpkin, got {cat}")
+            raise ValueError(f"preset stats: only minecraft:custom is supported for Pepo, got {cat}")
         for k, v in vals.items():
             out += b"\x03" + name(f"{cats['custom']}:{customs[k.split(':', 1)[-1]]}") + struct.pack(">i", v)
     out += b"\x00\x00"
@@ -495,8 +495,8 @@ class VanillaDriver:
         self.srv.stop()
 
 
-class PumpkinDriver:
-    side = "pumpkin"
+class PepoDriver:
+    side = "pepo"
 
     def __init__(self, root, vanilla_root, probe, packs=None, env=None, reuse=False, files=None):
         root = Path(root)
@@ -517,7 +517,7 @@ class PumpkinDriver:
                 f.write_bytes(data)
         # the vanilla world is copied AFTER its run: its saved scoreboard (teams, objectives), maps, boss bars, scheduled
         # events, command storage and raids are the END state of the vanilla run (net07: team `tv` already existed on
-        # Pumpkin, so `team add tv` failed and sent nothing; map ids started after vanilla's). Keep only the seed data.
+        # Pepo, so `team add tv` failed and sent nothing; map ids started after vanilla's). Keep only the seed data.
         dd = root / "data" / "minecraft"
         for rel in (() if reuse else ("scoreboard.dat", "custom_boss_events.dat", "scheduled_events.dat", "stopwatches.dat", "raids.dat",
                     "raids_end.dat", "wandering_trader.dat", "random_sequences.dat")):
@@ -528,7 +528,7 @@ class PumpkinDriver:
             for f in dd.glob("command_storage_*.dat"):
                 f.unlink()
         self.port = _free_port()
-        env = dict(os.environ, PUMPKIN_PARITY_SEED=str(SEED), **(env or {}))   # module.PUMPKIN_ENV: extra settings read by the live probe
+        env = dict(os.environ, PEPO_PARITY_SEED=str(SEED), **(env or {}))   # module.PEPO_ENV: extra settings read by the live probe
         self.err = open(root.parent / (root.name + ".stderr"), "w")
         self.p = subprocess.Popen([str(probe), "live", str(root), str(self.port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=self.err, text=True, bufsize=1, env=env, preexec_fn=vanilla_world._die_with_parent)
@@ -559,7 +559,7 @@ class PumpkinDriver:
             try:
                 line = self.q.get(timeout=300)
             except queue.Empty:
-                raise RuntimeError(f"pumpkin probe gave no answer to `{text}` in 300 s (alive={self.p.poll() is None}); last output: {out[-8:]}") from None
+                raise RuntimeError(f"pepo probe gave no answer to `{text}` in 300 s (alive={self.p.poll() is None}); last output: {out[-8:]}") from None
             if line.startswith("\x01DONE"):
                 return out
             out.append(line.rstrip("\n"))
@@ -638,7 +638,7 @@ class Run:
     def __init__(self, driver, scens, id_plan=None):
         self.d, self.scens = driver, scens
         self.bots = {}
-        self.id_plan = id_plan or {}          # pumpkin: uuid/label -> vanilla entity id (alignment)
+        self.id_plan = id_plan or {}          # pepo: uuid/label -> vanilla entity id (alignment)
         self.ids = {}                         # uuid -> entity id seen on this server
         self.trace = collections.defaultdict(dict)   # tick -> {(label, path): value}
         self.notes = []
@@ -665,12 +665,12 @@ class Run:
             for cx in range((s.ox + x0) >> 4, ((s.ox + x1) >> 4) + 1):
                 for cz in range((s.oz + z0) >> 4, ((s.oz + z1) >> 4) + 1):
                     chunks.add((cx, cz))
-        if d.side == "pumpkin":
+        if d.side == "pepo":
             for cx, cz in sorted(chunks):
                 try:
                     d.op(f"chunk {cx} {cz}")
                 except queue.Empty:
-                    raise RuntimeError(f"pumpkin: no answer to `chunk {cx} {cz}` (the chunk does not load: a patched or unreadable region file?)") from None
+                    raise RuntimeError(f"pepo: no answer to `chunk {cx} {cz}` (the chunk does not load: a patched or unreadable region file?)") from None
         for s in self.scens:
             x0, z0, x1, z1 = s.extent
             d.cmd(f"forceload add {s.ox + x0} {s.oz + z0} {s.ox + x1} {s.oz + z1}")
@@ -692,15 +692,15 @@ class Run:
         for s in self.scens:
             d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
                     f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
-        if d.side == "pumpkin":
+        if d.side == "pepo":
             # vanilla's frozen loop drops the block changes of this pass before anybody joins; the probe runs no loop pass
             # between the commands and the join, so the first bot got them as a stale section update (seen for setup cells
             # outside the +-8 box the second pass clears: vanilla holds no update for them at tick 0, itms01 cake, m3 sensor)
             d.op("flush")
-        # bots join (vanilla: real-time join under freeze; Pumpkin: ticks drive the join)
+        # bots join (vanilla: real-time join under freeze; Pepo: ticks drive the join)
         for s in self.scens:
             for h, x, y, z, yaw, pitch, setup in s.bots:
-                if d.side == "pumpkin" and h.label in self.id_plan:
+                if d.side == "pepo" and h.label in self.id_plan:
                     d.op(f"ids {self.id_plan[h.label]}")
                 if s.stats.get(h.label):
                     d.preset_stats(h.uuid, s.stats[h.label])
@@ -712,7 +712,7 @@ class Run:
                 for _ in range(400):
                     if b.ready.is_set():
                         break
-                    if d.side == "pumpkin":
+                    if d.side == "pepo":
                         d.step(1)
                     time.sleep(0.05)
                 th.join(30)
@@ -725,14 +725,14 @@ class Run:
                 for _ in range(200):
                     if b.teleports > n:
                         break
-                    if d.side == "pumpkin":
+                    if d.side == "pepo":
                         d.step(1)
                     time.sleep(0.02)
         d.step(WARMUP)
         if PHASE_ALIGN:
             # block entities keyed to absolute game time (beacon `% 80`, conduit `% 40`, vault `% 20`) would otherwise be phase shifted
-            # between the servers: the vanilla world is at an arbitrary game time here, Pumpkin continues the saved one
-            if d.side == "pumpkin":
+            # between the servers: the vanilla world is at an arbitrary game time here, Pepo continues the saved one
+            if d.side == "pepo":
                 import re as _re
                 gt = int(_re.search(r"(\d+)", " ".join(d.feedback("time query gametime"))).group(1))
             else:
@@ -740,7 +740,7 @@ class Run:
             pad = (-gt) % PHASE_ALIGN
             if pad:
                 d.step(pad)
-        # The world setup is applied again on BOTH servers once every bot holds its chunks. Pumpkin can unload a
+        # The world setup is applied again on BOTH servers once every bot holds its chunks. Pepo can unload a
         # forced chunk while the bots are still joining and regenerate it without the scenario's blocks (scenarios
         # lost their floors), and the pre-join ticks (scheduled ticks of the setup) must not run before the bot sees
         # the scenario. Applying it on both sides makes the setup arrive as the same block updates (before tick 0,
@@ -748,7 +748,7 @@ class Run:
         for s in self.scens:
             d.cmds([f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 + 8} {s.oz + 8} air",
                     f"fill {s.ox - 8} {Y0 - 1} {s.oz - 8} {s.ox + 8} {Y0 - 1} {s.oz + 8} stone"] + s.setup)
-        if d.side == "pumpkin":
+        if d.side == "pepo":
             # the probe only flushes queued block changes in a step: run one frozen loop pass (vanilla broadcasts changed
             # blocks and light every pass while frozen) so the setup reaches the bots before tick 0 instead of at tick 1
             d.op("flush")
@@ -763,7 +763,7 @@ class Run:
                     continue
                 for tick, h, c in s.spawns:
                     if tick == t:
-                        if d.side == "pumpkin" and h.uuid in self.id_plan:
+                        if d.side == "pepo" and h.uuid in self.id_plan:
                             d.op(f"ids {self.id_plan[h.uuid]}")
                         d.cmd(c)
                 if s.cmds.get(t):
@@ -1016,7 +1016,7 @@ def compare_series(series_v, series_p, f, ticks, where):
             return any(series.get(t, {}) != a for t in ticks)
         cv, cp = ever(series_v), ever(series_p)
         if cv != cp:
-            return [f"{where} ever changed in ticks {ticks[0]}..{ticks[-1]}: vanilla={cv} pumpkin={cp}"]
+            return [f"{where} ever changed in ticks {ticks[0]}..{ticks[-1]}: vanilla={cv} pepo={cp}"]
         return []
     if f.mode == "changed":
         # headline outcome only: did the value change between the first and the last tick (numbers: by more than tol)?
@@ -1025,8 +1025,8 @@ def compare_series(series_v, series_p, f, ticks, where):
             return set(a) != set(b) or not all(close(a[k], b[k], f.tol) for k in a)
         cv, cp = moved(series_v), moved(series_p)
         if cv != cp:
-            return [f"{where} changed between tick {ticks[0]} and {ticks[-1]}: vanilla={cv} pumpkin={cp} "
-                    f"(vanilla {str(series_v.get(ticks[-1], {}))[:120]} / pumpkin {str(series_p.get(ticks[-1], {}))[:120]})"]
+            return [f"{where} changed between tick {ticks[0]} and {ticks[-1]}: vanilla={cv} pepo={cp} "
+                    f"(vanilla {str(series_v.get(ticks[-1], {}))[:120]} / pepo {str(series_p.get(ticks[-1], {}))[:120]})"]
         return []
     if f.mode in ("tick", "final"):
         if os.environ.get("LIVE_SHOWALL") and f.mode == "tick":
@@ -1039,11 +1039,11 @@ def compare_series(series_v, series_p, f, ticks, where):
                             out.append(f"{tt}:{fmt(v)}"[:int(os.environ.get("LIVE_SHOWW", "40"))])
                             last = v
                     return " ".join(out[:40])
-                print(f"SHOWALL {where} {k}: vanilla [{_ch(series_v)}] pumpkin [{_ch(series_p)}]")
+                print(f"SHOWALL {where} {k}: vanilla [{_ch(series_v)}] pepo [{_ch(series_p)}]")
         for t in ticks:
             a, b = series_v.get(t, {}), series_p.get(t, {})
             if t == ticks[0] and f.path.startswith("block.") and a != b and len(ticks) > 1 and series_p.get(ticks[1], {}) == a:
-                continue  # setup blocks reach a frozen Pumpkin bot as updates one tick after the join (see below)
+                continue  # setup blocks reach a frozen Pepo bot as updates one tick after the join (see below)
             for k in sorted(set(a) | set(b)):
                 if k not in a or k not in b or not close(a[k], b[k], f.tol):
                     def changes(series):
@@ -1054,9 +1054,9 @@ def compare_series(series_v, series_p, f, ticks, where):
                                 out.append(f"{tt}:{fmt(v)}"[:int(os.environ.get("LIVE_SHOWW", "40"))])
                                 last = v
                         return " ".join(out[:40])
-                    msg = f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pumpkin={fmt(b.get(k))}"
+                    msg = f"{where} {k} at tick {t}: vanilla={fmt(a.get(k))} pepo={fmt(b.get(k))}"
                     if f.mode == "tick" and len(ticks) > 2:      # value changes of the whole series, to read the timing
-                        msg += f" || changes vanilla [{changes(series_v)}] pumpkin [{changes(series_p)}]"
+                        msg += f" || changes vanilla [{changes(series_v)}] pepo [{changes(series_p)}]"
                     return [msg]
         return []
     # sequence modes
@@ -1070,12 +1070,12 @@ def compare_series(series_v, series_p, f, ticks, where):
         return out
     sa, sb = seq(series_v), seq(series_p)
     if f.path.startswith("meta.") and sa and sa[0][1] == {} and sb and sb[0][1] != {}:
-        # vanilla sends no value for a field still at its default, Pumpkin sends the default with the spawn
+        # vanilla sends no value for a field still at its default, Pepo sends the default with the spawn
         sa = sa[1:]
         if len(sb) > len(sa) and (not sa or sb[0][1] != sa[0][1]):
             sb = sb[1:]
-    # join order: the arena the setup built reaches a Pumpkin bot as block updates one tick after the join (vanilla sends it
-    # inside the chunk), so Pumpkin's first entry is an empty state that vanilla never has
+    # join order: the arena the setup built reaches a Pepo bot as block updates one tick after the join (vanilla sends it
+    # inside the chunk), so Pepo's first entry is an empty state that vanilla never has
     if sa and sb and (sb[0][1] == {} and sa[0][1] != {} or f.path.startswith('block.') and sb[0][1] != sa[0][1]) and len(sb) > 1 and sb[1][1] == sa[0][1] and sb[1][0] - sa[0][0] <= 1:
         sb = sb[1:]
     for i in range(max(len(sa), len(sb))):
@@ -1085,12 +1085,12 @@ def compare_series(series_v, series_p, f, ticks, where):
             break
         if i >= len(sa) or i >= len(sb):
             extra = sa[i] if i < len(sa) else sb[i]
-            return [f"{where} change #{i} only on {'vanilla' if i < len(sa) else 'pumpkin'} (tick {extra[0]}: {str(extra[1])[:200]})"]
+            return [f"{where} change #{i} only on {'vanilla' if i < len(sa) else 'pepo'} (tick {extra[0]}: {str(extra[1])[:200]})"]
         (ta, va), (tb, vb) = sa[i], sb[i]
         if set(va) != set(vb) or not all(close(va[k], vb[k], f.tol) for k in va):
-            return [f"{where} change #{i}: vanilla tick {ta} {str(va)[:200]} / pumpkin tick {tb} {str(vb)[:200]}"]
+            return [f"{where} change #{i}: vanilla tick {ta} {str(va)[:200]} / pepo tick {tb} {str(vb)[:200]}"]
         if f.mode in ("shift", "shift_trail") and abs(ta - tb) > f.shift:
-            return [f"{where} change #{i} at vanilla tick {ta} / pumpkin tick {tb} (> {f.shift} ticks apart): {str(va)[:200]}"]
+            return [f"{where} change #{i} at vanilla tick {ta} / pepo tick {tb} (> {f.shift} ticks apart): {str(va)[:200]}"]
     return []
 
 
@@ -1112,7 +1112,7 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
 
     def driver(n, e):
         # the vanilla driver steps with console `tick step 1` / `tick freeze`, which an opped bot receives as an admin
-        # broadcast every tick; Pumpkin's probe steps without a command. Harness noise, not server behaviour
+        # broadcast every tick; Pepo's probe steps without a command. Harness noise, not server behaviour
         return n == "system_chat" and ('"commands.tick.step.success"' in e or '"commands.tick.status.frozen"' in e)
 
     def flat(ev):
@@ -1121,7 +1121,7 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
     a, b = flat(ev_v), flat(ev_p)
     dump = os.environ.get("LIVE_DUMP_EVENTS")      # e.g. LIVE_DUMP_EVENTS=set_equipment: print every such event of both servers
     if dump:
-        for side, lst in (("vanilla", a), ("pumpkin", b)):
+        for side, lst in (("vanilla", a), ("pepo", b)):
             for t, n, c, _ in sorted(lst, key=lambda x: x[0]):
                 if n in dump.split(","):
                     print(f"DUMP {where} {side} tick {t} {n} {c}")
@@ -1132,7 +1132,7 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
             bad.append(f"{where} event only on vanilla at tick {x[0]}: {x[1]} {x[2][:EVENT_WIDTH]}")
         else:
             hit[3] = x[3] = True
-    bad += [f"{where} event only on pumpkin at tick {y[0]}: {y[1]} {y[2][:EVENT_WIDTH]}" for y in b if not y[3]]
+    bad += [f"{where} event only on pepo at tick {y[0]}: {y[1]} {y[2][:EVENT_WIDTH]}" for y in b if not y[3]]
     # unmatched pair of the same packet at the same tick: where the two payloads first differ (long raw hex is cut in the
     # lines above)
     for x in a:
@@ -1141,16 +1141,16 @@ def compare_events(ev_v, ev_p, names, shift, ticks, where, ignore=()):
         y = next((y for y in b if not y[3] and y[1] == x[1] and y[0] == x[0]), None)
         if y is not None:
             k = next((i for i, (p, q) in enumerate(zip(x[2], y[2])) if p != q), min(len(x[2]), len(y[2])))
-            bad.append(f"{where} NOTE first difference of {x[1]} at tick {x[0]}: offset {k} (lengths vanilla {len(x[2])} / pumpkin {len(y[2])}) "
-                       f"vanilla ...{x[2][max(0, k - 60):k + 100]} / pumpkin ...{y[2][max(0, k - 60):k + 100]}")
+            bad.append(f"{where} NOTE first difference of {x[1]} at tick {x[0]}: offset {k} (lengths vanilla {len(x[2])} / pepo {len(y[2])}) "
+                       f"vanilla ...{x[2][max(0, k - 60):k + 100]} / pepo ...{y[2][max(0, k - 60):k + 100]}")
             y[3] = True
     # diagnostics for the next run: per packet name with an unmatched event, the totals and every event of that name the
     # other side has (tick, content) so a missing packet is told from a differently-timed or differently-encoded one
     for n in sorted({x[1] for x in a if not x[3]} | {y[1] for y in b if not y[3]}):
         av, bp = [x for x in a if x[1] == n], [y for y in b if y[1] == n]
-        bad.append(f"{where} NOTE {n}: vanilla {len(av)} (ticks {sorted({x[0] for x in av})[:12]}) / pumpkin {len(bp)} (ticks {sorted({y[0] for y in bp})[:12]})")
+        bad.append(f"{where} NOTE {n}: vanilla {len(av)} (ticks {sorted({x[0] for x in av})[:12]}) / pepo {len(bp)} (ticks {sorted({y[0] for y in bp})[:12]})")
         if len(bp) <= 6:
-            bad += [f"{where} NOTE   pumpkin has {n} at tick {y[0]}: {y[2][:EVENT_WIDTH]}" for y in bp if y[3] is False or True]
+            bad += [f"{where} NOTE   pepo has {n} at tick {y[0]}: {y[2][:EVENT_WIDTH]}" for y in bp if y[3] is False or True]
     return bad
 
 
@@ -1236,7 +1236,7 @@ def compare(scens, V, P):
 
 def _near_filter(ev, s):
     """`Scenario.near_events`: keep block change (and light update) packets within the radius of the scenario origin only (and none at
-    ticks 0-1: the arena the harness builds in the setup reaches Pumpkin bots as block updates there)."""
+    ticks 0-1: the arena the harness builds in the setup reaches Pepo bots as block updates there)."""
     r = s.near_events
     # (terrain far below or above the arena is noise as well: the box is cubic around the arena floor)
     inside = lambda p: abs(p[0] - s.ox) <= r and abs(p[2] - s.oz) <= r and abs(p[1] - Y0) <= r  # noqa: E731
@@ -1388,9 +1388,9 @@ def _prepare_vanilla(drv, scens, vroot, preset):
     _patch_world(vroot / "world" / "level.dat", vroot / "world" / "dimensions" / "minecraft" / "overworld" / "region", scens, preset)
 
 
-def _prepare_pumpkin(root, vroot, probe, scens, preset, packs, env, files=None):
-    """Boot Pumpkin once on a copy of the (patched) vanilla level.dat, load and save the scenario chunks, stop, patch the files."""
-    d = PumpkinDriver(root, vroot, probe, packs, env, files=files)
+def _prepare_pepo(root, vroot, probe, scens, preset, packs, env, files=None):
+    """Boot Pepo once on a copy of the (patched) vanilla level.dat, load and save the scenario chunks, stop, patch the files."""
+    d = PepoDriver(root, vroot, probe, packs, env, files=files)
     try:
         for c in sorted(set().union(*(scenario_chunks(s) for s in scens))):
             d.op(f"chunk {c[0]} {c[1]}")
@@ -1401,7 +1401,7 @@ def _prepare_pumpkin(root, vroot, probe, scens, preset, packs, env, files=None):
 
 
 def _run_group(lab, module, scens, fresh):
-    """One vanilla server run (cached by scenario sources) and one Pumpkin run for scenarios sharing world rules."""
+    """One vanilla server run (cached by scenario sources) and one Pepo run for scenarios sharing world rules."""
     key = lab.sha(lab.jar_id(), _source_key(module), json.dumps([(s.idx, s.name, s.ticks) for s in scens]))[:16]
     wfiles = module.world_files(scens) if hasattr(module, "world_files") else None    # world files both servers get before their first boot (ENTITY-16 data fixing)
     vroot = lab.LOCAL / "worlds" / f"vanilla-live-{key}"
@@ -1425,27 +1425,27 @@ def _run_group(lab, module, scens, fresh):
             drv.close()
         _dump_json(cache, {"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
                                      "self_eids": eids, "ids": ids}, default=str)
-        del r, pk            # the live packet logs: reloaded from the cache below (else both copies stay alive through the Pumpkin run)
+        del r, pk            # the live packet logs: reloaded from the cache below (else both copies stay alive through the Pepo run)
     V = _load_cache(cache)
-    pcache = lab.LOCAL / "worlds" / f"pumpkin-live-{key}.json"
-    if not (os.environ.get("LIVE_REUSE_PUMPKIN") and pcache.exists()):
-        proot = lab.LOCAL / "worlds" / f"pumpkin-live-{key}"
+    pcache = lab.LOCAL / "worlds" / f"pepo-live-{key}.json"
+    if not (os.environ.get("LIVE_REUSE_PEPO") and pcache.exists()):
+        proot = lab.LOCAL / "worlds" / f"pepo-live-{key}"
         if getattr(module, "PRESET", None) is not None:
-            _prepare_pumpkin(proot, vroot, lab.probe_binary(), scens, module.PRESET, getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None),
+            _prepare_pepo(proot, vroot, lab.probe_binary(), scens, module.PRESET, getattr(module, "DATAPACKS", None), getattr(module, "PEPO_ENV", None),
                              wfiles)
-        penv = dict(getattr(module, "PUMPKIN_ENV", None) or {})
+        penv = dict(getattr(module, "PEPO_ENV", None) or {})
         if scens[0].idle_after:          # one value per group (`run_corpus` groups by it)
             penv["PARITY_IDLE_AFTER"] = str(scens[0].idle_after)
-        pdrv = PumpkinDriver(proot, vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), penv,
+        pdrv = PepoDriver(proot, vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), penv,
                              reuse=getattr(module, "PRESET", None) is not None, files=wfiles)
         try:
-            r = Run(pdrv, scens, id_plan={} if getattr(module, "NO_ID_PLAN", False) else V["ids"])   # NO_ID_PLAN: Pumpkin allocates its own entity ids (ENTITY-01)
+            r = Run(pdrv, scens, id_plan={} if getattr(module, "NO_ID_PLAN", False) else V["ids"])   # NO_ID_PLAN: Pepo allocates its own entity ids (ENTITY-01)
             r.go()
             pk, eids = r.packets()
         finally:
             pdrv.close()
         for n in r.notes:
-            print(f"  pumpkin run: {n}")
+            print(f"  pepo run: {n}")
         _dump_json(pcache, {"trace": _jsonable_trace(r.trace), "packets": {k: _jsonable_log(v) for k, v in pk.items()},
                                       "self_eids": eids, "ids": {}}, default=str)
         del r, pk
@@ -1467,7 +1467,7 @@ def run_corpus(lab, module, fresh=False, show=8):
     t0 = time.time()
     groups = collections.defaultdict(list)
     # One server run per rule set, at most LIVE_BATCH scenarios each: with dozens of scenarios (hundreds of forced
-    # chunks) Pumpkin's runs lost scenario floors, and a vanilla tick costs one round trip per bot.
+    # chunks) Pepo's runs lost scenario floors, and a vanilla tick costs one round trip per bot.
     batch = int(os.environ.get("LIVE_BATCH", "8"))
     bot_ticks = getattr(module, "LIVE_BOT_TICKS", float("inf"))
     for s in scens:
@@ -1487,10 +1487,10 @@ def run_corpus(lab, module, fresh=False, show=8):
         V, P = _run_group(lab, module, group, fresh)
         if os.environ.get("LIVE_DUMP"):        # else every group's packet logs would stay alive until the end of the corpus
             dump[str(gk)] = {"vanilla": {"trace": _jsonable_trace(V["trace"]), "packets": V["packets"]},
-                             "pumpkin": {"trace": _jsonable_trace(P["trace"]), "packets": P["packets"]}}
+                             "pepo": {"trace": _jsonable_trace(P["trace"]), "packets": P["packets"]}}
         for lbl, e in V["self_eids"].items():
             if P["self_eids"].get(lbl) != e:
-                print(f"  note: {lbl} entity id vanilla {e} / pumpkin {P['self_eids'].get(lbl)}")
+                print(f"  note: {lbl} entity id vanilla {e} / pepo {P['self_eids'].get(lbl)}")
         report, excluded, known = compare(group, V, P)
         for s in group:
             bad, kn = report[s.name], known[s.name]

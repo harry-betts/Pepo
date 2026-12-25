@@ -4,7 +4,7 @@ import random
 import zipfile
 
 NAME = "crafting_transmute"
-AREA = "pumpkin-inventory crafting transmute matching and assembly"
+AREA = "pepo-inventory crafting transmute matching and assembly"
 ORACLE = "CraftingOracle"
 PROBE = "crafting"
 

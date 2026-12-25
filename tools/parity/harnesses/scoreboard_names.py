@@ -2,7 +2,7 @@
 import random
 
 NAME = "scoreboard_names"
-AREA = "pumpkin-core world scoreboard score value/display auto-update"
+AREA = "pepo-core world scoreboard score value/display auto-update"
 ORACLE = "ScoreboardOracle"
 PROBE = "scoreboard_names"
 

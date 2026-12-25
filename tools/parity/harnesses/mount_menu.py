@@ -1,10 +1,10 @@
 """Mount inventory menus: vanilla HorseInventoryMenu (horse, donkey/mule, llama chest) and NautilusInventoryMenu driven through
-AbstractContainerMenu.clicked against Pumpkin's MountScreenHandler / NautilusInventoryScreenHandler. Same ClickOracle / `clicks` probe.
+AbstractContainerMenu.clicked against Pepo's MountScreenHandler / NautilusInventoryScreenHandler. Same ClickOracle / `clicks` probe.
 
 The mount is a real vanilla Horse/Donkey/Llama/Nautilus object allocated without a constructor (alive/baby/tamed come from the case,
 equipment sounds dropped); vanilla's canUseSlot, isEquippableInSlot (Equippable slot + allowed_entities), createEquipmentSlotContainer,
-ArmorSlot.mayPlace/mayPickup and quickMoveStack are unmodified. Pumpkin's equipment containers are a stack-backed stand-in whose accepted
-items are Pumpkin's own `equipment::is_equippable_in_slot` plus the per-kind `can_use_slot` rule (read from the Pumpkin mob impls).
+ArmorSlot.mayPlace/mayPickup and quickMoveStack are unmodified. Pepo's equipment containers are a stack-backed stand-in whose accepted
+items are Pepo's own `equipment::is_equippable_in_slot` plus the per-kind `can_use_slot` rule (read from the Pepo mob impls).
 Case: {"menu":"mount","kind":"horse|donkey|llama|nautilus","cols":0..5,"alive","baby","tamed", setup/cursor/clicks as clicks.py}.
 Not compared: stillValid (interaction distance), equip sounds, packets, opening rules (`open_custom_inventory_screen`), chest drop.
 """
@@ -19,7 +19,7 @@ import lab  # noqa: E402,F401
 from clicks import stk  # noqa: E402
 
 NAME = "mount_menu"
-AREA = "pumpkin-inventory mount menus (HorseInventoryMenu / NautilusInventoryMenu / AbstractMountInventoryMenu)"
+AREA = "pepo-inventory mount menus (HorseInventoryMenu / NautilusInventoryMenu / AbstractMountInventoryMenu)"
 ORACLE = "ClickOracle"
 PROBE = "clicks"
 

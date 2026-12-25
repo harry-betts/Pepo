@@ -1,0 +1,77 @@
+use std::any::Any;
+
+use crate::entity::player::Player;
+use crate::item::{ItemBehaviour, ItemMetadata};
+use pepo_data::item::Item;
+use pepo_data::sound::{Sound, SoundCategory};
+use pepo_data::statistic::StatisticCategory;
+use pepo_util::Hand;
+
+pub struct SpyglassItem;
+
+impl ItemMetadata for SpyglassItem {
+    fn ids() -> Box<[u16]> {
+        Box::new([Item::SPYGLASS.id])
+    }
+}
+
+impl ItemBehaviour for SpyglassItem {
+    fn normal_use(&self, item: &Item, player: &Player) {
+        self.normal_use_with_hand(item, player, 0.0, 0.0, Hand::Right);
+    }
+
+    fn normal_use_with_hand(
+        &self,
+        item: &Item,
+        player: &Player,
+        _yaw: f32,
+        _pitch: f32,
+        hand: Hand,
+    ) {
+        // vanilla `Player.playSound` skips the player itself
+        player.world().play_sound_expect(
+            player,
+            Sound::ItemSpyglassUse,
+            SoundCategory::Players,
+            &player.position(),
+        );
+        player.increment_stat(StatisticCategory::Used, i32::from(item.id), 1);
+        let looking_at = player
+            .get_target_entity(&player.world(), 128.0)
+            .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name));
+        let stack = player.inventory().get_stack_in_hand(hand);
+        // vanilla `UsingItemTrigger`: the `item` in use
+        player.trigger_advancement_with(
+            crate::entity::player::advancement::trigger::AdvancementTrigger::UsingItem {
+                item_id: "minecraft:spyglass".to_string(),
+                looking_at,
+            },
+            crate::entity::player::advancement::context::TriggerContext::complete()
+                .item("item", stack.clone()),
+        );
+        player
+            .living_entity
+            .set_active_hand(hand, stack, Self::USE_DURATION);
+    }
+
+    fn on_stopped_using(&self, _stack: &pepo_data::item_stack::ItemStack, player: &Player) {
+        player.world().play_sound_expect(
+            player,
+            Sound::ItemSpyglassStopUsing,
+            SoundCategory::Players,
+            &player.position(),
+        );
+    }
+
+    fn get_use_duration(&self) -> i32 {
+        Self::USE_DURATION
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+impl SpyglassItem {
+    pub const USE_DURATION: i32 = 1200;
+}

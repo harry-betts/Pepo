@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Tick time (MSPT) benchmark, vanilla 26.3 vs the real Pumpkin binary, same commands on both.
+"""Tick time (MSPT) benchmark, vanilla 26.3 vs the real Pepo binary, same commands on both.
 
 Radius-16 square force-loaded (1089 chunks), then workloads built on a stone platform at y=100 with plain console
 commands. Tick time comes from each server's own `/tick query` (mean + P50/P95/P99 over the last 100 ticks, same command
 and window on both). Workloads: idle; N zombies (NoAI, invulnerable); 2000 item entities; 500 villagers (AI on);
 redstone cumulative: 300 observer clocks, + 300 hopper chains, + 200 piston machines.
-Usage: python3 tools/parity/bench_tick.py [--reps N] [--only vanilla|pumpkin] [--quick]
+Usage: python3 tools/parity/bench_tick.py [--reps N] [--only vanilla|pepo] [--quick]
 """
 import sys
 import time
@@ -124,7 +124,7 @@ def run_once(kind, tag, quick):
 
 def bench(reps, only=None, quick=False):
     out = {}
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         if only and kind != only:
             continue
         runs = [run_once(kind, i, quick) for i in range(reps)]

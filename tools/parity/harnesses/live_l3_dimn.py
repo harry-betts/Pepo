@@ -1,4 +1,4 @@
-"""Live L3 traces for the dimension family (vanilla 26.3 server vs Pumpkin, bots): Nether portal frame validation, ignition and
+"""Live L3 traces for the dimension family (vanilla 26.3 server vs Pepo, bots): Nether portal frame validation, ignition and
 destruction (DIMN-01). Everything is read back through probes (`execute store result entity <probe> AbsorptionAmount float 1 ...`, the probe
 is an invulnerable NoAI zombie): the number of portal blocks that exist inside every frame after ignition, and after one frame
 block was broken.

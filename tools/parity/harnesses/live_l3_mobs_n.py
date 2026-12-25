@@ -1,4 +1,4 @@
-"""Live L3 mob traces, set N: scope completions of the last MOB rows at L2 (panda sneezing, ...) (vanilla 26.3 server vs Pumpkin, bots).
+"""Live L3 mob traces, set N: scope completions of the last MOB rows at L2 (panda sneezing, ...) (vanilla 26.3 server vs Pepo, bots).
 Machinery and conventions as `live_l3_mobs_j.py`; every marker cites a DEVIATIONS.md id (D1 = random AI draw, `Entity.random` not reproduced)."""
 import sys
 from pathlib import Path
@@ -84,7 +84,7 @@ def check_traces(group, V, P_):
         if s.name != "mob25g_panda_sneeze_cycle":
             continue
         res = {}
-        for side, SD in (("vanilla", V), ("pumpkin", P_)):
+        for side, SD in (("vanilla", V), ("pepo", P_)):
             ents = _panda_sneezes(SD["packets"], "Pn")
             starts, lengths, bad = [], [], []
             for eid, seq in ents.items():
@@ -102,20 +102,20 @@ def check_traces(group, V, P_):
             print(f"    {side}: {len(ents)} pandas seen, {len(starts)} sneezes at {sorted(starts)[:20]}, lengths {sorted(set(lengths))}, counter outside a sneeze {bad[:5]}")
             res[side] = (starts, lengths, bad)
         sv, lv, bv = res["vanilla"]
-        sp, lp, bp = res["pumpkin"]
+        sp, lp, bp = res["pepo"]
         if not sv:
             out.append(f"{s.name}: vanilla pandas never sneezed in 1600 ticks (fixture)")
         elif not sp:
-            out.append(f"{s.name}: pumpkin pandas never sneezed (vanilla {len(sv)})")
+            out.append(f"{s.name}: pepo pandas never sneezed (vanilla {len(sv)})")
         elif not (len(sv) / 3.0 <= len(sp) <= len(sv) * 3.0):
-            out.append(f"{s.name}: {len(sp)} sneezes on pumpkin against {len(sv)} on vanilla (outside a factor of 3)")
-        for side, ls in (("vanilla", lv), ("pumpkin", lp)):
+            out.append(f"{s.name}: {len(sp)} sneezes on pepo against {len(sv)} on vanilla (outside a factor of 3)")
+        for side, ls in (("vanilla", lv), ("pepo", lp)):
             if ls and sum(1 for x in ls if x == 20) < 0.7 * len(ls):
                 out.append(f"{s.name}: {side} sneeze lengths {sorted(ls)} (a sneeze lasts 20 ticks; longer ones are a sneeze that restarts or a flag change seen late)")
         if lv and lp and sorted(lv)[len(lv) // 2] != sorted(lp)[len(lp) // 2]:
-            out.append(f"{s.name}: median sneeze length {sorted(lv)[len(lv) // 2]} on vanilla, {sorted(lp)[len(lp) // 2]} on pumpkin")
+            out.append(f"{s.name}: median sneeze length {sorted(lv)[len(lv) // 2]} on vanilla, {sorted(lp)[len(lp) // 2]} on pepo")
         if bp:
-            out.append(f"{s.name}: pumpkin sneeze counter outside a sneeze {bp[:3]}")
+            out.append(f"{s.name}: pepo sneeze counter outside a sneeze {bp[:3]}")
     return out
 
 

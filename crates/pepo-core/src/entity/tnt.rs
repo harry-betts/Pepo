@@ -1,0 +1,232 @@
+use super::projectile::owner::EntityReference;
+use super::{Entity, EntityBase, living::LivingEntity};
+use crate::server::Server;
+use crate::world::World;
+use core::f32;
+use crossbeam::atomic::AtomicCell;
+use pepo_data::Block;
+use pepo_data::entity::EntityType;
+use pepo_nbt::compound::NbtCompound;
+use pepo_protocol::codec::var_int::VarInt;
+use pepo_util::math::position::BlockPos;
+use pepo_util::math::vector3::Vector3;
+use std::sync::{
+    Arc,
+    atomic::{
+        AtomicU32,
+        Ordering::{self, Relaxed},
+    },
+};
+
+/// `(double) (float) (2 * PI)` as written in `PrimedTnt` (`6.2831854820251465`).
+const TAU_F32_AS_F64: f64 = 6.283_185_482_025_146_5;
+
+/// Vanilla `Entity.getAirDrag`, applied every tick.
+const AIR_DRAG: f32 = 0.98;
+
+// TODO: `block_state` NBT tag and `usedPortal` damage calculator.
+pub struct TNTEntity {
+    entity: Entity,
+    power: AtomicCell<f32>,
+    fuse: AtomicU32,
+    /// Vanilla `PrimedTnt.owner`: who lit it.
+    owner: EntityReference,
+}
+
+impl TNTEntity {
+    /// Vanilla `PrimedTnt.DEFAULT_FUSE_TIME`.
+    pub const DEFAULT_FUSE: u32 = 80;
+    /// Vanilla `PrimedTnt.DEFAULT_EXPLOSION_POWER`.
+    pub const DEFAULT_POWER: f32 = 4.0;
+
+    pub const fn new(mut entity: Entity, power: f32, fuse: u32) -> Self {
+        entity.blocks_building = true;
+        Self {
+            entity,
+            power: AtomicCell::new(power),
+            fuse: AtomicU32::new(fuse),
+            owner: EntityReference::none(),
+        }
+    }
+
+    /// Only living entities own TNT.
+    pub fn set_owner(&self, owner: Option<&dyn EntityBase>) {
+        self.owner.set(
+            owner
+                .filter(|owner| owner.get_living_entity().is_some())
+                .map(EntityBase::get_entity),
+        );
+    }
+
+    pub(crate) fn is_about_to_explode(&self) -> bool {
+        self.fuse.load(Relaxed) <= 1
+    }
+
+    /// Vanilla primed-TNT constructor: block centre plus the random launch impulse.
+    pub fn primed(world: &Arc<World>, position: &BlockPos, fuse: u32) -> Arc<Self> {
+        let pos = Vector3::new(
+            f64::from(position.0.x) + 0.5,
+            f64::from(position.0.y),
+            f64::from(position.0.z) + 0.5,
+        );
+        let entity = Entity::new(world.clone(), pos, &EntityType::TNT);
+        // Vanilla `PrimedTnt(Level, x, y, z, owner)`: `level.random.nextDouble() * 6.2831854820251465`, impulse y `0.2f`.
+        let rot = world.random_double() * TAU_F32_AS_F64;
+        entity.velocity.store(Vector3::new(
+            -rot.sin() * 0.02,
+            f64::from(0.2f32),
+            -rot.cos() * 0.02,
+        ));
+        Arc::new(Self::new(entity, Self::DEFAULT_POWER, fuse))
+    }
+
+    /// Vanilla `PrimedTnt.getRandomShortFuse` with its own random source.
+    #[must_use]
+    pub fn random_short_fuse(fuse: u32) -> u32 {
+        rand::random_range(0..(fuse / 4).max(1)) + fuse / 8
+    }
+
+    /// Vanilla `PrimedTnt.getRandomShortFuse(fuse, level.getRandom())`: one `nextInt` of the world stream.
+    #[must_use]
+    pub fn random_short_fuse_in(world: &World, fuse: u32) -> u32 {
+        world.random_int((fuse / 4).max(1) as i32) as u32 + fuse / 8
+    }
+
+    pub fn set_fuse(&self, fuse: u32) {
+        self.fuse.store(fuse, Relaxed);
+    }
+}
+
+impl EntityBase for TNTEntity {
+    /// Vanilla `PrimedTnt.addAdditionalSaveData`. Without it a chunk reload resets a
+    /// nearly-detonated fuse and the TNT explodes late.
+    fn write_custom_nbt(&self, nbt: &mut NbtCompound) {
+        nbt.put_short("fuse", self.fuse.load(Relaxed) as i16);
+        // `PrimedTnt.addAdditionalSaveData`: the default state is written by name
+        nbt.put_string("block_state", "minecraft:tnt".to_string());
+        let power = self.power.load();
+        if (power - Self::DEFAULT_POWER).abs() > f32::EPSILON {
+            nbt.put_float("explosion_power", power);
+        }
+        self.owner.write_nbt(nbt, "owner");
+    }
+
+    /// Vanilla `PrimedTnt.readAdditionalSaveData`.
+    fn read_custom_nbt(&self, nbt: &NbtCompound) {
+        let fuse = nbt
+            .get_numeric_short("fuse")
+            .map_or(Self::DEFAULT_FUSE, |fuse| fuse.max(0) as u32);
+        self.fuse.store(fuse, Relaxed);
+        self.power.store(
+            nbt.get_numeric_float("explosion_power")
+                .unwrap_or(Self::DEFAULT_POWER)
+                .clamp(0.0, 128.0),
+        );
+        self.owner.read_nbt(nbt, "owner");
+    }
+
+    fn tick(&self, caller: &dyn EntityBase, _server: &Server) {
+        let entity = &self.entity;
+
+        // vanilla `Entity.baseTick` -> `updateInWaterStateAndDoFluidPushing` before the movement: the fall distance and
+        // the move use the water state of this tick. The current's push stays at the end of the tick (below): the
+        // water of a flowing pool reaches the TNT between the two checks, and a push here would count twice.
+        let velocity_before_refresh = entity.velocity.load();
+        let _ = entity.update_fluid_interaction(caller);
+        entity.velocity.store(velocity_before_refresh);
+
+        let mut velo = entity.velocity.load();
+        velo.y -= self.get_gravity();
+        entity.velocity.store(velo);
+
+        entity.move_entity(caller, velo);
+        entity.tick_block_collisions(caller);
+
+        // Read back what actually happened instead of reusing the pre-move value:
+        // `move_entity` clamps on collision, and an explosion may have pushed us while we
+        // were moving above. Air drag applies every tick, the ground factors on top of it.
+        let drag = f64::from(AIR_DRAG);
+        let velo = entity.velocity.load().multiply(drag, drag, drag);
+        let velo = if entity.on_ground.load(Ordering::Relaxed) {
+            velo.multiply(0.7, -0.5, 0.7)
+        } else {
+            velo
+        };
+        entity.velocity.store(velo);
+
+        // Vanilla `setFuse` every tick; the tracker picks it up through `is_dirty`.
+        let fuse = self.fuse.load(Relaxed).saturating_sub(1);
+        self.fuse.store(fuse, Relaxed);
+        entity.set_synced_data(pepo_data::tracked_data::tnt::FUSE_ID, VarInt(fuse as i32));
+
+        if fuse == 0 {
+            let world = entity.world.load_full();
+            let source = world.get_entity_by_id(entity.entity_id);
+            entity.remove();
+            if world.level_info.load().game_rules.tnt_explodes {
+                // Vanilla `PrimedTnt.explode`: `getY(0.0625)`.
+                let pos = entity.pos.load();
+                let y = pos.y + f64::from(entity.entity_type.dimension[1]) * 0.0625;
+                let centre = Vector3::new(pos.x, y, pos.z);
+                if let Some(source) = source {
+                    let owner = self
+                        .owner
+                        .get(&world)
+                        .filter(|owner| owner.get_living_entity().is_some());
+                    world.explode_tnt(source, owner, centre, self.power.load());
+                } else {
+                    world.explode(
+                        centre,
+                        self.power.load(),
+                        crate::world::ExplosionInteraction::Tnt,
+                    );
+                }
+            }
+        } else {
+            entity.update_fluid_state(caller);
+        }
+    }
+
+    fn init_data_tracker(&self) {
+        self.entity.set_synced_data(
+            pepo_data::tracked_data::tnt::FUSE_ID,
+            VarInt(self.fuse.load(Relaxed) as i32),
+        );
+        self.entity.set_synced_data(
+            pepo_data::tracked_data::tnt::BLOCK_STATE_ID,
+            VarInt(i32::from(Block::TNT.default_state.id.as_u16())),
+        );
+    }
+
+    fn get_entity(&self) -> &Entity {
+        &self.entity
+    }
+
+    fn get_living_entity(&self) -> Option<&LivingEntity> {
+        None
+    }
+
+    fn get_gravity(&self) -> f64 {
+        0.04
+    }
+
+    fn entity_bedrock_spawn_metadata(
+        &self,
+    ) -> Option<pepo_protocol::bedrock::client::set_actor_data::SyncedActorDataList> {
+        let mut meta = pepo_protocol::bedrock::client::set_actor_data::SyncedActorDataList::new();
+        let fuse = self.fuse.load(Ordering::Relaxed) as i32;
+        meta.set(
+            pepo_protocol::bedrock::client::set_actor_data::entity_data_key::FUSE_TIME,
+            pepo_protocol::bedrock::client::set_actor_data::MetadataValue::Int(fuse),
+        );
+        Some(meta)
+    }
+
+    fn bedrock_y_offset(&self) -> f64 {
+        0.49
+    }
+
+    fn cast_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}

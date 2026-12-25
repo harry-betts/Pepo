@@ -1,4 +1,4 @@
-"""PROG-05, PERS-04 and OPS-04 row scenarios that need a restart or a boot configuration (vanilla 26.3 vs the real `pumpkin` binary, no
+"""PROG-05, PERS-04 and OPS-04 row scenarios that need a restart or a boot configuration (vanilla 26.3 vs the real `pepo` binary, no
 player): custom boss bars and boss mobs across a restart; passengers, leashes, equipment, attributes and brain memories across a
 restart; a configuration matrix (difficulty, game mode, status text, player limit, status off). Written code-only (2026-12-07, never
 run): expect tuning on the first run. Run: python3 tools/parity/parity.py l3_scn_restart"""
@@ -46,7 +46,7 @@ def start(perf, kind, workdir, props=None, cfg=None):
     if kind == "vanilla":
         return perf.Server("vanilla", workdir, seed=P.SEED, jvm=["-Xmx1g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=3, sd=3,
                            props=dict({"sync-chunk-writes": "true", "spawn-protection": "0", "online-mode": "false"}, **(props or {})))
-    return perf.Server("pumpkin", workdir, seed=P.SEED, vd=3, sd=3, extra_cfg=cfg)
+    return perf.Server("pepo", workdir, seed=P.SEED, vd=3, sd=3, extra_cfg=cfg)
 
 
 def ask(srv, cmd):
@@ -145,7 +145,7 @@ def dragon_bar(perf, kind, base):
                 bot = Bot("Pbar").connect("127.0.0.1", srv.port, timeout=120)
             time.sleep(8)
             # the bar shows the dragon's health once the saved dragon is loaded and ticks (the arena ticket loads 19x19
-            # chunks first): on a busy machine that took more than 8 s after the restart (Pumpkin 1.0, 2026-12-14), so wait for it
+            # chunks first): on a busy machine that took more than 8 s after the restart (Pepo 1.0, 2026-12-14), so wait for it
             for _ in range(60):
                 if any(pr < 1.0 for pr, _style in _bars(bot, fold=True)):
                     break
@@ -248,13 +248,13 @@ def status(port):
         return f"<no status: {type(e).__name__}>"
 
 
-# name -> (server.properties, pumpkin.toml)
+# name -> (server.properties, pepo.toml)
 CONFIGS = {
     "defaults": ({}, {}),
     "hard_creative": ({"difficulty": "hard", "gamemode": "creative", "motd": "scn motd", "max-players": "7"},
                       {("", "default_difficulty"): '"Hard"', ("", "default_gamemode"): '"Creative"',
                        ("networking.java", "motd"): '"scn motd"', ("networking.java", "max_players"): "7"}),
-    # perf.Server's own player limits differ (vanilla 100, pumpkin 200): both sides get the same explicit value
+    # perf.Server's own player limits differ (vanilla 100, pepo 200): both sides get the same explicit value
     "peaceful_nostatus": ({"difficulty": "peaceful", "enable-status": "false", "force-gamemode": "true", "white-list": "true",
                            "max-players": "100"},
                           {("", "default_difficulty"): '"Peaceful"', ("networking.java", "enable_status"): "false",
@@ -292,7 +292,7 @@ def side(perf, kind, base):
 
 def run(lab, fresh=False, show=8):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / NAME
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -302,12 +302,12 @@ def run(lab, fresh=False, show=8):
     else:
         v = json.loads(json.dumps(side(perf, "vanilla", out / "vanilla"), default=str))   # tuples -> lists, as when cached
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = json.loads(json.dumps(side(perf, "pumpkin", out / "pumpkin"), default=str))
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
+    p = json.loads(json.dumps(side(perf, "pepo", out / "pepo"), default=str))
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True))
     keys = sorted(set(v) | set(p))
     bad = [k for k in keys if v.get(k) != p.get(k) or k.endswith("_failure") or (k.endswith("bar present") and not v.get(k))]
     for k in bad:
-        print(f"  != {k}\n      vanilla: {json.dumps(v.get(k))[:300]}\n      pumpkin: {json.dumps(p.get(k))[:300]}")
+        print(f"  != {k}\n      vanilla: {json.dumps(v.get(k))[:300]}\n      pepo: {json.dumps(p.get(k))[:300]}")
     for row in ("prog05", "pers04", "ops04"):
         n = sum(row in k for k in bad)
         print(f"  {row}: " + ("ok" if not n else f"{n} mismatch(es)"))

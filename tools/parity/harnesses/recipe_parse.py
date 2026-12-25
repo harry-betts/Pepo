@@ -1,6 +1,6 @@
 """Data pack recipe parsing: every recipe file of the 26.3 jar (all must load and give the same canonical form), plus
 mutations (every key removed / replaced by junk, ingredient/result/pattern/cooking/trim variants, unknown types, broken JSON)
-fed to vanilla's registry loader codec (StrictJsonParser + Recipe.DIRECT_CODEC) and to Pumpkin's recipe loader.
+fed to vanilla's registry loader codec (StrictJsonParser + Recipe.DIRECT_CODEC) and to Pepo's recipe loader.
 Compared: load/reject decision and the canonical parsed form (error text is never compared)."""
 import copy
 import json
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "recipe_parse"
-AREA = "pumpkin-core data pack recipe loader (recipe_loader.rs) vs vanilla Recipe.DIRECT_CODEC"
+AREA = "pepo-core data pack recipe loader (recipe_loader.rs) vs vanilla Recipe.DIRECT_CODEC"
 ORACLE = "RecipeParseOracle"
 PROBE = "recipe_parse"
 

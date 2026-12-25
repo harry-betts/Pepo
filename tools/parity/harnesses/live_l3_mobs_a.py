@@ -1,4 +1,4 @@
-"""Live L3 mob traces, round 5 set A (vanilla 26.3 server vs Pumpkin, bots): the hostile-family parts that `live_l2_mobs_a`
+"""Live L3 mob traces, round 5 set A (vanilla 26.3 server vs Pepo, bots): the hostile-family parts that `live_l2_mobs_a`
 leaves out (parched arrows, enderman projectile dodging and rain, illusioner spells, ravager stun/roar/leaf breaking, witch
 drinking). Machinery and conventions as `live_l2_mobs_a.py`; markers cite DEVIATIONS.md ids (D1 random outcomes)."""
 import sys

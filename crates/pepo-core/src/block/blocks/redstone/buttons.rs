@@ -1,0 +1,267 @@
+use std::sync::Arc;
+
+use pepo_data::Block;
+use pepo_data::BlockDirection;
+use pepo_data::BlockStateId;
+use pepo_data::HorizontalFacingExt;
+use pepo_data::block_properties::AttachFace;
+use pepo_data::entity::EntityType;
+use pepo_data::game_event::GameEvent;
+use pepo_data::sound::{Sound, SoundCategory};
+use pepo_macros::pepo_block_from_tag;
+use pepo_util::math::position::BlockPos;
+use pepo_world::tick::TickPriority;
+use pepo_world::world::BlockFlags;
+
+type ButtonLikeProperties = pepo_data::block_properties::LeverLikeProperties;
+
+use crate::block::blocks::abstract_wall_mounting::WallMountedBlock;
+use crate::block::blocks::redstone::lever::LeverLikePropertiesExt;
+use crate::block::registry::BlockActionResult;
+use crate::block::{
+    BlockBehaviour, CanPlaceAtArgs, EmitsRedstonePowerArgs, GetRedstonePowerArgs,
+    GetStateForNeighborUpdateArgs, NormalUseArgs, OnEntityCollisionArgs, OnPlaceArgs,
+    OnScheduledTickArgs, OnStateReplacedArgs,
+};
+use crate::world::World;
+
+fn is_stone_button(block: &Block) -> bool {
+    block == &Block::STONE_BUTTON || block == &Block::POLISHED_BLACKSTONE_BUTTON
+}
+
+fn is_abstract_arrow(entity_type: &EntityType) -> bool {
+    entity_type == &EntityType::ARROW
+        || entity_type == &EntityType::SPECTRAL_ARROW
+        || entity_type == &EntityType::TRIDENT
+}
+
+/// Vanilla `ButtonBlock.checkPressed`: the arrow has to touch the button's own shape, not just its block.
+fn arrow_touches_button(world: &Arc<World>, position: &BlockPos) -> bool {
+    world
+        .get_block_state(position)
+        .get_block_outline_shapes_at(position)
+        .any(|outline| {
+            world
+                .get_entities_at_box(&outline.at_pos(*position))
+                .iter()
+                .any(|e| is_abstract_arrow(e.get_entity().entity_type))
+        })
+}
+
+/// Vanilla `BlockSetType.buttonClickOn` / `buttonClickOff`.
+fn get_sound(block: &Block, on: bool) -> Sound {
+    let name = block.name;
+    let kind = if is_stone_button(block) {
+        0
+    } else if name.starts_with("crimson") || name.starts_with("warped") {
+        1
+    } else if name.starts_with("bamboo") {
+        2
+    } else if name.starts_with("cherry") {
+        3
+    } else {
+        4
+    };
+    match (kind, on) {
+        (0, true) => Sound::BlockStoneButtonClickOn,
+        (0, false) => Sound::BlockStoneButtonClickOff,
+        (1, true) => Sound::BlockNetherWoodButtonClickOn,
+        (1, false) => Sound::BlockNetherWoodButtonClickOff,
+        (2, true) => Sound::BlockBambooWoodButtonClickOn,
+        (2, false) => Sound::BlockBambooWoodButtonClickOff,
+        (3, true) => Sound::BlockCherryWoodButtonClickOn,
+        (3, false) => Sound::BlockCherryWoodButtonClickOff,
+        (_, true) => Sound::BlockWoodenButtonClickOn,
+        (_, false) => Sound::BlockWoodenButtonClickOff,
+    }
+}
+
+#[pepo_block_from_tag("minecraft:buttons")]
+pub struct ButtonBlock;
+
+impl BlockBehaviour for ButtonBlock {
+    fn normal_use(&self, args: NormalUseArgs<'_>) -> BlockActionResult {
+        if Self::press(args.world, args.position, Some(args.player)) {
+            BlockActionResult::Success
+        } else {
+            BlockActionResult::Consume
+        }
+    }
+
+    fn on_entity_collision(&self, args: OnEntityCollisionArgs<'_>) {
+        if !is_stone_button(args.block) {
+            let entity_type = args.entity.get_entity().entity_type;
+            if is_abstract_arrow(entity_type) && arrow_touches_button(args.world, args.position) {
+                Self::press(args.world, args.position, None);
+            }
+        }
+    }
+
+    fn on_trigger_explosion_hit(&self, args: crate::block::ExplodeArgs<'_>) {
+        Self::press(args.world, args.position, None);
+    }
+
+    fn on_scheduled_tick(&self, args: OnScheduledTickArgs<'_>) {
+        let state = args.world.get_block_state(args.position);
+        let mut props = ButtonLikeProperties::from_state_id(state.id);
+        if props.powered {
+            let stay_pressed = if is_stone_button(args.block) {
+                false
+            } else {
+                arrow_touches_button(args.world, args.position)
+            };
+
+            if stay_pressed {
+                args.world.schedule_block_tick(
+                    args.block,
+                    *args.position,
+                    30,
+                    TickPriority::Normal,
+                );
+            } else {
+                props.powered = false;
+                args.world.set_block_state(
+                    args.position,
+                    props.to_state_id(args.block),
+                    BlockFlags::NOTIFY_ALL,
+                );
+                Self::update_neighbors(args.world, args.position, props);
+                args.world.play_block_sound(
+                    get_sound(args.block, false),
+                    SoundCategory::Blocks,
+                    *args.position,
+                );
+                args.world.emit_game_event(
+                    GameEvent::BlockDeactivate.name(),
+                    args.position.to_centered_f64(),
+                );
+            }
+        }
+    }
+
+    fn emits_redstone_power(&self, _args: EmitsRedstonePowerArgs<'_>) -> bool {
+        true
+    }
+
+    fn get_weak_redstone_power(&self, args: GetRedstonePowerArgs<'_>) -> u8 {
+        let button_props = ButtonLikeProperties::from_state_id(args.state.id);
+        if button_props.powered { 15 } else { 0 }
+    }
+
+    fn get_strong_redstone_power(&self, args: GetRedstonePowerArgs<'_>) -> u8 {
+        let button_props = ButtonLikeProperties::from_state_id(args.state.id);
+        if button_props.powered && button_props.get_direction() == args.direction {
+            15
+        } else {
+            0
+        }
+    }
+
+    fn on_state_replaced(&self, args: OnStateReplacedArgs<'_>) {
+        if !args.moved {
+            let button_props = ButtonLikeProperties::from_state_id(args.old_state_id);
+            if button_props.powered {
+                Self::update_neighbors(args.world, args.position, button_props);
+            }
+        }
+    }
+
+    fn on_place(&self, args: OnPlaceArgs<'_>) -> BlockStateId {
+        let mut props = ButtonLikeProperties::from_state_id(args.block.default_state.id);
+        (props.face, props.facing) = WallMountedBlock::get_placement_face_for_args(self, &args);
+
+        props.to_state_id(args.block)
+    }
+
+    fn can_place_at(&self, args: CanPlaceAtArgs<'_>) -> bool {
+        WallMountedBlock::can_place_at_args(self, &args)
+    }
+
+    fn get_state_for_neighbor_update(
+        &self,
+        args: GetStateForNeighborUpdateArgs<'_>,
+    ) -> BlockStateId {
+        WallMountedBlock::get_state_for_neighbor_update(self, args)
+    }
+}
+
+impl WallMountedBlock for ButtonBlock {
+    fn get_direction(&self, state_id: BlockStateId, _block: &Block) -> BlockDirection {
+        let props = ButtonLikeProperties::from_state_id(state_id);
+        match props.face {
+            AttachFace::Floor => BlockDirection::Up,
+            AttachFace::Ceiling => BlockDirection::Down,
+            AttachFace::Wall => props.facing.to_block_direction(),
+        }
+    }
+}
+
+impl ButtonBlock {
+    /// Presses the button, unless it is already pressed. Returns whether it was
+    /// pressed, so callers can tell the two cases apart the way vanilla's
+    /// `ButtonBlock::useWithoutItem` does.
+    pub(crate) fn press(
+        world: &Arc<World>,
+        block_pos: &BlockPos,
+        player: Option<&crate::entity::player::Player>,
+    ) -> bool {
+        let (block, state) = world.get_block_and_state_id(block_pos);
+
+        let mut button_props = ButtonLikeProperties::from_state_id(state);
+        if button_props.powered {
+            return false;
+        }
+
+        button_props.powered = true;
+        world.set_block_state(
+            block_pos,
+            button_props.to_state_id(block),
+            BlockFlags::NOTIFY_ALL,
+        );
+        let delay = if is_stone_button(block) { 20 } else { 30 };
+        world.schedule_block_tick(block, *block_pos, delay, TickPriority::Normal);
+        Self::update_neighbors(world, block_pos, button_props);
+        // vanilla `ButtonBlock.playSound(player, ..., on = true)`: the pressing player predicts the click locally and is excluded
+        if let Some(player) = player {
+            world.play_block_sound_expect(
+                player,
+                get_sound(block, true),
+                SoundCategory::Blocks,
+                *block_pos,
+            );
+        } else {
+            world.play_block_sound(get_sound(block, true), SoundCategory::Blocks, *block_pos);
+        }
+        world.emit_game_event(GameEvent::BlockActivate.name(), block_pos.to_centered_f64());
+
+        true
+    }
+
+    fn update_neighbors(world: &Arc<World>, block_pos: &BlockPos, props: ButtonLikeProperties) {
+        let direction = props.get_direction().opposite();
+        world.update_neighbors(block_pos, None);
+        world.update_neighbors(&block_pos.offset(direction.to_offset()), None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stone_button_classification_matches_vanilla() {
+        assert!(is_stone_button(&Block::STONE_BUTTON));
+        assert!(is_stone_button(&Block::POLISHED_BLACKSTONE_BUTTON));
+        assert!(!is_stone_button(&Block::OAK_BUTTON));
+        assert!(!is_stone_button(&Block::SPRUCE_BUTTON));
+        assert!(!is_stone_button(&Block::BIRCH_BUTTON));
+        assert!(!is_stone_button(&Block::JUNGLE_BUTTON));
+        assert!(!is_stone_button(&Block::ACACIA_BUTTON));
+        assert!(!is_stone_button(&Block::DARK_OAK_BUTTON));
+        assert!(!is_stone_button(&Block::MANGROVE_BUTTON));
+        assert!(!is_stone_button(&Block::CHERRY_BUTTON));
+        assert!(!is_stone_button(&Block::BAMBOO_BUTTON));
+        assert!(!is_stone_button(&Block::CRIMSON_BUTTON));
+        assert!(!is_stone_button(&Block::WARPED_BUTTON));
+    }
+}

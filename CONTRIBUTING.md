@@ -9,7 +9,7 @@ Open an issue and say:
 - what you did
 - what you expected (what vanilla does)
 - what happened instead
-- your Minecraft version and your Pepo version (`pepo --version`, or `/pumpkin` in game)
+- your Minecraft version and your Pepo version (`pepo --version`, or `/pepo` in game)
 
 Logs or a small world that shows the problem help a lot.
 
@@ -33,10 +33,10 @@ Vanilla is the reference. If Pepo does something different from the official ser
 
 The best way to check vanilla's behaviour is to read the vanilla server code. Download the server jar for the version from Mojang and decompile it with a tool like [Vineflower](https://github.com/Vineflower/vineflower). Don't commit any of it.
 
-Game data like blocks, items and recipes comes from `assets/` and is turned into Rust code by `tools/pumpkin-codegen`. Don't edit files in `crates/pumpkin-data/src/generated/` by hand. Run this instead:
+Game data like blocks, items and recipes comes from `assets/` and is turned into Rust code by `tools/pepo-codegen`. Don't edit files in `crates/pepo-data/src/generated/` by hand. Run this instead:
 
 ```bash
-cargo run -p pumpkin-codegen
+cargo run -p pepo-codegen
 ```
 
 ## Code style
@@ -49,11 +49,11 @@ cargo run -p pumpkin-codegen
 
 ## Where things live
 
-- `crates/pumpkin` – the program you run
-- `crates/pumpkin-core` – the server: blocks, items, entities, commands, networking
-- `crates/pumpkin-world` – chunks, world generation, lighting, saving
-- `crates/pumpkin-protocol` – packets
-- `crates/pumpkin-data` – generated game data
+- `crates/pepo` – the program you run
+- `crates/pepo-core` – the server: blocks, items, entities, commands, networking
+- `crates/pepo-world` – chunks, world generation, lighting, saving
+- `crates/pepo-protocol` – packets
+- `crates/pepo-data` – generated game data
 - `tools/parity` – tests against vanilla
 - `install.sh`, `install.ps1` – the installers; `.github/workflows/install-test.yml` runs them on every system
 

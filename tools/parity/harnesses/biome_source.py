@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "biome_source"
-AREA = "pumpkin-world/src/biome (flat biome tree, multi-noise + end suppliers)"
+AREA = "pepo-world/src/biome (flat biome tree, multi-noise + end suppliers)"
 ORACLE = "RouterOracle"
 PROBE = "router"
 

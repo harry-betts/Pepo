@@ -1,4 +1,4 @@
-"""Live L2 traces for the MOVE and ENTITY families (vanilla 26.3 server vs Pumpkin, bots). Pass B: every scenario compares
+"""Live L2 traces for the MOVE and ENTITY families (vanilla 26.3 server vs Pepo, bots). Pass B: every scenario compares
 the whole trace, tick by tick, of what the server does to NoAI mobs, vehicles, items and bots: NBT (`Pos`, `Motion`,
 `OnGround`, `fall_distance`, `Fire`, `Air`, `Health`, ...), the client-visible state the bots fold from the packets
 (entity tracking, metadata, passengers) and the per-tick packet multisets (`set_passengers`, `entity_event`,
@@ -167,7 +167,7 @@ def move03_validation(S):
         S.every(t0, t1, f)
 
     # vanilla handles packets in its idle (frozen) ticks too: a teleport reply can arrive between the wall bot's walk packet and
-    # its tick end and is kicked as a second position packet (tick 20, a timing race of the oracle); Pumpkin only handles packets
+    # its tick end and is kicked as a second position packet (tick 20, a timing race of the oracle); Pepo only handles packets
     # in ticks. The walk stops before that so the "moved wrongly" teleports are compared without the race.
     walk(a, -6.5, 3, 16)
     walk(b, -3.5, 3, 8)
@@ -185,7 +185,7 @@ def move03_validation(S):
     for h in (a, b, c, d):
         S.record(h, "Pos", "Health", tol=1e-3)
         S.record(h, "OnGround", tol=1e-3,
-                 known="D59: one tick of the post-teleport phase of bot B (tick 14): vanilla handles the bot's packets in its idle frozen passes, so the confirm/walk packet order around the rejected jump differs from Pumpkin's in-tick handling (same race as the wall bot)" if h is b else "")
+                 known="D59: one tick of the post-teleport phase of bot B (tick 14): vanilla handles the bot's packets in its idle frozen passes, so the confirm/walk packet order around the rejected jump differs from Pepo's in-tick handling (same race as the wall bot)" if h is b else "")
         S.watch(h, None, events=("player_position",))
 
 
@@ -211,7 +211,7 @@ def move04_sleep_dying_poses(S):
                          "some runs and once in others (same as l2_dimn dimn05_bed_sets_spawn; the trigger of the second is not "
                          "identified); the teleport ids are ignored because that second teleport shifts every later id"))
     S.watch(obs, bot, "meta.DATA_POSE", "meta.DATA_SHARED_FLAGS_ID", "pos", tol=1e-3, events=("entity_event", "animate"),
-            known="D58: vanilla's headless observer never sees the earlier-joined bot (no entity data at all, KNOWN_ISSUES effx04): only Pumpkin's view exists")
+            known="D58: vanilla's headless observer never sees the earlier-joined bot (no entity data at all, KNOWN_ISSUES effx04): only Pepo's view exists")
 
 
 # ================================================================================================ MOVE-06
@@ -499,7 +499,7 @@ def move14_player_fall(S):
     for b, kind, x, z in bots:
         S.record(b, "Health", "foodExhaustionLevel", "Pos", tol=1e-4)
         S.record(b, "fall_distance", tol=1e-4,
-                 known="D2: client-authoritative movement: the water bot reports a position 0.111 above the pool surface (y +0.0 over a source block surface at -0.111), Pumpkin trusts the reported position and sees no water (fall distance 12 kept), vanilla resets it there (`checkFallDamage` is the same code on both; the vanilla server's own simulated position differs, cause not isolated)" if kind == "water" else "")
+                 known="D2: client-authoritative movement: the water bot reports a position 0.111 above the pool surface (y +0.0 over a source block surface at -0.111), Pepo trusts the reported position and sees no water (fall distance 12 kept), vanilla resets it there (`checkFallDamage` is the same code on both; the vanilla server's own simulated position differs, cause not isolated)" if kind == "water" else "")
         S.watch(b, None, "health", "food", events=("damage_event", "hurt_animation", "sound"), event_ignore=("pitch",),
                 event_known=("cow@", "D58: naturally spawned cows of the vanilla world fall at the scenario's tick; they are not scenario entities"))
 
@@ -535,7 +535,7 @@ def move12b_items_in_fluids(S):
 def move12d_hopper_catch(S):
     """MOVE-12d: hoppers pulling items, per tick. Three hoppers (over chests): an item dropped 1.2 blocks above the first, 3 blocks
     above the second (it falls into the suction box), 1.2 above the third. Compared every tick: the items' Pos, Motion,
-    Age and `present` (the pick-up tick; Pumpkin pulled one tick early, KNOWN_ISSUES 18 c)."""
+    Age and `present` (the pick-up tick; Pepo pulled one tick early, KNOWN_ISSUES 18 c)."""
     S.rules(**RULES)
     bot = away(S)
     for i in range(3):
@@ -652,7 +652,7 @@ def entity05_08_chase_around_wall(S):
         m = S.summon(kind, x + 0.5, 0, 9.5, P + ",Rotation:[180f,0f]")
         S.record(m, "@target", mode="shift", shift=25,
                  known=("D1: KI live_l2_mobs_a: the skeleton cannot see either bot behind the wall; it acquires a target only after its "
-                        "random stroll brings a bot into sight (vanilla tick 188, Pumpkin tick 50..70: Entity.random not reproduced)")
+                        "random stroll brings a bot into sight (vanilla tick 188, Pepo tick 50..70: Entity.random not reproduced)")
                  if kind == "skeleton" else "")
         S.record(m, "Pos", mode="final", tol=0.6, known="D1: KI live_l2_mobs_a: random AI outcome (Entity.random not reproduced)")
         S.watch(b, None, "health", mode="shift", shift=25, events=("damage_event", "hurt_animation"), event_shift=25, event_self=True,
@@ -758,7 +758,7 @@ def entity11_projectile_trajectories(S):
         S.watch(bot, h, "pos", "motion", tol=1e-4, mode="shift", shift=1,
                 known="D58: vanilla's frozen-tick oracle races between the add packet and the first `sendChanges` (whether the bot folds the spawn sample into the first move differs per entity and run: r9/r10/r11), so the change sequence is not reproducible")
     S.watch(bot, None, events=("level_event", "sound", "entity_event"), event_ignore=("pitch",), event_shift=1,
-            event_known=("entity.arrow.hit", "D46: vanilla plays sounds within 16 blocks only (the arrow lands 26 blocks from the bot); Pumpkin's chunk broadcast reaches further"))
+            event_known=("entity.arrow.hit", "D46: vanilla plays sounds within 16 blocks only (the arrow lands 26 blocks from the bot); Pepo's chunk broadcast reaches further"))
 
 
 # ================================================================================================ ENTITY-12
@@ -783,9 +783,9 @@ def entity12_vehicle_tracking(S):
         S.at(t, lambda T: T.bot(bot).send("paddle_boat", bytes([1, 0])))
     for h in (b1, b2, cart):
         S.record(h, "Pos", "Motion", tol=1e-4)
-        S.watch(bot, h, "pos", "motion", "yaw", tol=1e-4, known="D58: vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pumpkin's every-tick series is stable and the server-side Pos/Motion rows agree exactly")
+        S.watch(bot, h, "pos", "motion", "yaw", tol=1e-4, known="D58: vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pepo's every-tick series is stable and the server-side Pos/Motion rows agree exactly")
     S.watch(bot, None, events=("set_passengers", "set_entity_motion"),
-            event_known=("set_entity_motion", "D58: vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pumpkin's every-tick series is stable and the server-side Pos/Motion rows agree exactly"))
+            event_known=("set_entity_motion", "D58: vanilla's frozen-tick oracle: the bot's view of a vehicle skips one tracker update at a varying tick between runs (r21/r22 skip tick 3 and tick 1 of the same boat), while Pepo's every-tick series is stable and the server-side Pos/Motion rows agree exactly"))
 
 
 # ================================================================================================ ENTITY-17

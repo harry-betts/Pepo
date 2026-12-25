@@ -1,0 +1,46 @@
+[package]
+name = "pepo"
+version.workspace = true
+description = "Empowering everyone to host fast and efficient Minecraft servers."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pepo"
+path = "src/main.rs"
+
+[package.metadata.tauri-winres]
+# FileDescription is handled as the Program name by Windows!
+FileDescription = "Pepo"
+OriginalFilename = "pepo.exe"
+LegalCopyright = "Copyright © 2026 Aleksander Medvedev"
+
+[dependencies]
+pepo-core.workspace = true
+pepo-wasm-host.workspace = true
+pepo-config.workspace = true
+pepo-data = { workspace = true, features = ["default"] }
+pepo-util.workspace = true
+pepo-world.workspace = true
+
+rayon.workspace = true
+rustls.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
+tracing.workspace = true
+console-subscriber = { workspace = true, optional = true }
+
+[target.'cfg(all(unix, not(target_env = "musl")))'.dependencies]
+tikv-jemallocator = { workspace = true, optional = true }
+tikv-jemalloc-ctl = { workspace = true, optional = true }
+
+[features]
+default = ["jemalloc"]
+# jemalloc returns freed chunk memory to the OS promptly (glibc malloc keeps ~25% of the heap as fragmentation).
+jemalloc = ["dep:tikv-jemallocator", "dep:tikv-jemalloc-ctl"]
+console-subscriber = ["dep:console-subscriber"]
+# Load plugins built against the v0.2 API. Off until the v0.2 ABI is finished.
+plugin-v0_2 = ["pepo-wasm-host/v0_2"]
+
+[lints]
+workspace = true

@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "item_data"
-AREA = "pumpkin-data item.rs component data (extracted from the vanilla jar)"
+AREA = "pepo-data item.rs component data (extracted from the vanilla jar)"
 ORACLE = "ItemDataOracle"
 PROBE = "item_data"
 

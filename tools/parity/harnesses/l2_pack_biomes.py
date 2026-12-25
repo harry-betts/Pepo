@@ -1,4 +1,4 @@
-"""WORLD-03/DATA-13b. A data pack biome as the client and the commands see it: vanilla 26.4 server vs Pumpkin, one bot.
+"""WORLD-03/DATA-13b. A data pack biome as the client and the commands see it: vanilla 26.4 server vs Pepo, one bot.
 
 The pack `l2_pack_biomes` adds the biome `parity:meadow` (plains with other colours), a level `parity:meadows` of it and
 lists the biome in `#minecraft:has_structure/village_plains`. Compared: the configuration packets of a re-login
@@ -54,7 +54,7 @@ def world03_pack_biome(S):
     for i, (check, how) in enumerate(checks):
         store(S, probe(S, i), 6 + 2 * i, f"execute in parity:meadows {check}", how=how)
     S.watch(bot, None, events=("cfg:registry_data", "cfg:update_tags"),
-            known="vanilla sorts a pack biome into the registry by path, Pumpkin appends it: other network ids, and another "
+            known="vanilla sorts a pack biome into the registry by path, Pepo appends it: other network ids, and another "
                   "key order inside the entry; same entries (decoded by hand 2026-12-20), same lengths")
 
 

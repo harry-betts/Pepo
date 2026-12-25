@@ -1,34 +1,34 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/pumpkin",
-    "crates/pumpkin-worldgen-json",
-    "crates/pumpkin-core",
+    "crates/pepo",
+    "crates/pepo-worldgen-json",
+    "crates/pepo-core",
     "crates/pumpkin-api-macros",
-    "crates/pumpkin-auth",
-    "crates/pumpkin-codecs",
-    "crates/pumpkin-command",
-    "crates/pumpkin-config",
-    "crates/pumpkin-data",
-    "crates/pumpkin-scheduler",
-    "crates/pumpkin-gametest",
-    "crates/pumpkin-inventory",
-    "crates/pumpkin-macros",
-    "crates/pumpkin-nbt",
+    "crates/pepo-auth",
+    "crates/pepo-codecs",
+    "crates/pepo-command",
+    "crates/pepo-config",
+    "crates/pepo-data",
+    "crates/pepo-scheduler",
+    "crates/pepo-gametest",
+    "crates/pepo-inventory",
+    "crates/pepo-macros",
+    "crates/pepo-nbt",
     "crates/pumpkin-plugin-api",
-    "crates/pumpkin-plugin-runtime",
+    "crates/pepo-plugin-runtime",
     "crates/pumpkin-plugin-utils",
-    "crates/pumpkin-protocol",
-    "crates/pumpkin-util",
-    "crates/pumpkin-wasm-host",
-    "crates/pumpkin-wasm-host-common",
-    "crates/pumpkin-wasm-host-v0_1",
-    "crates/pumpkin-wasm-host-v0_2",
-    "crates/pumpkin-world",
-    "tools/pumpkin-codegen",
-    "tools/pumpkin-fuzzer",
-    "tools/pumpkin-tester",
-    "tools/pumpkin-parity",
+    "crates/pepo-protocol",
+    "crates/pepo-util",
+    "crates/pepo-wasm-host",
+    "crates/pepo-wasm-host-common",
+    "crates/pepo-wasm-host-v0_1",
+    "crates/pepo-wasm-host-v0_2",
+    "crates/pepo-world",
+    "tools/pepo-codegen",
+    "tools/pepo-fuzzer",
+    "tools/pepo-tester",
+    "tools/pepo-parity",
 ]
 
 # [workspace.lints.rust]
@@ -133,28 +133,28 @@ codegen-units = 1
 
 # The big library crates are mostly LLVM work before LTO. Fat LTO re-optimizes everything at the
 # final link, so splitting their own codegen here only speeds up the build.
-[profile.release.package.pumpkin-data]
+[profile.release.package.pepo-data]
 codegen-units = 16
 
-[profile.release.package.pumpkin-core]
+[profile.release.package.pepo-core]
 codegen-units = 16
 
-[profile.release.package.pumpkin-world]
+[profile.release.package.pepo-world]
 codegen-units = 16
 
-[profile.release.package.pumpkin-protocol]
+[profile.release.package.pepo-protocol]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host]
+[profile.release.package.pepo-wasm-host]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host-common]
+[profile.release.package.pepo-wasm-host-common]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host-v0_1]
+[profile.release.package.pepo-wasm-host-v0_1]
 codegen-units = 16
 
-[profile.release.package.pumpkin-wasm-host-v0_2]
+[profile.release.package.pepo-wasm-host-v0_2]
 codegen-units = 16
 
 [profile.bench]
@@ -223,26 +223,26 @@ num-traits = { version = "0.2", default-features = false, features = ["std"] }
 p384 = { version = "0.14.0", default-features = false, features = ["std", "arithmetic", "pkcs8"] }
 phf = { version = "0.14.0", default-features = false, features = ["std"] }
 proc-macro2 = { version = "1.0", default-features = false, features = ["proc-macro"] }
-pumpkin-auth = { path = "crates/pumpkin-auth", default-features = false }
-pumpkin-codecs = { path = "crates/pumpkin-codecs", default-features = false }
-pumpkin-command = { path = "crates/pumpkin-command", default-features = false }
-pumpkin-config = { path = "crates/pumpkin-config", default-features = false }
-pumpkin-core = { path = "crates/pumpkin-core", default-features = false }
-pumpkin-data = { path = "crates/pumpkin-data", default-features = false }
-pumpkin-gametest = { path = "crates/pumpkin-gametest", default-features = false }
-pumpkin-inventory = { path = "crates/pumpkin-inventory", default-features = false }
-pumpkin-macros = { path = "crates/pumpkin-macros", default-features = false }
-pumpkin-nbt = { path = "crates/pumpkin-nbt", default-features = false }
+pepo-auth = { path = "crates/pepo-auth", default-features = false }
+pepo-codecs = { path = "crates/pepo-codecs", default-features = false }
+pepo-command = { path = "crates/pepo-command", default-features = false }
+pepo-config = { path = "crates/pepo-config", default-features = false }
+pepo-core = { path = "crates/pepo-core", default-features = false }
+pepo-data = { path = "crates/pepo-data", default-features = false }
+pepo-gametest = { path = "crates/pepo-gametest", default-features = false }
+pepo-inventory = { path = "crates/pepo-inventory", default-features = false }
+pepo-macros = { path = "crates/pepo-macros", default-features = false }
+pepo-nbt = { path = "crates/pepo-nbt", default-features = false }
 pumpkin-plugin-api = { path = "crates/pumpkin-plugin-api", default-features = false }
-pumpkin-plugin-runtime = { path = "crates/pumpkin-plugin-runtime", default-features = false }
-pumpkin-protocol = { path = "crates/pumpkin-protocol", default-features = false }
-pumpkin-util = { path = "crates/pumpkin-util", default-features = false }
-pumpkin-worldgen-json = { path = "crates/pumpkin-worldgen-json" }
-pumpkin-wasm-host = { path = "crates/pumpkin-wasm-host", default-features = false }
-pumpkin-wasm-host-common = { path = "crates/pumpkin-wasm-host-common", default-features = false }
-pumpkin-wasm-host-v0_1 = { path = "crates/pumpkin-wasm-host-v0_1", default-features = false }
-pumpkin-wasm-host-v0_2 = { path = "crates/pumpkin-wasm-host-v0_2", default-features = false }
-pumpkin-world = { path = "crates/pumpkin-world", default-features = false }
+pepo-plugin-runtime = { path = "crates/pepo-plugin-runtime", default-features = false }
+pepo-protocol = { path = "crates/pepo-protocol", default-features = false }
+pepo-util = { path = "crates/pepo-util", default-features = false }
+pepo-worldgen-json = { path = "crates/pepo-worldgen-json" }
+pepo-wasm-host = { path = "crates/pepo-wasm-host", default-features = false }
+pepo-wasm-host-common = { path = "crates/pepo-wasm-host-common", default-features = false }
+pepo-wasm-host-v0_1 = { path = "crates/pepo-wasm-host-v0_1", default-features = false }
+pepo-wasm-host-v0_2 = { path = "crates/pepo-wasm-host-v0_2", default-features = false }
+pepo-world = { path = "crates/pepo-world", default-features = false }
 quote = { version = "1.0", default-features = false, features = ["proc-macro"] }
 rand = { version = "0.10.3", default-features = false, features = ["std", "std_rng", "thread_rng"] }
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }

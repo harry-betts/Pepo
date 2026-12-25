@@ -1,26 +1,26 @@
 """World import harness (E2EX-06): a world written by the real vanilla 26.3 dedicated server (fixed seed, structures on,
 force-loaded area around spawn and around the nearest village) is copied to a scratch dir and loaded by the real
-`pumpkin` binary with `[world.chunk] type = "anvil"` (same `world/dimensions/minecraft/overworld/region` layout).
+`pepo` binary with `[world.chunk] type = "anvil"` (same `world/dimensions/minecraft/overworld/region` layout).
 
 Checks (each counted as cases; a mismatch is a difference between the two servers or a failed expectation):
-  (a) load       Pumpkin boots on the imported world and a headless bot joins; the Pumpkin log has no ERROR / panic lines
+  (a) load       Pepo boots on the imported world and a headless bot joins; the Pepo log has no ERROR / panic lines
                  (1 case; the bot must also receive >= 9 chunk packets).
   (b) probes     ~40 block positions sampled from the vanilla region files (surface blocks, some deep blocks, plus control
                  probes that must fail) are asked on BOTH servers with `execute if block x y z <state>` (vanilla is started
                  a second time on its own copy of the world). Same answer on both = same; True on one and False on the
                  other = mismatch; False on both = INCONCLUSIVE (listed, not counted).
-  (c) no regen   after `save-all` + `stop`, the block states of the loaded full chunks in Pumpkin's region files equal the
-                 vanilla region files they were loaded from (one case per chunk; Pumpkin must not regenerate them).
+  (c) no regen   after `save-all` + `stop`, the block states of the loaded full chunks in Pepo's region files equal the
+                 vanilla region files they were loaded from (one case per chunk; Pepo must not regenerate them).
 
   (d) entities  (L3, `E2E_IMPORT_EXT=0` skips (d) and (e)) ~14 block entities and ~16 entities (villagers, cats, golems, ... with UUID) sampled from
                  the vanilla region / entity files are read back with `data get block|entity` on BOTH servers (separate boots on copies of the
                  world): the answers must be equal, plus the number of loaded entities of the ten most frequent types.
   (e) simulation (L3) both servers simulate the imported world for `E2E_IMPORT_SIM_TICKS` ticks (default 72000 = one game hour; `random_tick_speed 0`,
                  no weather change, no mob spawning) with `tick sprint`; afterwards stable block entities, entity counts (+-10 percent), the clock
-                 and the saved region files (Pumpkin vs vanilla, tolerances in `_is_dynamic_diff` / `_is_sim_diff`, D190) are compared.
+                 and the saved region files (Pepo vs vanilla, tolerances in `_is_dynamic_diff` / `_is_sim_diff`, D190) are compared.
 
 Run: python3 tools/parity/parity.py e2e_import      (about 3-4 minutes for (a)..(c), 15-40 more for (d)/(e); the vanilla world is cached, --fresh regenerates)
-Env: PUMPKIN_BIN (default target/parity/pumpkin), PARITY_XMX, E2E_IMPORT_SEED, E2E_IMPORT_KEEP=1 (keep scratch dirs).
+Env: PEPO_BIN (default target/parity/pepo), PARITY_XMX, E2E_IMPORT_SEED, E2E_IMPORT_KEEP=1 (keep scratch dirs).
 Scratch: .local/parity/worlds/import-{gen,van2,pump}; result .local/parity/e2e_import/last.json
 """
 import importlib.util
@@ -43,7 +43,7 @@ from client import Bot  # noqa: E402
 import vanilla_world  # noqa: E402
 
 NAME = "e2e_import"
-AREA = "world import: vanilla 26.3 world (structures) loaded by Pumpkin (anvil), block probes, no regeneration on save"
+AREA = "world import: vanilla 26.3 world (structures) loaded by Pepo (anvil), block probes, no regeneration on save"
 
 SEED = int(os.environ.get("E2E_IMPORT_SEED", "12345"))
 SPAWN_CHUNKS = 4                 # force-load chunks -4..4 around the origin
@@ -86,7 +86,7 @@ def vanilla(lab, root, port=None):
 
 
 def set_toml(text, section, key, value):
-    """Replace (or add) `key = value` inside [section] of a pumpkin.toml text."""
+    """Replace (or add) `key = value` inside [section] of a pepo.toml text."""
     lines = text.split("\n")
     start = None
     for i, l in enumerate(lines):
@@ -108,21 +108,21 @@ def set_toml(text, section, key, value):
     return "\n".join(lines)
 
 
-def launch_pumpkin(perf, lab, workdir, edits=(), anvil_chunks=False, world_src=None, seed=SEED, vd=6, sd=4):
-    """Real `pumpkin` binary in `workdir`: first boot writes the config, patch it (+ `edits` = [(section, key, raw toml
+def launch_pepo(perf, lab, workdir, edits=(), anvil_chunks=False, world_src=None, seed=SEED, vd=6, sd=4):
+    """Real `pepo` binary in `workdir`: first boot writes the config, patch it (+ `edits` = [(section, key, raw toml
     value)]), optionally put `world_src` in as `world/`, boot again. Returns a perf.Server-compatible object."""
     d = Path(workdir)
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     s = perf.Server.__new__(perf.Server)
-    s.kind, s.q, s.log, s.dir, s.port = "pumpkin", queue.Queue(), [], d, lab.free_port()
+    s.kind, s.q, s.log, s.dir, s.port = "pepo", queue.Queue(), [], d, lab.free_port()
     perf.ensure_fresh_binary()
-    if not perf.PUMPKIN_BIN.exists():
-        raise SystemExit(f"{perf.PUMPKIN_BIN} missing (build it or set PUMPKIN_BIN)")
-    subprocess.run([str(perf.PUMPKIN_BIN)], cwd=d, input="stop\n", capture_output=True, text=True, timeout=120)
+    if not perf.PEPO_BIN.exists():
+        raise SystemExit(f"{perf.PEPO_BIN} missing (build it or set PEPO_BIN)")
+    subprocess.run([str(perf.PEPO_BIN)], cwd=d, input="stop\n", capture_output=True, text=True, timeout=120)
     shutil.rmtree(d / "world", ignore_errors=True)
     s._patch_config(seed, vd, sd, "survival")
-    path = d / "pumpkin.toml"
+    path = d / "pepo.toml"
     text = path.read_text()
     if anvil_chunks:
         text = set_toml(text, "world.chunk", "type", '"anvil"')
@@ -133,7 +133,7 @@ def launch_pumpkin(perf, lab, workdir, edits=(), anvil_chunks=False, world_src=N
     path.write_text(text)
     if world_src:
         shutil.copytree(world_src, d / "world", ignore=shutil.ignore_patterns("session.lock"))
-    s.p = subprocess.Popen([str(perf.PUMPKIN_BIN)], cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    s.p = subprocess.Popen([str(perf.PEPO_BIN)], cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, text=True, bufsize=1)
     threading.Thread(target=s._pump, daemon=True).start()
     return s
@@ -350,11 +350,11 @@ def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=F
     try:
         got = anvil.read_dimension_chunks(got_dir)
     except Exception as e:  # noqa: BLE001
-        return len(cand), len(cand), [f"cannot read Pumpkin regions {got_dir}: {type(e).__name__}: {e}"]
+        return len(cand), len(cand), [f"cannot read Pepo regions {got_dir}: {type(e).__name__}: {e}"]
     bad = []
     for c in cand:
         if c not in got:
-            bad.append(f"chunk {c}: missing in Pumpkin region files")
+            bad.append(f"chunk {c}: missing in Pepo region files")
             continue
         a, b = blocks_of(anvil, ref[c]), blocks_of(anvil, got[c])
         n = 0
@@ -377,7 +377,7 @@ def compare_regions(anvil, ref_dir, got_dir, cand, growth_ok=False, dynamic_ok=F
                         if len(examples) < 6:      # section y, index = (y*16 + z)*16 + x
                             examples.append(f"({c[0] * 16 + (i & 15)},{y * 16 + (i >> 8)},{c[1] * 16 + ((i >> 4) & 15)}) {sa[i]} / {sb[i]}")
         if n:
-            bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('status')} / pumpkin {got[c].get('status')}); "
+            bad.append(f"chunk {c}: {n} block states differ (Status vanilla {ref[c].get('status')} / pepo {got[c].get('status')}); "
                        f"first (ref / got): " + "; ".join(examples))
     if dynamic_ok:
         bad.append(f"NOTE {tolerated[0]} block states differ by world simulation only (fluid flow, plant growth, grass/dirt): tolerated")
@@ -533,7 +533,7 @@ def ext_session(perf, lab, kind, root, world, rects, bes, ents, types):
         shutil.copytree(world, root / "world", ignore=shutil.ignore_patterns("session.lock"))
         s = vanilla(lab, root)
     else:
-        s = launch_pumpkin(perf, lab, root, anvil_chunks=True, world_src=world)
+        s = launch_pepo(perf, lab, root, anvil_chunks=True, world_src=world)
         s.ready(timeout=240)
     out = {}
     try:
@@ -555,7 +555,7 @@ def ext_session(perf, lab, kind, root, world, rects, bes, ents, types):
         time.sleep(3)
     finally:
         s.stop()
-    out["bad_log"] = [ANSI.sub("", l).strip() for l in s.log if BAD_LOG.search(ANSI.sub("", l))][:20] if kind == "pumpkin" else []
+    out["bad_log"] = [ANSI.sub("", l).strip() for l in s.log if BAD_LOG.search(ANSI.sub("", l))][:20] if kind == "pepo" else []
     return out
 
 
@@ -570,17 +570,17 @@ def run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show):
         print("[e2e_import] (d) MISMATCH: too few block entities / entities in the sampled area to be evidence (scenario flaw)")
         return 1, 1, report
     res = {}
-    for kind in ("vanilla", "pumpkin"):
+    for kind in ("vanilla", "pepo"):
         t0 = time.time()
         try:
             res[kind] = ext_session(perf, lab, kind, wroot / f"import-ext-{kind}", world, rects, bes, ents, types)
         except Exception as e:  # noqa: BLE001
             res[kind] = {"_failure": f"{type(e).__name__}: {str(e)[:300]}"}
         print(f"[e2e_import] ext {kind} done in {time.time() - t0:.0f}s", flush=True)
-    v, p = res["vanilla"], res["pumpkin"]
+    v, p = res["vanilla"], res["pepo"]
     report["ext"] = {k: {kk: vv for kk, vv in r.items()} for k, r in res.items()}
     if "_failure" in v or "_failure" in p:
-        print(f"[e2e_import] (d) FAILURE vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+        print(f"[e2e_import] (d) FAILURE vanilla={v.get('_failure')} pepo={p.get('_failure')}")
         return 1, 1, report
     rows = []
     same = diff = 0
@@ -591,11 +591,11 @@ def run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show):
         else:
             diff += 1
             mism += 1
-            rows.append(f"DIFF {k}\n      vanilla: {v['before'][k][:300]}\n      pumpkin: {str(p['before'].get(k))[:300]}")
+            rows.append(f"DIFF {k}\n      vanilla: {v['before'][k][:300]}\n      pepo: {str(p['before'].get(k))[:300]}")
     print(f"[e2e_import] (d) block entities / entities / entity counts read back on both servers: {same} same, {diff} DIFF")
     for r in rows[:show]:
         print(f"    {r}")
-    for flag, who, r in (("forceload", "vanilla", v), ("forceload", "pumpkin", p), ("sprint_done", "vanilla", v), ("sprint_done", "pumpkin", p)):
+    for flag, who, r in (("forceload", "vanilla", v), ("forceload", "pepo", p), ("sprint_done", "vanilla", v), ("sprint_done", "pepo", p)):
         cases += 1
         if not r.get(flag):
             mism += 1
@@ -603,14 +603,14 @@ def run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show):
     cases += 1
     if p["bad_log"]:
         mism += 1
-        print(f"[e2e_import] (e) MISMATCH: {len(p['bad_log'])} ERROR/panic lines in Pumpkin during the simulation: {p['bad_log'][:3]}")
+        print(f"[e2e_import] (e) MISMATCH: {len(p['bad_log'])} ERROR/panic lines in Pepo during the simulation: {p['bad_log'][:3]}")
     # clocks: the simulated time passes equally (a few ticks of start-up jitter)
     for key in ("daytime", "gametime"):
         cases += 1
         dv = None if v.get(key + "1") is None else v[key + "1"] - v[key + "0"]
         dp = None if p.get(key + "1") is None else p[key + "1"] - p[key + "0"]
         ok = dv is not None and dp is not None and abs(dv - dp) <= 40
-        print(f"[e2e_import] (e) {key} advance: vanilla {dv} pumpkin {dp}: {'ok' if ok else 'MISMATCH'}")
+        print(f"[e2e_import] (e) {key} advance: vanilla {dv} pepo {dp}: {'ok' if ok else 'MISMATCH'}")
         mism += 0 if ok else 1
     same = diff = 0
     rows = []
@@ -627,20 +627,20 @@ def run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show):
         else:
             diff += 1
             mism += 1
-            rows.append(f"DIFF {k}\n      vanilla: {a[:300]}\n      pumpkin: {str(b)[:300]}")
+            rows.append(f"DIFF {k}\n      vanilla: {a[:300]}\n      pepo: {str(b)[:300]}")
     print(f"[e2e_import] (e) after {SIM_TICKS} ticks: stable block entities and entity counts (+-10%): {same} same, {diff} DIFF")
     for r in rows[:show]:
         print(f"    {r}")
-    n, bad, detail = compare_regions(anvil, region_dir(wroot / "import-ext-vanilla" / "world"), region_dir(wroot / "import-ext-pumpkin" / "world"),
+    n, bad, detail = compare_regions(anvil, region_dir(wroot / "import-ext-vanilla" / "world"), region_dir(wroot / "import-ext-pepo" / "world"),
                                      cand, dynamic_ok=True, extra=_is_sim_diff)
     cases += n
     mism += bad
-    print(f"[e2e_import] (e) region files after {SIM_TICKS} simulated ticks, Pumpkin vs vanilla: {n} chunks, {bad} differ beyond simulation noise")
+    print(f"[e2e_import] (e) region files after {SIM_TICKS} simulated ticks, Pepo vs vanilla: {n} chunks, {bad} differ beyond simulation noise")
     for d in detail[:show]:
         print(f"    {d[:700]}")
     report["sim_region_diffs"] = detail
     if not os.environ.get("E2E_IMPORT_KEEP"):
-        for kind in ("vanilla", "pumpkin"):
+        for kind in ("vanilla", "pepo"):
             shutil.rmtree(wroot / f"import-ext-{kind}", ignore_errors=True)
     return cases, mism, report
 
@@ -648,7 +648,7 @@ def run_extended(perf, lab, anvil, world, rects, chunks, cand, wroot, show):
 # ------------------------------------------------------------------------------------------------ harness entry
 def run(lab, fresh=False, show=8):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN") or str(lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN") or str(lab.ROOT / "target" / "parity" / "pepo"))
     anvil = _anvil()
     try:
         anvil.set_defaults(lab.run_oracle("BlockDefaults", lab.LOCAL / "empty.txt").splitlines())
@@ -687,13 +687,13 @@ def run(lab, fresh=False, show=8):
     finally:
         vs.stop()
 
-    # ---- Pumpkin on a copy
+    # ---- Pepo on a copy
     pump_dir = wroot / "import-pump"
-    ps = launch_pumpkin(perf, lab, pump_dir, anvil_chunks=True, world_src=world)
+    ps = launch_pepo(perf, lab, pump_dir, anvil_chunks=True, world_src=world)
     p_ans, bot_info, errors = [], {}, []
     try:
         ps.ready(timeout=240)
-        report["pumpkin_forceload"] = forceload(ps, rects, 240)
+        report["pepo_forceload"] = forceload(ps, rects, 240)
         p_ans = [probe(ps, x, y, z, st) for _, x, y, z, st in samples]
         try:
             b = Bot("ImportBot").connect("127.0.0.1", ps.port, timeout=90)
@@ -711,14 +711,14 @@ def run(lab, fresh=False, show=8):
         ps.stop()
     bad_lines = [ANSI.sub("", l).strip() for l in ps.log if BAD_LOG.search(ANSI.sub("", l))]
     report["bot"] = bot_info
-    report["pumpkin_bad_log_lines"] = bad_lines[:40]
+    report["pepo_bad_log_lines"] = bad_lines[:40]
 
     # ---- (a) load
     cases += 1
     a_ok = bot_info.get("joined") and bot_info.get("chunk_packets", 0) >= 9 and not bad_lines
-    print(f"[e2e_import] (a) load: bot {bot_info}; {len(bad_lines)} ERROR/panic log lines in Pumpkin: {'ok' if a_ok else 'MISMATCH'}")
+    print(f"[e2e_import] (a) load: bot {bot_info}; {len(bad_lines)} ERROR/panic log lines in Pepo: {'ok' if a_ok else 'MISMATCH'}")
     for l in bad_lines[:show]:
-        print(f"    pumpkin log: {l[:240]}")
+        print(f"    pepo log: {l[:240]}")
     mism += 0 if a_ok else 1
 
     # ---- (b) probes
@@ -735,7 +735,7 @@ def run(lab, fresh=False, show=8):
         else:
             diff += 1
             mism += 1
-            rows.append(f"DIFF {kind} {x} {y} {z} {st}: vanilla {va} pumpkin {pa}")
+            rows.append(f"DIFF {kind} {x} {y} {z} {st}: vanilla {va} pepo {pa}")
     print(f"[e2e_import] (b) block probes: {len(samples)} (surface {N_SURFACE}, deep {N_DEEP}, control {N_CONTROL}): "
           f"{same} same, {diff} DIFF, {incon} inconclusive")
     for r in rows[:show]:
@@ -746,7 +746,7 @@ def run(lab, fresh=False, show=8):
     n, bad, detail = compare_regions(anvil, ref_region, region_dir(pump_dir / "world"), cand, dynamic_ok=True)
     cases += n
     mism += bad
-    print(f"[e2e_import] (c) Pumpkin region files after save vs vanilla: {n} chunks, {bad} changed/missing")
+    print(f"[e2e_import] (c) Pepo region files after save vs vanilla: {n} chunks, {bad} changed/missing")
     for d in detail[:show]:
         print(f"    {d[:260]}")
     report["region_diffs"] = detail

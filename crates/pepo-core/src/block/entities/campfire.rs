@@ -1,0 +1,336 @@
+use super::BlockEntity;
+use crate::world::World;
+use pepo_data::Block;
+use pepo_data::block_properties::CampfireLikeProperties;
+use pepo_data::item_stack::ItemStack;
+use pepo_data::recipes::CookingRecipeKind;
+use pepo_inventory::crafting::cooking::find_cooking_recipe;
+use pepo_nbt::compound::NbtCompound;
+use pepo_nbt::tag::NbtTag;
+use pepo_util::math::position::BlockPos;
+use pepo_world::chunk::io::Dirtiable;
+use std::sync::{Arc, Mutex};
+
+pub struct CampfireBlockEntity {
+    pub position: BlockPos,
+    pub items: [Arc<Mutex<ItemStack>>; Self::SLOT_COUNT],
+    pub cooking_times: [Mutex<i32>; Self::SLOT_COUNT],
+    pub cooking_total_times: [Mutex<i32>; Self::SLOT_COUNT],
+}
+
+impl BlockEntity for CampfireBlockEntity {
+    fn resource_location(&self) -> &'static str {
+        Self::ID
+    }
+
+    fn get_position(&self) -> BlockPos {
+        self.position
+    }
+
+    fn from_nbt(nbt: &NbtCompound, position: BlockPos) -> Self
+    where
+        Self: Sized,
+    {
+        let mut entity = Self::new(position);
+
+        if let Some(list) = nbt.get_list("Items") {
+            for tag in list {
+                if let Some(compound) = tag.extract_compound() {
+                    let slot = compound.get_byte("Slot").unwrap_or(0) as usize;
+                    if slot < Self::SLOT_COUNT
+                        && let Some(stack) = ItemStack::read_item_stack(compound)
+                    {
+                        entity.items[slot] = Arc::new(Mutex::new(stack));
+                    }
+                }
+            }
+        }
+
+        if let Some(arr) = nbt.get_int_array("CookingTimes") {
+            for (slot, &value) in arr.iter().enumerate().take(Self::SLOT_COUNT) {
+                entity.cooking_times[slot] = Mutex::new(value);
+            }
+        }
+        if let Some(arr) = nbt.get_int_array("CookingTotalTimes") {
+            for (slot, &value) in arr.iter().enumerate().take(Self::SLOT_COUNT) {
+                entity.cooking_total_times[slot] = Mutex::new(value);
+            }
+        }
+
+        entity
+    }
+
+    fn write_nbt(&self, nbt: &mut NbtCompound) {
+        self.write_cooking_nbt(nbt);
+    }
+
+    fn bedrock_block_actor_data(&self, _state_id: pepo_data::BlockStateId) -> Option<NbtCompound> {
+        let items: [ItemStack; Self::SLOT_COUNT] = std::array::from_fn(|i| {
+            self.items[i]
+                .lock()
+                .map_or_else(|_| ItemStack::EMPTY.clone(), |g| g.clone())
+        });
+        Some(build_campfire_actor(self.position, &items))
+    }
+
+    fn tick(&self, world: &Arc<World>) {
+        let block = world.get_block(&self.position);
+        if block != &Block::CAMPFIRE && block != &Block::SOUL_CAMPFIRE {
+            return;
+        }
+
+        let state_id = world.get_block_state(&self.position).id;
+        let properties = CampfireLikeProperties::from_state_id(state_id);
+
+        if !properties.lit {
+            if self.cool_down() {
+                self.mark_chunk_dirty(world);
+            }
+            return;
+        }
+
+        // Vanilla `CampfireBlockEntity.cookTick`: every non-empty slot advances by one tick; at `progress >= cookingTime`
+        // the recipe result (or, with no recipe, the item itself) is dropped and the slot emptied. Progress and total time
+        // are NOT reset (the arrays keep their values until the next `placeFood`).
+        let mut changed = false;
+        let mut completed = false;
+
+        for slot in 0..Self::SLOT_COUNT {
+            let stack = self.items[slot]
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            if stack.is_empty() {
+                continue;
+            }
+
+            let total = *self.cooking_total_times[slot]
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let finished = {
+                let mut progress = self.cooking_times[slot]
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                *progress += 1;
+                changed = true;
+                *progress >= total
+            };
+
+            if !finished {
+                continue;
+            }
+
+            let mut result = find_cooking_recipe(stack.item, CookingRecipeKind::CampfireCooking)
+                .and_then(crate::block::entities::furnace_like_block_entity::cooking_recipe_output)
+                .unwrap_or_else(|| stack.clone());
+
+            if let Some(server) = world.server.upgrade() {
+                let mut event = crate::plugin::api::events::block::block_cook::BlockCookEvent::new(
+                    self.position,
+                    world.clone(),
+                    stack,
+                    result.clone(),
+                );
+                server.plugin_manager.fire_blocking(&server, &mut event);
+                if event.cancelled {
+                    continue;
+                }
+                result = event.result;
+            }
+            world.scatter_stack(
+                f64::from(self.position.0.x),
+                f64::from(self.position.0.y),
+                f64::from(self.position.0.z),
+                result,
+            );
+
+            *self.items[slot]
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = ItemStack::EMPTY.clone();
+            completed = true;
+            // vanilla `cookTick`: `BLOCK_CHANGE` for every finished slot
+            world.emit_game_event(
+                pepo_data::game_event::GameEvent::BlockChange.name(),
+                self.position.to_centered_f64(),
+            );
+        }
+
+        if completed {
+            if let Some(block_entity) = world.get_block_entity(&self.position) {
+                world.update_block_entity(&block_entity);
+            }
+        } else if changed {
+            self.mark_chunk_dirty(world);
+        }
+    }
+
+    fn chunk_data_nbt(&self) -> Option<NbtCompound> {
+        // vanilla `CampfireBlockEntity.getUpdateTag`: only the items (`saveWithoutMetadata` keeps the cooking
+        // times out of the network tag)
+        let mut nbt = NbtCompound::new();
+        self.write_cooking_nbt(&mut nbt);
+        nbt.child_tags.remove("CookingTimes");
+        nbt.child_tags.remove("CookingTotalTimes");
+        Some(nbt)
+    }
+
+    fn on_block_replaced(self: Arc<Self>, world: &Arc<World>, _position: &BlockPos) {
+        for item in &self.items {
+            let stack = std::mem::replace(
+                &mut *item
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+                ItemStack::EMPTY.clone(),
+            );
+            if !stack.is_empty() {
+                world.scatter_stack(
+                    f64::from(self.position.0.x),
+                    f64::from(self.position.0.y),
+                    f64::from(self.position.0.z),
+                    stack,
+                );
+            }
+        }
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl CampfireBlockEntity {
+    pub const ID: &'static str = "minecraft:campfire";
+    pub const SLOT_COUNT: usize = 4;
+
+    #[must_use]
+    pub fn new(position: BlockPos) -> Self {
+        Self {
+            position,
+            items: std::array::from_fn(|_| Arc::new(Mutex::new(ItemStack::EMPTY.clone()))),
+            cooking_times: std::array::from_fn(|_| Mutex::new(0)),
+            cooking_total_times: std::array::from_fn(|_| Mutex::new(0)),
+        }
+    }
+
+    fn write_cooking_nbt(&self, nbt: &mut NbtCompound) {
+        let mut items = Vec::new();
+        for (slot, item) in self.items.iter().enumerate() {
+            let stack = item
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !stack.is_empty() {
+                let mut item_nbt = NbtCompound::new();
+                item_nbt.put_byte("Slot", slot as i8);
+                stack.write_item_stack(&mut item_nbt);
+                items.push(NbtTag::Compound(item_nbt));
+            }
+        }
+        nbt.put_list("Items", items);
+
+        let cooking_times = self
+            .cooking_times
+            .iter()
+            .map(|time| {
+                *time
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+            })
+            .collect();
+        nbt.put("CookingTimes", NbtTag::IntArray(cooking_times));
+
+        let cooking_total_times = self
+            .cooking_total_times
+            .iter()
+            .map(|time| {
+                *time
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+            })
+            .collect();
+        nbt.put("CookingTotalTimes", NbtTag::IntArray(cooking_total_times));
+    }
+
+    /// Vanilla `cooldownTick`: progress of an unlit campfire falls by 2 per tick, clamped to `[0, cookingTime]`.
+    fn cool_down(&self) -> bool {
+        let mut changed = false;
+        for (progress, total) in self.cooking_times.iter().zip(&self.cooking_total_times) {
+            let mut progress = progress
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if *progress > 0 {
+                let total = *total
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                *progress = (*progress - 2).clamp(0, total.max(0));
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    fn mark_chunk_dirty(&self, world: &Arc<World>) {
+        let chunk_position = self.position.chunk_position();
+        let _ = world.level.read_chunk_sync(&chunk_position, |chunk| {
+            chunk.mark_dirty(true);
+        });
+    }
+}
+
+/// Builds the Bedrock block-actor NBT for campfires.
+#[must_use]
+pub fn build_campfire_actor(position: BlockPos, items: &[ItemStack; 4]) -> NbtCompound {
+    let mut builder = super::bedrock::BedrockBlockActorBuilder::new("Campfire", position);
+    for (i, item) in items.iter().enumerate() {
+        if !item.is_empty() {
+            let mut item_comp = NbtCompound::new();
+            item_comp.put_string(
+                "Name",
+                super::bedrock::bedrock_item_name(item.item.registry_key),
+            );
+            item_comp.put_byte("Count", item.item_count as i8);
+            item_comp.put_short("Damage", 0);
+            item_comp.put_byte("Slot", i as i8);
+            let key = match i {
+                0 => "Item1",
+                1 => "Item2",
+                2 => "Item3",
+                _ => "Item4",
+            };
+            builder = builder.put_compound(key, item_comp);
+        }
+    }
+    builder.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pepo_data::item::Item;
+
+    #[test]
+    fn campfire_actor_builder() {
+        let pos = BlockPos::new(5, 65, 5);
+        let beef = ItemStack::new(1, &Item::BEEF);
+        let pork = ItemStack::new(1, &Item::PORKCHOP);
+        let items = [
+            beef,
+            ItemStack::EMPTY.clone(),
+            pork,
+            ItemStack::EMPTY.clone(),
+        ];
+        let nbt = build_campfire_actor(pos, &items);
+
+        assert_eq!(nbt.get_string("id"), Some("Campfire"));
+        let item1 = nbt.get_compound("Item1").expect("Item1 missing");
+        assert_eq!(item1.get_string("Name"), Some("minecraft:beef"));
+        assert_eq!(item1.get_byte("Count"), Some(1));
+        assert_eq!(item1.get_byte("Slot"), Some(0));
+
+        assert!(nbt.get_compound("Item2").is_none());
+
+        let item3 = nbt.get_compound("Item3").expect("Item3 missing");
+        assert_eq!(item3.get_string("Name"), Some("minecraft:porkchop"));
+        assert_eq!(item3.get_byte("Count"), Some(1));
+        assert_eq!(item3.get_byte("Slot"), Some(2));
+    }
+}

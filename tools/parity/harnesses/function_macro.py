@@ -1,4 +1,4 @@
-"""Macro argument substitution: vanilla StringTemplate/MacroFunction vs Pumpkin's runtime expander."""
+"""Macro argument substitution: vanilla StringTemplate/MacroFunction vs Pepo's runtime expander."""
 import sys
 from pathlib import Path
 

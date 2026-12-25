@@ -1,8 +1,8 @@
 """Serverbound packet layouts: vanilla generates valid encodings (decode of pseudo-random small bytes with the real
-StreamCodecs, kept when the re-encoding is canonical); Pumpkin's ServerPacket::read must accept each one and consume
+StreamCodecs, kept when the re-encoding is canonical); Pepo's ServerPacket::read must accept each one and consume
 exactly all payload bytes."""
 NAME = "protocol_serverbound"
-AREA = "serverbound packet field layouts (pumpkin-protocol java/server)"
+AREA = "serverbound packet field layouts (pepo-protocol java/server)"
 
 
 def run(lab, fresh, show):

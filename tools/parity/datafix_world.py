@@ -3,7 +3,7 @@
 
 A real vanilla server of an older version (jar in ~/.cache/pumpkin-mc/old/<version>.jar) builds a world with chests,
 signs, spawners, renamed blocks, entities, game rules, scoreboard and world border. A copy of it is then opened by
-vanilla 26.4 and another by Pumpkin, and the answers of both to the same `data get` / query commands are compared.
+vanilla 26.4 and another by Pepo, and the answers of both to the same `data get` / query commands are compared.
 
     python3 tools/parity/datafix_world.py 1.20.1 [--keep]
 """
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nbt  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
-CACHE = Path(os.environ.get("PUMPKIN_MC_CACHE", Path.home() / ".cache/pumpkin-mc"))
+CACHE = Path(os.environ.get("PEPO_MC_CACHE", Path.home() / ".cache/pumpkin-mc"))
 WORK = REPO / ".local/datafix_world"
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 CURRENT_JAR = CACHE / "versions/26.4.1/server.jar"
@@ -100,9 +100,9 @@ def vanilla(root, jar, flat=True):
     return Server(root, ["choom", "-n", "800", "--", "java", "-Xmx2g", "-jar", str(jar), "nogui"], "Done (")
 
 
-def pumpkin(root, extra=""):
-    binary = Path(os.environ.get("PUMPKIN_BIN", REPO / "target/debug/pumpkin"))
-    (root / "pumpkin.toml").write_text(
+def pepo(root, extra=""):
+    binary = Path(os.environ.get("PEPO_BIN", REPO / "target/debug/pepo"))
+    (root / "pepo.toml").write_text(
         "[telemetry]\nenabled = false\n"
         f'[networking.java]\naddress = "127.0.0.1:{free_port()}"\nonline_mode = false\nencryption = false\n'
         "[networking.bedrock]\nenabled = false\n" + extra)
@@ -221,7 +221,7 @@ def upgraded(root, side, version):
     shutil.rmtree(root, ignore_errors=True)
     root.mkdir(parents=True)
     shutil.copytree(WORK / version / "old/world", root / "world")
-    server = vanilla(root, CURRENT_JAR) if side == "vanilla" else pumpkin(root)
+    server = vanilla(root, CURRENT_JAR) if side == "vanilla" else pepo(root)
     try:
         time.sleep(8)  # the forced chunks and their entities load
         answers = {c: normalise(server.ask(c)) for c in check_commands(version)}
@@ -249,17 +249,17 @@ def main():
             server.stop()
             (base / "build.log").write_text("\n".join(server.log))
     a = upgraded(base / "vanilla", "vanilla", version)
-    b = upgraded(base / "pumpkin", "pumpkin", version)
+    b = upgraded(base / "pepo", "pepo", version)
     bad = 0
     for command in a:
         if a[command] != b[command]:
             bad += 1
             x, y = str(a[command]), str(b[command])
             at = max(next((i for i, (c, d) in enumerate(zip(x, y)) if c != d), min(len(x), len(y))) - 150, 0)
-            print(f"DIFF {command}\n  vanilla {x[at:at + 700]}\n  pumpkin {y[at:at + 700]}")
+            print(f"DIFF {command}\n  vanilla {x[at:at + 700]}\n  pepo {y[at:at + 700]}")
     print(f"datafix_world {version}: {len(a)} checks, {bad} differences")
     if "--keep" not in sys.argv:
-        for side in ("vanilla", "pumpkin"):
+        for side in ("vanilla", "pepo"):
             shutil.rmtree(base / side, ignore_errors=True)
     return 1 if bad else 0
 

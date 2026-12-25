@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 NAME = "mending"
-AREA = "pumpkin-core EnchantmentHelper::repair_player_items (Mending xp repair)"
+AREA = "pepo-core EnchantmentHelper::repair_player_items (Mending xp repair)"
 ORACLE = "MendingOracle"
 PROBE = "mending"
 

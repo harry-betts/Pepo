@@ -1,4 +1,4 @@
-"""Live L3 traces, game family 2 (vanilla 26.3 server vs Pumpkin, bot): GAME-13 dialog click-action handling.
+"""Live L3 traces, game family 2 (vanilla 26.3 server vs Pepo, bot): GAME-13 dialog click-action handling.
 
 The bot answers a dialog the way the vanilla client does: `custom_click_action` packets (identifier + optional network NBT) for
 `dynamic/custom` buttons, and `chat_command` for `run_command` buttons. Vanilla only logs a custom click action (no player-visible
@@ -75,7 +75,7 @@ def game13_click_actions(S):
     for i, (name, data) in enumerate(sends):
         S.at(5 + i, lambda T, n=name, d=data: T.bot(bot).send(n, d))
     S.watch(bot, None, events=("system_chat", "show_dialog", "clear_dialog"),
-            event_known=("chat.type.admin", "D113: Pumpkin always relays console feedback (the `/op` of the bot and every other console command of the scenario) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
+            event_known=("chat.type.admin", "D113: Pepo always relays console feedback (the `/op` of the bot and every other console command of the scenario) to operators; the vanilla server runs with broadcast-console-to-ops=false"))
     S.ticks_override = 5 + len(sends) + 4
 
 

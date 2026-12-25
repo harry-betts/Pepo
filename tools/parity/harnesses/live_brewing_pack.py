@@ -1,5 +1,5 @@
 """ITEM-10 / EFFX-08 data pack brewing: a data pack recipe with the id of a built-in brewing recipe replaces it, and a
-`minecraft:brewing_fuel` component with its own `uses` / `speed_multiplier` drives the stand. Vanilla 26.4 vs Pumpkin.
+`minecraft:brewing_fuel` component with its own `uses` / `speed_multiplier` drives the stand. Vanilla 26.4 vs Pepo.
 
 The pack `l1_brew` replaces `minecraft:brewing/potion_water_nether_wart` (water bottle + nether wart gives a `thick`
 potion instead of an `awkward` one); the splash / lingering variants stay built in. Three stands are set up with

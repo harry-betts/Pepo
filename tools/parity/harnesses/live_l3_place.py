@@ -1,4 +1,4 @@
-"""Live L3 traces for `/place structure`, `/place jigsaw` and `/place template` success paths (CMD-01, CMD-09; vanilla 26.3 server vs Pumpkin).
+"""Live L3 traces for `/place structure`, `/place jigsaw` and `/place template` success paths (CMD-01, CMD-09; vanilla 26.3 server vs Pepo).
 
 Each placement is made at a force-loaded spot 96 blocks from the arena (natural terrain, identical on both servers: terrain noise is
 compared exactly elsewhere); the command's stored result and the number of blocks of the placed structure are read back with
@@ -103,7 +103,7 @@ def cmd01_place_structure_ruined_portal(S):
     _place(S, "rpt", "place structure minecraft:ruined_portal {x} 70 {z}", ["obsidian", "crying_obsidian", "netherrack", "magma_block", "chest", "stone_bricks", "cobblestone", "gold_block"], -160, 160,
            # D120: the portal variant, rotation, mossiness, overgrowth and the spot come from the unseeded `level.getRandom()` of
            # PlaceCommand: exact for the fixed part (obsidian, chest), an envelope for the random decorations (netherrack:
-           # vanilla alone gave 529 and 699 in two runs, Pumpkin 673 and 689)
+           # vanilla alone gave 529 and 699 in two runs, Pepo 673 and 689)
            tol={"netherrack": 220, "magma_block": 120, "stone_bricks": 8, "cobblestone": 40, "gold_block": 4, "crying_obsidian": 6})
 
 

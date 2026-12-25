@@ -1,4 +1,4 @@
-"""Live L3 block traces 3 (vanilla 26.3 server vs Pumpkin, bots): the parts of the BLKS rows that `live_l3_blks_more` and
+"""Live L3 block traces 3 (vanilla 26.3 server vs Pepo, bots): the parts of the BLKS rows that `live_l3_blks_more` and
 `l2_effx_blks_itms` did not cover (dispensers on hives, cakes, brewing stands, banners, skulls, flower pots, item frames and
 paintings, amethyst, plants, block entity blocks, heads and eggs, break/place side effects). Scenario DSL as
 `live_l3_blks_more.py` (`tools/parity/live_lib.py`); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`, `LIVE_DUMP=<file>`."""
@@ -17,7 +17,7 @@ NAME = "live_l3_blks3"
 AREA = "L3 block traces 3: dispensers, cakes, brewing, banners, skulls, pots, frames, amethyst, plants, block entities (live, bot)"
 
 RULES, EV, EV_IGN, D1 = M.RULES, M.EV, M.EV_IGN, M.D1
-D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pumpkin's chunk "
+D46 = ("D46: block-break level events (2001) of neighbouring scenarios: vanilla sends them to players within 64 blocks, Pepo's chunk "
        "broadcast reaches the whole view distance (performance/view distance deviation)")
 # block-break (2001) and composter (1500) level events of the natural terrain far below the arena: vanilla sends them to players within 64 blocks only (D46)
 EVK = [('"event": 2001', D46), ('"event": 1500', D46)]
@@ -671,7 +671,7 @@ def blks08_wax_and_scrape(S):
     floor(S)
     bot = S.bot("Qa", 0.5, 0, 0.5, yaw=0)
     # the second setup pass writes the door halves over the door of the first pass, which pops one door item on both servers;
-    # it lands at a random offset and the bot standing 2.5 blocks from the door picked it up in one Pumpkin run
+    # it lands at a random offset and the bot standing 2.5 blocks from the door picked it up in one Pepo run
     cmd_at(S, 2, "kill @e[type=item,distance=..60]")
     give(S, bot, "hotbar.0", "honeycomb 64")
     give(S, bot, "hotbar.1", "iron_axe")
@@ -813,7 +813,7 @@ def blks10_break_ice_snow(S):
         S.at(t + 12, lambda T, X=X, Y=Y, Z=Z: T.bot(bot).dig(X, Y, Z, 2, 2))
         t += 14
         # The drop scatters at random and can slide off the pillar to the floor more than 2 blocks away (a vanilla packed ice
-        # drop did; counted 0 against Pumpkin's 1 with the former radius of 2): every cell counts within 6 blocks and the
+        # drop did; counted 0 against Pepo's 1 with the former radius of 2): every cell counts within 6 blocks and the
         # counted drops are removed, so the next cell (3 blocks on) starts without them.
         pr = []
         for item in (block.split("[")[0], "snowball"):
@@ -1028,7 +1028,7 @@ PROJ_TYPES = ("arrow", "spectral_arrow", "egg", "snowball", "splash_potion", "li
 DISPENSE_EVK = [('"event": 2002', PROJ_KNOWN), ('"event": 1053', PROJ_KNOWN), ("entity.arrow.hit", PROJ_KNOWN),
                 ("entity.axolotl.idle_water", "D1: ambient sound is a random draw"),
                 # the dispensed axolotl's random swimming takes it out of and back into its shallow water: the entry splash / swim
-                # sounds land on random ticks on both servers (vanilla: a splash at tick 345 of one run, Pumpkin: at tick 20)
+                # sounds land on random ticks on both servers (vanilla: a splash at tick 345 of one run, Pepo: at tick 20)
                 ("entity.axolotl.splash", "D1: the dispensed axolotl's random swim path decides when it re-enters the water"),
                 ("entity.axolotl.swim", "D1: the dispensed axolotl's random swim path decides when it re-enters the water")]
 
@@ -1798,9 +1798,9 @@ def blks07_shelves(S):
             block_number(S, 58, x, 0, 4, "Items[{Slot:%db}].count" % k)
     cmd_at(S, 60, "setblock ~2 ~ ~5 air")        # unpower the middle one: the chain splits
     # part C: three shelves powered by one command, then the middle one broken
-    for x in (8, 9, 10):        # `/fill` does not update the neighbours of its blocks on Pumpkin (reported), so single setblocks
+    for x in (8, 9, 10):        # `/fill` does not update the neighbours of its blocks on Pepo (reported), so single setblocks
         cmd_at(S, 64, f"setblock ~{x} ~ ~5 redstone_block")
-    # `destroy`: a plain `setblock ... air` (flag 2) does not run `on_state_replaced` on Pumpkin (reported)
+    # `destroy`: a plain `setblock ... air` (flag 2) does not run `on_state_replaced` on Pepo (reported)
     cmd_at(S, 72, "setblock ~9 ~ ~4 air destroy")
     for x in (8, 9, 10):
         cmd_at(S, 80, f"setblock ~{x} ~ ~5 air")
@@ -1890,7 +1890,7 @@ def blks15_block_change_vibrations(S):
         tp_to(S, "Bv", b - 3, bx + 0.5, bz + 0.5)
         X = bx + 2
         if k == 0:       # campfire
-            # The preloaded slot is written at tick 1, not in the setup: Pumpkin's joins are driven by ticks (vanilla joins
+            # The preloaded slot is written at tick 1, not in the setup: Pepo's joins are driven by ticks (vanilla joins
             # under freeze), so a campfire loaded in the setup cooked through the joins of the bots before this one, dropped
             # the potato and woke the sensor before tick 0 (and `kill @e[type=item]` at tick 2 woke it again: ENTITY_DIE).
             S.block(X, 0, bz, "campfire[lit=true]")

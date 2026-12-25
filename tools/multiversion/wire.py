@@ -25,7 +25,7 @@ def classpath(version):
         subprocess.run(["unzip", "-o", "-q", str(jar), "META-INF/versions/*", "META-INF/libraries/*"], cwd=d, check=True)
     jars = sorted((d / "META-INF").rglob("*.jar"))
     # 1.21.x jars are obfuscated: remap.py writes a Mojang-named copy of the inner server jar next to the jar cache.
-    mojang = Path(os.environ.get("PUMPKIN_MV_BASE", Path.home() / ".cache" / "pumpkin-mv")) / version / "server-mojang.jar"
+    mojang = Path(os.environ.get("PEPO_MV_BASE", Path.home() / ".cache" / "pumpkin-mv")) / version / "server-mojang.jar"
     if mojang.exists():
         jars = [mojang] + [j for j in jars if "META-INF/versions/" not in str(j)]
     return ":".join(str(p) for p in jars)

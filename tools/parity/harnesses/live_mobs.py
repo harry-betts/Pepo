@@ -1,8 +1,8 @@
 """Mob behaviour smoke scenarios (Pass A, level L1): one live scenario per MOB sub-row, run on a real vanilla 26.3
-server and on Pumpkin with `tools/parity/live_lib.py` (see METHODS.md "Writing a live scenario"). Each scenario
+server and on Pepo with `tools/parity/live_lib.py` (see METHODS.md "Writing a live scenario"). Each scenario
 compares the headline outcome a player would notice (the zombie hits, the skeleton's arrow lands, the creeper
 explodes, the slime splits, ...), usually with `mode="changed"` (did the value change over the run), `seq` (the
-sequence of distinct values) or tolerances, because mob AI draws from Entity.random, which Pumpkin does not
+sequence of distinct values) or tolerances, because mob AI draws from Entity.random, which Pepo does not
 reproduce. Exact traces are Pass B work. `LIVE_ONLY=<name,...>` selects scenarios (prefix `mob01` etc.).
 
 Rows: the scenario name starts with the catalog sub-row it covers (mob01a_..)."""
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_lib as L  # noqa: E402
 
 NAME = "live_mobs"
-AREA = "mob behaviour smoke scenarios (MOB sub-rows, L1): live vanilla server vs Pumpkin with a bot"
+AREA = "mob behaviour smoke scenarios (MOB sub-rows, L1): live vanilla server vs Pepo with a bot"
 
 P = "PersistenceRequired:1b"
 NIGHT = 18000

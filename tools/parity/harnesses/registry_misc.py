@@ -20,7 +20,7 @@ def run(lab, fresh, show):
         if v != p:
             bad += 1
             if bad <= show * 4:
-                print(f"  {kind} {k} {field}: vanilla={v!r} pumpkin={p!r}")
+                print(f"  {kind} {k} {field}: vanilla={v!r} pepo={p!r}")
 
     for line in lab.run_oracle("MiscRegistriesOracle", dummy, cache=not fresh).splitlines():
         f = line.split("|")

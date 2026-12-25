@@ -1,4 +1,4 @@
-"""Live L1 extra headline scenarios (vanilla vs Pumpkin, bot): furnace XP orbs with a fractional recipe XP (ITEM-09g),
+"""Live L1 extra headline scenarios (vanilla vs Pepo, bot): furnace XP orbs with a fractional recipe XP (ITEM-09g),
 recipe book place_recipe into a crafting grid (ITEM-18), waypoint track packets for two bots (NET-09). Same scenario DSL
 as live_items.py (`tools/parity/live_lib.py`, METHODS.md "Writing a live scenario"); `LIVE_ONLY=<name,...>`, `LIVE_TICKS=n`.
 Not written: ITMS-11f (durability advancement): there is no way to grant or define an advancement from a scenario
@@ -42,7 +42,7 @@ def floor(S, x0=-8, z0=-8, x1=8, z1=8):
 def item09g_furnace_xp_orbs(S):
     """ITEM-09g: a furnace holding 5 iron ingots in the output slot and `RecipesUsed` = 5 uses of the raw iron smelting
     recipe (0.7 xp each = 3.5): the bot shift-clicks the output out, which awards floor(3.5) plus a 50% chance of one more
-    point (vanilla `ExperienceOrb`/`AbstractFurnaceBlockEntity.createExperience`: random draw not reproduced by Pumpkin), so
+    point (vanilla `ExperienceOrb`/`AbstractFurnaceBlockEntity.createExperience`: random draw not reproduced by Pepo), so
     the bot's final xp is compared with tolerance 1 point (`XpTotal`, client `xp`). The inventory (5 ingots) is exact."""
     S.rules(**RULES)
     floor(S)

@@ -7,10 +7,10 @@ Starts the official server (offline, temporary world under .local/), connects a 
 `select_known_packs` with no packs, and records every `registry_data` packet of the configuration phase: per registry, the
 entries in order with their network NBT (the bytes vanilla's RegistrySynchronization writes). Writes
 assets/multiversion/<version>.registry_data.json.gz: [["registry id", [["entry id", "nbt hex"], ...]], ...] in the order
-vanilla sent them. Pumpkin sends
-these to an older client that does not have the core pack (crates/pumpkin-core/src/net/java/login/known_packs.rs).
+vanilla sent them. Pepo sends
+these to an older client that does not have the core pack (crates/pepo-core/src/net/java/login/known_packs.rs).
 Also writes assets/multiversion/<version>.tags.bin.gz: the raw payload of that server's configuration `update_tags`
-(the version's own vanilla tags, in its own ids), which Pumpkin sends to every client of that version.
+(the version's own vanilla tags, in its own ids), which Pepo sends to every client of that version.
 Generated data, never edited by hand.
 """
 import gzip

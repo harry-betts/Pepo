@@ -1,4 +1,4 @@
-"""Live L3 traces for the progression family (vanilla 26.3 server vs Pumpkin, bots): PROG-01 advancement triggers beyond the l2 traces,
+"""Live L3 traces for the progression family (vanilla 26.3 server vs Pepo, bots): PROG-01 advancement triggers beyond the l2 traces,
 PROG-02 statistics, PROG-03 scoreboard criteria.
 
 Everything is read back through probes: `execute store success|result entity <probe> AbsorptionAmount float 1 <command>` (the probe is an

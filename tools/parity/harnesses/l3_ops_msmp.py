@@ -1,4 +1,4 @@
-"""OPS-03 L3: MSMP notifications (JSON-RPC server-to-client events) on real vanilla 26.3 vs the real `pumpkin` binary.
+"""OPS-03 L3: MSMP notifications (JSON-RPC server-to-client events) on real vanilla 26.3 vs the real `pepo` binary.
 
 `server_ops` / `l2_srvc` compare every MSMP request/response, but never read the notifications the server pushes to a connected
 management client (B61). This harness keeps one MSMP websocket open the whole run (a reader thread stores every frame) and, per
@@ -12,7 +12,7 @@ step, runs one action, waits, and records the notifications that arrived as (met
   * a protocol bot joining and leaving (`players/joined`, `players/left`), a second bot to be kicked and banned while online,
   * the stop notification (`server/stopping`) when the console runs `stop`.
 
-Run: python3 tools/parity/parity.py l3_ops_msmp   (vanilla cached by jar + harness source; --fresh reruns). Env: PUMPKIN_BIN,
+Run: python3 tools/parity/parity.py l3_ops_msmp   (vanilla cached by jar + harness source; --fresh reruns). Env: PEPO_BIN,
 L3MSMP_SHOW_ALL=1 prints every step, L3MSMP_ONLY=<prefix,..> limits the printed steps.
 """
 import json
@@ -210,9 +210,9 @@ def run_side(lab, kind, workdir):
 
 # Differences understood and recorded (D ids of DEVIATIONS.md). A step listed here may differ only by the player name case and the
 # uuid derived from it (D26: vanilla offline-mode name resolution lowercases the name before the failed profile lookup and keys
-# the offline UUID on it, Pumpkin keeps the typed case); everything else in the notification must be identical (`same_but_case`).
+# the offline UUID on it, Pepo keeps the typed case); everything else in the notification must be identical (`same_but_case`).
 D26 = ("D26: vanilla offline-mode name resolution lowercases the name before the (failing) profile lookup and keys the offline UUID "
-       "on it; Pumpkin keeps the typed case (the UUID the player logs in with)")
+       "on it; Pepo keeps the typed case (the UUID the player logs in with)")
 DOCUMENTED = {k: D26 for k in (
     "n_op_console", "n_deop_console", "n_wl_add_console", "n_wl_remove_console", "n_ban_console", "n_pardon_console",
     "n_rpc_allowlist_add", "n_rpc_allowlist_remove", "n_rpc_bans_add", "n_rpc_bans_remove", "n_rpc_operators_add",
@@ -237,7 +237,7 @@ def run(lab, fresh, show):
     import perf
     out = lab.LOCAL / "l3_ops_msmp"
     out.mkdir(parents=True, exist_ok=True)
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(__file__).read_text(), Path(so.__file__).read_text())[:16]
     cache = out / f"vanilla-{key}.json"
     if cache.exists() and not fresh:
@@ -246,10 +246,10 @@ def run(lab, fresh, show):
         v = run_side(lab, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
     try:
-        p = run_side(lab, "pumpkin", out / "pumpkin")
+        p = run_side(lab, "pepo", out / "pepo")
     except BaseException as e:  # noqa: BLE001
         p = {"failure": f"{type(e).__name__}: {e}"}
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     only = [x for x in os.environ.get("L3MSMP_ONLY", "").split(",") if x]
     keys = sorted(set(v) | set(p))
     bad, documented = [], []
@@ -259,7 +259,7 @@ def run(lab, fresh, show):
             (documented if k in DOCUMENTED and same_but_case(a, b) else bad).append(k)
         if os.environ.get("L3MSMP_SHOW_ALL") or (a != b and (not only or any(k.startswith(o) for o in only))):
             mark = "==" if a == b else ("~=" if k in documented else "!=")
-            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:600]}\n      pumpkin: {json.dumps(b, default=str)[:600]}")
+            print(f"  {mark} {k}\n      vanilla: {json.dumps(a, default=str)[:600]}\n      pepo: {json.dumps(b, default=str)[:600]}")
     same = len(keys) - len(bad) - len(documented)
     print(f"[l3_ops_msmp] {same}/{len(keys)} checks identical, {len(documented)} documented ({', '.join(documented)}), "
           f"{len(bad)} undocumented: {', '.join(bad)}")

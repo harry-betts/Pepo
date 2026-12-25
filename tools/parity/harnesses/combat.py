@@ -3,7 +3,7 @@ import random as pyrandom
 import struct
 
 NAME = "combat"
-AREA = "pumpkin-core entity/combat.rs CombatRules (get_damage_after_absorb / get_damage_after_magic_absorb)"
+AREA = "pepo-core entity/combat.rs CombatRules (get_damage_after_absorb / get_damage_after_magic_absorb)"
 ORACLE = "CombatOracle"
 PROBE = "combat"
 

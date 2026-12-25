@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "xp"
-AREA = "pumpkin-util math/experience.rs ExperienceState + Player xp methods"
+AREA = "pepo-util math/experience.rs ExperienceState + Player xp methods"
 ORACLE = "XpOracle"
 PROBE = "xp"
 

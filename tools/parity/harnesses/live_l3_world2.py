@@ -1,5 +1,5 @@
 """Live L3 traces for WORLD-10 / E2EX-04 (B19): `PortalForcer` destination creation in a Nether with obstacles (vanilla 26.3 server vs
-Pumpkin, bots and NoAI mobs).
+Pepo, bots and NoAI mobs).
 
 `live_l3_dimn.dimn01_destination_search` covers the search radius (old portal inside / outside 16 blocks) over a flat arena. Here the
 arena is flat stone with *terrain in the way* so `PortalForcer.createPortal` has to pick another spot than the destination column: a lava

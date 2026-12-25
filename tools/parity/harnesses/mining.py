@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lab  # noqa: E402
 
 NAME = "mining"
-AREA = "pumpkin-core entity/mining.rs + pumpkin-data ItemStack::get_speed/is_correct_for_drops + block hardness"
+AREA = "pepo-core entity/mining.rs + pepo-data ItemStack::get_speed/is_correct_for_drops + block hardness"
 ORACLE = "MiningOracle"
 PROBE = "mining"
 

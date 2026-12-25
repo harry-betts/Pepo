@@ -1,4 +1,4 @@
-"""Live L3 menu scenarios 3 (vanilla 26.3 server vs Pumpkin, bot): MENU-08 edit packets of block editors
+"""Live L3 menu scenarios 3 (vanilla 26.3 server vs Pepo, bot): MENU-08 edit packets of block editors
 (`set_command_block`, `set_beacon`, `set_jigsaw_block`, `set_structure_block`, `edit_book`, crafter slot toggles): validation,
 permission checks and the resulting block state / block entity data."""
 import sys
@@ -127,8 +127,8 @@ def menu08_jigsaw_structure(S):
     sb(a, 15, (4, 0, 3), 0, 3, "", (0, 0, 0), (0, 0, 0), 0, 0, "mydata", 1.0, 0, 0)             # DATA mode
     sb(a, 16, (4, 0, 3), 0, 2, "pump:t2", (0, 0, 0), (0, 0, 0), 0, 0, "", 1.0, 0, 0)            # CORNER mode
     S.watch(a, None, events=("block_entity_data", "system_chat"), event_ignore=("state",),
-            event_known=[("commands.op.success", "D113: Pumpkin always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
-                         ("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0"),
+            event_known=[("commands.op.success", "D113: Pepo always relays console feedback (here the `/op` of the bot) to operators; the vanilla server runs with broadcast-console-to-ops=false"),
+                         ("at tick 1: block_entity_data", "D198: Pepo's setup block entity packet arrives in tick 1, vanilla's in tick 0"),
                          ("chat.type.advancement.task", "D46: shared-run noise: the advancement of ANOTHER scenario's bot is broadcast to every player (timing differs per server, not related to the edit packets)"),
                          ("multiplayer.player.left", "D46: shared-run noise: another scenario's bot leaving is broadcast to every player")])
     for p in ((0, 0, 3), (2, 0, 3), (4, 0, 3)):
@@ -170,7 +170,7 @@ def menu08_beacon_crafter(S):
     S.watch(a, None, "effects")
     S.watch(a, None,
             events=("block_entity_data", "set_container_slot", "container_set_data", "update_mob_effect", "sound", "disconnect"), event_ignore=("state", "pitch", "seed"),
-            event_known=[("at tick 1: block_entity_data", "D198: Pumpkin's setup block entity packet arrives in tick 1, vanilla's in tick 0")])
+            event_known=[("at tick 1: block_entity_data", "D198: Pepo's setup block entity packet arrives in tick 1, vanilla's in tick 0")])
     S.watch(a, None, "slot.0", mode="final")
     # probes: the beacon's `Levels` and whether `primary_effect` is stored, read by a command at tick 100 (zombie AbsorptionAmount)
     BX, BY, BZ = S.abs(0, 0, 3)

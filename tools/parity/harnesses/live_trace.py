@@ -1,5 +1,5 @@
 """Live bot + entity traces (M3/M4, `tools/parity/live_lib.py`): scenarios with a headless player bot on a real vanilla
-26.3 server and on Pumpkin, compared tick by tick. `LIVE_ONLY=<name,...>` selects scenarios, `LIVE_TICKS=n` overrides
+26.3 server and on Pepo, compared tick by tick. `LIVE_ONLY=<name,...>` selects scenarios, `LIVE_TICKS=n` overrides
 the tick count, `LIVE_DUMP=<file>` writes both traces as JSON. Add scenarios to SCENARIOS (see METHODS.md)."""
 import sys
 from pathlib import Path
@@ -9,7 +9,7 @@ import live_lib as L  # noqa: E402
 from live_lib import F  # noqa: E402
 
 NAME = "live_trace"
-AREA = "player bot traces: mob melee vs player, projectile vs player, hunger/exhaustion (live vanilla server vs Pumpkin)"
+AREA = "player bot traces: mob melee vs player, projectile vs player, hunger/exhaustion (live vanilla server vs Pepo)"
 
 # Open, documented differences (docs/parity/KNOWN_ISSUES.md, bullet "live_trace"); their mismatches print as KNOWN.
 KI_ORDER = "D59: KI live_trace: player tick order"
@@ -22,7 +22,7 @@ KI_HURTYAW = "D52: KI live_trace: hurt_animation yaw"
 def zombie_attacks_bot(S):
     """A zombie walks to a standing bot and hits it; after the bot drops to 11 health the zombie gets NoAI so the end
     state does not depend on how many hits fit in the window. Target acquisition (`NearestAttackableTargetGoal` random
-    interval) and path recalculation delays draw from Entity.random, which Pumpkin does not reproduce, so the target is
+    interval) and path recalculation delays draw from Entity.random, which Pepo does not reproduce, so the target is
     compared as a sequence within 30 ticks; the walk itself is deterministic once the target is set."""
     S.rules(difficulty="normal", time=18000)
     bot = S.bot("Zb", 0.5, 0, 0.5, yaw=0)

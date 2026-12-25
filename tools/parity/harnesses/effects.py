@@ -2,7 +2,7 @@
 import random as pyrandom
 
 NAME = "effects"
-AREA = "pumpkin-core entity/effect + LivingEntity::add_effect/tick_effects (MobEffectInstance.update / tickServer)"
+AREA = "pepo-core entity/effect + LivingEntity::add_effect/tick_effects (MobEffectInstance.update / tickServer)"
 ORACLE = "EffectsOracle"
 PROBE = "effects"
 

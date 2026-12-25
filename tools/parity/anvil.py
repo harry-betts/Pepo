@@ -1,4 +1,4 @@
-"""Minimal Anvil (.mca) + NBT reader for comparing vanilla and Pumpkin world output."""
+"""Minimal Anvil (.mca) + NBT reader for comparing vanilla and Pepo world output."""
 import gzip
 import struct
 import zlib
@@ -213,7 +213,7 @@ def set_defaults(lines):
 
 def state_str(entry):
     """Canonical 'name[prop=v,...]'. 26.x palette entries: bare string, {'': name}, {'id','properties'};
-    older / Pumpkin style: {'Name','Properties'}."""
+    older / Pepo style: {'Name','Properties'}."""
     if isinstance(entry, str):
         return entry
     name = entry.get("id") or entry.get("Name") or entry.get("")

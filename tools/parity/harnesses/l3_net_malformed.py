@@ -1,5 +1,5 @@
 """L3 evidence for NET-02 / CONN-09 semantic serverbound validation: a matrix of malformed and out-of-state packets against vanilla 26.3
-and the real `pumpkin` binary (offline mode, same seed, no gameplay).
+and the real `pepo` binary (offline mode, same seed, no gameplay).
 
 RAW cases (a socket, no bot): invalid handshake intent, oversized host string, 6-byte VarInt length, zero length, oversized declared length,
 unknown ids in status/login, invalid user names, truncated packet, status ping without request, double status request. Recorded per case:
@@ -172,7 +172,7 @@ def run_side(lab, perf, kind, base):
         s = perf.Server("vanilla", base / "w", seed=SEED, jvm=["-Xmx2g", "-XX:+UseG1GC", *so.NO_MOJANG_API], vd=2, sd=2,
                         props={"max-players": "20"})
     else:
-        s = perf.Server("pumpkin", base / "w", seed=SEED, vd=2, sd=2)
+        s = perf.Server("pepo", base / "w", seed=SEED, vd=2, sd=2)
     try:
         s.ready(300)
         port = s.port
@@ -229,18 +229,18 @@ def run_side(lab, perf, kind, base):
 
 
 DOCUMENTED = {
-    "play_chat_command_invalid_utf8": "D154: Pumpkin kicks a client whose string is not valid UTF-8; vanilla decodes it leniently and stays",
-    "play_unknown_play_id": "D154: Pumpkin ignores a play packet id it does not know (warning in the log); vanilla disconnects",
-    "raw_status_double_request": "D154: a second status request is answered/ignored by Pumpkin, vanilla closes the connection",
-    "raw_login_truncated": "D154: Pumpkin sends a login disconnect before closing on a malformed login packet, vanilla closes silently",
-    "raw_login_twice": "D154: Pumpkin sends a login disconnect for a duplicate login start, vanilla closes silently",
+    "play_chat_command_invalid_utf8": "D154: Pepo kicks a client whose string is not valid UTF-8; vanilla decodes it leniently and stays",
+    "play_unknown_play_id": "D154: Pepo ignores a play packet id it does not know (warning in the log); vanilla disconnects",
+    "raw_status_double_request": "D154: a second status request is answered/ignored by Pepo, vanilla closes the connection",
+    "raw_login_truncated": "D154: Pepo sends a login disconnect before closing on a malformed login packet, vanilla closes silently",
+    "raw_login_twice": "D154: Pepo sends a login disconnect for a duplicate login start, vanilla closes silently",
     "raw_login_name_empty": "D269: Pepo refuses an empty name, vanilla logs it in; no client sends one",
 }
 
 
 def run(lab, fresh, show):
     import perf
-    perf.PUMPKIN_BIN = Path(os.environ.get("PUMPKIN_BIN", lab.ROOT / "target" / "parity" / "pumpkin"))
+    perf.PEPO_BIN = Path(os.environ.get("PEPO_BIN", lab.ROOT / "target" / "parity" / "pepo"))
     out = lab.LOCAL / "l3_net_malformed"
     out.mkdir(parents=True, exist_ok=True)
     key = lab.sha(lab.jar_id(), Path(perf.__file__).read_text(), Path(so.__file__).read_text(), Path(__file__).read_text())[:16]
@@ -250,8 +250,8 @@ def run(lab, fresh, show):
     else:
         v = run_side(lab, perf, "vanilla", out / "vanilla")
         cache.write_text(json.dumps(v, indent=1, sort_keys=True, default=str))
-    p = run_side(lab, perf, "pumpkin", out / "pumpkin")
-    (out / "pumpkin-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
+    p = run_side(lab, perf, "pepo", out / "pepo")
+    (out / "pepo-last.json").write_text(json.dumps(p, indent=1, sort_keys=True, default=str))
     keys = sorted(k for k in set(v) | set(p) if not k.startswith("_"))
     bad, doc = [], []
     for k in keys:
@@ -259,9 +259,9 @@ def run(lab, fresh, show):
         if a == b:
             continue
         (doc if k in DOCUMENTED else bad).append(k)
-        print(f"  {'~=' if k in DOCUMENTED else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:300]}\n      pumpkin: {json.dumps(b, default=str)[:300]}")
+        print(f"  {'~=' if k in DOCUMENTED else '!='} {k}\n      vanilla: {json.dumps(a, default=str)[:300]}\n      pepo: {json.dumps(b, default=str)[:300]}")
     if "_failure" in v or "_failure" in p:
         bad.append("_failure")
-        print(f"  failure: vanilla={v.get('_failure')} pumpkin={p.get('_failure')}")
+        print(f"  failure: vanilla={v.get('_failure')} pepo={p.get('_failure')}")
     print(f"[l3_net_malformed] {len(keys)} checks, {len(doc)} documented, {len(bad)} mismatches" + (f": {', '.join(bad)}" if bad else ""))
     return {"cases": len(keys), "mismatches": len(bad)}
