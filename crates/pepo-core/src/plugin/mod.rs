@@ -1598,7 +1598,9 @@ mod tests {
     #[tokio::test]
     async fn native_library_is_not_opened_unless_allowed() {
         let dir = tempfile::tempdir().unwrap();
-        let path = plugin_file(dir.path(), "plugin.so");
+        // the gate is for files the native loader takes, which differ by platform
+        let name = format!("plugin.{}", std::env::consts::DLL_EXTENSION);
+        let path = plugin_file(dir.path(), &name);
         let load = |config: PluginsConfig| {
             let path = path.clone();
             async move {

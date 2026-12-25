@@ -1361,6 +1361,12 @@ mod tests {
         }
         let per = start.elapsed().as_nanos() as f64 / f64::from(rounds);
         println!("effect list walk of a 4-enchantment stack: {per:.0} ns (sum {total})");
-        assert!(per < 20_000.0);
+        // an unoptimised build is several times slower, and the machines vary
+        let limit = if cfg!(debug_assertions) {
+            200_000.0
+        } else {
+            20_000.0
+        };
+        assert!(per < limit);
     }
 }
