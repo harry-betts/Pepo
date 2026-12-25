@@ -105,8 +105,8 @@ impl ItemFrameEntity {
         }
     }
 
-    /// Vanilla `ServerEntity.sendChanges` item-frame branch, run from the entity tracking pass (`ChunkMap.tick`, before the
-    /// players' `doTick`). The bytecode gates it on `tickCount % 10 == 0`, but the live traces of 26.3 (GAME-09 rows5
+    /// Vanilla `ServerEntity.sendChanges` item-frame branch, run from the entity changes pass (`ChunkMap.sendEntityChanges`,
+    /// before the players' `doTick`). The bytecode gates it on `tickCount % 10 == 0`, but the live traces of 26.3 (GAME-09 rows5
     /// `game09_frame_marker_removal`, game2 `game09_map_decorations`) only fit one frame map update per tick: the holder's
     /// decoration counter advances by one extra step every tick while a frame shows the map (with two carried stacks that
     /// re-dirty the decorations every tick, vanilla sends every 2 ticks once the frame is up, not every 2-3). Follow the

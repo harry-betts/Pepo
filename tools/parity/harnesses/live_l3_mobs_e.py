@@ -748,6 +748,9 @@ def mob26b_villager_door_trace(S):
     """B49 diagnostic probe (not a row scenario; MOB-26b is L3 through `mob26b_villager_home_door`): `mob26b_villager_home_door` (oak) with the watcher's view of the villager every tick (`pos`, `motion`): where the
     1-2 tick lag of the oak door comes from (path start, speed, node advance)."""
     mob26b_villager_home_door(S, "oak_door", "Vt", trace=True)
+    # The frozen vanilla server runs several idle passes between two steps, and each one counts towards the villager's update
+    # interval of 3: the bot sees every tick. With the probe's single idle pass it sees 2 ticks of 3, one of them a tick late.
+    S.idle_after = 2
 
 
 def mob26b_villager_home_iron_door(S):

@@ -312,7 +312,10 @@ def e2ex_01(c):
     b.dig(2, Y, 0, face=1, status=0)
     time.sleep(0.8)
     out["broke_plant"] = c.test(f"unless block 2 {Y} 0 short_grass")
-    # craft: planks -> sticks
+    # craft: planks -> sticks. The plant may have dropped seeds that reached Eve (chance on both servers), which would take
+    # hotbar slot 0 from the planks and the bed: remove the drop and whatever was picked up first.
+    c.cmd("kill @e[type=item]", 0.2)
+    clear_inv(c, "Eve")
     give(c, "Eve", "oak_planks", 4)
     c.cmd(f"setblock 0 {Y} 2 crafting_table")
     time.sleep(0.5)
@@ -343,6 +346,10 @@ def e2ex_01(c):
         time.sleep(0.5)
     dbg(c, "data get entity Eve Inventory")
     out["crafted_sticks"] = has_item(c, "Eve", "stick")
+    if not out["crafted_sticks"]:       # say what Eve holds: a drop picked up earlier moves the planks off hotbar slot 0
+        c.s.drain()
+        c.cmd("data get entity Eve Inventory", 1.0)
+        print(f"[e2e_smoke] {c.kind} E2EX-01 no sticks, " + " | ".join(l.strip()[-300:] for l in list(c.s.q.queue)), flush=True)
     # bed: place it and sleep through the night
     give(c, "Eve", "white_bed", 1)
     c.cmd("time set 13000")

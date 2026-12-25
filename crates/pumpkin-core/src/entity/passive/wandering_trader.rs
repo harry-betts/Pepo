@@ -52,12 +52,6 @@ use crate::world::World;
 
 const DEFAULT_DESPAWN_DELAY: i32 = 0;
 
-fn is_invisible(mob: &dyn Mob) -> bool {
-    mob.get_mob_entity()
-        .living_entity
-        .has_effect(&StatusEffect::INVISIBILITY)
-}
-
 fn create_invisibility_potion() -> ItemStack {
     let mut stack = ItemStack::new(1, &Item::POTION);
     apply_potion(&mut stack, "invisibility");
@@ -159,6 +153,9 @@ pub struct WanderingTraderEntity {
     pub trading_player: std::sync::Mutex<Option<(Uuid, u8)>>,
     pub is_trading: AtomicBool,
     pub ageable_data: AgeableData,
+    /// Set for the tick in which a drink finishes: vanilla's invisible flag, which only the next `tickEffects`
+    /// changes, is still this one when the goals run.
+    drink_ending_invisible: std::sync::Mutex<Option<bool>>,
     self_weak: std::sync::Mutex<Option<Weak<Self>>>,
 }
 
@@ -176,6 +173,7 @@ impl WanderingTraderEntity {
             trading_player: std::sync::Mutex::new(None),
             is_trading: AtomicBool::new(false),
             ageable_data: AgeableData::default(),
+            drink_ending_invisible: std::sync::Mutex::new(None),
             self_weak: std::sync::Mutex::new(None),
         };
         let mob_arc = Arc::new(trader);
@@ -201,9 +199,13 @@ impl WanderingTraderEntity {
                 Box::new(UseItemGoal::new(
                     create_invisibility_potion(),
                     Some(Sound::EntityWanderingTraderDisappeared),
-                    Arc::new(|mob: &dyn Mob| {
-                        mob.get_entity().world.load().is_dark_outside() && !is_invisible(mob)
-                    }),
+                    {
+                        let trader = trader_weak.clone();
+                        Arc::new(move |mob: &dyn Mob| {
+                            mob.get_entity().world.load().is_dark_outside()
+                                && trader.upgrade().is_some_and(|t| !t.seen_invisible())
+                        })
+                    },
                 )),
             );
             goal_selector.add_goal(
@@ -211,9 +213,13 @@ impl WanderingTraderEntity {
                 Box::new(UseItemGoal::new(
                     ItemStack::new(1, &Item::MILK_BUCKET),
                     Some(Sound::EntityWanderingTraderReappeared),
-                    Arc::new(|mob: &dyn Mob| {
-                        mob.get_entity().world.load().is_bright_outside() && is_invisible(mob)
-                    }),
+                    {
+                        let trader = trader_weak.clone();
+                        Arc::new(move |mob: &dyn Mob| {
+                            mob.get_entity().world.load().is_bright_outside()
+                                && trader.upgrade().is_some_and(|t| t.seen_invisible())
+                        })
+                    },
                 )),
             );
 
@@ -266,6 +272,19 @@ impl WanderingTraderEntity {
         };
 
         mob_arc
+    }
+
+    /// Vanilla `isInvisible()` as the drink goals see it.
+    fn seen_invisible(&self) -> bool {
+        let ending = *self
+            .drink_ending_invisible
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        ending.unwrap_or_else(|| {
+            self.mob_entity
+                .living_entity
+                .has_effect(&StatusEffect::INVISIBILITY)
+        })
     }
 
     #[must_use]
@@ -901,7 +920,18 @@ impl Mob for WanderingTraderEntity {
         true
     }
 
+    fn uses_items_before_ai(&self) -> bool {
+        true
+    }
+
     fn mob_tick(&self, _caller: &dyn EntityBase) {
+        let living = &self.mob_entity.living_entity;
+        let ending = (living.item_use_time.load(Ordering::Relaxed) == 1)
+            .then(|| living.has_effect(&StatusEffect::INVISIBILITY));
+        *self
+            .drink_ending_invisible
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = ending;
         // Despawn delay handling (vanilla aiStep / maybeDespawn)
         if !self.is_trading.load(Ordering::Relaxed) {
             let delay = self.despawn_delay.load(Ordering::Relaxed);

@@ -17,6 +17,7 @@ use crossbeam::atomic::AtomicCell;
 use living::LivingEntity;
 use player::Player;
 use pumpkin_data::BlockState;
+use pumpkin_data::attributes::Attributes;
 use pumpkin_data::biome::Biome;
 use pumpkin_data::block_properties::blocks_movement;
 use pumpkin_data::data_component_impl::EquipmentSlot;
@@ -1046,7 +1047,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
     fn cause_fall_damage(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
     ) -> bool {
         self.cause_fall_damage_from(caller, fall_distance, damage_modifier, DamageType::FALL)
@@ -1056,7 +1057,7 @@ pub trait EntityBase: Send + Sync + std::any::Any {
     fn cause_fall_damage_from(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
         damage_type: DamageType,
     ) -> bool {
@@ -3505,6 +3506,7 @@ impl Entity {
     // Move by a delta, adjust for collisions, and send
 
     // Does not send movement. That must be done separately
+    #[expect(clippy::too_many_lines)]
     pub fn move_entity(&self, caller: &dyn EntityBase, mut motion: Vector3<f64>) {
         if caller.get_player().is_some() {
             return;
@@ -3545,6 +3547,7 @@ impl Entity {
 
         let velocity_multiplier = f64::from(caller.get_block_speed_factor());
         let is_living = caller.get_living_entity().is_some();
+        let mut bounced_y = None;
 
         if is_living {
             // Living entities keep the movement-as-velocity model their travel code is written around.
@@ -3562,7 +3565,15 @@ impl Entity {
                 if (motion.z - final_move.z).abs() >= 1.0E-5 {
                     delta.z = 0.0;
                 }
-                self.velocity.store(delta * velocity_multiplier);
+                delta = delta * velocity_multiplier;
+                if motion.y != final_move.y {
+                    let (_, block, _) = self.get_block_with_y_offset(0.2);
+                    bounced_y = self.living_bounce_velocity(caller, block, motion, final_move);
+                    if let Some(y) = bounced_y {
+                        delta.y = y;
+                    }
+                }
+                self.velocity.store(delta);
             }
         } else {
             // Vanilla `Entity.move`: the delta keeps its value, collided axes are restituted, then the
@@ -3616,7 +3627,7 @@ impl Entity {
             }
         }
 
-        if is_living && motion.y != final_move.y {
+        if is_living && motion.y != final_move.y && bounced_y.is_none() {
             let world = self.world.load();
             world
                 .block_registry
@@ -3712,6 +3723,46 @@ impl Entity {
                 }
             }
         }
+    }
+
+    /// Vertical speed of a living entity that bounces off what stopped it (vanilla
+    /// `restituteMovementAfterCollisions`): the reflected speed it had before the move, not the distance it still
+    /// fell. `None` when neither the block nor the `bounciness` attribute bounces.
+    fn living_bounce_velocity(
+        &self,
+        caller: &dyn EntityBase,
+        block: &Block,
+        motion: Vector3<f64>,
+        final_move: Vector3<f64>,
+    ) -> Option<f64> {
+        let living = caller.get_living_entity()?;
+        let attribute = living.get_attribute_value(&Attributes::BOUNCINESS);
+        if attribute <= 0.0 && block.bounce_restitution <= 0.0 {
+            return None;
+        }
+        let original = self.velocity.load().y;
+        let mut gravity = caller.get_gravity();
+        if original <= 0.0 && living.has_effect(&StatusEffect::SLOW_FALLING) {
+            gravity = gravity.min(0.01);
+        }
+        let sneaking = self.is_sneaking();
+        let mut bounciness = if sneaking { 0.0 } else { attribute };
+        if motion.y < 0.0 {
+            bounciness = if sneaking
+                || -original <= gravity
+                || block.has_tag(&tag::Block::MINECRAFT_SUPPRESSES_BOUNCE)
+            {
+                0.0
+            } else {
+                bounciness.max(f64::from(block.bounce_restitution))
+            };
+        }
+        if bounciness <= 0.0 {
+            return Some(0.0);
+        }
+        let ratio = final_move.y / original;
+        let drag = 1.0 + ratio * (f64::from(0.98f32) - 1.0);
+        Some((ratio * gravity - original) * drag * bounciness + 0.0)
     }
 
     /// Vanilla `Entity.restituteMovementAfterCollisions` for entities that are not living: collided axes lose
@@ -5458,10 +5509,16 @@ impl Entity {
     pub fn attach_leash(&self, holder: &Arc<dyn EntityBase>) {
         let holder_entity_id = holder.get_entity().entity_id;
         self.leash_angular_momentum.store(0.0);
+        // Vanilla `LeashData` keeps what it saves until `tickLeash` drops the leash, also after the holder was removed.
+        let saved = if holder.get_entity().entity_type == &EntityType::LEASH_KNOT {
+            DelayedLeash::Knot(holder.get_entity().block_pos.load())
+        } else {
+            DelayedLeash::Entity(holder.get_entity().entity_uuid)
+        };
         *self
             .delayed_leash
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(saved);
         *self
             .leashed_to
             .lock()
@@ -5519,6 +5576,7 @@ impl Entity {
         if old_holder.is_none() {
             return;
         }
+        self.clear_saved_leash();
 
         if let Some(holder) = old_holder.as_ref().and_then(Weak::upgrade)
             && let Some(server) = world.server.upgrade()
@@ -5578,8 +5636,16 @@ impl Entity {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
         if old_holder.is_some() {
+            self.clear_saved_leash();
             self.send_leash_removed();
         }
+    }
+
+    fn clear_saved_leash(&self) {
+        *self
+            .delayed_leash
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
     fn send_leash_removed(&self) {
@@ -5676,7 +5742,13 @@ impl Entity {
             .delayed_leash
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(delayed) = delayed {
+        // only a leash read from NBT has no holder yet
+        if let Some(delayed) = delayed
+            && self
+                .leashed_to
+                .try_lock()
+                .is_ok_and(|holder| holder.is_none())
+        {
             self.restore_leash_from_save(delayed);
         }
 
@@ -6610,7 +6682,7 @@ impl Entity {
             _ => {}
         }
         if let Some(living) = caller.get_living_entity() {
-            living.fall_distance.store(0f32);
+            living.fall_distance.store(0.0);
         } else {
             // Vanilla `makeStuckInBlock` resets the distance before the move is counted.
             self.fall_distance

@@ -13,9 +13,6 @@ NAME = "live_l3_mobs_c"
 AREA = "L3 mob traces set C (round 6): frogs, family scenarios (live, bot)"
 
 D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
-D124 = ("D124: the `leash` key of a mob whose holder entity was just removed disappears in the removal tick on Pumpkin (the holder is a weak "
-        "reference), vanilla keeps the holder uuid until the mob's own next `tickLeash` (one tick later); the lead drop and the unleash "
-        "(tick 111 vs 110) are compared exact in the knot scenario only by their item count")
 SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed", "count"))
 
 
@@ -161,7 +158,7 @@ def entity18_leash_knot(S):
     TX, TY, TZ = S.abs(0, 0, -4)
     S.cmd("tp {bot:%s} %d.5 %d %d.5" % (bn(S, b), TX, TY, TZ), tick=20)   # the bot leaves: it must not pick the dropped lead up
     S.record(cow, "Pos")
-    S.record(cow, "leash", known=D124)
+    S.record(cow, "leash")
     S.watch(w, "leash_knot#1", "present", "pos", tol=1e-6)
     S.watch(b, None, "slot.36", mode="tick")
     S.cmd(f"setblock {X} {Y} {Z} air", tick=40)

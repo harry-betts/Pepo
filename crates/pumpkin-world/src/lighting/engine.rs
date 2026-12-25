@@ -973,13 +973,6 @@ impl LightEngine {
         }
     }
 
-    /// Checks if a block state has an empty shape for light occlusion, matching vanilla `LightEngine.isEmptyShape`.
-    #[inline]
-    #[must_use]
-    pub const fn is_empty_shape(state: &BlockState) -> bool {
-        !state.can_occlude()
-    }
-
     /// Checks if two block states have different light properties, matching vanilla `LightEngine.hasDifferentLightProperties`.
     #[inline]
     #[must_use]
@@ -1036,27 +1029,8 @@ impl LightEngine {
         if state.opacity > 1 { state.opacity } else { 1 }
     }
 
-    /// Calculates the light dampening between two blocks, matching vanilla `LightEngine.getLightDampeningInto`.
-    #[inline]
-    #[must_use]
-    pub const fn get_light_dampening_into(
-        from_state: &BlockState,
-        to_state: &BlockState,
-        _direction: BlockDirection,
-        simple_opacity: u8,
-    ) -> u8 {
-        let from_empty = Self::is_empty_shape(from_state);
-        let to_empty = Self::is_empty_shape(to_state);
-        if from_empty && to_empty {
-            return simple_opacity;
-        }
-        if to_state.can_occlude() && to_state.is_solid_render() {
-            return 16;
-        }
-        simple_opacity
-    }
-
-    /// `get_light_dampening_into` with the face-shape merge of vanilla `Shapes.mergedFaceOccludes` (not `const`).
+    /// Light dampening between two blocks, vanilla `LightEngine.getLightDampeningInto` with the face-shape merge of
+    /// `Shapes.mergedFaceOccludes`.
     #[inline]
     #[must_use]
     pub fn light_dampening_into(

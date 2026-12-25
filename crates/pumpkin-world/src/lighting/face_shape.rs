@@ -39,8 +39,12 @@ fn face(state: &BlockState, axis: usize, hi: bool) -> Face {
     }
     let mut reach_min = f64::INFINITY;
     let mut reach_max = f64::NEG_INFINITY;
-    // vanilla `SculkShriekerBlock.getOcclusionShape` is its (half height) collision shape, not the full outline
-    let shapes = if pumpkin_data::Block::from_state_id(state.id).name == "sculk_shrieker" {
+    // vanilla `SculkShriekerBlock` and `LecternBlock.getOcclusionShape` are their collision shapes (the lectern's is its
+    // base and post), not the outline
+    let shapes = if matches!(
+        pumpkin_data::Block::from_state_id(state.id).name,
+        "sculk_shrieker" | "lectern"
+    ) {
         state.collision_shapes
     } else {
         state.outline_shapes
@@ -123,6 +127,20 @@ mod tests {
                 }
             })
             .expect("slab state")
+    }
+
+    #[test]
+    fn lectern_occludes_with_base_and_post() {
+        let lectern = Block::LECTERN.default_state;
+        let air = Block::AIR.default_state;
+        // the base plate is a full bottom face
+        assert!(merged_face_occludes(air, lectern, BlockDirection::Up));
+        // the desk top does not count: its side faces are only the two pixel high base
+        assert!(!merged_face_occludes(
+            lectern,
+            slab(0.5, 1.0),
+            BlockDirection::East
+        ));
     }
 
     #[test]

@@ -1174,6 +1174,7 @@ impl Server {
         player.client.clear_player();
     }
 
+    #[expect(clippy::too_many_lines)]
     fn add_claimed_player(
         self: &Arc<Self>,
         client: Arc<ClientPlatform>,
@@ -1219,6 +1220,13 @@ impl Server {
             // sessions could persist HasPlayedBefore as false and mask a valid Pos.
             player.has_played_before.store(true, Ordering::Relaxed);
         }
+
+        // Vanilla `placeNewPlayer` runs between two ticks; the Java join runs beside the tick loop, so the
+        // ticks skip this player until `World::spawn_java_player` is done.
+        player.joining.store(
+            config.is_some() && player.client.java().is_some(),
+            Ordering::Relaxed,
+        );
 
         // Wrap in Arc after data is loaded
         let player = Arc::new(player);
@@ -1777,17 +1785,22 @@ impl Server {
             world.flush_block_updates();
             world.flush_synced_block_events();
 
-            let players = world.players.load();
+            let players = world.ticking_players();
             // one player after another, see `World::tick`
-            for player in players.iter() {
+            for player in &players {
                 player.process_inbound_packets();
             }
+            world.entity_tracker.update_tracking(world);
             players.par_iter().for_each(|player| {
                 player.tick(self);
-                // frozen: no level tick, so the living tick (vanilla `doTick`) keeps running here
+            });
+            // vanilla keeps sending entity changes while frozen (`/tp`, `/data merge`, a player's own moves)
+            world.send_entity_changes(self);
+            // frozen: no level tick, so the living tick (vanilla `doTick`) keeps running here
+            players.par_iter().for_each(|player| {
                 player.do_tick(self);
             });
-            for player in players.iter() {
+            for player in &players {
                 player.tick_block_breaking();
             }
         }

@@ -52,7 +52,7 @@ pub struct ItemEntity {
     never_pickup: AtomicBool,
     merge_reserved: AtomicBool,
     /// Vanilla `Entity.fallDistance`, only used for the `HIT_GROUND` game event.
-    fall_distance: AtomicF32,
+    fall_distance: crossbeam::atomic::AtomicCell<f64>,
 }
 
 struct ItemMergeReservation<'a> {
@@ -129,7 +129,7 @@ impl ItemEntity {
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
             merge_reserved: AtomicBool::new(false),
-            fall_distance: AtomicF32::new(0.0),
+            fall_distance: crossbeam::atomic::AtomicCell::new(0.0),
         }
     }
 
@@ -154,7 +154,7 @@ impl ItemEntity {
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
             merge_reserved: AtomicBool::new(false),
-            fall_distance: AtomicF32::new(0.0),
+            fall_distance: crossbeam::atomic::AtomicCell::new(0.0),
         }
     }
 
@@ -172,7 +172,7 @@ impl ItemEntity {
             never_despawn: AtomicBool::new(false),
             never_pickup: AtomicBool::new(false),
             merge_reserved: AtomicBool::new(false),
-            fall_distance: AtomicF32::new(0.0),
+            fall_distance: crossbeam::atomic::AtomicCell::new(0.0),
         }
     }
 
@@ -553,13 +553,12 @@ impl ItemEntity {
         // (source: the item) and resets it.
         let dy = entity.pos.load().y - y_before;
         if entity.is_in_water() {
-            self.fall_distance.store(0.0, Relaxed);
+            self.fall_distance.store(0.0);
         } else if dy < 0.0 {
-            self.fall_distance
-                .store(self.fall_distance.load(Relaxed) - dy as f32, Relaxed);
+            self.fall_distance.store(self.fall_distance.load() - dy);
         }
         if entity.on_ground.load(Ordering::SeqCst) {
-            if self.fall_distance.load(Relaxed) > 0.0 {
+            if self.fall_distance.load() > 0.0 {
                 entity.world.load().emit_game_event_with_context(
                     GameEvent::HitGround.name(),
                     entity.pos.load(),
@@ -568,7 +567,7 @@ impl ItemEntity {
                     },
                 );
             }
-            self.fall_distance.store(0.0, Relaxed);
+            self.fall_distance.store(0.0);
         }
 
         self.step_on_supporting_block(caller);

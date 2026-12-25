@@ -357,6 +357,12 @@ impl WaypointTracker {
         }
     }
 
+    #[must_use]
+    /// Whether `receiver` already has connections.
+    pub fn is_receiver(&self, receiver: Uuid) -> bool {
+        self.conns.contains_key(&receiver)
+    }
+
     /// Vanilla `addPlayer` for a joining receiver: connections to every transmitting player already present.
     pub fn add_receiver(&mut self, receiver: &Player, players: &[Arc<Player>]) {
         for source in players {

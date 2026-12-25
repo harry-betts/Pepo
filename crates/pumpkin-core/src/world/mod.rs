@@ -2431,7 +2431,7 @@ impl World {
         self.level.light_engine.flush_pending(&self.level);
         self.handling_tick.store(false, Ordering::Release);
 
-        let players = self.players.load();
+        let players = self.ticking_players();
         let player_count = players.len();
 
         let t_players = std::time::Instant::now();
@@ -2439,7 +2439,7 @@ impl World {
         self.packet_phase.store(true, Ordering::Release);
         // One player after another, like vanilla: packet handlers read and then write shared state
         // (containers, blocks, entities) without further locking.
-        for player in players.iter() {
+        for player in &players {
             player.process_inbound_packets();
         }
         self.packet_phase.store(false, Ordering::Release);
@@ -2455,48 +2455,38 @@ impl World {
             self.flush_synced_block_events();
             self.handling_tick.store(false, Ordering::Release);
         }
-        // Vanilla `ServerChunkCache.tick` -> `ChunkMap.tick` -> `ServerEntity.sendChanges` runs BEFORE the entities of
-        // the level tick: the client sees an entity's state after the previous tick (a freshly spawned entity is
-        // announced at its spawn position and only shows its first move one tick later).
-        for player in players.iter() {
-            player.send_velocity_changes();
-        }
-        self.entity_tracker.update_all(self);
-        // the item-frame map branch of `ServerEntity.sendChanges` (frame markers and their map packets) belongs to the
-        // same tracking pass, before the players' map updates of `doTick`
-        {
-            let active_chunks = self
-                .active_chunks
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            for entity in self.entities.load().iter() {
-                if let Some(frame) = entity
-                    .cast_any()
-                    .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>(
-                ) && active_chunks.contains(&entity.get_entity().chunk_pos.load())
-                {
-                    frame.tracker_tick(server);
-                }
-            }
-        }
+        // Vanilla `ServerChunkCache.tick` -> `ChunkMap.tick`: who sees whom is settled before the entities tick; what
+        // changed is sent after them (`send_entity_changes`).
+        self.entity_tracker.update_tracking(self);
         players.par_iter().for_each(|player| {
             player.tick(server);
         });
-        for player in players.iter() {
+        for player in &players {
             player.tick_block_breaking();
         }
         // Vanilla `ServerPlayer.pushEntities`: one player after another, not while frozen
         if server.tick_rate_manager.runs_normally() {
-            for player in players.iter() {
+            for player in &players {
                 player.push_entities();
             }
         }
         {
             let locator_bar = self.level_info.load().game_rules.locator_bar;
-            self.waypoints
+            let mut waypoints = self
+                .waypoints
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .tick(locator_bar, &players);
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            // a joining player takes part once the join sequence has added it
+            let tracked: Vec<_> = self
+                .players
+                .load()
+                .iter()
+                .filter(|p| {
+                    !p.joining.load(Ordering::Relaxed) || waypoints.is_receiver(p.gameprofile.id)
+                })
+                .cloned()
+                .collect();
+            waypoints.tick(locator_bar, &tracked);
         };
         let player_elapsed = t_players.elapsed();
 
@@ -2648,23 +2638,6 @@ impl World {
             }
         });
         self.order_tick_spawns();
-        // boats and minecarts: the sync that vanilla shows after their own tick
-        self.entity_tracker.send_vehicle_changes(self);
-        // Vanilla `ServerPlayer.doTick` (pickup in `Player.aiStep`) runs after the level tick, so an item's
-        // pickup delay and an orb's attraction have already advanced this tick. One player after another.
-        // Vanilla `ServerPlayer.doTick`: the player's living tick (`HurtTime`, fire, effects) runs after the level
-        // tick, so damage dealt by an entity this tick lands before the `HurtTime` decrement.
-        players.par_iter().for_each(|player| {
-            player.do_tick(server);
-        });
-        for player in players.iter() {
-            touch_entities(self, player);
-            // an item picked up just now fires `inventory_changed` in the same tick (vanilla `broadcastChanges`)
-            player.check_inventory_advancements();
-            // vanilla `doTick` also syncs health/food after the level tick: damage dealt by an entity this tick is sent now
-            player.hunger_manager.tick(player);
-            player.tick_health();
-        }
         let entity_elapsed = t_entities.elapsed();
 
         // Vanilla ticks block entities in block-ticking chunks, which reach one chunk past the active (entity-ticking)
@@ -2703,11 +2676,34 @@ impl World {
             dragon_fight::DragonFight::tick(fight_mutex, self);
         }
 
+        // Vanilla `ServerLevel.tick` ends with `ChunkMap.sendEntityChanges`; `doTick` below comes after it.
+        let t_sync = std::time::Instant::now();
+        self.send_entity_changes(server);
+        let sync_elapsed = t_sync.elapsed();
+
+        let t_do_tick = std::time::Instant::now();
+        // Vanilla `ServerPlayer.doTick` (pickup in `Player.aiStep`) runs after the level tick, so an item's
+        // pickup delay and an orb's attraction have already advanced this tick. One player after another.
+        // Vanilla `ServerPlayer.doTick`: the player's living tick (`HurtTime`, fire, effects) runs after the level
+        // tick, so damage dealt by an entity this tick lands before the `HurtTime` decrement.
+        players.par_iter().for_each(|player| {
+            player.do_tick(server);
+        });
+        for player in &players {
+            touch_entities(self, player);
+            // an item picked up just now fires `inventory_changed` in the same tick (vanilla `broadcastChanges`)
+            player.check_inventory_advancements();
+            // vanilla `doTick` also syncs health/food after the level tick: damage dealt by an entity this tick is sent now
+            player.hunger_manager.tick(player);
+            player.tick_health();
+        }
+        let do_tick_elapsed = t_do_tick.elapsed();
+
         self.level.light_engine.flush_pending(&self.level);
         let total_elapsed = start.elapsed();
         if total_elapsed.as_millis() > 50 {
             debug!(
-                "Slow Tick [{}ms]: Chunks: {:?} | Players({}): {:?} | Entities({}): {:?} | Block Entities({}): {:?}",
+                "Slow Tick [{}ms]: Chunks: {:?} | Players({}): {:?} | Entities({}): {:?} | Block Entities({}): {:?} | Entity changes: {:?} | DoTick: {:?}",
                 total_elapsed.as_millis(),
                 chunk_elapsed,
                 player_count,
@@ -2716,7 +2712,32 @@ impl World {
                 entity_elapsed,
                 block_entity_count,
                 block_entity_elapsed,
+                sync_elapsed,
+                do_tick_elapsed,
             );
+        }
+    }
+
+    /// Vanilla `ChunkMap.sendEntityChanges`: the movement, data and velocity every viewer gets once per tick.
+    pub(crate) fn send_entity_changes(&self, server: &Server) {
+        for player in self.ticking_players() {
+            player.send_velocity_changes();
+        }
+        self.entity_tracker.send_changes(self);
+        // the item-frame map branch of `ServerEntity.sendChanges` (frame markers and their map packets) belongs to the
+        // same pass, before the players' map updates of `doTick`
+        let active_chunks = self
+            .active_chunks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for entity in self.entities.load().iter() {
+            if let Some(frame) = entity
+                .cast_any()
+                .downcast_ref::<crate::entity::decoration::item_frame::ItemFrameEntity>(
+            ) && active_chunks.contains(&entity.get_entity().chunk_pos.load())
+            {
+                frame.tracker_tick(server);
+            }
         }
     }
 
@@ -4726,6 +4747,16 @@ impl World {
         server.notify_update_if_op(&player);
     }
 
+    /// The players the tick works on: all but those whose join sequence is still running.
+    pub(crate) fn ticking_players(&self) -> Vec<Arc<Player>> {
+        self.players
+            .load()
+            .iter()
+            .filter(|player| !player.joining.load(Ordering::Relaxed))
+            .cloned()
+            .collect()
+    }
+
     #[expect(clippy::too_many_lines)]
     pub async fn spawn_java_player(
         &self,
@@ -4733,6 +4764,13 @@ impl World {
         player: &Arc<Player>,
         server: &Arc<Server>,
     ) {
+        struct Joined<'a>(&'a Player);
+        impl Drop for Joined<'_> {
+            fn drop(&mut self) {
+                self.0.joining.store(false, Ordering::Relaxed);
+            }
+        }
+        let _joined = Joined(player);
         // vanilla `MinecraftServer.levelKeys()`: every loaded level, data-pack dimensions included
         let dimensions: Vec<ResourceLocation> = server
             .worlds

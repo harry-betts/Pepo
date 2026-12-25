@@ -170,6 +170,7 @@ class Scenario:
         self.difficulty = None
         self.time = None
         self.n = 0
+        self.idle_after = None                # Pumpkin probe: idle tracker passes after each stepped tick (`PARITY_IDLE_AFTER`, default 1)
         self.extent = (-32, -32, 32, 32)      # force-loaded rectangle around the origin (blocks)
         self.drop_foreign_events = False      # True: events about entities unknown to this scenario ("?<id>": another scenario's mobs/bots that
                                               # Pumpkin broadcasts per chunk column, D46) are not compared
@@ -1432,7 +1433,10 @@ def _run_group(lab, module, scens, fresh):
         if getattr(module, "PRESET", None) is not None:
             _prepare_pumpkin(proot, vroot, lab.probe_binary(), scens, module.PRESET, getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None),
                              wfiles)
-        pdrv = PumpkinDriver(proot, vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), getattr(module, "PUMPKIN_ENV", None),
+        penv = dict(getattr(module, "PUMPKIN_ENV", None) or {})
+        if scens[0].idle_after:          # one value per group (`run_corpus` groups by it)
+            penv["PARITY_IDLE_AFTER"] = str(scens[0].idle_after)
+        pdrv = PumpkinDriver(proot, vroot, lab.probe_binary(), getattr(module, "DATAPACKS", None), penv,
                              reuse=getattr(module, "PRESET", None) is not None, files=wfiles)
         try:
             r = Run(pdrv, scens, id_plan={} if getattr(module, "NO_ID_PLAN", False) else V["ids"])   # NO_ID_PLAN: Pumpkin allocates its own entity ids (ENTITY-01)
@@ -1467,7 +1471,7 @@ def run_corpus(lab, module, fresh=False, show=8):
     batch = int(os.environ.get("LIVE_BATCH", "8"))
     bot_ticks = getattr(module, "LIVE_BOT_TICKS", float("inf"))
     for s in scens:
-        rk = (s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True))
+        rk = (s.difficulty or "normal", 6000 if s.time is None else s.time, json.dumps(s.gamerules, sort_keys=True), s.idle_after)
         n = 0
         # max-players is 50 (VanillaDriver): a group whose bots exceed it is refused with server_full (live_l3_ench, integ_8ffc57ce5)
         # module.LIVE_BOT_TICKS: cap on sum(bots x ticks) per group; the live packet logs of every bot stay in memory until the

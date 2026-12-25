@@ -42,17 +42,6 @@ use crate::world::World;
 use crate::world::chunker::get_view_distance;
 
 /// Vanilla `VecDeltaCodec.encode`: Java `Math.round` on the 1/4096
-/// Boats, minecarts and thrown projectiles: vanilla syncs these every tick, observed with their state after the
-/// entity's own tick of the same game tick (the other entities show the state of the previous tick).
-fn syncs_after_tick(name: &str) -> bool {
-    // Round 10 tried `false` here: entity12 went from 7 to 136 mismatches, so the post-tick order stays.
-    name.ends_with("_boat") || name.ends_with("_raft") || name.ends_with("minecart")
-    // entity11: thrown projectiles stay on the post-tick order (round 12 tried the pre-tick order: entity11 went
-    // from 18 to 26 mismatches, so it was put back)
-    // thrown projectiles use the pre-tick order (r10 data: vanilla's bot jitters +-1 tick on them, the change
-    // sequence matches; entity11 compares with `shift=1`)
-}
-
 fn encode_pos(value: f64) -> i64 {
     (value * 4096.0 + 0.5).floor() as i64
 }
@@ -1515,7 +1504,7 @@ impl EntityTracker {
 
     /// Sends the pending entity data and attribute changes of every tracked non-player entity now, without the
     /// movement sync. The parity probe calls it after a console command: vanilla's frozen server loop flushes
-    /// `sendChanges` in an idle pass right after the command, so its observers see the change in the same tick.
+    /// `sendChanges` in an idle pass right after the command, so its observers see the change before the next step.
     pub fn flush_pending_data(&self) {
         let tracked: Vec<Arc<TrackedEntity>> =
             self.entity_map.iter().map(|e| e.value().clone()).collect();
@@ -1532,26 +1521,22 @@ impl EntityTracker {
         }
     }
 
-    /// `update_all` leaves boats and minecarts out; they sync after the entities ticked.
-    pub fn send_vehicle_changes(&self, world: &World) {
-        let tracked_entities: Vec<Arc<TrackedEntity>> = self
-            .entity_map
-            .iter()
-            .filter(|entry| {
-                syncs_after_tick(entry.value().entity.get_entity().entity_type.resource_name)
-            })
-            .map(|entry| entry.value().clone())
-            .collect();
-        tracked_entities
-            .par_iter()
-            .for_each(|tracked| tracked.send_changes(world));
+    /// One whole pass of a tick without a level tick in between (the parity probe's idle passes of a frozen server).
+    pub fn update_all(&self, world: &World) {
+        self.update_tracking(world);
+        self.send_changes(world);
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one flat sequence that follows vanilla's source"
-    )]
-    pub fn update_all(&self, world: &World) {
+    fn tracked_snapshot(&self) -> Vec<Arc<TrackedEntity>> {
+        self.entity_map
+            .iter()
+            .map(|entry| entry.value().clone())
+            .collect()
+    }
+
+    /// Vanilla `ChunkMap.tick`: pairs and unpairs players and entities that changed section. Runs before the
+    /// entities tick.
+    pub fn update_tracking(&self, world: &World) {
         let players = world.players.load();
         let all_snapshots: Vec<PlayerViewSnapshot<'_>> = players
             .iter()
@@ -1567,11 +1552,7 @@ impl EntityTracker {
             })
             .collect();
 
-        let tracked_entities: Vec<Arc<TrackedEntity>> = self
-            .entity_map
-            .iter()
-            .map(|entry| entry.value().clone())
-            .collect();
+        let tracked_entities = self.tracked_snapshot();
 
         let mut entity_moved = vec![false; tracked_entities.len()];
         let moved_player_ids: FxHashSet<i32> = tracked_entities
@@ -1610,12 +1591,13 @@ impl EntityTracker {
                     }
                 });
         }
+    }
 
-        tracked_entities.par_iter().for_each(|tracked| {
+    /// Vanilla `ChunkMap.sendEntityChanges`: `ServerEntity.sendChanges` of every tracked entity. Runs after the
+    /// entities and block entities ticked, so viewers get this tick's state.
+    pub fn send_changes(&self, world: &World) {
+        self.tracked_snapshot().par_iter().for_each(|tracked| {
             if tracked.entity.get_player().is_none() {
-                if syncs_after_tick(tracked.entity.get_entity().entity_type.resource_name) {
-                    return;
-                }
                 tracked.send_changes(world);
             } else {
                 if let Some(player) = tracked.entity.get_player()

@@ -108,7 +108,7 @@ pub struct LivingEntity {
     /// Indicates whether the entity is dead. (`on_death` called)
     pub dead: AtomicBool,
     /// The distance the entity has been falling.
-    pub fall_distance: AtomicCell<f32>,
+    pub fall_distance: AtomicCell<f64>,
     pub active_effects: std::sync::Mutex<FxHashMap<&'static StatusEffect, Effect>>,
     /// Weaker/shorter effects parked below an active effect of the same type (vanilla's hidden effect chain).
     pub hidden_effects: std::sync::Mutex<crate::entity::effect::active::HiddenEffects>,
@@ -170,7 +170,6 @@ pub struct LivingEntity {
     /// Attributes changed since the tracker last synced them (vanilla `AttributeMap.attributesToSync`): one packet per tick.
     pub pending_attribute_updates: std::sync::Mutex<Vec<Attributes>>,
     /// Attribute changes made in the entity tick; they join `pending_attribute_updates` at the next living tick.
-    pub deferred_attribute_updates: std::sync::Mutex<Vec<Attributes>>,
     /// Modifier ids applied from the current item in each equipment slot.
     /// Used to remove them on unequip without the previous stack.
     equipment_attribute_modifier_ids: std::sync::Mutex<FxHashMap<EquipmentSlot, Vec<(u8, String)>>>,
@@ -468,7 +467,6 @@ impl LivingEntity {
         let mut max_health: f32 = 20.0; // Overridden by attribute base below
         let this = Self {
             pending_attribute_updates: std::sync::Mutex::new(Vec::new()),
-            deferred_attribute_updates: std::sync::Mutex::new(Vec::new()),
             // Populate local attribute instances from the default registry and get initial vars
             attributes: {
                 let mut m = FxHashMap::default();
@@ -910,7 +908,7 @@ impl LivingEntity {
             }
         }
         if !changed.is_empty() {
-            crate::entity::attributes::send_attribute_updates_deferred(self, changed);
+            crate::entity::attributes::send_attribute_updates_for_living(self, changed);
         }
     }
 
@@ -927,7 +925,7 @@ impl LivingEntity {
             self.apply_equipment_slot_attribute_modifiers(slot, stack, &mut touched);
         }
         if !touched.is_empty() {
-            crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+            crate::entity::attributes::send_attribute_updates_for_living(self, touched);
         }
     }
 
@@ -1293,12 +1291,12 @@ impl LivingEntity {
                         ids.push((attribute.id, id.clone()));
                     }
                 }
-                crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+                crate::entity::attributes::send_attribute_updates_for_living(self, touched);
             } else if !holds && active {
                 for (attribute, id, _, _) in &resolved {
                     self.update_attribute(attribute, |inst| inst.remove_modifier(id));
                 }
-                crate::entity::attributes::send_attribute_updates_deferred(self, touched);
+                crate::entity::attributes::send_attribute_updates_for_living(self, touched);
             }
         }
         if holds {
@@ -1793,15 +1791,6 @@ impl LivingEntity {
 
     /// Vanilla `refreshDirtyAttributes`: reports every attribute modified since the last refresh.
     fn refresh_dirty_attributes(&self, caller: &dyn EntityBase) {
-        let deferred = std::mem::take(
-            &mut *self
-                .deferred_attribute_updates
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
-        if !deferred.is_empty() {
-            crate::entity::attributes::send_attribute_updates_for_living(self, deferred);
-        }
         let updated: Vec<u8> = self
             .attributes
             .write()
@@ -3279,7 +3268,7 @@ impl LivingEntity {
         if ground {
             // Vanilla `Entity.checkFallDamage`: the drop of the landing move counts before `fallOn`.
             if height_difference < 0.0 && !self.entity.is_in_water() {
-                let landed = self.fall_distance.load() - (height_difference as f32);
+                let landed = self.fall_distance.load() - height_difference;
                 self.fall_distance.store(landed);
             }
             let fall_distance = self.fall_distance.swap(0.0);
@@ -3297,8 +3286,8 @@ impl LivingEntity {
                     let current_y = self.entity.pos.load().y;
                     player.trigger_advancement_with(
                         crate::entity::player::advancement::trigger::AdvancementTrigger::FallFromHeight {
-                            distance_y: f64::from(fall_distance),
-                            from_y: current_y + f64::from(fall_distance),
+                            distance_y: fall_distance,
+                            from_y: current_y + fall_distance,
                             to_y: current_y,
                         },
                         crate::entity::player::advancement::context::TriggerContext::default()
@@ -3325,9 +3314,9 @@ impl LivingEntity {
                 && !self.should_prevent_fall_damage_in_area()
             {
                 let distance = self.fall_distance.load();
-                distance - (height_difference as f32)
+                distance - height_difference
             } else {
-                0f32
+                0.0
             };
             self.fall_distance.store(new_fall_distance);
         }
@@ -3337,7 +3326,7 @@ impl LivingEntity {
     pub fn handle_fall_damage(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
     ) -> bool {
         self.handle_fall_damage_from(caller, fall_distance, damage_modifier, DamageType::FALL)
@@ -3347,7 +3336,7 @@ impl LivingEntity {
     pub fn handle_fall_damage_from(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
         damage_type: DamageType,
     ) -> bool {
@@ -3368,7 +3357,7 @@ impl LivingEntity {
     pub fn cause_fall_damage(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
         damage_type: DamageType,
     ) -> bool {
@@ -3399,9 +3388,7 @@ impl LivingEntity {
             self.current_impulse_impact_pos
                 .load()
                 .map_or(fall_distance, |impact_pos| {
-                    let effective = f64::from(fall_distance)
-                        .min(impact_pos.y - self.entity.pos.load().y)
-                        as f32;
+                    let effective = fall_distance.min(impact_pos.y - self.entity.pos.load().y);
                     if effective <= 0.0 {
                         self.reset_current_impulse_context();
                     } else {
@@ -3426,7 +3413,7 @@ impl LivingEntity {
     fn calculate_fall_damage(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
     ) -> i32 {
         caller.get_mob().map_or_else(
@@ -3435,12 +3422,12 @@ impl LivingEntity {
         )
     }
 
-    pub fn base_fall_damage(&self, fall_distance: f32, damage_modifier: f32) -> i32 {
+    pub fn base_fall_damage(&self, fall_distance: f64, damage_modifier: f32) -> i32 {
         if self.is_immune_to_fall_damage() {
             return 0;
         }
-        let fall_power = f64::from(fall_distance) + 1.0E-6
-            - self.get_attribute_value(&Attributes::SAFE_FALL_DISTANCE);
+        let fall_power =
+            fall_distance + 1.0E-6 - self.get_attribute_value(&Attributes::SAFE_FALL_DISTANCE);
         (fall_power
             * f64::from(damage_modifier)
             * self.get_attribute_value(&Attributes::FALL_DAMAGE_MULTIPLIER))
@@ -3449,7 +3436,7 @@ impl LivingEntity {
 
     pub fn propagate_fall_to_passengers(
         &self,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
         damage_type: DamageType,
     ) {
@@ -4072,6 +4059,266 @@ impl LivingEntity {
         }
     }
 
+    /// Vanilla `LivingEntity.updatingUsingItem`.
+    #[allow(clippy::too_many_lines)]
+    fn tick_item_use(&self, caller: &dyn EntityBase, server: &Server) {
+        let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
+        if remaining_use_ticks > 0 {
+            let item_in_use = self.refresh_item_in_use(caller);
+            if let Some(item) = item_in_use.as_ref() {
+                server
+                    .item_registry
+                    .on_use_tick(item, caller, remaining_use_ticks);
+                // vanilla `ServerPlayer.updateUsingItem`: `USING_ITEM` fires on every tick of an item use
+                if let Some(player) = caller.get_player()
+                    && player.has_criterion_listeners("minecraft:using_item")
+                {
+                    let looking_at = player
+                        .get_target_entity(&player.world(), 128.0)
+                        .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name));
+                    player.trigger_advancement_with(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::UsingItem {
+                            item_id: item.item.registry_key.to_string(),
+                            looking_at,
+                        },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .item("item", item.clone()),
+                    );
+                }
+            }
+        }
+
+        {
+            let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
+            if remaining_use_ticks > 0 {
+                let item_in_use = self
+                    .item_in_use
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone();
+                if let Some(item) = item_in_use
+                    && item
+                        .get_data_component::<ConsumableImpl>()
+                        .is_some_and(|consumable| {
+                            consumable.should_emit_particles_and_sounds(remaining_use_ticks)
+                        })
+                {
+                    self.play_consume_sound(caller, &item, false);
+                }
+            }
+        }
+
+        // Current active item
+        if self.item_use_time.load(Ordering::Relaxed) > 0
+            && self.item_use_time.fetch_sub(1, Ordering::Relaxed) <= 1
+        {
+            let item_in_use = self
+                .item_in_use
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            if let Some(item) = item_in_use.as_ref() {
+                // `ServerPlayer.completeUsingItem` tells the player's own client first (entity event 9)
+                if let Some(player) = caller.get_player() {
+                    player.try_send_client_packet(
+                        &pumpkin_protocol::java::client::play::CEntityStatus::new(
+                            self.entity.entity_id,
+                            EntityStatus::UseItemComplete as i8,
+                        ),
+                    );
+                }
+
+                // Consume item
+                if let Some(food) = item.get_data_component::<FoodImpl>()
+                    && let Some(player) = caller.get_player()
+                {
+                    player
+                        .hunger_manager
+                        .eat(player, food.nutrition as u8, food.saturation);
+                    // Vanilla `FoodProperties.onConsume`: the consumable's sound (NEUTRAL, volume 1.0, pitch
+                    // triangle(1.0, 0.4)) for everyone, then the burp (PLAYERS, 0.5, 0.9..1.0).
+                    if !self.entity.is_silent() {
+                        let world = self.entity.world.load();
+                        let pos = self.entity.pos.load();
+                        let mut rng = rand::rng();
+                        let eat_pitch =
+                            0.4f32.mul_add(rng.random::<f32>() - rng.random::<f32>(), 1.0);
+                        match item.get_data_component::<ConsumableImpl>() {
+                            // 26.4: a consumable may have no sound
+                            Some(ConsumableImpl {
+                                sound_event: None, ..
+                            }) => {}
+                            Some(ConsumableImpl {
+                                sound_event: Some(sound_event),
+                                ..
+                            }) => world.play_sound_event_fine(
+                                sound_event,
+                                SoundCategory::Neutral,
+                                &pos,
+                                1.0,
+                                eat_pitch,
+                            ),
+                            None => world.play_sound_fine(
+                                Sound::EntityGenericEat,
+                                SoundCategory::Neutral,
+                                &pos,
+                                1.0,
+                                eat_pitch,
+                            ),
+                        }
+                        // 26.4: `Player.playSound`, the eater's own client plays it itself
+                        world.play_sound_raw_expect(
+                            player,
+                            Sound::EntityPlayerBurp as u16,
+                            SoundCategory::Players,
+                            &pos,
+                            0.5,
+                            0.9 + rng.random::<f32>() * 0.1,
+                        );
+                    }
+                    self.entity.world.load().play_bedrock_level_sound(
+                        "burp",
+                        &self.entity.pos.load(),
+                        -1,
+                    );
+                }
+
+                // Vanilla `Consumable.onConsume` -> `emitParticlesAndSounds` -> `LivingEntity.playSound`: for a player that
+                // is `Player.playSound` (excludes the consumer itself, its client plays the sound; r3 effx06 trace).
+                // (a player's food already played it above).
+                if item.get_data_component::<ConsumableImpl>().is_some()
+                    && !(caller.get_player().is_some()
+                        && item.get_data_component::<FoodImpl>().is_some())
+                {
+                    self.play_consume_sound(caller, item, false);
+                }
+                // Vanilla `Consumable.onConsume`: the ITEM_USED stat and the CONSUME_ITEM trigger run before the
+                // consume effects (so before e.g. an effects_changed grant), the game event after them.
+                if let Some(player) = caller.get_player() {
+                    if item.get_data_component::<ConsumableImpl>().is_some() {
+                        player.increment_stat(
+                            pumpkin_data::statistic::StatisticCategory::Used,
+                            i32::from(item.item.id),
+                            1,
+                        );
+                    }
+                    player.trigger_advancement_with(
+                        crate::entity::player::advancement::trigger::AdvancementTrigger::ConsumeItem {
+                            item_id: format!("minecraft:{}", item.item.registry_key),
+                        },
+                        crate::entity::player::advancement::context::TriggerContext::complete()
+                            .item("item", item.clone()),
+                    );
+                }
+                self.apply_consumable_effects(caller, item);
+
+                // Handle potion consumption
+                if item
+                    .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
+                    .is_some()
+                {
+                    let effects = crate::item::potion::PotionContents::read_potion_effects(item);
+                    crate::item::potion::PotionContents::apply_effects_to(
+                        self,
+                        effects,
+                        1.0,
+                        crate::item::potion::PotionApplicationSource::Normal,
+                        None,
+                    );
+                }
+
+                if let Some(ominous) = item
+                    .get_data_component::<pumpkin_data::data_component_impl::OminousBottleAmplifierImpl>()
+                {
+                    self.add_effect(Effect {
+                        effect_type: &StatusEffect::BAD_OMEN,
+                        duration: 120_000,
+                        amplifier: ominous.amplifier.clamp(0, 4) as u8,
+                        ambient: false,
+                        show_particles: false,
+                        show_icon: true,
+                        blend: false,
+                    });
+                }
+
+                self.apply_stew_effects(item);
+
+                // Vanilla `Consumable.onConsume` tail: `gameEvent(DRINK)` for the drink animation, `EAT` otherwise
+                // (vibration for sculk sensors), emitted with the consumer as source before the stack is consumed.
+                if let Some(consumable) = item.get_data_component::<ConsumableImpl>() {
+                    let event = if consumable.animation == ConsumeAnimation::Drink {
+                        pumpkin_data::game_event::GameEvent::Drink
+                    } else {
+                        pumpkin_data::game_event::GameEvent::Eat
+                    };
+                    self.entity.world.load().emit_game_event_with_context(
+                        event.name(),
+                        self.entity.pos.load(),
+                        &crate::world::game_event::GameEventContext {
+                            source_entity: Some(caller),
+                        },
+                    );
+                }
+
+                if let Some(player) = caller.get_player() {
+                    // Vanilla `ItemStack.finishUsingItem`: consume one, then apply `use_remainder`.
+                    let finish_using = |mut stack: ItemStack| {
+                        let stack_count_before_using = stack.item_count;
+                        let gamemode = player.gamemode.load();
+                        stack.decrement_unless_creative(gamemode, 1);
+                        match item.get_data_component::<UseRemainderImpl>() {
+                            Some(use_remainder) => use_remainder.convert_into_remainder(
+                                stack,
+                                stack_count_before_using,
+                                gamemode == GameMode::Creative,
+                                |mut extra| {
+                                    if !player.inventory.insert_stack_anywhere(&mut extra)
+                                        && !extra.is_empty()
+                                    {
+                                        player.drop_item(extra);
+                                    }
+                                },
+                            ),
+                            None => stack,
+                        }
+                    };
+
+                    let hand = self
+                        .active_hand
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .unwrap_or(Hand::Right);
+                    let stack = self.get_stack_in_hand(caller, hand);
+                    player
+                        .inventory
+                        .set_stack_in_hand(hand, finish_using(stack));
+
+                    if let Some(cooldown) = item.get_use_cooldown() {
+                        let group = cooldown
+                            .cooldown_group
+                            .clone()
+                            .unwrap_or_else(|| item.item.registry_key.to_string());
+                        player.start_cooldown(group, (cooldown.seconds * 20.0) as i32);
+                    }
+                } else if let Some(mob) = caller.get_mob()
+                    && mob.uses_items_before_ai()
+                    && let Some(use_remainder) = item.get_data_component::<UseRemainderImpl>()
+                {
+                    // The same for a mob: the bottle or bucket is in its hand until the goal stops.
+                    let mut stack = self.get_stack_in_hand(caller, Hand::Right);
+                    let count = stack.item_count;
+                    stack.decrement(1);
+                    mob.get_mob_entity().set_item_slot(
+                        &EquipmentSlot::MAIN_HAND,
+                        use_remainder.convert_into_remainder(stack, count, false, |_| {}),
+                    );
+                }
+
+                self.clear_active_hand();
+            }
+        }
+    }
+
     fn tick_effects(&self) {
         let mut effects_to_apply = Vec::new();
         let outcome = {
@@ -4459,7 +4706,7 @@ impl LivingEntity {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
 
         // Clear fall/fire state
-        self.fall_distance.store(0f32);
+        self.fall_distance.store(0.0);
         self.reset_current_impulse_context();
         self.death_time.store(0, Relaxed);
         if self.arrow_count.load(Relaxed) != 0 {
@@ -4530,7 +4777,7 @@ impl LivingEntity {
         } else {
             self.fall_distance.load()
         };
-        nbt.put_double("fall_distance", f64::from(fall_distance));
+        nbt.put_double("fall_distance", fall_distance);
         let invulnerable_time = self.hurt_cooldown.load(Relaxed);
         if invulnerable_time > 0 {
             nbt.put_int("invulnerable_time", invulnerable_time);
@@ -4629,8 +4876,9 @@ impl LivingEntity {
         // Load fall distance, but if this entity is currently marked dead ensure we don't restore
         // a lethal fall distance that would immediately re-kill on spawn.
         let fall_distance = nbt
-            .get_numeric_float("fall_distance")
-            .or_else(|| nbt.get_numeric_float("FallDistance"))
+            .get_double("fall_distance")
+            .or_else(|| nbt.get_numeric_float("fall_distance").map(f64::from))
+            .or_else(|| nbt.get_numeric_float("FallDistance").map(f64::from))
             .unwrap_or(0.0);
         if self.dead.load(Relaxed) {
             self.fall_distance.store(0.0);
@@ -5551,7 +5799,7 @@ impl LivingEntity {
                 tracker.record_damage(
                     current_tick,
                     self.health.load() > 0.0 && !self.dead.load(Relaxed),
-                    fall_distance,
+                    fall_distance as f32,
                     fall_location,
                     damage_type,
                     effective_amount,
@@ -5750,6 +5998,15 @@ impl EntityBase for LivingEntity {
                 |grace_time| (grace_time > 0).then_some(grace_time - 1),
             );
         }
+        // Vanilla order is `tickEffects`, `updatingUsingItem`, then `aiStep`; only the mobs whose goals depend on it
+        // take it here, the others keep their use after the goals.
+        let item_use_first = caller
+            .get_mob()
+            .is_some_and(super::mob::Mob::uses_items_before_ai);
+        if item_use_first {
+            self.tick_effects();
+            self.tick_item_use(caller, server);
+        }
         if (is_alive || in_death_animation) && !is_player {
             self.tick_movement(caller);
             // vanilla `LivingEntity.baseTick` hurts only players outside the world border (`instanceof Player`)
@@ -5836,253 +6093,15 @@ impl EntityBase for LivingEntity {
             self.on_changed_block(caller, current_block_pos);
         }
 
-        self.tick_effects();
+        if !item_use_first {
+            self.tick_effects();
+        }
         if !is_player {
             self.tick_enchantment_effects(|| self.snapshot_equipped_stacks());
         }
 
-        let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
-        if remaining_use_ticks > 0 {
-            let item_in_use = self.refresh_item_in_use(caller);
-            if let Some(item) = item_in_use.as_ref() {
-                server
-                    .item_registry
-                    .on_use_tick(item, caller, remaining_use_ticks);
-                // vanilla `ServerPlayer.updateUsingItem`: `USING_ITEM` fires on every tick of an item use
-                if let Some(player) = caller.get_player()
-                    && player.has_criterion_listeners("minecraft:using_item")
-                {
-                    let looking_at = player
-                        .get_target_entity(&player.world(), 128.0)
-                        .map(|e| format!("minecraft:{}", e.get_entity().entity_type.resource_name));
-                    player.trigger_advancement_with(
-                        crate::entity::player::advancement::trigger::AdvancementTrigger::UsingItem {
-                            item_id: item.item.registry_key.to_string(),
-                            looking_at,
-                        },
-                        crate::entity::player::advancement::context::TriggerContext::complete()
-                            .item("item", item.clone()),
-                    );
-                }
-            }
-        }
-
-        {
-            let remaining_use_ticks = self.item_use_time.load(Ordering::Relaxed);
-            if remaining_use_ticks > 0 {
-                let item_in_use = self
-                    .item_in_use
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .clone();
-                if let Some(item) = item_in_use
-                    && item
-                        .get_data_component::<ConsumableImpl>()
-                        .is_some_and(|consumable| {
-                            consumable.should_emit_particles_and_sounds(remaining_use_ticks)
-                        })
-                {
-                    self.play_consume_sound(caller, &item, false);
-                }
-            }
-        }
-
-        // Current active item
-        if self.item_use_time.load(Ordering::Relaxed) > 0
-            && self.item_use_time.fetch_sub(1, Ordering::Relaxed) <= 1
-        {
-            let item_in_use = self
-                .item_in_use
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clone();
-            if let Some(item) = item_in_use.as_ref() {
-                // `ServerPlayer.completeUsingItem` tells the player's own client first (entity event 9)
-                if let Some(player) = caller.get_player() {
-                    player.try_send_client_packet(
-                        &pumpkin_protocol::java::client::play::CEntityStatus::new(
-                            self.entity.entity_id,
-                            EntityStatus::UseItemComplete as i8,
-                        ),
-                    );
-                }
-
-                // Consume item
-                if let Some(food) = item.get_data_component::<FoodImpl>()
-                    && let Some(player) = caller.get_player()
-                {
-                    player
-                        .hunger_manager
-                        .eat(player, food.nutrition as u8, food.saturation);
-                    // Vanilla `FoodProperties.onConsume`: the consumable's sound (NEUTRAL, volume 1.0, pitch
-                    // triangle(1.0, 0.4)) for everyone, then the burp (PLAYERS, 0.5, 0.9..1.0).
-                    if !self.entity.is_silent() {
-                        let world = self.entity.world.load();
-                        let pos = self.entity.pos.load();
-                        let mut rng = rand::rng();
-                        let eat_pitch =
-                            0.4f32.mul_add(rng.random::<f32>() - rng.random::<f32>(), 1.0);
-                        match item.get_data_component::<ConsumableImpl>() {
-                            // 26.4: a consumable may have no sound
-                            Some(ConsumableImpl {
-                                sound_event: None, ..
-                            }) => {}
-                            Some(ConsumableImpl {
-                                sound_event: Some(sound_event),
-                                ..
-                            }) => world.play_sound_event_fine(
-                                sound_event,
-                                SoundCategory::Neutral,
-                                &pos,
-                                1.0,
-                                eat_pitch,
-                            ),
-                            None => world.play_sound_fine(
-                                Sound::EntityGenericEat,
-                                SoundCategory::Neutral,
-                                &pos,
-                                1.0,
-                                eat_pitch,
-                            ),
-                        }
-                        // 26.4: `Player.playSound`, the eater's own client plays it itself
-                        world.play_sound_raw_expect(
-                            player,
-                            Sound::EntityPlayerBurp as u16,
-                            SoundCategory::Players,
-                            &pos,
-                            0.5,
-                            0.9 + rng.random::<f32>() * 0.1,
-                        );
-                    }
-                    self.entity.world.load().play_bedrock_level_sound(
-                        "burp",
-                        &self.entity.pos.load(),
-                        -1,
-                    );
-                }
-
-                // Vanilla `Consumable.onConsume` -> `emitParticlesAndSounds` -> `LivingEntity.playSound`: for a player that
-                // is `Player.playSound` (excludes the consumer itself, its client plays the sound; r3 effx06 trace).
-                // (a player's food already played it above).
-                if item.get_data_component::<ConsumableImpl>().is_some()
-                    && !(caller.get_player().is_some()
-                        && item.get_data_component::<FoodImpl>().is_some())
-                {
-                    self.play_consume_sound(caller, item, false);
-                }
-                // Vanilla `Consumable.onConsume`: the ITEM_USED stat and the CONSUME_ITEM trigger run before the
-                // consume effects (so before e.g. an effects_changed grant), the game event after them.
-                if let Some(player) = caller.get_player() {
-                    if item.get_data_component::<ConsumableImpl>().is_some() {
-                        player.increment_stat(
-                            pumpkin_data::statistic::StatisticCategory::Used,
-                            i32::from(item.item.id),
-                            1,
-                        );
-                    }
-                    player.trigger_advancement_with(
-                        crate::entity::player::advancement::trigger::AdvancementTrigger::ConsumeItem {
-                            item_id: format!("minecraft:{}", item.item.registry_key),
-                        },
-                        crate::entity::player::advancement::context::TriggerContext::complete()
-                            .item("item", item.clone()),
-                    );
-                }
-                self.apply_consumable_effects(caller, item);
-
-                // Handle potion consumption
-                if item
-                    .get_data_component::<pumpkin_data::data_component_impl::PotionContentsImpl>()
-                    .is_some()
-                {
-                    let effects = crate::item::potion::PotionContents::read_potion_effects(item);
-                    crate::item::potion::PotionContents::apply_effects_to(
-                        self,
-                        effects,
-                        1.0,
-                        crate::item::potion::PotionApplicationSource::Normal,
-                        None,
-                    );
-                }
-
-                if let Some(ominous) = item
-                    .get_data_component::<pumpkin_data::data_component_impl::OminousBottleAmplifierImpl>()
-                {
-                    self.add_effect(Effect {
-                        effect_type: &StatusEffect::BAD_OMEN,
-                        duration: 120_000,
-                        amplifier: ominous.amplifier.clamp(0, 4) as u8,
-                        ambient: false,
-                        show_particles: false,
-                        show_icon: true,
-                        blend: false,
-                    });
-                }
-
-                self.apply_stew_effects(item);
-
-                // Vanilla `Consumable.onConsume` tail: `gameEvent(DRINK)` for the drink animation, `EAT` otherwise
-                // (vibration for sculk sensors), emitted with the consumer as source before the stack is consumed.
-                if let Some(consumable) = item.get_data_component::<ConsumableImpl>() {
-                    let event = if consumable.animation == ConsumeAnimation::Drink {
-                        pumpkin_data::game_event::GameEvent::Drink
-                    } else {
-                        pumpkin_data::game_event::GameEvent::Eat
-                    };
-                    self.entity.world.load().emit_game_event_with_context(
-                        event.name(),
-                        self.entity.pos.load(),
-                        &crate::world::game_event::GameEventContext {
-                            source_entity: Some(caller),
-                        },
-                    );
-                }
-
-                if let Some(player) = caller.get_player() {
-                    // Vanilla `ItemStack.finishUsingItem`: consume one, then apply `use_remainder`.
-                    let finish_using = |mut stack: ItemStack| {
-                        let stack_count_before_using = stack.item_count;
-                        let gamemode = player.gamemode.load();
-                        stack.decrement_unless_creative(gamemode, 1);
-                        match item.get_data_component::<UseRemainderImpl>() {
-                            Some(use_remainder) => use_remainder.convert_into_remainder(
-                                stack,
-                                stack_count_before_using,
-                                gamemode == GameMode::Creative,
-                                |mut extra| {
-                                    if !player.inventory.insert_stack_anywhere(&mut extra)
-                                        && !extra.is_empty()
-                                    {
-                                        player.drop_item(extra);
-                                    }
-                                },
-                            ),
-                            None => stack,
-                        }
-                    };
-
-                    let hand = self
-                        .active_hand
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .unwrap_or(Hand::Right);
-                    let stack = self.get_stack_in_hand(caller, hand);
-                    player
-                        .inventory
-                        .set_stack_in_hand(hand, finish_using(stack));
-
-                    if let Some(cooldown) = item.get_use_cooldown() {
-                        let group = cooldown
-                            .cooldown_group
-                            .clone()
-                            .unwrap_or_else(|| item.item.registry_key.to_string());
-                        player.start_cooldown(group, (cooldown.seconds * 20.0) as i32);
-                    }
-                }
-
-                self.clear_active_hand();
-            }
+        if !item_use_first {
+            self.tick_item_use(caller, server);
         }
 
         // Vanilla decrements a `ServerPlayer`'s `damageCooldownTime` in `ServerPlayer.tick` (the level's entity tick,
@@ -7231,6 +7250,24 @@ mod ai_step_tests {
         assert!((observed.input.z - 0.49).abs() < f64::EPSILON);
         assert!((living.entity.pos.load().x - 0.002).abs() < f64::EPSILON);
         assert_eq!(living.movement_input.load().z, 0.5);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn fall_distance_accumulates_in_double_precision() -> TestResult {
+        let folder = tempfile::tempdir()?;
+        let world = world(&folder);
+        let mob = probe(world.clone(), Arc::new(AtomicUsize::new(0)));
+        let living = &mob.mob.living_entity;
+        // vanilla `fallDistance` is a double: thirty drops of 0.1 are a little over 3, the same sum in floats is not
+        for _ in 0..30 {
+            living.fall(&mob, -0.1, false);
+        }
+        assert_eq!(
+            living.fall_distance.load(),
+            (0..30).fold(0.0, |sum, _| sum + 0.1)
+        );
+        world.level.shutdown().await;
         Ok(())
     }
 

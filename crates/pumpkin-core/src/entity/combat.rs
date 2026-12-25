@@ -126,6 +126,27 @@ pub fn mace_smash_damage_bonus(fall_distance: f64) -> f64 {
     }
 }
 
+/// Vanilla `Player.baseDamageScaleFactor`.
+#[must_use]
+pub fn melee_charge_factor(charge: f32) -> f32 {
+    0.2 + charge * charge * 0.8
+}
+
+/// The float steps of vanilla `Player.attack`: weapon bonus, critical hit, then the enchantment damage.
+#[must_use]
+pub fn melee_damage(
+    item_damage: f32,
+    weapon_bonus: f32,
+    critical: bool,
+    enchant_damage: f32,
+) -> f32 {
+    let mut damage = item_damage.max(0.0) + weapon_bonus;
+    if critical {
+        damage *= 1.5;
+    }
+    damage + enchant_damage
+}
+
 /// Vanilla `MaceItem.knockback`: pushes everything near the victim away from it.
 pub fn mace_smash_knockback(world: &World, attacker: &dyn EntityBase, victim: &dyn EntityBase) {
     let victim_entity = victim.get_entity();
@@ -842,6 +863,19 @@ impl CombatTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn melee_damage_rounds_every_step_like_vanilla() {
+        let charge = 0.875f32;
+        let item = 7.0 * melee_charge_factor(charge);
+        assert_eq!(
+            melee_damage(item, 0.0, false, 0.0),
+            7.0f32 * (0.2 + charge * charge * 0.8)
+        );
+        // the enchantment part is added after the critical hit
+        assert_eq!(melee_damage(8.0, 0.0, true, 3.0), 15.0);
+        assert_eq!(melee_damage(7.0, 4.0, true, 0.0), 16.5);
+    }
 
     #[test]
     fn zero_resistance_keeps_full_strength() {

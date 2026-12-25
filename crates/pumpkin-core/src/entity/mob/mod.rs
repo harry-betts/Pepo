@@ -2286,7 +2286,7 @@ pub trait Mob: EntityBase + Send + Sync {
     fn cause_fall_damage(
         &self,
         caller: &dyn EntityBase,
-        fall_distance: f32,
+        fall_distance: f64,
         damage_modifier: f32,
         damage_type: DamageType,
     ) -> bool {
@@ -2298,7 +2298,7 @@ pub trait Mob: EntityBase + Send + Sync {
         )
     }
 
-    fn calculate_fall_damage(&self, fall_distance: f32, damage_modifier: f32) -> i32 {
+    fn calculate_fall_damage(&self, fall_distance: f64, damage_modifier: f32) -> i32 {
         self.get_mob_entity()
             .living_entity
             .base_fall_damage(fall_distance, damage_modifier)
@@ -2882,6 +2882,11 @@ pub trait Mob: EntityBase + Send + Sync {
 
     /// Runs after navigation and before the movement controls, where vanilla ticks a mob's brain.
     fn custom_server_ai_step(&self, _caller: &dyn EntityBase) {}
+
+    /// Whether the item in use is ticked before the goals like vanilla does, see `LivingEntity::tick`.
+    fn uses_items_before_ai(&self) -> bool {
+        false
+    }
 
     /// Builds this mob's brain from its saved memories; goal mobs keep the brain-dead default.
     fn make_brain(&self, _packed: &PackedMemories) -> Brain {

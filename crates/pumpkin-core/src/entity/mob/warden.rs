@@ -58,7 +58,10 @@ const RECENT_PROJECTILE_TTL: i32 = 100;
 const DISTURBANCE_TTL: i32 = 100;
 const VIBRATION_LISTENER_RANGE: i32 = 16;
 /// Ticks between a brain target (attack target, disturbance) and the first path step (activity switch, `MoveToTargetSink`).
+/// Counted from a target set by the brain itself; see the two adjustments for targets set outside it.
 const WALK_START_DELAY: i32 = 3;
+/// A hit lands between two ticks: the walk starts one tick later than for a target the brain set.
+const HIT_WALK_START_DELAY: i32 = WALK_START_DELAY + 1;
 
 /// Vanilla `AngerLevel`.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -653,7 +656,7 @@ impl Goal for InvestigateGoal {
             navigator.set_progress(NavigatorGoal {
                 current_progress: here,
                 destination: center,
-                speed: 0.7,
+                speed: f64::from(0.7f32),
                 reach: 0,
             });
         }
@@ -1222,7 +1225,7 @@ impl WardenEntity {
             goal_selector.add_goal(
                 4,
                 Box::new(
-                    MeleeAttackGoal::new(1.2, true)
+                    MeleeAttackGoal::new(f64::from(1.2f32), true)
                         .start_delayed_while(state.fight_delay.clone())
                         .with_attack_interval(19)
                         .without_start_throttle()
@@ -1413,6 +1416,8 @@ impl WardenEntity {
             let source_uuid = info.source;
             if owner.is_some() || active.is_none() || active == source_uuid {
                 set_disturbance_location(me, state, target_pos);
+                // vanilla's vibration ticker runs after the brain, ours before the goals: count from the tick before
+                state.last_goal_set_tick.fetch_sub(1, Ordering::Relaxed);
             }
         }
     }
@@ -1615,6 +1620,9 @@ impl Mob for WardenEntity {
                 let world = self.mob_entity.living_entity.entity.world.load_full();
                 if let Some(arc) = resolve_entity(&world, attacker.get_entity().entity_uuid) {
                     set_attack_target(self, &self.state, arc);
+                    self.state
+                        .fight_delay
+                        .store(HIT_WALK_START_DELAY, Ordering::Relaxed);
                 }
             }
         }

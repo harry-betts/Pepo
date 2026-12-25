@@ -462,7 +462,7 @@ def cmb05_mace_matrix(S):
             nb = S.summon("zombie", cx - 1.2, 0, 3.6, BIG)
             S.record(nb, "Motion", "Health", "HurtTime")
         S.record(z, "HurtTime")
-        S.record(z, "Health", tol=1e-4, reason="D82: melee damage is computed in f64 and rounded once to f32 (vanilla rounds each float step): 1 ULP of the f32 health")
+        S.record(z, "Health")
         S.record(b, "Health", known=D2)
         S.record(b, "fall_distance", tol=1e-5, known=D2)
     S.watch(obs, None, events=("damage_event", "animate"))

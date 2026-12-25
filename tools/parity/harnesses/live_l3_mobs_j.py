@@ -499,6 +499,8 @@ def mob19g_nautilus_swim(S):
     bot = S.bot("Nw", 0.5, 0, -2.5, yaw=0, gamemode="creative")
     S.fill(-7, -1, 4, 6, 5, 17, "glass")
     S.fill(-6, 0, 5, 5, 5, 16, "water")
+    # a lid: a zombie nautilus that jumps out of the water burns in the sun on vanilla too, on a random swim path
+    S.fill(-7, 6, 4, 6, 6, 17, "glass")
     for i, ty in enumerate(("nautilus", "nautilus", "zombie_nautilus", "zombie_nautilus")):
         n = S.summon(ty, -3.5 + 2.5 * i, 2.5, 10.5, P, label=f"nw{i}_{S.idx}")
         S.record(n, "Air", mode="final")

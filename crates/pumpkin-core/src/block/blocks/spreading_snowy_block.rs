@@ -96,7 +96,7 @@ impl SpreadingSnowyBlock {
             return false;
         }
 
-        let light_dampening_top_face = LightEngine::get_light_dampening_into(
+        let light_dampening_top_face = LightEngine::light_dampening_into(
             state,
             above_state,
             BlockDirection::Up,

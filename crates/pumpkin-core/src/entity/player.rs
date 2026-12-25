@@ -332,7 +332,7 @@ use bytes::Bytes;
 use super::breath::BreathManager;
 use super::combat::{
     self, AttackType, can_smash_attack, mace_smash_damage_bonus, mace_smash_knockback,
-    player_attack_sound,
+    melee_charge_factor, melee_damage, player_attack_sound,
 };
 use super::hunger::HungerManager;
 use super::item::ItemEntity;
@@ -726,6 +726,8 @@ pub struct Player {
     pub subscribed_debug_sample: AtomicBool,
     /// Whether the client has reported that it has loaded.
     pub client_loaded: AtomicBool,
+    /// The join sequence (vanilla `PlayerList.placeNewPlayer`) is still running: ticks leave the player alone.
+    pub joining: AtomicBool,
     /// The client asked for another view distance; applied once after its packets of the tick.
     pub view_distance_changed: AtomicBool,
     pub bedrock_spawned: AtomicBool,
@@ -1169,6 +1171,7 @@ impl Player {
             last_attacked_ticks: AtomicU32::new(0),
             last_item_in_main_hand: std::sync::Mutex::new(ItemStack::EMPTY.clone()),
             client_loaded: AtomicBool::new(initially_loaded),
+            joining: AtomicBool::new(false),
             view_distance_changed: AtomicBool::new(false),
             bedrock_spawned: AtomicBool::new(false),
             client_loaded_timeout: AtomicU32::new(if initially_loaded { 0 } else { 60 }),
@@ -1903,7 +1906,6 @@ impl Player {
         };
         let base_attack_speed = 4.0;
 
-        let mut damage_multiplier = 1.0;
         let mut add_speed = 0.0;
         let mut extra_ench_damage = 0.0;
         let mut knockback_level = 0.0f64;
@@ -1989,17 +1991,9 @@ impl Player {
         };
         self.last_attacked_ticks.store(0, Ordering::Relaxed);
 
-        // Only reduce attack damage if in cooldown
-        if attack_cooldown_progress < 1.0 {
-            damage_multiplier = attack_cooldown_progress.powi(2).mul_add(0.8, 0.2);
-        }
-
-        // Modify the added damage based on the multiplier.
-        let mut damage = base_damage * damage_multiplier;
-        damage += extra_ench_damage * attack_cooldown_progress;
-
         // Strength and weakness are attack damage modifiers, already part of `base_damage`.
-        damage = damage.max(0.0);
+        let item_damage = base_damage as f32 * melee_charge_factor(attack_cooldown_progress as f32);
+        let enchant_damage = extra_ench_damage as f32 * attack_cooldown_progress as f32;
 
         let pos = victim_entity.pos.load();
         let attack_type = AttackType::new(
@@ -2011,8 +2005,8 @@ impl Player {
         let is_mace_smash = item_stack.item.id == pumpkin_data::item::Item::MACE.id
             && can_smash_attack(&self.living_entity);
         // Vanilla adds the weapon's damage bonus before the critical hit multiplier.
-        if is_mace_smash {
-            let fall_distance = f64::from(self.living_entity.fall_distance.load());
+        let weapon_bonus = if is_mace_smash {
+            let fall_distance = self.living_entity.fall_distance.load();
             let smash_bonus_per_block =
                 f64::from(crate::enchantment::engine::modify_fall_based_damage(
                     &item_stack,
@@ -2024,13 +2018,18 @@ impl Player {
                     },
                     0.0,
                 ));
-            damage += smash_bonus_per_block
-                .mul_add(fall_distance, mace_smash_damage_bonus(fall_distance));
-        }
+            smash_bonus_per_block.mul_add(fall_distance, mace_smash_damage_bonus(fall_distance))
+                as f32
+        } else {
+            0.0
+        };
 
-        if matches!(attack_type, AttackType::Critical) {
-            damage *= 1.5;
-        }
+        let damage = melee_damage(
+            item_damage,
+            weapon_bonus,
+            matches!(attack_type, AttackType::Critical),
+            enchant_damage,
+        );
 
         let old_movement = victim_entity.velocity.load();
         if crate::parity_trace() {
@@ -2044,7 +2043,7 @@ impl Player {
         let victim_health_before = victim.get_living_entity().map(|l| l.health.load());
         if !victim.damage_with_context(
             victim.as_ref(),
-            damage as f32,
+            damage,
             if is_mace_smash {
                 DamageType::MACE_SMASH
             } else {
@@ -2100,7 +2099,7 @@ impl Player {
             }
         }
         self.trigger_advancement_with(
-            crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntity { dealt: damage },
+            crate::entity::player::advancement::trigger::AdvancementTrigger::PlayerHurtEntity { dealt: f64::from(damage) },
             // vanilla `PlayerHurtEntityTrigger`: `damage` (the melee hit the player dealt) and the hurt `entity`
             crate::entity::player::advancement::context::TriggerContext::complete()
                 .entity_of("entity", victim.as_ref())
@@ -2116,8 +2115,8 @@ impl Player {
                         },
                         Some(self),
                         Some(self),
-                        damage,
-                        damage,
+                        f64::from(damage),
+                        f64::from(damage),
                         false,
                     ),
                 ),
@@ -2224,8 +2223,7 @@ impl Player {
                         .living_entity
                         .get_attribute_value(&Attributes::SWEEPING_DAMAGE_RATIO)
                         as f32;
-                    let sweep_base =
-                        ((base_damage * damage_multiplier) as f32).mul_add(sweep_ratio, 1.0);
+                    let sweep_base = item_damage.mul_add(sweep_ratio, 1.0);
 
                     // Vanilla `doSweepAttack`: living entities in the target's box grown by (1, 0.25, 1), within 3 blocks of
                     // the attacker.
@@ -2310,7 +2308,7 @@ impl Player {
                     attacker_entity,
                     victim.as_ref(),
                     knockback_strength,
-                    damage as f32,
+                    damage,
                 );
             }
             // Vanilla `causeExtraKnockback` ends a pushing hit by stopping the attacker sprinting
@@ -4599,7 +4597,7 @@ impl Player {
                 f64::from(pos.0.y) + 1.0,
                 f64::from(pos.0.z) + 0.5,
             );
-            let particles = (50.0 * f64::from(fall_distance)).clamp(0.0, 200.0) as i32;
+            let particles = (50.0 * fall_distance).clamp(0.0, 200.0) as i32;
             self.world().spawn_block_particle(
                 centered,
                 Vector3::new(0.3, 0.3, 0.3),
@@ -9533,8 +9531,8 @@ impl EntityBase for Player {
             let pitch = pitch.unwrap_or_else(|| self.living_entity.entity.pitch.load());
             self.request_teleport(position, yaw, pitch);
             // Pumpkin's tracker never runs `send_changes` for players (client moves are broadcast on arrival): flag the
-            // teleport, the tracker sends the viewers one absolute sync at its next pass (vanilla `sendChanges`, one tick
-            // later, no own packet at the teleport call; `e2e_02` `ben_found` needs it, `player02` no extra packet).
+            // teleport, the tracker sends the viewers one absolute sync at its next pass (vanilla `sendChanges` at the end
+            // of the level tick, no own packet at the teleport call; `e2e_02` `ben_found` needs it, `player02` no extra packet).
             self.teleport_sync_pending.store(true, Ordering::Relaxed);
         } else if let Some(player_arc) = self.world().get_player_by_uuid(self.gameprofile.id) {
             self.spawn_task(async move {

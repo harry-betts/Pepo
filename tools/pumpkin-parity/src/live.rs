@@ -111,8 +111,8 @@ pub fn run(args: &[String]) {
                     for _ in 0..rest.parse::<u32>().unwrap() {
                         let s = server.clone();
                         tokio::task::block_in_place(|| s.tick());
-                        // vanilla's frozen server loop keeps running `ServerEntity.sendChanges` between steps (idle pass):
-                        // the stepped tick's entity changes reach the bots before the next step
+                        // the stepped tick sends its own entity changes; vanilla's frozen server keeps ticking between steps
+                        // and runs `ServerEntity.sendChanges` again (idle pass), which advances the update intervals
                         idle_passes(
                             &server,
                             std::env::var("PARITY_IDLE_AFTER")

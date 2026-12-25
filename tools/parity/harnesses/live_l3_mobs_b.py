@@ -13,7 +13,6 @@ NAME = "live_l3_mobs_b"
 AREA = "L3 mob traces set B (round 5): elder guardian, trader, armadillo, snow/iron golem, piglin pick-up (live, bot)"
 
 D1 = "D1: random AI outcome / spread / timing (Entity.random not reproduced)"
-B43 = "D121: vanilla UseItemGoal timing of the trader drinks is not stable (a second 32 tick drink in some populations: same config exact in one scenario, 32 ticks late in another)"
 
 
 def probe(S, label, x=-14.5):
@@ -56,11 +55,16 @@ def mob27_trader_despawn_potions(S):
     b = S.summon("wandering_trader", 0.5, 0, 3.5, f"{P},{FACE},NoAI:1b,DespawnDelay:100")
     S.record(b, "DespawnDelay", tol=0)
     c = S.summon("wandering_trader", 8.5, 0, 3.5, f"{P},{FACE},DespawnDelay:6000")
-    S.record(c, "active_effects", "equipment", "Invisible", mode="shift", shift=2, known=B43)
+    S.record(c, "active_effects", "equipment", "Invisible", mode="shift", shift=2)
     S.watch(w, c, "meta.DATA_SHARED_FLAGS", mode="shift", shift=2)
     S.cmd("time set 6000", tick=150)
     d = S.summon("wandering_trader", 16.5, 0, 3.5, f'{P},{FACE},DespawnDelay:6000,active_effects:[{{id:"minecraft:invisibility",duration:1000}}]')
-    S.record(d, "active_effects", "equipment", mode="shift", shift=2, known=B43)
+    S.record(d, "active_effects", "equipment", mode="shift", shift=2)
+    # a drink that starts on a full goal tick ends on one, and vanilla's invisible flag is still the old one then: the
+    # trader drinks a second potion at once
+    e = S.summon("wandering_trader", -16.5, 0, 3.5, f"{P},{FACE},NoAI:1b,DespawnDelay:6000")
+    S.cmd(f"data merge entity {dash(e)} {{NoAI:0b}}", tick=10)
+    S.record(e, "equipment", "Invisible", mode="shift", shift=2)
 
 
 def mob14b_warden_dig_summon(S):
@@ -83,10 +87,9 @@ SND = dict(event_ignore=("pitch", "seed", "pos", "dist", "options", "speed"))
 D1_SNIFF = ("D1: the warden's first sensor scan is random (`Sensor.timeToTick = nextInt(scanRate)`): a vanilla warden near a player may "
             "sniff (pose SNIFFING 84 ticks, +35 anger, listening sound) from tick 1..20 on; Pumpkin sniffs from tick 20")
 D1_AMBIENT = "D1: warden ambient sounds (`entity.warden.angry/agitated/ambient`) follow the random `ambientSoundTime` draw"
-D_STEP = ("D122: the vanilla warden's first step after a new brain walk target comes 17 or 18 ticks after the hit (identical scenario, two "
-          "runs: steps at 17/21/25 and 18/22), and its final position differs by float noise (z 14.4999 vs 14.5) which moves the `floor` of the "
-          "sonic boom particle count; Pumpkin's path starts 3 ticks after the target at a fixed phase")
-WARDEN_EV = [("entity.warden.step", D_STEP), ("level_particles", D_STEP), ("entity.warden.listening", D1_SNIFF), ("entity.warden.listening_angry", D1_SNIFF), ("entity.warden.sniff", D1_SNIFF), ("entity.warden.angry", D1_AMBIENT), ("entity.warden.agitated", D1_AMBIENT),
+D1_STEP = ("D1: a vanilla warden that sniffs or strolls at random before the walk has covered part of a step already, which shifts the "
+           "phase of its step sounds")
+WARDEN_EV = [("entity.warden.step", D1_STEP), ("entity.warden.listening", D1_SNIFF), ("entity.warden.listening_angry", D1_SNIFF), ("entity.warden.sniff", D1_SNIFF), ("entity.warden.angry", D1_AMBIENT), ("entity.warden.agitated", D1_AMBIENT),
              ("entity.warden.ambient", D1_AMBIENT)]
 D1_MELEE = ("D1: the summoned warden of `mob14g` spawns on a random cell within 5 blocks of the shrieker (20 attempts) and melees the bot only "
             "when the end-of-sniff anger reaches it (bot within 6 blocks of the cell): two vanilla samples of the identical scenario "
@@ -112,6 +115,7 @@ def mob14d_warden_sonic_boom_trace(S):
     S.watch(bot, None, "health", events=("sound", "entity_event", "level_particles", "damage_event"), event_known=WARDEN_EV_MELEE, **SND)
     S.watch(bot, wd, "meta.DATA_POSE", known=D1_SNIFF, **SND)
     S.record(wd, "@target", mode="seq")
+    S.record(wd, "Pos", tol=1e-6)
 
 
 def mob14a_warden_vibration_trace(S):

@@ -317,31 +317,6 @@ pub fn send_attribute_updates_for_living(
     }
 }
 
-/// Like [`send_attribute_updates_for_living`] for changes vanilla makes in the entity tick (equipment modifiers, `detectEquipmentUpdates`).
-///
-/// `sendChanges` already ran this tick, so the packet goes out one tick later.
-///
-pub fn send_attribute_updates_deferred(
-    living: &crate::entity::living::LivingEntity,
-    attributes: Vec<Attributes>,
-) {
-    // Round 9 vanilla trace (zombie summoned at tick 1): the boots modifiers reach the viewer in the tick of the
-    // command, like a player's. The deferral below is kept for a mob whose equipment is set from its own tick.
-    if true {
-        send_attribute_updates_for_living(living, attributes);
-        return;
-    }
-    let mut deferred = living
-        .deferred_attribute_updates
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    for attribute in attributes {
-        if !deferred.iter().any(|a| a.id == attribute.id) {
-            deferred.push(attribute);
-        }
-    }
-}
-
 /// Sends the attributes queued by [`send_attribute_updates_for_living`] in a single packet.
 pub fn flush_attribute_updates_for_living(living: &crate::entity::living::LivingEntity) {
     let attributes = {
