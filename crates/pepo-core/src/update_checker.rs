@@ -509,12 +509,12 @@ mod tests {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
         let app = Router::new().route(
-            "/repos/Pumpkin-MC/Pumpkin/releases/latest",
+            "/repos/hdbz1/Pepo/releases/latest",
             get(|| async {
                 (
                     StatusCode::OK,
                     [(axum::http::header::CONTENT_TYPE, "application/json")],
-                    r#"{"tag_name":"0.3.0+26.3-26.60","html_url":"https://github.com/Pumpkin-MC/Pumpkin/releases/tag/0.3.0%2B26.3-26.60"}"#,
+                    r#"{"tag_name":"0.3.0+26.3-26.60","html_url":"https://github.com/hdbz1/Pepo/releases/tag/0.3.0%2B26.3-26.60"}"#,
                 )
                     .into_response()
             }),
@@ -526,7 +526,7 @@ mod tests {
             axum::serve(listener, app).await.unwrap();
         });
 
-        let url = format!("http://127.0.0.1:{port}/repos/Pumpkin-MC/Pumpkin/releases/latest");
+        let url = format!("http://127.0.0.1:{port}/repos/hdbz1/Pepo/releases/latest");
 
         let newer = check_for_updates_from_url(&url, "0.2.1+26.3-26.60", 5000, 5000)
             .await
@@ -535,7 +535,7 @@ mod tests {
             newer,
             Some(GitHubRelease {
                 tag_name: "0.3.0+26.3-26.60".to_string(),
-                html_url: "https://github.com/Pumpkin-MC/Pumpkin/releases/tag/0.3.0%2B26.3-26.60"
+                html_url: "https://github.com/hdbz1/Pepo/releases/tag/0.3.0%2B26.3-26.60"
                     .to_string(),
             })
         );

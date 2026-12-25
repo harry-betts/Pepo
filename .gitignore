@@ -112,6 +112,7 @@ data/*
 /assets/datapack/
 
 # project's configurations
+pepo.toml
 pumpkin.toml
 nethernet-key.der
 .pumpkin-server-id
@@ -171,4 +172,5 @@ target-perf/
 
 # Telemetry identity key
 .pumpkin/
+.pepo/
 telemetry_key.bin

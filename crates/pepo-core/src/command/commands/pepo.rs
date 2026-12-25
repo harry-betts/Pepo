@@ -17,7 +17,7 @@ use crate::command::node::dispatcher::CommandDispatcher;
 use crate::command::node::{CommandExecutor, CommandExecutorResult};
 
 const DESCRIPTION: &str = "Display information about Pepo.";
-const PERMISSION: &str = "pumpkin:command.pumpkin";
+const PERMISSION: &str = "pumpkin:command.pepo";
 
 const CACHE_DURATION: Duration = Duration::from_hours(24);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -369,7 +369,7 @@ impl CommandExecutor for Executor {
         msg = msg.add_child(
             TextComponent::text(github_translation)
                 .click_event(ClickEvent::OpenUrl {
-                    url: Cow::from("https://github.com/Pumpkin-MC/Pumpkin"),
+                    url: Cow::from("https://github.com/hdbz1/Pepo"),
                 })
                 .hover_event(HoverEvent::show_text(TextComponent::text(
                     github_hover_translation,
@@ -551,7 +551,7 @@ pub fn register(dispatcher: &mut CommandDispatcher, registry: &PermissionRegistr
     ));
 
     dispatcher.register(
-        command("pumpkin", DESCRIPTION)
+        command("pepo", DESCRIPTION)
             .requires(PERMISSION)
             .then(literal("contributors").executes(ContributorsExecutor))
             .executes(Executor),

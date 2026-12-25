@@ -2664,6 +2664,502 @@ dependencies = [
 ]
 
 [[package]]
+name = "pepo"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "console-subscriber",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-util",
+ "pepo-wasm-host",
+ "pepo-world",
+ "rayon",
+ "rustls",
+ "tikv-jemalloc-ctl",
+ "tikv-jemallocator",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "pepo-auth"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "base64 0.23.1",
+ "crypto-bigint",
+ "ecdsa",
+ "md5",
+ "p384",
+ "reqwest",
+ "rsa",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "uuid",
+ "webpki-root-certs",
+]
+
+[[package]]
+name = "pepo-codecs"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "pepo-codegen"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "heck",
+ "indexmap",
+ "md5",
+ "pepo-nbt",
+ "pepo-util",
+ "pepo-worldgen-json",
+ "proc-macro2",
+ "quote",
+ "rayon",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "syn 3.0.10",
+ "uuid",
+ "wit-encoder",
+]
+
+[[package]]
+name = "pepo-command"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "indexmap",
+ "pepo-codecs",
+ "pepo-data",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "rustc-hash",
+ "serde_json",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-config"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "pepo-util",
+ "rand 0.10.3",
+ "serde",
+ "tempfile",
+ "toml",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-core"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "aes 0.9.4",
+ "arc-swap",
+ "async-trait",
+ "axum",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "bytes",
+ "colored",
+ "crossbeam",
+ "dashmap",
+ "data-encoding",
+ "ed25519-dalek",
+ "flate2",
+ "futures",
+ "hex",
+ "hkdf",
+ "hmac 0.13.0",
+ "indexmap",
+ "libc",
+ "libloading",
+ "md5",
+ "notify",
+ "pepo-auth",
+ "pepo-command",
+ "pepo-config",
+ "pepo-data",
+ "pepo-gametest",
+ "pepo-inventory",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-world",
+ "png",
+ "rand 0.10.3",
+ "rayon",
+ "regex",
+ "reqwest",
+ "rsa",
+ "rustc-hash",
+ "rustls",
+ "rustyline",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "subtle",
+ "sysinfo",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "webrtc",
+ "x25519-dalek",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "pepo-data"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "crc32c",
+ "criterion",
+ "flate2",
+ "pepo-nbt",
+ "pepo-util",
+ "phf",
+ "rand 0.10.3",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "zip",
+]
+
+[[package]]
+name = "pepo-fuzzer"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "clap",
+ "colored",
+ "rand 0.10.3",
+ "tokio",
+]
+
+[[package]]
+name = "pepo-gametest"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "async-trait",
+ "pepo-data",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-util",
+ "pepo-world",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "pepo-inventory"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "pepo-data",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "rand 0.10.3",
+ "rustc-hash",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "pepo-macros"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "heck",
+ "proc-macro-error2",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "pepo-nbt"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "bytes",
+ "criterion",
+ "flate2",
+ "pepo-codecs",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-parity"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "bytes",
+ "pepo-command",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-world",
+ "rayon",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-plugin-runtime"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "futures",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "wasm-encoder 0.263.0",
+ "wasmtime",
+]
+
+[[package]]
+name = "pepo-protocol"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "aes 0.9.4",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "bytes",
+ "cfb8",
+ "flate2",
+ "hybrid-array",
+ "pepo-data",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-util",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-scheduler"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "futures",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "pepo-tester"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "bytes",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-gametest",
+ "pepo-protocol",
+ "pepo-util",
+ "rayon",
+ "rustls",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-util"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "bytes",
+ "colored",
+ "criterion",
+ "dashmap",
+ "md5",
+ "num-traits",
+ "pepo-codecs",
+ "pepo-nbt",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "syn 3.0.10",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "pepo-wasm-host"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "pepo-core",
+ "pepo-plugin-runtime",
+ "pepo-wasm-host-common",
+ "pepo-wasm-host-v0_1",
+ "pepo-wasm-host-v0_2",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wasm-encoder 0.263.0",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wasmtime-wasi-http",
+]
+
+[[package]]
+name = "pepo-wasm-host-common"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "ed25519-dalek",
+ "hex",
+ "hyper",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-plugin-runtime",
+ "pepo-util",
+ "pepo-world",
+ "postcard",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-serde-structured",
+ "wasm-encoder 0.263.0",
+ "wasmparser 0.263.0",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wasmtime-wasi-http",
+]
+
+[[package]]
+name = "pepo-wasm-host-v0_1"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "bytes",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-wasm-host-common",
+ "pepo-world",
+ "rand 0.10.3",
+ "serde_json",
+ "sysinfo",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wasmtime",
+]
+
+[[package]]
+name = "pepo-wasm-host-v0_2"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "bytes",
+ "pepo-config",
+ "pepo-core",
+ "pepo-data",
+ "pepo-inventory",
+ "pepo-macros",
+ "pepo-nbt",
+ "pepo-protocol",
+ "pepo-util",
+ "pepo-wasm-host-common",
+ "pepo-world",
+ "rand 0.10.3",
+ "serde_json",
+ "sysinfo",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wasmtime",
+]
+
+[[package]]
+name = "pepo-world"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "arc-swap",
+ "bitflags 2.13.2",
+ "bytes",
+ "criterion",
+ "crossbeam",
+ "dashmap",
+ "flate2",
+ "futures",
+ "lz4-java-wrc",
+ "md5",
+ "pepo-config",
+ "pepo-data",
+ "pepo-nbt",
+ "pepo-util",
+ "pepo-worldgen-json",
+ "rand 0.10.3",
+ "rayon",
+ "rustc-hash",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "slotmap",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "pepo-worldgen-json"
+version = "0.2.10+26.4.1-26.63"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2956,289 +3452,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "pepo"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "console-subscriber",
- "pepo-config",
- "pepo-core",
- "pepo-data",
- "pepo-util",
- "pepo-wasm-host",
- "pepo-world",
- "rayon",
- "rustls",
- "tikv-jemalloc-ctl",
- "tikv-jemallocator",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "pumpkin-api-macros"
-version = "0.2.9+26.4.1-26.63"
+version = "0.2.10+26.4.1-26.63"
 dependencies = [
  "proc-macro-error2",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "pepo-auth"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "base64 0.23.1",
- "crypto-bigint",
- "ecdsa",
- "md5",
- "p384",
- "reqwest",
- "rsa",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "uuid",
- "webpki-root-certs",
-]
-
-[[package]]
-name = "pepo-codecs"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "pepo-codegen"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "base64 0.23.1",
- "flate2",
- "heck",
- "indexmap",
- "md5",
- "proc-macro2",
- "pepo-nbt",
- "pepo-util",
- "pepo-worldgen-json",
- "quote",
- "rayon",
- "semver",
- "serde",
- "serde_json",
- "serde_repr",
- "syn 3.0.10",
- "uuid",
- "wit-encoder",
-]
-
-[[package]]
-name = "pepo-command"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "indexmap",
- "pepo-codecs",
- "pepo-data",
- "pepo-nbt",
- "pepo-protocol",
- "pepo-util",
- "rustc-hash",
- "serde_json",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "pepo-config"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "pepo-util",
- "rand 0.10.3",
- "serde",
- "toml",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "pepo-core"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "aes 0.9.4",
- "arc-swap",
- "async-trait",
- "axum",
- "base64 0.23.1",
- "bitflags 2.13.2",
- "bytes",
- "colored",
- "crossbeam",
- "dashmap",
- "data-encoding",
- "ed25519-dalek",
- "flate2",
- "futures",
- "hex",
- "hkdf",
- "hmac 0.13.0",
- "indexmap",
- "libc",
- "libloading",
- "md5",
- "notify",
- "png",
- "pepo-auth",
- "pepo-command",
- "pepo-config",
- "pepo-data",
- "pepo-gametest",
- "pepo-inventory",
- "pepo-macros",
- "pepo-nbt",
- "pepo-protocol",
- "pepo-util",
- "pepo-world",
- "rand 0.10.3",
- "rayon",
- "regex",
- "reqwest",
- "rsa",
- "rustc-hash",
- "rustls",
- "rustyline",
- "serde",
- "serde_json",
- "serde_repr",
- "sha1 0.11.0",
- "sha2 0.11.1",
- "subtle",
- "sysinfo",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "webrtc",
- "x25519-dalek",
- "xxhash-rust",
-]
-
-[[package]]
-name = "pepo-data"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "crc32c",
- "criterion",
- "flate2",
- "phf",
- "pepo-nbt",
- "pepo-util",
- "rand 0.10.3",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "sha1 0.11.0",
- "zip",
-]
-
-[[package]]
-name = "pepo-fuzzer"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "clap",
- "colored",
- "rand 0.10.3",
- "tokio",
-]
-
-[[package]]
-name = "pepo-gametest"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "async-trait",
- "pepo-data",
- "pepo-macros",
- "pepo-nbt",
- "pepo-util",
- "pepo-world",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "pepo-inventory"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "pepo-data",
- "pepo-nbt",
- "pepo-protocol",
- "pepo-util",
- "rand 0.10.3",
- "rustc-hash",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "pepo-macros"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "heck",
- "proc-macro-error2",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "pepo-nbt"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "bytes",
- "criterion",
- "flate2",
- "pepo-codecs",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "pepo-parity"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "bytes",
- "pepo-command",
- "pepo-config",
- "pepo-core",
- "pepo-data",
- "pepo-inventory",
- "pepo-nbt",
- "pepo-protocol",
- "pepo-util",
- "pepo-world",
- "rayon",
- "rustc-hash",
- "serde",
- "serde_json",
- "tokio",
- "uuid",
 ]
 
 [[package]]
 name = "pumpkin-plugin-api"
-version = "0.2.9+26.4.1-26.63"
+version = "0.2.10+26.4.1-26.63"
 dependencies = [
  "postcard",
  "serde_json",
@@ -3248,20 +3473,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "pepo-plugin-runtime"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "futures",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "wasm-encoder 0.263.0",
- "wasmtime",
-]
-
-[[package]]
 name = "pumpkin-plugin-utils"
-version = "0.2.9+26.4.1-26.63"
+version = "0.2.10+26.4.1-26.63"
 dependencies = [
  "ed25519-dalek",
  "hex",
@@ -3275,218 +3488,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "webpki-root-certs",
-]
-
-[[package]]
-name = "pepo-protocol"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "aes 0.9.4",
- "base64 0.23.1",
- "bitflags 2.13.2",
- "bytes",
- "cfb8",
- "flate2",
- "hybrid-array",
- "pepo-data",
- "pepo-macros",
- "pepo-nbt",
- "pepo-util",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "pepo-scheduler"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "futures",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "pepo-tester"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "bytes",
- "pepo-config",
- "pepo-core",
- "pepo-data",
- "pepo-gametest",
- "pepo-protocol",
- "pepo-util",
- "rayon",
- "rustls",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
-name = "pepo-util"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "bytes",
- "colored",
- "criterion",
- "dashmap",
- "md5",
- "num-traits",
- "proc-macro2",
- "pepo-codecs",
- "pepo-nbt",
- "quote",
- "serde",
- "serde_json",
- "syn 3.0.10",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "pepo-wasm-host"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "pepo-core",
- "pepo-plugin-runtime",
- "pepo-wasm-host-common",
- "pepo-wasm-host-v0_1",
- "pepo-wasm-host-v0_2",
- "tempfile",
- "tokio",
- "tracing",
- "wasm-encoder 0.263.0",
- "wasmtime",
- "wasmtime-wasi",
- "wasmtime-wasi-http",
-]
-
-[[package]]
-name = "pepo-wasm-host-common"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "ed25519-dalek",
- "hex",
- "hyper",
- "postcard",
- "pepo-config",
- "pepo-core",
- "pepo-data",
- "pepo-inventory",
- "pepo-plugin-runtime",
- "pepo-util",
- "pepo-world",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "tracing-serde-structured",
- "wasm-encoder 0.263.0",
- "wasmparser 0.263.0",
- "wasmtime",
- "wasmtime-wasi",
- "wasmtime-wasi-http",
-]
-
-[[package]]
-name = "pepo-wasm-host-v0_1"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "bytes",
- "pepo-config",
- "pepo-core",
- "pepo-data",
- "pepo-inventory",
- "pepo-macros",
- "pepo-nbt",
- "pepo-protocol",
- "pepo-util",
- "pepo-wasm-host-common",
- "pepo-world",
- "rand 0.10.3",
- "serde_json",
- "sysinfo",
- "time",
- "tokio",
- "tracing",
- "uuid",
- "wasmtime",
-]
-
-[[package]]
-name = "pepo-wasm-host-v0_2"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "bytes",
- "pepo-config",
- "pepo-core",
- "pepo-data",
- "pepo-inventory",
- "pepo-macros",
- "pepo-nbt",
- "pepo-protocol",
- "pepo-util",
- "pepo-wasm-host-common",
- "pepo-world",
- "rand 0.10.3",
- "serde_json",
- "sysinfo",
- "time",
- "tokio",
- "tracing",
- "uuid",
- "wasmtime",
-]
-
-[[package]]
-name = "pepo-world"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "arc-swap",
- "bitflags 2.13.2",
- "bytes",
- "criterion",
- "crossbeam",
- "dashmap",
- "flate2",
- "futures",
- "lz4-java-wrc",
- "md5",
- "pepo-config",
- "pepo-data",
- "pepo-nbt",
- "pepo-util",
- "pepo-worldgen-json",
- "rand 0.10.3",
- "rayon",
- "rustc-hash",
- "ruzstd",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "slotmap",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
- "uuid",
- "xxhash-rust",
-]
-
-[[package]]
-name = "pepo-worldgen-json"
-version = "0.2.9+26.4.1-26.63"
-dependencies = [
- "serde_json",
 ]
 
 [[package]]

@@ -9,7 +9,10 @@ use serde::{Deserialize, Serialize};
 use crate::server::Server;
 
 /// Filename used to persist the telemetry identity key across restarts.
-pub const IDENTITY_KEY_PATH: &str = ".pumpkin/identity.key";
+pub const IDENTITY_KEY_PATH: &str = ".pepo/identity.key";
+
+/// Where the identity key was kept before the server was renamed. A key found here stays in use.
+pub const LEGACY_IDENTITY_KEY_PATH: &str = ".pumpkin/identity.key";
 
 /// Fallback filename used to persist the telemetry identity key across restarts.
 pub const FALLBACK_IDENTITY_KEY_PATH: &str = "telemetry_key.bin";
@@ -44,7 +47,7 @@ pub type PluginTelemetryInfo = PluginInfo;
 /// The telemetry heartbeat payload transmitted to the backend.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct HeartbeatPayload {
-    /// The server software implementation type (e.g. "pumpkin").
+    /// The server software implementation type (e.g. "pepo").
     pub server_type: String,
     /// The Pepo server software version.
     pub server_version: String,
@@ -309,42 +312,36 @@ impl TelemetryClient {
 /// Resolves the server identity key by checking default locations or generating a new one.
 #[must_use]
 pub fn resolve_identity_key() -> SigningKey {
-    let primary = Path::new(IDENTITY_KEY_PATH);
-    if primary.exists()
-        && let Ok(key) = TelemetryClient::load_or_generate_key(primary)
+    resolve_identity_key_in(Path::new(""))
+}
+
+fn resolve_identity_key_in(root: &Path) -> SigningKey {
+    let primary = root.join(IDENTITY_KEY_PATH);
+    let data = root.join("data");
+
+    // An existing key is the server's identity: look in every place one may be before making a new one.
+    for path in [
+        primary.clone(),
+        root.join(LEGACY_IDENTITY_KEY_PATH),
+        root.join(FALLBACK_IDENTITY_KEY_PATH),
+        data.join(IDENTITY_KEY_PATH),
+        data.join(LEGACY_IDENTITY_KEY_PATH),
+        data.join(FALLBACK_IDENTITY_KEY_PATH),
+    ] {
+        if path.exists()
+            && let Ok(key) = TelemetryClient::load_or_generate_key(&path)
+        {
+            return key;
+        }
+    }
+
+    if data.is_dir()
+        && let Ok(key) = TelemetryClient::load_or_generate_key(&data.join(IDENTITY_KEY_PATH))
     {
         return key;
     }
 
-    let fallback = Path::new(FALLBACK_IDENTITY_KEY_PATH);
-    if fallback.exists()
-        && let Ok(key) = TelemetryClient::load_or_generate_key(fallback)
-    {
-        return key;
-    }
-
-    let data_primary = Path::new("data").join(IDENTITY_KEY_PATH);
-    if data_primary.exists()
-        && let Ok(key) = TelemetryClient::load_or_generate_key(&data_primary)
-    {
-        return key;
-    }
-
-    let data_fallback = Path::new("data").join(FALLBACK_IDENTITY_KEY_PATH);
-    if data_fallback.exists()
-        && let Ok(key) = TelemetryClient::load_or_generate_key(&data_fallback)
-    {
-        return key;
-    }
-
-    let data_dir_key = Path::new("data").join(IDENTITY_KEY_PATH);
-    if Path::new("data").is_dir()
-        && let Ok(key) = TelemetryClient::load_or_generate_key(&data_dir_key)
-    {
-        return key;
-    }
-
-    TelemetryClient::load_or_generate_key(primary).unwrap_or_else(|err| {
+    TelemetryClient::load_or_generate_key(&primary).unwrap_or_else(|err| {
         tracing::warn!(
             "Failed to persist telemetry identity key at {}: {err}, using ephemeral key",
             primary.display()
@@ -410,7 +407,7 @@ pub fn build_heartbeat_payload(
     };
 
     HeartbeatPayload {
-        server_type: "pumpkin".to_string(),
+        server_type: "pepo".to_string(),
         server_version: env!("CARGO_PKG_VERSION").to_string(),
         minecraft_version: pepo_data::packet::CURRENT_MC_VERSION.to_string(),
         protocol_version: pepo_data::packet::CURRENT_MC_VERSION.protocol_version(),
@@ -517,9 +514,22 @@ mod tests {
     use axum::routing::post;
 
     #[test]
+    fn an_identity_key_from_before_the_rename_stays_in_use() {
+        for old in [LEGACY_IDENTITY_KEY_PATH, "data/.pumpkin/identity.key"] {
+            let dir = tempfile::tempdir().unwrap();
+            let made = TelemetryClient::load_or_generate_key(&dir.path().join(old)).unwrap();
+
+            let found = resolve_identity_key_in(dir.path());
+
+            assert_eq!(found.to_bytes(), made.to_bytes(), "{old}");
+            assert!(!dir.path().join(IDENTITY_KEY_PATH).exists(), "{old}");
+        }
+    }
+
+    #[test]
     fn identity_key_generation_and_persistence() {
         let dir = tempfile::tempdir().unwrap();
-        let key_path = dir.path().join(".pumpkin/identity.key");
+        let key_path = dir.path().join(".pepo/identity.key");
 
         assert!(!key_path.exists());
         let key1 = TelemetryClient::load_or_generate_key(&key_path).unwrap();
@@ -558,7 +568,7 @@ mod tests {
     #[test]
     fn heartbeat_payload_serialization() {
         let payload = HeartbeatPayload {
-            server_type: "pumpkin".to_string(),
+            server_type: "pepo".to_string(),
             server_version: "0.3.2".to_string(),
             minecraft_version: "1.21.4".to_string(),
             protocol_version: 769,
@@ -592,7 +602,7 @@ mod tests {
         // Ensure server_id is completely removed
         assert!(parsed.get("server_id").is_none());
 
-        assert_eq!(parsed["server_type"], "pumpkin");
+        assert_eq!(parsed["server_type"], "pepo");
         assert_eq!(parsed["server_version"], "0.3.2");
         assert_eq!(parsed["minecraft_version"], "1.21.4");
         assert_eq!(parsed["protocol_version"], 769);
@@ -635,7 +645,7 @@ mod tests {
         let seed = [42u8; 32];
         let signing_key = SigningKey::from_bytes(&seed);
         let timestamp_str = "1757185000";
-        let body = br#"{"server_type":"pumpkin","online_players":5}"#;
+        let body = br#"{"server_type":"pepo","online_players":5}"#;
 
         // Verify signed data format: "{timestamp}.{body}"
         let signed_data = compute_signed_data(timestamp_str, body);
@@ -688,7 +698,7 @@ mod tests {
         ));
 
         // Corrupted body
-        let tampered_body = br#"{"server_type":"pumpkin","online_players":6}"#;
+        let tampered_body = br#"{"server_type":"pepo","online_players":6}"#;
         let tampered_result = verify_telemetry_request(
             &pubkey_hex,
             &sig_hex,
@@ -794,7 +804,7 @@ mod tests {
         let client = TelemetryClient::new(signing_key, http_client, endpoint);
 
         let payload = HeartbeatPayload {
-            server_type: "pumpkin".to_string(),
+            server_type: "pepo".to_string(),
             server_version: "0.1.0".to_string(),
             minecraft_version: "1.21.4".to_string(),
             protocol_version: 769,

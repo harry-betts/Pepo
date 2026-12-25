@@ -43,6 +43,14 @@ Everything is in `pepo.toml`, which Pepo writes into the server folder the first
 * **`scrub_ips`:** `true` by default. Set `false` to show full addresses in the log.
 * **`[telemetry]` `enabled`:** `false` by default.
 
+## Upgrading from 0.2.9
+
+The project is now named Pepo throughout, not only in the program.
+
+* **Config:** new servers write `pepo.toml`. An existing `pumpkin.toml` is still read and left as it is.
+* **Command:** `/pumpkin` is now `/pepo`, and its permission is `pumpkin:command.pepo`.
+* **Plugins:** WebAssembly plugins and the plugin API keep their `pumpkin` names and work unchanged. A native plugin that depends on server crates needs `package = "pepo-..."` for those in its `Cargo.toml`.
+
 ## Upgrading from 0.2.8 or earlier
 
 Some things are stricter than before. If your server stops at start or a player cannot join after updating, look here.

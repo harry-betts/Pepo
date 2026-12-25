@@ -120,6 +120,10 @@ impl LoadConfiguration for PepoConfig {
         Path::new("pepo.toml")
     }
 
+    fn legacy_path() -> Option<&'static Path> {
+        Some(Path::new("pumpkin.toml"))
+    }
+
     fn validate(&self) {
         self.basic.validate();
         self.advanced.validate();
@@ -392,7 +396,22 @@ pub trait LoadConfiguration {
             let _ = fs::create_dir(config_dir);
         }
 
-        let path = config_dir.join(Self::get_path());
+        let mut path = config_dir.join(Self::get_path());
+        // A file under the old name is used where it is: it is neither replaced by defaults nor moved (an older
+        // binary can still be started on the same directory).
+        if let Some(legacy) = Self::legacy_path().map(|name| config_dir.join(name))
+            && legacy.exists()
+        {
+            if path.exists() {
+                println!(
+                    "{} is ignored because {} exists.",
+                    legacy.display(),
+                    path.display()
+                );
+            } else {
+                path = legacy;
+            }
+        }
 
         let config = if path.exists() {
             let file_content = match fs::read_to_string(&path) {
@@ -529,6 +548,12 @@ pub trait LoadConfiguration {
     /// Returns the path to the configuration file relative to the config directory.
     fn get_path() -> &'static Path;
 
+    /// Returns the name the file had before, if it had another one. It is still read when the new one is missing.
+    #[must_use]
+    fn legacy_path() -> Option<&'static Path> {
+        None
+    }
+
     /// Validates the configuration after loading or merging.
     fn validate(&self);
 }
@@ -544,6 +569,36 @@ mod tests {
         use super::{LoadConfiguration, PepoConfig};
         let parsed: toml::Value = from_str("white_list = 3").unwrap();
         assert!(PepoConfig::merge_with_default_toml(parsed).is_err());
+    }
+
+    #[test]
+    fn a_pumpkin_toml_is_used_in_place_and_never_replaced_by_defaults() {
+        use super::{LoadConfiguration, PepoConfig};
+
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("pumpkin.toml");
+        let new = dir.path().join("pepo.toml");
+        std::fs::write(&old, "white_list = true\n").unwrap();
+
+        assert!(PepoConfig::load(dir.path()).basic.white_list);
+        assert!(!new.exists());
+        let kept = std::fs::read_to_string(&old).unwrap();
+        assert!(kept.contains("white_list = true"), "{kept}");
+
+        // once there is a pepo.toml it is the one that counts
+        std::fs::write(&new, "white_list = false\n").unwrap();
+        assert!(!PepoConfig::load(dir.path()).basic.white_list);
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), kept);
+    }
+
+    #[test]
+    fn a_new_server_gets_a_pepo_toml() {
+        use super::{LoadConfiguration, PepoConfig};
+
+        let dir = tempfile::tempdir().unwrap();
+        let _ = PepoConfig::load(dir.path());
+        assert!(dir.path().join("pepo.toml").exists());
+        assert!(!dir.path().join("pumpkin.toml").exists());
     }
 
     #[test]

@@ -127,7 +127,7 @@ const VANILLA_ROOT_ORDER: &[&str] = &[
 ];
 
 /// Pepo-only built-in commands: registered and usable, but vanilla's `/help` has no such lines.
-const NOT_LISTED_BY_HELP: &[&str] = &["pumpkin", "plugin", "plugins", "raid", "tps"];
+const NOT_LISTED_BY_HELP: &[&str] = &["pepo", "plugin", "plugins", "raid", "tps"];
 
 enum HelpArgument {
     CommandOrPlugin(String),
