@@ -1421,6 +1421,7 @@ impl Server {
         self.save_random_sequences(&world_path, level_data.data_version);
         self.save_saved_data(&world_path, level_data.data_version);
         self.management_hub.broadcast_server_saved();
+        self.management_hub.flush().await;
         info!("Completed worlds");
     }
 

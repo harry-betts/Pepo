@@ -3,6 +3,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64},
 };
+use std::time::Duration;
 use tokio::sync::broadcast;
 use tracing::warn;
 
@@ -86,6 +87,22 @@ impl ManagementHub {
     #[must_use]
     pub fn subscribe(&self) -> broadcast::Receiver<String> {
         self.sender.subscribe()
+    }
+
+    /// Waits, briefly, until the connected clients have taken the queued notifications. The process ends right after
+    /// the last ones of a shutdown, which would otherwise be lost with it.
+    pub async fn flush(&self) {
+        if self.sender.receiver_count() == 0 {
+            return;
+        }
+        let taken = async {
+            while !self.sender.is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let _ = tokio::time::timeout(Duration::from_millis(500), taken).await;
+        // the last one taken still has to be written to its socket
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
 
     fn broadcast(&self, notification: &RpcNotification) {

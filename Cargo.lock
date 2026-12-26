@@ -2665,7 +2665,7 @@ dependencies = [
 
 [[package]]
 name = "pepo"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "console-subscriber",
  "pepo-config",
@@ -2684,7 +2684,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-auth"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "base64 0.23.1",
  "crypto-bigint",
@@ -2704,7 +2704,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-codecs"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "serde_json",
  "tracing",
@@ -2712,7 +2712,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-codegen"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -2736,7 +2736,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-command"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "indexmap",
  "pepo-codecs",
@@ -2752,7 +2752,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-config"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "pepo-util",
  "rand 0.10.3",
@@ -2765,7 +2765,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-core"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "aes 0.9.4",
  "arc-swap",
@@ -2832,7 +2832,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-data"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "crc32c",
  "criterion",
@@ -2851,7 +2851,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-fuzzer"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "clap",
  "colored",
@@ -2861,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-gametest"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "async-trait",
  "pepo-data",
@@ -2877,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-inventory"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "pepo-data",
  "pepo-nbt",
@@ -2891,7 +2891,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-macros"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "heck",
  "proc-macro-error2",
@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-nbt"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "bytes",
  "criterion",
@@ -2916,7 +2916,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-parity"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "bytes",
  "pepo-command",
@@ -2938,7 +2938,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-plugin-runtime"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "futures",
  "thiserror 2.0.21",
@@ -2950,7 +2950,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-protocol"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "aes 0.9.4",
  "base64 0.23.1",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-scheduler"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "futures",
  "thiserror 2.0.21",
@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-tester"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "bytes",
  "pepo-config",
@@ -3002,7 +3002,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-util"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "bytes",
  "colored",
@@ -3023,7 +3023,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-wasm-host"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "pepo-core",
  "pepo-plugin-runtime",
@@ -3041,7 +3041,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-wasm-host-common"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "ed25519-dalek",
  "hex",
@@ -3069,7 +3069,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-wasm-host-v0_1"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "bytes",
  "pepo-config",
@@ -3094,7 +3094,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-wasm-host-v0_2"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "bytes",
  "pepo-config",
@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-world"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "arc-swap",
  "bitflags 2.13.2",
@@ -3155,7 +3155,7 @@ dependencies = [
 
 [[package]]
 name = "pepo-worldgen-json"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "serde_json",
 ]
@@ -3454,7 +3454,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-api-macros"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "proc-macro-error2",
  "proc-macro2",
@@ -3464,7 +3464,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-plugin-api"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "postcard",
  "serde_json",
@@ -3475,7 +3475,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-plugin-utils"
-version = "0.2.11+26.4.1-26.63"
+version = "0.2.12+26.4.1-26.63"
 dependencies = [
  "ed25519-dalek",
  "hex",

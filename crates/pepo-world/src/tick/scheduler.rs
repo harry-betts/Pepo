@@ -19,10 +19,17 @@ struct ChunkTickSchedulerInner<T> {
     /// ring once they come within its horizon (sniffer eggs schedule 4000+ ticks ahead).
     far_ticks: Vec<(u32, OrderedTick<T>)>,
     queued_ticks: FxHashSet<(BlockPos, T)>,
+    /// Ticks that came due while the chunk did not tick blocks. They are set aside once, not queued again each step:
+    /// there can be many of them, around every player.
+    held: Vec<OrderedTick<T>>,
 }
 
 impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
     pub fn step_tick(&self) -> Vec<OrderedTick<&'a T>> {
+        self.step(false)
+    }
+
+    fn step(&self, hold: bool) -> Vec<OrderedTick<&'a T>> {
         // Atomic update for the offset
         let current_offset = self.offset.fetch_add(1, Ordering::SeqCst) % MAX_TICK_DELAY;
         let next_offset = (current_offset + 1) % MAX_TICK_DELAY;
@@ -53,6 +60,18 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
             }
         }
 
+        if hold {
+            inner.held.extend(res);
+            return Vec::new();
+        }
+        let res = if inner.held.is_empty() {
+            res
+        } else {
+            let mut due = std::mem::take(&mut inner.held);
+            due.extend(res);
+            due
+        };
+
         if !res.is_empty() {
             for next_tick in &res {
                 inner
@@ -69,26 +88,7 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
     /// A step for a chunk that does not tick blocks (vanilla `LevelTicks` skips its container): game time passes,
     /// but nothing runs. Due ticks wait and all run on the first step the chunk ticks again.
     pub fn hold_tick(&self) {
-        let waiting = self.step_tick();
-        if waiting.is_empty() {
-            return;
-        }
-        let offset = self.offset.load(Ordering::SeqCst);
-        let mut inner_guard = self
-            .inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let inner = inner_guard.get_or_insert_with(|| {
-            Box::new(ChunkTickSchedulerInner {
-                tick_queue: std::array::from_fn(|_| Vec::new()),
-                far_ticks: Vec::new(),
-                queued_ticks: FxHashSet::default(),
-            })
-        });
-        for tick in waiting {
-            inner.queued_ticks.insert((tick.position, tick.value));
-            inner.tick_queue[offset].push(tick);
-        }
+        self.step(true);
     }
 
     pub fn schedule_tick(&self, tick: &ScheduledTick<&'a T>, sub_tick_order: u64) {
@@ -102,6 +102,7 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
                 tick_queue: std::array::from_fn(|_| Vec::new()),
                 far_ticks: Vec::new(),
                 queued_ticks: FxHashSet::default(),
+                held: Vec::new(),
             })
         });
 
@@ -153,6 +154,7 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         for queue in &mut inner.tick_queue {
             queue.retain(|tick| !contains(&tick.position));
         }
+        inner.held.retain(|tick| !contains(&tick.position));
         inner
             .far_ticks
             .retain(|(_, tick)| !contains(&tick.position));
@@ -192,6 +194,9 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
             // Within one due slot, list ticks in firing order (priority, then sub-tick order) so a save/load
             // round trip keeps the vanilla order (`from_iter` re-numbers them in list order).
             let mut slot: Vec<&OrderedTick<&'a T>> = inner.tick_queue[index].iter().collect();
+            if i == 0 {
+                slot.extend(&inner.held);
+            }
             slot.sort_by_key(|x| (x.priority, x.sub_tick_order));
             res.extend(slot.into_iter().map(|x| ScheduledTick {
                 // inverse of the mapping in `schedule_tick`: slot `i` runs in `i + 1` steps
@@ -231,6 +236,7 @@ impl<'a, T: std::hash::Hash + Eq + 'static> FromIterator<ScheduledTick<&'a T>>
                     tick_queue: std::array::from_fn(|_| Vec::new()),
                     far_ticks: Vec::new(),
                     queued_ticks: FxHashSet::default(),
+                    held: Vec::new(),
                 })
             });
             inner.queued_ticks.reserve(lower);
@@ -301,6 +307,18 @@ mod tests {
         fired.sort_unstable();
         // the two overdue ticks run at once, the third is still 20 steps out
         assert_eq!(fired, vec![(1, 1), (1, 2), (20, 3)]);
+    }
+
+    #[test]
+    fn held_ticks_are_saved_and_cleared_with_the_others() {
+        let scheduler = ChunkTickScheduler::default();
+        scheduler.schedule_tick(&tick(1, 1, &A), 0);
+        scheduler.hold_tick();
+        scheduler.hold_tick();
+        assert_eq!(scheduler.to_vec().len(), 1);
+        assert!(scheduler.has_ticks());
+        scheduler.clear_area(&BlockPos::new(0, -1, -1), &BlockPos::new(2, 1, 1));
+        assert!(!scheduler.has_ticks());
     }
 
     #[test]
