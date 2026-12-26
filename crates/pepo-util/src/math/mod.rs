@@ -1,4 +1,5 @@
 use num_traits::{Float, One, PrimInt, Zero};
+mod atan2_table;
 use std::sync::LazyLock;
 
 pub mod atomic_f32;
@@ -56,16 +57,12 @@ pub fn signum(value: f64) -> f64 {
     if value == 0.0 { value } else { value.signum() }
 }
 
-const FRAC_EXP: u32 = 8;
 const FRAC_BIAS: f64 = f64::from_bits(4_805_340_802_404_319_232);
 const LUT_SIZE: usize = 257;
 
 // Vanilla Mth initializes both lookup tables from the same quantized sine.
 static ATAN2_TABLE: LazyLock<[(f64, f64); LUT_SIZE]> = LazyLock::new(|| {
-    std::array::from_fn(|i| {
-        let angle = (f64::from(i as u32) / f64::from(1u32 << FRAC_EXP)).asin();
-        (angle, angle.cos())
-    })
+    atan2_table::ATAN2_BITS.map(|(angle, cosine)| (f64::from_bits(angle), f64::from_bits(cosine)))
 });
 
 #[must_use]
