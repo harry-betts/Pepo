@@ -378,8 +378,8 @@ impl CreakingHeartBlockEntity {
                 source_entity: Some(creaking.as_ref()),
             },
         );
-        world.broadcast_to_chunk(
-            entity.chunk_pos.load(),
+        world.send_to_tracking_players(
+            entity,
             &pepo_protocol::java::client::play::CEntityStatus::new(entity.entity_id, 60),
         );
         creaking.set_transient(self.position);

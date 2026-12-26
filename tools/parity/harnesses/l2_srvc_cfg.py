@@ -159,7 +159,7 @@ def boot_opl(perf, kind, base, lvl):
         s.drain()
         r["op_console"] = [so.clean(l) for l in so.console(s, "op Zed")]
         time.sleep(1.0)
-        r["op_file"] = so.norm_json_file(s.dir / "ops.json" if kind == "vanilla" else s.dir / "data" / "ops.json", "ops.json")
+        r["op_file"] = so.norm_json_file(s.dir / "ops.json", "ops.json")
         r["suggest_op"] = suggestions(zed, 2)
         res = {}
         for c in OPL_COMMANDS:

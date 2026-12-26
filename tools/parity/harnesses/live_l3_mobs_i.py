@@ -55,8 +55,7 @@ def mob20d_pig_steered(S):
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     b, m = _steer(S, "pig", -10.0, -8.0, 0.0, SADDLE, "carrot_on_a_stick",
-                  [(30, lambda T, b: b.look(90.0, -10.0)), (50, lambda T, b: b.forward_input(False))],
-                  known="D240: a pig ridden by a player is client controlled on vanilla (the server takes the reported position) and server simulated on Pepo")
+                  [(30, lambda T, b: b.look(90.0, -10.0)), (50, lambda T, b: b.forward_input(False))])
     # a pig steered by a player is client controlled on vanilla (`Entity.isControlledByLocalInstance`: the server runs no `travel` and takes the position of the
     # rider's `ServerboundMoveVehiclePacket`); the bot plays the client and reports a straight walk of 0.1 blocks per tick from tick 4 (the vanilla client's
     # own prediction is not reproducible by a bot): both servers must hold exactly the reported positions
@@ -76,20 +75,20 @@ def mob09d_strider_steered(S):
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     S.fill(0, -1, 10, 12, -1, 24, "lava")
     _steer(S, "strider", 2.5, 12.0, 0.0, SADDLE, "warped_fungus_on_a_stick",
-           [(30, lambda T, b: b.look(90.0, 0.0)), (50, lambda T, b: b.forward_input(False))],
-           known="D251: a strider ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pepo (D240 class)")
+           [(30, lambda T, b: b.look(90.0, 0.0)), (50, lambda T, b: b.forward_input(False))])
 
 
 def mob10c_happy_ghast_steered(S):
     """MOB-10c (B53 / B79 / B102): a happy ghast with a harness ridden by a bot that holds forward from tick 3 (flight input along the rider's pitch,
     `HappyGhast.getRiddenInput` x 3.9 x flying speed, yaw follows 8 percent per tick, pitch x 0.5), looks down at tick 30, jumps from tick 40 and
-    stops at tick 50. Pos / Motion / Rotation of the ghast every tick."""
+    stops at tick 50. Pos / Motion / pitch of the ghast every tick, the yaw at the end (the frozen vanilla server turns it between steps, see
+    `mob01i_nautilus_steered`; the run lasts until 8 percent steps of the 90 degree turn are within the tolerance: `90 * 0.92^150 < 0.001`)."""
     S.rules(difficulty="normal", time=DAY, keep_inventory=True, respawn_radius=0)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
     _steer(S, "happy_ghast", 14.0, -8.0, 3.0, 'equipment:{body:{id:"minecraft:blue_harness",count:1}}', None,
            [(30, lambda T, b: b.look(90.0, 25.0)), (40, lambda T, b: b.jump_input(True)), (50, lambda T, b: (b.forward_input(False), b.jump_input(False)))],
-           known="D251: a happy ghast ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pepo (D240 class)")
+           yaw_final=True)
 
 
 def mob21e_camel_dash(S):
@@ -477,7 +476,7 @@ def check_traces(group, V, P_):
 SCENARIOS = [
     ("mob20d_pig_steered", mob20d_pig_steered, 70),
     ("mob09d_strider_steered", mob09d_strider_steered, 70),
-    ("mob10c_happy_ghast_steered", mob10c_happy_ghast_steered, 70),
+    ("mob10c_happy_ghast_steered", mob10c_happy_ghast_steered, 180),
     ("mob21e_camel_dash", mob21e_camel_dash, 70),
     ("mob01i_nautilus_steered", mob01i_nautilus_steered, 70),
     ("mob17d_monument_spawn_rate", mob17d_monument_spawn_rate, 3000),

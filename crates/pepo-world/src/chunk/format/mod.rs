@@ -34,6 +34,27 @@ use super::{
 pub mod anvil;
 pub mod linear;
 pub mod pump;
+/// Vanilla `RetroGen` (`below_zero_retrogen` before 26.4): a chunk with all its blocks that waits for some generation
+/// stages to run again. Its status says `empty` (a world from before 1.18) or `noise_biomes` (any chunk vanilla
+/// converted from 26.3 or older and has not loaded since, e.g. after `--forceUpgrade`), its real status is
+/// `target_status`. Those stages are not rerun here, and generating from the lower status would replace the chunk, so it
+/// is read with the target status. A chunk that had not placed its features yet keeps the lower status.
+fn retrogen_target(root: &NbtCompound) -> Option<&str> {
+    let target = root
+        .get_compound("retrogen")
+        .or_else(|| root.get_compound("below_zero_retrogen"))?
+        .get_string("target_status")?;
+    matches!(
+        target,
+        "minecraft:features"
+            | "minecraft:initialize_light"
+            | "minecraft:light"
+            | "minecraft:spawn"
+            | "minecraft:full"
+    )
+    .then_some(target)
+}
+
 #[cfg(test)]
 mod robustness_tests;
 
@@ -576,8 +597,8 @@ impl ChunkData {
 
         let light_correct = root_tag.get_bool("isLightOn").unwrap_or(false);
 
-        let status_str = root_tag
-            .get_string("status")
+        let status_str = retrogen_target(&root_tag)
+            .or_else(|| root_tag.get_string("status"))
             // worlds saved before 26.4
             .or_else(|| root_tag.get_string("Status"))
             .unwrap_or("minecraft:empty");
@@ -2011,6 +2032,33 @@ mod tests {
         assert_eq!(references("minecraft:village_plains"), Some(1));
         assert_eq!(references("minecraft:mineshaft"), Some(0));
         let _ = NbtTag::End;
+    }
+
+    #[test]
+    fn a_chunk_waiting_for_retrogen_is_read_as_finished() {
+        use crate::chunk::ChunkData;
+        use pepo_util::math::vector2::Vector2;
+
+        for (key, status, target, expected) in [
+            ("retrogen", "noise_biomes", "full", ChunkStatus::Full),
+            ("below_zero_retrogen", "empty", "full", ChunkStatus::Full),
+            (
+                "retrogen",
+                "noise_biomes",
+                "terrain",
+                ChunkStatus::NoiseBiomes,
+            ),
+        ] {
+            let mut retrogen = NbtCompound::new();
+            retrogen.put_string("target_status", format!("minecraft:{target}"));
+            let mut chunk = test_chunk(vec![test_section(0, "minecraft:stone", true)]);
+            chunk
+                .root_tag
+                .put_string("Status", format!("minecraft:{status}"));
+            chunk.root_tag.put_compound(key, retrogen);
+            let chunk = ChunkData::from_bytes(&chunk.write(), Vector2::new(0, 0)).expect("parses");
+            assert_eq!(chunk.status, expected, "{key} {status} {target}");
+        }
     }
 
     #[test]

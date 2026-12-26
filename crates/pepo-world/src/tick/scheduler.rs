@@ -66,6 +66,31 @@ impl<'a, T: std::hash::Hash + Eq> ChunkTickScheduler<&'a T> {
         res
     }
 
+    /// A step for a chunk that does not tick blocks (vanilla `LevelTicks` skips its container): game time passes,
+    /// but nothing runs. Due ticks wait and all run on the first step the chunk ticks again.
+    pub fn hold_tick(&self) {
+        let waiting = self.step_tick();
+        if waiting.is_empty() {
+            return;
+        }
+        let offset = self.offset.load(Ordering::SeqCst);
+        let mut inner_guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let inner = inner_guard.get_or_insert_with(|| {
+            Box::new(ChunkTickSchedulerInner {
+                tick_queue: std::array::from_fn(|_| Vec::new()),
+                far_ticks: Vec::new(),
+                queued_ticks: FxHashSet::default(),
+            })
+        });
+        for tick in waiting {
+            inner.queued_ticks.insert((tick.position, tick.value));
+            inner.tick_queue[offset].push(tick);
+        }
+    }
+
     pub fn schedule_tick(&self, tick: &ScheduledTick<&'a T>, sub_tick_order: u64) {
         let offset = self.offset.load(Ordering::SeqCst);
         let mut inner_guard = self
@@ -260,6 +285,22 @@ mod tests {
             }
         }
         fired
+    }
+
+    #[test]
+    fn held_ticks_wait_and_all_fire_on_the_first_step_again() {
+        let scheduler = ChunkTickScheduler::default();
+        scheduler.schedule_tick(&tick(2, 1, &A), 0);
+        scheduler.schedule_tick(&tick(5, 2, &B), 1);
+        scheduler.schedule_tick(&tick(30, 3, &C), 2);
+        for _ in 0..10 {
+            scheduler.hold_tick();
+        }
+        assert!(scheduler.is_scheduled(BlockPos::new(1, 0, 0), &A));
+        let mut fired = run(&scheduler, 25);
+        fired.sort_unstable();
+        // the two overdue ticks run at once, the third is still 20 steps out
+        assert_eq!(fired, vec![(1, 1), (1, 2), (20, 3)]);
     }
 
     #[test]

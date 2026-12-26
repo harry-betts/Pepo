@@ -179,6 +179,12 @@ pub fn blender_for(level: &Level, center: ChunkPos) -> Option<Arc<Blender>> {
                     Some(Some(_))
                 )
             });
+            // a loaded chunk may be edited and saved: it keeps the heights this blend saw
+            if let Some(chunk) = level.loaded_chunks.get(&pos)
+                && let Some(data) = &chunk.blending_data
+            {
+                data.remember_heights(|| columns.known_heights(mask));
+            }
             // Vanilla keeps every old chunk (also one without active columns): `getCarvingFilter` needs them.
             old_chunks.push((x, z, OldChunkBlendData { columns, mask }));
         }

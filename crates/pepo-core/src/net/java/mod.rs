@@ -49,7 +49,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
-use tracing::{debug, error, warn};
+use tracing::{debug, error, info, warn};
 
 /// The client-to-server half of a Java connection: a TCP socket, or an in-memory pipe when the
 /// server is embedded in a client.
@@ -140,6 +140,8 @@ pub struct JavaClient {
     outgoing_packet_queue_recv: Option<UnboundedReceiver<OutgoingPacket>>,
     /// Tracks total buffered payload bytes in the outgoing queue.
     pub pending_bytes: Arc<AtomicUsize>,
+    /// Why the server closed the connection; unset when the client did.
+    disconnect_reason: std::sync::OnceLock<String>,
     /// The packet encoder for outgoing packets.
     network_writer: std::sync::Mutex<Option<TCPNetworkEncoder<BufWriter<JavaWriteHalf>>>>,
     /// The packet decoder for incoming packets.
@@ -191,6 +193,7 @@ impl JavaClient {
             address: pending.address,
             connection_state: pending.connection_state,
             close_token: pending.close_token,
+            disconnect_reason: std::sync::OnceLock::new(),
             tasks: TaskTracker::new(),
             rt_handle: tokio::runtime::Handle::current(),
             outgoing_packet_queue_send: send,
@@ -310,7 +313,7 @@ impl JavaClient {
                     if has_timed_out {
                         // Nothing at all from the client for the read timeout too: vanilla's read timeout wins (no packet).
                         if self.last_packet_time.load().elapsed() + std::time::Duration::from_millis(250) >= READ_TIMEOUT {
-                            warn!("Closing connection for {}: Timed out", self.id);
+                            self.set_disconnect_reason("Timed out".to_owned());
                             self.close();
                         } else {
                             self.kick(pepo_macros::translate_cross!(translation::java::DISCONNECT_TIMEOUT, translation::bedrock::DISCONNECT_TIMEOUT)).await;
@@ -349,7 +352,7 @@ impl JavaClient {
                 () = &mut read_timeout => {
                     let idle = self.last_packet_time.load().elapsed();
                     if idle >= READ_TIMEOUT {
-                        warn!("Closing connection for {}: Timed out", self.id);
+                        self.set_disconnect_reason("Timed out".to_owned());
                         self.close();
                         break;
                     }
@@ -743,6 +746,24 @@ impl JavaClient {
         }
     }
 
+    /// Keeps the first reason. Outside the play state nothing else reports it, so it is logged here.
+    fn set_disconnect_reason(&self, reason: String) {
+        if self.connection_state.load() != ConnectionState::Play {
+            info!("Disconnecting {}: {reason}", self.gameprofile.name);
+        }
+        let _ = self.disconnect_reason.set(reason);
+    }
+
+    /// Vanilla `PlayerList`'s `{} lost connection: {}` line.
+    pub fn log_lost_connection(&self) {
+        // `multiplayer.disconnect.generic`
+        let reason = self
+            .disconnect_reason
+            .get()
+            .map_or("Disconnected", String::as_str);
+        info!("{} lost connection: {reason}", self.gameprofile.name);
+    }
+
     pub fn try_kick(&self, reason: &TextComponent) {
         if let Some(data) = self
             .serialize_disconnect(reason)
@@ -764,8 +785,7 @@ impl JavaClient {
                 );
             }
         }
-        let reason_text = reason.clone().get_text();
-        warn!("Closing connection for {}: {reason_text}", self.id);
+        self.set_disconnect_reason(reason.clone().get_text());
         self.close();
     }
 
@@ -782,8 +802,7 @@ impl JavaClient {
             )
             .await;
         }
-        let reason_text = reason.clone().get_text();
-        warn!("Closing connection for {}: {reason_text}", self.id);
+        self.set_disconnect_reason(reason.clone().get_text());
         self.close();
     }
 

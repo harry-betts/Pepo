@@ -327,7 +327,10 @@ impl EntityBase for PaintingEntity {
             variant.width(),
             variant.height(),
         ));
+        // vanilla `HangingEntity.setDirection` turns the yaw only; an item frame also sets its pitch
+        let pitch = self.entity.pitch.load();
         super::set_hanging_rotation(&self.entity, index);
+        self.entity.pitch.store(pitch);
     }
 
     fn get_entity(&self) -> &Entity {

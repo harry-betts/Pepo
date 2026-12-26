@@ -458,6 +458,7 @@ impl EntityBase for ShulkerBulletEntity {
 
         let vel = entity.velocity.load();
         let old_pos = entity.pos.load();
+        super::rotate_towards_movement(entity, vel, 0.5);
         let new_pos = old_pos.add(&vel);
         entity.set_pos(new_pos);
 

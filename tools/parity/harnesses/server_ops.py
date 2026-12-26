@@ -539,7 +539,7 @@ def run_side(lab, kind, workdir, protocol=None):
             res[name] = console(srv, cmd)
         for f in ("ops.json", "whitelist.json", "banned-players.json", "banned-ips.json"):
             # Pepo keeps these files in `data/` (DEVIATIONS "server ops files"); the content is compared.
-            path = srv.dir / f if kind == "vanilla" else srv.dir / "data" / f
+            path = srv.dir / f
             res["file_" + f] = norm_json_file(path, f)
         # stop + restart
         srv.drain()

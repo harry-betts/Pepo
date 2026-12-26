@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 /// Configuration for chunk storage format.
 ///
 /// Supports `Anvil` (`.mca`), `Linear` (`.linear`), and `Pump` (`.pump`).
-#[derive(Deserialize, Serialize, Clone, Default)]
+#[derive(Deserialize, Serialize, Clone)]
 #[serde(tag = "type")]
 pub enum ChunkConfig {
-    /// Standard Anvil chunk storage.
+    /// Standard Anvil chunk storage, the format vanilla uses.
     #[serde(rename = "anvil")]
     Anvil(AnvilChunkConfig),
     /// Linear chunk storage format.
@@ -16,8 +16,13 @@ pub enum ChunkConfig {
     Linear,
     /// Pepo's own optimized world format.
     #[serde(rename = "pump")]
-    #[default]
     Pump,
+}
+
+impl Default for ChunkConfig {
+    fn default() -> Self {
+        Self::Anvil(AnvilChunkConfig::default())
+    }
 }
 
 /// Configuration for Anvil chunk storage.
@@ -40,7 +45,8 @@ pub struct ChunkCompression {
 impl Default for ChunkCompression {
     fn default() -> Self {
         Self {
-            algorithm: Compression::LZ4,
+            // vanilla's default, so a world moves to and from vanilla as it is
+            algorithm: Compression::ZLib,
             level: 6,
         }
     }

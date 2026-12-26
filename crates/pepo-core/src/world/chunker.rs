@@ -1,5 +1,8 @@
 use pepo_util::math::vector2::Vector2;
-use std::{num::NonZero, sync::Arc};
+use std::{
+    num::NonZero,
+    sync::{Arc, atomic::Ordering},
+};
 
 use pepo_protocol::{
     bedrock::client::network_chunk_publisher_update::CNetworkChunkPublisherUpdate,
@@ -39,6 +42,19 @@ pub fn is_within_chebyshev_distance(
     (target.x - center.x).abs().max((target.y - center.y).abs()) <= distance
 }
 
+/// The view distance a standing client had before it raised it, or 0. While it is set, the chunks that arrive beyond it
+/// bring no entities with them: vanilla pairs those only when the entity changes section or the player moves.
+fn raised_from(current: u8, old: Cylindrical, new: Cylindrical) -> u8 {
+    // a view distance of 1 marks a player that watches nothing yet
+    if old.center != new.center || old.view_distance.get() <= 1 {
+        0
+    } else if current == 0 && new.view_distance > old.view_distance {
+        old.view_distance.get()
+    } else {
+        current
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 pub fn update_position(player: &Arc<Player>) {
     let entity = &player.get_entity();
@@ -60,6 +76,12 @@ pub fn update_position(player: &Arc<Player>) {
     if old_cylindrical == new_cylindrical {
         return;
     }
+    let raised = raised_from(
+        player.view_raised_from.load(Ordering::Relaxed),
+        old_cylindrical,
+        new_cylindrical,
+    );
+    player.view_raised_from.store(raised, Ordering::Relaxed);
 
     match player.client.as_ref() {
         ClientPlatform::Java(java_client) => {
@@ -173,5 +195,27 @@ pub fn update_position(player: &Arc<Player>) {
 
     if !loading_chunks.is_empty() {
         world.spawn_world_entity_chunks(player.clone(), loading_chunks);
+    }
+}
+
+#[cfg(test)]
+mod raised_from_tests {
+    use super::*;
+
+    fn view(x: i32, distance: u8) -> Cylindrical {
+        Cylindrical::new(
+            pepo_util::math::vector2::Vector2::new(x, 0),
+            NonZero::new(distance).unwrap_or(NonZero::<u8>::MIN),
+        )
+    }
+
+    #[test]
+    fn only_a_standing_raise_is_remembered() {
+        assert_eq!(raised_from(0, view(0, 2), view(0, 12)), 2);
+        assert_eq!(raised_from(2, view(0, 12), view(0, 16)), 2);
+        assert_eq!(raised_from(2, view(0, 12), view(1, 12)), 0);
+        assert_eq!(raised_from(0, view(0, 12), view(0, 4)), 0);
+        // join and respawn
+        assert_eq!(raised_from(0, view(0, 1), view(0, 12)), 0);
     }
 }

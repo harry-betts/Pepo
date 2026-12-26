@@ -164,6 +164,7 @@ impl JavaClient {
                 signed.salt,
                 signature,
                 &last_seen,
+                server.basic_config.enforce_secure_profile,
             )?;
             let session_id = player
                 .chat_session

@@ -1503,9 +1503,10 @@ impl World {
             ) {
                 continue;
             }
-            let chunk_pos = event.pos.chunk_position();
-            self.broadcast_to_chunk_editioned(
-                chunk_pos,
+            self.broadcast_near_editioned(
+                event.pos.0.to_f64(),
+                64.0,
+                None,
                 &CBlockEvent::new(
                     event.pos,
                     event.r#type,
@@ -2297,16 +2298,12 @@ impl World {
             pitch,
             seed,
         );
-        let audible_chunks = f64::from(volume.max(1.0)).ceil() as i32;
-        let chunk_pos = entity.chunk_pos.load();
+        let radius = f64::from(volume.max(1.0)) * 16.0;
+        let origin = entity.pos.load();
         let players = self.players.load();
         let recipients = players.iter().filter(|p| {
             except.is_none_or(|e| e.gameprofile.id != p.gameprofile.id)
-                && is_within_chebyshev_distance(
-                    chunk_pos,
-                    p.get_entity().chunk_pos.load(),
-                    audible_chunks,
-                )
+                && p.position().squared_distance_to_vec(&origin) < radius * radius
         });
         let recipients_by_version = Self::collect_java_recipients_by_version(recipients);
         Self::broadcast_java_grouped(&packet, recipients_by_version);
@@ -3072,7 +3069,9 @@ impl World {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        let tick_data = self.level.get_tick_data();
+        let tick_data = self
+            .level
+            .get_tick_data(|pos| active_chunks::is_block_ticking(&active_chunks, pos));
 
         // 1. Scheduled block ticks run sequentially in (priority, sub-tick order), like vanilla
         // `LevelTicks`: a tick reads and writes its neighbours and schedules follow-up ticks, so
@@ -4986,8 +4985,7 @@ impl World {
             // client menus use. Clients below 26.1 keep the empty packet (their set layout is not verified).
             let version = client.version.load();
             let data = if version >= JavaMinecraftVersion::V_26_1 {
-                pepo_protocol::java::client::play::write_update_recipes(version)
-                    .unwrap_or_else(|_| vec![0, 0])
+                server.recipe_manager.update_recipes_payload(version)
             } else {
                 vec![0, 0]
             };
@@ -7317,7 +7315,6 @@ impl World {
         location: BlockPos,
         progress: BlockBreakingProgress,
     ) {
-        let chunk_pos = location.chunk_position(); // pumpkin's BlockPos already has this method
         let (stage, bedrock_event) = match progress {
             BlockBreakingProgress::Start { stage, speed } => (
                 stage,
@@ -7357,14 +7354,24 @@ impl World {
                 client.try_enqueue_packet(packet_data);
             }
 
-            self.broadcast_to_chunk_except_editioned(
-                chunk_pos,
-                &[from.entity_uuid],
+            self.broadcast_near_editioned(
+                location.0.to_f64(),
+                32.0,
+                Some(from.entity_uuid),
                 &je_packet,
                 &be_packet,
             );
         } else {
-            self.broadcast_to_chunk_except(chunk_pos, &[from.entity_uuid], &je_packet);
+            let players = self.players.load();
+            let origin = location.0.to_f64();
+            let near = players.iter().filter(|p| {
+                p.entity_id() != from.entity_id
+                    && p.position().squared_distance_to_vec(&origin) < 32.0 * 32.0
+            });
+            Self::broadcast_java_grouped(
+                &je_packet,
+                Self::collect_java_recipients_by_version(near),
+            );
         }
     }
 
@@ -8661,10 +8668,46 @@ impl World {
         }
     }
 
+    /// Vanilla `ServerLevel.destroyBlockProgress`: the players within 32 blocks, without the breaking entity itself.
     pub fn set_block_destroy_stage(&self, entity_id: i32, location: BlockPos, stage: i8) {
-        let chunk_pos = location.chunk_position();
         let packet = CSetBlockDestroyStage::new(entity_id.into(), location, stage);
-        self.broadcast_to_chunk(chunk_pos, &packet);
+        let players = self.players.load();
+        let origin = location.0.to_f64();
+        let near = players.iter().filter(|p| {
+            p.entity_id() != entity_id
+                && p.position().squared_distance_to_vec(&origin) < 32.0 * 32.0
+        });
+        Self::broadcast_java_grouped(&packet, Self::collect_java_recipients_by_version(near));
+    }
+
+    /// Vanilla `PlayerList.broadcast(except, x, y, z, radius, ..)` for both editions.
+    fn broadcast_near_editioned<J: ClientPacket, B: BClientPacket>(
+        &self,
+        origin: Vector3<f64>,
+        radius: f64,
+        except: Option<uuid::Uuid>,
+        je_packet: &J,
+        be_packet: &B,
+    ) {
+        let players = self.players.load();
+        let mut java_recipients = Vec::new();
+        let mut bedrock_recipients = Vec::new();
+        for player in players.iter() {
+            if except == Some(player.get_entity().entity_uuid)
+                || player.position().squared_distance_to_vec(&origin) >= radius * radius
+            {
+                continue;
+            }
+            match player.client.as_ref() {
+                ClientPlatform::Java(_) => java_recipients.push(player),
+                ClientPlatform::Bedrock(client) => bedrock_recipients.push(client),
+            }
+        }
+        Self::broadcast_java_grouped(
+            je_packet,
+            Self::collect_java_recipients_by_version(java_recipients.into_iter()),
+        );
+        Self::broadcast_bedrock_grouped(be_packet, bedrock_recipients.into_iter());
     }
     #[must_use]
     pub fn is_valid(dest: BlockPos) -> bool {

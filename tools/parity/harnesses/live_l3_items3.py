@@ -109,9 +109,8 @@ def item09k_dispense_positions(S):
             n += 1
     for k in range(1, n + 1):
         S.watch(bot, f"item#{k}", "present", mode="final")
-        vert = k % 6 in (5, 0)      # up / down: the first tracker update (random spread velocity, D1) lands in the spawn tick
-        S.watch(bot, f"item#{k}", "pos", mode="tick", window=(3 * k + 3, 3 * k + 3), tol=0.25 if vert else 0.0,
-                reason="D1: random spread velocity of the first tick" if vert else "")
+        S.watch(bot, f"item#{k}", "pos", mode="tick", window=(3 * k + 3, 3 * k + 3), tol=0.25,
+                reason="D1: the item has taken its first step with a random spread velocity")
     for i in range(6):
         S.watch(bot, None, S.blk(-5 + 2 * i, 2, 2), S.blk(-5 + 2 * i, 2, 6), mode="final")
 

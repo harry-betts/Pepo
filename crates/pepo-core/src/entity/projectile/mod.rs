@@ -35,14 +35,33 @@ use pepo_data::item_stack::ItemStack;
 
 #[must_use]
 /// Vanilla `Projectile.lerpRotation`: 20 percent of the way to `new`, taking the short way round.
-pub fn lerp_rotation(mut old: f32, new: f32) -> f32 {
+pub fn lerp_rotation(old: f32, new: f32) -> f32 {
+    lerp_rotation_by(0.2, old, new)
+}
+
+fn lerp_rotation_by(factor: f32, mut old: f32, new: f32) -> f32 {
     while new - old < -180.0 {
         old -= 360.0;
     }
     while new - old >= 180.0 {
         old += 360.0;
     }
-    old + 0.2f32 * (new - old)
+    old + factor * (new - old)
+}
+
+/// Vanilla `ProjectileUtil.rotateTowardsMovement`, the rotation of the hurting projectiles and the shulker bullet.
+pub fn rotate_towards_movement(entity: &Entity, delta: Vector3<f64>, factor: f32) {
+    if delta.length_squared() == 0.0 {
+        return;
+    }
+    let yaw = (pepo_util::math::atan2(delta.z, delta.x) * 57.295_776_367_187_5) as f32 + 90.0;
+    let pitch = (pepo_util::math::atan2(delta.horizontal_length(), delta.y) * 57.295_776_367_187_5)
+        as f32
+        - 90.0;
+    entity.set_rotation(
+        lerp_rotation_by(factor, entity.yaw.load(), yaw),
+        lerp_rotation_by(factor, entity.pitch.load(), pitch),
+    );
 }
 
 /// Vanilla `Projectile.updateRotation` / the rotation part of `AbstractArrow.tick`: turn 20 percent towards the
@@ -67,6 +86,19 @@ pub fn write_item_key(
     let mut item = pepo_nbt::compound::NbtCompound::new();
     stack.copy_with_count(1).write_item_stack(&mut item);
     nbt.put_compound("Item", item);
+}
+
+/// Vanilla `AbstractHurtingProjectile` subclasses.
+fn is_hurting_projectile(entity_type: &EntityType) -> bool {
+    [
+        &EntityType::FIREBALL,
+        &EntityType::SMALL_FIREBALL,
+        &EntityType::DRAGON_FIREBALL,
+        &EntityType::WITHER_SKULL,
+        &EntityType::WIND_CHARGE,
+        &EntityType::BREEZE_WIND_CHARGE,
+    ]
+    .contains(&entity_type)
 }
 
 #[must_use]
@@ -320,7 +352,11 @@ impl ThrownItemEntity {
         // Store velocity
         entity.velocity.store(velocity);
         // vanilla `ThrowableProjectile.tick`: `setPos` then `updateRotation`, both from the slowed delta
-        update_rotation_towards_motion(entity, velocity);
+        if is_hurting_projectile(entity.entity_type) {
+            rotate_towards_movement(entity, velocity, 0.2);
+        } else {
+            update_rotation_towards_motion(entity, velocity);
+        }
 
         let start_pos = entity.pos.load();
         let delta = velocity;
@@ -694,5 +730,18 @@ pub fn emit_projectile_land(
     match affected {
         Some(block) => world.emit_game_event_affecting_block(key, position, &context, block),
         None => world.emit_game_event_with_context(key, position, &context),
+    }
+}
+
+#[cfg(test)]
+mod rotation_tests {
+    use super::*;
+
+    #[test]
+    fn hurting_projectiles_turn_their_own_way() {
+        // moving +z: vanilla `rotateTowardsMovement` aims at yaw 180, `updateRotation` at yaw 0
+        assert!((lerp_rotation_by(0.2, 90.0, 180.0) - 108.0).abs() < 1e-4);
+        assert!((lerp_rotation_by(0.5, 90.0, 180.0) - 135.0).abs() < 1e-4);
+        assert!((lerp_rotation(90.0, 0.0) - 72.0).abs() < 1e-4);
     }
 }

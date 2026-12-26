@@ -439,6 +439,10 @@ impl Mob for HappyGhastEntity {
         entity.body_yaw.store(yaw);
         entity.head_yaw.store(yaw);
 
+        // vanilla: the rider's client moves the mount
+        if !crate::entity::mob::rider_needs_server_travel(rider) {
+            return false;
+        }
         living.set_speed(living.get_speed());
         living.movement_input.store(ridden);
         living.travel_ridden(caller, || {

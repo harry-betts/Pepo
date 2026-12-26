@@ -86,6 +86,8 @@ pub struct BlendingData {
     pub max_section: i32,
     /// Optional already-known edge heights (`COLUMN_COUNT` entries, [`NO_VALUE`] = unknown).
     pub heights: Option<[f32; COLUMN_COUNT]>,
+    /// Heights a blend scanned from this chunk after it was loaded, see [`BlendingData::remember_heights`].
+    pub scanned_heights: std::sync::OnceLock<Box<[f32; COLUMN_COUNT]>>,
 }
 
 impl BlendingData {
@@ -119,7 +121,14 @@ impl BlendingData {
             min_section,
             max_section,
             heights,
+            scanned_heights: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Vanilla `BlendingData.calculateData` stores what it computed in `heights`, so a later save of the chunk keeps
+    /// the terrain as it was first blended, whatever is edited afterwards. Only the first call counts, like vanilla's.
+    pub fn remember_heights(&self, heights: impl FnOnce() -> [f32; COLUMN_COUNT]) {
+        self.scanned_heights.get_or_init(|| Box::new(heights()));
     }
 
     /// `BlendingData.pack()` -> compound. `heights` is only written when at least one is known.
@@ -128,7 +137,11 @@ impl BlendingData {
         let mut compound = NbtCompound::new();
         compound.put_int("min_section", self.min_section);
         compound.put_int("max_section", self.max_section);
-        if let Some(heights) = &self.heights
+        if let Some(heights) = self
+            .scanned_heights
+            .get()
+            .map(Box::as_ref)
+            .or(self.heights.as_ref())
             && heights.iter().any(|h| *h != NO_VALUE)
         {
             compound.put_list(
@@ -288,6 +301,18 @@ pub struct BlendingColumns {
 }
 
 impl BlendingColumns {
+    /// The heights a blend with this column mask sees: the saved ones, and the scanned ones of the columns in `mask`.
+    #[must_use]
+    pub fn known_heights(&self, mask: u16) -> [f32; COLUMN_COUNT] {
+        std::array::from_fn(|index| {
+            if self.saved_heights[index] != NO_VALUE || mask & (1 << index) == 0 {
+                self.saved_heights[index]
+            } else {
+                self.computed_heights[index]
+            }
+        })
+    }
+
     /// True when the NBT carried at least one height (such heights are always used by the blender).
     #[must_use]
     pub fn has_saved_heights(&self) -> bool {
@@ -632,12 +657,14 @@ mod test {
         let mut heights = [NO_VALUE; COLUMN_COUNT];
         heights[3] = 64.0;
         let data = BlendingData {
+            scanned_heights: std::sync::OnceLock::new(),
             min_section: -4,
             max_section: 20,
             heights: Some(heights),
         };
         assert_eq!(BlendingData::from_nbt(&data.to_nbt()), Some(data));
         let no_heights = BlendingData {
+            scanned_heights: std::sync::OnceLock::new(),
             min_section: -4,
             max_section: 20,
             heights: None,
@@ -646,5 +673,21 @@ mod test {
             BlendingData::from_nbt(&no_heights.to_nbt()),
             Some(no_heights)
         );
+    }
+
+    #[test]
+    fn heights_scanned_by_the_first_blend_are_saved() {
+        let data = BlendingData {
+            min_section: -4,
+            max_section: 20,
+            heights: None,
+            scanned_heights: std::sync::OnceLock::new(),
+        };
+        let mut first = [NO_VALUE; COLUMN_COUNT];
+        first[3] = 70.0;
+        data.remember_heights(|| first);
+        data.remember_heights(|| [1.0; COLUMN_COUNT]);
+        let read = BlendingData::from_nbt(&data.to_nbt()).unwrap();
+        assert_eq!(read.heights, Some(first));
     }
 }

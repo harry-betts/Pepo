@@ -111,6 +111,8 @@ pub struct Raid {
     pub group_to_leader_map: HashMap<i32, Uuid>,
     pub group_raider_map: HashMap<i32, HashSet<Uuid>>,
     pub heroes_of_the_village: HashSet<Uuid>,
+    /// Centres of the other active raids, set each tick.
+    other_centers: Vec<BlockPos>,
     pub players_in_raid: HashSet<Uuid>,
     /// The entity id each viewer had when it got the bar: vanilla's `ServerBossEvent` holds `ServerPlayer` objects, so a
     /// player who logged out and back in is a new viewer and gets the bar again.
@@ -157,6 +159,7 @@ impl Raid {
             group_to_leader_map: HashMap::new(),
             group_raider_map: HashMap::new(),
             heroes_of_the_village: HashSet::new(),
+            other_centers: Vec::new(),
             players_in_raid: HashSet::new(),
             viewer_entity_ids: HashMap::new(),
             wave_spawn_pos: None,
@@ -616,15 +619,15 @@ impl Raid {
 
         for player in players.iter() {
             let id = player.gameprofile.id;
+            // vanilla `Raid.validPlayer`: alive and `ServerLevel.getRaidAt` is this raid
+            let pos = player.living_entity.entity.block_pos.load().to_f64();
+            let distance = center_f64.squared_distance_to_vec(&pos);
             let is_in = player.living_entity.is_alive()
-                && player
-                    .living_entity
-                    .entity
-                    .block_pos
-                    .load()
-                    .to_f64()
-                    .squared_distance_to_vec(&center_f64)
-                    < Self::VALID_RAID_RADIUS_SQR;
+                && distance < Self::VALID_RAID_RADIUS_SQR
+                && self
+                    .other_centers
+                    .iter()
+                    .all(|center| center.to_f64().squared_distance_to_vec(&pos) >= distance);
             let was_in = self.players_in_raid.contains(&id);
 
             if !was_in && is_in {
@@ -861,13 +864,8 @@ impl Raid {
                 } else {
                     Self::raid_title()
                 };
-                // vanilla recomputes the progress from the raiders' health on every hit and death; here it is also
-                // refreshed once a second while raiders live (the pre-raid wait keeps its own progress)
-                if alive > 0 {
-                    self.update_bossbar(world);
-                } else {
-                    self.push_bossbar_state(world);
-                }
+                // the progress is recomputed on hits, joins and removals only, like vanilla
+                self.push_bossbar_state(world);
             }
 
             // vanilla: at most six failed attempts to find a spawn point end the raid
@@ -974,6 +972,22 @@ pub fn on_raider_died(world: &World, raider: &dyn Raider, uuid: Uuid, killer: Op
         }
     }
     data.raid_id.store(None);
+}
+
+/// Vanilla `Raider.hurtServer`: the bar is recomputed before the hit lands, for raiders of an active raid.
+pub fn on_raider_hurt(world: &World, raider: &dyn Raider) {
+    let Some(raid_id) = raider.get_raider_data().raid_id.load() else {
+        return;
+    };
+    let mut raids = world
+        .raids
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(raid) = raids.get_mut(raid_id)
+        && raid.is_active()
+    {
+        raid.update_bossbar(world);
+    }
 }
 
 #[derive(Default)]
@@ -1281,7 +1295,21 @@ impl Raids {
 
         let raids_enabled = world.level_info.load().game_rules.raids;
         let mut stopped_ids = Vec::new();
+        // for `Raid::update_players`: a player near two raids sees the bar of the nearer one
+        let centers: Vec<(i32, BlockPos)> = self
+            .raid_map
+            .iter()
+            .filter(|(_, raid)| raid.is_active())
+            .map(|(&id, raid)| (id, raid.center))
+            .collect();
         for (&id, raid) in &mut self.raid_map {
+            raid.other_centers.clear();
+            raid.other_centers.extend(
+                centers
+                    .iter()
+                    .filter(|(other, _)| *other != id)
+                    .map(|&(_, center)| center),
+            );
             if !raids_enabled {
                 raid.stop(world);
             }

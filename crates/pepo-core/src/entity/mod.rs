@@ -4090,6 +4090,7 @@ impl Entity {
         }
     }
 
+    #[expect(clippy::too_many_lines)]
     fn tick_portal(&self, caller: &dyn EntityBase) {
         if self.portal_cooldown.load(Ordering::Relaxed) > 0 {
             self.portal_cooldown.fetch_sub(1, Ordering::Relaxed);
@@ -4122,7 +4123,7 @@ impl Entity {
                 let yaw = self.yaw.load();
 
                 if let Some(server) = world_clone.server.upgrade() {
-                    server.spawn_task(async move {
+                    let transition_task = server.spawn_task(async move {
                         let Some(entity_arc) = world_clone.get_entity_by_id(entity_id) else {
                             return;
                         };
@@ -4184,8 +4185,36 @@ impl Entity {
                                 );
                             }
 
-                            // Teleport the main entity
-                            entity_arc.teleport(teleport_pos, yaw_val, pitch, dest_world.clone());
+                            // Teleport the main entity. A player's dimension change is awaited here rather than
+                            // spawned by `teleport`, so this task ends when the player has arrived.
+                            let changing_player =
+                                (!Arc::ptr_eq(&dest_world, &entity_arc.get_entity().world.load()))
+                                    .then(|| entity_arc.get_player())
+                                    .flatten()
+                                    .and_then(|player| {
+                                        entity_arc
+                                            .get_entity()
+                                            .world
+                                            .load()
+                                            .get_player_by_uuid(player.gameprofile.id)
+                                    });
+                            if let Some(player) = changing_player {
+                                player
+                                    .teleport_world(
+                                        dest_world.clone(),
+                                        teleport_pos,
+                                        yaw_val,
+                                        pitch,
+                                    )
+                                    .await;
+                            } else {
+                                entity_arc.teleport(
+                                    teleport_pos,
+                                    yaw_val,
+                                    pitch,
+                                    dest_world.clone(),
+                                );
+                            }
 
                             // Teleport all passengers recursively along with the vehicle
                             let yaw_delta = yaw_val.map(|y| y - yaw);
@@ -4197,6 +4226,7 @@ impl Entity {
                             );
                         }
                     });
+                    server.add_portal_transition(transition_task);
                 }
             } else if portal_processor.portal_time == 0 {
                 should_remove = true;

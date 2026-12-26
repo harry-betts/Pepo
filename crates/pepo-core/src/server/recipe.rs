@@ -1,3 +1,4 @@
+use pepo_util::version::JavaMinecraftVersion;
 use std::sync::{Arc, RwLock, Weak};
 
 use pepo_inventory::crafting::cooking;
@@ -65,6 +66,16 @@ impl RecipeManager {
         recipes.clear();
         cooking::set_data_pack_recipes(&[]);
         pepo_inventory::brewing::recipes::set_data_pack_recipes(&[]);
+    }
+
+    /// The `update_recipes` payload of the built-in and data pack recipes.
+    #[must_use]
+    pub fn update_recipes_payload(&self, version: JavaMinecraftVersion) -> Vec<u8> {
+        pepo_protocol::java::client::play::write_update_recipes(
+            version,
+            &self.get_dynamic_recipes_internal(),
+        )
+        .unwrap_or_else(|_| vec![0, 0])
     }
 
     pub fn get_dynamic_recipes_internal(&self) -> Vec<DynamicRecipe> {

@@ -871,7 +871,7 @@ fn write_dynamic_ingredient_slot_display(
     Ok(())
 }
 
-fn write_dynamic_ingredient_holderset(
+pub fn write_dynamic_ingredient_holderset(
     write: &mut impl Write,
     ingredient: &crate::codec::recipe::OwnedRecipeIngredient,
     version: JavaMinecraftVersion,
@@ -930,7 +930,7 @@ fn write_dynamic_ingredient_holderset(
     Ok(())
 }
 
-fn write_dynamic_result_slot_display(
+pub fn write_dynamic_result_slot_display(
     write: &mut impl Write,
     result: &crate::codec::recipe::OwnedRecipeResult,
     version: JavaMinecraftVersion,

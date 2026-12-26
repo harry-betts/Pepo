@@ -730,6 +730,8 @@ pub struct Player {
     pub joining: AtomicBool,
     /// The client asked for another view distance; applied once after its packets of the tick.
     pub view_distance_changed: AtomicBool,
+    /// See `world::chunker::update_position`.
+    pub view_raised_from: AtomicU8,
     pub bedrock_spawned: AtomicBool,
     /// Whether the player is frozen in place (movement locked for dialogues/cutscenes).
     pub is_movement_locked: AtomicBool,
@@ -1173,6 +1175,7 @@ impl Player {
             client_loaded: AtomicBool::new(initially_loaded),
             joining: AtomicBool::new(false),
             view_distance_changed: AtomicBool::new(false),
+            view_raised_from: AtomicU8::new(0),
             bedrock_spawned: AtomicBool::new(false),
             client_loaded_timeout: AtomicU32::new(if initially_loaded { 0 } else { 60 }),
             chat_spam_tick_count: AtomicU32::new(0),
@@ -1532,7 +1535,20 @@ impl Player {
         if chunks.is_empty() {
             return;
         }
-        if let Some(player) = world.get_player_by_uuid(self.gameprofile.id) {
+        let Some(player) = world.get_player_by_uuid(self.gameprofile.id) else {
+            return;
+        };
+        if let Some(before) = NonZero::new(self.view_raised_from.load(Ordering::Relaxed)) {
+            let old_view = Cylindrical::new(self.watched_section.load().center, before);
+            let chunks: Vec<_> = chunks
+                .iter()
+                .copied()
+                .filter(|chunk| old_view.is_within_distance(chunk.x, chunk.y))
+                .collect();
+            world
+                .entity_tracker
+                .update_player_chunks(&player, world, &chunks);
+        } else {
             world
                 .entity_tracker
                 .update_player_chunks(&player, world, chunks);
@@ -2171,7 +2187,11 @@ impl Player {
                 swing_source: None,
                 hand: 0,
             };
-            world.broadcast_editioned(&je_packet, &be_packet);
+            world.send_to_tracking_players_and_self_editioned(
+                victim_entity,
+                &je_packet,
+                &be_packet,
+            );
         }
 
         // Vanilla `attackVisualEffects` also plays the magic critical effect when enchantments added damage
@@ -2187,7 +2207,11 @@ impl Player {
                 swing_source: None,
                 hand: 0,
             };
-            world.broadcast_editioned(&je_packet, &be_packet);
+            world.send_to_tracking_players_and_self_editioned(
+                victim_entity,
+                &je_packet,
+                &be_packet,
+            );
         }
 
         self.living_entity.last_attacking_id.store(
@@ -3258,9 +3282,8 @@ impl Player {
             0,
         );
 
-        let chunk_pos = self.living_entity.entity.chunk_pos.load();
-        world.broadcast_to_chunk(
-            chunk_pos,
+        world.send_to_tracking_players_and_self(
+            &self.living_entity.entity,
             &CEntityAnimation::new(self.entity_id().into(), Animation::LeaveBed),
         );
 

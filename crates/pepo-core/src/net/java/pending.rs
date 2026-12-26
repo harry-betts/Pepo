@@ -584,7 +584,17 @@ impl PendingConnection {
             }
             _ => {}
         }
-        debug!("Closing connection for {}", self.id);
+        // Vanilla `ServerLoginPacketListenerImpl.disconnect`.
+        if matches!(
+            self.connection_state.load(),
+            ConnectionState::Login | ConnectionState::Transfer | ConnectionState::Config
+        ) {
+            let who = self.gameprofile.as_ref().map_or_else(
+                || format!("connection {}", self.id),
+                |profile| profile.name.clone(),
+            );
+            tracing::info!("Disconnecting {who}: {}", reason.get_text());
+        }
         self.close();
     }
 

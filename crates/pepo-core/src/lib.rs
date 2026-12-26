@@ -307,6 +307,7 @@ async fn serve_counted_java_connection(
                     // Close when done
                     client.close();
                     client.await_tasks().await;
+                    client.log_lost_connection();
                 }
                 server
                     .player_data_storage

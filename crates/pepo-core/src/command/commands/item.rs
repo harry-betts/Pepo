@@ -168,6 +168,7 @@ impl CommandExecutor for BlockReplaceExecutor {
             )
         })?;
         block_entity.on_added_to_world(world);
+        block_entity.unpack_loot_for_access(world);
 
         let inventory = block_entity.get_inventory().ok_or_else(|| {
             ERROR_NOT_CONTAINER.create_without_context(
@@ -514,6 +515,7 @@ impl CommandExecutor for ItemSetExecutor {
                 )
             })?;
             block_entity.on_added_to_world(context.world());
+            block_entity.unpack_loot_for_access(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -649,6 +651,7 @@ impl CommandExecutor for ItemModifyExecutor {
                 )
             })?;
             block_entity.on_added_to_world(context.world());
+            block_entity.unpack_loot_for_access(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -760,6 +763,7 @@ impl CommandExecutor for ItemFromExecutor {
                 )
             })?;
             block_entity.on_added_to_world(context.world());
+            block_entity.unpack_loot_for_access(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),
@@ -827,6 +831,7 @@ fn source_item_stacks(
                 )
             })?;
             block_entity.on_added_to_world(context.world());
+            block_entity.unpack_loot_for_access(context.world());
             let inventory = block_entity.get_inventory().ok_or_else(|| {
                 ERROR_SOURCE_NOT_CONTAINER.create_without_context(
                     TextComponent::text(position.0.x.to_string()),

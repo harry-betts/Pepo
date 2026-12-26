@@ -104,7 +104,25 @@ def conn07_leash_velocity(S):
             known=K)
 
 
-SCENARIOS = [("conn07_tracking_ranges", conn07_tracking_ranges, 200), ("conn07_leash_velocity", conn07_leash_velocity, 60)]
+def conn07_view_distance_raise(S):
+    """CONN-07: entities that exist when a standing client raises its view distance (from the 2 chunks it joined with to the server's 12) are not paired by
+    the chunks that arrive (vanilla pairs on a section change or a player move); the move at tick 150 pairs them."""
+    S.rules(**RULES)
+    S.extent = (-16, -16, 128, 16)
+    bot = S.bot("Vr", 0.5, 0, 0.5)
+    handles = [S.summon("armor_stand", x + 0.5, 0, 0.5, NOAI, tick=1, label=f"vr_{int(x)}") for x in (72.0, 104.0)]
+    from l2_common import W
+
+    def view12(T):
+        T.bot(bot).send("client_information", W().string("en_us").u8(12).varint(0).bool(True).u8(0x7F).varint(1).bool(False).bool(True).varint(0).bytes())
+    S.at(10, view12)
+    S.at(150, lambda T: T.bot(bot).move(dx=0.0))
+    for h in handles:
+        S.watch(bot, h, "present")
+
+
+SCENARIOS = [("conn07_tracking_ranges", conn07_tracking_ranges, 200), ("conn07_leash_velocity", conn07_leash_velocity, 60),
+             ("conn07_view_distance_raise", conn07_view_distance_raise, 165)]
 
 
 def run(lab, fresh=False, show=8):

@@ -440,7 +440,10 @@ impl Player {
             self.living_entity.try_reset_current_impulse_context();
         }
 
-        if pos_changed && let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id) {
+        // vanilla pairs on every move packet; only a player that raised its view distance has entities waiting for one
+        if (pos_changed || self.view_raised_from.load(Ordering::Relaxed) != 0)
+            && let Some(player) = self.world().get_player_by_uuid(self.gameprofile.id)
+        {
             chunker::update_position(&player);
         }
         if delta.length_squared() > 1.0E-5 {

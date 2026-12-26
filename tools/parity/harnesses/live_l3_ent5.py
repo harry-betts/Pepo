@@ -337,8 +337,8 @@ def mob_steering(S):
     A strider on lava with a saddle in its 26.3 equipment slot (vanilla's /summon ignores the legacy `Saddle:1b`: the first fixture was unsaddled on
     vanilla and its strider kept its own AI) and a warped fungus on a stick in the rider's hand, and a happy ghast with a harness, are each ridden by a
     bot (`/ride mount` at tick 1, before the mount's first AI tick: the pre-mount wander is a random draw) that holds the forward key (`player_input`)
-    from tick 6: the mount's Pos, Motion and rotation every tick. Vanilla takes a player-controlled mount's position from the rider's vehicle packets and
-    runs no travel for it; Pepo runs the ridden physics on the server (D251, as in `live_l3_mobs_i`)."""
+    from tick 6: the mount's Pos, Motion and rotation every tick. A player-controlled mount's position comes from the rider's
+    vehicle packets; the server runs no travel for it."""
     S.rules(difficulty="normal", time=6000, keep_inventory=True, respawn_radius=0)
     S.extent = (-40, -40, 40, 40)
     S.fill(-30, -1, -30, 30, -1, 30, "stone")
@@ -359,9 +359,8 @@ def mob_steering(S):
         if ty == "camel":
             S.at(30, lambda T, b=b: (T.bot(b).jump_input(True), T.bot(b).riding_jump(True)))
             S.at(42, lambda T, b=b: (T.bot(b).jump_input(False), T.bot(b).riding_jump(False, 100)))
-        d251 = "D251: a %s ridden by a player is client controlled on vanilla (server takes the reported position) and server simulated on Pepo (D240 class)" % ty.replace("_", " ")
-        S.record(m, "Pos", "Motion", "Rotation", tol=1e-4, known=d251)
-        S.record(b, "Pos", "Rotation", tol=1e-4, known=d251)
+        S.record(m, "Pos", "Motion", "Rotation", tol=1e-4)
+        S.record(b, "Pos", "Rotation", tol=1e-4)
 
 
 SCENARIOS = [("mob_steering", mob_steering, 60), ("cmb06_riding_charge", cmb06_riding_charge, 45), ("cmb15_kill_credit_message", cmb15_kill_credit_message, 145), ("cmb09_pearl_endermites", cmb09_pearl_endermites, 435), ("cmb15_totem_keep_inventory", cmb15_totem_keep_inventory, 45), ("mob26h_raid_response", mob26h_raid_response, 410), ("mob26f_panic_forced", mob26f_panic_forced, 90), ("mob26k_food_sharing", mob26k_food_sharing, 610),

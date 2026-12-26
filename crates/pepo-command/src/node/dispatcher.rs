@@ -969,6 +969,17 @@ impl<S: CommandSource> CommandDispatcher<S> {
         map
     }
 
+    /// Brigadier `getSmartUsage(node)`: the usage of each permitted child, in registration order.
+    #[must_use]
+    pub fn get_smart_usage(&self, node: NodeId, source: &S) -> Vec<String> {
+        let is_optional = self.tree[node].command().is_some();
+        self.tree
+            .get_children(node)
+            .into_iter()
+            .filter_map(|child| self.get_usage_recursive(child, source, is_optional, false, None))
+            .collect()
+    }
+
     /// Returns the usage of each command (permitted for the given source).
     #[must_use]
     pub fn get_usage_of_commands(&self, source: &S) -> FxHashMap<CommandNodeId, String> {

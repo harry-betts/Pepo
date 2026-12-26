@@ -153,6 +153,8 @@ pub struct Server {
     /// Manages scheduled datapack functions (`/schedule`)
     pub scheduled_functions: Arc<crate::server::scheduler::ScheduledFunctionQueue>,
     tasks: TaskTracker,
+    /// Portal transitions started in the running tick, see [`Self::finish_portal_transitions`].
+    portal_transitions: std::sync::Mutex<Vec<JoinHandle<()>>>,
     pub runtime: tokio::runtime::Handle,
     /// Dedicated Rayon thread pool for synchronous world and entity simulation (ticks).
     pub simulation_pool: Arc<rayon::ThreadPool>,
@@ -478,6 +480,7 @@ impl Server {
             tick_count: AtomicI32::new(0),
             debug_profiler: debug_profiler::DebugProfiler::new(),
             tasks: TaskTracker::new(),
+            portal_transitions: std::sync::Mutex::default(),
             stop_token: crate::STOP_INTERRUPT.child_token(),
             admission_closed: std::sync::RwLock::new(false),
             online_profiles: online_profiles::OnlineProfiles::default(),
@@ -684,6 +687,44 @@ impl Server {
         F::Output: Send + 'static,
     {
         self.tasks.spawn_on(task, &self.runtime)
+    }
+
+    pub fn add_portal_transition(&self, task: JoinHandle<()>) {
+        self.portal_transitions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(task);
+    }
+
+    /// Vanilla moves a traveller inside the tick that used the portal. Waits for this tick's transitions, so that with a
+    /// loaded destination the arrival is in the same tick; one that has to load or generate chunks goes on in the
+    /// background instead of stalling the server.
+    fn finish_portal_transitions(&self) {
+        const BUDGET: std::time::Duration = std::time::Duration::from_millis(40);
+
+        let tasks = std::mem::take(
+            &mut *self
+                .portal_transitions
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        if tasks.is_empty() {
+            return;
+        }
+        let wait = async {
+            let all = async {
+                for task in tasks {
+                    let _ = task.await;
+                }
+            };
+            // dropping a `JoinHandle` leaves its task running
+            let _ = tokio::time::timeout(BUDGET, all).await;
+        };
+        if tokio::runtime::Handle::try_current().is_ok() {
+            tokio::task::block_in_place(|| self.runtime.block_on(wait));
+        } else {
+            self.runtime.block_on(wait);
+        }
     }
 
     pub fn get_world_from_dimension(&self, dimension: &Dimension) -> Arc<World> {
@@ -948,6 +989,15 @@ impl Server {
                 );
                 if let Ok(data) = java_client.serialize_packet(&add_packet) {
                     java_client.try_enqueue_packet(data);
+                }
+                // ... and the recipe property sets and stonecutter list
+                let version = java_client.version.load();
+                if version >= pepo_util::version::JavaMinecraftVersion::V_26_1 {
+                    let data = self.recipe_manager.update_recipes_payload(version);
+                    let packet = pepo_protocol::java::client::play::CUpdateRecipes::new(&data);
+                    if let Ok(data) = java_client.serialize_packet(&packet) {
+                        java_client.try_enqueue_packet(data);
+                    }
                 }
                 // Vanilla `PlayerList.reloadResources` re-sends the tags (data pack tags included).
                 let tags: Vec<pepo_data::tag::RegistryKey> =
@@ -1764,6 +1814,7 @@ impl Server {
             self.flush_pending_block_updates();
             Self::resume_player_flushes(&suspended);
         });
+        self.finish_portal_transitions();
     }
 
     fn flush_pending_block_updates(&self) {
@@ -1868,6 +1919,7 @@ impl Server {
 
     /// Updates the tick time statistics with the duration of the last tick.
     pub fn update_tick_times(&self, tick_duration_nanos: i64) {
+        crate::command::commands::profiler::perf_tick(self, tick_duration_nanos);
         let tick_count = self.tick_count.fetch_add(1, Ordering::Relaxed);
         let index = tick_count.rem_euclid(100) as usize;
 

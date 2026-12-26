@@ -606,10 +606,7 @@ impl Mob for CreakingEntity {
         self.invulnerability_animation_remaining_ticks
             .store(INVULNERABILITY_ANIMATION_DURATION, Ordering::Relaxed);
         let world = entity.world.load();
-        world.broadcast_to_chunk(
-            entity.chunk_pos.load(),
-            &CEntityStatus::new(entity.entity_id, 66),
-        );
+        world.send_to_tracking_players(entity, &CEntityStatus::new(entity.entity_id, 66));
         world.emit_game_event_with_context(
             GameEvent::EntityAction.name(),
             entity.pos.load(),

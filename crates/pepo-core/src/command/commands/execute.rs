@@ -797,8 +797,11 @@ fn count_block_item_matches(context: &CommandContext) -> Result<i32, CommandSynt
     let slots = SlotsArgumentType::get(context, "slots")?;
     let predicate = ItemPredicateArgumentType::get(context, "item_predicate")?;
     let world = context.source.world();
-    let inventory = world
-        .get_block_entity(&position)
+    let block_entity = world.get_block_entity(&position);
+    if let Some(block_entity) = &block_entity {
+        block_entity.unpack_loot_for_access(world);
+    }
+    let inventory = block_entity
         .and_then(crate::block::entities::BlockEntity::get_inventory)
         .ok_or_else(|| {
             ERROR_SLOTS_NOT_CONTAINER.create_without_context(

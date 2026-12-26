@@ -2401,7 +2401,7 @@ fn load_selected_packs(
 
 /// Vanilla `RegistryDataLoader` for the loot registries Pepo keeps as raw JSON.
 ///
-/// Every `predicate` and `item_modifier` element of the selected packs (the highest pack providing an id wins) must decode, else the whole load fails.
+/// Every `predicate`, `item_modifier` and `recipe` element of the selected packs (the highest pack providing an id wins) must decode, else the whole load fails.
 ///
 /// Returns the elements that do not.
 #[must_use]
@@ -2416,6 +2416,7 @@ pub fn check_selected_packs(
         .collect();
     // registry -> element -> (pack, value); later packs override earlier ones
     let mut elements: [HashMap<String, (String, serde_json::Value)>; 2] = Default::default();
+    let mut recipes: HashMap<String, (String, bool)> = HashMap::default();
     for (index, pack) in packs.iter().enumerate() {
         let higher_filters: Vec<pack_view::IdentifierPattern> = sections[index + 1..]
             .iter()
@@ -2451,6 +2452,12 @@ pub fn check_selected_packs(
                         );
                     }
                 }
+                for sub in ["recipe", "recipes"] {
+                    let dir = ns_path.join(sub);
+                    if dir.is_dir() {
+                        check_recipes(&namespace, &dir, &dir, &pack.id, &mut recipes);
+                    }
+                }
                 for (registry, found) in elements.iter_mut().zip(found) {
                     for (id, value) in found {
                         registry.insert(id, (pack.id.clone(), value));
@@ -2481,7 +2488,48 @@ pub fn check_selected_packs(
             }
         }
     }
+    for (element, (pack, decodes)) in recipes {
+        if !decodes {
+            errors.push(registry_check::RegistryLoadError {
+                registry: "minecraft:recipe",
+                detail: format!("Failed to parse recipe {element}"),
+                element,
+                pack,
+            });
+        }
+    }
     errors
+}
+
+fn check_recipes(
+    namespace: &str,
+    base_dir: &Path,
+    current_dir: &Path,
+    pack: &str,
+    found: &mut HashMap<String, (String, bool)>,
+) {
+    let Ok(entries) = pack_view::read_dir(current_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            check_recipes(namespace, base_dir, &path, pack, found);
+        } else if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            && let Ok(relative) = path.strip_prefix(base_dir)
+        {
+            let name = relative
+                .with_extension("")
+                .to_string_lossy()
+                .replace('\\', "/");
+            let decodes = fs::read_to_string(&path).is_ok_and(|content| {
+                recipe_loader::parse_recipe(namespace, &name, &content).is_some()
+            });
+            found.insert(format!("{namespace}:{name}"), (pack.to_owned(), decodes));
+        }
+    }
 }
 
 /// The log lines of vanilla `FolderRepositorySource.discoverPacks` / `Pack.readPackMetadata` for the entries of `world/datapacks` that are no pack.
@@ -3139,6 +3187,35 @@ fn quote_macro_snbt(value: &str) -> String {
 mod tests {
     use super::{DatapackManager, FunctionExecutionError};
     use crate::command::CommandSource;
+
+    #[test]
+    fn a_recipe_that_does_not_decode_fails_the_load() {
+        let root = std::env::temp_dir().join(format!("pepo_bad_recipe_{}", std::process::id()));
+        let recipes = root.join("bad/data/test/recipe");
+        std::fs::create_dir_all(&recipes).expect("dirs");
+        std::fs::write(
+            root.join("bad/pack.mcmeta"),
+            r#"{"pack":{"description":"bad","min_format":1,"max_format":9999}}"#,
+        )
+        .expect("mcmeta");
+        std::fs::write(
+            recipes.join("good.json"),
+            r#"{"type":"minecraft:stonecutting","ingredient":"minecraft:stone","result":{"id":"minecraft:stone_slab"}}"#,
+        )
+        .expect("good");
+        std::fs::write(
+            recipes.join("broken.json"),
+            r#"{"type":"minecraft:stonecutting"}"#,
+        )
+        .expect("broken");
+
+        let errors = super::check_selected_packs(&root, &["file/bad".to_string()]);
+        std::fs::remove_dir_all(&root).expect("cleanup");
+
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].registry, "minecraft:recipe");
+        assert_eq!(errors[0].element, "test:broken");
+    }
 
     #[test]
     fn function_dispatch_releases_the_functions_lock() {

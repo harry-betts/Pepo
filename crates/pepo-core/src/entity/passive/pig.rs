@@ -179,12 +179,16 @@ impl Animal for PigEntity {
 impl Mob for PigEntity {
     /// Vanilla `Pig.tickRidden` / `getRiddenInput` / `getRiddenSpeed`: the rider's yaw and half its pitch, input (0, 0, 1)
     /// at `movementSpeed * 0.225 * boostFactor`.
-    fn server_ridden_travel(&self, caller: &dyn EntityBase, _rider: &Player) -> bool {
+    fn server_ridden_travel(&self, caller: &dyn EntityBase, rider: &Player) -> bool {
         crate::entity::item_steerable::adopt_rider_rotation(
             self.get_entity(),
             self.mob_controlling_passenger(),
         );
         self.steering.tick_boost(self.get_entity());
+        // vanilla: the rider's client moves the mount
+        if !crate::entity::mob::rider_needs_server_travel(rider) {
+            return false;
+        }
         let living = &self.mob_entity.living_entity;
         let speed = (living.get_attribute_value(&pepo_data::attributes::Attributes::MOVEMENT_SPEED)
             * 0.225

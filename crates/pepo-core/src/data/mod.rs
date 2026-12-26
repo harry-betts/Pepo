@@ -12,14 +12,21 @@ const DATA_FOLDER: &str = "data/";
 pub mod op;
 
 /// Path of one of the vanilla json files (`ops.json`, `whitelist.json`, bans, `usercache.json`). Vanilla keeps them in the
-/// server root; Pepo's own layout is `data/`. A file that exists in the root is used, otherwise the `data/` one.
+/// server root, and so does Pepo, except where an older Pepo already wrote the file to `data/`.
 pub(crate) fn json_file_path(relative: &Path) -> PathBuf {
-    let root_dir = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    json_file_path_in(
+        &env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+        relative,
+    )
+}
+
+fn json_file_path_in(root_dir: &Path, relative: &Path) -> PathBuf {
     let root_file = root_dir.join(relative);
-    if root_file.is_file() {
-        root_file
+    let old_file = root_dir.join(DATA_FOLDER).join(relative);
+    if !root_file.is_file() && old_file.is_file() {
+        old_file
     } else {
-        root_dir.join(DATA_FOLDER).join(relative)
+        root_file
     }
 }
 
@@ -155,5 +162,25 @@ pub trait SaveJSONConfiguration: LoadJSONConfiguration {
                 path.display()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_files_are_in_the_server_root_unless_only_data_has_one() {
+        let root = tempfile::tempdir().expect("temp dir");
+        let name = Path::new("ops.json");
+        assert_eq!(json_file_path_in(root.path(), name), root.path().join(name));
+
+        let old = root.path().join(DATA_FOLDER).join(name);
+        fs::create_dir_all(root.path().join(DATA_FOLDER)).expect("data dir");
+        fs::write(&old, "[]").expect("old file");
+        assert_eq!(json_file_path_in(root.path(), name), old);
+
+        fs::write(root.path().join(name), "[]").expect("root file");
+        assert_eq!(json_file_path_in(root.path(), name), root.path().join(name));
     }
 }

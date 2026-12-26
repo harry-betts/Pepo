@@ -194,6 +194,7 @@ impl JavaClient {
                 chat_message.salt,
                 chat_message.signature,
                 &decoded.last_seen,
+                server.basic_config.enforce_secure_profile,
             )?;
         }
         Ok(decoded)
@@ -263,13 +264,20 @@ impl JavaClient {
         salt: i64,
         signature: Option<&[u8]>,
         last_seen: &[Box<[u8]>],
+        enforce_secure_profile: bool,
     ) -> Result<i32, ChatError> {
         let mut session = player
             .chat_session
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(key) = session.verifying_key.clone() else {
-            return Err(ChatError::MissingProfileKey);
+            // vanilla `SignedMessageChain.Decoder.unsigned`: without a session an unsigned message only fails when
+            // secure profiles are enforced
+            return if enforce_secure_profile {
+                Err(ChatError::MissingProfileKey)
+            } else {
+                Ok(0)
+            };
         };
         let Some(signature) = signature.and_then(|s| RsaPkcs1v15Signature::try_from(s).ok()) else {
             return Err(ChatError::MissingProfileKey);

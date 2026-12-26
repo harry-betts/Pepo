@@ -81,6 +81,8 @@ pub struct TrackedEntity {
     pub range_percentage: u32,
     pub tracking_range: u32,
     pub update_interval: u32,
+    /// Sent at every step while the game is frozen.
+    every_step: bool,
     pub track_deltas: bool,
     seen_by: RwLock<FxHashMap<Uuid, Arc<Player>>>,
     /// Bedrock players in `seen_by`.
@@ -140,6 +142,7 @@ impl TrackedEntity {
             tracking_range: range,
             range_percentage: 100,
             update_interval,
+            every_step: false,
             track_deltas,
             seen_by: RwLock::default(),
             bedrock_watchers: AtomicU32::new(0),
@@ -191,7 +194,13 @@ impl TrackedEntity {
         let tick = self.tick_count.fetch_add(1, Relaxed);
         let needs_sync = entity.velocity_dirty.swap(false, Ordering::SeqCst);
         // Head yaw stays live every tick, only position/rotation sync is throttled.
-        if tick.is_multiple_of(self.update_interval.max(1))
+        let stepping = self.every_step
+            && world
+                .server
+                .upgrade()
+                .is_some_and(|server| server.tick_rate_manager.is_frozen_or_stepped());
+        if stepping
+            || tick.is_multiple_of(self.update_interval.max(1))
             || needs_sync
             || entity.synched_data.is_dirty()
         {
@@ -1376,15 +1385,14 @@ impl EntityTracker {
         if range == 0 {
             return;
         }
-        // Vanilla 26.3 sends boats, minecarts and thrown projectiles every tick while they move (observed on the
-        // wire: motion + position per tick regardless of the registry `updateInterval` 3/10/20), so those use 1.
+        // Vanilla counts its update intervals in server ticks, frozen ones included, so under `/tick freeze` a client
+        // sees these move at every step. Running, they are sent at the registry interval like any other entity.
         let name = entity_type.resource_name;
-        let every_tick = name.ends_with("_boat")
+        let every_step = name.ends_with("_boat")
             || name.ends_with("_raft")
             || name.ends_with("minecart")
             || matches!(
                 name,
-                // a falling armor stand shows a position every tick on the wire (`probe_b21_stand_fall`)
                 "armor_stand"
                     | "arrow"
                     | "spectral_arrow"
@@ -1394,22 +1402,17 @@ impl EntityTracker {
                     | "splash_potion"
                     | "lingering_potion"
                     | "experience_bottle"
-                    // a thrown eye of ender: motion + position every tick (ITMS-09 `itms09_eye_of_ender`)
                     | "eye_of_ender"
-                    // the hurting projectiles: the vanilla bot sees a position every tick (cmb10a)
                     | "fireball"
                     | "small_fireball"
                     | "dragon_fireball"
             );
-        let update_interval = if every_tick {
-            1
-        } else {
-            entity_type.update_interval
-        };
+        let update_interval = entity_type.update_interval;
         let track_deltas = entity_type.track_deltas;
         let entity_id = entity.get_entity().entity_id;
 
         let mut tracked = TrackedEntity::new(entity.clone(), range, update_interval, track_deltas);
+        tracked.every_step = every_step;
         if let Some(server) = world.server.upgrade() {
             tracked.range_percentage = server
                 .basic_config

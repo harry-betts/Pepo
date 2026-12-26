@@ -1640,6 +1640,14 @@ fn mob_random() -> MobRng {
     MobRng::Thread(rand::rng())
 }
 
+/// Bedrock clients send no vehicle positions, so the server moves the mounts they steer.
+pub(crate) fn rider_needs_server_travel(rider: &crate::entity::player::Player) -> bool {
+    matches!(
+        rider.client.as_ref(),
+        crate::net::ClientPlatform::Bedrock(_)
+    )
+}
+
 pub trait Mob: EntityBase + Send + Sync {
     fn is_sensitive_to_water(&self) -> bool {
         false
@@ -2211,9 +2219,9 @@ pub trait Mob: EntityBase + Send + Sync {
         false
     }
 
-    /// Vanilla `LivingEntity.travelRidden` for a mount whose player rider steers it through the server-side
-    /// input (item-steered pig and strider, happy ghast): the server ticks the mount's rotation and travels it.
-    /// Returns false for mounts whose movement is client authoritative (horse family, D2): their velocity is zeroed.
+    /// Vanilla `tickRidden` for a mount a player steers: rotation, boost and dash timers. The movement is the rider's
+    /// client's, except for riders that send no vehicle positions ([`rider_needs_server_travel`]).
+    /// Returns false when the server did not move the mount: its velocity is zeroed.
     fn server_ridden_travel(
         &self,
         _caller: &dyn EntityBase,
@@ -3480,6 +3488,9 @@ impl<T: Mob + Send + 'static> EntityBase for T {
         }
         // Mob-specific damage modifier (e.g. shulker armor when closed).
         let amount = self.modify_incoming_damage_with_source(amount, damage_type, source, cause);
+        if let Some(raider) = self.as_raider() {
+            crate::world::raid::on_raider_hurt(&self.get_entity().world.load(), raider);
+        }
         let damaged = self.get_mob_entity().living_entity.damage_with_context(
             caller,
             amount,

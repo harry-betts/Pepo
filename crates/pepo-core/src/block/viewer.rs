@@ -19,7 +19,17 @@ impl ViewerCountTrackerExt for ViewerCountTracker {
     {
         let current = self.current.load(Ordering::Relaxed);
         let old = self.old.swap(current, Ordering::Relaxed);
-        if self.closed_to_zero.swap(false, Ordering::Relaxed) && old > 0 && current > 0 {
+        let closed_to_zero = self.closed_to_zero.swap(false, Ordering::Relaxed);
+        if closed_to_zero && old == 0 && current == 0 {
+            // opened and closed within the tick: vanilla reported both
+            entity.on_container_open(world, position);
+            entity.on_viewer_count_update(world, position, 0, 1);
+            world.flush_synced_block_events();
+            entity.on_container_close(world, position);
+            entity.on_viewer_count_update(world, position, 1, 0);
+            world.flush_synced_block_events();
+        }
+        if closed_to_zero && old > 0 && current > 0 {
             // closed and re-opened within the tick: vanilla reported the close and then the open
             entity.on_container_close(world, position);
             entity.on_viewer_count_update(world, position, old, 0);

@@ -55,7 +55,7 @@ mod playsound;
 mod plugin;
 mod plugins;
 mod posteffect;
-mod profiler;
+pub(crate) mod profiler;
 mod raid;
 mod random;
 pub(crate) mod recipe;

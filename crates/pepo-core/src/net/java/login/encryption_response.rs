@@ -116,7 +116,10 @@ impl PendingConnection {
 
         if server.advanced_config.networking.java.online_mode {
             match self.authenticate(server, &server_hash, &profile_name).await {
-                Ok(new_profile) => self.gameprofile = Some(new_profile),
+                Ok(new_profile) => {
+                    tracing::info!("UUID of player {} is {}", new_profile.name, new_profile.id);
+                    self.gameprofile = Some(new_profile);
+                }
                 Err(error) => {
                     self.kick(match error {
                         AuthError::FailedResponse => TextComponent::translate_cross(

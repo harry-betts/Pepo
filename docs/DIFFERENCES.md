@@ -14,17 +14,16 @@ Game rules, crafting, mob stats, damage, hunger, redstone, fluids, commands, adv
 * **Old worlds.** Worlds from Minecraft 1.18 and later are upgraded when the server first opens them, and the old level data is kept as a backup. Worlds from before 1.18 are refused, and so are worlds from a newer version. Open an older world once in vanilla with `--forceUpgrade` first.
 * **Chunks around force-loaded areas.** Like vanilla, `/forceload` also keeps the two rings of chunks around the area. In the first ring Pepo runs hoppers, furnaces and other machines, as vanilla does, but crops and other random growth only advance in the chunks you forced. You can turn the extra chunks off (see below).
 * **Chunks unload a little late.** A chunk can stay in memory for up to about 5 seconds after the last player leaves it.
-* **Timing can differ by one tick.** Some effects land one tick (a twentieth of a second) earlier or later than in vanilla, for example item pickup delay, a chest lid opening, a toast after `/give`, or two things changing in the same tick. Results and totals are the same.
+* **Timing can differ by one tick.** Some effects land one tick (a twentieth of a second) earlier or later than in vanilla, for example item pickup delay, a chest lid opening, or two things changing in the same tick. Results and totals are the same.
 * **Light can lag by a tick.** After a block change, light updates at the start of the next tick, not the same instant.
 * **Large explosions.** A big block of TNT going off at once can destroy a slightly different set of blocks than vanilla. Vanilla is chaotic here too.
-* **The `/test` GameTest sub-commands, `/jfr` and `/perf` do not exist.** `/test run` and `/test stop` do. Pepo also adds `/tps`, `/plugins` and a few others.
+* **`/jfr` records nothing** (it needs the Java runtime). Pepo also adds `/tps`, `/plugins` and a few others.
+* **Worlds are saved in vanilla's format,** so they move to and from a vanilla server as they are. A server whose `pepo.toml` says `type = "pump"` keeps Pepo's own, smaller format; `pepo --convert-world anvil` converts such a world back.
 * **Chat is unsigned by default.** Players do not see the "Not Secure" marker and chat cannot be reported. Turn on signed chat if you want vanilla's behaviour (it needs online mode).
 * **Telemetry is off.** Nothing is sent unless you switch it on. Pepo does check GitHub once when it starts to see if there is a newer release, and tells operators who join. Set `enabled = false` under `[update_checker]` to stop that.
 * **Log lines use their own wording**, and IP addresses in the log are hidden by default.
-* **Spam protection is stricter.** A player who sends more than about 500 packets a second is kicked, and a player who is not an operator is kicked for sending about ten commands within a few ticks.
-* **Mounts are simulated by the server.** Pigs, striders and happy ghasts ridden by a player move by server physics. A normal client sees no difference.
-* **Some details of rare mobs and items are simplified.** A pig, goat or warden may start moving a tick or a few ticks earlier or later than in vanilla, a dying mob loses its potion effects a little earlier than in vanilla, and an instant effect given with a long duration is applied once.
-* **Some `server.properties` options have no setting.** For example `region-file-compression`, `sync-chunk-writes`, `rate-limit` and `max-world-size`. Pepo uses vanilla's default values for them.
+* **Spam protection is stricter.** A player who sends more than about 500 packets a second is kicked.
+* **Some `server.properties` options have no setting.** `use-native-transport`, `sync-chunk-writes`, `rate-limit` and the text filtering options have nothing to control in Pepo.
 * **Offline-mode UUIDs follow vanilla's rule** since November 2026. Offline players in a world that was last run on Pepo get new UUIDs, so their player data and op or whitelist entries need to be moved.
 * **Extra features:** BungeeCord, Velocity and HAProxy forwarding, a plugin system, and Bedrock support (still in development).
 
@@ -42,6 +41,12 @@ Everything is in `pepo.toml`, which Pepo writes into the server folder the first
 * **`pause_when_empty_seconds`:** the server stops ticking after this many seconds with nobody online. `0` or less never pauses.
 * **`scrub_ips`:** `true` by default. Set `false` to show full addresses in the log.
 * **`[telemetry]` `enabled`:** `false` by default.
+
+## Upgrading from 0.2.10
+
+* **World format:** new servers save in vanilla's format. A server whose config says `type = "pump"` keeps Pepo's own.
+* **List files:** new `ops.json`, `whitelist.json` and ban lists are in the server folder, as in vanilla. Files already in `data/` are still used.
+* **`/help`:** the numbered pages are gone, as vanilla has none.
 
 ## Upgrading from 0.2.9
 

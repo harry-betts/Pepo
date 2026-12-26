@@ -770,7 +770,8 @@ impl Level {
 
     /// Collects the scheduled block/fluid ticks that are due. Random ticks are NOT sampled here: they consume the
     /// world random stream in vanilla order and are driven by `World::tick_chunks` (`World::random_tick_chunks`).
-    pub fn get_tick_data(&self) -> TickData {
+    /// The scheduled ticks due this tick in the chunks `ticks_blocks` accepts.
+    pub fn get_tick_data(&self, ticks_blocks: impl Fn(Vector2<i32>) -> bool) -> TickData {
         let mut ticks = TickData {
             block_ticks: Vec::new(),
             fluid_ticks: Vec::new(),
@@ -786,6 +787,11 @@ impl Level {
         for pos in scheduled_chunk_pos {
             if let Some(chunk) = self.loaded_chunks.get(&pos) {
                 let chunk = chunk.value();
+                if !ticks_blocks(pos) {
+                    chunk.block_ticks.hold_tick();
+                    chunk.fluid_ticks.hold_tick();
+                    continue;
+                }
                 ticks.block_ticks.append(&mut chunk.block_ticks.step_tick());
                 ticks.fluid_ticks.append(&mut chunk.fluid_ticks.step_tick());
 

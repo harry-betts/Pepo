@@ -15,11 +15,9 @@ PROBE = "command_parse"
 
 # Intentionally NOT registered in Pepo (DEVIATIONS.md, KNOWN_ISSUES #19): vanilla development/profiling commands.
 # A mismatching case of these is reported under "documented exclusion set", never silently dropped.
-EXCLUDED_COMMANDS = {"jfr", "perf"}
-EXCLUDED_TEST_SUBCOMMANDS = {"create", "pos", "clearall", "clearthat", "clearthese", "resetclosest", "resetthat", "resetthese",
-                             "runclosest", "runthat", "runthese", "runfailed", "runmultiple", "verify", "locate", "export",
-                             "exportclosest", "exportthat", "exportthese", "stop-unregistered"}
-EXCLUSION_NOTE = "/gamerule max_minecart_speed (D32), /jfr, /perf and the /test subcommands " + ", ".join(sorted(EXCLUDED_TEST_SUBCOMMANDS - {"stop-unregistered"})) + " (not registered)"
+EXCLUDED_COMMANDS = set()
+EXCLUDED_TEST_SUBCOMMANDS = set()
+EXCLUSION_NOTE = "/gamerule max_minecart_speed (D32)"
 
 
 def excluded(case):

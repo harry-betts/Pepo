@@ -16,6 +16,7 @@ pub use helper::{
 };
 pub use manager::{
     GameTestBatchReport, GameTestManager, GameTestReporter, GameTestRetryOptions, GameTestRunner,
+    forget_failed_tests, last_failed_tests,
 };
 pub use model::{GameTestDefinition, GameTestRotation, TestType};
 pub use runner::{GameTestSession, GameTestState, TestRunner};

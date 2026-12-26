@@ -18,7 +18,6 @@ DOCUMENTED = {
     "/": "D15: root children differ only by the Pepo-only commands plugin, plugins, pepo, raid, tps",
     "/gamerule": "D32: `max_minecart_speed` is only registered with the minecart_improvements feature (the oracle enables every flag, a vanilla server does not)",
     "/gamerule/*max_minecart_speed*": "D32: same rule, its two path forms",
-    "/test...": "D5: `/test` subcommands other than run and stop are not registered (GameTest machinery)",
 }
 
 
@@ -32,8 +31,6 @@ def documented(path, vanilla, pepo):
         return DOCUMENTED["/gamerule"] if [x for x in v if MINECART not in x] == p else None
     if path.startswith("/gamerule/") and MINECART in path:
         return DOCUMENTED["/gamerule/*max_minecart_speed*"] if pepo == "<missing>" else None
-    if path == "/test" or path.startswith("/test/"):
-        return DOCUMENTED["/test..."]
     return None
 
 

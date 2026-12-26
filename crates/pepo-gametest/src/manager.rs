@@ -54,6 +54,25 @@ impl GameTestRetryOptions {
     }
 }
 
+/// Vanilla `FailedTestTracker`: the ids of the tests that failed since the last run was started.
+static FAILED_TESTS: std::sync::Mutex<Vec<(String, bool)>> = std::sync::Mutex::new(Vec::new());
+
+fn failed_tests() -> std::sync::MutexGuard<'static, Vec<(String, bool)>> {
+    FAILED_TESTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The failed tests as `(id, required)`, each once.
+#[must_use]
+pub fn last_failed_tests() -> Vec<(String, bool)> {
+    failed_tests().clone()
+}
+
+pub fn forget_failed_tests() {
+    failed_tests().clear();
+}
+
 /// Shared accounting and reporting for a group of `GameTests`.
 pub struct GameTestBatchReport {
     reporter: Arc<dyn GameTestReporter>,
@@ -353,6 +372,15 @@ impl GameTestManager {
     }
 
     fn report_failure(&self, error_message: Option<&str>) {
+        let failed = (
+            self.run.test.id().to_owned(),
+            self.run.test.definition().required,
+        );
+        let mut tracked = failed_tests();
+        if !tracked.contains(&failed) {
+            tracked.push(failed);
+        }
+        drop(tracked);
         let optional = if self.run.test.is_required() {
             ""
         } else {

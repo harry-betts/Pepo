@@ -114,6 +114,12 @@ impl CommandExecutor for GiveExecutor {
                 }
                 remaining -= take;
             }
+            // vanilla `GiveCommand` ends with `containerMenu.broadcastChanges()`: `inventory_changed` fires at once
+            target.sync_inventory_to_client();
+            target
+                .inventory_changed
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            target.check_inventory_advancements();
         }
 
         let item_display_name = item_display_name(&parsed_stack);
